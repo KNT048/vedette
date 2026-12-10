@@ -50617,6 +50617,2150 @@ func (s *ErrorStatusCode) SetResponse(val Error) {
 // ExposureDeleteExposureBoxIPIgnoredIPNoContent is response for ExposureDeleteExposureBoxIPIgnoredIP operation.
 type ExposureDeleteExposureBoxIPIgnoredIPNoContent struct{}
 
+type ExposureDeleteExposureTreeIDAutoScanOK struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposureDeleteExposureTreeIDAutoScanOKAutoScan `json:"auto_scan"`
+	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
+	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
+	// records it, an operator's is refused); null when it can be scanned.
+	Blocked NilExposureDeleteExposureTreeIDAutoScanOKBlocked `json:"blocked"`
+	// The scan confirmation recorded by the first Scan now of an administrator; null when none.
+	Commitment NilExposureDeleteExposureTreeIDAutoScanOKCommitment `json:"commitment"`
+	// The sentence the next Scan now of an administrator confirms; null once the node has a commitment of
+	// the current sentence.
+	CommitmentNotice NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice `json:"commitment_notice"`
+	Counts           ExposureDeleteExposureTreeIDAutoScanOKCounts              `json:"counts"`
+	CreatedAt        time.Time                                                 `json:"created_at"`
+	// Scans of this node are deep scans: the current testing terms are accepted.
+	Deep bool `json:"deep"`
+	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
+	// paths it leaves out.
+	DeepSettings ExposureDeleteExposureTreeIDAutoScanOKDeepSettings `json:"deep_settings"`
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
+	Enabled bool                                       `json:"enabled"`
+	ID      string                                     `json:"id"`
+	Kind    ExposureDeleteExposureTreeIDAutoScanOKKind `json:"kind"`
+	// The newest run of this node, live or ended; null when never scanned.
+	LastScan NilExposureDeleteExposureTreeIDAutoScanOKLastScan `json:"last_scan"`
+	Origin   ExposureDeleteExposureTreeIDAutoScanOKOrigin      `json:"origin"`
+	// The domain target this node sits under; null at the top of the tree.
+	ParentID      NilString                                           `json:"parent_id"`
+	Proof         ExposureDeleteExposureTreeIDAutoScanOKProof         `json:"proof"`
+	RiskAckNotice ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice `json:"risk_ack_notice"`
+	// The key of its schedule in the shared schedules: exposure.target:.
+	ScheduleKey string `json:"schedule_key"`
+	// Domains: self scans only this name; all this name and every name found under it; selected this name
+	// and the names chosen (Host.selected). null for an IP.
+	ScopeMode NilExposureDeleteExposureTreeIDAutoScanOKScopeMode `json:"scope_mode"`
+	// An acceptance of the testing terms stored by an earlier release; null when none (the terms are
+	// accepted by default).
+	Terms NilExposureDeleteExposureTreeIDAutoScanOKTerms `json:"terms"`
+	// The testing terms for this node, accepted by default, to read.
+	TermsNotice ExposureDeleteExposureTreeIDAutoScanOKTermsNotice `json:"terms_notice"`
+	// IP behind carrier-grade NAT: the address is probably shared; a warning only, it does not stop
+	// anything.
+	TermsWarning NilString `json:"terms_warning"`
+	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetAutoScan() ExposureDeleteExposureTreeIDAutoScanOKAutoScan {
+	return s.AutoScan
+}
+
+// GetBlocked returns the value of Blocked.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetBlocked() NilExposureDeleteExposureTreeIDAutoScanOKBlocked {
+	return s.Blocked
+}
+
+// GetCommitment returns the value of Commitment.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetCommitment() NilExposureDeleteExposureTreeIDAutoScanOKCommitment {
+	return s.Commitment
+}
+
+// GetCommitmentNotice returns the value of CommitmentNotice.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetCommitmentNotice() NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice {
+	return s.CommitmentNotice
+}
+
+// GetCounts returns the value of Counts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetCounts() ExposureDeleteExposureTreeIDAutoScanOKCounts {
+	return s.Counts
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetDeep returns the value of Deep.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetDeep() bool {
+	return s.Deep
+}
+
+// GetDeepSettings returns the value of DeepSettings.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetDeepSettings() ExposureDeleteExposureTreeIDAutoScanOKDeepSettings {
+	return s.DeepSettings
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetID returns the value of ID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetKind() ExposureDeleteExposureTreeIDAutoScanOKKind {
+	return s.Kind
+}
+
+// GetLastScan returns the value of LastScan.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetLastScan() NilExposureDeleteExposureTreeIDAutoScanOKLastScan {
+	return s.LastScan
+}
+
+// GetOrigin returns the value of Origin.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetOrigin() ExposureDeleteExposureTreeIDAutoScanOKOrigin {
+	return s.Origin
+}
+
+// GetParentID returns the value of ParentID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetParentID() NilString {
+	return s.ParentID
+}
+
+// GetProof returns the value of Proof.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetProof() ExposureDeleteExposureTreeIDAutoScanOKProof {
+	return s.Proof
+}
+
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetRiskAckNotice() ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice {
+	return s.RiskAckNotice
+}
+
+// GetScheduleKey returns the value of ScheduleKey.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetScheduleKey() string {
+	return s.ScheduleKey
+}
+
+// GetScopeMode returns the value of ScopeMode.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetScopeMode() NilExposureDeleteExposureTreeIDAutoScanOKScopeMode {
+	return s.ScopeMode
+}
+
+// GetTerms returns the value of Terms.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetTerms() NilExposureDeleteExposureTreeIDAutoScanOKTerms {
+	return s.Terms
+}
+
+// GetTermsNotice returns the value of TermsNotice.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetTermsNotice() ExposureDeleteExposureTreeIDAutoScanOKTermsNotice {
+	return s.TermsNotice
+}
+
+// GetTermsWarning returns the value of TermsWarning.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetTermsWarning() NilString {
+	return s.TermsWarning
+}
+
+// GetValue returns the value of Value.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) GetValue() string {
+	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetAutoScan(val ExposureDeleteExposureTreeIDAutoScanOKAutoScan) {
+	s.AutoScan = val
+}
+
+// SetBlocked sets the value of Blocked.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetBlocked(val NilExposureDeleteExposureTreeIDAutoScanOKBlocked) {
+	s.Blocked = val
+}
+
+// SetCommitment sets the value of Commitment.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetCommitment(val NilExposureDeleteExposureTreeIDAutoScanOKCommitment) {
+	s.Commitment = val
+}
+
+// SetCommitmentNotice sets the value of CommitmentNotice.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetCommitmentNotice(val NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) {
+	s.CommitmentNotice = val
+}
+
+// SetCounts sets the value of Counts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetCounts(val ExposureDeleteExposureTreeIDAutoScanOKCounts) {
+	s.Counts = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetDeep sets the value of Deep.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetDeep(val bool) {
+	s.Deep = val
+}
+
+// SetDeepSettings sets the value of DeepSettings.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetDeepSettings(val ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) {
+	s.DeepSettings = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetKind(val ExposureDeleteExposureTreeIDAutoScanOKKind) {
+	s.Kind = val
+}
+
+// SetLastScan sets the value of LastScan.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetLastScan(val NilExposureDeleteExposureTreeIDAutoScanOKLastScan) {
+	s.LastScan = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetOrigin(val ExposureDeleteExposureTreeIDAutoScanOKOrigin) {
+	s.Origin = val
+}
+
+// SetParentID sets the value of ParentID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetParentID(val NilString) {
+	s.ParentID = val
+}
+
+// SetProof sets the value of Proof.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetProof(val ExposureDeleteExposureTreeIDAutoScanOKProof) {
+	s.Proof = val
+}
+
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetRiskAckNotice(val ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
+// SetScheduleKey sets the value of ScheduleKey.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetScheduleKey(val string) {
+	s.ScheduleKey = val
+}
+
+// SetScopeMode sets the value of ScopeMode.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetScopeMode(val NilExposureDeleteExposureTreeIDAutoScanOKScopeMode) {
+	s.ScopeMode = val
+}
+
+// SetTerms sets the value of Terms.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetTerms(val NilExposureDeleteExposureTreeIDAutoScanOKTerms) {
+	s.Terms = val
+}
+
+// SetTermsNotice sets the value of TermsNotice.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetTermsNotice(val ExposureDeleteExposureTreeIDAutoScanOKTermsNotice) {
+	s.TermsNotice = val
+}
+
+// SetTermsWarning sets the value of TermsWarning.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetTermsWarning(val NilString) {
+	s.TermsWarning = val
+}
+
+// SetValue sets the value of Value.
+func (s *ExposureDeleteExposureTreeIDAutoScanOK) SetValue(val string) {
+	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposureDeleteExposureTreeIDAutoScanOKAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposureDeleteExposureTreeIDAutoScanOKAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                                         `json:"updated_at"`
+	UpdatedBy NilString                                           `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetChecks() NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetLastRun() NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetLight() NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetRiskAck() NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetState() ExposureDeleteExposureTreeIDAutoScanOKAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetChecks(val NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetLastRun(val NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetLight(val NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetRiskAck(val NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetState(val ExposureDeleteExposureTreeIDAutoScanOKAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOk     ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight = "ok"
+	ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightWarn   ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight = "warn"
+	ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightFailed ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight = "failed"
+	ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOff    ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight = "off"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight values.
+func (ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight {
+	return []ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight{
+		ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOk,
+		ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightWarn,
+		ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightFailed,
+		ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOk:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOk:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOk
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightWarn:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightWarn
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightFailed:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightFailed
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOff:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposureDeleteExposureTreeIDAutoScanOKAutoScanState string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateNone ExposureDeleteExposureTreeIDAutoScanOKAutoScanState = "none"
+	ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOn   ExposureDeleteExposureTreeIDAutoScanOKAutoScanState = "on"
+	ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOff  ExposureDeleteExposureTreeIDAutoScanOKAutoScanState = "off"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKAutoScanState values.
+func (ExposureDeleteExposureTreeIDAutoScanOKAutoScanState) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKAutoScanState {
+	return []ExposureDeleteExposureTreeIDAutoScanOKAutoScanState{
+		ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateNone,
+		ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOn,
+		ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateNone:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOn:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKAutoScanState(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateNone:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateNone
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOn:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOn
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOff:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKBlocked string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKBlockedDisabled     ExposureDeleteExposureTreeIDAutoScanOKBlocked = "disabled"
+	ExposureDeleteExposureTreeIDAutoScanOKBlockedProof        ExposureDeleteExposureTreeIDAutoScanOKBlocked = "proof"
+	ExposureDeleteExposureTreeIDAutoScanOKBlockedNoCommitment ExposureDeleteExposureTreeIDAutoScanOKBlocked = "no_commitment"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKBlocked values.
+func (ExposureDeleteExposureTreeIDAutoScanOKBlocked) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKBlocked {
+	return []ExposureDeleteExposureTreeIDAutoScanOKBlocked{
+		ExposureDeleteExposureTreeIDAutoScanOKBlockedDisabled,
+		ExposureDeleteExposureTreeIDAutoScanOKBlockedProof,
+		ExposureDeleteExposureTreeIDAutoScanOKBlockedNoCommitment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKBlocked) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKBlockedDisabled:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKBlockedProof:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKBlockedNoCommitment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKBlocked) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKBlocked(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKBlockedDisabled:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKBlockedDisabled
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKBlockedProof:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKBlockedProof
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKBlockedNoCommitment:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKBlockedNoCommitment
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKCommitment struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// Testing terms only: the disruptive checks are included (always for the current terms); false for the
+	// scan confirmation.
+	Disruptive bool `json:"disruptive"`
+	// The exact text accepted, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) GetBy() string {
+	return s.By
+}
+
+// GetDisruptive returns the value of Disruptive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) GetDisruptive() bool {
+	return s.Disruptive
+}
+
+// GetText returns the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) GetVersion() string {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) SetBy(val string) {
+	s.By = val
+}
+
+// SetDisruptive sets the value of Disruptive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) SetDisruptive(val bool) {
+	s.Disruptive = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitment) SetVersion(val string) {
+	s.Version = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice struct {
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) SetVersion(val string) {
+	s.Version = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKCounts struct {
+	// Names found under the node.
+	Hosts int `json:"hosts"`
+	// Open issues.
+	Issues int `json:"issues"`
+	// Open services.
+	Services int `json:"services"`
+	// Open services that answered HTTP.
+	Web int `json:"web"`
+	// The highest severity among open issues; null when none.
+	Worst NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst `json:"worst"`
+}
+
+// GetHosts returns the value of Hosts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) GetHosts() int {
+	return s.Hosts
+}
+
+// GetIssues returns the value of Issues.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) GetIssues() int {
+	return s.Issues
+}
+
+// GetServices returns the value of Services.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) GetServices() int {
+	return s.Services
+}
+
+// GetWeb returns the value of Web.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) GetWeb() int {
+	return s.Web
+}
+
+// GetWorst returns the value of Worst.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) GetWorst() NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst {
+	return s.Worst
+}
+
+// SetHosts sets the value of Hosts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) SetHosts(val int) {
+	s.Hosts = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) SetIssues(val int) {
+	s.Issues = val
+}
+
+// SetServices sets the value of Services.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) SetServices(val int) {
+	s.Services = val
+}
+
+// SetWeb sets the value of Web.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) SetWeb(val int) {
+	s.Web = val
+}
+
+// SetWorst sets the value of Worst.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCounts) SetWorst(val NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst) {
+	s.Worst = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKCountsWorst string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKCountsWorstCritical ExposureDeleteExposureTreeIDAutoScanOKCountsWorst = "critical"
+	ExposureDeleteExposureTreeIDAutoScanOKCountsWorstHigh     ExposureDeleteExposureTreeIDAutoScanOKCountsWorst = "high"
+	ExposureDeleteExposureTreeIDAutoScanOKCountsWorstMedium   ExposureDeleteExposureTreeIDAutoScanOKCountsWorst = "medium"
+	ExposureDeleteExposureTreeIDAutoScanOKCountsWorstLow      ExposureDeleteExposureTreeIDAutoScanOKCountsWorst = "low"
+	ExposureDeleteExposureTreeIDAutoScanOKCountsWorstInfo     ExposureDeleteExposureTreeIDAutoScanOKCountsWorst = "info"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKCountsWorst values.
+func (ExposureDeleteExposureTreeIDAutoScanOKCountsWorst) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKCountsWorst {
+	return []ExposureDeleteExposureTreeIDAutoScanOKCountsWorst{
+		ExposureDeleteExposureTreeIDAutoScanOKCountsWorstCritical,
+		ExposureDeleteExposureTreeIDAutoScanOKCountsWorstHigh,
+		ExposureDeleteExposureTreeIDAutoScanOKCountsWorstMedium,
+		ExposureDeleteExposureTreeIDAutoScanOKCountsWorstLow,
+		ExposureDeleteExposureTreeIDAutoScanOKCountsWorstInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKCountsWorst) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstCritical:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstHigh:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstMedium:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstLow:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKCountsWorst) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKCountsWorst(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstCritical:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKCountsWorstCritical
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstHigh:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKCountsWorstHigh
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstMedium:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKCountsWorstMedium
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstLow:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKCountsWorstLow
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKCountsWorstInfo:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKCountsWorstInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
+// paths it leaves out.
+type ExposureDeleteExposureTreeIDAutoScanOKDeepSettings struct {
+	// Exploit checks that send more than a harmless read and may create or change data.
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks (off by default): the disruptive checks that can exhaust or crash
+	// a service.
+	Dos bool `json:"dos"`
+	// Password guessing and sign-ins with default or well-known passwords.
+	Logins bool `json:"logins"`
+	// OpenVAS on this target; it still needs the box-wide OpenVAS switch on.
+	Openvas bool `json:"openvas"`
+	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
+	// again); null when they read fine.
+	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
+	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
+	// which runs a template only when every request it can send is known and outside them; nmap and
+	// OpenVAS keep off a path only by skipping its port.
+	SkipPaths []string `json:"skip_paths"`
+	// TCP ports no engine is sent to; their stored services are left as they are (never closed by a scan
+	// that skipped them).
+	SkipPorts []int `json:"skip_ports"`
+	// Gentle: the engines that can run slower do (OpenVAS runs fewer checks at once).
+	Speed ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed `json:"speed"`
+	// When the settings were saved; null while the target has the defaults.
+	UpdatedAt NilDateTime `json:"updated_at"`
+	// Who saved them; null while the target has the defaults.
+	UpdatedBy NilString `json:"updated_by"`
+	// The active web scan (ZAP): its spider and attack rules; its disruptive rules also need dos and
+	// data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetProblem returns the value of Problem.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetProblem() NilString {
+	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
+}
+
+// GetSkipPaths returns the value of SkipPaths.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetSkipPaths() []string {
+	return s.SkipPaths
+}
+
+// GetSkipPorts returns the value of SkipPorts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetSkipPorts() []int {
+	return s.SkipPorts
+}
+
+// GetSpeed returns the value of Speed.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetSpeed() ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed {
+	return s.Speed
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetProblem sets the value of Problem.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetProblem(val NilString) {
+	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
+}
+
+// SetSkipPaths sets the value of SkipPaths.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetSkipPaths(val []string) {
+	s.SkipPaths = val
+}
+
+// SetSkipPorts sets the value of SkipPorts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetSkipPorts(val []int) {
+	s.SkipPorts = val
+}
+
+// SetSpeed sets the value of Speed.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetSpeed(val ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed) {
+	s.Speed = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettings) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+// Gentle: the engines that can run slower do (OpenVAS runs fewer checks at once).
+type ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedNormal ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed = "normal"
+	ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedGentle ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed = "gentle"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed values.
+func (ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed {
+	return []ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed{
+		ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedNormal,
+		ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedGentle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedNormal:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedGentle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeed(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedNormal:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedNormal
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedGentle:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKDeepSettingsSpeedGentle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKKind string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKKindDomain ExposureDeleteExposureTreeIDAutoScanOKKind = "domain"
+	ExposureDeleteExposureTreeIDAutoScanOKKindIP     ExposureDeleteExposureTreeIDAutoScanOKKind = "ip"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKKind values.
+func (ExposureDeleteExposureTreeIDAutoScanOKKind) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKKind {
+	return []ExposureDeleteExposureTreeIDAutoScanOKKind{
+		ExposureDeleteExposureTreeIDAutoScanOKKindDomain,
+		ExposureDeleteExposureTreeIDAutoScanOKKindIP,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKKindDomain:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKKindIP:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKKind) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKKind(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKKindDomain:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKKindDomain
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKKindIP:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKKindIP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKLastScan struct {
+	// What the scan left; null until it ends done or partial.
+	Counts  NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts `json:"counts"`
+	EndedAt NilDateTime                                             `json:"ended_at"`
+	Error   NilString                                               `json:"error"`
+	// Deep when the current testing terms of the target are accepted; surface otherwise.
+	Mode     ExposureDeleteExposureTreeIDAutoScanOKLastScanMode `json:"mode"`
+	QueuedAt time.Time                                          `json:"queued_at"`
+	// Who asked (an e-mail), or system for a scheduled scan.
+	RequestedBy string `json:"requested_by"`
+	// The shared run: its steps, items and log are read there, and it is stopped there.
+	RunID      string                                                `json:"run_id"`
+	StartedAt  NilDateTime                                           `json:"started_at"`
+	Status     ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus  `json:"status"`
+	StopReason NilString                                             `json:"stop_reason"`
+	TargetID   string                                                `json:"target_id"`
+	Trigger    ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger `json:"trigger"`
+	// Set only while status is waiting, e.g. "the scan window (opens 23:00)".
+	WaitingFor NilString `json:"waiting_for"`
+}
+
+// GetCounts returns the value of Counts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetCounts() NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts {
+	return s.Counts
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetError() NilString {
+	return s.Error
+}
+
+// GetMode returns the value of Mode.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetMode() ExposureDeleteExposureTreeIDAutoScanOKLastScanMode {
+	return s.Mode
+}
+
+// GetQueuedAt returns the value of QueuedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetQueuedAt() time.Time {
+	return s.QueuedAt
+}
+
+// GetRequestedBy returns the value of RequestedBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetRequestedBy() string {
+	return s.RequestedBy
+}
+
+// GetRunID returns the value of RunID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetRunID() string {
+	return s.RunID
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetStartedAt() NilDateTime {
+	return s.StartedAt
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetStatus() ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus {
+	return s.Status
+}
+
+// GetStopReason returns the value of StopReason.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetStopReason() NilString {
+	return s.StopReason
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetTargetID() string {
+	return s.TargetID
+}
+
+// GetTrigger returns the value of Trigger.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetTrigger() ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger {
+	return s.Trigger
+}
+
+// GetWaitingFor returns the value of WaitingFor.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetWaitingFor() NilString {
+	return s.WaitingFor
+}
+
+// SetCounts sets the value of Counts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetCounts(val NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) {
+	s.Counts = val
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetMode sets the value of Mode.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetMode(val ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) {
+	s.Mode = val
+}
+
+// SetQueuedAt sets the value of QueuedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetQueuedAt(val time.Time) {
+	s.QueuedAt = val
+}
+
+// SetRequestedBy sets the value of RequestedBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetRequestedBy(val string) {
+	s.RequestedBy = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetRunID(val string) {
+	s.RunID = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetStartedAt(val NilDateTime) {
+	s.StartedAt = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetStatus(val ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus) {
+	s.Status = val
+}
+
+// SetStopReason sets the value of StopReason.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetStopReason(val NilString) {
+	s.StopReason = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// SetTrigger sets the value of Trigger.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetTrigger(val ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger) {
+	s.Trigger = val
+}
+
+// SetWaitingFor sets the value of WaitingFor.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetWaitingFor(val NilString) {
+	s.WaitingFor = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts struct {
+	ClosedServices int `json:"closed_services"`
+	Hosts          int `json:"hosts"`
+	// Open issues after the scan.
+	Issues      int `json:"issues"`
+	NewIssues   int `json:"new_issues"`
+	NewServices int `json:"new_services"`
+	// Open services after the scan.
+	Services int `json:"services"`
+}
+
+// GetClosedServices returns the value of ClosedServices.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) GetClosedServices() int {
+	return s.ClosedServices
+}
+
+// GetHosts returns the value of Hosts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) GetHosts() int {
+	return s.Hosts
+}
+
+// GetIssues returns the value of Issues.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) GetIssues() int {
+	return s.Issues
+}
+
+// GetNewIssues returns the value of NewIssues.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) GetNewIssues() int {
+	return s.NewIssues
+}
+
+// GetNewServices returns the value of NewServices.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) GetNewServices() int {
+	return s.NewServices
+}
+
+// GetServices returns the value of Services.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) GetServices() int {
+	return s.Services
+}
+
+// SetClosedServices sets the value of ClosedServices.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetClosedServices(val int) {
+	s.ClosedServices = val
+}
+
+// SetHosts sets the value of Hosts.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetHosts(val int) {
+	s.Hosts = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetIssues(val int) {
+	s.Issues = val
+}
+
+// SetNewIssues sets the value of NewIssues.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetNewIssues(val int) {
+	s.NewIssues = val
+}
+
+// SetNewServices sets the value of NewServices.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetNewServices(val int) {
+	s.NewServices = val
+}
+
+// SetServices sets the value of Services.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetServices(val int) {
+	s.Services = val
+}
+
+// Deep when the current testing terms of the target are accepted; surface otherwise.
+type ExposureDeleteExposureTreeIDAutoScanOKLastScanMode string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanModeSurface ExposureDeleteExposureTreeIDAutoScanOKLastScanMode = "surface"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanModeDeep    ExposureDeleteExposureTreeIDAutoScanOKLastScanMode = "deep"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKLastScanMode values.
+func (ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKLastScanMode {
+	return []ExposureDeleteExposureTreeIDAutoScanOKLastScanMode{
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanModeSurface,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanModeDeep,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanModeSurface:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanModeDeep:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKLastScanMode(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanModeSurface:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanModeSurface
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanModeDeep:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusQueued   ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "queued"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusWaiting  ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "waiting"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusRunning  ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "running"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopping ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "stopping"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusDone     ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "done"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusPartial  ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "partial"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusFailed   ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "failed"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopped  ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus = "stopped"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus values.
+func (ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus {
+	return []ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus{
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusQueued,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusWaiting,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusRunning,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopping,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusDone,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusPartial,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusFailed,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopped,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusQueued:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusWaiting:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusRunning:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopping:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusDone:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusPartial:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusFailed:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopped:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusQueued:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusQueued
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusWaiting:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusWaiting
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusRunning:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusRunning
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopping:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopping
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusDone:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusDone
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusPartial:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusPartial
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusFailed:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusFailed
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopped:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanStatusStopped
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerManual   ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger = "manual"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerSchedule ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger = "schedule"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerEvent    ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger = "event"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger values.
+func (ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger {
+	return []ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger{
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerManual,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerSchedule,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerEvent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerManual:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerSchedule:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerEvent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKLastScanTrigger(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerManual:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerManual
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerSchedule:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerSchedule
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerEvent:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanTriggerEvent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKOrigin string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKOriginPerson     ExposureDeleteExposureTreeIDAutoScanOKOrigin = "person"
+	ExposureDeleteExposureTreeIDAutoScanOKOriginBox        ExposureDeleteExposureTreeIDAutoScanOKOrigin = "box"
+	ExposureDeleteExposureTreeIDAutoScanOKOriginDiscovered ExposureDeleteExposureTreeIDAutoScanOKOrigin = "discovered"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKOrigin values.
+func (ExposureDeleteExposureTreeIDAutoScanOKOrigin) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKOrigin {
+	return []ExposureDeleteExposureTreeIDAutoScanOKOrigin{
+		ExposureDeleteExposureTreeIDAutoScanOKOriginPerson,
+		ExposureDeleteExposureTreeIDAutoScanOKOriginBox,
+		ExposureDeleteExposureTreeIDAutoScanOKOriginDiscovered,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKOrigin) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKOriginPerson:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKOriginBox:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKOriginDiscovered:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKOrigin) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKOrigin(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKOriginPerson:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKOriginPerson
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKOriginBox:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKOriginBox
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKOriginDiscovered:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKOriginDiscovered
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKProof struct {
+	// The ancestor whose proof covers this node; null unless state is covered.
+	CoveredBy NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy `json:"covered_by"`
+	// Domain not covered by an ancestor: where its TXT record goes; null otherwise.
+	DNS NilExposureDeleteExposureTreeIDAutoScanOKProofDNS `json:"dns"`
+	// 90 days after the proof last passed; null while unproved or covered by an ancestor.
+	ExpiresAt NilDateTime `json:"expires_at"`
+	// IP typed in by a person: where its proof file goes; null otherwise.
+	File      NilExposureDeleteExposureTreeIDAutoScanOKProofFile      `json:"file"`
+	LastCheck NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck `json:"last_check"`
+	// How this node proves itself; null when covered by an ancestor or not proven yet.
+	Method NilExposureDeleteExposureTreeIDAutoScanOKProofMethod `json:"method"`
+	// When the box checks the proof again by itself; null when it does not.
+	NextCheckAt NilDateTime `json:"next_check_at"`
+	// Proven: this node's own proof holds; covered: the proof of an ancestor covers it (covered_by);
+	// missing: never proved, or the proof was withdrawn (the target whose record proved it was removed);
+	// expired: the proof has not passed for 90 days. The page shows two states: proven (proven, covered)
+	// and not proven (missing, expired). A check that did not find the proof is shown in last_check and
+	// changes the state only once the 90 days have passed.
+	State ExposureDeleteExposureTreeIDAutoScanOKProofState `json:"state"`
+	// When this node's own proof was last found.
+	VerifiedAt NilDateTime `json:"verified_at"`
+}
+
+// GetCoveredBy returns the value of CoveredBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetCoveredBy() NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy {
+	return s.CoveredBy
+}
+
+// GetDNS returns the value of DNS.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetDNS() NilExposureDeleteExposureTreeIDAutoScanOKProofDNS {
+	return s.DNS
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetExpiresAt() NilDateTime {
+	return s.ExpiresAt
+}
+
+// GetFile returns the value of File.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetFile() NilExposureDeleteExposureTreeIDAutoScanOKProofFile {
+	return s.File
+}
+
+// GetLastCheck returns the value of LastCheck.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetLastCheck() NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck {
+	return s.LastCheck
+}
+
+// GetMethod returns the value of Method.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetMethod() NilExposureDeleteExposureTreeIDAutoScanOKProofMethod {
+	return s.Method
+}
+
+// GetNextCheckAt returns the value of NextCheckAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetNextCheckAt() NilDateTime {
+	return s.NextCheckAt
+}
+
+// GetState returns the value of State.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetState() ExposureDeleteExposureTreeIDAutoScanOKProofState {
+	return s.State
+}
+
+// GetVerifiedAt returns the value of VerifiedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) GetVerifiedAt() NilDateTime {
+	return s.VerifiedAt
+}
+
+// SetCoveredBy sets the value of CoveredBy.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetCoveredBy(val NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) {
+	s.CoveredBy = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetDNS(val NilExposureDeleteExposureTreeIDAutoScanOKProofDNS) {
+	s.DNS = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetExpiresAt(val NilDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetFile sets the value of File.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetFile(val NilExposureDeleteExposureTreeIDAutoScanOKProofFile) {
+	s.File = val
+}
+
+// SetLastCheck sets the value of LastCheck.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetLastCheck(val NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) {
+	s.LastCheck = val
+}
+
+// SetMethod sets the value of Method.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetMethod(val NilExposureDeleteExposureTreeIDAutoScanOKProofMethod) {
+	s.Method = val
+}
+
+// SetNextCheckAt sets the value of NextCheckAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetNextCheckAt(val NilDateTime) {
+	s.NextCheckAt = val
+}
+
+// SetState sets the value of State.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetState(val ExposureDeleteExposureTreeIDAutoScanOKProofState) {
+	s.State = val
+}
+
+// SetVerifiedAt sets the value of VerifiedAt.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProof) SetVerifiedAt(val NilDateTime) {
+	s.VerifiedAt = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy struct {
+	ID    string `json:"id"`
+	Value string `json:"value"`
+}
+
+// GetID returns the value of ID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) GetID() string {
+	return s.ID
+}
+
+// GetValue returns the value of Value.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) GetValue() string {
+	return s.Value
+}
+
+// SetID sets the value of ID.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) SetID(val string) {
+	s.ID = val
+}
+
+// SetValue sets the value of Value.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) SetValue(val string) {
+	s.Value = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKProofDNS struct {
+	// The alternative name that proves this target only, "_vedette-verify" or "_vedette-verify."; null
+	// when it would pass 253 characters.
+	AltHost NilString `json:"alt_host"`
+	// The name to type in that zone: "@" for the zone apex.
+	Host string `json:"host"`
+	// The whole TXT value: vedette-verify=.
+	Value string `json:"value"`
+	// The registered domain: the DNS zone the record is added in.
+	Zone string `json:"zone"`
+}
+
+// GetAltHost returns the value of AltHost.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) GetAltHost() NilString {
+	return s.AltHost
+}
+
+// GetHost returns the value of Host.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) GetHost() string {
+	return s.Host
+}
+
+// GetValue returns the value of Value.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) GetValue() string {
+	return s.Value
+}
+
+// GetZone returns the value of Zone.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) GetZone() string {
+	return s.Zone
+}
+
+// SetAltHost sets the value of AltHost.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) SetAltHost(val NilString) {
+	s.AltHost = val
+}
+
+// SetHost sets the value of Host.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) SetHost(val string) {
+	s.Host = val
+}
+
+// SetValue sets the value of Value.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) SetValue(val string) {
+	s.Value = val
+}
+
+// SetZone sets the value of Zone.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofDNS) SetZone(val string) {
+	s.Zone = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKProofFile struct {
+	// The token: the whole content of /.well-known/vedette-verify.txt.
+	Content string `json:"content"`
+	// Proven domains of this box: a reverse DNS name of the IP under one of them, resolving back to the
+	// IP, proves it too.
+	PtrDomains []string `json:"ptr_domains"`
+	// The two addresses the box asks, http and https, on the IP.
+	Urls []string `json:"urls"`
+}
+
+// GetContent returns the value of Content.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofFile) GetContent() string {
+	return s.Content
+}
+
+// GetPtrDomains returns the value of PtrDomains.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofFile) GetPtrDomains() []string {
+	return s.PtrDomains
+}
+
+// GetUrls returns the value of Urls.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofFile) GetUrls() []string {
+	return s.Urls
+}
+
+// SetContent sets the value of Content.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofFile) SetContent(val string) {
+	s.Content = val
+}
+
+// SetPtrDomains sets the value of PtrDomains.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofFile) SetPtrDomains(val []string) {
+	s.PtrDomains = val
+}
+
+// SetUrls sets the value of Urls.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofFile) SetUrls(val []string) {
+	s.Urls = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck struct {
+	At      time.Time `json:"at"`
+	Message string    `json:"message"`
+	Ok      bool      `json:"ok"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) GetAt() time.Time {
+	return s.At
+}
+
+// GetMessage returns the value of Message.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) GetMessage() string {
+	return s.Message
+}
+
+// GetOk returns the value of Ok.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) GetOk() bool {
+	return s.Ok
+}
+
+// SetAt sets the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetOk sets the value of Ok.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) SetOk(val bool) {
+	s.Ok = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKProofMethod string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKProofMethodDNSTxt    ExposureDeleteExposureTreeIDAutoScanOKProofMethod = "dns_txt"
+	ExposureDeleteExposureTreeIDAutoScanOKProofMethodBoxEgress ExposureDeleteExposureTreeIDAutoScanOKProofMethod = "box_egress"
+	ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPFile    ExposureDeleteExposureTreeIDAutoScanOKProofMethod = "ip_file"
+	ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPPtr     ExposureDeleteExposureTreeIDAutoScanOKProofMethod = "ip_ptr"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKProofMethod values.
+func (ExposureDeleteExposureTreeIDAutoScanOKProofMethod) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKProofMethod {
+	return []ExposureDeleteExposureTreeIDAutoScanOKProofMethod{
+		ExposureDeleteExposureTreeIDAutoScanOKProofMethodDNSTxt,
+		ExposureDeleteExposureTreeIDAutoScanOKProofMethodBoxEgress,
+		ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPFile,
+		ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPPtr,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKProofMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodDNSTxt:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodBoxEgress:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPFile:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPPtr:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofMethod) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKProofMethod(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodDNSTxt:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofMethodDNSTxt
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodBoxEgress:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofMethodBoxEgress
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPFile:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPFile
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPPtr:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofMethodIPPtr
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Proven: this node's own proof holds; covered: the proof of an ancestor covers it (covered_by);
+// missing: never proved, or the proof was withdrawn (the target whose record proved it was removed);
+// expired: the proof has not passed for 90 days. The page shows two states: proven (proven, covered)
+// and not proven (missing, expired). A check that did not find the proof is shown in last_check and
+// changes the state only once the 90 days have passed.
+type ExposureDeleteExposureTreeIDAutoScanOKProofState string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKProofStateProven  ExposureDeleteExposureTreeIDAutoScanOKProofState = "proven"
+	ExposureDeleteExposureTreeIDAutoScanOKProofStateCovered ExposureDeleteExposureTreeIDAutoScanOKProofState = "covered"
+	ExposureDeleteExposureTreeIDAutoScanOKProofStateMissing ExposureDeleteExposureTreeIDAutoScanOKProofState = "missing"
+	ExposureDeleteExposureTreeIDAutoScanOKProofStateExpired ExposureDeleteExposureTreeIDAutoScanOKProofState = "expired"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKProofState values.
+func (ExposureDeleteExposureTreeIDAutoScanOKProofState) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKProofState {
+	return []ExposureDeleteExposureTreeIDAutoScanOKProofState{
+		ExposureDeleteExposureTreeIDAutoScanOKProofStateProven,
+		ExposureDeleteExposureTreeIDAutoScanOKProofStateCovered,
+		ExposureDeleteExposureTreeIDAutoScanOKProofStateMissing,
+		ExposureDeleteExposureTreeIDAutoScanOKProofStateExpired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKProofState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateProven:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateCovered:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateMissing:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateExpired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKProofState) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKProofState(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateProven:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofStateProven
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateCovered:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofStateCovered
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateMissing:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofStateMissing
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKProofStateExpired:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKProofStateExpired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKRiskAckNotice) SetVersion(val string) {
+	s.Version = val
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKScopeMode string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelf     ExposureDeleteExposureTreeIDAutoScanOKScopeMode = "self"
+	ExposureDeleteExposureTreeIDAutoScanOKScopeModeAll      ExposureDeleteExposureTreeIDAutoScanOKScopeMode = "all"
+	ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelected ExposureDeleteExposureTreeIDAutoScanOKScopeMode = "selected"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKScopeMode values.
+func (ExposureDeleteExposureTreeIDAutoScanOKScopeMode) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKScopeMode {
+	return []ExposureDeleteExposureTreeIDAutoScanOKScopeMode{
+		ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelf,
+		ExposureDeleteExposureTreeIDAutoScanOKScopeModeAll,
+		ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelected,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKScopeMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelf:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKScopeModeAll:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelected:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKScopeMode) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKScopeMode(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelf:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelf
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKScopeModeAll:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKScopeModeAll
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelected:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKScopeModeSelected
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureDeleteExposureTreeIDAutoScanOKTerms struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// Testing terms only: the disruptive checks are included (always for the current terms); false for the
+	// scan confirmation.
+	Disruptive bool `json:"disruptive"`
+	// The exact text accepted, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) GetBy() string {
+	return s.By
+}
+
+// GetDisruptive returns the value of Disruptive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) GetDisruptive() bool {
+	return s.Disruptive
+}
+
+// GetText returns the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) GetVersion() string {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) SetBy(val string) {
+	s.By = val
+}
+
+// SetDisruptive sets the value of Disruptive.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) SetDisruptive(val bool) {
+	s.Disruptive = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTerms) SetVersion(val string) {
+	s.Version = val
+}
+
+// The testing terms for this node, accepted by default, to read.
+type ExposureDeleteExposureTreeIDAutoScanOKTermsNotice struct {
+	// The terms with the target in them, one paragraph per line; the disruptive checks are one of the
+	// paragraphs.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTermsNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTermsNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTermsNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKTermsNotice) SetVersion(val string) {
+	s.Version = val
+}
+
 type ExposureDeleteExposureTreeIDIgnore string
 
 const (
@@ -53774,6 +55918,8 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemState) UnmarshalText(data []b
 }
 
 type ExposureGetExposureTreeIDOK struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposureGetExposureTreeIDOKAutoScan `json:"auto_scan"`
 	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
 	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
 	// records it, an operator's is refused); null when it can be scanned.
@@ -53790,7 +55936,8 @@ type ExposureGetExposureTreeIDOK struct {
 	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
 	// paths it leaves out.
 	DeepSettings ExposureGetExposureTreeIDOKDeepSettings `json:"deep_settings"`
-	// The node is scanned, by Scan now and by its schedule.
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
 	Enabled bool                            `json:"enabled"`
 	ID      string                          `json:"id"`
 	Kind    ExposureGetExposureTreeIDOKKind `json:"kind"`
@@ -53798,8 +55945,9 @@ type ExposureGetExposureTreeIDOK struct {
 	LastScan NilExposureGetExposureTreeIDOKLastScan `json:"last_scan"`
 	Origin   ExposureGetExposureTreeIDOKOrigin      `json:"origin"`
 	// The domain target this node sits under; null at the top of the tree.
-	ParentID NilString                        `json:"parent_id"`
-	Proof    ExposureGetExposureTreeIDOKProof `json:"proof"`
+	ParentID      NilString                                `json:"parent_id"`
+	Proof         ExposureGetExposureTreeIDOKProof         `json:"proof"`
+	RiskAckNotice ExposureGetExposureTreeIDOKRiskAckNotice `json:"risk_ack_notice"`
 	// The key of its schedule in the shared schedules: exposure.target:.
 	ScheduleKey string `json:"schedule_key"`
 	// Domains: self scans only this name; all this name and every name found under it; selected this name
@@ -53814,6 +55962,11 @@ type ExposureGetExposureTreeIDOK struct {
 	// anything.
 	TermsWarning NilString `json:"terms_warning"`
 	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposureGetExposureTreeIDOK) GetAutoScan() ExposureGetExposureTreeIDOKAutoScan {
+	return s.AutoScan
 }
 
 // GetBlocked returns the value of Blocked.
@@ -53886,6 +56039,11 @@ func (s *ExposureGetExposureTreeIDOK) GetProof() ExposureGetExposureTreeIDOKProo
 	return s.Proof
 }
 
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposureGetExposureTreeIDOK) GetRiskAckNotice() ExposureGetExposureTreeIDOKRiskAckNotice {
+	return s.RiskAckNotice
+}
+
 // GetScheduleKey returns the value of ScheduleKey.
 func (s *ExposureGetExposureTreeIDOK) GetScheduleKey() string {
 	return s.ScheduleKey
@@ -53914,6 +56072,11 @@ func (s *ExposureGetExposureTreeIDOK) GetTermsWarning() NilString {
 // GetValue returns the value of Value.
 func (s *ExposureGetExposureTreeIDOK) GetValue() string {
 	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposureGetExposureTreeIDOK) SetAutoScan(val ExposureGetExposureTreeIDOKAutoScan) {
+	s.AutoScan = val
 }
 
 // SetBlocked sets the value of Blocked.
@@ -53986,6 +56149,11 @@ func (s *ExposureGetExposureTreeIDOK) SetProof(val ExposureGetExposureTreeIDOKPr
 	s.Proof = val
 }
 
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposureGetExposureTreeIDOK) SetRiskAckNotice(val ExposureGetExposureTreeIDOKRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
 // SetScheduleKey sets the value of ScheduleKey.
 func (s *ExposureGetExposureTreeIDOK) SetScheduleKey(val string) {
 	s.ScheduleKey = val
@@ -54014,6 +56182,397 @@ func (s *ExposureGetExposureTreeIDOK) SetTermsWarning(val NilString) {
 // SetValue sets the value of Value.
 func (s *ExposureGetExposureTreeIDOK) SetValue(val string) {
 	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposureGetExposureTreeIDOKAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposureGetExposureTreeIDOKAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposureGetExposureTreeIDOKAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposureGetExposureTreeIDOKAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposureGetExposureTreeIDOKAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposureGetExposureTreeIDOKAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                              `json:"updated_at"`
+	UpdatedBy NilString                                `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetChecks() NilExposureGetExposureTreeIDOKAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetLastRun() NilExposureGetExposureTreeIDOKAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetLight() NilExposureGetExposureTreeIDOKAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetRiskAck() NilExposureGetExposureTreeIDOKAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetState() ExposureGetExposureTreeIDOKAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposureGetExposureTreeIDOKAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetChecks(val NilExposureGetExposureTreeIDOKAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetLastRun(val NilExposureGetExposureTreeIDOKAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetLight(val NilExposureGetExposureTreeIDOKAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetRiskAck(val NilExposureGetExposureTreeIDOKAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetState(val ExposureGetExposureTreeIDOKAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposureGetExposureTreeIDOKAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposureGetExposureTreeIDOKAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposureGetExposureTreeIDOKAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposureGetExposureTreeIDOKAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposureGetExposureTreeIDOKAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposureGetExposureTreeIDOKAutoScanLight string
+
+const (
+	ExposureGetExposureTreeIDOKAutoScanLightOk     ExposureGetExposureTreeIDOKAutoScanLight = "ok"
+	ExposureGetExposureTreeIDOKAutoScanLightWarn   ExposureGetExposureTreeIDOKAutoScanLight = "warn"
+	ExposureGetExposureTreeIDOKAutoScanLightFailed ExposureGetExposureTreeIDOKAutoScanLight = "failed"
+	ExposureGetExposureTreeIDOKAutoScanLightOff    ExposureGetExposureTreeIDOKAutoScanLight = "off"
+)
+
+// AllValues returns all ExposureGetExposureTreeIDOKAutoScanLight values.
+func (ExposureGetExposureTreeIDOKAutoScanLight) AllValues() []ExposureGetExposureTreeIDOKAutoScanLight {
+	return []ExposureGetExposureTreeIDOKAutoScanLight{
+		ExposureGetExposureTreeIDOKAutoScanLightOk,
+		ExposureGetExposureTreeIDOKAutoScanLightWarn,
+		ExposureGetExposureTreeIDOKAutoScanLightFailed,
+		ExposureGetExposureTreeIDOKAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureTreeIDOKAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureTreeIDOKAutoScanLightOk:
+		return []byte(s), nil
+	case ExposureGetExposureTreeIDOKAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposureGetExposureTreeIDOKAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposureGetExposureTreeIDOKAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureTreeIDOKAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureTreeIDOKAutoScanLight(data) {
+	case ExposureGetExposureTreeIDOKAutoScanLightOk:
+		*s = ExposureGetExposureTreeIDOKAutoScanLightOk
+		return nil
+	case ExposureGetExposureTreeIDOKAutoScanLightWarn:
+		*s = ExposureGetExposureTreeIDOKAutoScanLightWarn
+		return nil
+	case ExposureGetExposureTreeIDOKAutoScanLightFailed:
+		*s = ExposureGetExposureTreeIDOKAutoScanLightFailed
+		return nil
+	case ExposureGetExposureTreeIDOKAutoScanLightOff:
+		*s = ExposureGetExposureTreeIDOKAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureTreeIDOKAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposureGetExposureTreeIDOKAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposureGetExposureTreeIDOKAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposureGetExposureTreeIDOKAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposureGetExposureTreeIDOKAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposureGetExposureTreeIDOKAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposureGetExposureTreeIDOKAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposureGetExposureTreeIDOKAutoScanState string
+
+const (
+	ExposureGetExposureTreeIDOKAutoScanStateNone ExposureGetExposureTreeIDOKAutoScanState = "none"
+	ExposureGetExposureTreeIDOKAutoScanStateOn   ExposureGetExposureTreeIDOKAutoScanState = "on"
+	ExposureGetExposureTreeIDOKAutoScanStateOff  ExposureGetExposureTreeIDOKAutoScanState = "off"
+)
+
+// AllValues returns all ExposureGetExposureTreeIDOKAutoScanState values.
+func (ExposureGetExposureTreeIDOKAutoScanState) AllValues() []ExposureGetExposureTreeIDOKAutoScanState {
+	return []ExposureGetExposureTreeIDOKAutoScanState{
+		ExposureGetExposureTreeIDOKAutoScanStateNone,
+		ExposureGetExposureTreeIDOKAutoScanStateOn,
+		ExposureGetExposureTreeIDOKAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureTreeIDOKAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureTreeIDOKAutoScanStateNone:
+		return []byte(s), nil
+	case ExposureGetExposureTreeIDOKAutoScanStateOn:
+		return []byte(s), nil
+	case ExposureGetExposureTreeIDOKAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureTreeIDOKAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureTreeIDOKAutoScanState(data) {
+	case ExposureGetExposureTreeIDOKAutoScanStateNone:
+		*s = ExposureGetExposureTreeIDOKAutoScanStateNone
+		return nil
+	case ExposureGetExposureTreeIDOKAutoScanStateOn:
+		*s = ExposureGetExposureTreeIDOKAutoScanStateOn
+		return nil
+	case ExposureGetExposureTreeIDOKAutoScanStateOff:
+		*s = ExposureGetExposureTreeIDOKAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ExposureGetExposureTreeIDOKBlocked string
@@ -55339,6 +57898,32 @@ func (s *ExposureGetExposureTreeIDOKProofState) UnmarshalText(data []byte) error
 	}
 }
 
+type ExposureGetExposureTreeIDOKRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposureGetExposureTreeIDOKRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureGetExposureTreeIDOKRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposureGetExposureTreeIDOKRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureGetExposureTreeIDOKRiskAckNotice) SetVersion(val string) {
+	s.Version = val
+}
+
 type ExposureGetExposureTreeIDOKScopeMode string
 
 const (
@@ -56490,6 +59075,8 @@ func (s *ExposureGetExposureTreeOKIgnoredItem) SetValue(val string) {
 }
 
 type ExposureGetExposureTreeOKItemsItem struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposureGetExposureTreeOKItemsItemAutoScan `json:"auto_scan"`
 	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
 	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
 	// records it, an operator's is refused); null when it can be scanned.
@@ -56506,7 +59093,8 @@ type ExposureGetExposureTreeOKItemsItem struct {
 	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
 	// paths it leaves out.
 	DeepSettings ExposureGetExposureTreeOKItemsItemDeepSettings `json:"deep_settings"`
-	// The node is scanned, by Scan now and by its schedule.
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
 	Enabled bool                                   `json:"enabled"`
 	ID      string                                 `json:"id"`
 	Kind    ExposureGetExposureTreeOKItemsItemKind `json:"kind"`
@@ -56514,8 +59102,9 @@ type ExposureGetExposureTreeOKItemsItem struct {
 	LastScan NilExposureGetExposureTreeOKItemsItemLastScan `json:"last_scan"`
 	Origin   ExposureGetExposureTreeOKItemsItemOrigin      `json:"origin"`
 	// The domain target this node sits under; null at the top of the tree.
-	ParentID NilString                               `json:"parent_id"`
-	Proof    ExposureGetExposureTreeOKItemsItemProof `json:"proof"`
+	ParentID      NilString                                       `json:"parent_id"`
+	Proof         ExposureGetExposureTreeOKItemsItemProof         `json:"proof"`
+	RiskAckNotice ExposureGetExposureTreeOKItemsItemRiskAckNotice `json:"risk_ack_notice"`
 	// The key of its schedule in the shared schedules: exposure.target:.
 	ScheduleKey string `json:"schedule_key"`
 	// Domains: self scans only this name; all this name and every name found under it; selected this name
@@ -56530,6 +59119,11 @@ type ExposureGetExposureTreeOKItemsItem struct {
 	// anything.
 	TermsWarning NilString `json:"terms_warning"`
 	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposureGetExposureTreeOKItemsItem) GetAutoScan() ExposureGetExposureTreeOKItemsItemAutoScan {
+	return s.AutoScan
 }
 
 // GetBlocked returns the value of Blocked.
@@ -56602,6 +59196,11 @@ func (s *ExposureGetExposureTreeOKItemsItem) GetProof() ExposureGetExposureTreeO
 	return s.Proof
 }
 
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposureGetExposureTreeOKItemsItem) GetRiskAckNotice() ExposureGetExposureTreeOKItemsItemRiskAckNotice {
+	return s.RiskAckNotice
+}
+
 // GetScheduleKey returns the value of ScheduleKey.
 func (s *ExposureGetExposureTreeOKItemsItem) GetScheduleKey() string {
 	return s.ScheduleKey
@@ -56630,6 +59229,11 @@ func (s *ExposureGetExposureTreeOKItemsItem) GetTermsWarning() NilString {
 // GetValue returns the value of Value.
 func (s *ExposureGetExposureTreeOKItemsItem) GetValue() string {
 	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposureGetExposureTreeOKItemsItem) SetAutoScan(val ExposureGetExposureTreeOKItemsItemAutoScan) {
+	s.AutoScan = val
 }
 
 // SetBlocked sets the value of Blocked.
@@ -56702,6 +59306,11 @@ func (s *ExposureGetExposureTreeOKItemsItem) SetProof(val ExposureGetExposureTre
 	s.Proof = val
 }
 
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposureGetExposureTreeOKItemsItem) SetRiskAckNotice(val ExposureGetExposureTreeOKItemsItemRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
 // SetScheduleKey sets the value of ScheduleKey.
 func (s *ExposureGetExposureTreeOKItemsItem) SetScheduleKey(val string) {
 	s.ScheduleKey = val
@@ -56730,6 +59339,397 @@ func (s *ExposureGetExposureTreeOKItemsItem) SetTermsWarning(val NilString) {
 // SetValue sets the value of Value.
 func (s *ExposureGetExposureTreeOKItemsItem) SetValue(val string) {
 	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposureGetExposureTreeOKItemsItemAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposureGetExposureTreeOKItemsItemAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposureGetExposureTreeOKItemsItemAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposureGetExposureTreeOKItemsItemAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposureGetExposureTreeOKItemsItemAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                                     `json:"updated_at"`
+	UpdatedBy NilString                                       `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetChecks() NilExposureGetExposureTreeOKItemsItemAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetLastRun() NilExposureGetExposureTreeOKItemsItemAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetLight() NilExposureGetExposureTreeOKItemsItemAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetRiskAck() NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetState() ExposureGetExposureTreeOKItemsItemAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetChecks(val NilExposureGetExposureTreeOKItemsItemAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetLastRun(val NilExposureGetExposureTreeOKItemsItemAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetLight(val NilExposureGetExposureTreeOKItemsItemAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetRiskAck(val NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetState(val ExposureGetExposureTreeOKItemsItemAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposureGetExposureTreeOKItemsItemAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposureGetExposureTreeOKItemsItemAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposureGetExposureTreeOKItemsItemAutoScanLight string
+
+const (
+	ExposureGetExposureTreeOKItemsItemAutoScanLightOk     ExposureGetExposureTreeOKItemsItemAutoScanLight = "ok"
+	ExposureGetExposureTreeOKItemsItemAutoScanLightWarn   ExposureGetExposureTreeOKItemsItemAutoScanLight = "warn"
+	ExposureGetExposureTreeOKItemsItemAutoScanLightFailed ExposureGetExposureTreeOKItemsItemAutoScanLight = "failed"
+	ExposureGetExposureTreeOKItemsItemAutoScanLightOff    ExposureGetExposureTreeOKItemsItemAutoScanLight = "off"
+)
+
+// AllValues returns all ExposureGetExposureTreeOKItemsItemAutoScanLight values.
+func (ExposureGetExposureTreeOKItemsItemAutoScanLight) AllValues() []ExposureGetExposureTreeOKItemsItemAutoScanLight {
+	return []ExposureGetExposureTreeOKItemsItemAutoScanLight{
+		ExposureGetExposureTreeOKItemsItemAutoScanLightOk,
+		ExposureGetExposureTreeOKItemsItemAutoScanLightWarn,
+		ExposureGetExposureTreeOKItemsItemAutoScanLightFailed,
+		ExposureGetExposureTreeOKItemsItemAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureTreeOKItemsItemAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightOk:
+		return []byte(s), nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureTreeOKItemsItemAutoScanLight(data) {
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightOk:
+		*s = ExposureGetExposureTreeOKItemsItemAutoScanLightOk
+		return nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightWarn:
+		*s = ExposureGetExposureTreeOKItemsItemAutoScanLightWarn
+		return nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightFailed:
+		*s = ExposureGetExposureTreeOKItemsItemAutoScanLightFailed
+		return nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanLightOff:
+		*s = ExposureGetExposureTreeOKItemsItemAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureTreeOKItemsItemAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposureGetExposureTreeOKItemsItemAutoScanState string
+
+const (
+	ExposureGetExposureTreeOKItemsItemAutoScanStateNone ExposureGetExposureTreeOKItemsItemAutoScanState = "none"
+	ExposureGetExposureTreeOKItemsItemAutoScanStateOn   ExposureGetExposureTreeOKItemsItemAutoScanState = "on"
+	ExposureGetExposureTreeOKItemsItemAutoScanStateOff  ExposureGetExposureTreeOKItemsItemAutoScanState = "off"
+)
+
+// AllValues returns all ExposureGetExposureTreeOKItemsItemAutoScanState values.
+func (ExposureGetExposureTreeOKItemsItemAutoScanState) AllValues() []ExposureGetExposureTreeOKItemsItemAutoScanState {
+	return []ExposureGetExposureTreeOKItemsItemAutoScanState{
+		ExposureGetExposureTreeOKItemsItemAutoScanStateNone,
+		ExposureGetExposureTreeOKItemsItemAutoScanStateOn,
+		ExposureGetExposureTreeOKItemsItemAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureTreeOKItemsItemAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureTreeOKItemsItemAutoScanStateNone:
+		return []byte(s), nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanStateOn:
+		return []byte(s), nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureTreeOKItemsItemAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureTreeOKItemsItemAutoScanState(data) {
+	case ExposureGetExposureTreeOKItemsItemAutoScanStateNone:
+		*s = ExposureGetExposureTreeOKItemsItemAutoScanStateNone
+		return nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanStateOn:
+		*s = ExposureGetExposureTreeOKItemsItemAutoScanStateOn
+		return nil
+	case ExposureGetExposureTreeOKItemsItemAutoScanStateOff:
+		*s = ExposureGetExposureTreeOKItemsItemAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ExposureGetExposureTreeOKItemsItemBlocked string
@@ -58055,6 +61055,32 @@ func (s *ExposureGetExposureTreeOKItemsItemProofState) UnmarshalText(data []byte
 	}
 }
 
+type ExposureGetExposureTreeOKItemsItemRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposureGetExposureTreeOKItemsItemRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureGetExposureTreeOKItemsItemRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposureGetExposureTreeOKItemsItemRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureGetExposureTreeOKItemsItemRiskAckNotice) SetVersion(val string) {
+	s.Version = val
+}
+
 type ExposureGetExposureTreeOKItemsItemScopeMode string
 
 const (
@@ -58193,6 +61219,8 @@ func (s *ExposureGetExposureTreeOKItemsItemTermsNotice) SetVersion(val string) {
 }
 
 type ExposurePatchExposureTreeIDOK struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposurePatchExposureTreeIDOKAutoScan `json:"auto_scan"`
 	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
 	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
 	// records it, an operator's is refused); null when it can be scanned.
@@ -58209,7 +61237,8 @@ type ExposurePatchExposureTreeIDOK struct {
 	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
 	// paths it leaves out.
 	DeepSettings ExposurePatchExposureTreeIDOKDeepSettings `json:"deep_settings"`
-	// The node is scanned, by Scan now and by its schedule.
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
 	Enabled bool                              `json:"enabled"`
 	ID      string                            `json:"id"`
 	Kind    ExposurePatchExposureTreeIDOKKind `json:"kind"`
@@ -58217,8 +61246,9 @@ type ExposurePatchExposureTreeIDOK struct {
 	LastScan NilExposurePatchExposureTreeIDOKLastScan `json:"last_scan"`
 	Origin   ExposurePatchExposureTreeIDOKOrigin      `json:"origin"`
 	// The domain target this node sits under; null at the top of the tree.
-	ParentID NilString                          `json:"parent_id"`
-	Proof    ExposurePatchExposureTreeIDOKProof `json:"proof"`
+	ParentID      NilString                                  `json:"parent_id"`
+	Proof         ExposurePatchExposureTreeIDOKProof         `json:"proof"`
+	RiskAckNotice ExposurePatchExposureTreeIDOKRiskAckNotice `json:"risk_ack_notice"`
 	// The key of its schedule in the shared schedules: exposure.target:.
 	ScheduleKey string `json:"schedule_key"`
 	// Domains: self scans only this name; all this name and every name found under it; selected this name
@@ -58233,6 +61263,11 @@ type ExposurePatchExposureTreeIDOK struct {
 	// anything.
 	TermsWarning NilString `json:"terms_warning"`
 	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposurePatchExposureTreeIDOK) GetAutoScan() ExposurePatchExposureTreeIDOKAutoScan {
+	return s.AutoScan
 }
 
 // GetBlocked returns the value of Blocked.
@@ -58305,6 +61340,11 @@ func (s *ExposurePatchExposureTreeIDOK) GetProof() ExposurePatchExposureTreeIDOK
 	return s.Proof
 }
 
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposurePatchExposureTreeIDOK) GetRiskAckNotice() ExposurePatchExposureTreeIDOKRiskAckNotice {
+	return s.RiskAckNotice
+}
+
 // GetScheduleKey returns the value of ScheduleKey.
 func (s *ExposurePatchExposureTreeIDOK) GetScheduleKey() string {
 	return s.ScheduleKey
@@ -58333,6 +61373,11 @@ func (s *ExposurePatchExposureTreeIDOK) GetTermsWarning() NilString {
 // GetValue returns the value of Value.
 func (s *ExposurePatchExposureTreeIDOK) GetValue() string {
 	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposurePatchExposureTreeIDOK) SetAutoScan(val ExposurePatchExposureTreeIDOKAutoScan) {
+	s.AutoScan = val
 }
 
 // SetBlocked sets the value of Blocked.
@@ -58405,6 +61450,11 @@ func (s *ExposurePatchExposureTreeIDOK) SetProof(val ExposurePatchExposureTreeID
 	s.Proof = val
 }
 
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposurePatchExposureTreeIDOK) SetRiskAckNotice(val ExposurePatchExposureTreeIDOKRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
 // SetScheduleKey sets the value of ScheduleKey.
 func (s *ExposurePatchExposureTreeIDOK) SetScheduleKey(val string) {
 	s.ScheduleKey = val
@@ -58433,6 +61483,397 @@ func (s *ExposurePatchExposureTreeIDOK) SetTermsWarning(val NilString) {
 // SetValue sets the value of Value.
 func (s *ExposurePatchExposureTreeIDOK) SetValue(val string) {
 	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposurePatchExposureTreeIDOKAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposurePatchExposureTreeIDOKAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposurePatchExposureTreeIDOKAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposurePatchExposureTreeIDOKAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposurePatchExposureTreeIDOKAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposurePatchExposureTreeIDOKAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                                `json:"updated_at"`
+	UpdatedBy NilString                                  `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetChecks() NilExposurePatchExposureTreeIDOKAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetLastRun() NilExposurePatchExposureTreeIDOKAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetLight() NilExposurePatchExposureTreeIDOKAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetRiskAck() NilExposurePatchExposureTreeIDOKAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetState() ExposurePatchExposureTreeIDOKAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetChecks(val NilExposurePatchExposureTreeIDOKAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetLastRun(val NilExposurePatchExposureTreeIDOKAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetLight(val NilExposurePatchExposureTreeIDOKAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetRiskAck(val NilExposurePatchExposureTreeIDOKAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetState(val ExposurePatchExposureTreeIDOKAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposurePatchExposureTreeIDOKAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposurePatchExposureTreeIDOKAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposurePatchExposureTreeIDOKAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposurePatchExposureTreeIDOKAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposurePatchExposureTreeIDOKAutoScanLight string
+
+const (
+	ExposurePatchExposureTreeIDOKAutoScanLightOk     ExposurePatchExposureTreeIDOKAutoScanLight = "ok"
+	ExposurePatchExposureTreeIDOKAutoScanLightWarn   ExposurePatchExposureTreeIDOKAutoScanLight = "warn"
+	ExposurePatchExposureTreeIDOKAutoScanLightFailed ExposurePatchExposureTreeIDOKAutoScanLight = "failed"
+	ExposurePatchExposureTreeIDOKAutoScanLightOff    ExposurePatchExposureTreeIDOKAutoScanLight = "off"
+)
+
+// AllValues returns all ExposurePatchExposureTreeIDOKAutoScanLight values.
+func (ExposurePatchExposureTreeIDOKAutoScanLight) AllValues() []ExposurePatchExposureTreeIDOKAutoScanLight {
+	return []ExposurePatchExposureTreeIDOKAutoScanLight{
+		ExposurePatchExposureTreeIDOKAutoScanLightOk,
+		ExposurePatchExposureTreeIDOKAutoScanLightWarn,
+		ExposurePatchExposureTreeIDOKAutoScanLightFailed,
+		ExposurePatchExposureTreeIDOKAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePatchExposureTreeIDOKAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePatchExposureTreeIDOKAutoScanLightOk:
+		return []byte(s), nil
+	case ExposurePatchExposureTreeIDOKAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposurePatchExposureTreeIDOKAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposurePatchExposureTreeIDOKAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePatchExposureTreeIDOKAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposurePatchExposureTreeIDOKAutoScanLight(data) {
+	case ExposurePatchExposureTreeIDOKAutoScanLightOk:
+		*s = ExposurePatchExposureTreeIDOKAutoScanLightOk
+		return nil
+	case ExposurePatchExposureTreeIDOKAutoScanLightWarn:
+		*s = ExposurePatchExposureTreeIDOKAutoScanLightWarn
+		return nil
+	case ExposurePatchExposureTreeIDOKAutoScanLightFailed:
+		*s = ExposurePatchExposureTreeIDOKAutoScanLightFailed
+		return nil
+	case ExposurePatchExposureTreeIDOKAutoScanLightOff:
+		*s = ExposurePatchExposureTreeIDOKAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePatchExposureTreeIDOKAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePatchExposureTreeIDOKAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposurePatchExposureTreeIDOKAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePatchExposureTreeIDOKAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePatchExposureTreeIDOKAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposurePatchExposureTreeIDOKAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePatchExposureTreeIDOKAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposurePatchExposureTreeIDOKAutoScanState string
+
+const (
+	ExposurePatchExposureTreeIDOKAutoScanStateNone ExposurePatchExposureTreeIDOKAutoScanState = "none"
+	ExposurePatchExposureTreeIDOKAutoScanStateOn   ExposurePatchExposureTreeIDOKAutoScanState = "on"
+	ExposurePatchExposureTreeIDOKAutoScanStateOff  ExposurePatchExposureTreeIDOKAutoScanState = "off"
+)
+
+// AllValues returns all ExposurePatchExposureTreeIDOKAutoScanState values.
+func (ExposurePatchExposureTreeIDOKAutoScanState) AllValues() []ExposurePatchExposureTreeIDOKAutoScanState {
+	return []ExposurePatchExposureTreeIDOKAutoScanState{
+		ExposurePatchExposureTreeIDOKAutoScanStateNone,
+		ExposurePatchExposureTreeIDOKAutoScanStateOn,
+		ExposurePatchExposureTreeIDOKAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePatchExposureTreeIDOKAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePatchExposureTreeIDOKAutoScanStateNone:
+		return []byte(s), nil
+	case ExposurePatchExposureTreeIDOKAutoScanStateOn:
+		return []byte(s), nil
+	case ExposurePatchExposureTreeIDOKAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePatchExposureTreeIDOKAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposurePatchExposureTreeIDOKAutoScanState(data) {
+	case ExposurePatchExposureTreeIDOKAutoScanStateNone:
+		*s = ExposurePatchExposureTreeIDOKAutoScanStateNone
+		return nil
+	case ExposurePatchExposureTreeIDOKAutoScanStateOn:
+		*s = ExposurePatchExposureTreeIDOKAutoScanStateOn
+		return nil
+	case ExposurePatchExposureTreeIDOKAutoScanStateOff:
+		*s = ExposurePatchExposureTreeIDOKAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ExposurePatchExposureTreeIDOKBlocked string
@@ -59756,6 +63197,32 @@ func (s *ExposurePatchExposureTreeIDOKProofState) UnmarshalText(data []byte) err
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type ExposurePatchExposureTreeIDOKRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePatchExposureTreeIDOKRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePatchExposureTreeIDOKRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePatchExposureTreeIDOKRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePatchExposureTreeIDOKRiskAckNotice) SetVersion(val string) {
+	s.Version = val
 }
 
 type ExposurePatchExposureTreeIDOKScopeMode string
@@ -61748,6 +65215,8 @@ func (s *ExposurePostExposureIssuesReopenReq) SetIds(val []string) {
 }
 
 type ExposurePostExposureTreeCreated struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposurePostExposureTreeCreatedAutoScan `json:"auto_scan"`
 	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
 	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
 	// records it, an operator's is refused); null when it can be scanned.
@@ -61764,7 +65233,8 @@ type ExposurePostExposureTreeCreated struct {
 	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
 	// paths it leaves out.
 	DeepSettings ExposurePostExposureTreeCreatedDeepSettings `json:"deep_settings"`
-	// The node is scanned, by Scan now and by its schedule.
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
 	Enabled bool                                `json:"enabled"`
 	ID      string                              `json:"id"`
 	Kind    ExposurePostExposureTreeCreatedKind `json:"kind"`
@@ -61772,8 +65242,9 @@ type ExposurePostExposureTreeCreated struct {
 	LastScan NilExposurePostExposureTreeCreatedLastScan `json:"last_scan"`
 	Origin   ExposurePostExposureTreeCreatedOrigin      `json:"origin"`
 	// The domain target this node sits under; null at the top of the tree.
-	ParentID NilString                            `json:"parent_id"`
-	Proof    ExposurePostExposureTreeCreatedProof `json:"proof"`
+	ParentID      NilString                                    `json:"parent_id"`
+	Proof         ExposurePostExposureTreeCreatedProof         `json:"proof"`
+	RiskAckNotice ExposurePostExposureTreeCreatedRiskAckNotice `json:"risk_ack_notice"`
 	// The key of its schedule in the shared schedules: exposure.target:.
 	ScheduleKey string `json:"schedule_key"`
 	// Domains: self scans only this name; all this name and every name found under it; selected this name
@@ -61788,6 +65259,11 @@ type ExposurePostExposureTreeCreated struct {
 	// anything.
 	TermsWarning NilString `json:"terms_warning"`
 	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposurePostExposureTreeCreated) GetAutoScan() ExposurePostExposureTreeCreatedAutoScan {
+	return s.AutoScan
 }
 
 // GetBlocked returns the value of Blocked.
@@ -61860,6 +65336,11 @@ func (s *ExposurePostExposureTreeCreated) GetProof() ExposurePostExposureTreeCre
 	return s.Proof
 }
 
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposurePostExposureTreeCreated) GetRiskAckNotice() ExposurePostExposureTreeCreatedRiskAckNotice {
+	return s.RiskAckNotice
+}
+
 // GetScheduleKey returns the value of ScheduleKey.
 func (s *ExposurePostExposureTreeCreated) GetScheduleKey() string {
 	return s.ScheduleKey
@@ -61888,6 +65369,11 @@ func (s *ExposurePostExposureTreeCreated) GetTermsWarning() NilString {
 // GetValue returns the value of Value.
 func (s *ExposurePostExposureTreeCreated) GetValue() string {
 	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposurePostExposureTreeCreated) SetAutoScan(val ExposurePostExposureTreeCreatedAutoScan) {
+	s.AutoScan = val
 }
 
 // SetBlocked sets the value of Blocked.
@@ -61960,6 +65446,11 @@ func (s *ExposurePostExposureTreeCreated) SetProof(val ExposurePostExposureTreeC
 	s.Proof = val
 }
 
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposurePostExposureTreeCreated) SetRiskAckNotice(val ExposurePostExposureTreeCreatedRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
 // SetScheduleKey sets the value of ScheduleKey.
 func (s *ExposurePostExposureTreeCreated) SetScheduleKey(val string) {
 	s.ScheduleKey = val
@@ -61988,6 +65479,397 @@ func (s *ExposurePostExposureTreeCreated) SetTermsWarning(val NilString) {
 // SetValue sets the value of Value.
 func (s *ExposurePostExposureTreeCreated) SetValue(val string) {
 	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposurePostExposureTreeCreatedAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposurePostExposureTreeCreatedAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposurePostExposureTreeCreatedAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposurePostExposureTreeCreatedAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposurePostExposureTreeCreatedAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposurePostExposureTreeCreatedAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                                  `json:"updated_at"`
+	UpdatedBy NilString                                    `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetChecks() NilExposurePostExposureTreeCreatedAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetLastRun() NilExposurePostExposureTreeCreatedAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetLight() NilExposurePostExposureTreeCreatedAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetRiskAck() NilExposurePostExposureTreeCreatedAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetState() ExposurePostExposureTreeCreatedAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposurePostExposureTreeCreatedAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetChecks(val NilExposurePostExposureTreeCreatedAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetLastRun(val NilExposurePostExposureTreeCreatedAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetLight(val NilExposurePostExposureTreeCreatedAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetRiskAck(val NilExposurePostExposureTreeCreatedAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetState(val ExposurePostExposureTreeCreatedAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposurePostExposureTreeCreatedAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposurePostExposureTreeCreatedAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposurePostExposureTreeCreatedAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposurePostExposureTreeCreatedAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposurePostExposureTreeCreatedAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposurePostExposureTreeCreatedAutoScanLight string
+
+const (
+	ExposurePostExposureTreeCreatedAutoScanLightOk     ExposurePostExposureTreeCreatedAutoScanLight = "ok"
+	ExposurePostExposureTreeCreatedAutoScanLightWarn   ExposurePostExposureTreeCreatedAutoScanLight = "warn"
+	ExposurePostExposureTreeCreatedAutoScanLightFailed ExposurePostExposureTreeCreatedAutoScanLight = "failed"
+	ExposurePostExposureTreeCreatedAutoScanLightOff    ExposurePostExposureTreeCreatedAutoScanLight = "off"
+)
+
+// AllValues returns all ExposurePostExposureTreeCreatedAutoScanLight values.
+func (ExposurePostExposureTreeCreatedAutoScanLight) AllValues() []ExposurePostExposureTreeCreatedAutoScanLight {
+	return []ExposurePostExposureTreeCreatedAutoScanLight{
+		ExposurePostExposureTreeCreatedAutoScanLightOk,
+		ExposurePostExposureTreeCreatedAutoScanLightWarn,
+		ExposurePostExposureTreeCreatedAutoScanLightFailed,
+		ExposurePostExposureTreeCreatedAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePostExposureTreeCreatedAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePostExposureTreeCreatedAutoScanLightOk:
+		return []byte(s), nil
+	case ExposurePostExposureTreeCreatedAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposurePostExposureTreeCreatedAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposurePostExposureTreeCreatedAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePostExposureTreeCreatedAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposurePostExposureTreeCreatedAutoScanLight(data) {
+	case ExposurePostExposureTreeCreatedAutoScanLightOk:
+		*s = ExposurePostExposureTreeCreatedAutoScanLightOk
+		return nil
+	case ExposurePostExposureTreeCreatedAutoScanLightWarn:
+		*s = ExposurePostExposureTreeCreatedAutoScanLightWarn
+		return nil
+	case ExposurePostExposureTreeCreatedAutoScanLightFailed:
+		*s = ExposurePostExposureTreeCreatedAutoScanLightFailed
+		return nil
+	case ExposurePostExposureTreeCreatedAutoScanLightOff:
+		*s = ExposurePostExposureTreeCreatedAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePostExposureTreeCreatedAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePostExposureTreeCreatedAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposurePostExposureTreeCreatedAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePostExposureTreeCreatedAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePostExposureTreeCreatedAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposurePostExposureTreeCreatedAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePostExposureTreeCreatedAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposurePostExposureTreeCreatedAutoScanState string
+
+const (
+	ExposurePostExposureTreeCreatedAutoScanStateNone ExposurePostExposureTreeCreatedAutoScanState = "none"
+	ExposurePostExposureTreeCreatedAutoScanStateOn   ExposurePostExposureTreeCreatedAutoScanState = "on"
+	ExposurePostExposureTreeCreatedAutoScanStateOff  ExposurePostExposureTreeCreatedAutoScanState = "off"
+)
+
+// AllValues returns all ExposurePostExposureTreeCreatedAutoScanState values.
+func (ExposurePostExposureTreeCreatedAutoScanState) AllValues() []ExposurePostExposureTreeCreatedAutoScanState {
+	return []ExposurePostExposureTreeCreatedAutoScanState{
+		ExposurePostExposureTreeCreatedAutoScanStateNone,
+		ExposurePostExposureTreeCreatedAutoScanStateOn,
+		ExposurePostExposureTreeCreatedAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePostExposureTreeCreatedAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePostExposureTreeCreatedAutoScanStateNone:
+		return []byte(s), nil
+	case ExposurePostExposureTreeCreatedAutoScanStateOn:
+		return []byte(s), nil
+	case ExposurePostExposureTreeCreatedAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePostExposureTreeCreatedAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposurePostExposureTreeCreatedAutoScanState(data) {
+	case ExposurePostExposureTreeCreatedAutoScanStateNone:
+		*s = ExposurePostExposureTreeCreatedAutoScanStateNone
+		return nil
+	case ExposurePostExposureTreeCreatedAutoScanStateOn:
+		*s = ExposurePostExposureTreeCreatedAutoScanStateOn
+		return nil
+	case ExposurePostExposureTreeCreatedAutoScanStateOff:
+		*s = ExposurePostExposureTreeCreatedAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ExposurePostExposureTreeCreatedBlocked string
@@ -63313,6 +67195,32 @@ func (s *ExposurePostExposureTreeCreatedProofState) UnmarshalText(data []byte) e
 	}
 }
 
+type ExposurePostExposureTreeCreatedRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePostExposureTreeCreatedRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePostExposureTreeCreatedRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePostExposureTreeCreatedRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePostExposureTreeCreatedRiskAckNotice) SetVersion(val string) {
+	s.Version = val
+}
+
 type ExposurePostExposureTreeCreatedScopeMode string
 
 const (
@@ -63896,6 +67804,8 @@ func (s *ExposurePostExposureTreeIDVerifyOK) SetVerified(val bool) {
 }
 
 type ExposurePostExposureTreeIDVerifyOKNode struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposurePostExposureTreeIDVerifyOKNodeAutoScan `json:"auto_scan"`
 	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
 	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
 	// records it, an operator's is refused); null when it can be scanned.
@@ -63912,7 +67822,8 @@ type ExposurePostExposureTreeIDVerifyOKNode struct {
 	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
 	// paths it leaves out.
 	DeepSettings ExposurePostExposureTreeIDVerifyOKNodeDeepSettings `json:"deep_settings"`
-	// The node is scanned, by Scan now and by its schedule.
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
 	Enabled bool                                       `json:"enabled"`
 	ID      string                                     `json:"id"`
 	Kind    ExposurePostExposureTreeIDVerifyOKNodeKind `json:"kind"`
@@ -63920,8 +67831,9 @@ type ExposurePostExposureTreeIDVerifyOKNode struct {
 	LastScan NilExposurePostExposureTreeIDVerifyOKNodeLastScan `json:"last_scan"`
 	Origin   ExposurePostExposureTreeIDVerifyOKNodeOrigin      `json:"origin"`
 	// The domain target this node sits under; null at the top of the tree.
-	ParentID NilString                                   `json:"parent_id"`
-	Proof    ExposurePostExposureTreeIDVerifyOKNodeProof `json:"proof"`
+	ParentID      NilString                                           `json:"parent_id"`
+	Proof         ExposurePostExposureTreeIDVerifyOKNodeProof         `json:"proof"`
+	RiskAckNotice ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice `json:"risk_ack_notice"`
 	// The key of its schedule in the shared schedules: exposure.target:.
 	ScheduleKey string `json:"schedule_key"`
 	// Domains: self scans only this name; all this name and every name found under it; selected this name
@@ -63936,6 +67848,11 @@ type ExposurePostExposureTreeIDVerifyOKNode struct {
 	// anything.
 	TermsWarning NilString `json:"terms_warning"`
 	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposurePostExposureTreeIDVerifyOKNode) GetAutoScan() ExposurePostExposureTreeIDVerifyOKNodeAutoScan {
+	return s.AutoScan
 }
 
 // GetBlocked returns the value of Blocked.
@@ -64008,6 +67925,11 @@ func (s *ExposurePostExposureTreeIDVerifyOKNode) GetProof() ExposurePostExposure
 	return s.Proof
 }
 
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposurePostExposureTreeIDVerifyOKNode) GetRiskAckNotice() ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice {
+	return s.RiskAckNotice
+}
+
 // GetScheduleKey returns the value of ScheduleKey.
 func (s *ExposurePostExposureTreeIDVerifyOKNode) GetScheduleKey() string {
 	return s.ScheduleKey
@@ -64036,6 +67958,11 @@ func (s *ExposurePostExposureTreeIDVerifyOKNode) GetTermsWarning() NilString {
 // GetValue returns the value of Value.
 func (s *ExposurePostExposureTreeIDVerifyOKNode) GetValue() string {
 	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposurePostExposureTreeIDVerifyOKNode) SetAutoScan(val ExposurePostExposureTreeIDVerifyOKNodeAutoScan) {
+	s.AutoScan = val
 }
 
 // SetBlocked sets the value of Blocked.
@@ -64108,6 +68035,11 @@ func (s *ExposurePostExposureTreeIDVerifyOKNode) SetProof(val ExposurePostExposu
 	s.Proof = val
 }
 
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposurePostExposureTreeIDVerifyOKNode) SetRiskAckNotice(val ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
 // SetScheduleKey sets the value of ScheduleKey.
 func (s *ExposurePostExposureTreeIDVerifyOKNode) SetScheduleKey(val string) {
 	s.ScheduleKey = val
@@ -64136,6 +68068,397 @@ func (s *ExposurePostExposureTreeIDVerifyOKNode) SetTermsWarning(val NilString) 
 // SetValue sets the value of Value.
 func (s *ExposurePostExposureTreeIDVerifyOKNode) SetValue(val string) {
 	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposurePostExposureTreeIDVerifyOKNodeAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposurePostExposureTreeIDVerifyOKNodeAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                                         `json:"updated_at"`
+	UpdatedBy NilString                                           `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetChecks() NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetLastRun() NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetLight() NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetRiskAck() NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetState() ExposurePostExposureTreeIDVerifyOKNodeAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetChecks(val NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetLastRun(val NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetLight(val NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetRiskAck(val NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetState(val ExposurePostExposureTreeIDVerifyOKNodeAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight string
+
+const (
+	ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOk     ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight = "ok"
+	ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightWarn   ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight = "warn"
+	ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightFailed ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight = "failed"
+	ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOff    ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight = "off"
+)
+
+// AllValues returns all ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight values.
+func (ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) AllValues() []ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight {
+	return []ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight{
+		ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOk,
+		ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightWarn,
+		ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightFailed,
+		ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOk:
+		return []byte(s), nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight(data) {
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOk:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOk
+		return nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightWarn:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightWarn
+		return nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightFailed:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightFailed
+		return nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOff:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposurePostExposureTreeIDVerifyOKNodeAutoScanState string
+
+const (
+	ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateNone ExposurePostExposureTreeIDVerifyOKNodeAutoScanState = "none"
+	ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOn   ExposurePostExposureTreeIDVerifyOKNodeAutoScanState = "on"
+	ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOff  ExposurePostExposureTreeIDVerifyOKNodeAutoScanState = "off"
+)
+
+// AllValues returns all ExposurePostExposureTreeIDVerifyOKNodeAutoScanState values.
+func (ExposurePostExposureTreeIDVerifyOKNodeAutoScanState) AllValues() []ExposurePostExposureTreeIDVerifyOKNodeAutoScanState {
+	return []ExposurePostExposureTreeIDVerifyOKNodeAutoScanState{
+		ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateNone,
+		ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOn,
+		ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePostExposureTreeIDVerifyOKNodeAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateNone:
+		return []byte(s), nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOn:
+		return []byte(s), nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposurePostExposureTreeIDVerifyOKNodeAutoScanState(data) {
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateNone:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateNone
+		return nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOn:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOn
+		return nil
+	case ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOff:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ExposurePostExposureTreeIDVerifyOKNodeBlocked string
@@ -65461,6 +69784,32 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeProofState) UnmarshalText(data []
 	}
 }
 
+type ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeRiskAckNotice) SetVersion(val string) {
+	s.Version = val
+}
+
 type ExposurePostExposureTreeIDVerifyOKNodeScopeMode string
 
 const (
@@ -66183,7 +70532,2538 @@ func (s *ExposurePutExposureGreenboneReq) SetEnabled(val bool) {
 	s.Enabled = val
 }
 
+type ExposurePutExposureTreeIDAutoScanOK struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposurePutExposureTreeIDAutoScanOKAutoScan `json:"auto_scan"`
+	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
+	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
+	// records it, an operator's is refused); null when it can be scanned.
+	Blocked NilExposurePutExposureTreeIDAutoScanOKBlocked `json:"blocked"`
+	// The scan confirmation recorded by the first Scan now of an administrator; null when none.
+	Commitment NilExposurePutExposureTreeIDAutoScanOKCommitment `json:"commitment"`
+	// The sentence the next Scan now of an administrator confirms; null once the node has a commitment of
+	// the current sentence.
+	CommitmentNotice NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice `json:"commitment_notice"`
+	Counts           ExposurePutExposureTreeIDAutoScanOKCounts              `json:"counts"`
+	CreatedAt        time.Time                                              `json:"created_at"`
+	// Scans of this node are deep scans: the current testing terms are accepted.
+	Deep bool `json:"deep"`
+	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
+	// paths it leaves out.
+	DeepSettings ExposurePutExposureTreeIDAutoScanOKDeepSettings `json:"deep_settings"`
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
+	Enabled bool                                    `json:"enabled"`
+	ID      string                                  `json:"id"`
+	Kind    ExposurePutExposureTreeIDAutoScanOKKind `json:"kind"`
+	// The newest run of this node, live or ended; null when never scanned.
+	LastScan NilExposurePutExposureTreeIDAutoScanOKLastScan `json:"last_scan"`
+	Origin   ExposurePutExposureTreeIDAutoScanOKOrigin      `json:"origin"`
+	// The domain target this node sits under; null at the top of the tree.
+	ParentID      NilString                                        `json:"parent_id"`
+	Proof         ExposurePutExposureTreeIDAutoScanOKProof         `json:"proof"`
+	RiskAckNotice ExposurePutExposureTreeIDAutoScanOKRiskAckNotice `json:"risk_ack_notice"`
+	// The key of its schedule in the shared schedules: exposure.target:.
+	ScheduleKey string `json:"schedule_key"`
+	// Domains: self scans only this name; all this name and every name found under it; selected this name
+	// and the names chosen (Host.selected). null for an IP.
+	ScopeMode NilExposurePutExposureTreeIDAutoScanOKScopeMode `json:"scope_mode"`
+	// An acceptance of the testing terms stored by an earlier release; null when none (the terms are
+	// accepted by default).
+	Terms NilExposurePutExposureTreeIDAutoScanOKTerms `json:"terms"`
+	// The testing terms for this node, accepted by default, to read.
+	TermsNotice ExposurePutExposureTreeIDAutoScanOKTermsNotice `json:"terms_notice"`
+	// IP behind carrier-grade NAT: the address is probably shared; a warning only, it does not stop
+	// anything.
+	TermsWarning NilString `json:"terms_warning"`
+	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetAutoScan() ExposurePutExposureTreeIDAutoScanOKAutoScan {
+	return s.AutoScan
+}
+
+// GetBlocked returns the value of Blocked.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetBlocked() NilExposurePutExposureTreeIDAutoScanOKBlocked {
+	return s.Blocked
+}
+
+// GetCommitment returns the value of Commitment.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetCommitment() NilExposurePutExposureTreeIDAutoScanOKCommitment {
+	return s.Commitment
+}
+
+// GetCommitmentNotice returns the value of CommitmentNotice.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetCommitmentNotice() NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice {
+	return s.CommitmentNotice
+}
+
+// GetCounts returns the value of Counts.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetCounts() ExposurePutExposureTreeIDAutoScanOKCounts {
+	return s.Counts
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetDeep returns the value of Deep.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetDeep() bool {
+	return s.Deep
+}
+
+// GetDeepSettings returns the value of DeepSettings.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetDeepSettings() ExposurePutExposureTreeIDAutoScanOKDeepSettings {
+	return s.DeepSettings
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetID returns the value of ID.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetKind() ExposurePutExposureTreeIDAutoScanOKKind {
+	return s.Kind
+}
+
+// GetLastScan returns the value of LastScan.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetLastScan() NilExposurePutExposureTreeIDAutoScanOKLastScan {
+	return s.LastScan
+}
+
+// GetOrigin returns the value of Origin.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetOrigin() ExposurePutExposureTreeIDAutoScanOKOrigin {
+	return s.Origin
+}
+
+// GetParentID returns the value of ParentID.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetParentID() NilString {
+	return s.ParentID
+}
+
+// GetProof returns the value of Proof.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetProof() ExposurePutExposureTreeIDAutoScanOKProof {
+	return s.Proof
+}
+
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetRiskAckNotice() ExposurePutExposureTreeIDAutoScanOKRiskAckNotice {
+	return s.RiskAckNotice
+}
+
+// GetScheduleKey returns the value of ScheduleKey.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetScheduleKey() string {
+	return s.ScheduleKey
+}
+
+// GetScopeMode returns the value of ScopeMode.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetScopeMode() NilExposurePutExposureTreeIDAutoScanOKScopeMode {
+	return s.ScopeMode
+}
+
+// GetTerms returns the value of Terms.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetTerms() NilExposurePutExposureTreeIDAutoScanOKTerms {
+	return s.Terms
+}
+
+// GetTermsNotice returns the value of TermsNotice.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetTermsNotice() ExposurePutExposureTreeIDAutoScanOKTermsNotice {
+	return s.TermsNotice
+}
+
+// GetTermsWarning returns the value of TermsWarning.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetTermsWarning() NilString {
+	return s.TermsWarning
+}
+
+// GetValue returns the value of Value.
+func (s *ExposurePutExposureTreeIDAutoScanOK) GetValue() string {
+	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetAutoScan(val ExposurePutExposureTreeIDAutoScanOKAutoScan) {
+	s.AutoScan = val
+}
+
+// SetBlocked sets the value of Blocked.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetBlocked(val NilExposurePutExposureTreeIDAutoScanOKBlocked) {
+	s.Blocked = val
+}
+
+// SetCommitment sets the value of Commitment.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetCommitment(val NilExposurePutExposureTreeIDAutoScanOKCommitment) {
+	s.Commitment = val
+}
+
+// SetCommitmentNotice sets the value of CommitmentNotice.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetCommitmentNotice(val NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice) {
+	s.CommitmentNotice = val
+}
+
+// SetCounts sets the value of Counts.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetCounts(val ExposurePutExposureTreeIDAutoScanOKCounts) {
+	s.Counts = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetDeep sets the value of Deep.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetDeep(val bool) {
+	s.Deep = val
+}
+
+// SetDeepSettings sets the value of DeepSettings.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetDeepSettings(val ExposurePutExposureTreeIDAutoScanOKDeepSettings) {
+	s.DeepSettings = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetKind(val ExposurePutExposureTreeIDAutoScanOKKind) {
+	s.Kind = val
+}
+
+// SetLastScan sets the value of LastScan.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetLastScan(val NilExposurePutExposureTreeIDAutoScanOKLastScan) {
+	s.LastScan = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetOrigin(val ExposurePutExposureTreeIDAutoScanOKOrigin) {
+	s.Origin = val
+}
+
+// SetParentID sets the value of ParentID.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetParentID(val NilString) {
+	s.ParentID = val
+}
+
+// SetProof sets the value of Proof.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetProof(val ExposurePutExposureTreeIDAutoScanOKProof) {
+	s.Proof = val
+}
+
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetRiskAckNotice(val ExposurePutExposureTreeIDAutoScanOKRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
+// SetScheduleKey sets the value of ScheduleKey.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetScheduleKey(val string) {
+	s.ScheduleKey = val
+}
+
+// SetScopeMode sets the value of ScopeMode.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetScopeMode(val NilExposurePutExposureTreeIDAutoScanOKScopeMode) {
+	s.ScopeMode = val
+}
+
+// SetTerms sets the value of Terms.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetTerms(val NilExposurePutExposureTreeIDAutoScanOKTerms) {
+	s.Terms = val
+}
+
+// SetTermsNotice sets the value of TermsNotice.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetTermsNotice(val ExposurePutExposureTreeIDAutoScanOKTermsNotice) {
+	s.TermsNotice = val
+}
+
+// SetTermsWarning sets the value of TermsWarning.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetTermsWarning(val NilString) {
+	s.TermsWarning = val
+}
+
+// SetValue sets the value of Value.
+func (s *ExposurePutExposureTreeIDAutoScanOK) SetValue(val string) {
+	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposurePutExposureTreeIDAutoScanOKAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposurePutExposureTreeIDAutoScanOKAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposurePutExposureTreeIDAutoScanOKAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                                      `json:"updated_at"`
+	UpdatedBy NilString                                        `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetChecks() NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetLastRun() NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetLight() NilExposurePutExposureTreeIDAutoScanOKAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetRiskAck() NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetState() ExposurePutExposureTreeIDAutoScanOKAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetChecks(val NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetLastRun(val NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetLight(val NilExposurePutExposureTreeIDAutoScanOKAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetRiskAck(val NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetState(val ExposurePutExposureTreeIDAutoScanOKAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKAutoScanLight string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKAutoScanLightOk     ExposurePutExposureTreeIDAutoScanOKAutoScanLight = "ok"
+	ExposurePutExposureTreeIDAutoScanOKAutoScanLightWarn   ExposurePutExposureTreeIDAutoScanOKAutoScanLight = "warn"
+	ExposurePutExposureTreeIDAutoScanOKAutoScanLightFailed ExposurePutExposureTreeIDAutoScanOKAutoScanLight = "failed"
+	ExposurePutExposureTreeIDAutoScanOKAutoScanLightOff    ExposurePutExposureTreeIDAutoScanOKAutoScanLight = "off"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKAutoScanLight values.
+func (ExposurePutExposureTreeIDAutoScanOKAutoScanLight) AllValues() []ExposurePutExposureTreeIDAutoScanOKAutoScanLight {
+	return []ExposurePutExposureTreeIDAutoScanOKAutoScanLight{
+		ExposurePutExposureTreeIDAutoScanOKAutoScanLightOk,
+		ExposurePutExposureTreeIDAutoScanOKAutoScanLightWarn,
+		ExposurePutExposureTreeIDAutoScanOKAutoScanLightFailed,
+		ExposurePutExposureTreeIDAutoScanOKAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightOk:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKAutoScanLight(data) {
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightOk:
+		*s = ExposurePutExposureTreeIDAutoScanOKAutoScanLightOk
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightWarn:
+		*s = ExposurePutExposureTreeIDAutoScanOKAutoScanLightWarn
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightFailed:
+		*s = ExposurePutExposureTreeIDAutoScanOKAutoScanLightFailed
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanLightOff:
+		*s = ExposurePutExposureTreeIDAutoScanOKAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposurePutExposureTreeIDAutoScanOKAutoScanState string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKAutoScanStateNone ExposurePutExposureTreeIDAutoScanOKAutoScanState = "none"
+	ExposurePutExposureTreeIDAutoScanOKAutoScanStateOn   ExposurePutExposureTreeIDAutoScanOKAutoScanState = "on"
+	ExposurePutExposureTreeIDAutoScanOKAutoScanStateOff  ExposurePutExposureTreeIDAutoScanOKAutoScanState = "off"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKAutoScanState values.
+func (ExposurePutExposureTreeIDAutoScanOKAutoScanState) AllValues() []ExposurePutExposureTreeIDAutoScanOKAutoScanState {
+	return []ExposurePutExposureTreeIDAutoScanOKAutoScanState{
+		ExposurePutExposureTreeIDAutoScanOKAutoScanStateNone,
+		ExposurePutExposureTreeIDAutoScanOKAutoScanStateOn,
+		ExposurePutExposureTreeIDAutoScanOKAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanStateNone:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanStateOn:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKAutoScanState(data) {
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanStateNone:
+		*s = ExposurePutExposureTreeIDAutoScanOKAutoScanStateNone
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanStateOn:
+		*s = ExposurePutExposureTreeIDAutoScanOKAutoScanStateOn
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKAutoScanStateOff:
+		*s = ExposurePutExposureTreeIDAutoScanOKAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKBlocked string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKBlockedDisabled     ExposurePutExposureTreeIDAutoScanOKBlocked = "disabled"
+	ExposurePutExposureTreeIDAutoScanOKBlockedProof        ExposurePutExposureTreeIDAutoScanOKBlocked = "proof"
+	ExposurePutExposureTreeIDAutoScanOKBlockedNoCommitment ExposurePutExposureTreeIDAutoScanOKBlocked = "no_commitment"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKBlocked values.
+func (ExposurePutExposureTreeIDAutoScanOKBlocked) AllValues() []ExposurePutExposureTreeIDAutoScanOKBlocked {
+	return []ExposurePutExposureTreeIDAutoScanOKBlocked{
+		ExposurePutExposureTreeIDAutoScanOKBlockedDisabled,
+		ExposurePutExposureTreeIDAutoScanOKBlockedProof,
+		ExposurePutExposureTreeIDAutoScanOKBlockedNoCommitment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKBlocked) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKBlockedDisabled:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKBlockedProof:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKBlockedNoCommitment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKBlocked) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKBlocked(data) {
+	case ExposurePutExposureTreeIDAutoScanOKBlockedDisabled:
+		*s = ExposurePutExposureTreeIDAutoScanOKBlockedDisabled
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKBlockedProof:
+		*s = ExposurePutExposureTreeIDAutoScanOKBlockedProof
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKBlockedNoCommitment:
+		*s = ExposurePutExposureTreeIDAutoScanOKBlockedNoCommitment
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKCommitment struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// Testing terms only: the disruptive checks are included (always for the current terms); false for the
+	// scan confirmation.
+	Disruptive bool `json:"disruptive"`
+	// The exact text accepted, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) GetBy() string {
+	return s.By
+}
+
+// GetDisruptive returns the value of Disruptive.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) GetDisruptive() bool {
+	return s.Disruptive
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) GetVersion() string {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) SetBy(val string) {
+	s.By = val
+}
+
+// SetDisruptive sets the value of Disruptive.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) SetDisruptive(val bool) {
+	s.Disruptive = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitment) SetVersion(val string) {
+	s.Version = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKCommitmentNotice struct {
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitmentNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitmentNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitmentNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKCommitmentNotice) SetVersion(val string) {
+	s.Version = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKCounts struct {
+	// Names found under the node.
+	Hosts int `json:"hosts"`
+	// Open issues.
+	Issues int `json:"issues"`
+	// Open services.
+	Services int `json:"services"`
+	// Open services that answered HTTP.
+	Web int `json:"web"`
+	// The highest severity among open issues; null when none.
+	Worst NilExposurePutExposureTreeIDAutoScanOKCountsWorst `json:"worst"`
+}
+
+// GetHosts returns the value of Hosts.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) GetHosts() int {
+	return s.Hosts
+}
+
+// GetIssues returns the value of Issues.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) GetIssues() int {
+	return s.Issues
+}
+
+// GetServices returns the value of Services.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) GetServices() int {
+	return s.Services
+}
+
+// GetWeb returns the value of Web.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) GetWeb() int {
+	return s.Web
+}
+
+// GetWorst returns the value of Worst.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) GetWorst() NilExposurePutExposureTreeIDAutoScanOKCountsWorst {
+	return s.Worst
+}
+
+// SetHosts sets the value of Hosts.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) SetHosts(val int) {
+	s.Hosts = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) SetIssues(val int) {
+	s.Issues = val
+}
+
+// SetServices sets the value of Services.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) SetServices(val int) {
+	s.Services = val
+}
+
+// SetWeb sets the value of Web.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) SetWeb(val int) {
+	s.Web = val
+}
+
+// SetWorst sets the value of Worst.
+func (s *ExposurePutExposureTreeIDAutoScanOKCounts) SetWorst(val NilExposurePutExposureTreeIDAutoScanOKCountsWorst) {
+	s.Worst = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKCountsWorst string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKCountsWorstCritical ExposurePutExposureTreeIDAutoScanOKCountsWorst = "critical"
+	ExposurePutExposureTreeIDAutoScanOKCountsWorstHigh     ExposurePutExposureTreeIDAutoScanOKCountsWorst = "high"
+	ExposurePutExposureTreeIDAutoScanOKCountsWorstMedium   ExposurePutExposureTreeIDAutoScanOKCountsWorst = "medium"
+	ExposurePutExposureTreeIDAutoScanOKCountsWorstLow      ExposurePutExposureTreeIDAutoScanOKCountsWorst = "low"
+	ExposurePutExposureTreeIDAutoScanOKCountsWorstInfo     ExposurePutExposureTreeIDAutoScanOKCountsWorst = "info"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKCountsWorst values.
+func (ExposurePutExposureTreeIDAutoScanOKCountsWorst) AllValues() []ExposurePutExposureTreeIDAutoScanOKCountsWorst {
+	return []ExposurePutExposureTreeIDAutoScanOKCountsWorst{
+		ExposurePutExposureTreeIDAutoScanOKCountsWorstCritical,
+		ExposurePutExposureTreeIDAutoScanOKCountsWorstHigh,
+		ExposurePutExposureTreeIDAutoScanOKCountsWorstMedium,
+		ExposurePutExposureTreeIDAutoScanOKCountsWorstLow,
+		ExposurePutExposureTreeIDAutoScanOKCountsWorstInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKCountsWorst) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstCritical:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstHigh:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstMedium:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstLow:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKCountsWorst) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKCountsWorst(data) {
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstCritical:
+		*s = ExposurePutExposureTreeIDAutoScanOKCountsWorstCritical
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstHigh:
+		*s = ExposurePutExposureTreeIDAutoScanOKCountsWorstHigh
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstMedium:
+		*s = ExposurePutExposureTreeIDAutoScanOKCountsWorstMedium
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstLow:
+		*s = ExposurePutExposureTreeIDAutoScanOKCountsWorstLow
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKCountsWorstInfo:
+		*s = ExposurePutExposureTreeIDAutoScanOKCountsWorstInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
+// paths it leaves out.
+type ExposurePutExposureTreeIDAutoScanOKDeepSettings struct {
+	// Exploit checks that send more than a harmless read and may create or change data.
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks (off by default): the disruptive checks that can exhaust or crash
+	// a service.
+	Dos bool `json:"dos"`
+	// Password guessing and sign-ins with default or well-known passwords.
+	Logins bool `json:"logins"`
+	// OpenVAS on this target; it still needs the box-wide OpenVAS switch on.
+	Openvas bool `json:"openvas"`
+	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
+	// again); null when they read fine.
+	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
+	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
+	// which runs a template only when every request it can send is known and outside them; nmap and
+	// OpenVAS keep off a path only by skipping its port.
+	SkipPaths []string `json:"skip_paths"`
+	// TCP ports no engine is sent to; their stored services are left as they are (never closed by a scan
+	// that skipped them).
+	SkipPorts []int `json:"skip_ports"`
+	// Gentle: the engines that can run slower do (OpenVAS runs fewer checks at once).
+	Speed ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed `json:"speed"`
+	// When the settings were saved; null while the target has the defaults.
+	UpdatedAt NilDateTime `json:"updated_at"`
+	// Who saved them; null while the target has the defaults.
+	UpdatedBy NilString `json:"updated_by"`
+	// The active web scan (ZAP): its spider and attack rules; its disruptive rules also need dos and
+	// data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetProblem returns the value of Problem.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetProblem() NilString {
+	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
+}
+
+// GetSkipPaths returns the value of SkipPaths.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetSkipPaths() []string {
+	return s.SkipPaths
+}
+
+// GetSkipPorts returns the value of SkipPorts.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetSkipPorts() []int {
+	return s.SkipPorts
+}
+
+// GetSpeed returns the value of Speed.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetSpeed() ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed {
+	return s.Speed
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetProblem sets the value of Problem.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetProblem(val NilString) {
+	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
+}
+
+// SetSkipPaths sets the value of SkipPaths.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetSkipPaths(val []string) {
+	s.SkipPaths = val
+}
+
+// SetSkipPorts sets the value of SkipPorts.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetSkipPorts(val []int) {
+	s.SkipPorts = val
+}
+
+// SetSpeed sets the value of Speed.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetSpeed(val ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed) {
+	s.Speed = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettings) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+// Gentle: the engines that can run slower do (OpenVAS runs fewer checks at once).
+type ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedNormal ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed = "normal"
+	ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedGentle ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed = "gentle"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed values.
+func (ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed) AllValues() []ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed {
+	return []ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed{
+		ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedNormal,
+		ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedGentle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedNormal:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedGentle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeed(data) {
+	case ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedNormal:
+		*s = ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedNormal
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedGentle:
+		*s = ExposurePutExposureTreeIDAutoScanOKDeepSettingsSpeedGentle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKKind string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKKindDomain ExposurePutExposureTreeIDAutoScanOKKind = "domain"
+	ExposurePutExposureTreeIDAutoScanOKKindIP     ExposurePutExposureTreeIDAutoScanOKKind = "ip"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKKind values.
+func (ExposurePutExposureTreeIDAutoScanOKKind) AllValues() []ExposurePutExposureTreeIDAutoScanOKKind {
+	return []ExposurePutExposureTreeIDAutoScanOKKind{
+		ExposurePutExposureTreeIDAutoScanOKKindDomain,
+		ExposurePutExposureTreeIDAutoScanOKKindIP,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKKindDomain:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKKindIP:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKKind) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKKind(data) {
+	case ExposurePutExposureTreeIDAutoScanOKKindDomain:
+		*s = ExposurePutExposureTreeIDAutoScanOKKindDomain
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKKindIP:
+		*s = ExposurePutExposureTreeIDAutoScanOKKindIP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKLastScan struct {
+	// What the scan left; null until it ends done or partial.
+	Counts  NilExposurePutExposureTreeIDAutoScanOKLastScanCounts `json:"counts"`
+	EndedAt NilDateTime                                          `json:"ended_at"`
+	Error   NilString                                            `json:"error"`
+	// Deep when the current testing terms of the target are accepted; surface otherwise.
+	Mode     ExposurePutExposureTreeIDAutoScanOKLastScanMode `json:"mode"`
+	QueuedAt time.Time                                       `json:"queued_at"`
+	// Who asked (an e-mail), or system for a scheduled scan.
+	RequestedBy string `json:"requested_by"`
+	// The shared run: its steps, items and log are read there, and it is stopped there.
+	RunID      string                                             `json:"run_id"`
+	StartedAt  NilDateTime                                        `json:"started_at"`
+	Status     ExposurePutExposureTreeIDAutoScanOKLastScanStatus  `json:"status"`
+	StopReason NilString                                          `json:"stop_reason"`
+	TargetID   string                                             `json:"target_id"`
+	Trigger    ExposurePutExposureTreeIDAutoScanOKLastScanTrigger `json:"trigger"`
+	// Set only while status is waiting, e.g. "the scan window (opens 23:00)".
+	WaitingFor NilString `json:"waiting_for"`
+}
+
+// GetCounts returns the value of Counts.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetCounts() NilExposurePutExposureTreeIDAutoScanOKLastScanCounts {
+	return s.Counts
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetError() NilString {
+	return s.Error
+}
+
+// GetMode returns the value of Mode.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetMode() ExposurePutExposureTreeIDAutoScanOKLastScanMode {
+	return s.Mode
+}
+
+// GetQueuedAt returns the value of QueuedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetQueuedAt() time.Time {
+	return s.QueuedAt
+}
+
+// GetRequestedBy returns the value of RequestedBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetRequestedBy() string {
+	return s.RequestedBy
+}
+
+// GetRunID returns the value of RunID.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetRunID() string {
+	return s.RunID
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetStartedAt() NilDateTime {
+	return s.StartedAt
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetStatus() ExposurePutExposureTreeIDAutoScanOKLastScanStatus {
+	return s.Status
+}
+
+// GetStopReason returns the value of StopReason.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetStopReason() NilString {
+	return s.StopReason
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetTargetID() string {
+	return s.TargetID
+}
+
+// GetTrigger returns the value of Trigger.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetTrigger() ExposurePutExposureTreeIDAutoScanOKLastScanTrigger {
+	return s.Trigger
+}
+
+// GetWaitingFor returns the value of WaitingFor.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetWaitingFor() NilString {
+	return s.WaitingFor
+}
+
+// SetCounts sets the value of Counts.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetCounts(val NilExposurePutExposureTreeIDAutoScanOKLastScanCounts) {
+	s.Counts = val
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetMode sets the value of Mode.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetMode(val ExposurePutExposureTreeIDAutoScanOKLastScanMode) {
+	s.Mode = val
+}
+
+// SetQueuedAt sets the value of QueuedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetQueuedAt(val time.Time) {
+	s.QueuedAt = val
+}
+
+// SetRequestedBy sets the value of RequestedBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetRequestedBy(val string) {
+	s.RequestedBy = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetRunID(val string) {
+	s.RunID = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetStartedAt(val NilDateTime) {
+	s.StartedAt = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetStatus(val ExposurePutExposureTreeIDAutoScanOKLastScanStatus) {
+	s.Status = val
+}
+
+// SetStopReason sets the value of StopReason.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetStopReason(val NilString) {
+	s.StopReason = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// SetTrigger sets the value of Trigger.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetTrigger(val ExposurePutExposureTreeIDAutoScanOKLastScanTrigger) {
+	s.Trigger = val
+}
+
+// SetWaitingFor sets the value of WaitingFor.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetWaitingFor(val NilString) {
+	s.WaitingFor = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKLastScanCounts struct {
+	ClosedServices int `json:"closed_services"`
+	Hosts          int `json:"hosts"`
+	// Open issues after the scan.
+	Issues      int `json:"issues"`
+	NewIssues   int `json:"new_issues"`
+	NewServices int `json:"new_services"`
+	// Open services after the scan.
+	Services int `json:"services"`
+}
+
+// GetClosedServices returns the value of ClosedServices.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) GetClosedServices() int {
+	return s.ClosedServices
+}
+
+// GetHosts returns the value of Hosts.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) GetHosts() int {
+	return s.Hosts
+}
+
+// GetIssues returns the value of Issues.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) GetIssues() int {
+	return s.Issues
+}
+
+// GetNewIssues returns the value of NewIssues.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) GetNewIssues() int {
+	return s.NewIssues
+}
+
+// GetNewServices returns the value of NewServices.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) GetNewServices() int {
+	return s.NewServices
+}
+
+// GetServices returns the value of Services.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) GetServices() int {
+	return s.Services
+}
+
+// SetClosedServices sets the value of ClosedServices.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetClosedServices(val int) {
+	s.ClosedServices = val
+}
+
+// SetHosts sets the value of Hosts.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetHosts(val int) {
+	s.Hosts = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetIssues(val int) {
+	s.Issues = val
+}
+
+// SetNewIssues sets the value of NewIssues.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetNewIssues(val int) {
+	s.NewIssues = val
+}
+
+// SetNewServices sets the value of NewServices.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetNewServices(val int) {
+	s.NewServices = val
+}
+
+// SetServices sets the value of Services.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetServices(val int) {
+	s.Services = val
+}
+
+// Deep when the current testing terms of the target are accepted; surface otherwise.
+type ExposurePutExposureTreeIDAutoScanOKLastScanMode string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKLastScanModeSurface ExposurePutExposureTreeIDAutoScanOKLastScanMode = "surface"
+	ExposurePutExposureTreeIDAutoScanOKLastScanModeDeep    ExposurePutExposureTreeIDAutoScanOKLastScanMode = "deep"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKLastScanMode values.
+func (ExposurePutExposureTreeIDAutoScanOKLastScanMode) AllValues() []ExposurePutExposureTreeIDAutoScanOKLastScanMode {
+	return []ExposurePutExposureTreeIDAutoScanOKLastScanMode{
+		ExposurePutExposureTreeIDAutoScanOKLastScanModeSurface,
+		ExposurePutExposureTreeIDAutoScanOKLastScanModeDeep,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKLastScanMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanModeSurface:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanModeDeep:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanMode) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKLastScanMode(data) {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanModeSurface:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanModeSurface
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanModeDeep:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKLastScanStatus string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusQueued   ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "queued"
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusWaiting  ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "waiting"
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusRunning  ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "running"
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopping ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "stopping"
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusDone     ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "done"
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusPartial  ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "partial"
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusFailed   ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "failed"
+	ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopped  ExposurePutExposureTreeIDAutoScanOKLastScanStatus = "stopped"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKLastScanStatus values.
+func (ExposurePutExposureTreeIDAutoScanOKLastScanStatus) AllValues() []ExposurePutExposureTreeIDAutoScanOKLastScanStatus {
+	return []ExposurePutExposureTreeIDAutoScanOKLastScanStatus{
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusQueued,
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusWaiting,
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusRunning,
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopping,
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusDone,
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusPartial,
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusFailed,
+		ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopped,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKLastScanStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusQueued:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusWaiting:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusRunning:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopping:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusDone:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusPartial:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusFailed:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopped:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanStatus) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKLastScanStatus(data) {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusQueued:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusQueued
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusWaiting:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusWaiting
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusRunning:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusRunning
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopping:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopping
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusDone:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusDone
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusPartial:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusPartial
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusFailed:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusFailed
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopped:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanStatusStopped
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKLastScanTrigger string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKLastScanTriggerManual   ExposurePutExposureTreeIDAutoScanOKLastScanTrigger = "manual"
+	ExposurePutExposureTreeIDAutoScanOKLastScanTriggerSchedule ExposurePutExposureTreeIDAutoScanOKLastScanTrigger = "schedule"
+	ExposurePutExposureTreeIDAutoScanOKLastScanTriggerEvent    ExposurePutExposureTreeIDAutoScanOKLastScanTrigger = "event"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKLastScanTrigger values.
+func (ExposurePutExposureTreeIDAutoScanOKLastScanTrigger) AllValues() []ExposurePutExposureTreeIDAutoScanOKLastScanTrigger {
+	return []ExposurePutExposureTreeIDAutoScanOKLastScanTrigger{
+		ExposurePutExposureTreeIDAutoScanOKLastScanTriggerManual,
+		ExposurePutExposureTreeIDAutoScanOKLastScanTriggerSchedule,
+		ExposurePutExposureTreeIDAutoScanOKLastScanTriggerEvent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKLastScanTrigger) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanTriggerManual:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanTriggerSchedule:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanTriggerEvent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanTrigger) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKLastScanTrigger(data) {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanTriggerManual:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanTriggerManual
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanTriggerSchedule:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanTriggerSchedule
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanTriggerEvent:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanTriggerEvent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKOrigin string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKOriginPerson     ExposurePutExposureTreeIDAutoScanOKOrigin = "person"
+	ExposurePutExposureTreeIDAutoScanOKOriginBox        ExposurePutExposureTreeIDAutoScanOKOrigin = "box"
+	ExposurePutExposureTreeIDAutoScanOKOriginDiscovered ExposurePutExposureTreeIDAutoScanOKOrigin = "discovered"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKOrigin values.
+func (ExposurePutExposureTreeIDAutoScanOKOrigin) AllValues() []ExposurePutExposureTreeIDAutoScanOKOrigin {
+	return []ExposurePutExposureTreeIDAutoScanOKOrigin{
+		ExposurePutExposureTreeIDAutoScanOKOriginPerson,
+		ExposurePutExposureTreeIDAutoScanOKOriginBox,
+		ExposurePutExposureTreeIDAutoScanOKOriginDiscovered,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKOrigin) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKOriginPerson:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKOriginBox:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKOriginDiscovered:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKOrigin) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKOrigin(data) {
+	case ExposurePutExposureTreeIDAutoScanOKOriginPerson:
+		*s = ExposurePutExposureTreeIDAutoScanOKOriginPerson
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKOriginBox:
+		*s = ExposurePutExposureTreeIDAutoScanOKOriginBox
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKOriginDiscovered:
+		*s = ExposurePutExposureTreeIDAutoScanOKOriginDiscovered
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKProof struct {
+	// The ancestor whose proof covers this node; null unless state is covered.
+	CoveredBy NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy `json:"covered_by"`
+	// Domain not covered by an ancestor: where its TXT record goes; null otherwise.
+	DNS NilExposurePutExposureTreeIDAutoScanOKProofDNS `json:"dns"`
+	// 90 days after the proof last passed; null while unproved or covered by an ancestor.
+	ExpiresAt NilDateTime `json:"expires_at"`
+	// IP typed in by a person: where its proof file goes; null otherwise.
+	File      NilExposurePutExposureTreeIDAutoScanOKProofFile      `json:"file"`
+	LastCheck NilExposurePutExposureTreeIDAutoScanOKProofLastCheck `json:"last_check"`
+	// How this node proves itself; null when covered by an ancestor or not proven yet.
+	Method NilExposurePutExposureTreeIDAutoScanOKProofMethod `json:"method"`
+	// When the box checks the proof again by itself; null when it does not.
+	NextCheckAt NilDateTime `json:"next_check_at"`
+	// Proven: this node's own proof holds; covered: the proof of an ancestor covers it (covered_by);
+	// missing: never proved, or the proof was withdrawn (the target whose record proved it was removed);
+	// expired: the proof has not passed for 90 days. The page shows two states: proven (proven, covered)
+	// and not proven (missing, expired). A check that did not find the proof is shown in last_check and
+	// changes the state only once the 90 days have passed.
+	State ExposurePutExposureTreeIDAutoScanOKProofState `json:"state"`
+	// When this node's own proof was last found.
+	VerifiedAt NilDateTime `json:"verified_at"`
+}
+
+// GetCoveredBy returns the value of CoveredBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetCoveredBy() NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy {
+	return s.CoveredBy
+}
+
+// GetDNS returns the value of DNS.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetDNS() NilExposurePutExposureTreeIDAutoScanOKProofDNS {
+	return s.DNS
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetExpiresAt() NilDateTime {
+	return s.ExpiresAt
+}
+
+// GetFile returns the value of File.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetFile() NilExposurePutExposureTreeIDAutoScanOKProofFile {
+	return s.File
+}
+
+// GetLastCheck returns the value of LastCheck.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetLastCheck() NilExposurePutExposureTreeIDAutoScanOKProofLastCheck {
+	return s.LastCheck
+}
+
+// GetMethod returns the value of Method.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetMethod() NilExposurePutExposureTreeIDAutoScanOKProofMethod {
+	return s.Method
+}
+
+// GetNextCheckAt returns the value of NextCheckAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetNextCheckAt() NilDateTime {
+	return s.NextCheckAt
+}
+
+// GetState returns the value of State.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetState() ExposurePutExposureTreeIDAutoScanOKProofState {
+	return s.State
+}
+
+// GetVerifiedAt returns the value of VerifiedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) GetVerifiedAt() NilDateTime {
+	return s.VerifiedAt
+}
+
+// SetCoveredBy sets the value of CoveredBy.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetCoveredBy(val NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy) {
+	s.CoveredBy = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetDNS(val NilExposurePutExposureTreeIDAutoScanOKProofDNS) {
+	s.DNS = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetExpiresAt(val NilDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetFile sets the value of File.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetFile(val NilExposurePutExposureTreeIDAutoScanOKProofFile) {
+	s.File = val
+}
+
+// SetLastCheck sets the value of LastCheck.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetLastCheck(val NilExposurePutExposureTreeIDAutoScanOKProofLastCheck) {
+	s.LastCheck = val
+}
+
+// SetMethod sets the value of Method.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetMethod(val NilExposurePutExposureTreeIDAutoScanOKProofMethod) {
+	s.Method = val
+}
+
+// SetNextCheckAt sets the value of NextCheckAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetNextCheckAt(val NilDateTime) {
+	s.NextCheckAt = val
+}
+
+// SetState sets the value of State.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetState(val ExposurePutExposureTreeIDAutoScanOKProofState) {
+	s.State = val
+}
+
+// SetVerifiedAt sets the value of VerifiedAt.
+func (s *ExposurePutExposureTreeIDAutoScanOKProof) SetVerifiedAt(val NilDateTime) {
+	s.VerifiedAt = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKProofCoveredBy struct {
+	ID    string `json:"id"`
+	Value string `json:"value"`
+}
+
+// GetID returns the value of ID.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofCoveredBy) GetID() string {
+	return s.ID
+}
+
+// GetValue returns the value of Value.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofCoveredBy) GetValue() string {
+	return s.Value
+}
+
+// SetID sets the value of ID.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofCoveredBy) SetID(val string) {
+	s.ID = val
+}
+
+// SetValue sets the value of Value.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofCoveredBy) SetValue(val string) {
+	s.Value = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKProofDNS struct {
+	// The alternative name that proves this target only, "_vedette-verify" or "_vedette-verify."; null
+	// when it would pass 253 characters.
+	AltHost NilString `json:"alt_host"`
+	// The name to type in that zone: "@" for the zone apex.
+	Host string `json:"host"`
+	// The whole TXT value: vedette-verify=.
+	Value string `json:"value"`
+	// The registered domain: the DNS zone the record is added in.
+	Zone string `json:"zone"`
+}
+
+// GetAltHost returns the value of AltHost.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) GetAltHost() NilString {
+	return s.AltHost
+}
+
+// GetHost returns the value of Host.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) GetHost() string {
+	return s.Host
+}
+
+// GetValue returns the value of Value.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) GetValue() string {
+	return s.Value
+}
+
+// GetZone returns the value of Zone.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) GetZone() string {
+	return s.Zone
+}
+
+// SetAltHost sets the value of AltHost.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) SetAltHost(val NilString) {
+	s.AltHost = val
+}
+
+// SetHost sets the value of Host.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) SetHost(val string) {
+	s.Host = val
+}
+
+// SetValue sets the value of Value.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) SetValue(val string) {
+	s.Value = val
+}
+
+// SetZone sets the value of Zone.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofDNS) SetZone(val string) {
+	s.Zone = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKProofFile struct {
+	// The token: the whole content of /.well-known/vedette-verify.txt.
+	Content string `json:"content"`
+	// Proven domains of this box: a reverse DNS name of the IP under one of them, resolving back to the
+	// IP, proves it too.
+	PtrDomains []string `json:"ptr_domains"`
+	// The two addresses the box asks, http and https, on the IP.
+	Urls []string `json:"urls"`
+}
+
+// GetContent returns the value of Content.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofFile) GetContent() string {
+	return s.Content
+}
+
+// GetPtrDomains returns the value of PtrDomains.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofFile) GetPtrDomains() []string {
+	return s.PtrDomains
+}
+
+// GetUrls returns the value of Urls.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofFile) GetUrls() []string {
+	return s.Urls
+}
+
+// SetContent sets the value of Content.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofFile) SetContent(val string) {
+	s.Content = val
+}
+
+// SetPtrDomains sets the value of PtrDomains.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofFile) SetPtrDomains(val []string) {
+	s.PtrDomains = val
+}
+
+// SetUrls sets the value of Urls.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofFile) SetUrls(val []string) {
+	s.Urls = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKProofLastCheck struct {
+	At      time.Time `json:"at"`
+	Message string    `json:"message"`
+	Ok      bool      `json:"ok"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofLastCheck) GetAt() time.Time {
+	return s.At
+}
+
+// GetMessage returns the value of Message.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofLastCheck) GetMessage() string {
+	return s.Message
+}
+
+// GetOk returns the value of Ok.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofLastCheck) GetOk() bool {
+	return s.Ok
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofLastCheck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofLastCheck) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetOk sets the value of Ok.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofLastCheck) SetOk(val bool) {
+	s.Ok = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKProofMethod string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKProofMethodDNSTxt    ExposurePutExposureTreeIDAutoScanOKProofMethod = "dns_txt"
+	ExposurePutExposureTreeIDAutoScanOKProofMethodBoxEgress ExposurePutExposureTreeIDAutoScanOKProofMethod = "box_egress"
+	ExposurePutExposureTreeIDAutoScanOKProofMethodIPFile    ExposurePutExposureTreeIDAutoScanOKProofMethod = "ip_file"
+	ExposurePutExposureTreeIDAutoScanOKProofMethodIPPtr     ExposurePutExposureTreeIDAutoScanOKProofMethod = "ip_ptr"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKProofMethod values.
+func (ExposurePutExposureTreeIDAutoScanOKProofMethod) AllValues() []ExposurePutExposureTreeIDAutoScanOKProofMethod {
+	return []ExposurePutExposureTreeIDAutoScanOKProofMethod{
+		ExposurePutExposureTreeIDAutoScanOKProofMethodDNSTxt,
+		ExposurePutExposureTreeIDAutoScanOKProofMethodBoxEgress,
+		ExposurePutExposureTreeIDAutoScanOKProofMethodIPFile,
+		ExposurePutExposureTreeIDAutoScanOKProofMethodIPPtr,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKProofMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodDNSTxt:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodBoxEgress:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodIPFile:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodIPPtr:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofMethod) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKProofMethod(data) {
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodDNSTxt:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofMethodDNSTxt
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodBoxEgress:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofMethodBoxEgress
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodIPFile:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofMethodIPFile
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKProofMethodIPPtr:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofMethodIPPtr
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Proven: this node's own proof holds; covered: the proof of an ancestor covers it (covered_by);
+// missing: never proved, or the proof was withdrawn (the target whose record proved it was removed);
+// expired: the proof has not passed for 90 days. The page shows two states: proven (proven, covered)
+// and not proven (missing, expired). A check that did not find the proof is shown in last_check and
+// changes the state only once the 90 days have passed.
+type ExposurePutExposureTreeIDAutoScanOKProofState string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKProofStateProven  ExposurePutExposureTreeIDAutoScanOKProofState = "proven"
+	ExposurePutExposureTreeIDAutoScanOKProofStateCovered ExposurePutExposureTreeIDAutoScanOKProofState = "covered"
+	ExposurePutExposureTreeIDAutoScanOKProofStateMissing ExposurePutExposureTreeIDAutoScanOKProofState = "missing"
+	ExposurePutExposureTreeIDAutoScanOKProofStateExpired ExposurePutExposureTreeIDAutoScanOKProofState = "expired"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKProofState values.
+func (ExposurePutExposureTreeIDAutoScanOKProofState) AllValues() []ExposurePutExposureTreeIDAutoScanOKProofState {
+	return []ExposurePutExposureTreeIDAutoScanOKProofState{
+		ExposurePutExposureTreeIDAutoScanOKProofStateProven,
+		ExposurePutExposureTreeIDAutoScanOKProofStateCovered,
+		ExposurePutExposureTreeIDAutoScanOKProofStateMissing,
+		ExposurePutExposureTreeIDAutoScanOKProofStateExpired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKProofState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKProofStateProven:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKProofStateCovered:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKProofStateMissing:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKProofStateExpired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKProofState) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKProofState(data) {
+	case ExposurePutExposureTreeIDAutoScanOKProofStateProven:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofStateProven
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKProofStateCovered:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofStateCovered
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKProofStateMissing:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofStateMissing
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKProofStateExpired:
+		*s = ExposurePutExposureTreeIDAutoScanOKProofStateExpired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKRiskAckNotice) SetVersion(val string) {
+	s.Version = val
+}
+
+type ExposurePutExposureTreeIDAutoScanOKScopeMode string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKScopeModeSelf     ExposurePutExposureTreeIDAutoScanOKScopeMode = "self"
+	ExposurePutExposureTreeIDAutoScanOKScopeModeAll      ExposurePutExposureTreeIDAutoScanOKScopeMode = "all"
+	ExposurePutExposureTreeIDAutoScanOKScopeModeSelected ExposurePutExposureTreeIDAutoScanOKScopeMode = "selected"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKScopeMode values.
+func (ExposurePutExposureTreeIDAutoScanOKScopeMode) AllValues() []ExposurePutExposureTreeIDAutoScanOKScopeMode {
+	return []ExposurePutExposureTreeIDAutoScanOKScopeMode{
+		ExposurePutExposureTreeIDAutoScanOKScopeModeSelf,
+		ExposurePutExposureTreeIDAutoScanOKScopeModeAll,
+		ExposurePutExposureTreeIDAutoScanOKScopeModeSelected,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKScopeMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKScopeModeSelf:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKScopeModeAll:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKScopeModeSelected:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKScopeMode) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKScopeMode(data) {
+	case ExposurePutExposureTreeIDAutoScanOKScopeModeSelf:
+		*s = ExposurePutExposureTreeIDAutoScanOKScopeModeSelf
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKScopeModeAll:
+		*s = ExposurePutExposureTreeIDAutoScanOKScopeModeAll
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKScopeModeSelected:
+		*s = ExposurePutExposureTreeIDAutoScanOKScopeModeSelected
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDAutoScanOKTerms struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// Testing terms only: the disruptive checks are included (always for the current terms); false for the
+	// scan confirmation.
+	Disruptive bool `json:"disruptive"`
+	// The exact text accepted, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) GetBy() string {
+	return s.By
+}
+
+// GetDisruptive returns the value of Disruptive.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) GetDisruptive() bool {
+	return s.Disruptive
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) GetVersion() string {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) SetBy(val string) {
+	s.By = val
+}
+
+// SetDisruptive sets the value of Disruptive.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) SetDisruptive(val bool) {
+	s.Disruptive = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKTerms) SetVersion(val string) {
+	s.Version = val
+}
+
+// The testing terms for this node, accepted by default, to read.
+type ExposurePutExposureTreeIDAutoScanOKTermsNotice struct {
+	// The terms with the target in them, one paragraph per line; the disruptive checks are one of the
+	// paragraphs.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKTermsNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKTermsNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDAutoScanOKTermsNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePutExposureTreeIDAutoScanOKTermsNotice) SetVersion(val string) {
+	s.Version = val
+}
+
+type ExposurePutExposureTreeIDAutoScanReq struct {
+	Checks      ExposurePutExposureTreeIDAutoScanReqChecks `json:"checks"`
+	Enabled     bool                                       `json:"enabled"`
+	PausedUntil NilDateTime                                `json:"paused_until"`
+	// The version of risk_ack_notice the administrator ticked; required when dos, logins or data_change is
+	// on and the stored confirmation is not current.
+	RiskAckVersion OptString `json:"risk_ack_version"`
+	// When a schedule comes due. The fields its frequency does not use are null (the box clears them when
+	// it saves).
+	Rule ExposurePutExposureTreeIDAutoScanReqRule `json:"rule"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposurePutExposureTreeIDAutoScanReq) GetChecks() ExposurePutExposureTreeIDAutoScanReqChecks {
+	return s.Checks
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *ExposurePutExposureTreeIDAutoScanReq) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposurePutExposureTreeIDAutoScanReq) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetRiskAckVersion returns the value of RiskAckVersion.
+func (s *ExposurePutExposureTreeIDAutoScanReq) GetRiskAckVersion() OptString {
+	return s.RiskAckVersion
+}
+
+// GetRule returns the value of Rule.
+func (s *ExposurePutExposureTreeIDAutoScanReq) GetRule() ExposurePutExposureTreeIDAutoScanReqRule {
+	return s.Rule
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposurePutExposureTreeIDAutoScanReq) SetChecks(val ExposurePutExposureTreeIDAutoScanReqChecks) {
+	s.Checks = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *ExposurePutExposureTreeIDAutoScanReq) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposurePutExposureTreeIDAutoScanReq) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetRiskAckVersion sets the value of RiskAckVersion.
+func (s *ExposurePutExposureTreeIDAutoScanReq) SetRiskAckVersion(val OptString) {
+	s.RiskAckVersion = val
+}
+
+// SetRule sets the value of Rule.
+func (s *ExposurePutExposureTreeIDAutoScanReq) SetRule(val ExposurePutExposureTreeIDAutoScanReqRule) {
+	s.Rule = val
+}
+
+type ExposurePutExposureTreeIDAutoScanReqChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposurePutExposureTreeIDAutoScanReqChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+// When a schedule comes due. The fields its frequency does not use are null (the box clears them when
+// it saves).
+type ExposurePutExposureTreeIDAutoScanReqRule struct {
+	// Daily, weekly, monthly; interval only when every_minutes is whole days. A time the clocks skip when
+	// summer time starts comes due when they jump; a time they show twice comes due once.
+	AtTime NilString `json:"at_time"`
+	// Interval only: 1 minute to 366 days.
+	EveryMinutes NilInt `json:"every_minutes"`
+	// Interval: every every_minutes (with at_time, a whole number of days: every N days at that time);
+	// daily at at_time; weekly on weekdays at at_time; monthly on month_day at at_time; once at once_at.
+	Freq ExposurePutExposureTreeIDAutoScanReqRuleFreq `json:"freq"`
+	// Monthly only: 1 to 31, a month without that day runs on its last day; 0 = the last day.
+	MonthDay NilInt `json:"month_day"`
+	// Once only.
+	OnceAt NilDateTime `json:"once_at"`
+	// Always "org": every schedule reads its times in the box's time zone (Settings › General). Kept for
+	// clients of earlier versions: a value sent is ignored, and a zone an earlier version stored is read
+	// as the box's.
+	Tz OptString `json:"tz"`
+	// Weekly only.
+	Weekdays []int `json:"weekdays"`
+	// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+	// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+	// window_from, window_to), and a due time outside them moves to their next opening.
+	Window ExposurePutExposureTreeIDAutoScanReqRuleWindow `json:"window"`
+	// Custom window only.
+	WindowDays []int `json:"window_days"`
+	// Custom window only: when it opens.
+	WindowFrom NilString `json:"window_from"`
+	// Custom window only: when it closes; earlier than window_from = it crosses midnight and belongs to
+	// the day it opens on; equal = the whole day.
+	WindowTo NilString `json:"window_to"`
+}
+
+// GetAtTime returns the value of AtTime.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetAtTime() NilString {
+	return s.AtTime
+}
+
+// GetEveryMinutes returns the value of EveryMinutes.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetEveryMinutes() NilInt {
+	return s.EveryMinutes
+}
+
+// GetFreq returns the value of Freq.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetFreq() ExposurePutExposureTreeIDAutoScanReqRuleFreq {
+	return s.Freq
+}
+
+// GetMonthDay returns the value of MonthDay.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetMonthDay() NilInt {
+	return s.MonthDay
+}
+
+// GetOnceAt returns the value of OnceAt.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetOnceAt() NilDateTime {
+	return s.OnceAt
+}
+
+// GetTz returns the value of Tz.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetTz() OptString {
+	return s.Tz
+}
+
+// GetWeekdays returns the value of Weekdays.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetWeekdays() []int {
+	return s.Weekdays
+}
+
+// GetWindow returns the value of Window.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetWindow() ExposurePutExposureTreeIDAutoScanReqRuleWindow {
+	return s.Window
+}
+
+// GetWindowDays returns the value of WindowDays.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetWindowDays() []int {
+	return s.WindowDays
+}
+
+// GetWindowFrom returns the value of WindowFrom.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetWindowFrom() NilString {
+	return s.WindowFrom
+}
+
+// GetWindowTo returns the value of WindowTo.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) GetWindowTo() NilString {
+	return s.WindowTo
+}
+
+// SetAtTime sets the value of AtTime.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetAtTime(val NilString) {
+	s.AtTime = val
+}
+
+// SetEveryMinutes sets the value of EveryMinutes.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetEveryMinutes(val NilInt) {
+	s.EveryMinutes = val
+}
+
+// SetFreq sets the value of Freq.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetFreq(val ExposurePutExposureTreeIDAutoScanReqRuleFreq) {
+	s.Freq = val
+}
+
+// SetMonthDay sets the value of MonthDay.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetMonthDay(val NilInt) {
+	s.MonthDay = val
+}
+
+// SetOnceAt sets the value of OnceAt.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetOnceAt(val NilDateTime) {
+	s.OnceAt = val
+}
+
+// SetTz sets the value of Tz.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetTz(val OptString) {
+	s.Tz = val
+}
+
+// SetWeekdays sets the value of Weekdays.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetWeekdays(val []int) {
+	s.Weekdays = val
+}
+
+// SetWindow sets the value of Window.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetWindow(val ExposurePutExposureTreeIDAutoScanReqRuleWindow) {
+	s.Window = val
+}
+
+// SetWindowDays sets the value of WindowDays.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetWindowDays(val []int) {
+	s.WindowDays = val
+}
+
+// SetWindowFrom sets the value of WindowFrom.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetWindowFrom(val NilString) {
+	s.WindowFrom = val
+}
+
+// SetWindowTo sets the value of WindowTo.
+func (s *ExposurePutExposureTreeIDAutoScanReqRule) SetWindowTo(val NilString) {
+	s.WindowTo = val
+}
+
+// Interval: every every_minutes (with at_time, a whole number of days: every N days at that time);
+// daily at at_time; weekly on weekdays at at_time; monthly on month_day at at_time; once at once_at.
+type ExposurePutExposureTreeIDAutoScanReqRuleFreq string
+
+const (
+	ExposurePutExposureTreeIDAutoScanReqRuleFreqInterval ExposurePutExposureTreeIDAutoScanReqRuleFreq = "interval"
+	ExposurePutExposureTreeIDAutoScanReqRuleFreqDaily    ExposurePutExposureTreeIDAutoScanReqRuleFreq = "daily"
+	ExposurePutExposureTreeIDAutoScanReqRuleFreqWeekly   ExposurePutExposureTreeIDAutoScanReqRuleFreq = "weekly"
+	ExposurePutExposureTreeIDAutoScanReqRuleFreqMonthly  ExposurePutExposureTreeIDAutoScanReqRuleFreq = "monthly"
+	ExposurePutExposureTreeIDAutoScanReqRuleFreqOnce     ExposurePutExposureTreeIDAutoScanReqRuleFreq = "once"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanReqRuleFreq values.
+func (ExposurePutExposureTreeIDAutoScanReqRuleFreq) AllValues() []ExposurePutExposureTreeIDAutoScanReqRuleFreq {
+	return []ExposurePutExposureTreeIDAutoScanReqRuleFreq{
+		ExposurePutExposureTreeIDAutoScanReqRuleFreqInterval,
+		ExposurePutExposureTreeIDAutoScanReqRuleFreqDaily,
+		ExposurePutExposureTreeIDAutoScanReqRuleFreqWeekly,
+		ExposurePutExposureTreeIDAutoScanReqRuleFreqMonthly,
+		ExposurePutExposureTreeIDAutoScanReqRuleFreqOnce,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanReqRuleFreq) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqInterval:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqDaily:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqWeekly:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqMonthly:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqOnce:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanReqRuleFreq) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanReqRuleFreq(data) {
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqInterval:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleFreqInterval
+		return nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqDaily:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleFreqDaily
+		return nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqWeekly:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleFreqWeekly
+		return nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqMonthly:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleFreqMonthly
+		return nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleFreqOnce:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleFreqOnce
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+// window_from, window_to), and a due time outside them moves to their next opening.
+type ExposurePutExposureTreeIDAutoScanReqRuleWindow string
+
+const (
+	ExposurePutExposureTreeIDAutoScanReqRuleWindowGlobal ExposurePutExposureTreeIDAutoScanReqRuleWindow = "global"
+	ExposurePutExposureTreeIDAutoScanReqRuleWindowNone   ExposurePutExposureTreeIDAutoScanReqRuleWindow = "none"
+	ExposurePutExposureTreeIDAutoScanReqRuleWindowCustom ExposurePutExposureTreeIDAutoScanReqRuleWindow = "custom"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanReqRuleWindow values.
+func (ExposurePutExposureTreeIDAutoScanReqRuleWindow) AllValues() []ExposurePutExposureTreeIDAutoScanReqRuleWindow {
+	return []ExposurePutExposureTreeIDAutoScanReqRuleWindow{
+		ExposurePutExposureTreeIDAutoScanReqRuleWindowGlobal,
+		ExposurePutExposureTreeIDAutoScanReqRuleWindowNone,
+		ExposurePutExposureTreeIDAutoScanReqRuleWindowCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanReqRuleWindow) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanReqRuleWindowGlobal:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleWindowNone:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleWindowCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanReqRuleWindow) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanReqRuleWindow(data) {
+	case ExposurePutExposureTreeIDAutoScanReqRuleWindowGlobal:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleWindowGlobal
+		return nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleWindowNone:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleWindowNone
+		return nil
+	case ExposurePutExposureTreeIDAutoScanReqRuleWindowCustom:
+		*s = ExposurePutExposureTreeIDAutoScanReqRuleWindowCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ExposurePutExposureTreeIDDeepSettingsOK struct {
+	// Its automatic scans: none until an administrator sets them up.
+	AutoScan ExposurePutExposureTreeIDDeepSettingsOKAutoScan `json:"auto_scan"`
 	// Why Scan now is refused: disabled (the node is off), proof (proof.state is neither proven nor
 	// covered), no_commitment (no scan confirmation of the current sentence: an administrator's Scan now
 	// records it, an operator's is refused); null when it can be scanned.
@@ -66200,7 +73080,8 @@ type ExposurePutExposureTreeIDDeepSettingsOK struct {
 	// How hard the deep scan may hit this node: the groups it may run, its speed, and the ports and web
 	// paths it leaves out.
 	DeepSettings ExposurePutExposureTreeIDDeepSettingsOKDeepSettings `json:"deep_settings"`
-	// The node is scanned, by Scan now and by its schedule.
+	// The node is scanned at all, by a person's scan and by its automatic scans; off is the switch in its
+	// danger zone.
 	Enabled bool                                        `json:"enabled"`
 	ID      string                                      `json:"id"`
 	Kind    ExposurePutExposureTreeIDDeepSettingsOKKind `json:"kind"`
@@ -66208,8 +73089,9 @@ type ExposurePutExposureTreeIDDeepSettingsOK struct {
 	LastScan NilExposurePutExposureTreeIDDeepSettingsOKLastScan `json:"last_scan"`
 	Origin   ExposurePutExposureTreeIDDeepSettingsOKOrigin      `json:"origin"`
 	// The domain target this node sits under; null at the top of the tree.
-	ParentID NilString                                    `json:"parent_id"`
-	Proof    ExposurePutExposureTreeIDDeepSettingsOKProof `json:"proof"`
+	ParentID      NilString                                            `json:"parent_id"`
+	Proof         ExposurePutExposureTreeIDDeepSettingsOKProof         `json:"proof"`
+	RiskAckNotice ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice `json:"risk_ack_notice"`
 	// The key of its schedule in the shared schedules: exposure.target:.
 	ScheduleKey string `json:"schedule_key"`
 	// Domains: self scans only this name; all this name and every name found under it; selected this name
@@ -66224,6 +73106,11 @@ type ExposurePutExposureTreeIDDeepSettingsOK struct {
 	// anything.
 	TermsWarning NilString `json:"terms_warning"`
 	Value        string    `json:"value"`
+}
+
+// GetAutoScan returns the value of AutoScan.
+func (s *ExposurePutExposureTreeIDDeepSettingsOK) GetAutoScan() ExposurePutExposureTreeIDDeepSettingsOKAutoScan {
+	return s.AutoScan
 }
 
 // GetBlocked returns the value of Blocked.
@@ -66296,6 +73183,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOK) GetProof() ExposurePutExposure
 	return s.Proof
 }
 
+// GetRiskAckNotice returns the value of RiskAckNotice.
+func (s *ExposurePutExposureTreeIDDeepSettingsOK) GetRiskAckNotice() ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice {
+	return s.RiskAckNotice
+}
+
 // GetScheduleKey returns the value of ScheduleKey.
 func (s *ExposurePutExposureTreeIDDeepSettingsOK) GetScheduleKey() string {
 	return s.ScheduleKey
@@ -66324,6 +73216,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOK) GetTermsWarning() NilString {
 // GetValue returns the value of Value.
 func (s *ExposurePutExposureTreeIDDeepSettingsOK) GetValue() string {
 	return s.Value
+}
+
+// SetAutoScan sets the value of AutoScan.
+func (s *ExposurePutExposureTreeIDDeepSettingsOK) SetAutoScan(val ExposurePutExposureTreeIDDeepSettingsOKAutoScan) {
+	s.AutoScan = val
 }
 
 // SetBlocked sets the value of Blocked.
@@ -66396,6 +73293,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOK) SetProof(val ExposurePutExposu
 	s.Proof = val
 }
 
+// SetRiskAckNotice sets the value of RiskAckNotice.
+func (s *ExposurePutExposureTreeIDDeepSettingsOK) SetRiskAckNotice(val ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice) {
+	s.RiskAckNotice = val
+}
+
 // SetScheduleKey sets the value of ScheduleKey.
 func (s *ExposurePutExposureTreeIDDeepSettingsOK) SetScheduleKey(val string) {
 	s.ScheduleKey = val
@@ -66424,6 +73326,397 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOK) SetTermsWarning(val NilString)
 // SetValue sets the value of Value.
 func (s *ExposurePutExposureTreeIDDeepSettingsOK) SetValue(val string) {
 	s.Value = val
+}
+
+// Its automatic scans: none until an administrator sets them up.
+type ExposurePutExposureTreeIDDeepSettingsOKAutoScan struct {
+	// The checks automatic scans run; null when state is none. Speed and the ports and paths to skip are
+	// the target's (deep_settings) and apply to every scan.
+	Checks NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks `json:"checks"`
+	// The newest run its schedule started; null when none.
+	LastRun NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun `json:"last_run"`
+	// Ok: the next automatic scan will run; warn: it will not (reason says why); failed: the newest
+	// automatic scan failed (last_run); off: turned off. null when state is none.
+	Light NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight `json:"light"`
+	// The next start, the scan window applied; null when off, none or no start is coming.
+	NextAt NilDateTime `json:"next_at"`
+	// Paused until then; the rule itself is GET /schedules/{schedule_key}.
+	PausedUntil NilDateTime `json:"paused_until"`
+	// Why the next automatic scan will not run (warn) or how the newest one failed (failed), in the box's
+	// words; null otherwise.
+	Reason NilString `json:"reason"`
+	// The confirmation of the risky groups that need it; null when none is on or it is not current.
+	RiskAck NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck `json:"risk_ack"`
+	// A risky group (dos, logins, web_active, data_change) is on and will run.
+	Risky bool `json:"risky"`
+	// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+	// and turned off.
+	State     ExposurePutExposureTreeIDDeepSettingsOKAutoScanState `json:"state"`
+	UpdatedAt NilDateTime                                          `json:"updated_at"`
+	UpdatedBy NilString                                            `json:"updated_by"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetChecks() NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks {
+	return s.Checks
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetLastRun() NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun {
+	return s.LastRun
+}
+
+// GetLight returns the value of Light.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetLight() NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight {
+	return s.Light
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
+}
+
+// GetReason returns the value of Reason.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRiskAck returns the value of RiskAck.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetRiskAck() NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck {
+	return s.RiskAck
+}
+
+// GetRisky returns the value of Risky.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetRisky() bool {
+	return s.Risky
+}
+
+// GetState returns the value of State.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetState() ExposurePutExposureTreeIDDeepSettingsOKAutoScanState {
+	return s.State
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetUpdatedAt() NilDateTime {
+	return s.UpdatedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) GetUpdatedBy() NilString {
+	return s.UpdatedBy
+}
+
+// SetChecks sets the value of Checks.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetChecks(val NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) {
+	s.Checks = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetLastRun(val NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) {
+	s.LastRun = val
+}
+
+// SetLight sets the value of Light.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetLight(val NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) {
+	s.Light = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRiskAck sets the value of RiskAck.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetRiskAck(val NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) {
+	s.RiskAck = val
+}
+
+// SetRisky sets the value of Risky.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetRisky(val bool) {
+	s.Risky = val
+}
+
+// SetState sets the value of State.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetState(val ExposurePutExposureTreeIDDeepSettingsOKAutoScanState) {
+	s.State = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetUpdatedAt(val NilDateTime) {
+	s.UpdatedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScan) SetUpdatedBy(val NilString) {
+	s.UpdatedBy = val
+}
+
+type ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks struct {
+	// Exploit checks that may create, change or delete data in automatic scans (risky: needs the
+	// confirmation).
+	DataChange bool `json:"data_change"`
+	// Denial-of-service and crash checks in automatic scans (risky: needs the confirmation).
+	Dos bool `json:"dos"`
+	// Password guessing and default-password sign-ins in automatic scans (risky: needs the confirmation).
+	Logins bool `json:"logins"`
+	// OpenVAS in automatic scans, with its safe checks unless dos and data_change are both on.
+	Openvas bool `json:"openvas"`
+	// ZAP's active web scan in automatic scans (risky); its data-changing rules run only with data_change.
+	WebActive bool `json:"web_active"`
+}
+
+// GetDataChange returns the value of DataChange.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) GetDataChange() bool {
+	return s.DataChange
+}
+
+// GetDos returns the value of Dos.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) GetDos() bool {
+	return s.Dos
+}
+
+// GetLogins returns the value of Logins.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) GetLogins() bool {
+	return s.Logins
+}
+
+// GetOpenvas returns the value of Openvas.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) GetOpenvas() bool {
+	return s.Openvas
+}
+
+// GetWebActive returns the value of WebActive.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) GetWebActive() bool {
+	return s.WebActive
+}
+
+// SetDataChange sets the value of DataChange.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) SetDataChange(val bool) {
+	s.DataChange = val
+}
+
+// SetDos sets the value of Dos.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) SetDos(val bool) {
+	s.Dos = val
+}
+
+// SetLogins sets the value of Logins.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) SetLogins(val bool) {
+	s.Logins = val
+}
+
+// SetOpenvas sets the value of Openvas.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) SetOpenvas(val bool) {
+	s.Openvas = val
+}
+
+// SetWebActive sets the value of WebActive.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) SetWebActive(val bool) {
+	s.WebActive = val
+}
+
+type ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun struct {
+	EndedAt NilDateTime `json:"ended_at"`
+	Error   NilString   `json:"error"`
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetError returns the value of Error.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) GetError() NilString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) GetID() string {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) GetStatus() string {
+	return s.Status
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) SetStatus(val string) {
+	s.Status = val
+}
+
+type ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight string
+
+const (
+	ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOk     ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight = "ok"
+	ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightWarn   ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight = "warn"
+	ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightFailed ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight = "failed"
+	ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOff    ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight = "off"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight values.
+func (ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) AllValues() []ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight {
+	return []ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight{
+		ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOk,
+		ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightWarn,
+		ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightFailed,
+		ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOk:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightWarn:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightFailed:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight(data) {
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOk:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOk
+		return nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightWarn:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightWarn
+		return nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightFailed:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightFailed
+		return nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOff:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKAutoScanLightOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+	// The sentence the administrator ticked, as shown.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) GetBy() string {
+	return s.By
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) SetBy(val string) {
+	s.By = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) SetText(val string) {
+	s.Text = val
+}
+
+// None: no automatic scans (the target is scanned only when a person starts a scan); on; off: set up
+// and turned off.
+type ExposurePutExposureTreeIDDeepSettingsOKAutoScanState string
+
+const (
+	ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateNone ExposurePutExposureTreeIDDeepSettingsOKAutoScanState = "none"
+	ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOn   ExposurePutExposureTreeIDDeepSettingsOKAutoScanState = "on"
+	ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOff  ExposurePutExposureTreeIDDeepSettingsOKAutoScanState = "off"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDDeepSettingsOKAutoScanState values.
+func (ExposurePutExposureTreeIDDeepSettingsOKAutoScanState) AllValues() []ExposurePutExposureTreeIDDeepSettingsOKAutoScanState {
+	return []ExposurePutExposureTreeIDDeepSettingsOKAutoScanState{
+		ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateNone,
+		ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOn,
+		ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDDeepSettingsOKAutoScanState) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateNone:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOn:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKAutoScanState) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDDeepSettingsOKAutoScanState(data) {
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateNone:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateNone
+		return nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOn:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOn
+		return nil
+	case ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOff:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKAutoScanStateOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ExposurePutExposureTreeIDDeepSettingsOKBlocked string
@@ -67747,6 +75040,32 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKProofState) UnmarshalText(data [
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice struct {
+	// The sentence to tick before dos, logins or data_change run in automatic scans, with the target in it.
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+// GetText returns the value of Text.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice) GetText() string {
+	return s.Text
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice) GetVersion() string {
+	return s.Version
+}
+
+// SetText sets the value of Text.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice) SetText(val string) {
+	s.Text = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKRiskAckNotice) SetVersion(val string) {
+	s.Version = val
 }
 
 type ExposurePutExposureTreeIDDeepSettingsOKScopeMode string
@@ -151824,10 +159143,7 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsBasis) UnmarshalText(data []byte
 type InventoryGetInventoryDevicesIDOKAssetOsCorrection struct {
 	// The OS the sources read without the correction (the value that would win); null when none reads one.
 	Detected NilInventoryGetInventoryDevicesIDOKAssetOsCorrectionDetected `json:"detected"`
-	// The sources read another OS and the person has not kept theirs against that reading: show "You set
-	// X; the device states Y over SNMP" with Use detected (PATCH os "") and Keep mine (POST
-	// /inventory/devices/{id}/differs/os/keep with the detected value). A kept conflict says nothing until
-	// the sources read another value.
+	// The sources read another OS: show "You set X on ; the last scan reads Y".
 	Disagrees bool      `json:"disagrees"`
 	SetAt     time.Time `json:"set_at"`
 	Value     string    `json:"value"`
@@ -181698,6 +189014,771 @@ func (o NilDetectionGetDetectionOverviewOKWatchersItemAction) Or(d DetectionGetD
 	return d
 }
 
+// NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks returns new NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks {
+	return NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks is nullable ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks.
+type NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) Get() (v ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) Or(d ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks) ExposureDeleteExposureTreeIDAutoScanOKAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun returns new NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun {
+	return NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun is nullable ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun.
+type NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) Get() (v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) Or(d ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun) ExposureDeleteExposureTreeIDAutoScanOKAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight returns new NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight {
+	return NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight is nullable ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight.
+type NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) Get() (v ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) Or(d ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight) ExposureDeleteExposureTreeIDAutoScanOKAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck returns new NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck {
+	return NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck is nullable ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck.
+type NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) Get() (v ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) Or(d ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck) ExposureDeleteExposureTreeIDAutoScanOKAutoScanRiskAck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKBlocked returns new NilExposureDeleteExposureTreeIDAutoScanOKBlocked with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKBlocked(v ExposureDeleteExposureTreeIDAutoScanOKBlocked) NilExposureDeleteExposureTreeIDAutoScanOKBlocked {
+	return NilExposureDeleteExposureTreeIDAutoScanOKBlocked{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKBlocked is nullable ExposureDeleteExposureTreeIDAutoScanOKBlocked.
+type NilExposureDeleteExposureTreeIDAutoScanOKBlocked struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKBlocked
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKBlocked) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKBlocked) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKBlocked) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKBlocked) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKBlocked
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKBlocked) Get() (v ExposureDeleteExposureTreeIDAutoScanOKBlocked, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKBlocked) Or(d ExposureDeleteExposureTreeIDAutoScanOKBlocked) ExposureDeleteExposureTreeIDAutoScanOKBlocked {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKCommitment returns new NilExposureDeleteExposureTreeIDAutoScanOKCommitment with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKCommitment(v ExposureDeleteExposureTreeIDAutoScanOKCommitment) NilExposureDeleteExposureTreeIDAutoScanOKCommitment {
+	return NilExposureDeleteExposureTreeIDAutoScanOKCommitment{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKCommitment is nullable ExposureDeleteExposureTreeIDAutoScanOKCommitment.
+type NilExposureDeleteExposureTreeIDAutoScanOKCommitment struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKCommitment
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKCommitment) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKCommitment) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCommitment) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKCommitment) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKCommitment
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCommitment) Get() (v ExposureDeleteExposureTreeIDAutoScanOKCommitment, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCommitment) Or(d ExposureDeleteExposureTreeIDAutoScanOKCommitment) ExposureDeleteExposureTreeIDAutoScanOKCommitment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice returns new NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice(v ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice {
+	return NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice is nullable ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice.
+type NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) Get() (v ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) Or(d ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice) ExposureDeleteExposureTreeIDAutoScanOKCommitmentNotice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKCountsWorst returns new NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKCountsWorst(v ExposureDeleteExposureTreeIDAutoScanOKCountsWorst) NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst {
+	return NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst is nullable ExposureDeleteExposureTreeIDAutoScanOKCountsWorst.
+type NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKCountsWorst
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKCountsWorst) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKCountsWorst
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst) Get() (v ExposureDeleteExposureTreeIDAutoScanOKCountsWorst, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKCountsWorst) Or(d ExposureDeleteExposureTreeIDAutoScanOKCountsWorst) ExposureDeleteExposureTreeIDAutoScanOKCountsWorst {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKLastScan returns new NilExposureDeleteExposureTreeIDAutoScanOKLastScan with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKLastScan(v ExposureDeleteExposureTreeIDAutoScanOKLastScan) NilExposureDeleteExposureTreeIDAutoScanOKLastScan {
+	return NilExposureDeleteExposureTreeIDAutoScanOKLastScan{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKLastScan is nullable ExposureDeleteExposureTreeIDAutoScanOKLastScan.
+type NilExposureDeleteExposureTreeIDAutoScanOKLastScan struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKLastScan
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKLastScan) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKLastScan) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKLastScan) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKLastScan) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKLastScan
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKLastScan) Get() (v ExposureDeleteExposureTreeIDAutoScanOKLastScan, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKLastScan) Or(d ExposureDeleteExposureTreeIDAutoScanOKLastScan) ExposureDeleteExposureTreeIDAutoScanOKLastScan {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts returns new NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts(v ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts {
+	return NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts is nullable ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts.
+type NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) Get() (v ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) Or(d ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts) ExposureDeleteExposureTreeIDAutoScanOKLastScanCounts {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy returns new NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy(v ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy {
+	return NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy is nullable ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy.
+type NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) Get() (v ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) Or(d ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy) ExposureDeleteExposureTreeIDAutoScanOKProofCoveredBy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKProofDNS returns new NilExposureDeleteExposureTreeIDAutoScanOKProofDNS with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKProofDNS(v ExposureDeleteExposureTreeIDAutoScanOKProofDNS) NilExposureDeleteExposureTreeIDAutoScanOKProofDNS {
+	return NilExposureDeleteExposureTreeIDAutoScanOKProofDNS{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKProofDNS is nullable ExposureDeleteExposureTreeIDAutoScanOKProofDNS.
+type NilExposureDeleteExposureTreeIDAutoScanOKProofDNS struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKProofDNS
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofDNS) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKProofDNS) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofDNS) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofDNS) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKProofDNS
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofDNS) Get() (v ExposureDeleteExposureTreeIDAutoScanOKProofDNS, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofDNS) Or(d ExposureDeleteExposureTreeIDAutoScanOKProofDNS) ExposureDeleteExposureTreeIDAutoScanOKProofDNS {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKProofFile returns new NilExposureDeleteExposureTreeIDAutoScanOKProofFile with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKProofFile(v ExposureDeleteExposureTreeIDAutoScanOKProofFile) NilExposureDeleteExposureTreeIDAutoScanOKProofFile {
+	return NilExposureDeleteExposureTreeIDAutoScanOKProofFile{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKProofFile is nullable ExposureDeleteExposureTreeIDAutoScanOKProofFile.
+type NilExposureDeleteExposureTreeIDAutoScanOKProofFile struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKProofFile
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofFile) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKProofFile) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofFile) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofFile) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKProofFile
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofFile) Get() (v ExposureDeleteExposureTreeIDAutoScanOKProofFile, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofFile) Or(d ExposureDeleteExposureTreeIDAutoScanOKProofFile) ExposureDeleteExposureTreeIDAutoScanOKProofFile {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck returns new NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck(v ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck {
+	return NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck is nullable ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck.
+type NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) Get() (v ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) Or(d ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck) ExposureDeleteExposureTreeIDAutoScanOKProofLastCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKProofMethod returns new NilExposureDeleteExposureTreeIDAutoScanOKProofMethod with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKProofMethod(v ExposureDeleteExposureTreeIDAutoScanOKProofMethod) NilExposureDeleteExposureTreeIDAutoScanOKProofMethod {
+	return NilExposureDeleteExposureTreeIDAutoScanOKProofMethod{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKProofMethod is nullable ExposureDeleteExposureTreeIDAutoScanOKProofMethod.
+type NilExposureDeleteExposureTreeIDAutoScanOKProofMethod struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKProofMethod
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofMethod) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKProofMethod) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofMethod) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKProofMethod) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKProofMethod
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofMethod) Get() (v ExposureDeleteExposureTreeIDAutoScanOKProofMethod, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKProofMethod) Or(d ExposureDeleteExposureTreeIDAutoScanOKProofMethod) ExposureDeleteExposureTreeIDAutoScanOKProofMethod {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKScopeMode returns new NilExposureDeleteExposureTreeIDAutoScanOKScopeMode with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKScopeMode(v ExposureDeleteExposureTreeIDAutoScanOKScopeMode) NilExposureDeleteExposureTreeIDAutoScanOKScopeMode {
+	return NilExposureDeleteExposureTreeIDAutoScanOKScopeMode{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKScopeMode is nullable ExposureDeleteExposureTreeIDAutoScanOKScopeMode.
+type NilExposureDeleteExposureTreeIDAutoScanOKScopeMode struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKScopeMode
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKScopeMode) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKScopeMode) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKScopeMode) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKScopeMode) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKScopeMode
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKScopeMode) Get() (v ExposureDeleteExposureTreeIDAutoScanOKScopeMode, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKScopeMode) Or(d ExposureDeleteExposureTreeIDAutoScanOKScopeMode) ExposureDeleteExposureTreeIDAutoScanOKScopeMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureDeleteExposureTreeIDAutoScanOKTerms returns new NilExposureDeleteExposureTreeIDAutoScanOKTerms with value set to v.
+func NewNilExposureDeleteExposureTreeIDAutoScanOKTerms(v ExposureDeleteExposureTreeIDAutoScanOKTerms) NilExposureDeleteExposureTreeIDAutoScanOKTerms {
+	return NilExposureDeleteExposureTreeIDAutoScanOKTerms{
+		Value: v,
+	}
+}
+
+// NilExposureDeleteExposureTreeIDAutoScanOKTerms is nullable ExposureDeleteExposureTreeIDAutoScanOKTerms.
+type NilExposureDeleteExposureTreeIDAutoScanOKTerms struct {
+	Value ExposureDeleteExposureTreeIDAutoScanOKTerms
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKTerms) SetTo(v ExposureDeleteExposureTreeIDAutoScanOKTerms) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKTerms) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureDeleteExposureTreeIDAutoScanOKTerms) SetToNull() {
+	o.Null = true
+	var v ExposureDeleteExposureTreeIDAutoScanOKTerms
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKTerms) Get() (v ExposureDeleteExposureTreeIDAutoScanOKTerms, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureDeleteExposureTreeIDAutoScanOKTerms) Or(d ExposureDeleteExposureTreeIDAutoScanOKTerms) ExposureDeleteExposureTreeIDAutoScanOKTerms {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilExposureGetExposureGreenboneOKFeed returns new NilExposureGetExposureGreenboneOKFeed with value set to v.
 func NewNilExposureGetExposureGreenboneOKFeed(v ExposureGetExposureGreenboneOKFeed) NilExposureGetExposureGreenboneOKFeed {
 	return NilExposureGetExposureGreenboneOKFeed{
@@ -181917,6 +189998,186 @@ func (o NilExposureGetExposureTreeIDIssuesOKItemsItemResolution) Get() (v Exposu
 
 // Or returns value if set, or given parameter if does not.
 func (o NilExposureGetExposureTreeIDIssuesOKItemsItemResolution) Or(d ExposureGetExposureTreeIDIssuesOKItemsItemResolution) ExposureGetExposureTreeIDIssuesOKItemsItemResolution {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureGetExposureTreeIDOKAutoScanChecks returns new NilExposureGetExposureTreeIDOKAutoScanChecks with value set to v.
+func NewNilExposureGetExposureTreeIDOKAutoScanChecks(v ExposureGetExposureTreeIDOKAutoScanChecks) NilExposureGetExposureTreeIDOKAutoScanChecks {
+	return NilExposureGetExposureTreeIDOKAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeIDOKAutoScanChecks is nullable ExposureGetExposureTreeIDOKAutoScanChecks.
+type NilExposureGetExposureTreeIDOKAutoScanChecks struct {
+	Value ExposureGetExposureTreeIDOKAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeIDOKAutoScanChecks) SetTo(v ExposureGetExposureTreeIDOKAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeIDOKAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeIDOKAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeIDOKAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeIDOKAutoScanChecks) Get() (v ExposureGetExposureTreeIDOKAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeIDOKAutoScanChecks) Or(d ExposureGetExposureTreeIDOKAutoScanChecks) ExposureGetExposureTreeIDOKAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureGetExposureTreeIDOKAutoScanLastRun returns new NilExposureGetExposureTreeIDOKAutoScanLastRun with value set to v.
+func NewNilExposureGetExposureTreeIDOKAutoScanLastRun(v ExposureGetExposureTreeIDOKAutoScanLastRun) NilExposureGetExposureTreeIDOKAutoScanLastRun {
+	return NilExposureGetExposureTreeIDOKAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeIDOKAutoScanLastRun is nullable ExposureGetExposureTreeIDOKAutoScanLastRun.
+type NilExposureGetExposureTreeIDOKAutoScanLastRun struct {
+	Value ExposureGetExposureTreeIDOKAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeIDOKAutoScanLastRun) SetTo(v ExposureGetExposureTreeIDOKAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeIDOKAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeIDOKAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeIDOKAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeIDOKAutoScanLastRun) Get() (v ExposureGetExposureTreeIDOKAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeIDOKAutoScanLastRun) Or(d ExposureGetExposureTreeIDOKAutoScanLastRun) ExposureGetExposureTreeIDOKAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureGetExposureTreeIDOKAutoScanLight returns new NilExposureGetExposureTreeIDOKAutoScanLight with value set to v.
+func NewNilExposureGetExposureTreeIDOKAutoScanLight(v ExposureGetExposureTreeIDOKAutoScanLight) NilExposureGetExposureTreeIDOKAutoScanLight {
+	return NilExposureGetExposureTreeIDOKAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeIDOKAutoScanLight is nullable ExposureGetExposureTreeIDOKAutoScanLight.
+type NilExposureGetExposureTreeIDOKAutoScanLight struct {
+	Value ExposureGetExposureTreeIDOKAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeIDOKAutoScanLight) SetTo(v ExposureGetExposureTreeIDOKAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeIDOKAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeIDOKAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeIDOKAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeIDOKAutoScanLight) Get() (v ExposureGetExposureTreeIDOKAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeIDOKAutoScanLight) Or(d ExposureGetExposureTreeIDOKAutoScanLight) ExposureGetExposureTreeIDOKAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureGetExposureTreeIDOKAutoScanRiskAck returns new NilExposureGetExposureTreeIDOKAutoScanRiskAck with value set to v.
+func NewNilExposureGetExposureTreeIDOKAutoScanRiskAck(v ExposureGetExposureTreeIDOKAutoScanRiskAck) NilExposureGetExposureTreeIDOKAutoScanRiskAck {
+	return NilExposureGetExposureTreeIDOKAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeIDOKAutoScanRiskAck is nullable ExposureGetExposureTreeIDOKAutoScanRiskAck.
+type NilExposureGetExposureTreeIDOKAutoScanRiskAck struct {
+	Value ExposureGetExposureTreeIDOKAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeIDOKAutoScanRiskAck) SetTo(v ExposureGetExposureTreeIDOKAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeIDOKAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeIDOKAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeIDOKAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeIDOKAutoScanRiskAck) Get() (v ExposureGetExposureTreeIDOKAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeIDOKAutoScanRiskAck) Or(d ExposureGetExposureTreeIDOKAutoScanRiskAck) ExposureGetExposureTreeIDOKAutoScanRiskAck {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -182688,6 +190949,186 @@ func (o NilExposureGetExposureTreeOKGateway) Or(d ExposureGetExposureTreeOKGatew
 	return d
 }
 
+// NewNilExposureGetExposureTreeOKItemsItemAutoScanChecks returns new NilExposureGetExposureTreeOKItemsItemAutoScanChecks with value set to v.
+func NewNilExposureGetExposureTreeOKItemsItemAutoScanChecks(v ExposureGetExposureTreeOKItemsItemAutoScanChecks) NilExposureGetExposureTreeOKItemsItemAutoScanChecks {
+	return NilExposureGetExposureTreeOKItemsItemAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeOKItemsItemAutoScanChecks is nullable ExposureGetExposureTreeOKItemsItemAutoScanChecks.
+type NilExposureGetExposureTreeOKItemsItemAutoScanChecks struct {
+	Value ExposureGetExposureTreeOKItemsItemAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanChecks) SetTo(v ExposureGetExposureTreeOKItemsItemAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeOKItemsItemAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanChecks) Get() (v ExposureGetExposureTreeOKItemsItemAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanChecks) Or(d ExposureGetExposureTreeOKItemsItemAutoScanChecks) ExposureGetExposureTreeOKItemsItemAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureGetExposureTreeOKItemsItemAutoScanLastRun returns new NilExposureGetExposureTreeOKItemsItemAutoScanLastRun with value set to v.
+func NewNilExposureGetExposureTreeOKItemsItemAutoScanLastRun(v ExposureGetExposureTreeOKItemsItemAutoScanLastRun) NilExposureGetExposureTreeOKItemsItemAutoScanLastRun {
+	return NilExposureGetExposureTreeOKItemsItemAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeOKItemsItemAutoScanLastRun is nullable ExposureGetExposureTreeOKItemsItemAutoScanLastRun.
+type NilExposureGetExposureTreeOKItemsItemAutoScanLastRun struct {
+	Value ExposureGetExposureTreeOKItemsItemAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanLastRun) SetTo(v ExposureGetExposureTreeOKItemsItemAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeOKItemsItemAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanLastRun) Get() (v ExposureGetExposureTreeOKItemsItemAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanLastRun) Or(d ExposureGetExposureTreeOKItemsItemAutoScanLastRun) ExposureGetExposureTreeOKItemsItemAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureGetExposureTreeOKItemsItemAutoScanLight returns new NilExposureGetExposureTreeOKItemsItemAutoScanLight with value set to v.
+func NewNilExposureGetExposureTreeOKItemsItemAutoScanLight(v ExposureGetExposureTreeOKItemsItemAutoScanLight) NilExposureGetExposureTreeOKItemsItemAutoScanLight {
+	return NilExposureGetExposureTreeOKItemsItemAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeOKItemsItemAutoScanLight is nullable ExposureGetExposureTreeOKItemsItemAutoScanLight.
+type NilExposureGetExposureTreeOKItemsItemAutoScanLight struct {
+	Value ExposureGetExposureTreeOKItemsItemAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanLight) SetTo(v ExposureGetExposureTreeOKItemsItemAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeOKItemsItemAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanLight) Get() (v ExposureGetExposureTreeOKItemsItemAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanLight) Or(d ExposureGetExposureTreeOKItemsItemAutoScanLight) ExposureGetExposureTreeOKItemsItemAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposureGetExposureTreeOKItemsItemAutoScanRiskAck returns new NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck with value set to v.
+func NewNilExposureGetExposureTreeOKItemsItemAutoScanRiskAck(v ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck {
+	return NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck is nullable ExposureGetExposureTreeOKItemsItemAutoScanRiskAck.
+type NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck struct {
+	Value ExposureGetExposureTreeOKItemsItemAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck) SetTo(v ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureTreeOKItemsItemAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck) Get() (v ExposureGetExposureTreeOKItemsItemAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureTreeOKItemsItemAutoScanRiskAck) Or(d ExposureGetExposureTreeOKItemsItemAutoScanRiskAck) ExposureGetExposureTreeOKItemsItemAutoScanRiskAck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilExposureGetExposureTreeOKItemsItemBlocked returns new NilExposureGetExposureTreeOKItemsItemBlocked with value set to v.
 func NewNilExposureGetExposureTreeOKItemsItemBlocked(v ExposureGetExposureTreeOKItemsItemBlocked) NilExposureGetExposureTreeOKItemsItemBlocked {
 	return NilExposureGetExposureTreeOKItemsItemBlocked{
@@ -183267,6 +191708,186 @@ func (o NilExposureGetExposureTreeOKItemsItemTerms) Get() (v ExposureGetExposure
 
 // Or returns value if set, or given parameter if does not.
 func (o NilExposureGetExposureTreeOKItemsItemTerms) Or(d ExposureGetExposureTreeOKItemsItemTerms) ExposureGetExposureTreeOKItemsItemTerms {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePatchExposureTreeIDOKAutoScanChecks returns new NilExposurePatchExposureTreeIDOKAutoScanChecks with value set to v.
+func NewNilExposurePatchExposureTreeIDOKAutoScanChecks(v ExposurePatchExposureTreeIDOKAutoScanChecks) NilExposurePatchExposureTreeIDOKAutoScanChecks {
+	return NilExposurePatchExposureTreeIDOKAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposurePatchExposureTreeIDOKAutoScanChecks is nullable ExposurePatchExposureTreeIDOKAutoScanChecks.
+type NilExposurePatchExposureTreeIDOKAutoScanChecks struct {
+	Value ExposurePatchExposureTreeIDOKAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanChecks) SetTo(v ExposurePatchExposureTreeIDOKAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePatchExposureTreeIDOKAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposurePatchExposureTreeIDOKAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePatchExposureTreeIDOKAutoScanChecks) Get() (v ExposurePatchExposureTreeIDOKAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePatchExposureTreeIDOKAutoScanChecks) Or(d ExposurePatchExposureTreeIDOKAutoScanChecks) ExposurePatchExposureTreeIDOKAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePatchExposureTreeIDOKAutoScanLastRun returns new NilExposurePatchExposureTreeIDOKAutoScanLastRun with value set to v.
+func NewNilExposurePatchExposureTreeIDOKAutoScanLastRun(v ExposurePatchExposureTreeIDOKAutoScanLastRun) NilExposurePatchExposureTreeIDOKAutoScanLastRun {
+	return NilExposurePatchExposureTreeIDOKAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposurePatchExposureTreeIDOKAutoScanLastRun is nullable ExposurePatchExposureTreeIDOKAutoScanLastRun.
+type NilExposurePatchExposureTreeIDOKAutoScanLastRun struct {
+	Value ExposurePatchExposureTreeIDOKAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanLastRun) SetTo(v ExposurePatchExposureTreeIDOKAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePatchExposureTreeIDOKAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposurePatchExposureTreeIDOKAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePatchExposureTreeIDOKAutoScanLastRun) Get() (v ExposurePatchExposureTreeIDOKAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePatchExposureTreeIDOKAutoScanLastRun) Or(d ExposurePatchExposureTreeIDOKAutoScanLastRun) ExposurePatchExposureTreeIDOKAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePatchExposureTreeIDOKAutoScanLight returns new NilExposurePatchExposureTreeIDOKAutoScanLight with value set to v.
+func NewNilExposurePatchExposureTreeIDOKAutoScanLight(v ExposurePatchExposureTreeIDOKAutoScanLight) NilExposurePatchExposureTreeIDOKAutoScanLight {
+	return NilExposurePatchExposureTreeIDOKAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposurePatchExposureTreeIDOKAutoScanLight is nullable ExposurePatchExposureTreeIDOKAutoScanLight.
+type NilExposurePatchExposureTreeIDOKAutoScanLight struct {
+	Value ExposurePatchExposureTreeIDOKAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanLight) SetTo(v ExposurePatchExposureTreeIDOKAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePatchExposureTreeIDOKAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposurePatchExposureTreeIDOKAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePatchExposureTreeIDOKAutoScanLight) Get() (v ExposurePatchExposureTreeIDOKAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePatchExposureTreeIDOKAutoScanLight) Or(d ExposurePatchExposureTreeIDOKAutoScanLight) ExposurePatchExposureTreeIDOKAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePatchExposureTreeIDOKAutoScanRiskAck returns new NilExposurePatchExposureTreeIDOKAutoScanRiskAck with value set to v.
+func NewNilExposurePatchExposureTreeIDOKAutoScanRiskAck(v ExposurePatchExposureTreeIDOKAutoScanRiskAck) NilExposurePatchExposureTreeIDOKAutoScanRiskAck {
+	return NilExposurePatchExposureTreeIDOKAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposurePatchExposureTreeIDOKAutoScanRiskAck is nullable ExposurePatchExposureTreeIDOKAutoScanRiskAck.
+type NilExposurePatchExposureTreeIDOKAutoScanRiskAck struct {
+	Value ExposurePatchExposureTreeIDOKAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanRiskAck) SetTo(v ExposurePatchExposureTreeIDOKAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePatchExposureTreeIDOKAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePatchExposureTreeIDOKAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposurePatchExposureTreeIDOKAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePatchExposureTreeIDOKAutoScanRiskAck) Get() (v ExposurePatchExposureTreeIDOKAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePatchExposureTreeIDOKAutoScanRiskAck) Or(d ExposurePatchExposureTreeIDOKAutoScanRiskAck) ExposurePatchExposureTreeIDOKAutoScanRiskAck {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -184308,6 +192929,186 @@ func (o NilExposurePostExposureBoxIPVerifyOKItemsItemValidity) Or(d ExposurePost
 	return d
 }
 
+// NewNilExposurePostExposureTreeCreatedAutoScanChecks returns new NilExposurePostExposureTreeCreatedAutoScanChecks with value set to v.
+func NewNilExposurePostExposureTreeCreatedAutoScanChecks(v ExposurePostExposureTreeCreatedAutoScanChecks) NilExposurePostExposureTreeCreatedAutoScanChecks {
+	return NilExposurePostExposureTreeCreatedAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeCreatedAutoScanChecks is nullable ExposurePostExposureTreeCreatedAutoScanChecks.
+type NilExposurePostExposureTreeCreatedAutoScanChecks struct {
+	Value ExposurePostExposureTreeCreatedAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeCreatedAutoScanChecks) SetTo(v ExposurePostExposureTreeCreatedAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeCreatedAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeCreatedAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeCreatedAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeCreatedAutoScanChecks) Get() (v ExposurePostExposureTreeCreatedAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeCreatedAutoScanChecks) Or(d ExposurePostExposureTreeCreatedAutoScanChecks) ExposurePostExposureTreeCreatedAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePostExposureTreeCreatedAutoScanLastRun returns new NilExposurePostExposureTreeCreatedAutoScanLastRun with value set to v.
+func NewNilExposurePostExposureTreeCreatedAutoScanLastRun(v ExposurePostExposureTreeCreatedAutoScanLastRun) NilExposurePostExposureTreeCreatedAutoScanLastRun {
+	return NilExposurePostExposureTreeCreatedAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeCreatedAutoScanLastRun is nullable ExposurePostExposureTreeCreatedAutoScanLastRun.
+type NilExposurePostExposureTreeCreatedAutoScanLastRun struct {
+	Value ExposurePostExposureTreeCreatedAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeCreatedAutoScanLastRun) SetTo(v ExposurePostExposureTreeCreatedAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeCreatedAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeCreatedAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeCreatedAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeCreatedAutoScanLastRun) Get() (v ExposurePostExposureTreeCreatedAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeCreatedAutoScanLastRun) Or(d ExposurePostExposureTreeCreatedAutoScanLastRun) ExposurePostExposureTreeCreatedAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePostExposureTreeCreatedAutoScanLight returns new NilExposurePostExposureTreeCreatedAutoScanLight with value set to v.
+func NewNilExposurePostExposureTreeCreatedAutoScanLight(v ExposurePostExposureTreeCreatedAutoScanLight) NilExposurePostExposureTreeCreatedAutoScanLight {
+	return NilExposurePostExposureTreeCreatedAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeCreatedAutoScanLight is nullable ExposurePostExposureTreeCreatedAutoScanLight.
+type NilExposurePostExposureTreeCreatedAutoScanLight struct {
+	Value ExposurePostExposureTreeCreatedAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeCreatedAutoScanLight) SetTo(v ExposurePostExposureTreeCreatedAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeCreatedAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeCreatedAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeCreatedAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeCreatedAutoScanLight) Get() (v ExposurePostExposureTreeCreatedAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeCreatedAutoScanLight) Or(d ExposurePostExposureTreeCreatedAutoScanLight) ExposurePostExposureTreeCreatedAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePostExposureTreeCreatedAutoScanRiskAck returns new NilExposurePostExposureTreeCreatedAutoScanRiskAck with value set to v.
+func NewNilExposurePostExposureTreeCreatedAutoScanRiskAck(v ExposurePostExposureTreeCreatedAutoScanRiskAck) NilExposurePostExposureTreeCreatedAutoScanRiskAck {
+	return NilExposurePostExposureTreeCreatedAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeCreatedAutoScanRiskAck is nullable ExposurePostExposureTreeCreatedAutoScanRiskAck.
+type NilExposurePostExposureTreeCreatedAutoScanRiskAck struct {
+	Value ExposurePostExposureTreeCreatedAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeCreatedAutoScanRiskAck) SetTo(v ExposurePostExposureTreeCreatedAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeCreatedAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeCreatedAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeCreatedAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeCreatedAutoScanRiskAck) Get() (v ExposurePostExposureTreeCreatedAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeCreatedAutoScanRiskAck) Or(d ExposurePostExposureTreeCreatedAutoScanRiskAck) ExposurePostExposureTreeCreatedAutoScanRiskAck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilExposurePostExposureTreeCreatedBlocked returns new NilExposurePostExposureTreeCreatedBlocked with value set to v.
 func NewNilExposurePostExposureTreeCreatedBlocked(v ExposurePostExposureTreeCreatedBlocked) NilExposurePostExposureTreeCreatedBlocked {
 	return NilExposurePostExposureTreeCreatedBlocked{
@@ -184932,6 +193733,186 @@ func (o NilExposurePostExposureTreeIDScanAcceptedCounts) Get() (v ExposurePostEx
 
 // Or returns value if set, or given parameter if does not.
 func (o NilExposurePostExposureTreeIDScanAcceptedCounts) Or(d ExposurePostExposureTreeIDScanAcceptedCounts) ExposurePostExposureTreeIDScanAcceptedCounts {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks returns new NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks with value set to v.
+func NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks {
+	return NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks is nullable ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks.
+type NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks struct {
+	Value ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) SetTo(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) Get() (v ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) Or(d ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks) ExposurePostExposureTreeIDVerifyOKNodeAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun returns new NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun with value set to v.
+func NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun {
+	return NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun is nullable ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun.
+type NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun struct {
+	Value ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) SetTo(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) Get() (v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) Or(d ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun) ExposurePostExposureTreeIDVerifyOKNodeAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight returns new NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight with value set to v.
+func NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight {
+	return NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight is nullable ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight.
+type NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight struct {
+	Value ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) SetTo(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) Get() (v ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) Or(d ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight) ExposurePostExposureTreeIDVerifyOKNodeAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck returns new NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck with value set to v.
+func NewNilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck {
+	return NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck is nullable ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck.
+type NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck struct {
+	Value ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) SetTo(v ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) Get() (v ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) Or(d ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck) ExposurePostExposureTreeIDVerifyOKNodeAutoScanRiskAck {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -185607,6 +194588,951 @@ func (o NilExposurePutExposureGreenboneOKFeed) Get() (v ExposurePutExposureGreen
 
 // Or returns value if set, or given parameter if does not.
 func (o NilExposurePutExposureGreenboneOKFeed) Or(d ExposurePutExposureGreenboneOKFeed) ExposurePutExposureGreenboneOKFeed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKAutoScanChecks returns new NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKAutoScanChecks(v ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks {
+	return NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks is nullable ExposurePutExposureTreeIDAutoScanOKAutoScanChecks.
+type NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks struct {
+	Value ExposurePutExposureTreeIDAutoScanOKAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks) SetTo(v ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks) Get() (v ExposurePutExposureTreeIDAutoScanOKAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanChecks) Or(d ExposurePutExposureTreeIDAutoScanOKAutoScanChecks) ExposurePutExposureTreeIDAutoScanOKAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun returns new NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun(v ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun {
+	return NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun is nullable ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun.
+type NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun struct {
+	Value ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) SetTo(v ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) Get() (v ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) Or(d ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun) ExposurePutExposureTreeIDAutoScanOKAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKAutoScanLight returns new NilExposurePutExposureTreeIDAutoScanOKAutoScanLight with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKAutoScanLight(v ExposurePutExposureTreeIDAutoScanOKAutoScanLight) NilExposurePutExposureTreeIDAutoScanOKAutoScanLight {
+	return NilExposurePutExposureTreeIDAutoScanOKAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKAutoScanLight is nullable ExposurePutExposureTreeIDAutoScanOKAutoScanLight.
+type NilExposurePutExposureTreeIDAutoScanOKAutoScanLight struct {
+	Value ExposurePutExposureTreeIDAutoScanOKAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanLight) SetTo(v ExposurePutExposureTreeIDAutoScanOKAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanLight) Get() (v ExposurePutExposureTreeIDAutoScanOKAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanLight) Or(d ExposurePutExposureTreeIDAutoScanOKAutoScanLight) ExposurePutExposureTreeIDAutoScanOKAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck returns new NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck(v ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck {
+	return NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck is nullable ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck.
+type NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck struct {
+	Value ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) SetTo(v ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) Get() (v ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) Or(d ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck) ExposurePutExposureTreeIDAutoScanOKAutoScanRiskAck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKBlocked returns new NilExposurePutExposureTreeIDAutoScanOKBlocked with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKBlocked(v ExposurePutExposureTreeIDAutoScanOKBlocked) NilExposurePutExposureTreeIDAutoScanOKBlocked {
+	return NilExposurePutExposureTreeIDAutoScanOKBlocked{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKBlocked is nullable ExposurePutExposureTreeIDAutoScanOKBlocked.
+type NilExposurePutExposureTreeIDAutoScanOKBlocked struct {
+	Value ExposurePutExposureTreeIDAutoScanOKBlocked
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKBlocked) SetTo(v ExposurePutExposureTreeIDAutoScanOKBlocked) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKBlocked) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKBlocked) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKBlocked
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKBlocked) Get() (v ExposurePutExposureTreeIDAutoScanOKBlocked, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKBlocked) Or(d ExposurePutExposureTreeIDAutoScanOKBlocked) ExposurePutExposureTreeIDAutoScanOKBlocked {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKCommitment returns new NilExposurePutExposureTreeIDAutoScanOKCommitment with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKCommitment(v ExposurePutExposureTreeIDAutoScanOKCommitment) NilExposurePutExposureTreeIDAutoScanOKCommitment {
+	return NilExposurePutExposureTreeIDAutoScanOKCommitment{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKCommitment is nullable ExposurePutExposureTreeIDAutoScanOKCommitment.
+type NilExposurePutExposureTreeIDAutoScanOKCommitment struct {
+	Value ExposurePutExposureTreeIDAutoScanOKCommitment
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKCommitment) SetTo(v ExposurePutExposureTreeIDAutoScanOKCommitment) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKCommitment) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKCommitment) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKCommitment
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKCommitment) Get() (v ExposurePutExposureTreeIDAutoScanOKCommitment, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKCommitment) Or(d ExposurePutExposureTreeIDAutoScanOKCommitment) ExposurePutExposureTreeIDAutoScanOKCommitment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKCommitmentNotice returns new NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKCommitmentNotice(v ExposurePutExposureTreeIDAutoScanOKCommitmentNotice) NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice {
+	return NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice is nullable ExposurePutExposureTreeIDAutoScanOKCommitmentNotice.
+type NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice struct {
+	Value ExposurePutExposureTreeIDAutoScanOKCommitmentNotice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice) SetTo(v ExposurePutExposureTreeIDAutoScanOKCommitmentNotice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKCommitmentNotice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice) Get() (v ExposurePutExposureTreeIDAutoScanOKCommitmentNotice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKCommitmentNotice) Or(d ExposurePutExposureTreeIDAutoScanOKCommitmentNotice) ExposurePutExposureTreeIDAutoScanOKCommitmentNotice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKCountsWorst returns new NilExposurePutExposureTreeIDAutoScanOKCountsWorst with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKCountsWorst(v ExposurePutExposureTreeIDAutoScanOKCountsWorst) NilExposurePutExposureTreeIDAutoScanOKCountsWorst {
+	return NilExposurePutExposureTreeIDAutoScanOKCountsWorst{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKCountsWorst is nullable ExposurePutExposureTreeIDAutoScanOKCountsWorst.
+type NilExposurePutExposureTreeIDAutoScanOKCountsWorst struct {
+	Value ExposurePutExposureTreeIDAutoScanOKCountsWorst
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKCountsWorst) SetTo(v ExposurePutExposureTreeIDAutoScanOKCountsWorst) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKCountsWorst) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKCountsWorst) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKCountsWorst
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKCountsWorst) Get() (v ExposurePutExposureTreeIDAutoScanOKCountsWorst, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKCountsWorst) Or(d ExposurePutExposureTreeIDAutoScanOKCountsWorst) ExposurePutExposureTreeIDAutoScanOKCountsWorst {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKLastScan returns new NilExposurePutExposureTreeIDAutoScanOKLastScan with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKLastScan(v ExposurePutExposureTreeIDAutoScanOKLastScan) NilExposurePutExposureTreeIDAutoScanOKLastScan {
+	return NilExposurePutExposureTreeIDAutoScanOKLastScan{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKLastScan is nullable ExposurePutExposureTreeIDAutoScanOKLastScan.
+type NilExposurePutExposureTreeIDAutoScanOKLastScan struct {
+	Value ExposurePutExposureTreeIDAutoScanOKLastScan
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKLastScan) SetTo(v ExposurePutExposureTreeIDAutoScanOKLastScan) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKLastScan) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKLastScan) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKLastScan
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKLastScan) Get() (v ExposurePutExposureTreeIDAutoScanOKLastScan, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKLastScan) Or(d ExposurePutExposureTreeIDAutoScanOKLastScan) ExposurePutExposureTreeIDAutoScanOKLastScan {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKLastScanCounts returns new NilExposurePutExposureTreeIDAutoScanOKLastScanCounts with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKLastScanCounts(v ExposurePutExposureTreeIDAutoScanOKLastScanCounts) NilExposurePutExposureTreeIDAutoScanOKLastScanCounts {
+	return NilExposurePutExposureTreeIDAutoScanOKLastScanCounts{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKLastScanCounts is nullable ExposurePutExposureTreeIDAutoScanOKLastScanCounts.
+type NilExposurePutExposureTreeIDAutoScanOKLastScanCounts struct {
+	Value ExposurePutExposureTreeIDAutoScanOKLastScanCounts
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetTo(v ExposurePutExposureTreeIDAutoScanOKLastScanCounts) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKLastScanCounts) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKLastScanCounts) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKLastScanCounts
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKLastScanCounts) Get() (v ExposurePutExposureTreeIDAutoScanOKLastScanCounts, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKLastScanCounts) Or(d ExposurePutExposureTreeIDAutoScanOKLastScanCounts) ExposurePutExposureTreeIDAutoScanOKLastScanCounts {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKProofCoveredBy returns new NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKProofCoveredBy(v ExposurePutExposureTreeIDAutoScanOKProofCoveredBy) NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy {
+	return NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy is nullable ExposurePutExposureTreeIDAutoScanOKProofCoveredBy.
+type NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy struct {
+	Value ExposurePutExposureTreeIDAutoScanOKProofCoveredBy
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy) SetTo(v ExposurePutExposureTreeIDAutoScanOKProofCoveredBy) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKProofCoveredBy
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy) Get() (v ExposurePutExposureTreeIDAutoScanOKProofCoveredBy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofCoveredBy) Or(d ExposurePutExposureTreeIDAutoScanOKProofCoveredBy) ExposurePutExposureTreeIDAutoScanOKProofCoveredBy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKProofDNS returns new NilExposurePutExposureTreeIDAutoScanOKProofDNS with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKProofDNS(v ExposurePutExposureTreeIDAutoScanOKProofDNS) NilExposurePutExposureTreeIDAutoScanOKProofDNS {
+	return NilExposurePutExposureTreeIDAutoScanOKProofDNS{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKProofDNS is nullable ExposurePutExposureTreeIDAutoScanOKProofDNS.
+type NilExposurePutExposureTreeIDAutoScanOKProofDNS struct {
+	Value ExposurePutExposureTreeIDAutoScanOKProofDNS
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofDNS) SetTo(v ExposurePutExposureTreeIDAutoScanOKProofDNS) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofDNS) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofDNS) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKProofDNS
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofDNS) Get() (v ExposurePutExposureTreeIDAutoScanOKProofDNS, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofDNS) Or(d ExposurePutExposureTreeIDAutoScanOKProofDNS) ExposurePutExposureTreeIDAutoScanOKProofDNS {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKProofFile returns new NilExposurePutExposureTreeIDAutoScanOKProofFile with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKProofFile(v ExposurePutExposureTreeIDAutoScanOKProofFile) NilExposurePutExposureTreeIDAutoScanOKProofFile {
+	return NilExposurePutExposureTreeIDAutoScanOKProofFile{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKProofFile is nullable ExposurePutExposureTreeIDAutoScanOKProofFile.
+type NilExposurePutExposureTreeIDAutoScanOKProofFile struct {
+	Value ExposurePutExposureTreeIDAutoScanOKProofFile
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofFile) SetTo(v ExposurePutExposureTreeIDAutoScanOKProofFile) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofFile) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofFile) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKProofFile
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofFile) Get() (v ExposurePutExposureTreeIDAutoScanOKProofFile, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofFile) Or(d ExposurePutExposureTreeIDAutoScanOKProofFile) ExposurePutExposureTreeIDAutoScanOKProofFile {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKProofLastCheck returns new NilExposurePutExposureTreeIDAutoScanOKProofLastCheck with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKProofLastCheck(v ExposurePutExposureTreeIDAutoScanOKProofLastCheck) NilExposurePutExposureTreeIDAutoScanOKProofLastCheck {
+	return NilExposurePutExposureTreeIDAutoScanOKProofLastCheck{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKProofLastCheck is nullable ExposurePutExposureTreeIDAutoScanOKProofLastCheck.
+type NilExposurePutExposureTreeIDAutoScanOKProofLastCheck struct {
+	Value ExposurePutExposureTreeIDAutoScanOKProofLastCheck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofLastCheck) SetTo(v ExposurePutExposureTreeIDAutoScanOKProofLastCheck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofLastCheck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofLastCheck) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKProofLastCheck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofLastCheck) Get() (v ExposurePutExposureTreeIDAutoScanOKProofLastCheck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofLastCheck) Or(d ExposurePutExposureTreeIDAutoScanOKProofLastCheck) ExposurePutExposureTreeIDAutoScanOKProofLastCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKProofMethod returns new NilExposurePutExposureTreeIDAutoScanOKProofMethod with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKProofMethod(v ExposurePutExposureTreeIDAutoScanOKProofMethod) NilExposurePutExposureTreeIDAutoScanOKProofMethod {
+	return NilExposurePutExposureTreeIDAutoScanOKProofMethod{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKProofMethod is nullable ExposurePutExposureTreeIDAutoScanOKProofMethod.
+type NilExposurePutExposureTreeIDAutoScanOKProofMethod struct {
+	Value ExposurePutExposureTreeIDAutoScanOKProofMethod
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofMethod) SetTo(v ExposurePutExposureTreeIDAutoScanOKProofMethod) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofMethod) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKProofMethod) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKProofMethod
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofMethod) Get() (v ExposurePutExposureTreeIDAutoScanOKProofMethod, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKProofMethod) Or(d ExposurePutExposureTreeIDAutoScanOKProofMethod) ExposurePutExposureTreeIDAutoScanOKProofMethod {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKScopeMode returns new NilExposurePutExposureTreeIDAutoScanOKScopeMode with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKScopeMode(v ExposurePutExposureTreeIDAutoScanOKScopeMode) NilExposurePutExposureTreeIDAutoScanOKScopeMode {
+	return NilExposurePutExposureTreeIDAutoScanOKScopeMode{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKScopeMode is nullable ExposurePutExposureTreeIDAutoScanOKScopeMode.
+type NilExposurePutExposureTreeIDAutoScanOKScopeMode struct {
+	Value ExposurePutExposureTreeIDAutoScanOKScopeMode
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKScopeMode) SetTo(v ExposurePutExposureTreeIDAutoScanOKScopeMode) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKScopeMode) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKScopeMode) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKScopeMode
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKScopeMode) Get() (v ExposurePutExposureTreeIDAutoScanOKScopeMode, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKScopeMode) Or(d ExposurePutExposureTreeIDAutoScanOKScopeMode) ExposurePutExposureTreeIDAutoScanOKScopeMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDAutoScanOKTerms returns new NilExposurePutExposureTreeIDAutoScanOKTerms with value set to v.
+func NewNilExposurePutExposureTreeIDAutoScanOKTerms(v ExposurePutExposureTreeIDAutoScanOKTerms) NilExposurePutExposureTreeIDAutoScanOKTerms {
+	return NilExposurePutExposureTreeIDAutoScanOKTerms{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDAutoScanOKTerms is nullable ExposurePutExposureTreeIDAutoScanOKTerms.
+type NilExposurePutExposureTreeIDAutoScanOKTerms struct {
+	Value ExposurePutExposureTreeIDAutoScanOKTerms
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDAutoScanOKTerms) SetTo(v ExposurePutExposureTreeIDAutoScanOKTerms) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDAutoScanOKTerms) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDAutoScanOKTerms) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDAutoScanOKTerms
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDAutoScanOKTerms) Get() (v ExposurePutExposureTreeIDAutoScanOKTerms, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDAutoScanOKTerms) Or(d ExposurePutExposureTreeIDAutoScanOKTerms) ExposurePutExposureTreeIDAutoScanOKTerms {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks returns new NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks with value set to v.
+func NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks {
+	return NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks is nullable ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks.
+type NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks struct {
+	Value ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) SetTo(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) Get() (v ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) Or(d ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks) ExposurePutExposureTreeIDDeepSettingsOKAutoScanChecks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun returns new NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun with value set to v.
+func NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun {
+	return NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun is nullable ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun.
+type NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun struct {
+	Value ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) SetTo(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) Get() (v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) Or(d ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun) ExposurePutExposureTreeIDDeepSettingsOKAutoScanLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight returns new NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight with value set to v.
+func NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight {
+	return NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight is nullable ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight.
+type NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight struct {
+	Value ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) SetTo(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) Get() (v ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) Or(d ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight) ExposurePutExposureTreeIDDeepSettingsOKAutoScanLight {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck returns new NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck with value set to v.
+func NewNilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck {
+	return NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck{
+		Value: v,
+	}
+}
+
+// NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck is nullable ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck.
+type NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck struct {
+	Value ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) SetTo(v ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) SetToNull() {
+	o.Null = true
+	var v ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) Get() (v ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) Or(d ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck) ExposurePutExposureTreeIDDeepSettingsOKAutoScanRiskAck {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -139,8 +139,11 @@ type Target struct {
 	ParentID  string
 	ScopeMode ScopeMode
 	Enabled   bool
-	// Deep is the target's deep-scan settings (exp_deep_setting; the defaults without a row).
+	// Deep is the target's deep-scan settings (exp_deep_setting; the defaults without a row): the checks of a scan a person
+	// starts, and the speed and exclusions of every scan.
 	Deep DeepSettings
+	// Auto is the checks of its automatic scans (exp_schedule_setting; every group off without a row).
+	Auto AutoSettings
 }
 
 // TargetView is the API shape of a target (contract.ts Target), with the derived fields filled in.
@@ -340,7 +343,7 @@ type Content struct {
 	// "gone", since ZAP did not look there.
 	WebPages []string `json:"-"`
 	// WebActivePages are the pages ZAP's active scan finished on this run (it answered for them, not cut short): an alert of the
-	// active rules is "gone" only from a page the active scan looked at again, never because a scheduled scan read the page passively.
+	// active rules is "gone" only from a page the active scan looked at again, never because a scan without the active web scan read the page passively.
 	WebActivePages []string `json:"-"`
 	// WebDisruptivePages are those of WebActivePages whose active scan ran the disruptive rules: an alert of a disruptive rule is
 	// "gone" only from one of these (a pass without them did not run its rule).

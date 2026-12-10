@@ -88,8 +88,9 @@ func TestOutcome_AWriteSaysWhichDevicesItAskedToMatch(t *testing.T) {
 		t.Fatalf("POST software: %+v %v", got, c)
 	}
 	// a sensor reports the device's software while the person's write is matched: someone else's change
-	f.after = func(ctx context.Context) {
-		if err := a.svc.ReplaceSoftware(ctx, observe.AssetHint{IP: netip.MustParseAddr("192.168.30.9")}, observe.Nmap, nil, []observe.Software{
+	f.after = func(context.Context) {
+		// the sensor's own call, not the person's request: its rows are someone else's
+		if err := a.svc.ReplaceSoftware(t.Context(), observe.AssetHint{IP: netip.MustParseAddr("192.168.30.9")}, observe.Nmap, nil, []observe.Software{
 			{Display: "OpenSSH", Vendor: "OpenBSD", Product: "OpenSSH", Version: "9.6", Confidence: 0.9},
 		}); err != nil {
 			t.Error(err)

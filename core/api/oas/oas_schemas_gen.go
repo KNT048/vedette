@@ -153834,6 +153834,10 @@ func (s *InventoryGetInventoryAgentsOKInstallWindows) SetURL(val string) {
 }
 
 type InventoryGetInventoryAgentsOKNodesItem struct {
+	// The inventory device this node reads: the device bound to it; for the node that replaced others, the
+	// device bound to the newest of them when none is bound to it (the box keeps a device bound to its
+	// first node). null when no device is bound (no report the box could bind yet).
+	DeviceID   NilString `json:"device_id"`
 	EnrolledAt time.Time `json:"enrolled_at"`
 	// The name the machine enrolled under.
 	Host string `json:"host"`
@@ -153851,6 +153855,12 @@ type InventoryGetInventoryAgentsOKNodesItem struct {
 	Program InventoryGetInventoryAgentsOKNodesItemProgram `json:"program"`
 	// State quiet: when it was last heard; null otherwise.
 	QuietSince NilDateTime `json:"quiet_since"`
+	// State replaced: the id of the node that replaced this one, the newest record of the same machine.
+	// The same machine is what the box saw, never a name or token: both records are bound to the same
+	// address their reports came from and the same network card at that address, and this record made no
+	// call after that one enrolled (an address DHCP gave to another machine comes with another card). null
+	// otherwise.
+	ReplacedBy NilString `json:"replaced_by"`
 	// The interval it is judged by, in seconds: the longer of how often it was told to call (osquery and
 	// the Vedette reporter: their 5-minute config fetch; an outdated reporter: its hourly run) and how
 	// often it really calls. Quiet after three of it.
@@ -153861,6 +153871,11 @@ type InventoryGetInventoryAgentsOKNodesItem struct {
 	// is only left to remove.
 	State   InventoryGetInventoryAgentsOKNodesItemState `json:"state"`
 	TokenID string                                      `json:"token_id"`
+}
+
+// GetDeviceID returns the value of DeviceID.
+func (s *InventoryGetInventoryAgentsOKNodesItem) GetDeviceID() NilString {
+	return s.DeviceID
 }
 
 // GetEnrolledAt returns the value of EnrolledAt.
@@ -153908,6 +153923,11 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) GetQuietSince() NilDateTime {
 	return s.QuietSince
 }
 
+// GetReplacedBy returns the value of ReplacedBy.
+func (s *InventoryGetInventoryAgentsOKNodesItem) GetReplacedBy() NilString {
+	return s.ReplacedBy
+}
+
 // GetRhythmS returns the value of RhythmS.
 func (s *InventoryGetInventoryAgentsOKNodesItem) GetRhythmS() int {
 	return s.RhythmS
@@ -153921,6 +153941,11 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) GetState() InventoryGetInventor
 // GetTokenID returns the value of TokenID.
 func (s *InventoryGetInventoryAgentsOKNodesItem) GetTokenID() string {
 	return s.TokenID
+}
+
+// SetDeviceID sets the value of DeviceID.
+func (s *InventoryGetInventoryAgentsOKNodesItem) SetDeviceID(val NilString) {
+	s.DeviceID = val
 }
 
 // SetEnrolledAt sets the value of EnrolledAt.
@@ -153966,6 +153991,11 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) SetProgram(val InventoryGetInve
 // SetQuietSince sets the value of QuietSince.
 func (s *InventoryGetInventoryAgentsOKNodesItem) SetQuietSince(val NilDateTime) {
 	s.QuietSince = val
+}
+
+// SetReplacedBy sets the value of ReplacedBy.
+func (s *InventoryGetInventoryAgentsOKNodesItem) SetReplacedBy(val NilString) {
+	s.ReplacedBy = val
 }
 
 // SetRhythmS sets the value of RhythmS.

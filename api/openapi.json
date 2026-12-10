@@ -66955,6 +66955,20 @@
                           "outdated": {
                             "type": "boolean",
                             "description": "program reporter: the reporter on the machine is older than the one this box installs (an hourly one that cannot be asked included): run the install command on it again; false otherwise"
+                          },
+                          "replaced_by": {
+                            "description": "state replaced: the id of the node that replaced this one, the newest record of the same machine. The same machine is what the box saw, never a name or token: both records are bound to the same address their reports came from and the same network card at that address, and this record made no call after that one enrolled (an address DHCP gave to another machine comes with another card). null otherwise",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "device_id": {
+                            "description": "The inventory device this node reads: the device bound to it; for the node that replaced others, the device bound to the newest of them when none is bound to it (the box keeps a device bound to its first node). null when no device is bound (no report the box could bind yet)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -66969,7 +66983,9 @@
                           "quiet_since",
                           "rhythm_s",
                           "program",
-                          "outdated"
+                          "outdated",
+                          "replaced_by",
+                          "device_id"
                         ],
                         "additionalProperties": false
                       },

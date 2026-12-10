@@ -1343,22 +1343,27 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (INV-16a). `TestPlatform_AnotherSystemNamedIsAsked`, `TestPlatform_DeviceOSNeverClosesTheFinding`, `TestPlatform_EveryAnswerMovesOn`,
   `TestPlatformRuledOut`.
 - **INV-16p** Platform questions, one rule for both ways a CVE is limited to some systems: the hand list (INV-16, it comes first: it is
-  reviewed) and, for a CVE not on it, the systems NVD's rows and the CVE record's pin (`target_sw`) that the line's version is inside
-  of, every source together (`nvdPlatformScope`: the broadest; a feed never narrows an exploited CVE). One vocabulary of systems with
-  parents (`platformWords`: Alpine is Linux, Linux names no build, Junos is no BSD) reads both, and the OS family the install attributes
-  derive (`familyOf`, `osFamilies`). Rows naming Windows, macOS and Linux between them are every system (`everyOS`): nothing is asked,
-  the version decides. A line with no version is asked the hand list's platform first ("Another system" settles it in one click).
-  The question's answers (`UncheckedAnswer`, `platformAnswersFor`) are the scope's systems (each branch of the distribution's fixed
-  list) and "Another system", each with what it decides (`outcome`, `says`: affected, not affected, the package release next, the
-  version next, still unknown), computed by judging the row again as if the person had said it, stored with the question
-  (`QuestionDetail.Answers`). What the box trusts about the line's system (`trustedPlatform`: the OS the device's agent reports or a
-  person set for an agent's row, the device's SNMP answer for an SNMP row, a Junos statement for any row, the package database)
-  chooses one answer with that evidence (`chosen`, `evidence`); never a banner; it closes nothing by itself. An answer is a correction
-  of the line in inventory (INV-60 there: `Software.Platform`, never the device's OS, kept across versions, lapsed when the line's
-  evidence moves). "Another system" for a scope (`PlatformSaid.rulesOut`) settles the pair: no finding, no question, no proof (the
-  closing gate holds an open finding of it: a person's word about a platform is no proof); the coverage counts it decided by a person.
-  A system the scope names is read as the line's system (`installOf`, `platformCheck`). `TestPlatformAnswers_*`,
-  `TestPlatformWords_ParentsAndFamilies`.
+  reviewed) and, for a CVE not on it, the systems NVD's rows and the CVE record's pin (`target_sw`) among the rows that do not leave the
+  line's version out (a range Vedette cannot compare narrows nothing), every source together (`osScope`, `nvdPlatformScope`: the
+  broadest; a feed never narrows an exploited CVE). One vocabulary of systems with parents (`core/platformid`: Alpine is Linux, Linux
+  names no build, Junos is no BSD) reads both, the OS family the install attributes derive (`familyOf`, `osFamilies`) and inventory's
+  basis of an answer. A scope naming Windows, macOS and Linux (`everyOS`; on NVD's path read from the same rows, `siblings.everyOS`; on
+  the hand list `everyFamily`) limits nothing: nothing is asked, the version decides. A line with no version is asked the hand list's
+  platform first ("Another system" settles it in one click). The question's answers (`UncheckedAnswer`, `platformAnswersFor`) are the
+  scope's systems (each branch of the distribution's fixed list) and "Another system", each with what it decides (`outcome`, `says`:
+  affected, not affected, the package release next, the version next, still unknown: a match on the product name alone, or an old CVE
+  without version evidence, opens no finding and says so), computed by judging the row again as if the person had said it, stored
+  with the question (`QuestionDetail.Answers`). What the box trusts about the line's system (`trustedPlatform`: the OS the device's
+  agent reports or a person set for an agent's row, the device's SNMP answer for an SNMP row, a Junos statement for any row, the
+  package database) chooses one answer with that evidence (`chosen`, `evidence`); never a banner; it closes nothing by itself. An
+  answer is a correction of the line in inventory (INV-60 there: `Software.Platform`, never the device's OS, kept across versions, set
+  aside when the line's evidence or the device's OS moves). "Another system" for a scope (`PlatformSaid.rulesOut`) settles the pair: no
+  finding, no question, no proof (the closing gate holds an open finding of it: a person's word about a platform is no proof); the
+  coverage counts it decided by a person. A device whose own OS (a person's, its agent's, its SNMP answer, a network device's
+  statement: `deviceStated`) states a system of the scope is never settled by it: the answer is set aside (`heldSaid`, `installOf`),
+  the CVE is decided or asked as without it, and the note and the "Another system" answer say why. A system the scope names is read as
+  the line's system (`installOf`, `platformCheck`). The generic "not affected" answer to a platform question keeps the question's
+  version (a new version asks again). `TestPlatformAnswers_*`, `TestPlatformWords_ParentsAndFamilies`.
 - **INV-17** A version match on an agent line says, in its evidence, what the agent reported.
 - **INV-19** An exploited-list CVE published and added more than 365 days ago no longer matches by product name only.
 - **INV-21** An Edge Legacy CVE (every Microsoft Edge row of NVD's list is EdgeHTML's, published before Chromium Edge) is about another

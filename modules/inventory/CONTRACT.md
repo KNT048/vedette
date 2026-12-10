@@ -174,12 +174,17 @@ detail is in its doc comment.
   the answer "Another system") is added to the ones said before; `{}` clears it. It is sent alone (400 `bad_edit` with another field
   or on a line marked not installed; 400 `bad_platform`). Each change writes one history row (`platform_set`, `platform_cleared`) and
   one audit row (`inventory.software_platform`) and matches the device again. The answer is given against the line's evidence
-  (`lineBasis`: each source that reads it, the TCP ports a network scan read it on, the system its agent's OS names, never its
-  version): `MatchInput` gives it (`MatchSoftware.Platform`) only while that evidence holds, and every write that moves it (a reading of
-  the line, the device's open ports, the agent's OS) clears it with a history row (`platform_lapsed`, naming the new evidence) and
-  tells findings, which asks again. A version change keeps it. `MatchSoftware.Ports` are the TCP ports a network scan's reading was
-  read on (its `port-N` instance, else the open ports of the same source and address naming its product with its version, or its
-  product alone): the service a finding of the line is about. `TestPlatformSaid_*`.
+  (`lineBasis`: each source that reads it, the TCP ports a network scan read it on, and the systems the device's own OS sources name:
+  a person's OS, its agent's, its SNMP answer, its own statement, by system through `core/platformid`, never by release or edition;
+  never the line's version). `MatchInput` gives it (`MatchSoftware.Platform`) only while that evidence holds (`basisHolds`). When it
+  moves (the same product on another port, another source, the device stating another system) the answer is set aside, never deleted:
+  one history row (`platform_set_aside`, naming the new evidence), findings asks again; it holds again, with one history row
+  (`platform_holds`), when the evidence comes back. A transitional basis sets nothing aside and stops nothing holding: a scan that read
+  the product but not its port, a line with no reading left. Every write that moves the evidence calls the check (`lapsePlatforms`):
+  `settleLine`, `ReplaceServices`/`AddServices`, `Record` (the device's OS observations), `PatchDevice` (a person's OS).
+  `MatchSoftware.Ports` are the TCP ports a network scan's reading was read on (its `port-N` instance, else the open ports of the same
+  source and address naming its product with its version, or its product alone): the service a finding of the line is about.
+  `TestPlatformSaid_*`.
 - **INV-41a** What a person gives a line is a claim checked against the line's evidence (`Edit`, `checkClaim`), never trusted or
   dropped silently: a package release only on a distribution package (`packageLine`: the device's OS names a Linux distribution, or a
   source read the line from a package database or with a package release; or the text is itself a distribution's release,

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -465,4 +467,195 @@ func TestResearchWorker_TheHoursShareKeepsAPersonsQueue(t *testing.T) {
 			t.Errorf("%d readings of the person's line, want 1", n)
 		}
 	})
+}
+
+// matchCounter is a log handler that counts each device's matches (the line every match writes).
+type matchCounter struct {
+	mu sync.Mutex
+	n  map[string]int
+}
+
+func (c *matchCounter) Enabled(context.Context, slog.Level) bool { return true }
+
+func (c *matchCounter) Handle(_ context.Context, r slog.Record) error {
+	if r.Message != "findings: a device was matched" {
+		return nil
+	}
+	device, skipped := "", false
+	r.Attrs(func(a slog.Attr) bool {
+		switch a.Key {
+		case "device":
+			device = a.Value.String()
+		case "skipped":
+			skipped = a.Value.Bool()
+		}
+		return true
+	})
+	if !skipped {
+		c.mu.Lock()
+		c.n[device]++
+		c.mu.Unlock()
+	}
+	return nil
+}
+
+func (c *matchCounter) WithAttrs([]slog.Attr) slog.Handler { return c }
+func (c *matchCounter) WithGroup(string) slog.Handler      { return c }
+
+func (c *matchCounter) of(device string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.n[device]
+}
+
+// A research pass that finds every line's reading still standing (the CVE record changed with each quote still in it, or the page read
+// the same after statementRecheck) only moves the reading's record identity or its last look: nothing a match reads changed, so no
+// device is matched again for it, however many CVEs the pass walks (a box that started on new record stamps walked 47 CVEs of one
+// workstation and matched it 47 times in a row). A CVE whose research stores a new reading matches its device once.
+func TestResearchWorker_ALookThatChangesNothingMatchesNoDevice(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const n = 6
+		e, fc, cves := manyQuill(t, n)
+		const quote = "A flaw in Quillfeather Mail."
+		fc.verdicts = map[string]ProposeVerdict{}
+		for _, cve := range cves {
+			fc.verdicts[cve+"|115.9.0"] = ProposeVerdict{Status: StatementUnsure, Reason: "The record names no fixed release.", Quote: quote}
+		}
+		mc := &matchCounter{n: map[string]int{}}
+		e.svc.cfg.Log = slog.New(mc)
+		pass := func() (matched, asked int) {
+			t.Helper()
+			m, a := mc.of("pc-01"), len(researchedCVEs(fc))
+			stop := startWorker(t, e)
+			synctest.Wait()
+			stop()
+			return mc.of("pc-01") - m, len(researchedCVEs(fc)) - a
+		}
+		restamp := func(stamp string, which ...string) {
+			t.Helper()
+			for i, v := range e.feeds.vulns {
+				if len(which) == 0 || slices.Contains(which, v.CVE) {
+					e.feeds.vulns[i].Stamp = stamp
+					r := fc.records[v.CVE]
+					r.Stamp = stamp
+					fc.records[v.CVE] = r
+				}
+			}
+			if _, err := e.svc.Reconcile(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// the first look: every line gets its first reading, and each one is a change the device's match applies
+		if matched, asked := pass(); asked != n || matched != n {
+			t.Fatalf("first look: %d lines asked, device matched %d times; want %d and %d", asked, matched, n, n)
+		}
+		if got := e.count(`SELECT count(*) FROM fnd_line_statement WHERE quote_found = 1`); got != n {
+			t.Fatalf("%d readings with their quote, want %d", got, n)
+		}
+
+		// every record changed and every quote is still in it: each reading moves to the new record, no AI call, no match
+		restamp("records-v2")
+		if !possibleOf(t, e, cves[0]).Due {
+			t.Fatal("a changed record leaves the line not due")
+		}
+		before := deviceRowsOf(t, e, "pc-01") // the match of the new record, as the walks below must leave it
+		if matched, asked := pass(); asked != 0 || matched != 0 {
+			t.Errorf("record re-read, quotes still there: %d lines asked, device matched %d times; want none", asked, matched)
+		}
+		if got := e.count(`SELECT count(*) FROM fnd_line_statement WHERE record_hash = '` + recordHash("records-v2") + `'`); got != n {
+			t.Errorf("%d readings moved to the new record, want %d", got, n)
+		}
+
+		// a month on, the record reads the same: each reading's look moves on, no AI call, no match
+		e.advance(statementRecheck + 24*time.Hour)
+		if !possibleOf(t, e, cves[0]).Due {
+			t.Fatal("a reading older than statementRecheck is not due")
+		}
+		if matched, asked := pass(); asked != 0 || matched != 0 {
+			t.Errorf("an unchanged record after a month: %d lines asked, device matched %d times; want none", asked, matched)
+		}
+		if possibleOf(t, e, cves[0]).Due {
+			t.Error("the line is still due after its look")
+		}
+		if after := deviceRowsOf(t, e, "pc-01"); after != before {
+			t.Errorf("the device's findings and questions moved:\n%s\nwant\n%s", after, before)
+		}
+
+		// one record loses its quote: that line is asked again and its new reading matches the device once
+		r := fc.records[cves[2]]
+		r.Description = "A flaw in the mail client."
+		fc.records[cves[2]] = r
+		restamp("records-v3", cves[2])
+		if matched, asked := pass(); asked != 1 || matched != 1 {
+			t.Errorf("one record changed its words: %d lines asked, device matched %d times; want 1 and 1", asked, matched)
+		}
+	})
+}
+
+// deviceRowsOf is the device's findings (CVE, line, state) and questions (CVE, kind, check key), one per row, as a match leaves them.
+func deviceRowsOf(t *testing.T, e *env, device string) string {
+	t.Helper()
+	var b strings.Builder
+	for _, q := range []string{
+		`SELECT cve || '|' || ifnull(software_id, '') || '|' || state FROM fnd_finding WHERE asset_id = ? ORDER BY 1`,
+		`SELECT ifnull(cve, '') || '|' || kind || '|' || check_key FROM fnd_question WHERE asset_id = ? ORDER BY 1`,
+	} {
+		rows, err := e.db.Reader().QueryContext(t.Context(), q, device)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var s string
+			if err := rows.Scan(&s); err != nil {
+				t.Fatal(err)
+			}
+			b.WriteString(s + "\n")
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return b.String()
+}
+
+// A finding's line whose reading is due again stays due when its check reads nothing (the CVE record cannot be read): the next pass
+// takes it again, though no device was matched to note it. Once read, a page that says the same moves the reading's look on, the
+// finding stays and no device is matched.
+func TestResearch_AFindingsDueLineStaysDueWhenItsCheckReadsNothing(t *testing.T) {
+	t.Parallel()
+	e, fc := lineWorld(t)
+	runCheck(t, e)
+	if aiReadFindings(t, e, "nas-01") != 1 {
+		t.Fatal("no finding from the reading")
+	}
+	e.advance(statementRecheck + 24*time.Hour)
+	if !possibleItemDue(t, e) {
+		t.Fatal("a reading older than statementRecheck is not noted due")
+	}
+	mc := &matchCounter{n: map[string]int{}}
+	e.svc.cfg.Log = slog.New(mc)
+	noted := func() bool {
+		e.svc.check.mu.Lock()
+		defer e.svc.check.mu.Unlock()
+		return slices.ContainsFunc(slices.Collect(maps.Values(e.svc.check.due)), func(u checkUnit) bool { return u.cve == "CVE-2026-82002" })
+	}
+	fc.recordErr = map[string]error{"CVE-2026-82002": errors.New("the record store is busy")}
+	runCheck(t, e)
+	if !noted() {
+		t.Error("the finding's line is no longer due after a check that could not read its record")
+	}
+	if n := mc.of("nas-01"); n != 0 {
+		t.Errorf("nas-01 matched %d times after a check that read nothing, want 0", n)
+	}
+	fc.recordErr = nil
+	calls := len(fc.sent)
+	runCheck(t, e)
+	if noted() || len(fc.sent) != calls || aiReadFindings(t, e, "nas-01") != 1 {
+		t.Errorf("the page read the same: still due %v, %d calls, %d findings; want the look moved on, no call, the finding kept",
+			noted(), len(fc.sent)-calls, aiReadFindings(t, e, "nas-01"))
+	}
+	if n := mc.of("nas-01"); n != 0 {
+		t.Errorf("nas-01 matched %d times after a look that changed nothing, want 0", n)
+	}
 }

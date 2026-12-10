@@ -507,7 +507,9 @@ func (s *Service) unitsToCheck(ctx context.Context, items []PossibleItem) []chec
 	var extra []checkUnit
 	for _, k := range slices.Sorted(mapsKeys(due)) {
 		if !have[k] {
-			extra = append(extra, due[k])
+			u := due[k]
+			u.noted = true
+			extra = append(extra, u)
 		}
 	}
 	slices.SortStableFunc(extra, func(a, b checkUnit) int { return strings.Compare(a.cve, b.cve) })
@@ -724,6 +726,8 @@ type checkUnit struct {
 	devs []string
 	// answered: the unit's line has an AI's reading that stands (byLineAge), counted in CheckRun.LinesDone from the start
 	answered bool
+	// noted: taken from the lines a match noted due (noteReadingDue), a finding's line with no question
+	noted bool
 }
 
 // StartPossibleCheck queues a person's check of the possible CVEs (of one device when device is set) in front of the research worker's
@@ -842,7 +846,8 @@ func checkUnits(items []PossibleItem, scores map[string]CVSS) []checkUnit {
 }
 
 // runPossibleCheck checks the units CVE by CVE, researchParallel CVEs at once (drain), and a person's requests pushed meanwhile ahead of
-// them; each CVE's checks are stored and its devices matched again as soon as it ends, so a result shows within minutes. It ends when
+// them; each CVE's checks are stored as soon as it ends, and its devices matched again when it stored a check or a reading, so a result
+// shows within minutes (a look that found every reading still standing matches no device). It ends when
 // every unit is checked, a check stops the run (a budget, the AI unavailable, failed calls in a row: no new CVE starts, and the
 // worker rests researchPause) or ctx ends (shutdown: no new call starts; a call cut short stores nothing and its line stays due),
 // and writes one audit row.
@@ -943,10 +948,16 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 				failed, checks, readings = len(group), nil, nil
 			}
 		}
+		// The match reads the checks and the readings. A look that found every reading still standing (the same page, or a new record
+		// that still has the quote) only moves its last look or its record identity on: no finding or question changes, so no device is
+		// matched again for it.
+		changed := len(checks) > 0 || len(readings) > 0
 		devices := map[string]bool{}
 		for _, u := range group {
 			for _, d := range u.devs {
-				devices[d] = true
+				if changed {
+					devices[d] = true
+				}
 			}
 		}
 		if len(readings) > 0 { // a reading applies to every device on its line, not only to those this check looked at
@@ -958,12 +969,31 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 				devices[d] = true
 			}
 		}
+		// a check that stored nothing and left lines unread (a failed call or read, the box stopping) keeps the finding lines it took
+		// due, as their match would note them again
+		keep := !changed && (failed > 0 || res.left > 0)
 		matchMu.Lock()
 		// a match of another CVE's devices that ran before this CVE was stored noted its lines due; they were just checked, and this
 		// CVE's own match below notes again those still due (under matchMu, so no other match reads the state before the store)
 		s.check.mu.Lock()
 		for _, u := range group {
-			delete(s.check.due, u.key)
+			if !keep || !u.noted {
+				delete(s.check.due, u.key)
+				continue
+			}
+			if s.check.due == nil {
+				s.check.due = map[string]checkUnit{}
+			}
+			u.devs = slices.Clone(u.devs) // the run's units keep their own
+			if n, ok := s.check.due[u.key]; ok {
+				for _, d := range n.devs {
+					if !slices.Contains(u.devs, d) {
+						u.devs = append(u.devs, d)
+					}
+				}
+			}
+			u.noted = false
+			s.check.due[u.key] = u
 		}
 		s.check.mu.Unlock()
 		s.rematch(ctx, slices.Sorted(mapsKeys(devices)), "a check") // what an advisory decided is applied by the match, the one detection writer

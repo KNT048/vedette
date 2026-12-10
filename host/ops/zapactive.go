@@ -27,7 +27,8 @@ import (
 //   - one context with the page's own origin as its include path, anchored: ^scheme://host(:port)?(/ or ? …)?$. The Automation
 //     Framework also includes the context's URL followed by ".*" by itself, unescaped (each dot of the host then matches any
 //     character, so a look-alike name such as wwwxexample.com is in the context too). The context keeps the spider and the active
-//     scan on the page's site in practice; the boundary is the network fence: only IP:Port, no DNS, the one name pinned to IP;
+//     scan on the page's site in practice; the boundary is the network fence: only IP:Port, no DNS, the one name pinned to IP. Its
+//     first exclude keeps every job out of the web consoles of a database and the version-control folders (zapNeverRE);
 //   - a spider bounded in time, depth and children per node, that submits forms only with GET unless the disruptive rules run;
 //   - the passive rules off (the baseline already ran them on this page: no alert counted twice);
 //   - the active scan bounded per rule and per page, at two threads with a delay between requests, with the rule split below;
@@ -168,6 +169,42 @@ var zapDenialRules = []int{20015, 30001, 30002, 40044}
 // leaves them out.
 var zapFixedFileRules = []int{10045, 40028, 40029, 40032, 40034, 40035, 40042}
 
+// The path segments no plan of the host ever lets ZAP request, on any page, at any depth and in any case: the web consoles of a
+// database, and version-control folders. Measured on a deliberately vulnerable lab app: the active pass's spider and rules went into
+// an unauthenticated phpMyAdmin linked from the site, deleted its databases within seconds and spent 62% of the active requests
+// there; with it blocked, about 4,000 requests went into the site's /.git. A console or a repository is never the customer's
+// application, and an attack on a console is an attack on its database. They are their own exclude, never paths to skip (p.skip):
+// paths to skip also leave out zapFixedFileRules, which must keep running on every page (Hidden File Finder is what reports an
+// exposed /.git/config).
+//
+// The names are those the console and repository detection templates of the nuclei pack request (content/nucleipack/index.json:
+// phpmyadmin-panel's 15 paths, phpmyadmin-setup, adminer-panel, phppgadmin-panel, webmin-panel, exposed-sqlite-manager,
+// unauthenticated-mongo-express, git-config, git-exposure, exposed-svn, exposed-hg, exposed-bzr), as path segments so /xampp/phpmyadmin/
+// and /blog/phpmyadmin/ are one rule. Left out: names of ordinary pages that adminer-panel also tries and then confirms by the body
+// (/admin.php, /editor.php, /mysql.php, /sql.php), which a path rule cannot. A console at the root of its own port is not a path:
+// the page's own checks are core's.
+var (
+	// zapNeverNames are whole segments.
+	zapNeverNames = []string{"pma", "phpma", "webmin", "sqlite", "mongo-express", ".git", ".svn", ".hg", ".bzr"}
+	// zapNeverStems are the start of a segment: a console's folder or file often carries its version or a suffix
+	// (phpMyAdmin-5.2.1-all-languages, phpMyAdminOLD, adminer-4.8.1.php, _adminer.php).
+	zapNeverStems = []string{"phpmyadmin", "_phpmyadmin", "adminer", "_adminer", "phppgadmin", "phpliteadmin", "sqlitemanager"}
+)
+
+// zapNeverRE is the one exclude of the segments above on page pageURL: the page's origin, any folders, then a segment that is one of
+// the names or starts with one of the stems, then the end of the path, another folder, a query, a fragment or path parameters.
+// Nothing after the path (a query naming /phpmyadmin/) matches.
+func zapNeverRE(pageURL string) string {
+	alts := make([]string, 0, len(zapNeverNames)+len(zapNeverStems))
+	for _, n := range zapNeverNames {
+		alts = append(alts, regexp.QuoteMeta(n))
+	}
+	for _, s := range zapNeverStems {
+		alts = append(alts, regexp.QuoteMeta(s)+`[^/?#;]*`)
+	}
+	return "(?i)^" + zapOriginRE(pageURL) + "/(?:[^?#]*/)?(?:" + strings.Join(alts, "|") + ")(?:[/?#;].*)?$"
+}
+
 // zapActiveOpts are how one active page runs: with the disruptive rules or not (after the host's own checks), and the deep-scan
 // settings of the target, which only narrow. passive runs the page's passive pass in the same run.
 type zapActiveOpts struct {
@@ -280,7 +317,9 @@ func (z *zapPlanWriter) w(s ...string) {
 
 func zapQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
 
-// env writes the plan's one context: the page's origin as its include path, and an exclude for each path to skip.
+// env writes the plan's one context: the page's origin as its include path, the consoles and repositories no plan requests
+// (zapNeverRE) as its first exclude, and an exclude for each path to skip. Every job of every plan (the spider, the passive rules,
+// the active scan) runs in this context.
 func (z *zapPlanWriter) env(p zapPage) {
 	z.w("env:",
 		"  contexts:",
@@ -288,12 +327,11 @@ func (z *zapPlanWriter) env(p zapPage) {
 		"      urls:",
 		"        - "+zapQuote(p.url),
 		"      includePaths:",
-		"        - "+zapQuote(zapScopeRE(p.url)))
-	if len(p.skip) > 0 {
-		z.w("      excludePaths:")
-		for _, prefix := range p.skip {
-			z.w("        - " + zapQuote(zapExcludeRE(p.url, prefix)))
-		}
+		"        - "+zapQuote(zapScopeRE(p.url)),
+		"      excludePaths:",
+		"        - "+zapQuote(zapNeverRE(p.url)))
+	for _, prefix := range p.skip {
+		z.w("        - " + zapQuote(zapExcludeRE(p.url, prefix)))
 	}
 	z.w("  parameters:",
 		"    failOnError: false",

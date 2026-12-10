@@ -157,6 +157,9 @@ type Asset struct {
 	// send; only SNMPModel read in the same answer as SNMPOS (trustedModel) lets a vendor's record of other hardware decide.
 	SNMPModel   string
 	SNMPModelAt time.Time
+	// modelFresh says SNMPModel was stated recently enough at the time of the match (snmpFresh): set by atNow where the match or the
+	// closing gate reads the device at a time (newDevMatch, gateGoneOf); false anywhere else, where no SNMP model is trusted.
+	modelFresh bool
 	// MAC is the device's MAC at its own address (inventory's current MAC of a device with an IP), "" when none: with an OUI of Juniper
 	// Networks it lets an LLDP statement of Junos count for the device's scan-seen rows (networkStated).
 	MAC string
@@ -950,6 +953,7 @@ type entryRead struct {
 }
 
 func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
+	a = a.atNow(now)
 	winList := a.winList
 	if winList == nil {
 		winList = vulns

@@ -17,8 +17,10 @@ func snmpEX4200() Asset {
 	return a
 }
 
-// Only the model the device states in Vedette's own SNMP answer, read with the OS that states the line's version, is one a vendor's
-// record of other hardware may decide on: never a passive statement, another answer, a person's OS, or a Virtual Chassis or stack.
+// Only the model the device states in Vedette's own SNMP answer, recent at the match's time and read with the OS that states the
+// line's version as one word, is one a vendor's record of other hardware may decide on: never a passive statement, another answer, an
+// answer older than SNMPFresh, a person's OS, a Virtual Chassis or stack, or a switch built on another line's hardware (EX9200,
+// EX9250, EX4600, EX4650).
 func TestTrustedModel_OnlyTheDevicesOwnSNMPAnswer(t *testing.T) {
 	t.Parallel()
 	line := Software{ID: "s", Display: "Juniper Junos OS", Version: "15.1R7.9"}
@@ -38,12 +40,30 @@ func TestTrustedModel_OnlyTheDevicesOwnSNMPAnswer(t *testing.T) {
 		{"two members", func(a *Asset) { a.SNMPModel = "EX4200-48T, EX4300-48P" }, ""},
 		{"a family only", func(a *Asset) { a.SNMPModel = "EX Series" }, ""},
 		{"a series in thousands", func(a *Asset) { a.SNMPModel = "EX4K" }, ""},
+		{"an answer older than SNMPFresh", func(a *Asset) {
+			old := t0.Add(-SNMPFresh - time.Hour)
+			a.SNMPOSAt, a.SNMPModelAt = old, old.Add(time.Second)
+		}, ""},
+		{"the release inside another word", func(a *Asset) { a.SNMPOS = "JUNOS 115.1R7.9" }, ""},
+		{"the release in a whole system description", func(a *Asset) {
+			a.SNMPOS = "Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9, Build date: 2019-01-22 04:47:39 UTC"
+		}, "EX4200-48T"},
+		{"an EX9208 (MX line cards)", func(a *Asset) { a.SNMPModel = "EX9208" }, ""},
+		{"an EX9253", func(a *Asset) { a.SNMPModel = "EX9253" }, ""},
+		{"an EX4600 (QFX5100 hardware)", func(a *Asset) { a.SNMPModel = "EX4600-40F" }, ""},
+		{"an EX4650", func(a *Asset) { a.SNMPModel = "EX4650-48Y" }, ""},
 	} {
 		a := snmpEX4200()
 		tc.edit(&a)
-		if got := trustedModel(a, line); got != tc.want {
+		if got := trustedModel(a.atNow(t0), line); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
+	}
+	if got := trustedModel(snmpEX4200(), line); got != "" { // read at no time (a view without the match's clock)
+		t.Errorf("no time: %q", got)
+	}
+	if got := trustedModel(snmpEX4200().atNow(t0), Software{Version: "5.1"}); got != "" {
+		t.Errorf("a release inside the answer's: %q", got)
 	}
 }
 
@@ -159,6 +179,18 @@ func TestMatchAsset_JunosOtherHardwareOverNVDsRow(t *testing.T) {
 			otherHardwareVuln("CVE-2099-0608", false, junosRows(t, "MX Series", "EX9200 Series"), nvdJunos(true, "juniper:mx240", "juniper:ex9204")), "finding"},
 		{"an EX4600 the record names beside QFX5100", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "EX4600-40F", "EX4600-40F"; return a },
 			otherHardwareVuln("CVE-2099-0609", false, junosRows(t, "QFX5100 Series", "EX4600"), nvdJunos(true, "juniper:qfx5100", "juniper:ex4600")), "finding"},
+		{"an EX9208 and a record of MX only (MPC line cards)", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "EX9208", "EX9208"; return a },
+			otherHardwareVuln("CVE-2099-0612", false, junosRows(t, "MX Series"), nvdJunos(true, "juniper:mx240", "juniper:mx480", "juniper:mpc7e", "juniper:lc480")), "finding"},
+		{"an EX4600 and a record of QFX5100 only", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "EX4600-40F", "EX4600-40F"; return a },
+			otherHardwareVuln("CVE-2099-0613", false, junosRows(t, "QFX5100 Series"), nvdJunos(true, "juniper:qfx5100")), "finding"},
+		{"an SNMP answer older than SNMPFresh", func() Asset {
+			a := snmpEX4200()
+			old := t0.Add(-400 * 24 * time.Hour)
+			a.SNMPOSAt, a.SNMPModelAt = old, old.Add(time.Second)
+			return a
+		}, otherHardwareVuln("CVE-2099-0614", false, junosRows(t, "SRX Series"), nvdJunos(true, "juniper:srx300")), "finding"},
+		{"hardware of the model's letters (a device matched first)", snmpEX4200,
+			otherHardwareVuln("CVE-2099-0615", false, junosRows(t, "EX4100 Series", "EX4400 Series"), nvdJunos(true, "juniper:ex4100", "juniper:ex4400")), "finding"},
 	} {
 		r := MatchAsset(tc.dev(), []Vuln{tc.v}, nil, t0)
 		got := "none"
@@ -191,7 +223,8 @@ func TestMatchAsset_JunosOtherHardwareOverNVDsRow(t *testing.T) {
 
 // End to end through the closing gate: an open finding NVD's row of Junos made closes as the vendor's own record of other hardware
 // (other_hardware) once NVD's row names its hardware and the device's SNMP answer states its model, with a note that names both. A
-// record of the device's own letters (EX4100 Series), or an exploited CVE, is held or kept for a person.
+// record of the device's own letters (EX4100 Series), or an exploited CVE, stays detected for a person; so does any once the device's
+// last SNMP answer is older than SNMPFresh.
 func TestGate_OtherHardwareClosesOnTheDevicesSNMPModel(t *testing.T) {
 	t.Parallel()
 	srx := []string{"juniper:srx300", "juniper:srx320"}
@@ -202,14 +235,20 @@ func TestGate_OtherHardwareClosesOnTheDevicesSNMPModel(t *testing.T) {
 		want      string // the finding's state after NVD's hardware is read: "handled", "held" (open, the gate's cause kept) or "open"
 	}{
 		{"other family", false, []string{"SRX Series"}, "handled"},
-		{"the device's own letters", false, []string{"EX4100 Series", "EX4400 Series"}, "held"},
+		{"the device's own letters", false, []string{"EX4100 Series", "EX4400 Series"}, "open"},
 		{"exploited", true, []string{"SRX Series"}, "open"},
+		{"an SNMP answer older than SNMPFresh", false, []string{"SRX Series"}, "open"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
 			a := snmpEX4200()
-			a.ID = "a-1" // the device env.only reads
+			a.ID = "a-1"                     // the device env.only reads
+			at := (*e.clock).Add(-time.Hour) // answered an hour before the env's clock, or long before it
+			if tc.name == "an SNMP answer older than SNMPFresh" {
+				at = (*e.clock).Add(-SNMPFresh - time.Hour)
+			}
+			a.SNMPOSAt, a.SNMPModelAt = at, at.Add(time.Second)
 			e.inv.assets[a.ID] = AssetView{ID: a.ID, Name: a.Name, Kind: "switch", Approved: true}
 			pass := func(v Vuln) Finding {
 				t.Helper()
@@ -242,5 +281,49 @@ func TestGate_OtherHardwareClosesOnTheDevicesSNMPModel(t *testing.T) {
 				t.Errorf("closed as %s with note %q", f.Resolution, f.Note)
 			}
 		})
+	}
+}
+
+// An exploited CVE: a row of Juniper's record the reader could not keep is never set aside for the device's model, whatever hardware it
+// names: the rows read are not the record's whole word, and the closing gate keeps the finding (row_unread) as on a device with no
+// such model. Read alone, the model would let the readable rows close it as a fix (fixed_at), a kind the gate allows for an exploited
+// CVE, with no word of the model in its history.
+func TestGate_AnExploitedCVEKeepsAnUnreadRowOfOtherHardware(t *testing.T) {
+	t.Parallel()
+	key := productid.Key("Juniper", "Junos OS")
+	for _, snmp := range []bool{false, true} {
+		e := newEnv(t)
+		a := labEX4200()
+		if snmp {
+			a = snmpEX4200()
+			at := (*e.clock).Add(-time.Hour)
+			a.SNMPOSAt, a.SNMPModelAt = at, at.Add(time.Second)
+		}
+		a.ID = "a-1"
+		e.inv.assets[a.ID] = AssetView{ID: a.ID, Name: a.Name, Kind: "switch", Approved: true}
+		pass := func(v Vuln) Finding {
+			t.Helper()
+			v.Published = time.Time{}
+			e.advance(time.Hour)
+			if _, err := e.svc.UpsertFromMatch(t.Context(), a, []Vuln{v}); err != nil {
+				t.Fatal(err)
+			}
+			return e.only(t)
+		}
+		record := func(fix string) []SchemedRange {
+			rows := schemedRows(t, "juniper-junos", key, [3]string{"15.1", fix, ""}, [3]string{"22.2", "22.2R3-S8", ""})
+			for i := range rows {
+				rows[i].Complete, rows[i].VendorCNA = true, true
+			}
+			return append(rows, SchemedRange{Product: key, Scheme: versionscheme.Junos, Origin: RangeCNA, Unread: true, Platforms: []string{"SRX Series"}})
+		}
+		const cve = "CVE-2099-0630"
+		if f := pass(otherHardwareVuln(cve, true, record("15.1R8"), nvdJunos(false))); f.State != StateOpen {
+			t.Fatalf("snmp %v, setup: %s", snmp, f.State)
+		}
+		later := Affected{CPE: "cpe:2.3:o:juniper:junos:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "21.2", EndExcl: "22.2"}}
+		if f := pass(otherHardwareVuln(cve, true, record("15.1R7"), later)); f.State != StateOpen || f.held() != CauseRowUnread {
+			t.Errorf("snmp %v: %s held %q (%s %s, note %q), want open, held row_unread", snmp, f.State, f.held(), f.Resolution, f.Via, f.Note)
+		}
 	}
 }

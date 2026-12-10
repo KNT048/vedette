@@ -93,11 +93,18 @@ func (s *Store) recentCursor(ctx context.Context) (*recentCursor, error) {
 }
 
 func (s *Store) nvdCursor(ctx context.Context, selector string) (*recentCursor, error) {
+	return nvdCursorTx(ctx, s.db.Reader(), selector)
+}
+
+// nvdCursorTx is nvdCursor read through q (a transaction sees what it wrote).
+func nvdCursorTx(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, selector string) (*recentCursor, error) {
 	var (
 		c       recentCursor
 		f, t, u string
 	)
-	err := s.db.Reader().QueryRowContext(ctx, `SELECT url, mode, win_from, win_to, until, next_index, total FROM feeds_nvd_cursor WHERE selector = ?`, selector).
+	err := q.QueryRowContext(ctx, `SELECT url, mode, win_from, win_to, until, next_index, total FROM feeds_nvd_cursor WHERE selector = ?`, selector).
 		Scan(&c.URL, &c.Mode, &f, &t, &u, &c.NextIndex, &c.Total)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -174,11 +181,13 @@ const nvdReader = "nvd-2"
 // walkReaderURL is the address a finished walk over NVD's whole set at url is noted under (selectorWalkReader).
 func walkReaderURL(url string) string { return url + "#" + nvdReader }
 
-// walkReaderOwed says a walk over NVD's whole set is owed for the current reader: no walk was finished by it at url, and some NVD row
-// was written before it (a box whose rows the current reader all wrote, a new one, owes none).
+// walkReaderOwed says a walk over NVD's whole set is owed for the current reader: no walk it started at url was finished (the mark
+// selectorWalkReader, modeWalk from its start, modeDone at its end), and some NVD row was written before it (a box whose rows the
+// current reader all wrote, a new one, owes none). A walk an older build started and this one finished read part of the set with the
+// older reader: it marks nothing, and the next walk is owed.
 func (s *Store) walkReaderOwed(ctx context.Context, url string) (bool, error) {
 	mark, err := s.nvdCursor(ctx, selectorWalkReader)
-	if err != nil || mark != nil && mark.URL == walkReaderURL(url) {
+	if err != nil || mark != nil && mark.URL == walkReaderURL(url) && mark.Mode == modeDone {
 		return false, err
 	}
 	var older bool
@@ -599,6 +608,12 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 			return s.askMissing(ctx, rp, now, waitTurn, missingPerPull, false)
 		}
 		walk = &recentCursor{URL: url, Mode: modeWalk, From: now, To: now, Until: now}
+		if reader { // the current reader starts the walk it owes: its end marks the whole set read by it
+			start := recentCursor{URL: walkReaderURL(url), Mode: modeWalk, From: now, To: now, Until: now}
+			if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return saveNVDCursor(ctx, tx, selectorWalkReader, start) }); err != nil {
+				return err
+			}
+		}
 		s.Log.InfoContext(ctx, "reading NVD's whole list for the older CVEs the catalogue keeps", "missing", n)
 	}
 	cur := *walk
@@ -655,9 +670,15 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 		}
 		rp.add(d, body)
 		cur = next
-		if done { // every record of NVD's set is now read by the current reader
-			end := recentCursor{URL: walkReaderURL(url), Mode: modeDone, From: cur.From, To: now, Until: now}
-			return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return saveNVDCursor(ctx, tx, selectorWalkReader, end) })
+		if done { // every record of NVD's set is now read by the current reader, when it started the walk
+			return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
+				mark, err := nvdCursorTx(ctx, tx, selectorWalkReader)
+				if err != nil || mark == nil || mark.URL != walkReaderURL(url) || mark.Mode != modeWalk {
+					return err
+				}
+				end := recentCursor{URL: walkReaderURL(url), Mode: modeDone, From: mark.From, To: now, Until: now}
+				return saveNVDCursor(ctx, tx, selectorWalkReader, end)
+			})
 		}
 	}
 }

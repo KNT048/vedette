@@ -346,12 +346,15 @@ func ParseNVD(data []byte) (NVDPage, error) {
 						if p, ok := platformOf(m.Criteria); ok && !slices.Contains(plats, p) && len(plats) < nvdMaxPlatforms {
 							plats = append(plats, p)
 						}
-						if h, ok := hardwareOf(m.Criteria); ok && !slices.Contains(hw, h) && !slices.Equal(hw, []string{HardwareMany}) {
-							if len(hw) == nvdMaxHardware || strings.HasSuffix(h, ":*") || strings.HasSuffix(h, ":-") { // any hardware of the vendor
-								hw = []string{HardwareMany}
-							} else {
-								hw = append(hw, h)
-							}
+						switch h, ok := hardwareOf(m.Criteria); {
+						case slices.Equal(hw, []string{HardwareMany}):
+						case !ok && len(m.Criteria) >= len(hardwarePrefix) && strings.EqualFold(m.Criteria[:len(hardwarePrefix)], hardwarePrefix):
+							hw = []string{HardwareMany} // a hardware name that does not read (any vendor, too long, not plain text) may be any device
+						case !ok || slices.Contains(hw, h):
+						case len(hw) == nvdMaxHardware || strings.HasSuffix(h, ":*") || strings.HasSuffix(h, ":-"): // any hardware of the vendor
+							hw = []string{HardwareMany}
+						default:
+							hw = append(hw, h)
 						}
 					}
 				}
@@ -415,6 +418,9 @@ func platformOf(cpe string) (string, bool) { return partOf(cpe, "o") }
 // hardwareOf is "vendor:product" of a hardware CPE ("cpe:2.3:h:juniper:srx300:-:…" gives "juniper:srx300"); false for another part or
 // a name that is not plain printable text.
 func hardwareOf(cpe string) (string, bool) { return partOf(cpe, "h") }
+
+// hardwarePrefix starts the CPE name of a piece of hardware.
+const hardwarePrefix = "cpe:2.3:h:"
 
 // partOf is "vendor:product" of a CPE of part part; false for another part or a name that is not plain printable text.
 func partOf(cpe, part string) (string, bool) {

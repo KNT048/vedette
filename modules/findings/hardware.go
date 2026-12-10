@@ -220,18 +220,46 @@ var stackRE = regexp.MustCompile(`(?i)(^|[^a-z0-9])vcf?([^a-z0-9]|$)|virtual[ -]
 // never one: any host on the wire can send it. "" when there is none.
 func trustedModel(a Asset, s Software) string {
 	d := a.SNMPModelAt.Sub(a.SNMPOSAt)
-	ver := strings.ToLower(strings.TrimSpace(s.Version))
 	switch {
 	case a.SNMPModel == "" || a.SNMPOS == "" || a.SNMPModelAt.IsZero() || a.SNMPOSAt.IsZero() || !deviceSays(a):
 		return ""
+	case !a.modelFresh: // an answer older than SNMPFresh at the match's time (a replaced device that stopped answering), or no time
+		return ""
 	case d > sameAnswer || d < -sameAnswer: // not read in the same answer
 		return ""
-	case ver == "" || !strings.Contains(strings.ToLower(a.SNMPOS), ver): // the line is not the version that answer states
+	case !statesVersion(a.SNMPOS, s.Version): // the line is not the version that answer states
 		return ""
 	case stackRE.MatchString(a.SNMPModel) || len(deviceModels(a.SNMPModel)) != 1:
 		return ""
+	case hybridRE.MatchString(strings.TrimSpace(a.SNMPModel)):
+		return ""
 	}
 	return a.SNMPModel
+}
+
+// atNow is a as a match at now reads it: whether Vedette's own SNMP answer stating its model is recent enough (snmpFresh) for
+// trustedModel. A device that stopped answering for longer is read as stating no model a record of other hardware may decide on: its
+// findings of such records open again.
+func (a Asset) atNow(now time.Time) Asset {
+	a.modelFresh = snmpFresh(a.SNMPModelAt, now)
+	return a
+}
+
+// hybridRE matches the Junos switches built on other lines' hardware, on which a record of that hardware may hold: the EX9200 and
+// EX9250 carry the MX Series' Trio line cards (MPC), and the EX4600 and EX4650 are built on QFX5100 and QFX5120 hardware. Their
+// model never rules out a record of other hardware: a short list kept by hand, with that reason (the names say nothing of it).
+var hybridRE = regexp.MustCompile(`(?i)^ex(9\d{3}|46\d{2})([^0-9]|$)`)
+
+// statesVersion says an SNMP system description states version v as one word of it ("JUNOS 15.1R7.9", "kernel JUNOS 15.1R7.9,
+// Build date"), not inside another ("5.1" in "15.1R7.9").
+func statesVersion(desc, v string) bool {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return false
+	}
+	return slices.ContainsFunc(strings.FieldsFunc(desc, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '.' && r != '-' && r != '_'
+	}), func(w string) bool { return strings.EqualFold(strings.TrimRight(w, ".-_"), v) })
 }
 
 // hardwareMayBe says one of the hardware NVD names for a row ("juniper:srx300", "juniper:ex4200-vc"; feeds Affected.Hardware) may be

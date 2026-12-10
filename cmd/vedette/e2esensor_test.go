@@ -28,10 +28,11 @@ import (
 	"os"
 	"os/exec" //nolint:depguard // test harness: starts the vedette-sensor binary the script built, fixed argv, no shell; SYS-1 is about the product
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/knt048/vedette/internal/reporoot"
 )
 
 // e2eRecordings are the recordings a spec may replay (names, not paths: the control endpoint never takes a path).
@@ -42,11 +43,8 @@ var e2eRecordings = map[string]string{
 	"malformed-pcap": "malformed.pcap",
 }
 
-// e2eRepoRoot is the repository root, found from this file (the test binary is built without -trimpath, as the fixtures of opstest need).
-func e2eRepoRoot() string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..")
-}
+// e2eRepoRoot is the repository root, found from the working directory (so it also holds for a binary built with -trimpath).
+func e2eRepoRoot() string { return reporoot.Dir() }
 
 // e2eSensors holds the box side of the sensors: where the link is, where its credentials are, and the running children.
 type e2eSensors struct {

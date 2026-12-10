@@ -8,9 +8,10 @@ import (
 	"crypto/tls"
 	"net/http/httptest"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/internal/reporoot"
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/pki"
@@ -30,8 +31,7 @@ type Link struct {
 // New starts a server for backend. mut adjusts the server options (ModuleOn, Now, BodyTimeout). It closes with the test.
 func New(t testing.TB, backend sensorlink.Backend, mut ...func(*sensorlink.Options)) *Link {
 	t.Helper()
-	_, file, _, _ := runtime.Caller(0)
-	migrations := filepath.Join(filepath.Dir(file), "../../../modules/core/migrations/sqlite")
+	migrations := reporoot.Path("modules", "core", "migrations", "sqlite")
 	db := storetest.NewMigrated(t, "core", migrations)
 	key := make([]byte, secrets.KeySize)
 	for i := range key {

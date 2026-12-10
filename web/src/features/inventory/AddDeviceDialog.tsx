@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Dialog, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
   const addDevice = useAddDevice()
   const addSoftware = useDeviceAction(deviceId ?? '').addSoftware
   const pending = addDevice.isPending || addSoftware.isPending
+  const say = useOutcomeWords()
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -45,7 +46,10 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
     setError(null)
     if (mode === 'software' && deviceId) {
       addSoftware.mutate({ ...productFields(product), version: version.trim() || undefined }, {
-        onSuccess: (r) => { toast.success(r.kev_cves > 0 ? t('add.softwareDoneKev', { name: product.display, count: r.kev_cves }) : t('add.softwareDone', { name: product.display })); onDone() },
+        onSuccess: (r) => {
+          say.toast(r.outcome, { said: r.kev_cves > 0 ? t('add.softwareDoneKev', { name: product.display, count: r.kev_cves }) : t('add.softwareDone', { name: product.display }), device: { id: deviceId, name: product.display }, here: true })
+          onDone()
+        },
         onError: (er) => setError(errorText(er)),
       })
       return
@@ -59,7 +63,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
         const msg = mode === 'declared'
           ? (r.kev_cves > 0 ? t('declaredPage.doneKev', { name: r.display, count: r.kev_cves }) : t('declaredPage.done', { name: r.display }))
           : (r.kev_cves > 0 ? t('add.doneDeviceKev', { name: device, product: r.display, count: r.kev_cves }) : t('add.doneDevice', { name: device, product: r.display }))
-        toast.success(msg, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
+        say.toast(r.outcome, { said: msg, device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
         onDone()
       },
       onError: (er) => {

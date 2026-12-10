@@ -392,15 +392,6 @@
       "other": "the sources read {{value}}"
     },
     "result": {
-      "checking": "Checking what this changes…",
-      "none": "No finding changed.",
-      "closed_one": "{{count}} finding closed",
-      "closed_other": "{{count}} findings closed",
-      "opened_one": "{{count}} finding opened",
-      "opened_other": "{{count}} findings opened",
-      "openedToo_one": "{{count}} opened",
-      "openedToo_other": "{{count}} opened",
-      "late": "Vedette has not shown what this changed for the findings yet.",
       "see": "See findings"
     },
     "os": {
@@ -589,8 +580,8 @@
     "editBody": "Findings follow the version you enter.",
     "editBodyInfo": "Vedette matches exploited vulnerabilities by version. Leave it empty if you do not know.",
     "editSave": "Save version",
-    "edited": "{{name}} is now version {{version}}. Findings are matched again.",
-    "editedNone": "Removed the version of {{name}}. Findings are matched again.",
+    "edited": "{{name}} is now version {{version}}.",
+    "editedNone": "Removed the version of {{name}}.",
     "differs": "{{source}} reads {{version}} ({{when}}), another release.",
     "alsoSeen": "Also seen by: {{reads}}",
     "alsoSeenItem": "{{version}} ({{source}}, {{when}})",
@@ -606,7 +597,7 @@
     "notInstalledGone": "You said not installed on {{date}}; no scan or agent reports it now.",
     "clear": "Clear",
     "clearLabel": "Clear \"not installed\" for {{name}}",
-    "cleared": "{{name}} is back as the scan or agent reads it. Its findings are checked again.",
+    "cleared": "{{name}} is back as the scan or agent reads it.",
     "packageRelease": "Package release {{release}}",
     "upstreamVersion": "Upstream version {{version}}",
     "enteredBy": "Set by {{user}} {{when}}",
@@ -614,8 +605,8 @@
     "enteredByHand": "Entered by hand",
     "pkgVersion": "Package release",
     "pkgVersionHint": "As the device's package manager shows it, for example 10.2_p1-r1. Empty removes it.",
-    "editedPkg": "{{name}} is now package release {{release}}. Findings are matched again.",
-    "editedPkgNone": "The package release of {{name}} is removed. Findings are matched again.",
+    "editedPkg": "{{name}} is now package release {{release}}.",
+    "editedPkgNone": "The package release of {{name}} is removed.",
     "versionVendorHint": "As the vendor writes it, for example 15.1R7.9.",
     "nothingChanged": "{{name}} already has this version. Nothing changed.",
     "saveAnyway": "Save anyway"

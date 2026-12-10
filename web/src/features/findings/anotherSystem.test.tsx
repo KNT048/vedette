@@ -127,7 +127,7 @@ describe('Another system', () => {
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalled())
     const action = (vi.mocked(toast.success).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }).action
     action.onClick()
-    await waitFor(() => expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('Asked again: 1; could not undo: 1 (This question is open already.).'))
+    await waitFor(() => expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('Asked again: 1; could not undo: 1 (This question is open already.).', expect.anything()))
   })
 
   it('nothing recorded (the box did not answer): the field says why and the form can be sent again', async () => {

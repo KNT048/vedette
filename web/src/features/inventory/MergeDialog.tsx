@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
+import type { Outcome } from '@/lib/outcome'
 import { Notice } from '@/components/common/PageHeader'
 import { Loading } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
@@ -44,8 +45,9 @@ export function MergeFlow({ start, onClose, onMerged }: { start: MergeStart; onC
   const [step, setStep] = useState<{ ids: string[]; keep?: string } | null>(picking ? null : start)
   const [picked, setPicked] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const done = (kept: string, keptName: string, gone: string[]) => {
-    toast.success(t('merge.done', { count: gone.length + 1, name: keptName }), {
+  const say = useOutcomeWords()
+  const done = (kept: string, keptName: string, gone: string[], outcome?: Outcome) => {
+    say.toast(outcome, { said: t('merge.done', { count: gone.length + 1, name: keptName }), device: { id: kept, name: keptName }, quiet: true }, {
       description: t('merge.doneHint'),
       action: { label: t('merge.split'), onClick: () => void navigate(`/devices/${encodeURIComponent(kept)}?tab=observations#${ADDRESSES_SECTION}`) },
     })
@@ -164,7 +166,7 @@ type Field = MergeField['field']
  * device by the default rule, and again each time the person picks another.
  */
 function MergeReview({ ids, hint, onBack, onBusy, onDone }: {
-  ids: string[]; hint?: string; onBack?: () => void; onBusy: (b: boolean) => void; onDone: (kept: string, keptName: string, gone: string[]) => void
+  ids: string[]; hint?: string; onBack?: () => void; onBusy: (b: boolean) => void; onDone: (kept: string, keptName: string, gone: string[], outcome?: Outcome) => void
 }) {
   const { t } = useTranslation('inventory')
   const id = useId()
@@ -202,7 +204,7 @@ function MergeReview({ ids, hint, onBack, onBusy, onDone }: {
     setError('')
     const fieldsSent = choiceFields(fields, choices)
     void merge.mutateAsync({ into, from, fields: fieldsSent }).then((r) => {
-      onDone(r.id, fieldsSent?.name ?? keptSide?.name ?? sideName(into), from)
+      onDone(r.id, fieldsSent?.name ?? keptSide?.name ?? sideName(into), from, r.outcome)
     }, (e: unknown) => setError(errorText(e)))
   }
 

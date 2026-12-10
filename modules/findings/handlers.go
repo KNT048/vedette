@@ -10,8 +10,29 @@ import (
 
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/apierr"
+	oc "github.com/knt048/vedette/core/outcome"
 	"github.com/knt048/vedette/core/server"
 )
+
+// okOutcome and findingOutcome are the answers {ok} and {finding} of a person's write about findings or questions, with what came of
+// it (outcome.go).
+type okOutcome struct {
+	Ok      bool        `json:"ok"`
+	Outcome *oc.Outcome `json:"outcome,omitempty"`
+}
+
+type findingOutcome struct {
+	Finding *string     `json:"finding"`
+	Outcome *oc.Outcome `json:"outcome,omitempty"`
+}
+
+// nilID is id, nil when "" (a JSON null).
+func nilID(id string) *string {
+	if id == "" {
+		return nil
+	}
+	return &id
+}
 
 // MitigationModule is the id of the module whose Guidance fills the "What to do" fields.
 const MitigationModule = "mitigation"

@@ -106987,6 +106987,49 @@ func (s *FindingsGetFindingsOKItemsItemStatus) UnmarshalText(data []byte) error 
 	}
 }
 
+// Outcome.follow.other_changes of the write: its answer already included other changes (old news the
+// reader matched, a match running then); the read says so too.
+type FindingsGetFindingsOutcomeOthers string
+
+const (
+	FindingsGetFindingsOutcomeOthersTrue  FindingsGetFindingsOutcomeOthers = "true"
+	FindingsGetFindingsOutcomeOthersFalse FindingsGetFindingsOutcomeOthers = "false"
+)
+
+// AllValues returns all FindingsGetFindingsOutcomeOthers values.
+func (FindingsGetFindingsOutcomeOthers) AllValues() []FindingsGetFindingsOutcomeOthers {
+	return []FindingsGetFindingsOutcomeOthers{
+		FindingsGetFindingsOutcomeOthersTrue,
+		FindingsGetFindingsOutcomeOthersFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOutcomeOthers) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOutcomeOthersTrue:
+		return []byte(s), nil
+	case FindingsGetFindingsOutcomeOthersFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOutcomeOthers) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOutcomeOthers(data) {
+	case FindingsGetFindingsOutcomeOthersTrue:
+		*s = FindingsGetFindingsOutcomeOthersTrue
+		return nil
+	case FindingsGetFindingsOutcomeOthersFalse:
+		*s = FindingsGetFindingsOutcomeOthersFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Home at a glance, from the same status function as the lists.
 type FindingsGetFindingsOverviewOK struct {
 	// Alert messages (incidents, vulnerabilities; not approval requests) sent and failed in the last
@@ -130067,6 +130110,8 @@ func (s *FindingsPostFindingsIDAppliedReqItem) UnmarshalText(data []byte) error 
 
 type FindingsPostFindingsIDIdentityConfirmOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -130074,13 +130119,25 @@ func (s *FindingsPostFindingsIDIdentityConfirmOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsIDIdentityConfirmOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *FindingsPostFindingsIDIdentityConfirmOK) SetOk(val bool) {
 	s.Ok = val
 }
 
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsIDIdentityConfirmOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
 type FindingsPostFindingsIDIdentityRejectOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -130088,13 +130145,25 @@ func (s *FindingsPostFindingsIDIdentityRejectOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsIDIdentityRejectOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *FindingsPostFindingsIDIdentityRejectOK) SetOk(val bool) {
 	s.Ok = val
 }
 
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsIDIdentityRejectOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
 type FindingsPostFindingsIDIdentityUnconfirmOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -130102,9 +130171,19 @@ func (s *FindingsPostFindingsIDIdentityUnconfirmOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsIDIdentityUnconfirmOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *FindingsPostFindingsIDIdentityUnconfirmOK) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsIDIdentityUnconfirmOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 // A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices
@@ -144273,6 +144352,8 @@ func (s *FindingsPostFindingsPossibleCheckReq) SetDevice(val OptString) {
 
 type FindingsPostFindingsPossibleChecksKeyRejectOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -144280,14 +144361,26 @@ func (s *FindingsPostFindingsPossibleChecksKeyRejectOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsPossibleChecksKeyRejectOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *FindingsPostFindingsPossibleChecksKeyRejectOK) SetOk(val bool) {
 	s.Ok = val
 }
 
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsPossibleChecksKeyRejectOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
 type FindingsPostFindingsPossibleIDConfirmOK struct {
 	// Affected: the finding.
 	Finding NilString `json:"finding"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetFinding returns the value of Finding.
@@ -144295,14 +144388,26 @@ func (s *FindingsPostFindingsPossibleIDConfirmOK) GetFinding() NilString {
 	return s.Finding
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsPossibleIDConfirmOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetFinding sets the value of Finding.
 func (s *FindingsPostFindingsPossibleIDConfirmOK) SetFinding(val NilString) {
 	s.Finding = val
 }
 
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsPossibleIDConfirmOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
 type FindingsPostFindingsQuestionsAcceptRiskOK struct {
 	// Findings accepted until the day.
 	Findings int `json:"findings"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 	// Questions answered affected.
 	Questions int `json:"questions"`
 }
@@ -144310,6 +144415,11 @@ type FindingsPostFindingsQuestionsAcceptRiskOK struct {
 // GetFindings returns the value of Findings.
 func (s *FindingsPostFindingsQuestionsAcceptRiskOK) GetFindings() int {
 	return s.Findings
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsQuestionsAcceptRiskOK) GetOutcome() OptOutcome {
+	return s.Outcome
 }
 
 // GetQuestions returns the value of Questions.
@@ -144320,6 +144430,11 @@ func (s *FindingsPostFindingsQuestionsAcceptRiskOK) GetQuestions() int {
 // SetFindings sets the value of Findings.
 func (s *FindingsPostFindingsQuestionsAcceptRiskOK) SetFindings(val int) {
 	s.Findings = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsQuestionsAcceptRiskOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 // SetQuestions sets the value of Questions.
@@ -144392,6 +144507,8 @@ func (s *FindingsPostFindingsQuestionsAcceptRiskReq) SetUntil(val time.Time) {
 type FindingsPostFindingsQuestionsIDAnswerOK struct {
 	// Affected: the finding.
 	Finding NilString `json:"finding"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetFinding returns the value of Finding.
@@ -144399,9 +144516,19 @@ func (s *FindingsPostFindingsQuestionsIDAnswerOK) GetFinding() NilString {
 	return s.Finding
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsQuestionsIDAnswerOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetFinding sets the value of Finding.
 func (s *FindingsPostFindingsQuestionsIDAnswerOK) SetFinding(val NilString) {
 	s.Finding = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsQuestionsIDAnswerOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type FindingsPostFindingsQuestionsIDAnswerReq struct {
@@ -144473,6 +144600,8 @@ func (s *FindingsPostFindingsQuestionsIDAnswerReqAnswer) UnmarshalText(data []by
 type FindingsPostFindingsQuestionsIDUnanswerOK struct {
 	// The question, open again.
 	ID string `json:"id"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetID returns the value of ID.
@@ -144480,14 +144609,26 @@ func (s *FindingsPostFindingsQuestionsIDUnanswerOK) GetID() string {
 	return s.ID
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsQuestionsIDUnanswerOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetID sets the value of ID.
 func (s *FindingsPostFindingsQuestionsIDUnanswerOK) SetID(val string) {
 	s.ID = val
 }
 
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsQuestionsIDUnanswerOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
 type FindingsPostFindingsQuestionsIgnoreOK struct {
 	// Questions answered.
 	Answered int `json:"answered"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetAnswered returns the value of Answered.
@@ -144495,9 +144636,19 @@ func (s *FindingsPostFindingsQuestionsIgnoreOK) GetAnswered() int {
 	return s.Answered
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsQuestionsIgnoreOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetAnswered sets the value of Answered.
 func (s *FindingsPostFindingsQuestionsIgnoreOK) SetAnswered(val int) {
 	s.Answered = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsQuestionsIgnoreOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type FindingsPostFindingsQuestionsIgnoreReq struct {
@@ -144539,13 +144690,20 @@ func (s *FindingsPostFindingsQuestionsIgnoreReq) SetSoftware(val OptString) {
 
 type FindingsPostFindingsReviewConfirmOK struct {
 	// AI answers confirmed: each question answered not affected (listed under Handled, can be reopened).
-	Confirmed int                                              `json:"confirmed"`
-	Skipped   []FindingsPostFindingsReviewConfirmOKSkippedItem `json:"skipped"`
+	Confirmed int `json:"confirmed"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome                                       `json:"outcome"`
+	Skipped []FindingsPostFindingsReviewConfirmOKSkippedItem `json:"skipped"`
 }
 
 // GetConfirmed returns the value of Confirmed.
 func (s *FindingsPostFindingsReviewConfirmOK) GetConfirmed() int {
 	return s.Confirmed
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsReviewConfirmOK) GetOutcome() OptOutcome {
+	return s.Outcome
 }
 
 // GetSkipped returns the value of Skipped.
@@ -144556,6 +144714,11 @@ func (s *FindingsPostFindingsReviewConfirmOK) GetSkipped() []FindingsPostFinding
 // SetConfirmed sets the value of Confirmed.
 func (s *FindingsPostFindingsReviewConfirmOK) SetConfirmed(val int) {
 	s.Confirmed = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsReviewConfirmOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 // SetSkipped sets the value of Skipped.
@@ -152846,8 +153009,20 @@ func (s *InventoryDeleteInventoryDevicesIDAgent) UnmarshalText(data []byte) erro
 // InventoryDeleteInventoryDevicesIDNoContent is response for InventoryDeleteInventoryDevicesID operation.
 type InventoryDeleteInventoryDevicesIDNoContent struct{}
 
-// InventoryDeleteInventoryDevicesIDSoftwareSidNoContent is response for InventoryDeleteInventoryDevicesIDSoftwareSid operation.
-type InventoryDeleteInventoryDevicesIDSoftwareSidNoContent struct{}
+type InventoryDeleteInventoryDevicesIDSoftwareSidOK struct {
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *InventoryDeleteInventoryDevicesIDSoftwareSidOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryDeleteInventoryDevicesIDSoftwareSidOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
 
 // InventoryDeleteInventoryRemovedIDNoContent is response for InventoryDeleteInventoryRemovedID operation.
 type InventoryDeleteInventoryRemovedIDNoContent struct{}
@@ -159298,7 +159473,10 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsBasis) UnmarshalText(data []byte
 type InventoryGetInventoryDevicesIDOKAssetOsCorrection struct {
 	// The OS the sources read without the correction (the value that would win); null when none reads one.
 	Detected NilInventoryGetInventoryDevicesIDOKAssetOsCorrectionDetected `json:"detected"`
-	// The sources read another OS: show "You set X on ; the last scan reads Y".
+	// The sources read another OS and the person has not kept theirs against that reading: show "You set
+	// X; the device states Y over SNMP" with Use detected (PATCH os "") and Keep mine (POST
+	// /inventory/devices/{id}/differs/os/keep with the detected value). A kept conflict says nothing until
+	// the sources read another value.
 	Disagrees bool      `json:"disagrees"`
 	SetAt     time.Time `json:"set_at"`
 	Value     string    `json:"value"`
@@ -170710,6 +170888,8 @@ func (s *InventoryGetInventorySnmpOKNoticesItem) SetText(val string) {
 
 type InventoryPatchInventoryDevicesIDOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -170717,9 +170897,19 @@ func (s *InventoryPatchInventoryDevicesIDOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPatchInventoryDevicesIDOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *InventoryPatchInventoryDevicesIDOK) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPatchInventoryDevicesIDOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPatchInventoryDevicesIDReq struct {
@@ -171504,6 +171694,8 @@ type InventoryPatchInventoryDevicesIDSoftwareSidOK struct {
 	// False: the line already said this; nothing was written and nothing is matched again.
 	Changed bool `json:"changed"`
 	Ok      bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetChanged returns the value of Changed.
@@ -171516,6 +171708,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetChanged sets the value of Changed.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetChanged(val bool) {
 	s.Changed = val
@@ -171524,6 +171721,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetChanged(val bool) {
 // SetOk sets the value of Ok.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPatchInventoryDevicesIDSoftwareSidReq struct {
@@ -173225,6 +173427,8 @@ type InventoryPostInventoryBoxCheckOK struct {
 	// What feeds the device when none of the rows does: passive = only heard on the network ("Seen
 	// passively"), manual = only what a person entered ("Added by hand"); null otherwise.
 	Only NilInventoryPostInventoryBoxCheckOKOnly `json:"only"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 	// Always three rows: scan, snmp, agent, in this order.
 	Rows []InventoryPostInventoryBoxCheckOKRowsItem `json:"rows"`
 }
@@ -173237,6 +173441,11 @@ func (s *InventoryPostInventoryBoxCheckOK) GetManualAt() NilDateTime {
 // GetOnly returns the value of Only.
 func (s *InventoryPostInventoryBoxCheckOK) GetOnly() NilInventoryPostInventoryBoxCheckOKOnly {
 	return s.Only
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryBoxCheckOK) GetOutcome() OptOutcome {
+	return s.Outcome
 }
 
 // GetRows returns the value of Rows.
@@ -173252,6 +173461,11 @@ func (s *InventoryPostInventoryBoxCheckOK) SetManualAt(val NilDateTime) {
 // SetOnly sets the value of Only.
 func (s *InventoryPostInventoryBoxCheckOK) SetOnly(val NilInventoryPostInventoryBoxCheckOKOnly) {
 	s.Only = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryBoxCheckOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 // SetRows sets the value of Rows.
@@ -174109,6 +174323,8 @@ type InventoryPostInventoryDevicesCreated struct {
 	Display string `json:"display"`
 	ID      string `json:"id"`
 	KevCves int    `json:"kev_cves"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetDisplay returns the value of Display.
@@ -174126,6 +174342,11 @@ func (s *InventoryPostInventoryDevicesCreated) GetKevCves() int {
 	return s.KevCves
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesCreated) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetDisplay sets the value of Display.
 func (s *InventoryPostInventoryDevicesCreated) SetDisplay(val string) {
 	s.Display = val
@@ -174139,6 +174360,11 @@ func (s *InventoryPostInventoryDevicesCreated) SetID(val string) {
 // SetKevCves sets the value of KevCves.
 func (s *InventoryPostInventoryDevicesCreated) SetKevCves(val int) {
 	s.KevCves = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesCreated) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPostInventoryDevicesIDApproveOK struct {
@@ -174311,6 +174537,8 @@ func (s *InventoryPostInventoryDevicesIDDiffersFieldUseField) UnmarshalText(data
 
 type InventoryPostInventoryDevicesIDDiffersFieldUseOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -174318,9 +174546,19 @@ func (s *InventoryPostInventoryDevicesIDDiffersFieldUseOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDDiffersFieldUseOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *InventoryPostInventoryDevicesIDDiffersFieldUseOK) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDDiffersFieldUseOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPostInventoryDevicesIDDiffersFieldUseReq struct {
@@ -174341,6 +174579,8 @@ func (s *InventoryPostInventoryDevicesIDDiffersFieldUseReq) SetDetected(val stri
 
 type InventoryPostInventoryDevicesIDIgnoreOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -174348,9 +174588,19 @@ func (s *InventoryPostInventoryDevicesIDIgnoreOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDIgnoreOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *InventoryPostInventoryDevicesIDIgnoreOK) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDIgnoreOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPostInventoryDevicesIDIgnoreReq struct {
@@ -174398,6 +174648,8 @@ func (s *InventoryPostInventoryDevicesIDKeepSeparateReq) SetOther(val string) {
 
 type InventoryPostInventoryDevicesIDMergeOK struct {
 	ID string `json:"id"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetID returns the value of ID.
@@ -174405,9 +174657,19 @@ func (s *InventoryPostInventoryDevicesIDMergeOK) GetID() string {
 	return s.ID
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDMergeOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetID sets the value of ID.
 func (s *InventoryPostInventoryDevicesIDMergeOK) SetID(val string) {
 	s.ID = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDMergeOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPostInventoryDevicesIDMergeReq struct {
@@ -175130,6 +175392,8 @@ func (s *InventoryPostInventoryDevicesIDMergeReqFieldsKind) UnmarshalText(data [
 
 type InventoryPostInventoryDevicesIDSoftwareCreated struct {
 	KevCves int `json:"kev_cves"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetKevCves returns the value of KevCves.
@@ -175137,9 +175401,19 @@ func (s *InventoryPostInventoryDevicesIDSoftwareCreated) GetKevCves() int {
 	return s.KevCves
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDSoftwareCreated) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetKevCves sets the value of KevCves.
 func (s *InventoryPostInventoryDevicesIDSoftwareCreated) SetKevCves(val int) {
 	s.KevCves = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDSoftwareCreated) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPostInventoryDevicesIDSoftwareReq struct {
@@ -175194,6 +175468,8 @@ func (s *InventoryPostInventoryDevicesIDSoftwareReq) SetVersion(val OptString) {
 
 type InventoryPostInventoryDevicesIDSplitOK struct {
 	ID string `json:"id"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetID returns the value of ID.
@@ -175201,9 +175477,19 @@ func (s *InventoryPostInventoryDevicesIDSplitOK) GetID() string {
 	return s.ID
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDSplitOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetID sets the value of ID.
 func (s *InventoryPostInventoryDevicesIDSplitOK) SetID(val string) {
 	s.ID = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDSplitOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPostInventoryDevicesIDSplitReq struct {
@@ -176939,13 +177225,20 @@ func (s *InventoryPutInventoryAgentsWazuhReq) SetUsername(val string) {
 type InventoryPutInventoryDevicesIDSourcesOK struct {
 	// Default on.
 	AgentSource InventoryPutInventoryDevicesIDSourcesOKAgentSource `json:"agent_source"`
-	ScanSource  InventoryPutInventoryDevicesIDSourcesOKScanSource  `json:"scan_source"`
-	SnmpSource  InventoryPutInventoryDevicesIDSourcesOKSnmpSource  `json:"snmp_source"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome    OptOutcome                                        `json:"outcome"`
+	ScanSource InventoryPutInventoryDevicesIDSourcesOKScanSource `json:"scan_source"`
+	SnmpSource InventoryPutInventoryDevicesIDSourcesOKSnmpSource `json:"snmp_source"`
 }
 
 // GetAgentSource returns the value of AgentSource.
 func (s *InventoryPutInventoryDevicesIDSourcesOK) GetAgentSource() InventoryPutInventoryDevicesIDSourcesOKAgentSource {
 	return s.AgentSource
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPutInventoryDevicesIDSourcesOK) GetOutcome() OptOutcome {
+	return s.Outcome
 }
 
 // GetScanSource returns the value of ScanSource.
@@ -176961,6 +177254,11 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) GetSnmpSource() InventoryPutIn
 // SetAgentSource sets the value of AgentSource.
 func (s *InventoryPutInventoryDevicesIDSourcesOK) SetAgentSource(val InventoryPutInventoryDevicesIDSourcesOKAgentSource) {
 	s.AgentSource = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPutInventoryDevicesIDSourcesOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 // SetScanSource sets the value of ScanSource.
@@ -224649,6 +224947,52 @@ func (o OptFindingsGetFindingsOKItemsItemKevSource) Or(d FindingsGetFindingsOKIt
 	return d
 }
 
+// NewOptFindingsGetFindingsOutcomeOthers returns new OptFindingsGetFindingsOutcomeOthers with value set to v.
+func NewOptFindingsGetFindingsOutcomeOthers(v FindingsGetFindingsOutcomeOthers) OptFindingsGetFindingsOutcomeOthers {
+	return OptFindingsGetFindingsOutcomeOthers{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsOutcomeOthers is optional FindingsGetFindingsOutcomeOthers.
+type OptFindingsGetFindingsOutcomeOthers struct {
+	Value FindingsGetFindingsOutcomeOthers
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsOutcomeOthers was set.
+func (o OptFindingsGetFindingsOutcomeOthers) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsOutcomeOthers) Reset() {
+	var v FindingsGetFindingsOutcomeOthers
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsOutcomeOthers) SetTo(v FindingsGetFindingsOutcomeOthers) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsOutcomeOthers) Get() (v FindingsGetFindingsOutcomeOthers, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsOutcomeOthers) Or(d FindingsGetFindingsOutcomeOthers) FindingsGetFindingsOutcomeOthers {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsGetFindingsOverviewOKExploited returns new OptFindingsGetFindingsOverviewOKExploited with value set to v.
 func NewOptFindingsGetFindingsOverviewOKExploited(v FindingsGetFindingsOverviewOKExploited) OptFindingsGetFindingsOverviewOKExploited {
 	return OptFindingsGetFindingsOverviewOKExploited{
@@ -228881,6 +229225,98 @@ func (o OptNotifyPutNotifyTriggersReqVulnerabilityTrigger) Or(d NotifyPutNotifyT
 	return d
 }
 
+// NewOptOutcome returns new OptOutcome with value set to v.
+func NewOptOutcome(v Outcome) OptOutcome {
+	return OptOutcome{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOutcome is optional Outcome.
+type OptOutcome struct {
+	Value Outcome
+	Set   bool
+}
+
+// IsSet returns true if OptOutcome was set.
+func (o OptOutcome) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOutcome) Reset() {
+	var v Outcome
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOutcome) SetTo(v Outcome) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOutcome) Get() (v Outcome, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOutcome) Or(d Outcome) Outcome {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptOutcomeFollow returns new OptOutcomeFollow with value set to v.
+func NewOptOutcomeFollow(v OutcomeFollow) OptOutcomeFollow {
+	return OptOutcomeFollow{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOutcomeFollow is optional OutcomeFollow.
+type OptOutcomeFollow struct {
+	Value OutcomeFollow
+	Set   bool
+}
+
+// IsSet returns true if OptOutcomeFollow was set.
+func (o OptOutcomeFollow) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOutcomeFollow) Reset() {
+	var v OutcomeFollow
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOutcomeFollow) SetTo(v OutcomeFollow) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOutcomeFollow) Get() (v OutcomeFollow, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOutcomeFollow) Or(d OutcomeFollow) OutcomeFollow {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsDocumentOKCoverage returns new OptReportsGetReportsDocumentOKCoverage with value set to v.
 func NewOptReportsGetReportsDocumentOKCoverage(v ReportsGetReportsDocumentOKCoverage) OptReportsGetReportsDocumentOKCoverage {
 	return OptReportsGetReportsDocumentOKCoverage{
@@ -230353,6 +230789,450 @@ func (o OptString) Or(d string) string {
 		return v
 	}
 	return d
+}
+
+// Ref: #/components/schemas/Outcome
+type Outcome struct {
+	// Findings that closed: patched, not relevant or a false positive, by Vedette (the data no longer
+	// detects them) or by the write.
+	Closed OutcomeClosed `json:"closed"`
+	// The devices matched again (or to be).
+	Devices []string `json:"devices"`
+	// State failed: why, in words.
+	FailedWhy OptString `json:"failed_why"`
+	// State pending: how to read the result later.
+	Follow OptOutcomeFollow `json:"follow"`
+	// Findings now handled as accepted risk or mitigated: the device is still affected, so they are not
+	// closed.
+	Handled OutcomeHandled `json:"handled"`
+	// New findings.
+	Opened OutcomeOpened `json:"opened"`
+	// Something else changed the devices' software since `since` (a sensor, an agent or another person):
+	// the counts include more than this write.
+	OtherChanges bool             `json:"other_changes"`
+	Questions    OutcomeQuestions `json:"questions"`
+	// Handled findings that opened again.
+	Reopened OutcomeReopened `json:"reopened"`
+	// When the write started, UTC to the millisecond (send it back as `since` as it is): the counts are
+	// the changes of the devices' findings and questions from then on.
+	Since string `json:"since"`
+	// Settled: every device was matched again; the counts are the result. pending: a match still ran when
+	// the request's wait (10 s) ended; it goes on, and GET /findings/outcome with since and follow.after
+	// reads the result (the counts are what changed so far). failed: a match failed (failed_why); the
+	// write is saved and the hourly match pass matches the device. findings_off: the findings module is
+	// off; the write is saved and nothing was matched. unknown: read later, nothing shows whether the
+	// device was matched since the write (the box restarted while it was matched); the hourly match pass
+	// matches it. failed with follow: one device failed while another still matches.
+	State OutcomeState `json:"state"`
+	// Nothing changed: why, in words (for example "Vedette matched the device again with the change; no
+	// finding or question changed.").
+	UnchangedWhy OptString `json:"unchanged_why"`
+}
+
+// GetClosed returns the value of Closed.
+func (s *Outcome) GetClosed() OutcomeClosed {
+	return s.Closed
+}
+
+// GetDevices returns the value of Devices.
+func (s *Outcome) GetDevices() []string {
+	return s.Devices
+}
+
+// GetFailedWhy returns the value of FailedWhy.
+func (s *Outcome) GetFailedWhy() OptString {
+	return s.FailedWhy
+}
+
+// GetFollow returns the value of Follow.
+func (s *Outcome) GetFollow() OptOutcomeFollow {
+	return s.Follow
+}
+
+// GetHandled returns the value of Handled.
+func (s *Outcome) GetHandled() OutcomeHandled {
+	return s.Handled
+}
+
+// GetOpened returns the value of Opened.
+func (s *Outcome) GetOpened() OutcomeOpened {
+	return s.Opened
+}
+
+// GetOtherChanges returns the value of OtherChanges.
+func (s *Outcome) GetOtherChanges() bool {
+	return s.OtherChanges
+}
+
+// GetQuestions returns the value of Questions.
+func (s *Outcome) GetQuestions() OutcomeQuestions {
+	return s.Questions
+}
+
+// GetReopened returns the value of Reopened.
+func (s *Outcome) GetReopened() OutcomeReopened {
+	return s.Reopened
+}
+
+// GetSince returns the value of Since.
+func (s *Outcome) GetSince() string {
+	return s.Since
+}
+
+// GetState returns the value of State.
+func (s *Outcome) GetState() OutcomeState {
+	return s.State
+}
+
+// GetUnchangedWhy returns the value of UnchangedWhy.
+func (s *Outcome) GetUnchangedWhy() OptString {
+	return s.UnchangedWhy
+}
+
+// SetClosed sets the value of Closed.
+func (s *Outcome) SetClosed(val OutcomeClosed) {
+	s.Closed = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *Outcome) SetDevices(val []string) {
+	s.Devices = val
+}
+
+// SetFailedWhy sets the value of FailedWhy.
+func (s *Outcome) SetFailedWhy(val OptString) {
+	s.FailedWhy = val
+}
+
+// SetFollow sets the value of Follow.
+func (s *Outcome) SetFollow(val OptOutcomeFollow) {
+	s.Follow = val
+}
+
+// SetHandled sets the value of Handled.
+func (s *Outcome) SetHandled(val OutcomeHandled) {
+	s.Handled = val
+}
+
+// SetOpened sets the value of Opened.
+func (s *Outcome) SetOpened(val OutcomeOpened) {
+	s.Opened = val
+}
+
+// SetOtherChanges sets the value of OtherChanges.
+func (s *Outcome) SetOtherChanges(val bool) {
+	s.OtherChanges = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *Outcome) SetQuestions(val OutcomeQuestions) {
+	s.Questions = val
+}
+
+// SetReopened sets the value of Reopened.
+func (s *Outcome) SetReopened(val OutcomeReopened) {
+	s.Reopened = val
+}
+
+// SetSince sets the value of Since.
+func (s *Outcome) SetSince(val string) {
+	s.Since = val
+}
+
+// SetState sets the value of State.
+func (s *Outcome) SetState(val OutcomeState) {
+	s.State = val
+}
+
+// SetUnchangedWhy sets the value of UnchangedWhy.
+func (s *Outcome) SetUnchangedWhy(val OptString) {
+	s.UnchangedWhy = val
+}
+
+// Findings that closed: patched, not relevant or a false positive, by Vedette (the data no longer
+// detects them) or by the write.
+type OutcomeClosed struct {
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
+	Count int `json:"count"`
+	// The first CVE ids of them (at most 5); count says how many in all.
+	Cves []string `json:"cves"`
+}
+
+// GetCount returns the value of Count.
+func (s *OutcomeClosed) GetCount() int {
+	return s.Count
+}
+
+// GetCves returns the value of Cves.
+func (s *OutcomeClosed) GetCves() []string {
+	return s.Cves
+}
+
+// SetCount sets the value of Count.
+func (s *OutcomeClosed) SetCount(val int) {
+	s.Count = val
+}
+
+// SetCves sets the value of Cves.
+func (s *OutcomeClosed) SetCves(val []string) {
+	s.Cves = val
+}
+
+// State pending: how to read the result later.
+type OutcomeFollow struct {
+	// The event log position when the write was done: send it as `after` to GET /findings/outcome.
+	After int `json:"after"`
+	// The answer already includes other changes the later read cannot see (old news the reader matches, a
+	// match that ran then): send it as `others`.
+	OtherChanges bool `json:"other_changes"`
+}
+
+// GetAfter returns the value of After.
+func (s *OutcomeFollow) GetAfter() int {
+	return s.After
+}
+
+// GetOtherChanges returns the value of OtherChanges.
+func (s *OutcomeFollow) GetOtherChanges() bool {
+	return s.OtherChanges
+}
+
+// SetAfter sets the value of After.
+func (s *OutcomeFollow) SetAfter(val int) {
+	s.After = val
+}
+
+// SetOtherChanges sets the value of OtherChanges.
+func (s *OutcomeFollow) SetOtherChanges(val bool) {
+	s.OtherChanges = val
+}
+
+// Findings now handled as accepted risk or mitigated: the device is still affected, so they are not
+// closed.
+type OutcomeHandled struct {
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
+	Count int `json:"count"`
+	// The first CVE ids of them (at most 5); count says how many in all.
+	Cves []string `json:"cves"`
+}
+
+// GetCount returns the value of Count.
+func (s *OutcomeHandled) GetCount() int {
+	return s.Count
+}
+
+// GetCves returns the value of Cves.
+func (s *OutcomeHandled) GetCves() []string {
+	return s.Cves
+}
+
+// SetCount sets the value of Count.
+func (s *OutcomeHandled) SetCount(val int) {
+	s.Count = val
+}
+
+// SetCves sets the value of Cves.
+func (s *OutcomeHandled) SetCves(val []string) {
+	s.Cves = val
+}
+
+// New findings.
+type OutcomeOpened struct {
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
+	Count int `json:"count"`
+	// The first CVE ids of them (at most 5); count says how many in all.
+	Cves []string `json:"cves"`
+}
+
+// GetCount returns the value of Count.
+func (s *OutcomeOpened) GetCount() int {
+	return s.Count
+}
+
+// GetCves returns the value of Cves.
+func (s *OutcomeOpened) GetCves() []string {
+	return s.Cves
+}
+
+// SetCount sets the value of Count.
+func (s *OutcomeOpened) SetCount(val int) {
+	s.Count = val
+}
+
+// SetCves sets the value of Cves.
+func (s *OutcomeOpened) SetCves(val []string) {
+	s.Cves = val
+}
+
+type OutcomeQuestions struct {
+	// Questions the change added (asked for the first time); read later (GET /findings/outcome), the
+	// questions asked since then, new or again.
+	Added int `json:"added"`
+	// Questions a person had answered that are asked again (the answer no longer applies).
+	AskedAgain int `json:"asked_again"`
+	// Questions waiting for a person on the devices now.
+	Open int `json:"open"`
+	// What the added or asked-again questions mostly ask, in words ("which platform the device runs");
+	// with none added, what the open ones mostly ask; empty when none.
+	Reason string `json:"reason"`
+	// Questions no longer asked (decided, answered, or their software gone); null when not known (read
+	// later: a question that went leaves no row).
+	Removed NilInt `json:"removed"`
+}
+
+// GetAdded returns the value of Added.
+func (s *OutcomeQuestions) GetAdded() int {
+	return s.Added
+}
+
+// GetAskedAgain returns the value of AskedAgain.
+func (s *OutcomeQuestions) GetAskedAgain() int {
+	return s.AskedAgain
+}
+
+// GetOpen returns the value of Open.
+func (s *OutcomeQuestions) GetOpen() int {
+	return s.Open
+}
+
+// GetReason returns the value of Reason.
+func (s *OutcomeQuestions) GetReason() string {
+	return s.Reason
+}
+
+// GetRemoved returns the value of Removed.
+func (s *OutcomeQuestions) GetRemoved() NilInt {
+	return s.Removed
+}
+
+// SetAdded sets the value of Added.
+func (s *OutcomeQuestions) SetAdded(val int) {
+	s.Added = val
+}
+
+// SetAskedAgain sets the value of AskedAgain.
+func (s *OutcomeQuestions) SetAskedAgain(val int) {
+	s.AskedAgain = val
+}
+
+// SetOpen sets the value of Open.
+func (s *OutcomeQuestions) SetOpen(val int) {
+	s.Open = val
+}
+
+// SetReason sets the value of Reason.
+func (s *OutcomeQuestions) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetRemoved sets the value of Removed.
+func (s *OutcomeQuestions) SetRemoved(val NilInt) {
+	s.Removed = val
+}
+
+// Handled findings that opened again.
+type OutcomeReopened struct {
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
+	Count int `json:"count"`
+	// The first CVE ids of them (at most 5); count says how many in all.
+	Cves []string `json:"cves"`
+}
+
+// GetCount returns the value of Count.
+func (s *OutcomeReopened) GetCount() int {
+	return s.Count
+}
+
+// GetCves returns the value of Cves.
+func (s *OutcomeReopened) GetCves() []string {
+	return s.Cves
+}
+
+// SetCount sets the value of Count.
+func (s *OutcomeReopened) SetCount(val int) {
+	s.Count = val
+}
+
+// SetCves sets the value of Cves.
+func (s *OutcomeReopened) SetCves(val []string) {
+	s.Cves = val
+}
+
+// Settled: every device was matched again; the counts are the result. pending: a match still ran when
+// the request's wait (10 s) ended; it goes on, and GET /findings/outcome with since and follow.after
+// reads the result (the counts are what changed so far). failed: a match failed (failed_why); the
+// write is saved and the hourly match pass matches the device. findings_off: the findings module is
+// off; the write is saved and nothing was matched. unknown: read later, nothing shows whether the
+// device was matched since the write (the box restarted while it was matched); the hourly match pass
+// matches it. failed with follow: one device failed while another still matches.
+type OutcomeState string
+
+const (
+	OutcomeStateSettled     OutcomeState = "settled"
+	OutcomeStatePending     OutcomeState = "pending"
+	OutcomeStateFailed      OutcomeState = "failed"
+	OutcomeStateFindingsOff OutcomeState = "findings_off"
+	OutcomeStateUnknown     OutcomeState = "unknown"
+)
+
+// AllValues returns all OutcomeState values.
+func (OutcomeState) AllValues() []OutcomeState {
+	return []OutcomeState{
+		OutcomeStateSettled,
+		OutcomeStatePending,
+		OutcomeStateFailed,
+		OutcomeStateFindingsOff,
+		OutcomeStateUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OutcomeState) MarshalText() ([]byte, error) {
+	switch s {
+	case OutcomeStateSettled:
+		return []byte(s), nil
+	case OutcomeStatePending:
+		return []byte(s), nil
+	case OutcomeStateFailed:
+		return []byte(s), nil
+	case OutcomeStateFindingsOff:
+		return []byte(s), nil
+	case OutcomeStateUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OutcomeState) UnmarshalText(data []byte) error {
+	switch OutcomeState(data) {
+	case OutcomeStateSettled:
+		*s = OutcomeStateSettled
+		return nil
+	case OutcomeStatePending:
+		*s = OutcomeStatePending
+		return nil
+	case OutcomeStateFailed:
+		*s = OutcomeStateFailed
+		return nil
+	case OutcomeStateFindingsOff:
+		*s = OutcomeStateFindingsOff
+		return nil
+	case OutcomeStateUnknown:
+		*s = OutcomeStateUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The one report: a single template with section switches, its period, recipients and schedule.

@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/outcome"
 	"github.com/knt048/vedette/core/server"
 )
 
@@ -32,6 +34,28 @@ func actor(ctx context.Context) (string, error) {
 		return "", apierr.Unauthenticated()
 	}
 	return p.Email, nil
+}
+
+// okOutcome and idOutcome are the answers {ok} and {id} of a write that changes what findings matches on, with what came of it.
+type okOutcome struct {
+	Ok      bool             `json:"ok"`
+	Outcome *outcome.Outcome `json:"outcome,omitempty"`
+}
+
+type idOutcome struct {
+	ID      string           `json:"id"`
+	Outcome *outcome.Outcome `json:"outcome,omitempty"`
+}
+
+// withOutcomeOf is v's JSON object with the member outcome added (absent when o is nil).
+func withOutcomeOf(v any, o *outcome.Outcome) map[string]any {
+	raw, _ := json.Marshal(v)
+	m := map[string]any{}
+	_ = json.Unmarshal(raw, &m)
+	if o != nil {
+		m["outcome"] = o
+	}
+	return m
 }
 
 // fail turns the service's ErrNotFound into the API answer.
@@ -82,13 +106,23 @@ func (h *Handlers) InventoryPostInventoryDevices(ctx context.Context, req *oas.I
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.svc.AddDevice(ctx, who, AddInput{
-		CatalogID: req.CatalogID.Or(""), Vendor: req.Vendor.Or(""), Product: req.Product.Or(""), Version: req.Version.Or(""), Name: req.Name.Or(""), IP: req.IP.Or(""),
+	var r AddResult
+	o, err := h.svc.withOutcome(ctx, who, nil, func(ctx context.Context) error {
+		var err error
+		r, err = h.svc.AddDevice(ctx, who, AddInput{
+			CatalogID: req.CatalogID.Or(""), Vendor: req.Vendor.Or(""), Product: req.Product.Or(""), Version: req.Version.Or(""), Name: req.Name.Or(""), IP: req.IP.Or(""),
+		})
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &oas.InventoryPostInventoryDevicesCreated{ID: r.ID, Display: r.Display, KevCves: r.KevCVEs}, nil
+	return convert[oas.InventoryPostInventoryDevicesCreated](struct {
+		ID      string           `json:"id"`
+		Display string           `json:"display"`
+		KevCVEs int              `json:"kev_cves"`
+		Outcome *outcome.Outcome `json:"outcome,omitempty"`
+	}{r.ID, r.Display, r.KevCVEs, o})
 }
 
 // InventoryPatchInventoryDevicesID implements PATCH /inventory/devices/{id} (operator).
@@ -118,10 +152,11 @@ func (h *Handlers) InventoryPatchInventoryDevicesID(ctx context.Context, req *oa
 	if v, ok := req.Os.Get(); ok {
 		p.OS = &v
 	}
-	if err := h.svc.PatchDevice(ctx, who, params.ID, p); err != nil {
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error { return h.svc.PatchDevice(ctx, who, params.ID, p) })
+	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPatchInventoryDevicesIDOK{Ok: true}, nil
+	return convert[oas.InventoryPatchInventoryDevicesIDOK](okOutcome{true, o})
 }
 
 // InventoryGetInventoryDevicesIDSources implements GET /inventory/devices/{id}/sources (viewer): the device's three source rows.
@@ -145,7 +180,16 @@ func (h *Handlers) InventoryPostInventoryBoxCheck(ctx context.Context) (*oas.Inv
 	if err != nil {
 		return nil, err
 	}
-	v, err := h.svc.CheckBox(ctx, who)
+	var box []string
+	if id, err := h.svc.boxDevice(ctx); err == nil { // none: CheckBox answers why
+		box = []string{id}
+	}
+	var v DeviceSourcesView
+	o, err := h.svc.withOutcome(ctx, who, box, func(ctx context.Context) error {
+		var err error
+		v, err = h.svc.CheckBox(ctx, who)
+		return err
+	})
 	if err != nil {
 		return nil, fail(err)
 	}
@@ -154,7 +198,7 @@ func (h *Handlers) InventoryPostInventoryBoxCheck(ctx context.Context) (*oas.Inv
 			v.Rows[i].Token = nil
 		}
 	}
-	return convert[oas.InventoryPostInventoryBoxCheckOK](v)
+	return convert[oas.InventoryPostInventoryBoxCheckOK](withOutcomeOf(v, o))
 }
 
 // InventoryPutInventoryDevicesIDSources implements PUT /inventory/devices/{id}/sources (admin).
@@ -173,11 +217,16 @@ func (h *Handlers) InventoryPutInventoryDevicesIDSources(ctx context.Context, re
 	if v, ok := req.Agent.Get(); ok {
 		ch.Agent = ptrTo(string(v))
 	}
-	r, err := h.svc.ChangeSources(ctx, who, params.ID, ch)
+	var r Sources
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		var err error
+		r, err = h.svc.ChangeSources(ctx, who, params.ID, ch)
+		return err
+	})
 	if err != nil {
 		return nil, fail(err)
 	}
-	return convert[oas.InventoryPutInventoryDevicesIDSourcesOK](r)
+	return convert[oas.InventoryPutInventoryDevicesIDSourcesOK](withOutcomeOf(r, o))
 }
 
 // InventoryDeleteInventoryDevicesID implements DELETE /inventory/devices/{id} (operator).
@@ -257,10 +306,13 @@ func (h *Handlers) InventoryPostInventoryDevicesIDMerge(ctx context.Context, req
 			choice.OS = &v
 		}
 	}
-	if err := h.svc.MergeMany(ctx, who, params.ID, req.From, choice); err != nil {
+	o, err := h.svc.withOutcome(ctx, who, append([]string{params.ID}, req.From...), func(ctx context.Context) error {
+		return h.svc.MergeMany(ctx, who, params.ID, req.From, choice)
+	})
+	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPostInventoryDevicesIDMergeOK{ID: params.ID}, nil
+	return convert[oas.InventoryPostInventoryDevicesIDMergeOK](idOutcome{params.ID, o})
 }
 
 // InventoryGetInventoryDevicesIDMergePreview implements GET /inventory/devices/{id}/merge-preview (admin).
@@ -284,11 +336,16 @@ func (h *Handlers) InventoryPostInventoryDevicesIDSplit(ctx context.Context, req
 	if err != nil {
 		return nil, err
 	}
-	id, err := h.svc.Split(ctx, who, params.ID, req.Address)
+	var id string
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		var err error
+		id, err = h.svc.Split(ctx, who, params.ID, req.Address)
+		return err
+	})
 	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPostInventoryDevicesIDSplitOK{ID: id}, nil
+	return convert[oas.InventoryPostInventoryDevicesIDSplitOK](idOutcome{id, o})
 }
 
 // InventoryPostInventoryDevicesIDKeepSeparate implements POST /inventory/devices/{id}/keep-separate (admin).
@@ -309,10 +366,13 @@ func (h *Handlers) InventoryPostInventoryDevicesIDIgnore(ctx context.Context, re
 	if err != nil {
 		return nil, err
 	}
-	if err := h.svc.SetIgnored(ctx, who, params.ID, req.Ignored); err != nil {
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		return h.svc.SetIgnored(ctx, who, params.ID, req.Ignored)
+	})
+	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPostInventoryDevicesIDIgnoreOK{Ok: true}, nil
+	return convert[oas.InventoryPostInventoryDevicesIDIgnoreOK](okOutcome{true, o})
 }
 
 // InventoryPostInventoryDevicesIDDiffersFieldUse implements POST /inventory/devices/{id}/differs/{field}/use (operator).
@@ -321,10 +381,13 @@ func (h *Handlers) InventoryPostInventoryDevicesIDDiffersFieldUse(ctx context.Co
 	if err != nil {
 		return nil, err
 	}
-	if err := h.svc.UseDetected(ctx, who, params.ID, string(params.Field), req.Detected); err != nil {
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		return h.svc.UseDetected(ctx, who, params.ID, string(params.Field), req.Detected)
+	})
+	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPostInventoryDevicesIDDiffersFieldUseOK{Ok: true}, nil
+	return convert[oas.InventoryPostInventoryDevicesIDDiffersFieldUseOK](okOutcome{true, o})
 }
 
 // InventoryPostInventoryDevicesIDDiffersFieldKeep implements POST /inventory/devices/{id}/differs/{field}/keep (operator).
@@ -357,11 +420,19 @@ func (h *Handlers) InventoryPostInventoryDevicesIDSoftware(ctx context.Context, 
 	if err != nil {
 		return nil, err
 	}
-	n, err := h.svc.AddSoftware(ctx, who, params.ID, AddInput{CatalogID: req.CatalogID.Or(""), Vendor: req.Vendor.Or(""), Product: req.Product.Or(""), Version: req.Version.Or("")})
+	var n int
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		var err error
+		n, err = h.svc.AddSoftware(ctx, who, params.ID, AddInput{CatalogID: req.CatalogID.Or(""), Vendor: req.Vendor.Or(""), Product: req.Product.Or(""), Version: req.Version.Or("")})
+		return err
+	})
 	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPostInventoryDevicesIDSoftwareCreated{KevCves: n}, nil
+	return convert[oas.InventoryPostInventoryDevicesIDSoftwareCreated](struct {
+		KevCVEs int              `json:"kev_cves"`
+		Outcome *outcome.Outcome `json:"outcome,omitempty"`
+	}{n, o})
 }
 
 // InventoryPatchInventoryDevicesIDSoftwareSid implements PATCH /inventory/devices/{id}/software/{sid} (operator, INV-41).
@@ -378,20 +449,38 @@ func (h *Handlers) InventoryPatchInventoryDevicesIDSoftwareSid(ctx context.Conte
 	if v, ok := req.PkgVersion.Get(); ok {
 		e.PkgVersion = &v
 	}
-	changed, err := h.svc.Edit(ctx, who, params.ID, params.Sid, e)
+	var changed bool
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		var err error
+		changed, err = h.svc.Edit(ctx, who, params.ID, params.Sid, e)
+		return err
+	})
 	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPatchInventoryDevicesIDSoftwareSidOK{Ok: true, Changed: changed}, nil
+	return convert[oas.InventoryPatchInventoryDevicesIDSoftwareSidOK](struct {
+		Ok      bool             `json:"ok"`
+		Changed bool             `json:"changed"`
+		Outcome *outcome.Outcome `json:"outcome,omitempty"`
+	}{true, changed, o})
 }
 
-// InventoryDeleteInventoryDevicesIDSoftwareSid implements DELETE /inventory/devices/{id}/software/{sid} (operator).
-func (h *Handlers) InventoryDeleteInventoryDevicesIDSoftwareSid(ctx context.Context, params oas.InventoryDeleteInventoryDevicesIDSoftwareSidParams) error {
+// InventoryDeleteInventoryDevicesIDSoftwareSid implements DELETE /inventory/devices/{id}/software/{sid} (operator): 200 with what came
+// of it for the device's findings.
+func (h *Handlers) InventoryDeleteInventoryDevicesIDSoftwareSid(ctx context.Context, params oas.InventoryDeleteInventoryDevicesIDSoftwareSidParams) (*oas.InventoryDeleteInventoryDevicesIDSoftwareSidOK, error) {
 	who, err := actor(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return fail(h.svc.RemoveSoftware(ctx, who, params.ID, params.Sid))
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		return h.svc.RemoveSoftware(ctx, who, params.ID, params.Sid)
+	})
+	if err != nil {
+		return nil, fail(err)
+	}
+	return convert[oas.InventoryDeleteInventoryDevicesIDSoftwareSidOK](struct {
+		Outcome *outcome.Outcome `json:"outcome,omitempty"`
+	}{o})
 }
 
 // InventoryPutInventoryNotifyNew implements PUT /inventory/notify-new (operator).

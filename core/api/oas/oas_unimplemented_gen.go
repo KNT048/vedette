@@ -1970,6 +1970,20 @@ func (UnimplementedHandler) FindingsGetFindingsIDView(ctx context.Context, param
 	return r, ht.ErrNotImplemented
 }
 
+// FindingsGetFindingsOutcome implements findings_get_findings_outcome operation.
+//
+// What came of a person's write for one device, read later (an answer whose outcome was pending): the
+// findings Vedette opened, closed and opened again on the device since `since` (from their history,
+// whoever made them), the questions open now and those asked since then (removed is null: not known
+// later), and whether a match of the device still runs (pending) or the findings.match reader is not
+// past `after` yet. other_changes: someone other than the reader changed the device's software since
+// then. 400 bad_request: since not a time. 404 not_found: no such device.
+//
+// GET /findings/outcome
+func (UnimplementedHandler) FindingsGetFindingsOutcome(ctx context.Context, params FindingsGetFindingsOutcomeParams) (r *Outcome, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // FindingsGetFindingsOverview implements findings_get_findings_overview operation.
 //
 // Home: open findings and devices by status, the queue length, the fixes to do first and the 30-day
@@ -2406,11 +2420,12 @@ func (UnimplementedHandler) InventoryDeleteInventoryDevicesID(ctx context.Contex
 // InventoryDeleteInventoryDevicesIDSoftwareSid implements inventory_delete_inventory_devices_id_software_sid operation.
 //
 // Remove manually declared software from a device; on a correction (INV-41) this clears it and the
-// reported row matches again (audit inventory.clear_software_correction).
+// reported row matches again (audit inventory.clear_software_correction). Answers what came of it for
+// the device's findings (200, outcome).
 //
 // DELETE /inventory/devices/{id}/software/{sid}
-func (UnimplementedHandler) InventoryDeleteInventoryDevicesIDSoftwareSid(ctx context.Context, params InventoryDeleteInventoryDevicesIDSoftwareSidParams) error {
-	return ht.ErrNotImplemented
+func (UnimplementedHandler) InventoryDeleteInventoryDevicesIDSoftwareSid(ctx context.Context, params InventoryDeleteInventoryDevicesIDSoftwareSidParams) (r *InventoryDeleteInventoryDevicesIDSoftwareSidOK, _ error) {
+	return r, ht.ErrNotImplemented
 }
 
 // InventoryDeleteInventoryRemovedID implements inventory_delete_inventory_removed_id operation.
@@ -2806,8 +2821,9 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDApprove(ctx context.C
 
 // InventoryPostInventoryDevicesIDDiffersFieldKeep implements inventory_post_inventory_devices_id_differs_field_keep operation.
 //
-// Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources
-// read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
+// Keep the person's value against the detected one (INV-47), or a person's OS against the reading that
+// contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read
+// another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/keep
@@ -2818,7 +2834,8 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDDiffersFieldKeep(ctx 
 // InventoryPostInventoryDevicesIDDiffersFieldUse implements inventory_post_inventory_devices_id_differs_field_use operation.
 //
 // Use the detected value: the person's own value of that field is removed, so the sources' reading is
-// the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409
+// the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS
+// (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/use

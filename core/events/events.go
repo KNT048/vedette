@@ -556,11 +556,79 @@ func (b *Bus) Idle(ctx context.Context) error {
 // another one (the scan module records a new KEV entry once findings matched its devices) waits on it; ctx bounds the wait: give it
 // a deadline of its own, as the other reader may be failing.
 func (b *Bus) WaitFor(ctx context.Context, name string) error {
-	var head int64
-	if err := b.db.Reader().QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM core_event_log`).Scan(&head); err != nil {
-		return fmt.Errorf("events: read the log: %w", err)
+	head, err := b.Head(ctx)
+	if err != nil {
+		return err
 	}
 	return b.WaitPast(ctx, name, head)
+}
+
+// Head is the last event written to the log (0 when none): every event up to it has committed, so work that reads the database after
+// the call sees each one's change.
+func (b *Bus) Head(ctx context.Context) (int64, error) {
+	var head int64
+	if err := b.db.Reader().QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM core_event_log`).Scan(&head); err != nil {
+		return 0, fmt.Errorf("events: read the log: %w", err)
+	}
+	return head, nil
+}
+
+// Past says whether subscriber name is done with every event up to seq now (WaitPast without the wait); false for no such subscriber.
+func (b *Bus) Past(name string, seq int64) bool {
+	b.mu.Lock()
+	s := b.byName[name]
+	b.mu.Unlock()
+	return s != nil && s.pos.Load() >= seq
+}
+
+// Waiting says whether subscriber name has an event still to handle whose data's member key (a top-level JSON member, "asset_id") is
+// one of values and that keep accepts (nil: any): work queued for those things. Events a subscriber has not handled are never pruned,
+// so every one is read. false for no such subscriber.
+func (b *Bus) Waiting(ctx context.Context, name, key string, values []string, keep func(Delivery) bool) (bool, error) {
+	w, err := b.WaitingFor(ctx, name, key, values, keep)
+	return len(w) > 0, err
+}
+
+// WaitingFor is Waiting by thing, in one read of the log: the values that have such an event.
+func (b *Bus) WaitingFor(ctx context.Context, name, key string, values []string, keep func(Delivery) bool) (map[string]bool, error) {
+	b.mu.Lock()
+	s := b.byName[name]
+	b.mu.Unlock()
+	if s == nil || len(values) == 0 {
+		return nil, nil
+	}
+	vs, err := json.Marshal(values)
+	if err != nil {
+		return nil, fmt.Errorf("events: %w", err)
+	}
+	done, err := b.readTurn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	rows, err := b.db.Reader().QueryContext(ctx, `SELECT seq, name, at, baseline, data, json_extract(data, '$.' || ?2) FROM core_event_log
+		WHERE seq > ?1 AND json_extract(data, '$.' || ?2) IN (SELECT value FROM json_each(?3)) ORDER BY seq`, s.pos.Load(), key, string(vs))
+	if err != nil {
+		return nil, fmt.Errorf("events: read the log: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]bool{}
+	for rows.Next() {
+		var r Delivery
+		var at, data, value string
+		if err := rows.Scan(&r.Seq, &r.Name, &at, &r.Baseline, &data, &value); err != nil {
+			return nil, fmt.Errorf("events: read the log: %w", err)
+		}
+		if out[value] || !s.names[r.Name] {
+			continue
+		}
+		r.At, _ = time.Parse(time.RFC3339Nano, at)
+		r.Data = json.RawMessage(data)
+		if keep == nil || keep(r) {
+			out[value] = true
+		}
+	}
+	return out, rows.Err()
 }
 
 // WaitPast returns once subscriber name is done with every event up to seq (Seq of a handler's context: the event it runs for).

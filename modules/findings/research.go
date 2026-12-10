@@ -726,12 +726,7 @@ func (s *Service) ConfirmReview(ctx context.Context, ids, includeExploited []str
 		return out, err
 	}
 	// the person's "not affected" ends the finding the older AI reading kept open: the match applies the answer now
-	for _, d := range slices.Sorted(mapsKeys(rematch)) {
-		s.stamps.drop(d)
-		if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
-			s.cfg.Log.WarnContext(ctx, "findings: matching a device after a confirmation failed", "device", d, "error", err)
-		}
-	}
+	s.rematch(ctx, slices.Sorted(mapsKeys(rematch)), "a confirmation")
 	return out, nil
 }
 

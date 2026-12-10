@@ -15,7 +15,6 @@ slow	TestContract_Container_StateParsesHostileOutputStrictlyAndBounded	modules/h
 slow	TestContract_Container_StopIsJudgedByTheOutputOfIsActive	modules/host	slow: 7 s wall time; daily run	2026-11-12
 slow	TestHoneypotHostStaysInsideTheHostLimits	cmd/vedette	slow: 6.5 s wall time; daily run	2026-11-12
 slow	TestKickIsRateLimited	cmd/vedette	slow: 6 s wall time; daily run	2026-11-12
-slow	TestDeviceSecretFindersAreLinear	modules/ai	slow: 6 s wall time; daily run	2026-11-12
 slow	TestSweepCutByTheWindowResumesWhereItStopped	modules/sensor-active	slow: 6 s wall time; daily run	2026-11-12
 slow	TestContract_Bootstrap_OneHolderOfTheStateLockAtATime	modules/host	slow: 5 s wall time; daily run	2026-11-12
 slow	TestContract_Container_TheHealthWaitIs120SecondsOfLooks	modules/host	slow: 5 s wall time; daily run	2026-11-12

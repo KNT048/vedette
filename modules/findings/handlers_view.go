@@ -2,7 +2,9 @@ package findings
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -10,6 +12,7 @@ import (
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/apierr"
+	oc "github.com/knt048/vedette/core/outcome"
 	"github.com/knt048/vedette/core/server"
 )
 
@@ -217,15 +220,16 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsIDAnswer(ctx context.Cont
 	if answer == AnswerAffected && p.Role != routes.Admin {
 		return nil, apierr.Forbidden()
 	}
-	id, err := h.svc.AnswerQuestion(ctx, params.ID, answer, req.Note, p.Email)
+	var id string
+	o, err := h.svc.settled(ctx, p.Email, nil, []string{params.ID}, nil, func(ctx context.Context) error {
+		var err error
+		id, err = h.svc.AnswerQuestion(ctx, params.ID, answer, req.Note, p.Email)
+		return err
+	})
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	out := &oas.FindingsPostFindingsQuestionsIDAnswerOK{Finding: oas.NilString{Null: true}}
-	if id != "" {
-		out.Finding = oas.NewNilString(id)
-	}
-	return out, nil
+	return Into[oas.FindingsPostFindingsQuestionsIDAnswerOK](findingOutcome{nilID(id), o})
 }
 
 // FindingsGetFindingsAnswered implements findings_get_findings_answered: the questions answered "not affected", each can be asked again.
@@ -251,11 +255,20 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsAcceptRisk(ctx context.Co
 	if err := cleanNote(req.Note); err != nil {
 		return nil, err
 	}
-	out, err := h.svc.AcceptRiskQuestions(ctx, req.Device, req.Software.Or(""), req.Question.Or(""), req.Note, req.Until, p.Email)
+	var out AcceptResult
+	o, err := h.svc.settled(ctx, p.Email, nil, nil, []string{req.Device}, func(ctx context.Context) error {
+		var err error
+		out, err = h.svc.AcceptRiskQuestions(ctx, req.Device, req.Software.Or(""), req.Question.Or(""), req.Note, req.Until, p.Email)
+		return err
+	})
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsQuestionsAcceptRiskOK{Questions: out.Questions, Findings: out.Findings}, nil
+	return Into[oas.FindingsPostFindingsQuestionsAcceptRiskOK](struct {
+		Questions int         `json:"questions"`
+		Findings  int         `json:"findings"`
+		Outcome   *oc.Outcome `json:"outcome,omitempty"`
+	}{out.Questions, out.Findings, o})
 }
 
 // FindingsPostFindingsQuestionsIDUnanswer implements findings_post_findings_questions_id_unanswer (operator): a "not affected" answer is
@@ -265,10 +278,14 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsIDUnanswer(ctx context.Co
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	if err := h.svc.UnanswerQuestion(ctx, params.ID, p.Email); err != nil {
+	o, err := h.svc.settled(ctx, p.Email, nil, []string{params.ID}, nil, func(ctx context.Context) error { return h.svc.UnanswerQuestion(ctx, params.ID, p.Email) })
+	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsQuestionsIDUnanswerOK{ID: params.ID}, nil
+	return Into[oas.FindingsPostFindingsQuestionsIDUnanswerOK](struct {
+		ID      string      `json:"id"`
+		Outcome *oc.Outcome `json:"outcome,omitempty"`
+	}{params.ID, o})
 }
 
 // FindingsPostFindingsQuestionsIgnore implements findings_post_findings_questions_ignore (operator): every open question of a device,
@@ -281,9 +298,42 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsIgnore(ctx context.Contex
 	if err := cleanNote(req.Note); err != nil {
 		return nil, err
 	}
-	n, err := h.svc.IgnoreQuestions(ctx, req.Device, req.Software.Or(""), req.Note, p.Email)
+	var n int
+	o, err := h.svc.settled(ctx, p.Email, nil, nil, []string{req.Device}, func(ctx context.Context) error {
+		var err error
+		n, err = h.svc.IgnoreQuestions(ctx, req.Device, req.Software.Or(""), req.Note, p.Email)
+		return err
+	})
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsQuestionsIgnoreOK{Answered: n}, nil
+	return Into[oas.FindingsPostFindingsQuestionsIgnoreOK](struct {
+		Answered int         `json:"answered"`
+		Outcome  *oc.Outcome `json:"outcome,omitempty"`
+	}{n, o})
+}
+
+// FindingsGetFindingsOutcome implements findings_get_findings_outcome (viewer): what came of a person's write for one device, read
+// later (a pending outcome's follow).
+func (h *FindingHandlers) FindingsGetFindingsOutcome(ctx context.Context, params oas.FindingsGetFindingsOutcomeParams) (*oas.Outcome, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	var after int64
+	if v, ok := params.After.Get(); ok {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return nil, apierr.New(400, "bad_request", "after is the follow.after number of the write's outcome.")
+		}
+		after = n
+	}
+	o, err := h.svc.OutcomeSince(ctx, params.Device, params.Since, after, params.Others.Or("") == oas.FindingsGetFindingsOutcomeOthersTrue, p.Email)
+	if errors.Is(err, ErrUnknownAsset) {
+		return nil, apierr.NotFound()
+	}
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return Into[oas.Outcome](o)
 }

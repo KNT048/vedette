@@ -57,8 +57,13 @@ func TestWiringNotInstalledClosesAReportedRowsFinding(t *testing.T) {
 	if c, b := s.do("PATCH", path, "operator", `{"not_installed":true,"version":"7.2.6"}`); c != 400 || at(b, "error", "code") != "bad_edit" {
 		t.Fatalf("not_installed goes alone: %d %v", c, b)
 	}
-	if c, b := s.do("PATCH", path, "operator", `{"not_installed":true}`); c != 200 {
+	c, b := s.do("PATCH", path, "operator", `{"not_installed":true}`)
+	if c != 200 {
 		t.Fatalf("PATCH not_installed: %d %v", c, b)
+	}
+	// the answer says what came of it: the device matched in the request, its finding closed
+	if at(b, "outcome", "state") != "settled" || at(b, "outcome", "closed", "count") != 1.0 || at(b, "outcome", "closed", "cves", 0) != "CVE-2026-1001" {
+		t.Fatalf("PATCH not_installed outcome: %v", at(b, "outcome"))
 	}
 	r := finding()
 	if r.Status != findings.StatusNotRelevant || r.Row.Via != findings.ViaNotInstalled || r.ResolvedBy != "it@acme.example" {
@@ -101,7 +106,7 @@ func TestWiringNotInstalledClosesAReportedRowsFinding(t *testing.T) {
 			cid, _ = at(sw, "id").(string)
 		}
 	}
-	if c, b := s.do("DELETE", "/inventory/devices/"+id+"/software/"+cid, "operator", ""); c != 204 {
+	if c, b := s.do("DELETE", "/inventory/devices/"+id+"/software/"+cid, "operator", ""); c != 200 || at(b, "outcome", "reopened", "count") != 1.0 {
 		t.Fatalf("Clear: %d %v", c, b)
 	}
 	if r := finding(); r.Status != findings.StatusSuspected {

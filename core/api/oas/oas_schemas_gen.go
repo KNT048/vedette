@@ -220603,6 +220603,8 @@ func (s *Outcome) SetUnchangedWhy(val OptString) {
 // Findings that closed: patched, not relevant or a false positive, by Vedette (the data no longer
 // detects them) or by the write.
 type OutcomeClosed struct {
+	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
+	// device merged into another); a finding folded into another open one of its CVE is no change.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`
@@ -220647,6 +220649,8 @@ func (s *OutcomeFollow) SetAfter(val int) {
 // Findings now handled as accepted risk or mitigated: the device is still affected, so they are not
 // closed.
 type OutcomeHandled struct {
+	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
+	// device merged into another); a finding folded into another open one of its CVE is no change.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`
@@ -220674,6 +220678,8 @@ func (s *OutcomeHandled) SetCves(val []string) {
 
 // New findings.
 type OutcomeOpened struct {
+	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
+	// device merged into another); a finding folded into another open one of its CVE is no change.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`
@@ -220767,6 +220773,8 @@ func (s *OutcomeQuestions) SetRemoved(val NilInt) {
 
 // Handled findings that opened again.
 type OutcomeReopened struct {
+	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
+	// device merged into another); a finding folded into another open one of its CVE is no change.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`

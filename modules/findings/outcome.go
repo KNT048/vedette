@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"runtime/debug"
 	"slices"
 	"sync"
 	"time"
@@ -66,6 +67,7 @@ type matchLedger struct {
 	mu       sync.Mutex
 	lock     map[string]chan struct{}
 	inflight map[string]int
+	queued   map[string]int // matches findings' own change asked for (rematch), from its stamp dropped to its match done
 	last     map[string]matchMark
 	idle     chan struct{} // closed and replaced whenever a match ends (tests wait on it)
 	slots    chan struct{} // a token per person's match running (PersonMatchSlots)
@@ -74,6 +76,7 @@ type matchLedger struct {
 func (l *matchLedger) init() {
 	if l.lock == nil {
 		l.lock, l.inflight, l.last, l.idle = map[string]chan struct{}{}, map[string]int{}, map[string]matchMark{}, make(chan struct{})
+		l.queued = map[string]int{}
 		l.slots = make(chan struct{}, PersonMatchSlots)
 	}
 }
@@ -86,13 +89,14 @@ func (l *matchLedger) slot() chan struct{} {
 	return l.slots
 }
 
-// busy says whether a match of one of the devices runs or waits now: its lock is held, or a person's match of it is asked for.
+// busy says whether a match of one of the devices runs or waits now: its lock is held, a person's match of it is asked for, or
+// findings' own change queued one (rematch).
 func (l *matchLedger) busy(ids []string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.init()
 	for _, id := range ids {
-		if len(l.lock[id]) > 0 || l.inflight[id] > 0 {
+		if len(l.lock[id]) > 0 || l.inflight[id] > 0 || l.queued[id] > 0 {
 			return true
 		}
 	}
@@ -140,6 +144,23 @@ func (l *matchLedger) leave(id string) {
 	}
 	close(l.idle)
 	l.idle = make(chan struct{})
+}
+
+// queue counts a match of each device findings' own change asked for (rematch); the function it returns counts one done.
+func (l *matchLedger) queue(ids []string) (done func(id string)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.init()
+	for _, id := range ids {
+		l.queued[id]++
+	}
+	return func(id string) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.queued[id]--; l.queued[id] <= 0 {
+			delete(l.queued, id)
+		}
+	}
 }
 
 func (l *matchLedger) mark(id string, m matchMark) {
@@ -198,6 +219,7 @@ func (s *Service) MatchForEvents(ctx context.Context, assetID string, queued tim
 func (s *Service) matchLogged(ctx context.Context, assetID string, c matchCause) (res UpsertResult, err error) {
 	ctx, cancel := eventContext(ctx)
 	defer cancel()
+	defer context.AfterFunc(s.life(), cancel)() // cut loose from its caller, never from the service's end: a stop does not wait 10 min
 	asked := time.Now()
 	if c.queued.IsZero() {
 		c.queued = s.now()
@@ -284,20 +306,27 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 	}
 	matched = deviceSet(append(matched, own...))
 	out := oc.Outcome{State: oc.Settled, Since: oc.Millis{Time: since}, Devices: deviceSet(append(slices.Clone(devices), matched...))}
+	// A device the reader still has old news for (a first catalogue load's baseline) is left to the reader: matched here its backlog
+	// would be news, and every old finding would alert. The reader matches it under the mark, then the write's own events.
+	toMatch, baseline := matched, s.baselineFor(ctx, matched)
+	if len(baseline) > 0 {
+		toMatch = slices.DeleteFunc(slices.Clone(matched), func(d string) bool { return slices.Contains(baseline, d) })
+	}
 	var failed error
-	if len(matched) > 0 {
-		pending, ferr := s.matchNow(ctx, matched, done, head, byEvents)
-		failed = ferr
-		if pending {
-			// a write with no event (findings' own change) has none to follow: read later, only the matches it left running tell
-			after := int64(0)
-			for _, d := range matched {
-				if byEvents[d] {
-					after = head
-				}
+	pending := len(baseline) > 0
+	if len(toMatch) > 0 {
+		late, ferr := s.matchNow(ctx, toMatch, done, head, byEvents)
+		failed, pending = ferr, pending || late
+	}
+	if pending {
+		// a write with no event (findings' own change) has none to follow: read later, only the matches it left running tell
+		after := int64(0)
+		for _, d := range matched {
+			if byEvents[d] || slices.Contains(baseline, d) {
+				after = head
 			}
-			out.State, out.Follow = oc.Pending, &oc.Follow{After: after}
 		}
+		out.State, out.Follow = oc.Pending, &oc.Follow{After: after}
 	}
 	after, err := s.snapshot(ctx, out.Devices) // every device: a finding a merge or split moved to another one did not close
 	if err != nil {
@@ -348,35 +377,87 @@ func (s *Service) matchNow(ctx context.Context, devices []string, done time.Time
 		if byEvents[d] {
 			c.afterSeq = head
 		}
-		slots := s.matches.slot()
 		go func() {
 			defer s.matches.leave(d)
-			slots <- struct{}{} // cut loose from the request: it waits for a slot past the request's end, as the match runs past it
-			defer func() { <-slots }()
-			_, err := s.matchLogged(ctx, d, c)
-			results <- err
+			results <- s.personMatch(ctx, d, c)
 		}()
 	}
-	wait := s.matchWait
-	if wait == 0 {
-		wait = MatchWait
-	}
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	for range devices {
-		select {
-		case err := <-results:
-			if err != nil && !errors.Is(err, ErrUnknownAsset) && failed == nil {
-				failed = err
-				s.cfg.Log.WarnContext(ctx, "findings: matching a device after a person's change failed", "error", err)
-			}
-		case <-timer.C:
-			return true, failed
-		case <-ctx.Done():
-			return true, failed
+	note := func(err error) {
+		if err != nil && !errors.Is(err, ErrUnknownAsset) && failed == nil {
+			failed = err
+			s.cfg.Log.WarnContext(ctx, "findings: matching a device after a person's change failed", "error", err)
 		}
 	}
-	return false, failed
+	var fire <-chan time.Time
+	if s.waitDone != nil {
+		fire = s.waitDone()
+	} else {
+		wait := s.matchWait
+		if wait == 0 {
+			wait = MatchWait
+		}
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		fire = timer.C
+	}
+	got := 0
+wait:
+	for got < len(devices) {
+		select {
+		case err := <-results:
+			note(err)
+			got++
+		case <-fire:
+			break wait
+		case <-ctx.Done():
+			break wait
+		}
+	}
+	// the wait is over: a result that came with its end still counts (a failure is never left to a later read)
+	for got < len(devices) {
+		select {
+		case err := <-results:
+			note(err)
+			got++
+			continue
+		default:
+		}
+		break
+	}
+	return got < len(devices), failed
+}
+
+// personMatch is one device's match for a person's write, in its own goroutine: it waits for one of the PersonMatchSlots (or the
+// service's end), and a panic of the match is its error, logged, never the end of the process.
+func (s *Service) personMatch(ctx context.Context, id string, c matchCause) (err error) {
+	slots := s.matches.slot()
+	select {
+	case slots <- struct{}{}:
+	case <-s.life().Done():
+		return fmt.Errorf("findings: the service stopped before the device's match: %w", s.life().Err())
+	}
+	defer func() { <-slots }()
+	defer func() {
+		if r := recover(); r != nil {
+			s.cfg.Log.ErrorContext(ctx, "findings: a device's match panicked", "device", id, "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+			err = fmt.Errorf("findings: matching device %q panicked: %v", id, r)
+		}
+	}()
+	_, err = s.matchLogged(ctx, id, c)
+	return err
+}
+
+// baselineFor is BaselineFor of devices; none when it is not set or fails (logged).
+func (s *Service) baselineFor(ctx context.Context, devices []string) []string {
+	if s.cfg.BaselineFor == nil || len(devices) == 0 {
+		return nil
+	}
+	ds, err := s.cfg.BaselineFor(ctx, devices)
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "findings: reading whether the devices wait for old news failed", "error", err)
+		return nil
+	}
+	return ds
 }
 
 // settleKey marks the context of a write Settle runs: the devices findings' own change asks to match again (rematch) are noted there,
@@ -401,8 +482,11 @@ func (s *Service) rematch(ctx context.Context, devices []string, after string) {
 		n.mu.Unlock()
 		return
 	}
+	done := s.matches.queue(devices) // a person's write meanwhile counts them as other changes (busy)
 	for _, d := range devices {
-		if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
+		_, err := s.OnMatchChanged(ctx, d)
+		done(d)
+		if err != nil && !errors.Is(err, ErrUnknownAsset) {
 			s.cfg.Log.WarnContext(ctx, "findings: matching a device again after a change failed", "change", after, "device", d, "error", err)
 		}
 	}
@@ -507,26 +591,57 @@ func (s *Service) snapshot(ctx context.Context, devices []string) (snapshot, err
 // question after on a device not named, that before did not have, is left to the history (countSince, questionsSince); one before
 // had and after has on another device moved there (a merge, a split): only a change of its state counts.
 func diffSnapshots(out *oc.Outcome, before, after snapshot, named []string) (asked, open map[QuestionKind]int) {
-	for _, id := range sortedByCVE(after.findings) {
-		a := after.findings[id]
+	// A CVE changes, not a row: a finding that went because it was folded into another open one (a device merged into another, a
+	// line's findings joined, a source's parts joined) did not close while the CVE stays open on the devices; a new row of a CVE
+	// open before did not open it.
+	type side struct{ open bool }
+	bef, aft := map[string]side{}, map[string]side{}
+	opened, reopened, closed, handled := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, b := range before.findings {
+		bef[b.cve] = side{open: bef[b.cve].open || b.open}
+	}
+	for id, a := range after.findings {
 		b, had := before.findings[id]
+		if !had && !slices.Contains(named, a.asset) {
+			continue // a row of a device the person did not name, its state before not read: left to the history
+		}
+		aft[a.cve] = side{open: aft[a.cve].open || a.open}
 		switch {
-		case !had && !slices.Contains(named, a.asset):
 		case !had && a.open:
-			out.Opened.Add(a.cve)
+			opened[a.cve] = true
 		case had && !b.open && a.open:
-			out.Reopened.Add(a.cve)
+			reopened[a.cve] = true
 		case had && b.open && !a.open && a.kept:
-			out.Handled.Add(a.cve)
+			handled[a.cve] = true
 		case had && b.open && !a.open:
-			out.Closed.Add(a.cve)
+			closed[a.cve] = true
 		}
 	}
-	for _, id := range sortedByCVE(before.findings) {
-		if b := before.findings[id]; b.open {
-			if _, ok := after.findings[id]; !ok {
-				out.Closed.Add(b.cve) // gone with its device's software
-			}
+	for id, b := range before.findings {
+		if _, ok := after.findings[id]; b.open && !ok {
+			closed[b.cve] = true // gone: with its device's software, or folded into another row (then the CVE stays open)
+		}
+	}
+	var cves []string
+	for c := range bef {
+		cves = append(cves, c)
+	}
+	for c := range aft {
+		if _, ok := bef[c]; !ok {
+			cves = append(cves, c)
+		}
+	}
+	slices.Sort(cves)
+	for _, c := range cves {
+		switch {
+		case aft[c].open && !bef[c].open && reopened[c]:
+			out.Reopened.Add(c)
+		case aft[c].open && !bef[c].open && opened[c]:
+			out.Opened.Add(c)
+		case bef[c].open && !aft[c].open && handled[c]:
+			out.Handled.Add(c)
+		case bef[c].open && !aft[c].open && closed[c]:
+			out.Closed.Add(c)
 		}
 	}
 	removed := 0
@@ -642,16 +757,17 @@ func (s *Service) deviceKnown(ctx context.Context, device string) (bool, error) 
 	return ok, nil
 }
 
-// countSince adds to out the findings of devices opened, closed and opened again since a time, from their history: a finding created
-// since then and open now is opened; one handled since then and handled now is closed; one opened again since then and open now
-// (not created since) is opened again. A finding of counted (the snapshot of the devices named: one a merge or split moved) is counted
+// countSince adds to out the CVEs of devices opened, closed and opened again since a time, from their findings' history: a finding
+// created since then and open now is opened; one handled since then and handled now is closed (handled when accepted or mitigated),
+// unless the CVE is open on the devices now; one opened again since then and open now (not created since) is opened again. A finding of counted (the snapshot of the devices named: one a merge or split moved) is counted
 // there.
 func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []string, since time.Time, counted map[string]snapFinding) error {
 	ids, _ := json.Marshal(devices)
 	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT f.id, f.cve, f.state = 'open', ifnull(f.resolution, '') IN ('accepted', 'mitigated'),
-			max(e.kind = 'created'), max(e.kind = 'handled'), max(e.kind = 'reopened')
+			max(e.kind = 'created'), max(e.kind = 'handled'), max(e.kind = 'reopened'),
+			EXISTS (SELECT 1 FROM fnd_finding o WHERE o.asset_id IN (SELECT value FROM json_each(?1)) AND o.cve = f.cve AND o.state = 'open')
 		FROM fnd_finding_event e JOIN fnd_finding f ON f.id = e.finding_id
-		WHERE f.asset_id IN (SELECT value FROM json_each(?)) AND e.ts >= ? AND e.kind IN ('created', 'handled', 'reopened')
+		WHERE f.asset_id IN (SELECT value FROM json_each(?1)) AND e.ts >= ?2 AND e.kind IN ('created', 'handled', 'reopened')
 		GROUP BY f.id ORDER BY f.cve, f.id`, string(ids), store.FormatTS(since))
 	if err != nil {
 		return fmt.Errorf("findings: reading the devices' history: %w", err)
@@ -659,8 +775,8 @@ func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []str
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id, cve string
-		var open, kept, created, handled, reopened bool
-		if err := rows.Scan(&id, &cve, &open, &kept, &created, &handled, &reopened); err != nil {
+		var open, kept, created, handled, reopened, stillOpen bool
+		if err := rows.Scan(&id, &cve, &open, &kept, &created, &handled, &reopened, &stillOpen); err != nil {
 			return fmt.Errorf("findings: reading the devices' history: %w", err)
 		}
 		if _, ok := counted[id]; ok {
@@ -672,6 +788,7 @@ func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []str
 		case created:
 		case reopened && open:
 			out.Reopened.Add(cve)
+		case stillOpen: // the CVE is open on the devices: a row of it handled is no change of the CVE
 		case handled && !open && kept:
 			out.Handled.Add(cve)
 		case handled && !open:

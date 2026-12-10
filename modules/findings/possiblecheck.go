@@ -966,12 +966,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 			delete(s.check.due, u.key)
 		}
 		s.check.mu.Unlock()
-		for _, d := range slices.Sorted(mapsKeys(devices)) { // what an advisory decided is applied by the match, the one detection writer
-			s.stamps.drop(d)
-			if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
-				s.cfg.Log.WarnContext(ctx, "findings: matching a device after a check failed", "device", d, "error", err)
-			}
-		}
+		s.rematch(ctx, slices.Sorted(mapsKeys(devices)), "a check") // what an advisory decided is applied by the match, the one detection writer
 		matchMu.Unlock()
 		s.check.mu.Lock()
 		defer s.check.mu.Unlock()

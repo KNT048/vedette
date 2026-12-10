@@ -6,7 +6,7 @@ import { z } from 'zod'
 export const OUTCOME_STATES = ['settled', 'pending', 'failed', 'findings_off', 'unknown'] as const
 
 const cves = z.object({
-  count: z.number().int().min(0),
+  count: z.number().int().min(0).describe('How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change'),
   cves: z.array(z.string()).max(5).describe('The first CVE ids of them (at most 5); count says how many in all'),
 })
 

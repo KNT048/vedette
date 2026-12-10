@@ -47,18 +47,28 @@ findings and questions (`snapshot`), runs the write, matches in the request the 
 `inventory.Config.MatchOutcome` wired in `cmd/vedette`; findings' own changes through `rematch`), each under the device's lock and in a
 goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box, waits at most `MatchWait`
 (10 s), and answers the difference. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
-saved; its result could not be read".
+saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
+ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left
+running. A device the reader still has an event under the old-news mark for (`BaselineFor`: a first catalogue load's baseline) is
+not matched in the request, so its backlog stays old news and alerts nobody: the outcome is pending past the event log's head and the
+reader matches it under the mark.
 - `state` `settled` (every match ended: the counts are the result), `pending` (a match still runs or waits for a slot past the wait:
   it goes on, the counts are what changed so far, `follow.after` is the event log's place after the write, 0 for findings' own change
   which has no event), `failed` (a match failed, also while another still runs: `follow` stays; `failed_why` in words; the write stands
   and the hourly pass matches the device), `findings_off` (the module is off: `cmd/vedette`'s `matchOutcome` saves the write and
   matches nothing), `unknown` (read later only: nothing shows the device was matched since the write).
 - `opened`, `closed` (patched, not relevant, false positive), `handled` (accepted risk or mitigated: still affected, never told as
-  closed), `reopened`: counts and the first five CVE ids; `questions`: open now, added, removed, asked again and the main
+  closed), `reopened`: counts of CVEs, not rows, and the first five ids. A CVE closed only when no open finding of it is left on the
+  devices: a finding folded into another open one of its CVE (a device merge, a line's or a source's parts joined) is no change; a
+  CVE opened only when none of it was open before (`TestDiffSnapshots_AFoldedFindingIsNoChangeOfItsCVE`,
+  `TestWiringAMergeClosesNoCVEThatStaysOpen`); `questions`: open now, added, removed, asked again and the main
   thing asked in words (`questionWords`); `unchanged_why` when nothing changed (matched and unchanged, nothing the match reads
   changed, or the device is ignored); `other_changes` when someone else changed the devices' software since the write started
-  (inventory's software history, `OthersChanged`; the write's own rows are not someone else's), or when a match of a device ran or
-  waited as the write started (its lock held, or the reader has events of it still to handle: `PendingFor`, `Bus.Waiting`).
+  (inventory's software history, `OthersChanged`: the rows the request's own transactions wrote are its own, any other row is
+  someone else's; a sensor's change of the OS or model during the request is not counted), or when a match of a device ran or waited
+  as the write started (its lock held, a match findings' own change queued, `rematch`, or the reader has events of it still to handle:
+  `PendingFor`, `Bus.Waiting`). Known gap: findings' own change that dropped a device's stamp outside `rematch` and has not asked
+  for its match yet is not seen.
 - A device the write matched that the person did not name (Not this product applies to every device of the name) is counted from the
   history since the write started (`countSince`, `questionsSince`).
 

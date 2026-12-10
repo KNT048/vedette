@@ -25,8 +25,9 @@ findings matches them in the request. The routes: `POST /inventory/devices`, `PA
 `DELETE /inventory/devices/{id}/software/{sid}` (DELETE answers 200 with the outcome), `PUT .../sources`, `POST /inventory/box/check`,
 `POST .../differs/{field}/use`, `.../ignore`, `.../merge`, `.../split`. CSV import is left out (bulk; the reader matches its devices).
 The census `TestOutcome_EveryMatchWriteSaysWhatCameOfIt` holds it. `OthersChangedSoftware` says whether the software history of
-devices has a change since a time that is not the person's (inside the write's outcome the write's own rows are known by their ids),
-for findings' `other_changes`. Without `MatchOutcome` the writes answer no outcome.
+devices has a change since a time that is not the person's request (`write` records the id range each of the request's transactions
+wrote, read inside the transaction; read later, by the instant of the person's rows), for findings' `other_changes`; other changes of
+match input (a sensor's OS) are not counted. Without `MatchOutcome` the writes answer no outcome.
 
 ## Invariants
 

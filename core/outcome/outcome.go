@@ -10,7 +10,6 @@ package outcome
 
 import (
 	"encoding/json"
-	"slices"
 	"time"
 )
 
@@ -37,16 +36,25 @@ const (
 // MaxCVEs is how many CVE ids a count lists; the count says how many there are in all.
 const MaxCVEs = 5
 
-// CVEs is a count of findings and the first MaxCVEs of their CVE ids, in order.
+// CVEs is a count of CVEs and the first MaxCVEs of their ids, in order: a CVE counts once, whatever number of its findings (one per
+// software line, a device merged into another) changed the same way.
 type CVEs struct {
 	Count int      `json:"count"`
 	CVEs  []string `json:"cves"`
+	seen  map[string]bool
 }
 
-// Add counts one finding of cve; the id is listed while fewer than MaxCVEs are (a CVE already listed is not listed twice).
+// Add counts cve once (a CVE added again changes nothing); its id is listed while fewer than MaxCVEs are.
 func (c *CVEs) Add(cve string) {
+	if c.seen[cve] {
+		return
+	}
+	if c.seen == nil {
+		c.seen = map[string]bool{}
+	}
+	c.seen[cve] = true
 	c.Count++
-	if cve != "" && len(c.CVEs) < MaxCVEs && !slices.Contains(c.CVEs, cve) {
+	if cve != "" && len(c.CVEs) < MaxCVEs {
 		c.CVEs = append(c.CVEs, cve)
 	}
 }

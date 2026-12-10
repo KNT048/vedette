@@ -403,10 +403,18 @@ func (o *outbox) readdressedEvents() []Event {
 // write runs fn in one write transaction and writes its events to the event log in the same transaction (announceTx).
 func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, o *outbox) error) error {
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
+		var from int64
+		if _, own := ctx.Value(ownKey{}).(*ownWrite); own { // a person's request: its software history rows are its own (outcome.go)
+			var err error
+			if from, err = lastSoftwareEvent(ctx, tx); err != nil {
+				return err
+			}
+		}
 		var o outbox
 		if err := fn(tx, &o); err != nil {
 			return err
 		}
+		s.noteOwn(ctx, tx, from)
 		return s.announceTx(ctx, tx, &o)
 	})
 }

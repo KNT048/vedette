@@ -571,12 +571,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 			}
 		}
 	}
-	for _, d := range slices.Sorted(maps.Keys(touched)) { // the new products apply now, through the match (the one detection writer)
-		s.stamps.drop(d)
-		if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
-			s.cfg.Log.WarnContext(ctx, "findings: matching a device after its software was identified failed", "device", d, "error", err)
-		}
-	}
+	s.rematch(ctx, slices.Sorted(maps.Keys(touched)), "its software was identified") // the new products apply now, through the match (the one detection writer)
 	return linked, nil
 }
 

@@ -81,7 +81,8 @@
               "count": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 9007199254740991,
+                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
               },
               "cves": {
                 "maxItems": 5,
@@ -105,7 +106,8 @@
               "count": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 9007199254740991,
+                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
               },
               "cves": {
                 "maxItems": 5,
@@ -129,7 +131,8 @@
               "count": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 9007199254740991,
+                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
               },
               "cves": {
                 "maxItems": 5,
@@ -153,7 +156,8 @@
               "count": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 9007199254740991,
+                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
               },
               "cves": {
                 "maxItems": 5,

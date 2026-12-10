@@ -8,6 +8,7 @@ import (
 
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/outcome"
+	"github.com/knt048/vedette/modules/inventory"
 )
 
 // A person's write that changes what findings reads of a device answers what came of it, through the real API, inventory, bus and
@@ -105,4 +106,34 @@ func correctionOf(t *testing.T, s *stack, id string) string {
 	}
 	t.Fatalf("no correction on %s: %v", id, detail)
 	return ""
+}
+
+// A device merged into another that has the same CVE open: the merged device's finding folds into the kept one's, and the CVE is still
+// open, so the outcome closes nothing (a CVE counts, not a row).
+func TestWiringAMergeClosesNoCVEThatStaysOpen(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	s.kev("CVE-2026-1001", "Fortinet", "FortiOS")
+	add := func(ip string) string {
+		t.Helper()
+		r, err := s.d.Inventory.AddDevice(t.Context(), "it@acme.example", inventory.AddInput{CatalogID: "fortigate", Version: "7.2.5", IP: ip})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.ID
+	}
+	a, b := add("192.168.30.11"), add("192.168.30.12")
+	if s.nf(a, "CVE-2026-1001") != 1 || s.nf(b, "CVE-2026-1001") != 1 {
+		t.Fatalf("seed: %d and %d findings", s.nf(a, ""), s.nf(b, ""))
+	}
+	c, body := s.do("POST", "/inventory/devices/"+a+"/merge", "admin", `{"from":["`+b+`"]}`)
+	if c != 200 {
+		t.Fatalf("merge: %d %v", c, body)
+	}
+	if at(body, "outcome", "closed", "count") != 0.0 || at(body, "outcome", "opened", "count") != 0.0 {
+		t.Fatalf("merge outcome %v: the CVE is still open on the kept device", at(body, "outcome"))
+	}
+	if n := s.nf(a, "CVE-2026-1001"); n != 1 || s.count(`SELECT count(*) FROM fnd_finding WHERE cve = 'CVE-2026-1001' AND state = 'open'`) != 1 {
+		t.Fatalf("the kept device has %d findings of the CVE: the merge did not fold them", n)
+	}
 }

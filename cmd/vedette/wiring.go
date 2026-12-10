@@ -1562,6 +1562,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	}
 	// Backlog: findings the reconcile job creates for old KEV entries are backlog, silent for notify (findings does not import notify).
 	cfg := findings.ServiceConfig{DB: d.DB, Audit: d.Audit, Inventory: inv, Feeds: feed, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d), Backlog: events.WithBaseline,
+		Life:      ctx,                      // a match a person's write left running ends with the server
 		HaveSince: findingsHave(fs.Store()), // "I have this" on Home scopes the one device it declared
 		Applied:   mitigationApplied,        // a merge keeps the finding a person marked a mitigation item applied on
 		Lifecycle: d.Lifecycle,              // a merge that folds two findings tells mitigation and response (registerLifecycle)
@@ -1573,6 +1574,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		cfg.EventHead = d.Bus.Head
 		cfg.MatchPast = func(seq int64) bool { return d.Bus.Past(subFindingsMatch, seq) }
 		cfg.PendingFor = func(ctx context.Context, devices []string) (bool, error) { return matchPending(ctx, d, devices) }
+		cfg.BaselineFor = func(ctx context.Context, devices []string) ([]string, error) { return matchBaseline(ctx, d, devices) }
 	}
 	if d.Inventory != nil {
 		cfg.OthersChanged = d.Inventory.OthersChangedSoftware // "includes other changes": the software history since the write
@@ -1818,6 +1820,24 @@ func matchDevices(d *deps) events.BatchHandler {
 // PendingFor: a person's write made while they wait includes their change in its outcome), by the reader's own rule (matchGroups).
 func matchPending(ctx context.Context, d *deps, devices []string) (bool, error) {
 	return d.Bus.Waiting(ctx, subFindingsMatch, "asset_id", devices, func(dl events.Delivery) bool { return len(matchGroups([]events.Delivery{dl})) > 0 })
+}
+
+// matchBaseline is the devices of devices for which the findings.match reader still has an event under the old-news mark (findings'
+// BaselineFor: a person's write leaves them to the reader, so their backlog stays old news).
+func matchBaseline(ctx context.Context, d *deps, devices []string) ([]string, error) {
+	var out []string
+	for _, id := range devices {
+		w, err := d.Bus.Waiting(ctx, subFindingsMatch, "asset_id", []string{id}, func(dl events.Delivery) bool {
+			return dl.Baseline && len(matchGroups([]events.Delivery{dl})) > 0
+		})
+		if err != nil {
+			return nil, err
+		}
+		if w {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // matchGroup is one match of a device for a page of events: under the old-news mark or not, the index of its first event, when that

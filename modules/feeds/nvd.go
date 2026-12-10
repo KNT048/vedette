@@ -34,6 +34,9 @@ const (
 	nvdMaxDescription = 4000
 	// nvdMaxPlatforms caps the operating systems kept for one configuration's condition.
 	nvdMaxPlatforms = 20
+	// nvdMaxHardware caps the hardware kept for one configuration's condition (91 for CVE-2023-36851, the most seen on Juniper's):
+	// more is kept as HardwareMany, which may be any device.
+	nvdMaxHardware = 128
 	// nvdMaxAnswer caps one answer the parser reads (the largest page the box asks for is RecentPageSize records).
 	nvdMaxAnswer = 32_000_000
 )
@@ -65,7 +68,15 @@ type AffectedRow struct {
 	// Platforms are the operating systems ("microsoft:windows") of NVD's "running on" condition of the row's configuration, as stored
 	// (NVDRecord.Platforms); nil for none and for the CVE record's rows. Read by the matcher only: never compared (sameSpan).
 	Platforms []string
+	// Hardware is the hardware ("juniper:srx300") of NVD's "running on" condition of the row's configuration (NVDRecord.Hardware),
+	// HardwareMany ("*") for more than the reader keeps; empty for none. HardwareRead says the row was read by a reader that keeps it:
+	// false for a row written before (NVD may name hardware it does not show) and for the CVE record's rows. Read by the matcher only.
+	Hardware     []string
+	HardwareRead bool
 }
+
+// HardwareMany stands for more hardware than the reader keeps for one configuration (nvdMaxHardware): any device may be one of it.
+const HardwareMany = "*"
 
 // sameSpan says two rows name the same CPE and bounds and are read alike (every field but Platforms).
 func (r AffectedRow) sameSpan(o AffectedRow) bool {
@@ -85,6 +96,9 @@ type NVDRecord struct {
 	// on" condition of its configuration (an AND of the vulnerable entries with non-vulnerable operating-system entries); nil for an
 	// entry without one.
 	Platforms [][]string
+	// Hardware is, per entry of Affected, the hardware ("juniper:srx300") of that condition (non-vulnerable hardware entries of an AND
+	// configuration: "Junos OS on SRX300"), [HardwareMany] past nvdMaxHardware; empty for an entry without one.
+	Hardware [][]string
 	// CWE is the weaknesses NVD lists ("CWE-787"), NVD's own and the ones it carries from the CNA and CISA's ADP, in NVD's order,
 	// without repeats; NVD's placeholders ("NVD-CWE-Other", "NVD-CWE-noinfo") are not weaknesses and are left out.
 	CWE []string
@@ -322,11 +336,22 @@ func ParseNVD(data []byte) (NVDPage, error) {
 	entries:
 		for _, c := range v.CVE.Configurations {
 			var plats []string // the "running on" operating systems of an AND configuration
+			hw := []string{}   // and its hardware
 			if strings.EqualFold(c.Operator, "AND") {
 				for _, n := range c.Nodes {
 					for _, m := range n.CPEMatch {
-						if p, ok := platformOf(m.Criteria); ok && !m.Vulnerable && !n.Negate && !slices.Contains(plats, p) && len(plats) < nvdMaxPlatforms {
+						if m.Vulnerable || n.Negate {
+							continue
+						}
+						if p, ok := platformOf(m.Criteria); ok && !slices.Contains(plats, p) && len(plats) < nvdMaxPlatforms {
 							plats = append(plats, p)
+						}
+						if h, ok := hardwareOf(m.Criteria); ok && !slices.Contains(hw, h) && !slices.Equal(hw, []string{HardwareMany}) {
+							if len(hw) == nvdMaxHardware || strings.HasSuffix(h, ":*") || strings.HasSuffix(h, ":-") { // any hardware of the vendor
+								hw = []string{HardwareMany}
+							} else {
+								hw = append(hw, h)
+							}
 						}
 					}
 				}
@@ -348,6 +373,7 @@ func ParseNVD(data []byte) (NVDPage, error) {
 					}
 					rec.Affected = append(rec.Affected, r)
 					rec.Platforms = append(rec.Platforms, plats)
+					rec.Hardware = append(rec.Hardware, hw)
 				}
 			}
 		}
@@ -384,8 +410,15 @@ func cleanDescription(s string) string {
 
 // platformOf is "vendor:product" of an operating-system CPE ("cpe:2.3:o:microsoft:windows:-:…" gives "microsoft:windows"); false for
 // another part or a name that is not plain printable text.
-func platformOf(cpe string) (string, bool) {
-	rest, ok := strings.CutPrefix(cpe, "cpe:2.3:o:")
+func platformOf(cpe string) (string, bool) { return partOf(cpe, "o") }
+
+// hardwareOf is "vendor:product" of a hardware CPE ("cpe:2.3:h:juniper:srx300:-:…" gives "juniper:srx300"); false for another part or
+// a name that is not plain printable text.
+func hardwareOf(cpe string) (string, bool) { return partOf(cpe, "h") }
+
+// partOf is "vendor:product" of a CPE of part part; false for another part or a name that is not plain printable text.
+func partOf(cpe, part string) (string, bool) {
+	rest, ok := strings.CutPrefix(cpe, "cpe:2.3:"+part+":")
 	if !ok || len(cpe) > nvdMaxCPE {
 		return "", false
 	}

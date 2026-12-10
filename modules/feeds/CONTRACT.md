@@ -311,6 +311,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   processors of `archWords` (i386, MIPS, POWER8, RISC-V, s390x, SPARC, ...): an entry of one rarer processor only widens the product's
   affected versions on purpose, never narrows them (reader `ranges-19`). `TestRecordSystems_ReleaseWordsReadAsTheFamily`,
   `TestRecordSystems_AReleaseWordNeverStatesTheRestUnaffected`.
+  NVD's hardware of a configuration's "running on" condition (an AND of the vulnerable OS with non-vulnerable hardware entries:
+  Junos OS on SRX300, MX204) is kept with each row it belongs to (`NVDRecord.Hardware`, `feeds_cve_range.hardware`: the vendor:product
+  of each hardware CPE, at most `nvdMaxHardware`, `["*"]` past it or for a wildcard name; `[]` for none) and reaches the matcher with
+  the row (`AffectedRow.Hardware`, `HardwareRead`; `KevAffected`, `Range.MatchRow`). A row written before the reader kept it reads
+  `hardware` NULL: not known (`HardwareRead` false); a stored value that does not read is `["*"]`. Findings reads it only to keep NVD's
+  affected answer where a name may be the device's model, never to narrow it (findings INV-16h). A record whose only change is the
+  hardware NVD names is news for findings (`sameNVDRanges`); one read again with none where the row was written before is not, and a
+  row's hardware stamps it only when there is some (`readChunkRanges`), so the reader's change does not make every kept match and
+  research look changed. NVD's records are not kept on the box: when some NVD row was written before this reader (`nvdReader`
+  "nvd-2") and no walk over NVD's whole set finished with it (`feeds_nvd_cursor` row `walk_reader`, `walkReaderOwed`), the next catch
+  up walks the whole set once (`catchUp`), whatever is missing; a box whose rows this reader wrote owes none.
+  `TestParseNVD_KeepsTheHardwareOfARunningOnCondition`, `TestNVDHardware_StoredAndReadWithTheRow`,
+  `TestNVDHardware_AWalkIsOwedOnceForRowsWrittenBefore`.
   When the reader cannot keep an entry of a product (it gives no generic row: an "unspecified", "n/a" or unknown-status version and no
   defaultStatus, or the product's entries do not read; or an affected version of it names no version beside its ranges), every
   generic row of that product in the record, named by its CPE or by its own words (`lostKey`), is stored with version_type

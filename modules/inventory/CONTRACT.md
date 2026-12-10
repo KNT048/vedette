@@ -214,7 +214,11 @@ detail is in its doc comment.
 - **INV-15** `DevicesRunning` answers "yes" for an exact product key and "maybe" for a vendor-only match of a "multiple products"
   entry.
 - **INV-30** `MatchInput` also gives the newest agent-reported and SNMP-reported OS, even when a person's value wins the field. Each
-  software row names the person who entered its version (`MatchSoftware.SetBy`, "" for a source's reading).
+  software row names the person who entered its version (`MatchSoftware.SetBy`, "" for a source's reading). It gives the newest model
+  the device stated to Vedette's own SNMP read (`SNMPModel`, with `SNMPModelAt`: source `snmp`, never a passive LLDP, mDNS or SSDP
+  statement, which any host can send), whatever source won the device's model: findings decides on a vendor's record of other hardware
+  only with it (findings INV-16h). A write that changes it matches the device again (`deviceView.snmpModel`,
+  `TestDeviceViewCoversTheMatchInput`).
 
 **Devices and people**
 - **INV-4** A device added by hand: a unique IPv4, bounded name, vendor, product and version; a duplicate software is 409.

@@ -4,6 +4,7 @@ What else to check when you change part of this module. Signatures and behaviour
 
 | If you change | Check |
 |---|---|
+| What `MatchInput` gives of the device's SNMP answer (`SNMPOS`, `SNMPModel`, their times; `observedAt`) | findings' `trustedModel`: only a model the device stated in Vedette's own SNMP answer, read with the OS that states its version, lets a vendor's record of other hardware close a finding (findings INV-16h); `deviceView` and `TestDeviceViewCoversTheMatchInput`. |
 | Observation precedence (`merge.go`: `sourceRank`, `better`), `RecomputeAsset` | every device field on every page; `TestContract_*` in `contract_test.go`; the selfcheck `inventory.chosen_observation_is_the_devices_own`. |
 | `core/observe` types or the sinks (`Record`, `ReplaceSoftware`, `ReplaceServices`, `AddServices`) | the writers: sensor-passive (`cmd/vedette/sensorpassive.go`), sensor-active, agent-intake. |
 | Identity rules (`join.go` `sameDevice`, `sameMachine`, `claimIP`, `ipTrust`, `inv_hand_seen`; offers in `samedevice.go`, `sameos.go`) | duplicate or wrongly joined devices; every module's rows move through `core/lifecycle` on a join. |

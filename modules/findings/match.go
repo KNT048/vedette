@@ -152,6 +152,11 @@ type Asset struct {
 	// StatedOSAt and SNMPOSAt are when the device last stated StatedOS and SNMPOS (zero when unknown): the time of the version of its
 	// network OS row (deviceOS, known_version.seen_at).
 	StatedOSAt, SNMPOSAt time.Time
+	// SNMPModel is the model the device states in answer to Vedette's own SNMP read of its address (source snmp), "" when none, and
+	// SNMPModelAt when it last stated it. Model may be a passive statement (an LLDP frame, an mDNS or SSDP answer), which any host can
+	// send; only SNMPModel read in the same answer as SNMPOS (trustedModel) lets a vendor's record of other hardware decide.
+	SNMPModel   string
+	SNMPModelAt time.Time
 	// MAC is the device's MAC at its own address (inventory's current MAC of a device with an IP), "" when none: with an OUI of Juniper
 	// Networks it lets an LLDP statement of Junos count for the device's scan-seen rows (networkStated).
 	MAC string
@@ -232,6 +237,12 @@ type Affected struct {
 	// environment the affected product runs on (cpeMatch vulnerable false), never an affected product itself (platformOnly). nil for
 	// none and for the CVE record's rows.
 	Platforms []string
+	// Hardware is the hardware ("juniper:srx300"; "*" for more than feeds keeps) of NVD's "running on" condition of the entry's
+	// configuration: the OS is affected on that hardware only. HardwareRead says feeds read the row with a reader that keeps it
+	// (feeds AffectedRow.HardwareRead); false for a row written before (NVD may name hardware it does not show) and the record's rows.
+	// Read only to keep NVD's affected answer where the hardware may be the device's (otherHardwareOverNVD), never to narrow it.
+	Hardware     []string
+	HardwareRead bool
 	// parsed is CPE already parsed; nil: parse when read.
 	parsed *CPE
 }

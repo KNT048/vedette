@@ -1,0 +1,205 @@
+env:
+  contexts:
+    - name: page
+      urls:
+        - "https://93.184.216.34:8443/"
+      includePaths:
+        - "^https://93\\.184\\.216\\.34:8443(?:[/?].*)?$"
+      excludePaths:
+        - "(?i)^https://93\\.184\\.216\\.34:8443/(?:[^?#]*/)?(?:pma|phpma|myadmin|mysqladmin|webmin|sqlite|mongo-express|\\.git|\\.svn|\\.hg|\\.bzr|phpmyadmin[^/?#;]*|_phpmyadmin[^/?#;]*|adminer[^/?#;]*|_adminer[^/?#;]*|phppgadmin[^/?#;]*|pgadmin[^/?#;]*|phpliteadmin[^/?#;]*|sqlitemanager[^/?#;]*)(?:[/?#;].*)?$"
+  parameters:
+    failOnError: false
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+  - type: spider
+    parameters:
+      context: page
+      url: "https://93.184.216.34:8443/"
+      maxDuration: 2
+      maxDepth: 5
+      maxChildren: 20
+      threadCount: 2
+      processForm: true
+      postForm: true
+      acceptCookies: true
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 4
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "/zap/wrk"
+      reportFile: "passive.json"
+  - type: activeScan
+    parameters:
+      context: page
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 12
+      threadPerHost: 2
+      delayInMs: 100
+      maxAlertsPerRule: 10
+      addQueryParam: false
+      injectPluginIdInHeader: false
+      scanHeadersAllRequests: false
+      handleAntiCSRFTokens: true
+    policyDefinition:
+      defaultStrength: medium
+      defaultThreshold: "off"
+      rules:
+        - id: 0
+          strength: medium
+          threshold: medium
+        - id: 6
+          strength: medium
+          threshold: medium
+        - id: 7
+          strength: medium
+          threshold: medium
+        - id: 10045
+          strength: medium
+          threshold: medium
+        - id: 10047
+          strength: medium
+          threshold: medium
+        - id: 10048
+          strength: medium
+          threshold: medium
+        - id: 10058
+          strength: medium
+          threshold: medium
+        - id: 10104
+          strength: medium
+          threshold: medium
+        - id: 10106
+          strength: medium
+          threshold: medium
+        - id: 20015
+          strength: medium
+          threshold: medium
+        - id: 20017
+          strength: medium
+          threshold: medium
+        - id: 20018
+          strength: medium
+          threshold: medium
+        - id: 20019
+          strength: medium
+          threshold: medium
+        - id: 30001
+          strength: medium
+          threshold: medium
+        - id: 30002
+          strength: medium
+          threshold: medium
+        - id: 40003
+          strength: medium
+          threshold: medium
+        - id: 40008
+          strength: medium
+          threshold: medium
+        - id: 40009
+          strength: medium
+          threshold: medium
+        - id: 40012
+          strength: medium
+          threshold: medium
+        - id: 40014
+          strength: medium
+          threshold: medium
+        - id: 40016
+          strength: medium
+          threshold: medium
+        - id: 40017
+          strength: medium
+          threshold: medium
+        - id: 40018
+          strength: medium
+          threshold: medium
+        - id: 40019
+          strength: medium
+          threshold: medium
+        - id: 40020
+          strength: medium
+          threshold: medium
+        - id: 40021
+          strength: medium
+          threshold: medium
+        - id: 40022
+          strength: medium
+          threshold: medium
+        - id: 40027
+          strength: medium
+          threshold: medium
+        - id: 40028
+          strength: medium
+          threshold: medium
+        - id: 40029
+          strength: medium
+          threshold: medium
+        - id: 40032
+          strength: medium
+          threshold: medium
+        - id: 40034
+          strength: medium
+          threshold: medium
+        - id: 40035
+          strength: medium
+          threshold: medium
+        - id: 40042
+          strength: medium
+          threshold: medium
+        - id: 40044
+          strength: medium
+          threshold: medium
+        - id: 40045
+          strength: medium
+          threshold: medium
+        - id: 40048
+          strength: medium
+          threshold: medium
+        - id: 90017
+          strength: medium
+          threshold: medium
+        - id: 90019
+          strength: medium
+          threshold: medium
+        - id: 90020
+          strength: medium
+          threshold: medium
+        - id: 90021
+          strength: medium
+          threshold: medium
+        - id: 90023
+          strength: medium
+          threshold: medium
+        - id: 90024
+          strength: medium
+          threshold: medium
+        - id: 90026
+          strength: medium
+          threshold: medium
+        - id: 90029
+          strength: medium
+          threshold: medium
+        - id: 90034
+          strength: medium
+          threshold: medium
+        - id: 90035
+          strength: medium
+          threshold: medium
+        - id: 90036
+          strength: medium
+          threshold: medium
+        - id: 90037
+          strength: medium
+          threshold: medium
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "/zap/wrk"
+      reportFile: "out.json"

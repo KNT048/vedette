@@ -110384,6 +110384,12 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Encode(e *jx.Encod
 // encodeFields encodes fields.
 func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) encodeFields(e *jx.Encoder) {
 	{
+		if s.Ajax.Set {
+			e.FieldStart("ajax")
+			s.Ajax.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("confidence")
 		s.Confidence.Encode(e)
 	}
@@ -110403,11 +110409,12 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) encodeFields(e *jx
 	}
 }
 
-var jsonFieldsNameOfExposureGetExposureTreeIDIssuesOKItemsItemDetailZap = [4]string{
-	0: "confidence",
-	1: "disruptive",
-	2: "pass",
-	3: "risk",
+var jsonFieldsNameOfExposureGetExposureTreeIDIssuesOKItemsItemDetailZap = [5]string{
+	0: "ajax",
+	1: "confidence",
+	2: "disruptive",
+	3: "pass",
+	4: "risk",
 }
 
 // Decode decodes ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap from json.
@@ -110419,8 +110426,18 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "ajax":
+			if err := func() error {
+				s.Ajax.Reset()
+				if err := s.Ajax.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ajax\"")
+			}
 		case "confidence":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Confidence.Decode(d); err != nil {
 					return err
@@ -110440,7 +110457,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 				return errors.Wrap(err, "decode field \"disruptive\"")
 			}
 		case "pass":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Pass.Decode(d); err != nil {
 					return err
@@ -110450,7 +110467,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 				return errors.Wrap(err, "decode field \"pass\"")
 			}
 		case "risk":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Risk.Decode(d); err != nil {
 					return err
@@ -110469,7 +110486,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001101,
+		0b00011010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

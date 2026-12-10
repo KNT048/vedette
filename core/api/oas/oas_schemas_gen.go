@@ -55477,6 +55477,10 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetail) SetZap(val OptExposur
 // Engine zap: ZAP's own rating of the alert and the pass that raised it; missing on other engines and
 // on alerts stored before it was kept.
 type ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap struct {
+	// The pass that found it read the pages ZAP's AJAX spider found too (a browser that follows the links
+	// a page's scripts build), so only a later scan whose same pass ran the AJAX spider closes it; missing
+	// when not.
+	Ajax OptBool `json:"ajax"`
 	// How sure ZAP is of it.
 	Confidence ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapConfidence `json:"confidence"`
 	// Active only: a rule that runs only with the disruptive checks found it, so only a later active scan
@@ -55486,6 +55490,11 @@ type ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap struct {
 	Pass ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapPass `json:"pass"`
 	// ZAP's risk of the alert.
 	Risk ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapRisk `json:"risk"`
+}
+
+// GetAjax returns the value of Ajax.
+func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetAjax() OptBool {
+	return s.Ajax
 }
 
 // GetConfidence returns the value of Confidence.
@@ -55506,6 +55515,11 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetPass() Exposure
 // GetRisk returns the value of Risk.
 func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetRisk() ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapRisk {
 	return s.Risk
+}
+
+// SetAjax sets the value of Ajax.
+func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) SetAjax(val OptBool) {
+	s.Ajax = val
 }
 
 // SetConfidence sets the value of Confidence.

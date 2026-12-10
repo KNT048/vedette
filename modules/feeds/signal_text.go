@@ -142,7 +142,20 @@ type post struct {
 // parsePostFeed reads a blog's feed, RSS 2.0 (item: link, title, pubDate, description, content:encoded) or Atom (entry: the
 // alternate link, title, published, content), into its posts: at most textMaxPosts, each body at most textMaxPost bytes (the rest is
 // not read), each title textMaxTitle. who names the feed in errors.
-func parsePostFeed(r io.Reader, who string) ([]post, error) {
+func parsePostFeed(r io.Reader, who string) ([]post, error) { return parsePostFeedCounted(r, who, nil) }
+
+// work counts what a parser reads, in bytes (and a step per XML token), so a test checks the work grows with the input and never times
+// it (TestProseParsers_HostileShapesStayLinear); a nil *work counts nothing.
+type work struct{ n int }
+
+func (w *work) read(k int) {
+	if w != nil {
+		w.n += k
+	}
+}
+
+// parsePostFeedCounted is parsePostFeed, its work counted in w.
+func parsePostFeedCounted(r io.Reader, who string, w *work) ([]post, error) {
 	dec := xml.NewDecoder(r)
 	dec.Entity = xml.HTMLEntity
 	var (
@@ -161,6 +174,7 @@ func parsePostFeed(r io.Reader, who string) ([]post, error) {
 		if err != nil {
 			return nil, readFail(err, "%s could not be read: %v.", who, err)
 		}
+		w.read(1)
 		switch t := tok.(type) {
 		case xml.StartElement:
 			if depth++; depth > textMaxDepth {
@@ -183,6 +197,7 @@ func parsePostFeed(r io.Reader, who string) ([]post, error) {
 			case name == "link" && !feedOwn(t.Name.Space):
 			case name == "link":
 				href, rel := "", ""
+				w.read(len(t.Attr))
 				for _, a := range t.Attr {
 					switch a.Name.Local {
 					case "href":
@@ -214,7 +229,9 @@ func parsePostFeed(r io.Reader, who string) ([]post, error) {
 			}
 		case xml.CharData:
 			if field != nil && field.Len() < limit {
-				field.Write(t[:min(len(t), limit-field.Len())])
+				k := min(len(t), limit-field.Len())
+				w.read(k)
+				field.Write(t[:k])
 			}
 		case xml.EndElement:
 			depth--
@@ -222,6 +239,7 @@ func parsePostFeed(r io.Reader, who string) ([]post, error) {
 			if (t.Name.Local == "item" || t.Name.Local == "entry") && inPost {
 				inPost = false
 				p := post{Link: strings.TrimSpace(link.String()), Title: strings.TrimSpace(title.String()), Date: strings.TrimSpace(date.String()), Body: body.String()}
+				w.read(link.Len() + title.Len() + date.Len() + body.Len())
 				if strings.TrimSpace(p.Body) == "" {
 					p.Body = desc.String()
 				}
@@ -259,22 +277,29 @@ var proseBlocks = map[string]bool{
 
 // proseText is the text of an HTML fragment, in one pass: HTML white space as one space, block elements as line breaks, inline
 // elements dropped, script and style left out, entities decoded, a no-break space as a space.
-func proseText(h string) string {
+func proseText(h string) string { return proseTextCounted(h, nil) }
+
+// proseTextCounted is proseText, the bytes it reads counted in w.
+func proseTextCounted(h string, w *work) string {
 	var b strings.Builder
 	b.Grow(len(h))
 	gt := -1 // the next '>' at or after the current position, -1 for none left: each '<' is decided in constant time
 	for i := 0; i < len(h); {
 		c := h[i]
+		w.read(1)
 		if c == '<' {
 			if gt <= i && gt != -2 {
 				if k := strings.IndexByte(h[i+1:], '>'); k >= 0 {
 					gt = i + 1 + k
+					w.read(k + 1)
 				} else {
 					gt = -2 // no '>' in the rest
+					w.read(len(h) - i - 1)
 				}
 			}
 			if gt > i && gt-i <= 2001 {
 				tag := h[i+1 : gt]
+				w.read(len(tag))
 				closing := strings.HasPrefix(tag, "/")
 				name := strings.TrimLeft(tag, "/")
 				if k := strings.IndexAny(name, " \t\r\n/"); k >= 0 {
@@ -283,7 +308,7 @@ func proseText(h string) string {
 				name = strings.ToLower(name)
 				i = gt + 1
 				if !closing && (name == "script" || name == "style") {
-					i = closingTag(h, i, name)
+					i = closingTag(h, i, name, w)
 					continue
 				}
 				if proseBlocks[name] {
@@ -301,20 +326,26 @@ func proseText(h string) string {
 		i++
 	}
 	s := b.String()
+	w.read(len(s))
 	if strings.ContainsRune(s, '&') {
+		w.read(len(s))
 		s = html.UnescapeString(s)
 	}
+	w.read(len(s))
 	return strings.ReplaceAll(s, " ", " ")
 }
 
-// closingTag is where the closing tag of name ("</script", any case) starts at or after i, the end of h when there is none: one pass.
-func closingTag(h string, i int, name string) int {
+// closingTag is where the closing tag of name ("</script", any case) starts at or after i, the end of h when there is none: one pass
+// (the bytes it reads counted in w).
+func closingTag(h string, i int, name string, w *work) int {
 	for {
 		k := strings.Index(h[i:], "</")
 		if k < 0 {
+			w.read(len(h) - i)
 			return len(h)
 		}
 		j := i + k + 2
+		w.read(k + 2 + len(name))
 		if len(h)-j >= len(name) && strings.EqualFold(h[j:j+len(name)], name) {
 			return i + k
 		}

@@ -95,7 +95,7 @@ export function AgentCheckDialog({ d, row, onClose }: { d: DeviceDetail; row: De
         <div className="grid min-w-0 gap-4 [&>*]:min-w-0" data-testid="agent-check">
           <div className="grid gap-1">
             {line ? <p className="text-sm font-medium">{line}</p> : null}
-            {report?.program ? <p className="text-meta">{t('agents.program.runs', { program: programLabel(report.program) })}</p> : null}
+            {report?.program ? <p className="text-meta">{t('common:agentProgram.runs', { program: programLabel(report.program) })}</p> : null}
             {report?.rhythm_s ? <p className="text-meta text-muted">{t(row.agent === 'wazuh' ? 'agents.check.pulls' : 'agents.check.calls', { every: every(report.rhythm_s) })}</p> : null}
           </div>
           {row.agent === 'wazuh' ? (

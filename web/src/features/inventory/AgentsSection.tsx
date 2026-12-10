@@ -644,7 +644,7 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
     return k ? <span className="grid"><span>{k.name}</span><span className="whitespace-nowrap font-mono text-caption text-muted">{t('agents.tokenMask', { last4: k.last4 })}</span></span> : null
   }
   const state = (n: AgentNode) => <Chip tone={n.state === 'reporting' ? 'ok' : n.state === 'replaced' ? 'off' : 'warn'}>{t(`agents.state.${n.state}`)}</Chip>
-  const badges = (n: AgentNode) => <span className="flex flex-wrap gap-1">{state(n)}{stale(n) ? <Chip tone="warn">{t('agents.program.updateNeeded')}</Chip> : null}</span>
+  const badges = (n: AgentNode) => <span className="flex flex-wrap gap-1">{state(n)}{stale(n) ? <Chip tone="warn">{t('common:agentProgram.updateNeeded')}</Chip> : null}</span>
   const columns: ColumnDef<AgentNode>[] = [
     { id: 'host', header: t('agents.machines.col.host'), accessorFn: (n) => n.host, cell: ({ row }) => <span className="font-medium">{row.original.host}</span> },
     // the system, and what reports on it: osquery, or the Vedette reporter where osquery does not run

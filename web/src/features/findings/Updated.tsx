@@ -78,7 +78,7 @@ function useAgentAsk(asset: FindingAsset | null, enabled: boolean, os: boolean, 
   if (r.outdated && !r.asked_at) {
     return {
       action: <Button variant="secondary" disabled title={outdatedText()}>{t('updated.ask')}</Button>,
-      note: <p data-testid="agent-outdated">{outdatedText()}{' '}<Link to={`/devices/${encodeURIComponent(asset.id)}?tab=checks#device-agent`} className="link">{t('inventory:agents.program.openAgent')}</Link></p>,
+      note: <p data-testid="agent-outdated">{outdatedText()}{' '}<Link to={`/devices/${encodeURIComponent(asset.id)}?tab=checks#device-agent`} className="link">{t('common:agentProgram.openAgent')}</Link></p>,
     }
   }
   if (r.asked_at) {

@@ -911,15 +911,6 @@
       "body": "The token made for this device and the install command to run on it.",
       "expires": "expires {{when}}"
     },
-    "program": {
-      "osquery": "osquery",
-      "reporter": "Vedette reporter",
-      "runs": "Runs {{program}} on the machine.",
-      "updateNeeded": "Update needed",
-      "outdated": "This machine runs an older Vedette reporter, which cannot be asked to report now. Run the install command on the machine again to update it (the same command and token, or a new token for this machine); it then reports within five minutes of an ask.",
-      "askOff": "Update the reporter first",
-      "openAgent": "Open the device's agent"
-    },
     "again": {
       "why": "The token was shown once, when it was made, so the command below cannot carry it. A new token gives the full command, ready to copy and run.",
       "newToken": "New token for this machine",

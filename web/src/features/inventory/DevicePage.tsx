@@ -500,7 +500,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
               {sw.source === 'agent' && canAsk ? <DropdownMenuItem onSelect={() => ask.mutate(undefined, { onSuccess: () => toast.success(t('software.askedAgent')), onError: (e) => toast.error(askErrorText(e)) })}><RefreshCw />{t('software.askAgent')}</DropdownMenuItem> : null}
               {sw.source === 'agent' && outdated ? (
                 <DropdownMenuItem disabled className="items-start" title={outdatedText()}>
-                  <RefreshCw /><span className="grid"><span>{t('software.askAgent')}</span><span className="text-caption text-muted">{t('agents.program.askOff')}</span></span>
+                  <RefreshCw /><span className="grid"><span>{t('software.askAgent')}</span><span className="text-caption text-muted">{t('common:agentProgram.askOff')}</span></span>
                 </DropdownMenuItem>
               ) : null}
               {notInstalled ? <DropdownMenuItem onSelect={() => setGone(sw)}><EyeOff />{t('software.notInstalledAction')}</DropdownMenuItem> : null}

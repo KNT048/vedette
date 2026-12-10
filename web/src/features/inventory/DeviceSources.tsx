@@ -115,7 +115,7 @@ function Row({ d, row, onAction, busy, refused = false, report }: { d: DeviceDet
         <span className="text-sm font-medium">{t(`sources.name.${row.source}`)}</span>
         <InfoTip topic={t(`sources.name.${row.source}`)}>{info}</InfoTip>
         <span className={cn('text-meta', row.dot === 'red' ? 'text-danger' : row.dot === 'amber' ? 'text-warn' : 'text-muted')}><StateWords d={d} row={row} program={report?.program} /></span>
-        {report?.outdated ? <Chip tone="warn">{t('agents.program.updateNeeded')}</Chip> : null}
+        {report?.outdated ? <Chip tone="warn">{t('common:agentProgram.updateNeeded')}</Chip> : null}
         {row.last_at && row.state !== 'quiet' && row.state !== 'module_off' ? <When at={row.last_at} text={t('sources.lastAt', { when: fmtRelative(row.last_at) })} /> : null}
         {row.next_at ? <When at={row.next_at} text={t('sources.nextAt', { when: fmtRelative(row.next_at) })} /> : null}
       </div>

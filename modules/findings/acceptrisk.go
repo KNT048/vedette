@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -15,10 +16,19 @@ import (
 // ErrNothingToAccept is an accept of a device or software line that has no open question and no open finding.
 var ErrNothingToAccept = &APIError{"not_found", 404, "Nothing is open on this device or software to accept the risk of."}
 
-// AcceptResult is what AcceptRiskQuestions did.
+// ErrMitigateScope is a mitigation of a whole device: one measure blocks the attack path of one service, so a mitigation names a software
+// line or a question (a measure for a whole device, such as cutting it off the network, is a mitigation of each of its lines).
+var ErrMitigateScope = &APIError{"invalid", 400, "Mark one software line or one CVE mitigated: a measure blocks the way into one service, not a whole device."}
+
+// ErrNothingToMitigate is a mitigation of a software line or question that has no open question and no open finding.
+var ErrNothingToMitigate = &APIError{"not_found", 404, "Nothing is open on this device or software to mark mitigated."}
+
+// AcceptResult is what AcceptRiskQuestions and MitigateQuestions did.
 type AcceptResult struct {
 	Questions int // open questions answered "affected"
-	Findings  int // findings that are accepted until the day now (new ones recorded from the questions, and open ones already there)
+	Findings  int // findings handled that way now (new ones recorded from the questions, and open ones already there)
+	// Review is, for MitigateQuestions, the review day the findings were given.
+	Review time.Time
 }
 
 // AcceptRiskQuestions accepts the risk of one device (software "") or of one software line of it until a day, on the person's word, in
@@ -28,20 +38,56 @@ type AcceptResult struct {
 // CVEs are accepted, no other finding. The acceptance ends by itself after the day (the findings open again); a CVE that matches later
 // is a new question. One summary audit row, next to the history row of each finding. The note says why and is required.
 func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, question, note string, until time.Time, user string) (AcceptResult, error) {
+	if err := validUntil(until, s.now()); err != nil {
+		return AcceptResult{}, err
+	}
+	return s.affectedAndHandled(ctx, device, software, question, ResolutionAccepted, note, until, user)
+}
+
+// MitigateQuestions marks one software line of a device or one question (one CVE row of a line) mitigated (never a whole device:
+// ErrMitigateScope), on
+// the person's word, in one transaction, the way AcceptRiskQuestions accepts the risk: every open question of the scope is answered
+// "affected", the finding of each CVE it asks about is recorded and handled as mitigated, and so is every open finding of a device or
+// line scope. The note is the measure that blocks the attack and is required. review is the day to look at the measure again (zero:
+// MitigationReviewDays ahead). A mitigation is not a close: the findings stay detected, a network reading that still reaches the flaw
+// marks them "mitigation not seen", and the review day reminds; nothing reopens or closes them by itself (M-3). One summary audit row
+// (findings.mitigated_in_bulk) next to the history row of each finding.
+func (s *Service) MitigateQuestions(ctx context.Context, device, software, question, note string, review time.Time, user string) (AcceptResult, error) {
+	if software == "" && question == "" {
+		return AcceptResult{}, ErrMitigateScope
+	}
+	if review.IsZero() {
+		review = dayOf(s.now()).AddDate(0, 0, MitigationReviewDays)
+	}
+	if err := validReview(review, s.now()); err != nil {
+		return AcceptResult{}, err
+	}
+	out, err := s.affectedAndHandled(ctx, device, software, question, ResolutionMitigated, note, review, user)
+	out.Review = dayOf(review)
+	return out, err
+}
+
+// affectedAndHandled answers every open question of a scope "affected" on the person's word and handles the findings they ask about,
+// with the open findings of a device or line scope, as res (accepted until the day, or mitigated with the day as its review day).
+func (s *Service) affectedAndHandled(ctx context.Context, device, software, question string, res Resolution, note string, day time.Time, user string) (AcceptResult, error) {
 	var out AcceptResult
 	if err := ValidUser(user); err != nil {
 		return out, err
 	}
 	note, err := personNote(note, true)
-	if err != nil {
-		return out, err
+	if errors.Is(err, ErrNoteRequired) && res == ResolutionMitigated {
+		err = ErrMeasureRequired
 	}
-	if err := validUntil(until, s.now()); err != nil {
+	if err != nil {
 		return out, err
 	}
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		out = AcceptResult{}
-		if err := validUntil(until, now); err != nil {
+		if res == ResolutionAccepted {
+			if err := validUntil(day, now); err != nil {
+				return err
+			}
+		} else if err := validReview(day, now); err != nil {
 			return err
 		}
 		//nolint:gosec // G202: eqOrAll adds a fixed condition; the values stay bound parameters
@@ -104,6 +150,9 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 			}
 		}
 		if len(ids) == 0 {
+			if res == ResolutionMitigated {
+				return ErrNothingToMitigate
+			}
 			return ErrNothingToAccept
 		}
 		for _, id := range slices.Sorted(maps.Keys(ids)) {
@@ -111,7 +160,7 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 			if err != nil {
 				return err
 			}
-			_, evs, err := s.step(ctx, tx, f, false, Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: ResolutionAccepted, Note: note, Until: until}, emit)
+			_, evs, err := s.step(ctx, tx, f, false, Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: day}, emit)
 			if err != nil {
 				return err
 			}
@@ -119,13 +168,21 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 				out.Findings++
 			}
 		}
-		what := fmt.Sprintf("risk accepted on %s until %s: %d questions answered affected, %d findings accepted", device, until.Format(time.DateOnly), out.Questions, out.Findings)
+		what := fmt.Sprintf("risk accepted on %s until %s: %d questions answered affected, %d findings accepted", device, day.Format(time.DateOnly), out.Questions, out.Findings)
+		action := "findings.risk_accepted_in_bulk"
+		if res == ResolutionMitigated {
+			what = fmt.Sprintf("mitigated on %s, review on %s: %d questions answered affected, %d findings mitigated", device, day.Format(time.DateOnly), out.Questions, out.Findings)
+			action = "findings.mitigated_in_bulk"
+		}
 		target := device
 		if software != "" {
 			what += " (software line " + software + ")"
 			target = software
 		}
-		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "findings.risk_accepted_in_bulk", Target: target, Detail: what + ": " + note})
+		if question != "" {
+			what += " (question " + question + ")"
+		}
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: action, Target: target, Detail: what + ": " + note})
 	})
 	if err != nil {
 		return AcceptResult{}, err

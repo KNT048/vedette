@@ -880,6 +880,11 @@
       "removeLabel": "Remove the record of {{host}}",
       "removed": "{{host}} was removed from the list. If its agent still runs, it enrols again by itself.",
       "replacedNote": "A newer agent of this machine reports. Remove this old record.",
+      "replacingNote": "Being replaced: a newer install of this machine enrolled {{when}} and has not reported yet. Once it reports, this record moves under Show replaced.",
+      "showReplaced": "Show replaced ({{count}})",
+      "hideReplaced": "Hide replaced ({{count}})",
+      "replacedCaption": "Older records of reinstalled machines",
+      "replacedOn": "replaced by a newer install on {{date}}",
       "neverNote": "It calls Vedette but has delivered nothing yet.",
       "showSetup": "Show setup for {{host}}",
       "removeToken": "Remove the agent token of {{host}}",
@@ -896,9 +901,14 @@
     "setup": {
       "title": "Agent setup of {{name}}",
       "body": "The token made for this device and the install command to run on it.",
-      "expires": "expires {{when}}",
-      "lost": "The token itself was shown once, when it was made: put it in place of <TOKEN>.",
-      "newToken": "Make a new token"
+      "expires": "expires {{when}}"
+    },
+    "again": {
+      "why": "The token was shown once, when it was made, so the command below cannot carry it. A new token gives the full command, ready to copy and run.",
+      "newToken": "New token for this machine",
+      "saved": "Or use the token you saved",
+      "mark": "Replace PASTE_YOUR_TOKEN_HERE with the token you saved",
+      "copied": "Copied with PASTE_YOUR_TOKEN_HERE in it: replace that with the token you saved before you run it, or make a new token for this machine."
     },
     "check": {
       "title": "Agent on {{name}}",
@@ -963,8 +973,8 @@
     "config": "Show setup",
     "showConfig": "Show setup for {{name}}",
     "configTitle": "Set up {{name}}",
-    "configBody": "Replace <TOKEN> with the token you saved when you created it.",
-    "configBodyInfo": "Vedette keeps only its last 4 characters. If you lost it, create a new agent token for the next machine: the machines already enrolled keep reporting.",
+    "configBody": "The install command of this token, for the machine you set up.",
+    "configBodyInfo": "Vedette keeps only the token's last 4 characters. A new token for a machine leaves the machines already enrolled reporting.",
     "sample": "Send sample data",
     "sampleFor": "Send sample data for {{name}}",
     "sampleHint": "Preview build only: there is no backend yet, so this pretends the machines reported in.",

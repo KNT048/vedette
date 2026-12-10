@@ -531,7 +531,7 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     // reopened setup never shows the secret
     await page.getByRole('button', { name: `Show setup for ${tokenName}` }).click()
     await expect(page.getByRole('dialog').getByText(token)).toHaveCount(0)
-    await expect(page.getByRole('dialog').getByText(/<TOKEN>/).first()).toBeVisible()
+    await expect(page.getByRole('dialog').getByText('PASTE_YOUR_TOKEN_HERE').first()).toBeVisible()
     await page.keyboard.press('Escape')
     // preview-only sample data: last data received, machines reporting and agent-sourced software appear
     await page.getByRole('button', { name: `Send sample data for ${tokenName}` }).click()

@@ -271,6 +271,7 @@
   "POST /findings/possible/{id}/confirm": "findings",
   "POST /findings/questions/accept-risk": "findings",
   "POST /findings/questions/ignore": "findings",
+  "POST /findings/questions/mitigate": "findings",
   "POST /findings/questions/{id}/answer": "findings",
   "POST /findings/questions/{id}/unanswer": "findings",
   "POST /findings/review/confirm": "findings",

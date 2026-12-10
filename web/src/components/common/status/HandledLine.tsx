@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { fmtDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { Handled } from '@/features/findings/types'
+import type { HandledLike as Handled } from '@/features/findings/types'
 import { useStatusLabel } from './StatusBadge'
 
 /**

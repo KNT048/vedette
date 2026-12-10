@@ -193,6 +193,11 @@
       "community_only": "only research other Vedette boxes shared says it is not affected"
     }
   },
+  "mitigation": {
+    "notSeen": "Mitigation not seen: after it was marked, {{what}} ({{at}}).",
+    "reviewOn": "Review the measure on {{date}}",
+    "reviewDue": "Review due since {{date}}: check that the measure still holds"
+  },
   "handled": {
     "vedette": "Vedette",
     "line": "{{status}} by {{by}} ({{date}})",

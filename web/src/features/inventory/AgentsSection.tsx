@@ -402,10 +402,10 @@ const isExpired = (k: AgentToken) => k.expires_at !== null && Date.parse(k.expir
 function Expiry({ token: k }: { token: AgentToken }) {
   const { t } = useTranslation('inventory')
   if (isExpired(k)) return <Chip tone="danger">{t('agents.expired')}</Chip>
-  return k.expires_at ? <time dateTime={k.expires_at} title={fmtDateTime(k.expires_at)}>{fmtRelative(k.expires_at)}</time> : <span className="text-muted">{t('agents.noExpiry')}</span>
+  return k.expires_at ? <time dateTime={k.expires_at} title={fmtDateTime(k.expires_at)} className="whitespace-nowrap">{fmtRelative(k.expires_at)}</time> : <span className="text-muted">{t('agents.noExpiry')}</span>
 }
 
-const Made = ({ at }: { at: string }) => <time dateTime={at} title={fmtDateTime(at)}>{fmtRelative(at)}</time>
+const Made = ({ at }: { at: string }) => <time dateTime={at} title={fmtDateTime(at)} className="whitespace-nowrap">{fmtRelative(at)}</time>
 
 /** "Show setup": the token (its secret was shown once, when it was made) and the install command with <TOKEN> in its place, for the
  *  machine's own system when it is opened from a machine's row. An expired token's command no longer enrols a machine: said first. */
@@ -433,12 +433,18 @@ function TokenSetupDialog({ data, token: k, os, onClose }: { data: AgentsRespons
 const NAMES_SHOWN = 5
 
 /** Remove (revoke) a token, after saying what happens to the machines enrolled with it (agent-intake POST-3: the box deletes the token
- *  and, through its foreign key, every machine record of it, so each agent is refused from its next call; data already received stays). */
+ *  and, through its foreign key, every machine record of it, so each agent is refused from its next call; data already received stays).
+ *  A replaced record is no machine of the token any more: a token with only those says no machine uses it. */
 function RemoveTokenDialog({ token: k, machines, onClose }: { token: AgentToken; machines: AgentNode[]; onClose: () => void }) {
   const { t } = useTranslation('inventory')
   const { revoke } = useAgentActions()
-  const hosts = [...new Set(machines.map((n) => n.host))]
-  const names = hosts.length > NAMES_SHOWN ? t('agents.remove.namesMore', { names: hosts.slice(0, NAMES_SHOWN).join(', '), count: hosts.length - NAMES_SHOWN }) : hosts.join(', ')
+  const live = machines.filter((n) => n.state !== 'replaced')
+  const hostsOf = (l: AgentNode[]) => [...new Set(l.map((n) => n.host))]
+  const namesOf = (h: string[]) => (h.length > NAMES_SHOWN ? t('agents.remove.namesMore', { names: h.slice(0, NAMES_SHOWN).join(', '), count: h.length - NAMES_SHOWN }) : h.join(', '))
+  const hosts = hostsOf(live)
+  const old = hostsOf(machines.filter((n) => n.state === 'replaced'))
+  const description = hosts.length ? t('agents.remove.used', { count: hosts.length, names: namesOf(hosts) })
+    : old.length ? t('agents.remove.oldOnly', { count: old.length, names: namesOf(old) }) : t('agents.remove.unused')
   const remove = () => revoke.mutate(k.id, {
     onSuccess: () => {
       toast.success(machines.length ? t('agents.remove.doneWithMachines', { name: k.name, count: machines.length }) : t('agents.remove.done', { name: k.name }))
@@ -447,11 +453,12 @@ function RemoveTokenDialog({ token: k, machines, onClose }: { token: AgentToken;
   })
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent title={t('agents.remove.title', { name: k.name })} description={machines.length ? t('agents.remove.used', { count: hosts.length, names }) : t('agents.remove.unused')}>
-        {machines.length ? (
+      <DialogContent title={t('agents.remove.title', { name: k.name })} description={description}>
+        {hosts.length ? (
           <ul className="grid list-disc gap-1 pl-5 text-sm" data-testid="remove-token-effects">
             <li>{t('agents.remove.refused', { count: hosts.length })}</li>
             <li>{t('agents.remove.kept')}</li>
+            <li>{t('agents.remove.rows', { count: hosts.length })}</li>
             <li>{t('agents.remove.stillInstalled', { count: hosts.length })}</li>
           </ul>
         ) : null}
@@ -464,6 +471,9 @@ function RemoveTokenDialog({ token: k, machines, onClose }: { token: AgentToken;
   )
 }
 
+/** Under this width of its own (rem) a list draws its rows as the phone does: the columns would squeeze names and buttons. */
+const LIST_BELOW = 60
+
 type Open = { setup: (k: AgentToken, os?: Platform) => void; remove: (k: AgentToken) => void }
 
 /** The tokens no machine has enrolled with yet: what is still to be run somewhere. A token moves to the machines list below once a
@@ -473,7 +483,7 @@ function WaitingTokens({ tokens, all, open, onCreate }: { tokens: AgentToken[]; 
   const { sampleToken, removeUnused } = useAgentActions()
   const sample = (k: AgentToken) => sampleToken.mutate(k.id, { onSuccess: (r) => toast.success(t('agents.sampled', { devices: r.devices, software: r.software })), onError: (e) => toast.error(errorText(e)) })
   const actions = (k: AgentToken) => (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex justify-end gap-2 whitespace-nowrap">
       {/* an expired token enrols nothing: no command to show */}
       {isExpired(k) ? null : <Button size="sm" onClick={() => open.setup(k)} aria-label={t('agents.showConfig', { name: k.name })}>{t('agents.config')}</Button>}
       {MOCK_BUILD && !isExpired(k) ? <Button size="sm" disabled={sampleToken.isPending} busy={sampleToken.isPending && sampleToken.variables === k.id} busyLabel={t('common:busy.sending')} title={t('agents.sampleHint')} aria-label={t('agents.sampleFor', { name: k.name })}
@@ -498,7 +508,7 @@ function WaitingTokens({ tokens, all, open, onCreate }: { tokens: AgentToken[]; 
         <h2 className="text-sm font-semibold">{t('agents.waiting.title')}</h2>
         <InfoTip topic={t('agents.waiting.title')}><p>{t('agents.waiting.info')}</p><p>{t('agents.page.tokenBody')}</p></InfoTip>
       </div>
-      <DataTable urlKey="agent-tokens" caption={t('agents.waiting.caption')} data={tokens} columns={columns}
+      <DataTable urlKey="agent-tokens" caption={t('agents.waiting.caption')} data={tokens} columns={columns} listBelow={LIST_BELOW}
         actions={<>
           {/* empty-guard: a toast after the action, not a link or button that leads anywhere */}
           {stale ? <Button busy={removeUnused.isPending} busyLabel={t('common:busy.removing')} title={t('agents.removeUnused.hint')}
@@ -523,10 +533,13 @@ function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; token
   const { t } = useTranslation('inventory')
   const { removeNode } = useAgentActions()
   const hp = boxHostPort(box)
-  const shared = (n: AgentNode) => nodes.some((o) => o.id !== n.id && o.token_id === n.token_id)
+  // another machine (not an old, replaced record) uses the token: removing the token would stop it too
+  const shared = (n: AgentNode) => nodes.some((o) => o.id !== n.id && o.token_id === n.token_id && o.state !== 'replaced')
+  // The box enrols no machine with an expired token, a known one included (agent-intake Enroll): a removed record does not come back
+  const lapsed = (n: AgentNode) => { const k = tokens.get(n.token_id); return !k || isExpired(k) }
   const removeRecord = (n: AgentNode) => (
     <Button size="sm" aria-label={t('agents.machines.removeLabel', { host: n.host })} busy={removeNode.isPending && removeNode.variables === n.id} busyLabel={t('common:busy.removing')}
-      onClick={() => removeNode.mutate(n.id, { onSuccess: () => toast.success(t('agents.machines.removed', { host: n.host })), onError: (e) => toast.error(errorText(e)) })}>{t('agents.machines.removeRecord')}</Button>
+      onClick={() => removeNode.mutate(n.id, { onSuccess: () => toast.success(t(lapsed(n) ? 'agents.machines.removedExpired' : 'agents.machines.removed', { host: n.host })), onError: (e) => toast.error(errorText(e)) })}>{t('agents.machines.removeRecord')}</Button>
   )
   /** What the state asks of the person: the steps for a quiet agent, a short note otherwise; "Remove record" where the record alone should go. */
   const todo = (n: AgentNode) => {
@@ -540,7 +553,7 @@ function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; token
         <code className="break-all font-mono">{cmd.check}</code><code className="break-all font-mono">{cmd.restart}</code>
         {hp ? <><span className="text-muted">{t('agents.quiet.running')}</span><code className="break-all font-mono">{cmd.reach(hp.host, hp.port)}</code></> : null}
         {/* a silent machine of a token other machines still use: its record goes alone (Remove would stop them all) */}
-        {shared(n) ? <span className="mt-1 grid justify-items-start gap-1"><span className="text-muted">{t('agents.machines.goneNote')}</span>{removeRecord(n)}</span> : null}
+        {shared(n) ? <span className="mt-1 grid justify-items-start gap-1"><span className="text-muted">{t(lapsed(n) ? 'agents.machines.goneNoteExpired' : 'agents.machines.goneNote')}</span>{removeRecord(n)}</span> : null}
       </span>
     )
   }
@@ -549,7 +562,7 @@ function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; token
     const k = tokens.get(n.token_id)
     if (!k || n.state === 'replaced') return null
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="flex justify-end gap-2 whitespace-nowrap">
         <Button size="sm" onClick={() => open.setup(k, n.os)} aria-label={t('agents.machines.showSetup', { host: n.host })}>{t('agents.config')}</Button>
         <Button size="sm" onClick={() => open.remove(k)} aria-label={t('agents.machines.removeToken', { host: n.host })}>{t('agents.remove.button')}</Button>
       </div>
@@ -571,14 +584,19 @@ function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; token
     ) },
     { id: 'heard', header: t('agents.machines.col.heard'), accessorFn: (n) => Date.parse(n.last_seen), cell: ({ row }) => <Made at={row.original.last_seen} /> },
     { id: 'token', header: t('agents.machines.col.token'), accessorFn: (n) => tokens.get(n.token_id)?.name ?? '', cell: ({ row }) => tokenOf(row.original) },
-    { id: 'todo', header: t('agents.machines.col.todo'), enableSorting: false, cell: ({ row }) => todo(row.original) },
-    { id: 'actions', header: () => <span className="sr-only">{t('agents.col.actions')}</span>, enableSorting: false, cell: ({ row }) => actions(row.original) },
+    // what the state asks (notes, steps) over the token's buttons, all at the column's end under its heading
+    { id: 'todo', header: () => <span className="block text-right">{t('agents.machines.col.todo')}</span>, enableSorting: false, cell: ({ row }) => (
+      <div className="grid justify-items-end gap-1.5">
+        {todo(row.original) ? <div className="max-w-80">{todo(row.original)}</div> : null}
+        {actions(row.original)}
+      </div>
+    ) },
   ]
   return (
     <div className="grid gap-1.5">
       <h2 className="text-sm font-semibold">{t('agents.machines.title')}</h2>
       <p className="max-w-3xl text-meta text-muted">{t('agents.machines.body')}</p>
-      <DataTable urlKey="agents-machines" caption={t('agents.machines.caption')} data={nodes} columns={columns} empty={t('agents.machines.none')}
+      <DataTable urlKey="agents-machines" caption={t('agents.machines.caption')} data={nodes} columns={columns} empty={t('agents.machines.none')} listBelow={LIST_BELOW}
         mobileRow={(n) => {
           const k = tokens.get(n.token_id)
           return (
@@ -613,8 +631,9 @@ function AgentsBody({ d }: { d: AgentsResponse }) {
   const [showing, setShowing] = useState<{ id: string; os?: Platform } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const tokens = new Map(d.tokens.map((k) => [k.id, k]))
-  // a token is in use when a machine enrolled with it (the box's own link, node → token; `hosts` counts the same records)
-  const used = new Set(d.nodes.map((n) => n.token_id))
+  // a token is in use when a machine is enrolled with it now (the box's own link, node → token): an old record a newer enrolment
+  // replaced is no machine of it, so a token with only those waits on top, where it can be seen and removed
+  const used = new Set(d.nodes.filter((n) => n.state !== 'replaced').map((n) => n.token_id))
   const waiting = d.tokens.filter((k) => !used.has(k.id))
   const open: Open = { setup: (k, os) => setShowing({ id: k.id, os }), remove: (k) => setRemoving(k.id) }
   const shown = showing ? tokens.get(showing.id) : undefined

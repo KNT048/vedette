@@ -98,7 +98,7 @@ describe('Agents and tokens list', () => {
   it('at the limit the error says so in words and Remove unused tokens is offered right there', async () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
-    server.use(http.post('*/api/v1/inventory/agents/tokens', () => HttpResponse.json({ error: { code: 'too_many_tokens', message: 'There are already 500 enrollment tokens, the most there can be. Use Remove unused tokens or revoke a token you no longer need, then create the install command again.' } }, { status: 409 })))
+    server.use(http.post('*/api/v1/inventory/agents/tokens', () => HttpResponse.json({ error: { code: 'too_many_tokens', message: 'There are already 500 enrollment tokens, the most there can be. Use Remove unused tokens or remove a token you no longer need, then create the install command again.' } }, { status: 409 })))
     renderApp('/devices/setup?tab=agents', { role: 'admin' })
     await user.click(await screen.findByRole('button', { name: 'Create agent token' }, T))
     const dlg = await screen.findByRole('dialog', undefined, T)

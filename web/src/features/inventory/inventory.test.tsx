@@ -1560,7 +1560,8 @@ describe('inventory: agents (S-INV-4)', () => {
     expect(dlg).toHaveTextContent('1 machine uses it: FW-HQ.')
     expect(dlg).toHaveTextContent('Its agent is refused from its next call, so it stops reporting.')
     expect(dlg).toHaveTextContent('The devices and the software their agents already sent stay in Vedette.')
-    expect(dlg).toHaveTextContent('osquery stays installed on the machine. To take it off, first run the uninstall command')
+    expect(dlg).toHaveTextContent('Its row leaves this list. To bring the machine back, create a new agent token and run its install command there.')
+    expect(dlg).toHaveTextContent('osquery stays installed on the machine. To uninstall it, open Show setup and run the uninstall command before you remove the token.')
     await expectNoA11yViolations()
     await user.click(within(dlg).getByRole('button', { name: 'Remove token' }))
     expect(await screen.findByText(`Agent token ${OSQ} removed, with its machine record.`, undefined, T)).toBeInTheDocument()
@@ -1612,6 +1613,86 @@ describe('inventory: agents (S-INV-4)', () => {
     expect(screen.getByRole('button', { name: 'Create agent token' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove unused tokens' })).toBeNull()
     expect(screen.getByRole('table', { name: 'Machines with an osquery agent' })).toHaveTextContent(OSQ)
+  })
+
+  it('Show setup from a machine whose token expired says the command no longer enrolls a machine', async () => {
+    enableModule('agent-intake', true)
+    asAdmin()
+    const real = (await call('GET', '/agents')).json!
+    server.use(http.get('*/api/v1/inventory/agents', () => HttpResponse.json({ ...real,
+      tokens: real.tokens.map((k: { id: string }) => (k.id === 'tk-osquery' ? { ...k, expires_at: new Date(Date.now() - 864e5).toISOString() } : k)) })))
+    const user = userEvent.setup()
+    renderApp('/devices/setup?tab=agents')
+    const machines = await screen.findByRole('table', { name: 'Machines with an osquery agent' }, T)
+    await clickUntil(user, () => within(machines).getByRole('button', { name: 'Show setup for FW-HQ' }), () => screen.getByRole('dialog'))
+    const dialog = await screen.findByRole('dialog', { name: `Set up ${OSQ}` }, T)
+    expect(within(dialog).getByText('This token has expired: its install command no longer enrolls a machine.')).toBeInTheDocument()
+  })
+
+  it('an old record a newer enrolment replaced has no token actions; a token with only such records waits on top and says so on Remove', async () => {
+    enableModule('agent-intake', true)
+    collection<object[]>('agent_nodes_replaced', () => []).set([{ id: 'node-a-fw01-tk-old-unused', asset: 'a-fw01', token_id: 'tk-old-unused', host: 'FW-HQ', os: 'linux',
+      enrolled_at: new Date(Date.now() - 9 * 864e5).toISOString(), last_seen: new Date(Date.now() - 2 * 864e5).toISOString() }])
+    const user = userEvent.setup()
+    renderApp('/devices/setup?tab=agents')
+    const machines = await screen.findByRole('table', { name: 'Machines with an osquery agent' }, T)
+    const old = within(machines).getByText('Replaced').closest('tr')!
+    expect(within(old).getByRole('button', { name: 'Remove the record of FW-HQ' })).toBeInTheDocument()
+    expect(within(old).queryByRole('button', { name: /^(Show setup|Remove the agent token)/ })).toBeNull()
+    expect(old).toHaveTextContent('osquery install (never run)')
+    const live = within(machines).getByText('Reporting').closest('tr')!
+    expect(within(live).queryByRole('button', { name: /^Remove the record/ })).toBeNull() // a reporting machine enrolls again at once
+    const waiting = screen.getByRole('table', { name: WAITING })
+    await clickUntil(user, () => within(waiting).getByRole('button', { name: 'Remove agent token osquery install (never run)' }), () => screen.getByRole('dialog'))
+    const dlg = await screen.findByRole('dialog', { name: 'Remove agent token osquery install (never run)?' }, T)
+    expect(dlg).toHaveTextContent('No machine uses it now, only the old record of FW-HQ, which leaves this list.')
+    expect(within(dlg).queryByTestId('remove-token-effects')).toBeNull()
+  })
+
+  it('Remove record shows only where the record alone should go, and says when an expired token keeps the machine from coming back', async () => {
+    enableModule('agent-intake', true)
+    asAdmin()
+    const real = (await call('GET', '/agents')).json!
+    const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+    const tok = (id: string, name: string, expired: boolean) => ({ id, name, kind: 'osquery', last4: id.slice(-4), created_at: ago(240), created_by: null, last_received: ago(1), hosts: 1,
+      expires_at: expired ? ago(24) : new Date(Date.now() + 864e5).toISOString(), device_id: null })
+    const node = (id: string, host: string, token: string, state: string) => ({ id, token_id: token, host, os: 'linux', state, enrolled_at: ago(200), last_seen: state === 'quiet' ? ago(50) : ago(0),
+      last_result_at: state === 'never_reported' ? null : ago(0), quiet_since: state === 'quiet' ? ago(50) : null, rhythm_s: 300 })
+    server.use(
+      http.get('*/api/v1/inventory/agents', () => HttpResponse.json({ ...real,
+        tokens: [tok('tk-shared', 'shared old', true), tok('tk-solo', 'solo', false)],
+        nodes: [node('n1', 'GONE-01', 'tk-shared', 'quiet'), node('n2', 'NEW-02', 'tk-shared', 'never_reported'), node('n3', 'LIVE-03', 'tk-shared', 'reporting'), node('n4', 'ALONE-04', 'tk-solo', 'quiet')] })),
+      http.delete('*/api/v1/inventory/agents/nodes/:id', () => new HttpResponse(null, { status: 204 })),
+    )
+    const user = userEvent.setup()
+    renderApp('/devices/setup?tab=agents')
+    const machines = await screen.findByRole('table', { name: 'Machines with an osquery agent' }, T)
+    const row = (host: string) => within(machines).getByText(host).closest('tr')!
+    for (const host of ['NEW-02', 'LIVE-03', 'ALONE-04']) expect(within(row(host)).queryByRole('button', { name: /^Remove the record/ }), host).toBeNull()
+    for (const host of ['GONE-01', 'NEW-02', 'LIVE-03', 'ALONE-04']) expect(within(row(host)).getByRole('button', { name: `Remove the agent token of ${host}` })).toBeInTheDocument()
+    const gone = row('GONE-01')
+    expect(gone).toHaveTextContent('The token has expired: a removed machine does not come back by itself, it needs a new agent token and its install command.')
+    await user.click(within(gone).getByRole('button', { name: 'Remove the record of GONE-01' }))
+    expect(await screen.findByText('GONE-01 was removed from the list. Its token has expired, so its agent cannot enroll again by itself: to bring it back, create a new agent token and run its install command there.', undefined, T)).toBeInTheDocument()
+    expect(screen.queryByText(/enrols again by itself/)).toBeNull()
+  })
+
+  it('a list narrower than its columns need draws rows as on a phone, whatever the screen', async () => {
+    enableModule('agent-intake', true)
+    vi.stubGlobal('ResizeObserver', class {
+      cb: (e: { contentRect: { width: number } }[]) => void
+      constructor(cb: (e: { contentRect: { width: number } }[]) => void) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width: 700 } }]) }
+      disconnect() {}
+    })
+    try {
+      renderApp('/devices/setup?tab=agents')
+      const fw = (await screen.findByText('FW-HQ', undefined, T)).closest('article')!
+      expect(within(fw).getByRole('button', { name: 'Show setup for FW-HQ' })).toBeInTheDocument()
+      expect((await screen.findByText('osquery for the web servers', undefined, T)).closest('article')).not.toBeNull()
+      expect(screen.queryByRole('table', { name: WAITING })).toBeNull()
+      expect(screen.queryByRole('table', { name: 'Machines with an osquery agent' })).toBeNull()
+    } finally { vi.unstubAllGlobals() }
   })
 
   it('a viewer gets the setup page refused: no token or machine actions', async () => {
@@ -1920,6 +2001,24 @@ describe('inventory: agents (S-INV-4)', () => {
     const spy = fastForward(8 * 864e5)
     try { expect((await call('POST', `/agents/tokens/${token.id}/sample-data`)).json?.error.code).toBe('token_expired') } finally { spy.mockRestore() }
     expect(auditStore.get().some((e) => e.action === 'inventory.agent_enroll')).toBe(false) // nothing happened, nothing audited
+  })
+
+  it('sample data under a second token enrolls the machines again: a new record each, the old one kept as replaced', async () => {
+    asAdmin()
+    expect((await call('POST', '/agents/tokens/tk-web-new/sample-data')).status).toBe(200)
+    const first = (await call('GET', '/agents')).json!.nodes.filter((n: { token_id: string }) => n.token_id === 'tk-web-new')
+    expect(first.length).toBeGreaterThan(0)
+    const { token } = await newToken({ name: 'second round' })
+    expect((await call('POST', `/agents/tokens/${token.id}/sample-data`)).status).toBe(200)
+    const nodes = (await call('GET', '/agents')).json!.nodes as { host: string; token_id: string; state: string }[]
+    for (const n of first) {
+      expect(nodes.filter((x) => x.host === n.host).map((x) => [x.token_id, x.state === 'replaced']).sort()).toEqual([['tk-web-new', true], [token.id, false]].sort())
+    }
+    // removing the old token takes its replaced records with it; the machines stay under the new one
+    expect((await call('DELETE', '/agents/tokens/tk-web-new')).status).toBe(204)
+    const after = (await call('GET', '/agents')).json!.nodes as { token_id: string }[]
+    expect(after.some((x) => x.token_id === 'tk-web-new')).toBe(false)
+    expect(after.filter((x) => x.token_id === token.id)).toHaveLength(first.length)
   })
 
   it('the Send sample data button on a token row pretends the machines reported in', async () => {

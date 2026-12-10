@@ -391,11 +391,18 @@ const removedNodes = collection<string[]>('agent_nodes_removed', () => [], () =>
 const removedStore = collection<RemovedDevice[]>('inv_removed', () => [], () => [])
 /** An osquery node is bound to the device: removing it asks whether to stop the agent. */
 const hasAgentNode = (a: Asset) => a.id !== BOX_ID && sourcesOf(a).includes('osquery') && !removedNodes.get().includes(a.id)
+/** The older record of a machine that enrolled again under another token: the box keeps it, replaced, until a person removes it or its
+ *  token goes (agent-intake POST-1: an enroll under a new token does not delete the node of another token). */
+type ReplacedNode = { id: string; asset: string; token_id: string; host: string; os: 'windows' | 'linux'; enrolled_at: string; last_seen: string }
+const replacedNodes = collection<ReplacedNode[]>('agent_nodes_replaced', () => [], () => [])
 function agentNodes(): AgentNode[] {
-  return allAssets().filter(hasAgentNode).map((a) => ({
+  const current: AgentNode[] = allAssets().filter(hasAgentNode).map((a) => ({
     id: `node-${a.id}`, token_id: nodeTokenStore.get()[a.id] ?? 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
     enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S,
-  })).sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
+  }))
+  const old: AgentNode[] = replacedNodes.get().map((r) => ({ id: r.id, token_id: r.token_id, host: r.host, os: r.os, state: 'replaced', quiet_since: null,
+    enrolled_at: r.enrolled_at, last_seen: r.last_seen, last_result_at: r.last_seen, rhythm_s: RHYTHM_S }))
+  return [...current, ...old].sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
 }
 function agentReport(id: string): AgentReport | null {
   const a = allAssets().find((x) => x.id === id)
@@ -1786,7 +1793,8 @@ export const handlers = [
     const denied = guard('admin'); if (denied) return denied
     const n = agentNodes().find((x) => x.id === params.id)
     if (!n) return fail(404, 'not_found', 'No such agent.')
-    removedNodes.update((l) => [...l, n.id.replace(/^node-/, '')])
+    if (n.state === 'replaced') replacedNodes.update((l) => l.filter((r) => r.id !== n.id))
+    else removedNodes.update((l) => [...l, n.id.replace(/^node-/, '')])
     audit('inventory.agent_node_remove', n.host)
     return new HttpResponse(null, { status: 204 })
   }),
@@ -1803,8 +1811,9 @@ export const handlers = [
     const t = agentsStore.get().find((x) => x.id === params.id)
     if (!t) return fail(404, 'not_found', 'No such token.')
     // the foreign key takes the token's machine records with it: each agent is refused on its next call; data received stays
-    const nodes = agentNodes().filter((n) => n.token_id === t.id).map((n) => n.id.replace(/^node-/, ''))
+    const nodes = agentNodes().filter((n) => n.token_id === t.id && n.state !== 'replaced').map((n) => n.id.replace(/^node-/, ''))
     removedNodes.update((l) => [...l, ...nodes])
+    replacedNodes.update((l) => l.filter((r) => r.token_id !== t.id))
     agentsStore.update((l) => l.filter((x) => x.id !== t.id))
     audit('inventory.agent_token_revoke', t.name)
     return new HttpResponse(null, { status: 204 })
@@ -1842,9 +1851,13 @@ export const handlers = [
     const t = agentsStore.get().find((x) => x.id === params.id)
     if (!t) return fail(404, 'not_found', 'No such token.')
     if (expired(t)) return fail(403, 'token_expired', 'This enrollment token has expired. Create a new one and run the install command again.')
+    const before = new Map(agentNodes().filter((n) => n.state !== 'replaced').map((n) => [n.id.replace(/^node-/, ''), n]))
     const r = injectSample('osquery')
     if ('err' in r) return fail(409, 'no_devices', r.err)
-    // the machines enrolled with this token: they report under it (a removed record comes back, as an agent that enrols again)
+    // the machines enroll with this token as the box sees it: a new record under the token; a machine that had a record under
+    // another token keeps that one as replaced (same token: a repair, the same record)
+    const moved = r.ids.flatMap((id) => { const n = before.get(id); return n && n.token_id !== t.id ? [{ id: `${n.id}-${n.token_id}`, asset: id, token_id: n.token_id, host: n.host, os: n.os, enrolled_at: n.enrolled_at, last_seen: nowIso() }] : [] })
+    replacedNodes.update((l) => [...l.filter((x) => !moved.some((m) => m.id === x.id)), ...moved])
     nodeTokenStore.update((m) => ({ ...m, ...Object.fromEntries(r.ids.map((id) => [id, t.id])) }))
     removedNodes.update((l) => l.filter((id) => !r.ids.includes(id)))
     agentsStore.update((l) => l.map((x) => (x.id === t.id ? { ...x, last_received: nowIso() } : x)))

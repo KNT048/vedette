@@ -153073,10 +153073,11 @@ func (s InventoryGetIntakeCaPemOK) Read(p []byte) (n int, err error) {
 }
 
 type InventoryGetInventoryAgentsDevicesIDReportOK struct {
-	// Osquery = an osquery agent enrolled with this box reports on the device: Vedette can ask it to send
-	// its software now; wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the
-	// list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own
-	// packages every hour.
+	// Osquery = an agent enrolled with this box's osquery endpoints reports on the device (osquery itself
+	// or the Vedette package reporter, see program): Vedette can ask it to send its software now (an
+	// outdated reporter: no); wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull
+	// brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads
+	// its own packages every hour.
 	Agent InventoryGetInventoryAgentsDevicesIDReportOKAgent `json:"agent"`
 	// Agent osquery: when a new ask is possible (10 minutes after the last one) while that is still ahead;
 	// null otherwise.
@@ -153092,10 +153093,17 @@ type InventoryGetInventoryAgentsDevicesIDReportOK struct {
 	Off bool `json:"off"`
 	// Agent osquery: the machine's system, which picks the service commands to show; null otherwise.
 	Os NilInventoryGetInventoryAgentsDevicesIDReportOKOs `json:"os"`
+	// Agent osquery, program reporter: the reporter on the machine is older than the one this box installs
+	// (an hourly reporter included), so it cannot be asked to report now (409 reporter_outdated): show
+	// "run the install command again" with Show setup; false otherwise.
+	Outdated bool `json:"outdated"`
+	// Agent osquery: what reports on the machine, osquery or the Vedette package reporter; null otherwise.
+	Program NilInventoryGetInventoryAgentsDevicesIDReportOKProgram `json:"program"`
 	// State quiet: when the agent last called the box; null otherwise.
 	QuietSince NilDateTime `json:"quiet_since"`
-	// Agent osquery or wazuh: the interval its state is judged by, in seconds (osquery: the longer of its
-	// config refresh and how often it really calls; wazuh: the pull interval); null otherwise.
+	// Agent osquery or wazuh: the interval its state is judged by, in seconds (osquery and the Vedette
+	// reporter: the longer of its config refresh and how often it really calls, an outdated reporter its
+	// hourly run; wazuh: the pull interval); null otherwise.
 	RhythmS NilInt `json:"rhythm_s"`
 	// State quiet: no agent reports this device now (an ask reaches an osquery agent only when it is
 	// back); false otherwise.
@@ -153136,6 +153144,16 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) GetOff() bool {
 // GetOs returns the value of Os.
 func (s *InventoryGetInventoryAgentsDevicesIDReportOK) GetOs() NilInventoryGetInventoryAgentsDevicesIDReportOKOs {
 	return s.Os
+}
+
+// GetOutdated returns the value of Outdated.
+func (s *InventoryGetInventoryAgentsDevicesIDReportOK) GetOutdated() bool {
+	return s.Outdated
+}
+
+// GetProgram returns the value of Program.
+func (s *InventoryGetInventoryAgentsDevicesIDReportOK) GetProgram() NilInventoryGetInventoryAgentsDevicesIDReportOKProgram {
+	return s.Program
 }
 
 // GetQuietSince returns the value of QuietSince.
@@ -153193,6 +153211,16 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) SetOs(val NilInventoryGet
 	s.Os = val
 }
 
+// SetOutdated sets the value of Outdated.
+func (s *InventoryGetInventoryAgentsDevicesIDReportOK) SetOutdated(val bool) {
+	s.Outdated = val
+}
+
+// SetProgram sets the value of Program.
+func (s *InventoryGetInventoryAgentsDevicesIDReportOK) SetProgram(val NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) {
+	s.Program = val
+}
+
 // SetQuietSince sets the value of QuietSince.
 func (s *InventoryGetInventoryAgentsDevicesIDReportOK) SetQuietSince(val NilDateTime) {
 	s.QuietSince = val
@@ -153218,10 +153246,11 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) SetWazuhIntervalMinutes(v
 	s.WazuhIntervalMinutes = val
 }
 
-// Osquery = an osquery agent enrolled with this box reports on the device: Vedette can ask it to send
-// its software now; wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the
-// list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own
-// packages every hour.
+// Osquery = an agent enrolled with this box's osquery endpoints reports on the device (osquery itself
+// or the Vedette package reporter, see program): Vedette can ask it to send its software now (an
+// outdated reporter: no); wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull
+// brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads
+// its own packages every hour.
 type InventoryGetInventoryAgentsDevicesIDReportOKAgent string
 
 const (
@@ -153312,6 +153341,49 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOKOs) UnmarshalText(data []by
 		return nil
 	case InventoryGetInventoryAgentsDevicesIDReportOKOsLinux:
 		*s = InventoryGetInventoryAgentsDevicesIDReportOKOsLinux
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What reports on the machine: osquery, or the Vedette package reporter the install script puts where
+// osquery does not run (Alpine and other musl systems, Arch, other architectures).
+type InventoryGetInventoryAgentsDevicesIDReportOKProgram string
+
+const (
+	InventoryGetInventoryAgentsDevicesIDReportOKProgramOsquery  InventoryGetInventoryAgentsDevicesIDReportOKProgram = "osquery"
+	InventoryGetInventoryAgentsDevicesIDReportOKProgramReporter InventoryGetInventoryAgentsDevicesIDReportOKProgram = "reporter"
+)
+
+// AllValues returns all InventoryGetInventoryAgentsDevicesIDReportOKProgram values.
+func (InventoryGetInventoryAgentsDevicesIDReportOKProgram) AllValues() []InventoryGetInventoryAgentsDevicesIDReportOKProgram {
+	return []InventoryGetInventoryAgentsDevicesIDReportOKProgram{
+		InventoryGetInventoryAgentsDevicesIDReportOKProgramOsquery,
+		InventoryGetInventoryAgentsDevicesIDReportOKProgramReporter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryAgentsDevicesIDReportOKProgram) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryAgentsDevicesIDReportOKProgramOsquery:
+		return []byte(s), nil
+	case InventoryGetInventoryAgentsDevicesIDReportOKProgramReporter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryAgentsDevicesIDReportOKProgram) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryAgentsDevicesIDReportOKProgram(data) {
+	case InventoryGetInventoryAgentsDevicesIDReportOKProgramOsquery:
+		*s = InventoryGetInventoryAgentsDevicesIDReportOKProgramOsquery
+		return nil
+	case InventoryGetInventoryAgentsDevicesIDReportOKProgramReporter:
+		*s = InventoryGetInventoryAgentsDevicesIDReportOKProgramReporter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -153771,11 +153843,17 @@ type InventoryGetInventoryAgentsOKNodesItem struct {
 	// Its last call to the box (config or results).
 	LastSeen time.Time                                `json:"last_seen"`
 	Os       InventoryGetInventoryAgentsOKNodesItemOs `json:"os"`
+	// Program reporter: the reporter on the machine is older than the one this box installs (an hourly one
+	// that cannot be asked included): run the install command on it again; false otherwise.
+	Outdated bool `json:"outdated"`
+	// What reports on the machine: osquery, or the Vedette package reporter the install script puts where
+	// osquery does not run (Alpine and other musl systems, Arch, other architectures).
+	Program InventoryGetInventoryAgentsOKNodesItemProgram `json:"program"`
 	// State quiet: when it was last heard; null otherwise.
 	QuietSince NilDateTime `json:"quiet_since"`
-	// The interval it is judged by, in seconds: the longer of how often it was told to call (osquery: its
-	// 5-minute config refresh; the package reporter: its hourly run) and how often it really calls. Quiet
-	// after three of it.
+	// The interval it is judged by, in seconds: the longer of how often it was told to call (osquery and
+	// the Vedette reporter: their 5-minute config fetch; an outdated reporter: its hourly run) and how
+	// often it really calls. Quiet after three of it.
 	RhythmS int `json:"rhythm_s"`
 	// Reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its
 	// last call); never_reported = it calls but has delivered no result since it enrolled, after the first
@@ -153813,6 +153891,16 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) GetLastSeen() time.Time {
 // GetOs returns the value of Os.
 func (s *InventoryGetInventoryAgentsOKNodesItem) GetOs() InventoryGetInventoryAgentsOKNodesItemOs {
 	return s.Os
+}
+
+// GetOutdated returns the value of Outdated.
+func (s *InventoryGetInventoryAgentsOKNodesItem) GetOutdated() bool {
+	return s.Outdated
+}
+
+// GetProgram returns the value of Program.
+func (s *InventoryGetInventoryAgentsOKNodesItem) GetProgram() InventoryGetInventoryAgentsOKNodesItemProgram {
+	return s.Program
 }
 
 // GetQuietSince returns the value of QuietSince.
@@ -153863,6 +153951,16 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) SetLastSeen(val time.Time) {
 // SetOs sets the value of Os.
 func (s *InventoryGetInventoryAgentsOKNodesItem) SetOs(val InventoryGetInventoryAgentsOKNodesItemOs) {
 	s.Os = val
+}
+
+// SetOutdated sets the value of Outdated.
+func (s *InventoryGetInventoryAgentsOKNodesItem) SetOutdated(val bool) {
+	s.Outdated = val
+}
+
+// SetProgram sets the value of Program.
+func (s *InventoryGetInventoryAgentsOKNodesItem) SetProgram(val InventoryGetInventoryAgentsOKNodesItemProgram) {
+	s.Program = val
 }
 
 // SetQuietSince sets the value of QuietSince.
@@ -153920,6 +154018,49 @@ func (s *InventoryGetInventoryAgentsOKNodesItemOs) UnmarshalText(data []byte) er
 		return nil
 	case InventoryGetInventoryAgentsOKNodesItemOsLinux:
 		*s = InventoryGetInventoryAgentsOKNodesItemOsLinux
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What reports on the machine: osquery, or the Vedette package reporter the install script puts where
+// osquery does not run (Alpine and other musl systems, Arch, other architectures).
+type InventoryGetInventoryAgentsOKNodesItemProgram string
+
+const (
+	InventoryGetInventoryAgentsOKNodesItemProgramOsquery  InventoryGetInventoryAgentsOKNodesItemProgram = "osquery"
+	InventoryGetInventoryAgentsOKNodesItemProgramReporter InventoryGetInventoryAgentsOKNodesItemProgram = "reporter"
+)
+
+// AllValues returns all InventoryGetInventoryAgentsOKNodesItemProgram values.
+func (InventoryGetInventoryAgentsOKNodesItemProgram) AllValues() []InventoryGetInventoryAgentsOKNodesItemProgram {
+	return []InventoryGetInventoryAgentsOKNodesItemProgram{
+		InventoryGetInventoryAgentsOKNodesItemProgramOsquery,
+		InventoryGetInventoryAgentsOKNodesItemProgramReporter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryAgentsOKNodesItemProgram) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryAgentsOKNodesItemProgramOsquery:
+		return []byte(s), nil
+	case InventoryGetInventoryAgentsOKNodesItemProgramReporter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryAgentsOKNodesItemProgram) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryAgentsOKNodesItemProgram(data) {
+	case InventoryGetInventoryAgentsOKNodesItemProgramOsquery:
+		*s = InventoryGetInventoryAgentsOKNodesItemProgramOsquery
+		return nil
+	case InventoryGetInventoryAgentsOKNodesItemProgramReporter:
+		*s = InventoryGetInventoryAgentsOKNodesItemProgramReporter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -159318,7 +159459,10 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsBasis) UnmarshalText(data []byte
 type InventoryGetInventoryDevicesIDOKAssetOsCorrection struct {
 	// The OS the sources read without the correction (the value that would win); null when none reads one.
 	Detected NilInventoryGetInventoryDevicesIDOKAssetOsCorrectionDetected `json:"detected"`
-	// The sources read another OS: show "You set X on ; the last scan reads Y".
+	// The sources read another OS and the person has not kept theirs against that reading: show "You set
+	// X; the device states Y over SNMP" with Use detected (PATCH os "") and Keep mine (POST
+	// /inventory/devices/{id}/differs/os/keep with the detected value). A kept conflict says nothing until
+	// the sources read another value.
 	Disagrees bool      `json:"disagrees"`
 	SetAt     time.Time `json:"set_at"`
 	Value     string    `json:"value"`
@@ -172151,13 +172295,22 @@ func (s *InventoryPostIntakeOsqueryConfigOKScheduleItem) SetSnapshot(val OptBool
 }
 
 type InventoryPostIntakeOsqueryConfigReq struct {
-	NodeKey         string `json:"node_key"`
+	NodeKey string `json:"node_key"`
+	// Sent only by the Vedette package reporter (the install script's reporter for systems osquery does
+	// not run on): its version, digits. A node that sends it fetches its config every 5 minutes like
+	// osquery; anything that is not a version is ignored.
+	Reporter        OptString `json:"reporter"`
 	AdditionalProps InventoryPostIntakeOsqueryConfigReqAdditional
 }
 
 // GetNodeKey returns the value of NodeKey.
 func (s *InventoryPostIntakeOsqueryConfigReq) GetNodeKey() string {
 	return s.NodeKey
+}
+
+// GetReporter returns the value of Reporter.
+func (s *InventoryPostIntakeOsqueryConfigReq) GetReporter() OptString {
+	return s.Reporter
 }
 
 // GetAdditionalProps returns the value of AdditionalProps.
@@ -172168,6 +172321,11 @@ func (s *InventoryPostIntakeOsqueryConfigReq) GetAdditionalProps() InventoryPost
 // SetNodeKey sets the value of NodeKey.
 func (s *InventoryPostIntakeOsqueryConfigReq) SetNodeKey(val string) {
 	s.NodeKey = val
+}
+
+// SetReporter sets the value of Reporter.
+func (s *InventoryPostIntakeOsqueryConfigReq) SetReporter(val OptString) {
+	s.Reporter = val
 }
 
 // SetAdditionalProps sets the value of AdditionalProps.
@@ -172464,10 +172622,11 @@ func (s *InventoryPostIntakeOsqueryStatusReq) SetHostIdentifier(val OptString) {
 }
 
 type InventoryPostInventoryAgentsDevicesIDReportOK struct {
-	// Osquery = an osquery agent enrolled with this box reports on the device: Vedette can ask it to send
-	// its software now; wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the
-	// list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own
-	// packages every hour.
+	// Osquery = an agent enrolled with this box's osquery endpoints reports on the device (osquery itself
+	// or the Vedette package reporter, see program): Vedette can ask it to send its software now (an
+	// outdated reporter: no); wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull
+	// brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads
+	// its own packages every hour.
 	Agent InventoryPostInventoryAgentsDevicesIDReportOKAgent `json:"agent"`
 	// Agent osquery: when a new ask is possible (10 minutes after the last one) while that is still ahead;
 	// null otherwise.
@@ -172483,10 +172642,17 @@ type InventoryPostInventoryAgentsDevicesIDReportOK struct {
 	Off bool `json:"off"`
 	// Agent osquery: the machine's system, which picks the service commands to show; null otherwise.
 	Os NilInventoryPostInventoryAgentsDevicesIDReportOKOs `json:"os"`
+	// Agent osquery, program reporter: the reporter on the machine is older than the one this box installs
+	// (an hourly reporter included), so it cannot be asked to report now (409 reporter_outdated): show
+	// "run the install command again" with Show setup; false otherwise.
+	Outdated bool `json:"outdated"`
+	// Agent osquery: what reports on the machine, osquery or the Vedette package reporter; null otherwise.
+	Program NilInventoryPostInventoryAgentsDevicesIDReportOKProgram `json:"program"`
 	// State quiet: when the agent last called the box; null otherwise.
 	QuietSince NilDateTime `json:"quiet_since"`
-	// Agent osquery or wazuh: the interval its state is judged by, in seconds (osquery: the longer of its
-	// config refresh and how often it really calls; wazuh: the pull interval); null otherwise.
+	// Agent osquery or wazuh: the interval its state is judged by, in seconds (osquery and the Vedette
+	// reporter: the longer of its config refresh and how often it really calls, an outdated reporter its
+	// hourly run; wazuh: the pull interval); null otherwise.
 	RhythmS NilInt `json:"rhythm_s"`
 	// State quiet: no agent reports this device now (an ask reaches an osquery agent only when it is
 	// back); false otherwise.
@@ -172527,6 +172693,16 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) GetOff() bool {
 // GetOs returns the value of Os.
 func (s *InventoryPostInventoryAgentsDevicesIDReportOK) GetOs() NilInventoryPostInventoryAgentsDevicesIDReportOKOs {
 	return s.Os
+}
+
+// GetOutdated returns the value of Outdated.
+func (s *InventoryPostInventoryAgentsDevicesIDReportOK) GetOutdated() bool {
+	return s.Outdated
+}
+
+// GetProgram returns the value of Program.
+func (s *InventoryPostInventoryAgentsDevicesIDReportOK) GetProgram() NilInventoryPostInventoryAgentsDevicesIDReportOKProgram {
+	return s.Program
 }
 
 // GetQuietSince returns the value of QuietSince.
@@ -172584,6 +172760,16 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) SetOs(val NilInventoryPo
 	s.Os = val
 }
 
+// SetOutdated sets the value of Outdated.
+func (s *InventoryPostInventoryAgentsDevicesIDReportOK) SetOutdated(val bool) {
+	s.Outdated = val
+}
+
+// SetProgram sets the value of Program.
+func (s *InventoryPostInventoryAgentsDevicesIDReportOK) SetProgram(val NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) {
+	s.Program = val
+}
+
 // SetQuietSince sets the value of QuietSince.
 func (s *InventoryPostInventoryAgentsDevicesIDReportOK) SetQuietSince(val NilDateTime) {
 	s.QuietSince = val
@@ -172609,10 +172795,11 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) SetWazuhIntervalMinutes(
 	s.WazuhIntervalMinutes = val
 }
 
-// Osquery = an osquery agent enrolled with this box reports on the device: Vedette can ask it to send
-// its software now; wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the
-// list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own
-// packages every hour.
+// Osquery = an agent enrolled with this box's osquery endpoints reports on the device (osquery itself
+// or the Vedette package reporter, see program): Vedette can ask it to send its software now (an
+// outdated reporter: no); wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull
+// brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads
+// its own packages every hour.
 type InventoryPostInventoryAgentsDevicesIDReportOKAgent string
 
 const (
@@ -172703,6 +172890,49 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOKOs) UnmarshalText(data []b
 		return nil
 	case InventoryPostInventoryAgentsDevicesIDReportOKOsLinux:
 		*s = InventoryPostInventoryAgentsDevicesIDReportOKOsLinux
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What reports on the machine: osquery, or the Vedette package reporter the install script puts where
+// osquery does not run (Alpine and other musl systems, Arch, other architectures).
+type InventoryPostInventoryAgentsDevicesIDReportOKProgram string
+
+const (
+	InventoryPostInventoryAgentsDevicesIDReportOKProgramOsquery  InventoryPostInventoryAgentsDevicesIDReportOKProgram = "osquery"
+	InventoryPostInventoryAgentsDevicesIDReportOKProgramReporter InventoryPostInventoryAgentsDevicesIDReportOKProgram = "reporter"
+)
+
+// AllValues returns all InventoryPostInventoryAgentsDevicesIDReportOKProgram values.
+func (InventoryPostInventoryAgentsDevicesIDReportOKProgram) AllValues() []InventoryPostInventoryAgentsDevicesIDReportOKProgram {
+	return []InventoryPostInventoryAgentsDevicesIDReportOKProgram{
+		InventoryPostInventoryAgentsDevicesIDReportOKProgramOsquery,
+		InventoryPostInventoryAgentsDevicesIDReportOKProgramReporter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryAgentsDevicesIDReportOKProgram) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryAgentsDevicesIDReportOKProgramOsquery:
+		return []byte(s), nil
+	case InventoryPostInventoryAgentsDevicesIDReportOKProgramReporter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryAgentsDevicesIDReportOKProgram) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryAgentsDevicesIDReportOKProgram(data) {
+	case InventoryPostInventoryAgentsDevicesIDReportOKProgramOsquery:
+		*s = InventoryPostInventoryAgentsDevicesIDReportOKProgramOsquery
+		return nil
+	case InventoryPostInventoryAgentsDevicesIDReportOKProgramReporter:
+		*s = InventoryPostInventoryAgentsDevicesIDReportOKProgramReporter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -204480,6 +204710,51 @@ func (o NilInventoryGetInventoryAgentsDevicesIDReportOKOs) Or(d InventoryGetInve
 	return d
 }
 
+// NewNilInventoryGetInventoryAgentsDevicesIDReportOKProgram returns new NilInventoryGetInventoryAgentsDevicesIDReportOKProgram with value set to v.
+func NewNilInventoryGetInventoryAgentsDevicesIDReportOKProgram(v InventoryGetInventoryAgentsDevicesIDReportOKProgram) NilInventoryGetInventoryAgentsDevicesIDReportOKProgram {
+	return NilInventoryGetInventoryAgentsDevicesIDReportOKProgram{
+		Value: v,
+	}
+}
+
+// NilInventoryGetInventoryAgentsDevicesIDReportOKProgram is nullable InventoryGetInventoryAgentsDevicesIDReportOKProgram.
+type NilInventoryGetInventoryAgentsDevicesIDReportOKProgram struct {
+	Value InventoryGetInventoryAgentsDevicesIDReportOKProgram
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) SetTo(v InventoryGetInventoryAgentsDevicesIDReportOKProgram) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) SetToNull() {
+	o.Null = true
+	var v InventoryGetInventoryAgentsDevicesIDReportOKProgram
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) Get() (v InventoryGetInventoryAgentsDevicesIDReportOKProgram, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) Or(d InventoryGetInventoryAgentsDevicesIDReportOKProgram) InventoryGetInventoryAgentsDevicesIDReportOKProgram {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilInventoryGetInventoryAgentsDevicesIDReportOKState returns new NilInventoryGetInventoryAgentsDevicesIDReportOKState with value set to v.
 func NewNilInventoryGetInventoryAgentsDevicesIDReportOKState(v InventoryGetInventoryAgentsDevicesIDReportOKState) NilInventoryGetInventoryAgentsDevicesIDReportOKState {
 	return NilInventoryGetInventoryAgentsDevicesIDReportOKState{
@@ -206188,6 +206463,51 @@ func (o NilInventoryPostInventoryAgentsDevicesIDReportOKOs) Get() (v InventoryPo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilInventoryPostInventoryAgentsDevicesIDReportOKOs) Or(d InventoryPostInventoryAgentsDevicesIDReportOKOs) InventoryPostInventoryAgentsDevicesIDReportOKOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilInventoryPostInventoryAgentsDevicesIDReportOKProgram returns new NilInventoryPostInventoryAgentsDevicesIDReportOKProgram with value set to v.
+func NewNilInventoryPostInventoryAgentsDevicesIDReportOKProgram(v InventoryPostInventoryAgentsDevicesIDReportOKProgram) NilInventoryPostInventoryAgentsDevicesIDReportOKProgram {
+	return NilInventoryPostInventoryAgentsDevicesIDReportOKProgram{
+		Value: v,
+	}
+}
+
+// NilInventoryPostInventoryAgentsDevicesIDReportOKProgram is nullable InventoryPostInventoryAgentsDevicesIDReportOKProgram.
+type NilInventoryPostInventoryAgentsDevicesIDReportOKProgram struct {
+	Value InventoryPostInventoryAgentsDevicesIDReportOKProgram
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) SetTo(v InventoryPostInventoryAgentsDevicesIDReportOKProgram) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) SetToNull() {
+	o.Null = true
+	var v InventoryPostInventoryAgentsDevicesIDReportOKProgram
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) Get() (v InventoryPostInventoryAgentsDevicesIDReportOKProgram, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) Or(d InventoryPostInventoryAgentsDevicesIDReportOKProgram) InventoryPostInventoryAgentsDevicesIDReportOKProgram {
 	if v, ok := o.Get(); ok {
 		return v
 	}

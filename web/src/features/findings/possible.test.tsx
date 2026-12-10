@@ -1,8 +1,8 @@
 // Possible findings: the CVEs Vedette cannot decide, counted apart from the open findings, shown after them in By device and By fix
 // and on the device page, each with why it is undecided and the one input or answer that decides it; a check of their advisories
 // and the AI proposals a person confirms or rejects.
-import { describe, expect, it } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { suggestions } from './reviewKit'
@@ -16,7 +16,8 @@ const section = () => screen.findByRole('region', { name: 'Maybe affected' }, T)
 const onState = async (s: HTMLElement, state: RegExp) => {
   const chip = await within(s).findByRole('radio', { name: state }, T)
   if (chip.getAttribute('aria-checked') !== 'true') await userEvent.click(chip)
-  await within(s).findAllByRole('button', { name: /^Open CVE-/ }).catch(() => undefined)
+  // the state's lines are there, closed or already open onto their CVEs
+  await waitFor(() => expect(closedIn(s).length + cveRows(s).length).toBeGreaterThan(0), T)
   await openAll(s)
   await openAll(s)
 }
@@ -26,10 +27,12 @@ const saying = (s: HTMLElement, text: string) => cveRows(s).filter((r) => r.text
 const review = () => screen.findByRole('region', { name: 'Needs review' }, T)
 const stateChip = (name: RegExp) => within(screen.getByRole('radiogroup', { name: 'State' })).getByRole('radio', { name })
 const countOf = (el: Element) => Number(/(\d[\d,]*)$/.exec(el.textContent ?? '')?.[1]?.replace(/,/g, '') ?? 'NaN')
+/** The closed devices and lines in `root`, and its "Show all" buttons. */
+const closedIn = (root: HTMLElement) => within(root).queryAllByRole('button').filter((b) => (b.getAttribute('aria-expanded') === 'false' && !b.hasAttribute('aria-haspopup')) || /^Show all /.test(b.textContent ?? ''))
 /** Opens every closed device and line in `root`, and every "Show all". */
 async function openAll(root: HTMLElement) {
   for (let i = 0; i < 6; i++) {
-    const closed = within(root).queryAllByRole('button').filter((b) => (b.getAttribute('aria-expanded') === 'false' && !b.hasAttribute('aria-haspopup')) || /^Show all /.test(b.textContent ?? ''))
+    const closed = closedIn(root)
     if (!closed.length) return
     for (const b of closed) await userEvent.click(b)
   }
@@ -235,13 +238,21 @@ describe('Possible findings under Needs review', () => {
 
 describe('Checking possible findings and the AI proposals', () => {
   it('"Check N with AI" runs in the background, the status line says how far it is, and the end says when suggestions wait', async () => {
+    // The page reads the run every 2 s while it runs, and the box checks a few more at each read: the clock of those reads is fake and
+    // jumps from one read to the next, so the test waits for what the page says, not for 2 s at a time.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    onTestFinished(() => { vi.useRealTimers() })
     const before = possibleCounts()
     renderApp('/findings?tab=review')
     await review()
     const status = await screen.findByTestId('ai-status', {}, T)
     await userEvent.click(await within(status).findByRole('button', { name: `Check ${before.unchecked} with AI` }, T))
     expect(await within(status).findByText(/^Your AI is checking \d+ of \d+$/, {}, T)).toBeInTheDocument()
-    expect(await screen.findByText(/^Check finished: /, {}, { timeout: 20000 })).toBeInTheDocument()
+    for (let i = 0; i < 100 && !screen.queryByText(/^Check finished: /); i++) {
+      await act(async () => { vi.advanceTimersByTime(2000); await new Promise((r) => setTimeout(r, 20)) })
+    }
+    expect(await screen.findByText(/^Check finished: /, {}, T)).toBeInTheDocument()
+    vi.useRealTimers()
     await waitFor(() => expect(possibleCounts().unchecked).toBe(0), T)
     // nothing left to check: no "Check 0 with AI"
     await waitFor(() => expect(within(status).queryByRole('button', { name: /with AI$/ })).toBeNull(), T)

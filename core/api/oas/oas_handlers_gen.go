@@ -36209,8 +36209,10 @@ func (s *Server) handleInventoryPostIntakeOsqueryStatusRequest(args [0]string, a
 // list arrives, the box's config gives the agent's software queries (the same read-only queries,
 // nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as
 // it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no
-// osquery agent of this box reports on the device (Wazuh only, or none). 409 agent_off: a person
-// turned the agent off for this device. 404 not_found. Audited.
+// osquery agent of this box reports on the device (Wazuh only, or none). 409 reporter_outdated: the
+// Vedette package reporter on the machine is older than the one this box installs, so it cannot be
+// asked; running the install command on the machine again updates it. 409 agent_off: a person turned
+// the agent off for this device. 404 not_found. Audited.
 //
 // POST /inventory/agents/devices/{id}/report
 func (s *Server) handleInventoryPostInventoryAgentsDevicesIDReportRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36289,7 +36291,7 @@ func (s *Server) handleInventoryPostInventoryAgentsDevicesIDReportRequest(args [
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryAgentsDevicesIDReportOperation,
-			OperationSummary: "I updated it: ask the device's osquery agent to send its software now. For 15 minutes, or until its list arrives, the box's config gives the agent's software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited",
+			OperationSummary: "I updated it: ask the device's osquery agent to send its software now. For 15 minutes, or until its list arrives, the box's config gives the agent's software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 reporter_outdated: the Vedette package reporter on the machine is older than the one this box installs, so it cannot be asked; running the install command on the machine again updates it. 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited",
 			OperationID:      "inventory_post_inventory_agents_devices_id_report",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -37439,8 +37441,9 @@ func (s *Server) handleInventoryPostInventoryDevicesIDApproveRequest(args [1]str
 
 // handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest handles inventory_post_inventory_devices_id_differs_field_keep operation.
 //
-// Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources
-// read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
+// Keep the person's value against the detected one (INV-47), or a person's OS against the reading that
+// contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read
+// another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/keep
@@ -37535,7 +37538,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest(ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDDiffersFieldKeepOperation,
-			OperationSummary: "Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed",
+			OperationSummary: "Keep the person's value against the detected one (INV-47), or a person's OS against the reading that contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed",
 			OperationID:      "inventory_post_inventory_devices_id_differs_field_keep",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37602,7 +37605,8 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest(ar
 // handleInventoryPostInventoryDevicesIDDiffersFieldUseRequest handles inventory_post_inventory_devices_id_differs_field_use operation.
 //
 // Use the detected value: the person's own value of that field is removed, so the sources' reading is
-// the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409
+// the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS
+// (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/use
@@ -37697,7 +37701,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldUseRequest(arg
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDDiffersFieldUseOperation,
-			OperationSummary: "Use the detected value: the person's own value of that field is removed, so the sources' reading is the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed",
+			OperationSummary: "Use the detected value: the person's own value of that field is removed, so the sources' reading is the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed",
 			OperationID:      "inventory_post_inventory_devices_id_differs_field_use",
 			Body:             request,
 			RawBody:          rawBody,

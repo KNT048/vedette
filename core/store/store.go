@@ -38,6 +38,8 @@ type DB struct {
 
 	hookMu sync.Mutex
 	hooks  map[*sql.Tx][]func() // AfterCommit: run once the transaction committed, dropped when it rolls back
+
+	rows rowWatch // WatchRows
 }
 
 // ErrFrozen is what Write answers while the database is frozen.
@@ -322,6 +324,7 @@ func caller() (module, fn string) {
 // (t.FailNow in a test) the transaction is rolled back, so the writer connection is never leaked.
 // When ctx carries a wait limit (LimitWriteWait) and the writer stays taken past it, Write answers ErrBusy without running fn.
 // A transaction that holds the writer longer than SlowWrite is logged with its caller (no SQL, no values).
+// Once it committed it tells the WatchRows watchers what it changed, then runs the AfterCommit functions.
 func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	conn, err := db.writer(ctx)
 	if err != nil {
@@ -341,6 +344,11 @@ func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 			db.log.WarnContext(ctx, "store: a write transaction held the database writer", "module", mod, "caller", fn, "held", held.Round(time.Millisecond))
 		}
 	}()
+	rb, err := db.beginRows(conn) // nil while nobody watches
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", err)
+	}
+	defer rb.close() // before the writer goes back to the pool
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", err)
@@ -364,11 +372,16 @@ func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	if err := fn(tx); err != nil {
 		return err
 	}
+	if rb != nil {
+		db.rowsBeforeCommit(ctx, conn, tx, rb)
+	}
 	if err := tx.Commit(); err != nil {
+		db.rowsCommitted(conn, rb, true)
 		return fmt.Errorf("store: commit: %w", err)
 	}
 	committed = true
-	after = db.takeHooks(tx)
+	after = db.takeHooks(tx) // taken first: they still run if a watcher panics
+	db.rowsCommitted(conn, rb, false)
 	return nil
 }
 

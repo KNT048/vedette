@@ -697,9 +697,12 @@ describe('inventory: device types in two levels', () => {
     expect(within(screen.getByRole('heading', { level: 1 }).closest('header')!).getByText('Firewall (likely)')).toBeInTheDocument()
     expect(box).toHaveTextContent('Fortinet network card and port 22 (ssh)')
     expect(box).toHaveTextContent('scans still treat this device as unknown')
-    const picker = screen.getByRole('combobox', { name: 'Device type' })
+    await user.click(screen.getByRole('button', { name: 'Edit device type' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Device type' }, T)
+    const picker = within(dialog).getByRole('combobox', { name: 'Type' })
     expect(within(picker).getByRole('group', { name: 'Telephony' })).toBeInTheDocument()
     expect(within(picker).getByRole('option', { name: 'IP phone' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await user.click(within(box).getByRole('button', { name: 'Confirm: Firewall' }))
     await waitFor(() => expect(find('a-unk02').kind).toBe('firewall'), T)
     await waitFor(() => expect(screen.queryByTestId('kind-guess')).toBeNull(), T)
@@ -1010,10 +1013,16 @@ describe('inventory: device detail (S-INV-1)', () => {
   it('changing the type adds a manual observation and keeps the old one', async () => {
     const user = userEvent.setup()
     renderApp('/devices/a-nas01')
-    const select = await screen.findByRole('combobox', { name: 'Device type' }, T)
-    await user.selectOptions(select, 'server')
-    expect(await screen.findByText(/Type changed to Server\./, undefined, T)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Edit device type' }, T))
+    const dialog = await screen.findByRole('dialog', { name: 'Device type' }, T)
+    expect(within(dialog).getByRole('radio', { name: /^NAS/ })).toBeChecked() // the type a source reads, with its source
+    await user.click(within(dialog).getByRole('radio', { name: 'Another type' }))
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Type' }), 'server')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    // the dialog stays open on what the save did; the OS does not change with this type, so nothing is matched again
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^Type changed to Server\.$/)
     expect(find('a-nas01').kind).toBe('server')
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     await user.click(screen.getByRole('tab', { name: 'Observations' }))
     const obs = await screen.findByRole('table', { name: 'Observations for this device' }, T)
     await waitFor(() => expect(within(obs).getByText('Server')).toBeInTheDocument(), T)
@@ -1102,8 +1111,9 @@ describe('inventory: device detail (S-INV-1)', () => {
 
   it('the viewer role: every write control is locked', async () => {
     renderApp('/devices/a-nas02?tab=checks', { role: 'viewer' })
-    expect(await screen.findByRole('combobox', { name: 'Device type' }, T)).toBeDisabled()
     expect(await screen.findByRole('switch', { name: 'Fragile (one gentle scan only)' }, T)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Edit device type' })).toBeNull() // no edit a viewer cannot use
+    expect(screen.queryByRole('button', { name: 'Edit OS or firmware' })).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Notes about the device' })).toBeDisabled()
     expect(await moreItem(userEvent.setup(), 'Remove from list')).toHaveAttribute('aria-disabled', 'true')
     await userEvent.keyboard('{Escape}')

@@ -154,10 +154,11 @@ detail is in its doc comment.
   full package version and source package for distribution matching (`fullVersion`: Debian's, Alpine's, or rpm's
   `epoch:version-release` with its binary package name, whose case rpm keeps; `TestPackagedRpmRowKeepsFullVersionAndBinaryName`). An agent's reading (osquery, Wazuh, the box) also keeps who built
   the package (`inv_software_reading.pkg_meta`, `pkgmeta.go`: `core/observe.PkgMeta` cleaned at the boundary by `PkgMeta.Clean`: origin
-  `distribution`/`vendor`, archive label, repo host, maintainer domain, rpm vendor, homepage host; never a name or an e-mail address;
+  `distribution`/`vendor`/`upstream` (the last only on agent-intake's Kernel row of an apk or pacman list: the upstream release the
+  machine runs, read from uname -r), archive label, repo host, maintainer domain, rpm vendor, homepage host; never a name or an e-mail address;
   NULL when none). It moves with the reading (`itemEvidence`), is cleared by a list without it, is never stored for a sensor, and
   stays on the box (PRIVACY.md "Who built each package"). The matcher's input carries its origin (`MatchSoftware.PkgOrigin`:
-  `distribution`, `vendor` or "" when not known) and the metadata as kept (`MatchSoftware.Meta`, cleaned again when read).
+  `distribution`, `vendor`, `upstream` or "" when not known) and the metadata as kept (`MatchSoftware.Meta`, cleaned again when read).
   A source's list that changes anything findings reads of a reading is a change of the device's software, as a new release is
   (`inventory.software.changed` and the device matched again): `readView` holds those fields (display, versions, source package, CPE,
   packaged, who set it, the whole pkg_meta; never the confidence, which a scan's score moves and no verdict reads), and ReplaceSoftware compares each
@@ -250,7 +251,11 @@ detail is in its doc comment.
 - **INV-51** `DeviceRefs` says both whether a device is approved and whether it is ignored.
 - **INV-46** A device's manual-source time is when a person last entered something, never a report.
 - **INV-47** A value a person entered keeps winning; the device page says when a trusted source reads another (`detected_differs`),
-  and the person can use it or keep theirs (`inv_detected_keep`).
+  and the person can use it or keep theirs (`inv_detected_keep`). A person's OS that a source contradicts is not a difference but
+  its own block (`os_correction.disagrees`); Use detected and Keep take it the same way, and a kept one clears `disagrees` until
+  the sources read another value. A keep holds for the pair (the person's value, the value read): when the person's value of the
+  field changes (set, cleared, Use detected) every keep of that field goes. Within that pair a reading that goes A → B → A stays
+  quiet on A again (the keep of A remains), and a second Keep of a kept value is 409 `detected_changed`.
 - **INV-11** Deleting a device deletes its findings (the count is shown first); the removal stays (INV-59).
 - **INV-27** Device kinds come from `content/devicetypes/types.json`; each kind acts as one of the base kinds for fragility and
   scanning.

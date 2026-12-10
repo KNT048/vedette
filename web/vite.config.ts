@@ -89,7 +89,7 @@ export default defineConfig({
     configure: (proxy) => { if (process.env.VEDETTE_DEV_API?.startsWith('https:')) proxy.on('proxyReq', (req) => { const h = String(req.getHeader('host') ?? ''); if (h && req.getHeader('origin') === `http://${h}`) req.setHeader('origin', `https://${h}`) }) } } }, watch: { ignored: ['**/qa-shots/**', '**/test-results/**', '**/playwright-report/**'] } },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./src/test/setup.ts', './src/test/toasts.ts'],
     css: false,
     include: ['src/**/*.test.{ts,tsx}'],
     testTimeout: 15000,

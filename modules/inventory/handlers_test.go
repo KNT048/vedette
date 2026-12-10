@@ -26,9 +26,12 @@ type api struct {
 	gate *servertest.Gate
 }
 
-func newAPI(t *testing.T) *api {
+func newAPI(t *testing.T) *api { return newAPIWith(t) }
+
+// newAPIWith is newAPI with more options for the service.
+func newAPIWith(t *testing.T, opts ...opt) *api {
 	t.Helper()
-	e := newEnv(t, withKEV(fakeKEV{cves: map[string][]string{"fortinet|fortios": {"CVE-2024-0001"}}}))
+	e := newEnv(t, append([]opt{withKEV(fakeKEV{cves: map[string][]string{"fortinet|fortios": {"CVE-2024-0001"}}})}, opts...)...)
 	if _, err := e.svc.EnsureBox(e.ctx(), inventory.BoxInfo{Hostname: "vedette-hq", IP: "192.168.10.2"}); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +172,7 @@ func TestHandlersRolesAndShapes(t *testing.T) {
 			swID = s.(map[string]any)["id"].(string)
 		}
 	}
-	a.want("DELETE", "/inventory/devices/"+id+"/software/"+swID, "operator", "", 204, "")
+	a.want("DELETE", "/inventory/devices/"+id+"/software/"+swID, "operator", "", 200, "")
 	a.want("DELETE", "/inventory/devices/"+id+"/software/"+swID, "operator", "", 404, "not_found")
 
 	// catalog

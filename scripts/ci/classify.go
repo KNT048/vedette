@@ -159,6 +159,7 @@ var guardPackages = []string{
 	"core/conn/write",              // write connector contract
 	"core/modreg",                  // every module's manifest loads
 	"core/orgtime",                 // a time shown to people goes through orgtime
+	"core/outcome",                 // every route that triggers a device match returns what came of it
 	"core/pki",                     // certificate handling stays inside core/pki
 	"core/productid",               // product-identity helpers are used, not re-implemented
 	"core/server",                  // route ownership: every operation maps to a module with a manifest

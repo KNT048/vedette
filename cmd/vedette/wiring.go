@@ -1566,6 +1566,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	}
 	// Backlog: findings the reconcile job creates for old KEV entries are backlog, silent for notify (findings does not import notify).
 	cfg := findings.ServiceConfig{DB: d.DB, Audit: d.Audit, Inventory: inv, Feeds: feed, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d), Backlog: events.WithBaseline,
+		Life:      ctx,                      // a match a person's write left running ends with the server
 		HaveSince: findingsHave(fs.Store()), // "I have this" on Home scopes the one device it declared
 		Applied:   mitigationApplied,        // a merge keeps the finding a person marked a mitigation item applied on
 		Lifecycle: d.Lifecycle,              // a merge that folds two findings tells mitigation and response (registerLifecycle)
@@ -1573,6 +1574,14 @@ func buildServices(ctx context.Context, d *deps) error {
 	cfg.Urgency = urgencySources(d) // the urgency pass: feeds' signals, the devices' types and exposure, the intrusion alerts
 	if d.Bus != nil {
 		cfg.Publisher = findingsPublisher{d.Bus}
+		// the outcome of a person's write: whether a device was matched past the write, and whether the reader is (findings outcome.go)
+		cfg.EventHead = d.Bus.Head
+		cfg.MatchPast = func(seq int64) bool { return d.Bus.Past(subFindingsMatch, seq) }
+		cfg.PendingFor = func(ctx context.Context, devices []string) (bool, error) { return matchPending(ctx, d, devices) }
+		cfg.BaselineFor = func(ctx context.Context, devices []string) ([]string, error) { return matchBaseline(ctx, d, devices) }
+	}
+	if d.Inventory != nil {
+		cfg.OthersChanged = d.Inventory.OthersChangedSoftware // "includes other changes": the software history since the write
 	}
 	// a vendor's package no catalogue names gets its product from its package metadata and feeds' identity index (metaidentity.go)
 	makers := &findingsMakers{st: fs.Store(), on: feed.on}
@@ -1793,7 +1802,7 @@ func matchDevices(d *deps) events.BatchHandler {
 			if g.baseline {
 				mctx = events.WithBaseline(ctx)
 			}
-			_, err := d.Findings.OnMatchChanged(mctx, g.asset)
+			_, err := d.Findings.MatchForEvents(mctx, g.asset, g.at, g.last)
 			switch {
 			case err == nil, errors.Is(err, findings.ErrUnknownAsset):
 			case ctx.Err() != nil: // the reader's own call ended (its timeout, the stop): from this device on, handed again
@@ -1811,11 +1820,33 @@ func matchDevices(d *deps) events.BatchHandler {
 	}
 }
 
-// matchGroup is one match of a device for a page of events: under the old-news mark or not, and the index of its first event.
+// matchPending says whether the findings.match reader has events still to handle that ask a match of one of the devices (findings'
+// PendingFor: a person's write made while they wait includes their change in its outcome), by the reader's own rule (matchGroups).
+func matchPending(ctx context.Context, d *deps, devices []string) (bool, error) {
+	return d.Bus.Waiting(ctx, subFindingsMatch, "asset_id", devices, func(dl events.Delivery) bool { return len(matchGroups([]events.Delivery{dl})) > 0 })
+}
+
+// matchBaseline is the devices of devices for which the findings.match reader still has an event under the old-news mark (findings'
+// BaselineFor: a person's write leaves them to the reader, so their backlog stays old news).
+func matchBaseline(ctx context.Context, d *deps, devices []string) ([]string, error) {
+	w, err := d.Bus.WaitingFor(ctx, subFindingsMatch, "asset_id", devices, func(dl events.Delivery) bool {
+		return dl.Baseline && len(matchGroups([]events.Delivery{dl})) > 0
+	})
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(w)), nil
+}
+
+// matchGroup is one match of a device for a page of events: under the old-news mark or not, the index of its first event, when that
+// event was written (at), and the last of its events (last: a match of the device that read past it makes this one needless; 0 for a
+// baseline, which is always matched under its mark).
 type matchGroup struct {
 	asset    string
 	baseline bool
 	first    int
+	at       time.Time
+	last     int64
 }
 
 // matchGroups is the matches a page of events asks for, in the order their devices first appear: one per device and old-news mark
@@ -1824,7 +1855,7 @@ type matchGroup struct {
 // (AssetEvent.Match); its software changes and inventory.match.changed always do.
 func matchGroups(ds []events.Delivery) []matchGroup {
 	var out []matchGroup
-	seen := map[matchGroup]bool{}
+	seen := map[matchGroup]int{} // by device and mark: the group's index in out
 	for i, dl := range ds {
 		var ev struct {
 			AssetID string `json:"asset_id"`
@@ -1837,11 +1868,18 @@ func matchGroups(ds []events.Delivery) []matchGroup {
 			continue // the device changed, but nothing the matcher reads of it
 		}
 		k := matchGroup{asset: ev.AssetID, baseline: dl.Baseline}
-		if !seen[k] {
-			seen[k] = true
-			k.first = i
-			out = append(out, k)
+		if j, ok := seen[k]; ok {
+			if !k.baseline {
+				out[j].last = dl.Seq
+			}
+			continue
 		}
+		seen[k] = len(out)
+		k.first, k.at = i, dl.At
+		if !k.baseline {
+			k.last = dl.Seq
+		}
+		out = append(out, k)
 	}
 	return out
 }

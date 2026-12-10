@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/lifecycle"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/outcome"
 	"github.com/knt048/vedette/core/store"
 	hostapi "github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
@@ -43,7 +45,8 @@ func newInventory(d *deps) *inventory.Service {
 	}
 	cfg := inventory.Config{Zone: orgTimeZone(d), DB: d.DB, Audit: d.Audit, Modules: d.Reg, Clock: d.Clock, Log: d.Log, Events: pub, KEV: feedsKEV{d}, BoxOwnedIPs: owned,
 		Findings: findingCounts{d}, Risk: findingCounts{d}, WazuhAgents: wazuhAgents{d}.addresses, DeclaredOS: declaredOS, OSVersion: findings.OSVersion,
-		SNMPOf: sourceFacts{d}.snmp, AgentOf: sourceFacts{d}.agent, AskAgent: sourceFacts{d}.askAgent, Lifecycle: d.Lifecycle, TrustSince: d.BoxCASince}
+		SNMPOf: sourceFacts{d}.snmp, AgentOf: sourceFacts{d}.agent, AskAgent: sourceFacts{d}.askAgent, Lifecycle: d.Lifecycle, TrustSince: d.BoxCASince,
+		MatchOutcome: matchOutcome(d)}
 	if d.Handshakes != nil {
 		cfg.TLSRefusals = d.Handshakes.Refusals
 	}
@@ -374,4 +377,28 @@ func optionalTime(t time.Time) *string {
 	}
 	s := store.FormatTS(t)
 	return &s
+}
+
+// matchOutcome is inventory.Config.MatchOutcome: a person's write that changes what findings reads of a device is matched in the
+// request by findings (Settle), which says what came of it. Findings is built after the inventory, so it is looked up when asked;
+// while the findings module is off (or not built) the write is saved and its outcome says so (findings_off).
+func matchOutcome(d *deps) inventory.MatchOutcome {
+	return func(ctx context.Context, actor string, devices []string, write func(ctx context.Context) ([]string, error)) (outcome.Outcome, error) {
+		if d.Findings == nil || d.Reg != nil && !d.Reg.Enabled("findings") {
+			since := time.Now().UTC().Truncate(time.Millisecond)
+			if d.Clock != nil {
+				since = d.Clock().UTC().Truncate(time.Millisecond)
+			}
+			matched, err := write(ctx)
+			if err != nil {
+				return outcome.Outcome{}, err
+			}
+			ids := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(devices), matched...))))
+			if ids == nil {
+				ids = []string{}
+			}
+			return outcome.Outcome{State: outcome.FindingsOff, Since: outcome.Millis{Time: since}, Devices: ids}, nil
+		}
+		return d.Findings.Settle(ctx, devices, actor, write)
+	}
 }

@@ -147,7 +147,7 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 				b, whole := a, a
 				b.DefaultStatus, whole.DefaultStatus = DefaultUnknown, DefaultUnaffected
 				if got, _, ok := entryRows(b, reads); ok && len(got) > 0 && !slices.ContainsFunc(got, unbounded) {
-					if _, complete, _ := entryRows(whole, reads); complete {
+					if _, complete, _ := entryVersions(whole, reads); complete { // the versions' word, whatever systems the entry names
 						if _, ok := belowStarts(got); ok {
 							a, older = b, true
 						}
@@ -1033,7 +1033,7 @@ type cnaSpan struct {
 // of a system ("Windows Server 2019", "Linux(R580)") speaks for the system's family, but not for its other releases: it is not complete
 // (a version it does not list is not stated unaffected on the family).
 func entryRows(a cnaAffected, reads func(start, end string, incl bool) bool) (rows []Range, complete, ok bool) {
-	systems, some, ok := recordSystems(a.Platforms)
+	systems, some, ok := recordSystems(a.Platforms, a.Vendor, a.Product)
 	if !ok || len(systems) > 0 && reads != nil {
 		return nil, false, false // only some models, or systems of a scheme's product: the rows would name every device of the product
 	}
@@ -1255,6 +1255,8 @@ var (
 
 // archWords are the platforms that name a processor or say "all": they do not limit which devices run the product (the entries of
 // each processor give the same versions). "unknown" says the vendor did not name one (Microsoft's older records): no limit either.
+// An entry that names one rarer processor only ("POWER8", "RISC-V") may be a flaw of that processor's build alone: read for every
+// device it widens the product's affected versions on purpose (a finding the device's own build may not have), never narrows them.
 // Any other platform (an operating system, a model) limits it, and Vedette does not guess.
 var archWords = map[string]bool{
 	"x64-based systems": true, "arm64-based systems": true, "32-bit systems": true, "64-bit systems": true, "x86-based systems": true,
@@ -1270,7 +1272,7 @@ var archWords = map[string]bool{
 // limit it: every installation of the product has them.
 func anyPlatform(ps []string) bool {
 	for _, p := range ps {
-		if !archWords[strings.ToLower(strings.TrimSpace(p))] {
+		if !archWords[platformWord(p)] {
 			return false
 		}
 	}
@@ -1289,28 +1291,41 @@ var systemWords = map[string]string{
 // systemTargets are the target_sw words of systemWords.
 var systemTargets = map[string]bool{"windows": true, "macos": true, "linux": true, "android": true, "iphone_os": true}
 
+// platformWord is a platform as anyPlatform and recordSystems read it: its words joined by single blanks, in lower case.
+func platformWord(p string) string { return strings.ToLower(strings.Join(strings.Fields(p), " ")) }
+
 // recordSystems are the operating systems an entry's platforms limit it to, as target_sw words, sorted and once each; none when the
-// platforms do not limit it (anyPlatform). some says a platform names only some releases or editions of its system ("Windows Server
-// 2019", "Linux(R580)", "Ubuntu 24.04 LTS"; systemFamilies) or a build of the product for it (".NET 8.0 runtime installed on Linux"):
-// read as the system's family, it is not the vendor's word on the family's other releases. ok is false when a platform is neither a
-// processor word nor an operating system (a model, "Unix", "XenServer, VMware vSphere, … Linux KVM"): which devices it means is not
-// known.
-func recordSystems(ps []string) (systems []string, some, ok bool) {
+// platforms do not limit it (anyPlatform), or when one of them is "unknown" (the vendor does not know: any system, beside a system
+// it names too). some says a platform names only some releases or editions of its system ("Windows Server 2019", "Linux(R580)",
+// "Ubuntu 24.04 LTS"; systemFamilies) or a build of the product for it (".NET 8.0 runtime installed on Linux", with vendor and product
+// the entry's own names): read as the system's family, it is not the vendor's word on the family's other releases. ok is false when
+// a platform is neither a processor word nor an operating system (a model, "Unix", "XenServer, VMware vSphere, … Linux KVM", "All
+// platforms except for Windows"): which devices it means is not known.
+func recordSystems(ps []string, vendor, product string) (systems []string, some, ok bool) {
 	add := func(sys string) {
 		if !slices.Contains(systems, sys) {
 			systems = append(systems, sys)
 		}
 	}
+	unknown := false
 	for _, p := range ps {
-		w := strings.ToLower(strings.Join(strings.Fields(p), " "))
-		if archWords[w] {
+		w := platformWord(p)
+		switch {
+		case w == "unknown":
+			unknown = true
+			continue
+		case archWords[w]:
 			continue
 		}
 		if sys, known := systemWords[w]; known {
 			add(sys)
 			continue
 		}
-		fams, known := systemFamilies(w)
+		// ASCII before lower case: a look-alike (the Kelvin sign) folds into an ASCII letter
+		if !printableASCII(strings.Join(strings.Fields(p), " ")) {
+			return nil, false, false
+		}
+		fams, known := systemFamilies(w, vendor+" "+product)
 		if !known {
 			return nil, false, false
 		}
@@ -1318,6 +1333,9 @@ func recordSystems(ps []string) (systems []string, some, ok bool) {
 			add(sys)
 		}
 		some = true
+	}
+	if unknown {
+		return nil, false, true
 	}
 	slices.Sort(systems)
 	return systems, some, true
@@ -1348,6 +1366,17 @@ var releaseWords = map[string]bool{
 	"azure": true, "jetson": true, "cumulus": true, "gnu": true, "os": true,
 }
 
+// negationWords say a platform is about other systems than it names, or a part of one ("All platforms except for Windows", "Not for
+// Linux", "Windows Subsystem for Linux"): such a platform is never read as the system it names.
+var negationWords = map[string]bool{
+	"not": true, "no": true, "non": true, "except": true, "excluding": true, "exclude": true, "without": true, "but": true,
+	"other": true, "than": true, "unaffected": true, "never": true, "only": true, "subsystem": true,
+}
+
+// hostWords are the words of the runtime a product is a component of that a build for one system names beside the product's own
+// (Microsoft's ".NET 8.0 runtime installed on Linux" for the package System.Security.Cryptography.Xml).
+var hostWords = map[string]bool{"net": true, "runtime": true, "sdk": true}
+
 var (
 	// platformText is the characters a platform systemFamilies reads may hold (lower case): letters, digits and the marks of releases.
 	platformText = regexp.MustCompile(`^[a-z0-9 .,()/_+-]{1,100}$`)
@@ -1358,16 +1387,21 @@ var (
 )
 
 // systemFamilies reads a platform w (lower case, single spaces) that names some releases or editions of operating systems, or a build
-// of the product for one: the families, as target_sw words. ok is false for any other platform, and for one longer than 100 bytes or
-// with another character than platformText's.
-func systemFamilies(w string) (fams []string, ok bool) {
-	if !platformText.MatchString(w) {
+// of the product for one: the families, as target_sw words. names is the entry's vendor and product: the words a build for one system
+// may name before "for", "installed on" or "running on" ("Microsoft Teams for Android"), beside numbers, marks and hostWords. ok is
+// false for any other platform, for one with a word of negationWords, and for one longer than 100 bytes or with another character
+// than platformText's.
+func systemFamilies(w, names string) (fams []string, ok bool) {
+	if !platformText.MatchString(w) || slices.ContainsFunc(letterRun.FindAllString(w, -1), func(t string) bool { return negationWords[t] }) {
 		return nil, false
 	}
 	if m := buildFor.FindStringSubmatch(w); m != nil {
-		// "Microsoft Teams for Android": the product's words name no system (else "Windows Subsystem for Linux" is a Windows build)
-		if slices.ContainsFunc(letterRun.FindAllString(m[1], -1), func(t string) bool { return familyWords[t] != "" }) {
-			return nil, false
+		own := letterRun.FindAllString(strings.ToLower(names), -1)
+		for _, t := range letterRun.FindAllString(m[1], -1) {
+			// the product's own words, never a system's ("Windows Terminal for Linux" names two systems)
+			if familyWords[t] != "" || !slices.Contains(own, t) && !hostWords[t] {
+				return nil, false
+			}
 		}
 		return []string{systemWords[m[2]]}, true
 	}

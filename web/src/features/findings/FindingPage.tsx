@@ -30,6 +30,7 @@ import { useWalls } from './firewall'
 import { PackView } from './Recommendation'
 import { FixGuide, FixLineOf } from './WhatToDo'
 import { GeneralChecks } from './Hardening'
+import { HeldNotice } from './HeldNotice'
 import { OtherHardwareNotice } from './OtherHardware'
 import { FindingUpdate } from './Updated'
 import { isCommunity } from './research'
@@ -239,6 +240,8 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
       {open ? null : <ClosedNotice f={f} handled={v?.handled} />}
       {/* the vendor lists the CVE only on other hardware than the device's model: why it stays open, and Not relevant for this one */}
       {open && v?.other_hardware ? <OtherHardwareNotice hw={v.other_hardware} cve={f.cve} findingId={f.id} device={v.device} /> : null}
+      {/* held open: no longer seen, nothing proves it gone; after an update, what the device runs now and Confirm patched */}
+      {open && v?.held && !v.other_hardware ? <HeldNotice held={v.held} cve={f.cve} findingId={f.id} device={v.device} /> : null}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {open ? <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section> : null}

@@ -690,6 +690,10 @@ func optional(s string) *string {
 type heldJS struct {
 	Cause string `json:"cause"`
 	At    string `json:"at"`
+	// Note is the newest held event's note (what changed and what the data states), Version the version the device runs now when it
+	// moved since the finding was found (the page offers to confirm it patched); nil when none.
+	Note    *string `json:"note"`
+	Version *string `json:"version"`
 }
 
 // heldOf is the held line of an open finding the closing gate holds: its cause and the time of the newest held event (when it was held,
@@ -698,14 +702,20 @@ func heldOf(f Finding, evs []Event) *heldJS {
 	if f.State != StateOpen || f.held() == "" {
 		return nil
 	}
-	at := f.UpdatedAt
+	out := &heldJS{Cause: string(heldCause(f.held())), At: store.FormatTS(f.UpdatedAt)}
 	for i := len(evs) - 1; i >= 0; i-- {
 		if evs[i].Kind == EvHeld {
-			at = evs[i].TS
+			out.At = store.FormatTS(evs[i].TS)
+			if d := evs[i].Detail; d.Note != "" {
+				out.Note = &d.Note
+			}
+			if d := evs[i].Detail; d.ToVersion != "" {
+				out.Version = &d.ToVersion
+			}
 			break
 		}
 	}
-	return &heldJS{Cause: string(heldCause(f.held())), At: store.FormatTS(at)}
+	return out
 }
 
 type reopenedJS struct {
@@ -758,9 +768,9 @@ func eventOf(e Event) (eventJS, bool) {
 		return eventJS{}, false
 	}
 	out := eventJS{TS: store.FormatTS(e.TS), Actor: e.Actor, Kind: string(e.Kind), Note: optional(e.Detail.Note)}
-	if e.Kind == EvHeld {
+	if e.Kind == EvHeld && (e.Detail.ToVersion == "" || e.Detail.Note == "") {
 		out.Note = optional(strings.TrimSpace(HeldWords(GateCause(e.Detail.Why)) + " " + e.Detail.Note))
-	}
+	} // after an update the note says it all, the reason with it (movedWhy): never the reason twice
 	if e.Kind == EvReviewDue {
 		out.Note = optional("The review day " + e.Detail.AcceptedUntil + " came.")
 	}

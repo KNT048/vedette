@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -28,11 +29,45 @@ func branchTrain(r VersionRange) []string {
 }
 
 // onBranchTrain says ver is a release of the train a vendor's range names (branchTrain): its leading numbers are the train's.
-func onBranchTrain(ver string, r VersionRange) bool {
-	t := branchTrain(r)
+func onBranchTrain(ver string, r VersionRange) bool { return onTrain(ver, branchTrain(r)) }
+
+// onTrain says ver is written as plain numbers whose leading ones are train t ("10.5").
+func onTrain(ver string, t []string) bool {
 	if len(t) == 0 || !plainNumeric(ver) {
 		return false
 	}
 	v := strings.Split(strings.TrimPrefix(ver, "v"), ".")
 	return len(v) >= len(t) && slices.Equal(v[:len(t)], t)
+}
+
+// branchFixPast is, for version ver, the fix of a CVE record's range for one release line (VersionRange.VendorBranch) on whose train
+// ver is and at or past whose end it is: the release the record states fixes that line, and the train ("10.5"). ok is false when there
+// is none, and, as fixTrainReadings reads a fix on its train, when a range of the train starts above ver (the flaw came back: a later
+// release of the line is affected again) or a release of the train at or after the fix is listed affected (the fix did not hold).
+func branchFixPast(ver string, v Vuln) (fix, train string, ok bool) {
+	var t []string
+	for _, af := range v.Affected {
+		r := af.Range
+		if !r.VendorBranch || r.EndExcl == "" || !onBranchTrain(ver, r) {
+			continue
+		}
+		if o, cmpOK := compareBound(ver, r.EndExcl); cmpOK && o >= 0 && (fix == "" || compareOr(r.EndExcl, fix) > 0) {
+			fix, t = r.EndExcl, branchTrain(r)
+		}
+	}
+	if fix == "" {
+		return "", "", false
+	}
+	for _, af := range v.Affected {
+		r := af.Range
+		if start := cmp.Or(r.StartIncl, r.StartExcl); onTrain(start, t) {
+			if o, cmpOK := compareBound(ver, start); !cmpOK || o < 0 {
+				return "", "", false
+			}
+		}
+		if onTrain(r.EndIncl, t) && compareOr(r.EndIncl, fix) >= 0 {
+			return "", "", false
+		}
+	}
+	return fix, strings.Join(t, "."), true
 }

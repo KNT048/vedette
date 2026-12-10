@@ -534,6 +534,9 @@ type Evidence struct {
 	// Held is, on an open finding the match no longer detects that nothing proves gone, the closing gate's cause (GateCause): the
 	// finding stays open and listed until the data detects it again (cleared then), proves it gone, or a person handles it (TrHeld).
 	Held GateCause `json:",omitempty"`
+	// HeldWhy is, on a held finding, the note of its newest held event (gateGone.why: what changed and what the data states, "" when
+	// the cause says it all): a hold whose note changes (the device moved to another version) is told again. Stored only.
+	HeldWhy string `json:",omitempty"`
 	// Recheck is, on a finding Vedette closed as data_corrected before the closing gate decided such closes (migration 0009 marks
 	// them), the closing gate's one look still to come: the next match that reads its CVE asks the gate and opens it, held, unless the
 	// gate proves it gone (TrRecheck). Stored only.

@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -238,6 +239,9 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			saidBy = personSaid[k] // the person's answer on the AI's reading (or rejection of it) ended it
 		}
 		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "", communityShadow(sts, lines, byCVE, f), now)
+		if !g.closes() && g.why == "" && how.via == ViaVersionMoved { // held after an update: say what the device runs now and why
+			g.why = movedWhy(clean(lines[f.SoftwareID].sw.Display), how, byCVE[f.CVE], GateCause(cmp.Or(g.cause, string(CauseNoProof))))
+		}
 		_, evs, err := s.step(ctx, tx, f, false, goneTrigger(g, how, saidBy, proofReason(how.via, proofs[k]), now), emit)
 		if err != nil {
 			return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)

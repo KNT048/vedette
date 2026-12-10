@@ -35,6 +35,7 @@ type evidenceDoc struct {
 	Read      *readDoc     `json:"read,omitempty"`      // Stored only (Evidence.Read); apiEvidence leaves it out
 	Identity  *identityDoc `json:"identity,omitempty"`  // Evidence.Identity: the chosen product of the line the finding rests on (the AI's or the package metadata's)
 	Held      GateCause    `json:"held,omitempty"`      // Stored only (Evidence.Held): the closing gate's cause a finding is held open by
+	HeldWhy   string       `json:"held_why,omitempty"`  // Stored only (Evidence.HeldWhy): the newest held event's note
 	Recheck   bool         `json:"recheck,omitempty"`   // Stored only (Evidence.Recheck): the closing gate's one look at an older close is still to come
 	Community bool         `json:"community,omitempty"` // Stored only (Evidence.Community): the reading the finding rests on is the shared feed's; the lists read it (CveRow.community)
 	Hardware  *hardwareDoc `json:"hardware,omitempty"`  // Stored only (Evidence.Hardware): the View and the lists read it (View.other_hardware, CveRow.other_hardware)
@@ -77,7 +78,7 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 	if e == nil {
 		return nil
 	}
-	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source, Held: e.Held, Recheck: e.Recheck, Community: e.Community,
+	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source, Held: e.Held, HeldWhy: e.HeldWhy, Recheck: e.Recheck, Community: e.Community,
 		MitigationSilence: e.MitigationSilence}
 	if n := e.Identity; n != nil {
 		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,
@@ -101,7 +102,7 @@ func apiEvidence(e *Evidence) *evidenceDoc {
 	if d != nil {
 		// the identity is the View's (View.identity); the held cause is the View's (View.held); the community mark is the row's (CveRow.community)
 		// and the hardware note the View's (View.other_hardware)
-		d.Read, d.Identity, d.Held, d.Recheck, d.Community, d.MitigationSilence, d.Hardware = nil, nil, "", false, false, false, nil
+		d.Read, d.Identity, d.Held, d.Recheck, d.Community, d.MitigationSilence, d.Hardware, d.HeldWhy = nil, nil, "", false, false, false, nil, ""
 	}
 	return d
 }
@@ -110,7 +111,7 @@ func (d *evidenceDoc) evidence() *Evidence {
 	if d == nil {
 		return nil
 	}
-	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source, Held: d.Held, Recheck: d.Recheck, Community: d.Community,
+	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source, Held: d.Held, HeldWhy: d.HeldWhy, Recheck: d.Recheck, Community: d.Community,
 		MitigationSilence: d.MitigationSilence}
 	if n := d.Identity; n != nil {
 		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,

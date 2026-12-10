@@ -90240,7 +90240,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetVerifie
 // An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
 // stated fix or a person closes it) and says why.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
-	// When it was held, or its cause last changed.
+	// When it was held, or its cause or note last changed.
 	At time.Time `json:"at"`
 	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
 	// another installation of the product; conflict_may_cover = a statement still says this version may be
@@ -90261,6 +90261,15 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
+	// What changed and what the data states, when the cause alone does not say it: after an update, "The
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
+	Note NilString `json:"note"`
+	// The version the device runs now, when it moved since the finding was found: the page offers to
+	// confirm the finding patched. null otherwise.
+	Version NilString `json:"version"`
 }
 
 // GetAt returns the value of At.
@@ -90273,6 +90282,16 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) GetCau
 	return s.Cause
 }
 
+// GetNote returns the value of Note.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) GetNote() NilString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) GetVersion() NilString {
+	return s.Version
+}
+
 // SetAt sets the value of At.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetAt(val time.Time) {
 	s.At = val
@@ -90281,6 +90300,16 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetAt(
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetCause(val FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) {
 	s.Cause = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // Why the closing gate does not prove a finding gone: other_installation = the only statement is about
@@ -104301,7 +104330,7 @@ func (s *FindingsGetFindingsIDViewOKHandledVia) UnmarshalText(data []byte) error
 // An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
 // stated fix or a person closes it) and says why.
 type FindingsGetFindingsIDViewOKHeld struct {
-	// When it was held, or its cause last changed.
+	// When it was held, or its cause or note last changed.
 	At time.Time `json:"at"`
 	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
 	// another installation of the product; conflict_may_cover = a statement still says this version may be
@@ -104322,6 +104351,15 @@ type FindingsGetFindingsIDViewOKHeld struct {
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
+	// What changed and what the data states, when the cause alone does not say it: after an update, "The
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
+	Note NilString `json:"note"`
+	// The version the device runs now, when it moved since the finding was found: the page offers to
+	// confirm the finding patched. null otherwise.
+	Version NilString `json:"version"`
 }
 
 // GetAt returns the value of At.
@@ -104334,6 +104372,16 @@ func (s *FindingsGetFindingsIDViewOKHeld) GetCause() FindingsGetFindingsIDViewOK
 	return s.Cause
 }
 
+// GetNote returns the value of Note.
+func (s *FindingsGetFindingsIDViewOKHeld) GetNote() NilString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsIDViewOKHeld) GetVersion() NilString {
+	return s.Version
+}
+
 // SetAt sets the value of At.
 func (s *FindingsGetFindingsIDViewOKHeld) SetAt(val time.Time) {
 	s.At = val
@@ -104342,6 +104390,16 @@ func (s *FindingsGetFindingsIDViewOKHeld) SetAt(val time.Time) {
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsIDViewOKHeld) SetCause(val FindingsGetFindingsIDViewOKHeldCause) {
 	s.Cause = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsGetFindingsIDViewOKHeld) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsIDViewOKHeld) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // Why the closing gate does not prove a finding gone: other_installation = the only statement is about
@@ -109173,7 +109231,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetVerified(va
 // An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
 // stated fix or a person closes it) and says why.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
-	// When it was held, or its cause last changed.
+	// When it was held, or its cause or note last changed.
 	At time.Time `json:"at"`
 	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
 	// another installation of the product; conflict_may_cover = a statement still says this version may be
@@ -109194,6 +109252,15 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
+	// What changed and what the data states, when the cause alone does not say it: after an update, "The
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
+	Note NilString `json:"note"`
+	// The version the device runs now, when it moved since the finding was found: the page offers to
+	// confirm the finding patched. null otherwise.
+	Version NilString `json:"version"`
 }
 
 // GetAt returns the value of At.
@@ -109206,6 +109273,16 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) GetCause()
 	return s.Cause
 }
 
+// GetNote returns the value of Note.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) GetNote() NilString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) GetVersion() NilString {
+	return s.Version
+}
+
 // SetAt sets the value of At.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetAt(val time.Time) {
 	s.At = val
@@ -109214,6 +109291,16 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetAt(val 
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetCause(val FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) {
 	s.Cause = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // Why the closing gate does not prove a finding gone: other_installation = the only statement is about
@@ -135042,7 +135129,7 @@ func (s *FindingsPostFindingsIDReopenOKHandledVia) UnmarshalText(data []byte) er
 // An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
 // stated fix or a person closes it) and says why.
 type FindingsPostFindingsIDReopenOKHeld struct {
-	// When it was held, or its cause last changed.
+	// When it was held, or its cause or note last changed.
 	At time.Time `json:"at"`
 	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
 	// another installation of the product; conflict_may_cover = a statement still says this version may be
@@ -135063,6 +135150,15 @@ type FindingsPostFindingsIDReopenOKHeld struct {
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
+	// What changed and what the data states, when the cause alone does not say it: after an update, "The
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
+	Note NilString `json:"note"`
+	// The version the device runs now, when it moved since the finding was found: the page offers to
+	// confirm the finding patched. null otherwise.
+	Version NilString `json:"version"`
 }
 
 // GetAt returns the value of At.
@@ -135075,6 +135171,16 @@ func (s *FindingsPostFindingsIDReopenOKHeld) GetCause() FindingsPostFindingsIDRe
 	return s.Cause
 }
 
+// GetNote returns the value of Note.
+func (s *FindingsPostFindingsIDReopenOKHeld) GetNote() NilString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsPostFindingsIDReopenOKHeld) GetVersion() NilString {
+	return s.Version
+}
+
 // SetAt sets the value of At.
 func (s *FindingsPostFindingsIDReopenOKHeld) SetAt(val time.Time) {
 	s.At = val
@@ -135083,6 +135189,16 @@ func (s *FindingsPostFindingsIDReopenOKHeld) SetAt(val time.Time) {
 // SetCause sets the value of Cause.
 func (s *FindingsPostFindingsIDReopenOKHeld) SetCause(val FindingsPostFindingsIDReopenOKHeldCause) {
 	s.Cause = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsPostFindingsIDReopenOKHeld) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsPostFindingsIDReopenOKHeld) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // Why the closing gate does not prove a finding gone: other_installation = the only statement is about
@@ -140006,7 +140122,7 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledVia) UnmarshalText(data []byte) 
 // An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
 // stated fix or a person closes it) and says why.
 type FindingsPostFindingsIDUnverifyOKHeld struct {
-	// When it was held, or its cause last changed.
+	// When it was held, or its cause or note last changed.
 	At time.Time `json:"at"`
 	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
 	// another installation of the product; conflict_may_cover = a statement still says this version may be
@@ -140027,6 +140143,15 @@ type FindingsPostFindingsIDUnverifyOKHeld struct {
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
+	// What changed and what the data states, when the cause alone does not say it: after an update, "The
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
+	Note NilString `json:"note"`
+	// The version the device runs now, when it moved since the finding was found: the page offers to
+	// confirm the finding patched. null otherwise.
+	Version NilString `json:"version"`
 }
 
 // GetAt returns the value of At.
@@ -140039,6 +140164,16 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) GetCause() FindingsPostFindingsID
 	return s.Cause
 }
 
+// GetNote returns the value of Note.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) GetNote() NilString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) GetVersion() NilString {
+	return s.Version
+}
+
 // SetAt sets the value of At.
 func (s *FindingsPostFindingsIDUnverifyOKHeld) SetAt(val time.Time) {
 	s.At = val
@@ -140047,6 +140182,16 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) SetAt(val time.Time) {
 // SetCause sets the value of Cause.
 func (s *FindingsPostFindingsIDUnverifyOKHeld) SetCause(val FindingsPostFindingsIDUnverifyOKHeldCause) {
 	s.Cause = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // Why the closing gate does not prove a finding gone: other_installation = the only statement is about
@@ -144956,7 +145101,7 @@ func (s *FindingsPostFindingsIDVerifyOKHandledVia) UnmarshalText(data []byte) er
 // An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
 // stated fix or a person closes it) and says why.
 type FindingsPostFindingsIDVerifyOKHeld struct {
-	// When it was held, or its cause last changed.
+	// When it was held, or its cause or note last changed.
 	At time.Time `json:"at"`
 	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
 	// another installation of the product; conflict_may_cover = a statement still says this version may be
@@ -144977,6 +145122,15 @@ type FindingsPostFindingsIDVerifyOKHeld struct {
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
+	// What changed and what the data states, when the cause alone does not say it: after an update, "The
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
+	Note NilString `json:"note"`
+	// The version the device runs now, when it moved since the finding was found: the page offers to
+	// confirm the finding patched. null otherwise.
+	Version NilString `json:"version"`
 }
 
 // GetAt returns the value of At.
@@ -144989,6 +145143,16 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) GetCause() FindingsPostFindingsIDVe
 	return s.Cause
 }
 
+// GetNote returns the value of Note.
+func (s *FindingsPostFindingsIDVerifyOKHeld) GetNote() NilString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsPostFindingsIDVerifyOKHeld) GetVersion() NilString {
+	return s.Version
+}
+
 // SetAt sets the value of At.
 func (s *FindingsPostFindingsIDVerifyOKHeld) SetAt(val time.Time) {
 	s.At = val
@@ -144997,6 +145161,16 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) SetAt(val time.Time) {
 // SetCause sets the value of Cause.
 func (s *FindingsPostFindingsIDVerifyOKHeld) SetCause(val FindingsPostFindingsIDVerifyOKHeldCause) {
 	s.Cause = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsPostFindingsIDVerifyOKHeld) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsPostFindingsIDVerifyOKHeld) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // Why the closing gate does not prove a finding gone: other_installation = the only statement is about

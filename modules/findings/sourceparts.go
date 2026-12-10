@@ -35,10 +35,14 @@ import (
 
 // sourceParts maps the line of every source part of device a to the line that stands for it; nil when there is none.
 func sourceParts(a Asset) map[string]string {
+	d := distroOfOS(a.OS)
+	if d == nil || d.id == DistroRHEL {
+		return nil
+	}
 	groups := map[string][]Software{}
 	var keys []string
 	for _, s := range a.Software {
-		src, ok := unnamedBinary(a, s)
+		src, ok := unnamedBinary(d, s)
 		if !ok {
 			continue
 		}
@@ -79,9 +83,13 @@ func sourceParts(a Asset) map[string]string {
 
 // sourceLines maps the line of every unnamed binary of device a that sourceParts groups, at any release, to its source package.
 func sourceLines(a Asset) map[string]string {
+	d := distroOfOS(a.OS)
+	if d == nil || d.id == DistroRHEL {
+		return nil
+	}
 	var out map[string]string
 	for _, s := range a.Software {
-		if src, ok := unnamedBinary(a, s); ok {
+		if src, ok := unnamedBinary(d, s); ok {
 			if out == nil {
 				out = map[string]string{}
 			}
@@ -91,11 +99,11 @@ func sourceLines(a Asset) map[string]string {
 	return out
 }
 
-// unnamedBinary is the source package, as the distribution's data names it (securitySource), of an agent's package row of device a
-// that its distribution built and the catalogue does not name: its vendor and product its own name and its match key that name alone
+// unnamedBinary is the source package, as the data of d (the distribution of the device's OS) names it (securitySource), of an agent's
+// package row that d built and the catalogue does not name: its vendor and product its own name and its match key that name alone
 // (no exploited-list key of another product), no product of the catalogue by that name, no product chosen for it (AIProduct), not a
 // kernel's part. ok is false for any other row.
-func unnamedBinary(a Asset, s Software) (string, bool) {
+func unnamedBinary(d *distroData, s Software) (string, bool) {
 	if s.ID == "" || !s.Packaged || s.builtBy() != "agent" || s.PkgSource == "" || s.PkgVersion == "" || s.AIProduct != nil ||
 		!strings.EqualFold(s.Vendor, s.Product) {
 		return "", false
@@ -109,9 +117,7 @@ func unnamedBinary(a Asset, s Software) (string, bool) {
 			return "", false
 		}
 	}
-	in := swInfoOn(s, a) // a package another party built is read as its upstream product (in.packaged false), never by the data
-	d := in.pkgDistro
-	if !in.packaged || d == nil || d.id == DistroRHEL || d.kernelPart(s) {
+	if upstreamPackage(d, s) || d.kernelPart(s) { // a package another party built is read as its upstream product, never by d's data
 		return "", false
 	}
 	return securitySource(d.id, strings.ToLower(strings.TrimSpace(s.PkgSource))), true
@@ -168,7 +174,7 @@ func (s *Service) foldSourceParts(ctx context.Context, tx *sql.Tx, a Asset) erro
 		_, line, _ := strings.Cut(k, "\x1f")
 		kept := groups[k][0]
 		if len(groups[k]) > 1 {
-			if kept, err = s.foldGroup(ctx, tx, groups[k], false); err != nil {
+			if kept, err = s.foldGroup(ctx, tx, groups[k], true); err != nil { // an open finding over one the data closed
 				return err
 			}
 		}

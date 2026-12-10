@@ -148,6 +148,12 @@ type MatchSoftware struct {
 	// Meta is the reading's whole pkg_meta as kept (INV-28: hosts and labels, never a name or an address): findings tells from it who
 	// made a package no catalogue names (its maintainer's domain, its homepage and repository hosts). Zero on every other reading.
 	Meta observe.PkgMeta
+	// Ports are the TCP ports a network scan's reading (source nmap or scan) was read on, lowest first: the service a finding of it is
+	// about (readingPorts); nil for every other reading, or when no open port names it.
+	Ports []int
+	// Platform is a person's answer about the system the line runs on (INV-60), on every reading of the line, while the evidence it was
+	// given against holds (lineBasis); nil when there is none or it no longer holds. Never the device's OS.
+	Platform *PlatformSaid
 }
 
 // MatchDevice is a device with its software, for the matcher of findings.
@@ -216,6 +222,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if d.AgentOS, err = osFrom(ctx, q, id, "agent"); err != nil {
 		return MatchDevice{}, false, err
 	}
+	agentOS := d.AgentOS // what the agent reports, before a person's OS stands for it: the basis of an answer about a line's system
 	if d.SNMPOS, d.SNMPOSAt, err = osFromAt(ctx, q, id, "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
@@ -232,7 +239,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 			}
 		}
 	}
-	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc); err != nil {
+	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, agentOS); err != nil {
 		return MatchDevice{}, false, err
 	}
 	return d, true, nil
@@ -240,26 +247,27 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 
 // matchSoftware reads what the matcher compares of a device: each present line's effective reading, then every other reading
 // Resolve keeps for matching (an older second install, another port: the line's id, the reading's version and source); and the
-// lines a person said are not installed, for MatchDevice.NotInstalled.
-func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location) (live, notInstalled []MatchSoftware, err error) {
+// lines a person said are not installed, for MatchDevice.NotInstalled. agentOS is the OS the device's own agent reports (the basis of
+// a person's answer about a line's system, INV-60).
+func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location, agentOS string) (live, notInstalled []MatchSoftware, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT s.id, s.vendor, s.product, s.product_key, s.state, ifnull(s.not_installed_by, ''), ifnull(s.not_installed_at, ''),
-		`+guessLine+`, `+readingCols+`, ifnull(r.pkg_meta, '')
+		ifnull(s.platform, ''), `+guessLine+`, `+readingCols+`, ifnull(r.pkg_meta, '')
 		FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
 		WHERE s.asset_id = ? AND (`+liveSW+` OR `+notInstalledSW+`) ORDER BY s.display, s.id, r.source, r.instance, r.addr_id`, id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("inventory: read software: %w", err)
 	}
 	type line struct {
-		id, vendor, product, key, state, markedBy, markedAt string
-		guess                                               bool
-		readings                                            []Reading
+		id, vendor, product, key, state, markedBy, markedAt, platform string
+		guess                                                         bool
+		readings                                                      []Reading
 	}
 	var lines []*line
 	for rows.Next() {
 		var l line
 		var r Reading
 		var meta string
-		if err := rows.Scan(&l.id, &l.vendor, &l.product, &l.key, &l.state, &l.markedBy, &l.markedAt, &l.guess,
+		if err := rows.Scan(&l.id, &l.vendor, &l.product, &l.key, &l.state, &l.markedBy, &l.markedAt, &l.platform, &l.guess,
 			&r.Source, &r.Instance, &r.Display, &r.Version, &r.PkgVersion, &r.PkgSource, &r.CPE, &r.SetBy, &r.Packaged, &r.Confidence, &r.FirstSeen, &r.SeenAt, &r.Addr,
 			&meta); err != nil {
 			_ = rows.Close()
@@ -276,14 +284,26 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, nil, fmt.Errorf("inventory: read software: %w", err)
 	}
+	var svcs []basisService // the device's open ports, read once when a line was read by a network scan
+	if slices.ContainsFunc(lines, func(l *line) bool {
+		return slices.ContainsFunc(l.readings, func(r Reading) bool { return r.Source == "nmap" || r.Source == "scan" })
+	}) {
+		if svcs, err = deviceServices(ctx, q, id); err != nil {
+			return nil, nil, err
+		}
+	}
 	live = []MatchSoftware{}
 	for _, l := range lines {
 		res := Resolve(LineState{State: statePresent}, l.readings)
 		keys := matchKeys(l.key, l.guess)
+		said := readPlatformSaid(l.platform)
+		if said != nil && said.Basis != lineBasis(l.readings, svcs, agentOS) { // the evidence moved since: it no longer holds (INV-60)
+			said = nil
+		}
 		row := func(r Reading) MatchSoftware {
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,
-				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: r.pkgMeta}
+				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: r.pkgMeta, Ports: readingPorts(r, svcs), Platform: said}
 		}
 		entry, det := entryOf(l.readings), detectedOf(l.readings)
 		if l.state == stateNotInstalled {

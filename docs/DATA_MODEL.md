@@ -177,6 +177,8 @@ deleted by age.
 | `exp_service` | Open ports on a target's public addresses, with `first_seen`, `last_seen` and `state`. |
 | `exp_issue` | Anything a scan engine reports as wrong (`surface`, `nuclei`, `zap`, `openvas`, `match`), with the same handling vocabulary as findings. |
 | `exp_scan` | Per-run facts of an exposure scan, keyed by its `core_run`. |
+| `exp_deep_setting` | One row per target: the check groups of a scan a person starts, and the speed, the ports and web paths to skip and the report email of every scan of the target. No row is the defaults. |
+| `exp_schedule_setting` | One row per target: the check groups of its automatic scans (the runs its schedule `exposure.target:<id>` starts) and the stored confirmation of their risky groups (version, sentence, who, when). No row is every group off. A row does not mean a schedule exists. |
 | `exp_setting`, `exp_ignored`, `exp_attempt` | Module settings and last-run state, public IPs a person ignored, and the rate limit of proof attempts. |
 
 What changed between scans is read from `first_seen`, `last_seen` and `state`, not from a diff of documents.

@@ -3,6 +3,7 @@ package exposure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/server"
 )
 
@@ -314,6 +316,60 @@ func (h *ExposureHandlers) ExposurePutExposureTreeIDDeepSettings(ctx context.Con
 		return nil, ToAPIError(err)
 	}
 	return into[oas.ExposurePutExposureTreeIDDeepSettingsOK](n)
+}
+
+// autoScanBody is the body of PUT /exposure/tree/{id}/auto-scan as the service reads it (the field names are the contract's).
+type autoScanBody struct {
+	Enabled        bool          `json:"enabled"`
+	PausedUntil    *time.Time    `json:"paused_until"`
+	Rule           schedule.Rule `json:"rule"`
+	Checks         AutoChecks    `json:"checks"`
+	RiskAckVersion string        `json:"risk_ack_version"`
+}
+
+// ExposurePutExposureTreeIDAutoScan implements exposure_put_exposure_tree_id_auto_scan (admin): the node's automatic scans, their
+// schedule and checks in one write. A rule the schedule refuses is 400 with its field, as PUT /schedules/{owner_key} answers it.
+func (h *ExposureHandlers) ExposurePutExposureTreeIDAutoScan(ctx context.Context, req *oas.ExposurePutExposureTreeIDAutoScanReq, params oas.ExposurePutExposureTreeIDAutoScanParams) (*oas.ExposurePutExposureTreeIDAutoScanOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	raw, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("exposure: reading the automatic scans: %w", err)
+	}
+	var in autoScanBody
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return nil, apierr.Invalid("The automatic scans could not be read: " + err.Error())
+	}
+	if err := h.svc.PutAutoScan(ctx, Actor{ID: p.ID, Email: p.Email, Admin: p.Role == routes.Admin}, params.ID, AutoScanEdit(in)); err != nil {
+		var re *schedule.RuleError
+		if errors.As(err, &re) {
+			return nil, apierr.Invalid(re.Message).With("field", re.Field)
+		}
+		return nil, ToAPIError(err)
+	}
+	n, err := h.svc.Node(ctx, params.ID)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return into[oas.ExposurePutExposureTreeIDAutoScanOK](n)
+}
+
+// ExposureDeleteExposureTreeIDAutoScan implements exposure_delete_exposure_tree_id_auto_scan (admin): the node's automatic scans go.
+func (h *ExposureHandlers) ExposureDeleteExposureTreeIDAutoScan(ctx context.Context, params oas.ExposureDeleteExposureTreeIDAutoScanParams) (*oas.ExposureDeleteExposureTreeIDAutoScanOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	if err := h.svc.DeleteAutoScan(ctx, Actor{ID: p.ID, Email: p.Email, Admin: p.Role == routes.Admin}, params.ID); err != nil {
+		return nil, ToAPIError(err)
+	}
+	n, err := h.svc.Node(ctx, params.ID)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return into[oas.ExposureDeleteExposureTreeIDAutoScanOK](n)
 }
 
 // ExposurePostExposureIssuesHandle implements exposure_post_exposure_issues_handle (operator): handle open issues with one resolution.

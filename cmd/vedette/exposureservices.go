@@ -87,8 +87,8 @@ func modeGroups(m exposure.ScanMode) nmapargv.Groups {
 	return nmapGroups(m.DoS, m.Logins, m.Change)
 }
 
-// fullSettings are the deep-scan settings of t's nmap runs of kind: the full sweep runs the script groups of the target's settings
-// (not the run's: a scheduled scan's full sweep runs them too, as before the settings), the default scan only skips ports.
+// fullSettings are the deep-scan settings of t's nmap runs of kind: the full sweep runs the script groups of the run's settings
+// (ScanTarget.Groups: a person's scan the deep-scan settings, an automatic scan its own checks), the default scan only skips ports.
 func fullSettings(t exposure.ScanTarget, kind nmapargv.Kind) sensoractive.DeepSettings {
 	set := sensoractive.DeepSettings{Groups: nmapargv.AllGroups, SkipPorts: t.SkipPorts}
 	if kind.IsFull() {

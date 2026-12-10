@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import kev from '@/mocks/fixtures/kev.json'
 import { API, audit, body, CIDR_RE, currentUser, fail, guard, IPV4_RE } from '@/mocks/http'
 import { assetsStore, boxInfo, installStore, isOn, findingsStore } from '@/mocks/stores'
-import { closeNotInstalled, matchAssetToKev, rematchOs, reopenNotInstalled } from '@/mocks/match'
+import { closeNotInstalled, matchAssetToKev, reopenNotInstalled } from '@/mocks/match'
 import { collection, dataMode, daysAgo, newId, nowIso, peek } from '@/mocks/db'
 import { boxAddress, networkStore, spanStatusOf } from '@/mocks/network'
 import type { Asset, AssetKind, ObsSource, Software } from '@/lib/types'
@@ -242,13 +242,7 @@ function derive(a: Asset): StoredObs[] {
   // A device a person adds by hand under a name SNMP_READS knows reads back what that device answers over SNMP (dev data).
   const read = manual && !own && a.hostname ? SNMP_READS[a.hostname.toLowerCase()] : undefined
   if (read) for (const [f, v] of Object.entries(read) as [ObsField, string][]) push(f, v, 'snmp', 0.9, daysAgo(0))
-  for (const r of OS_READS[a.id] ?? []) push('os', r.value, r.source, r.confidence, daysAgo(r.days))
   return out
-}
-/** The OS readings of a sample device whose OS in use is a person's: the Junos switch set to FreeBSD by hand, which its SNMP answer
- *  states as JUNOS and a network scan's fingerprint reads as FreeBSD (dev data: the device page's OS conflict and its editor). */
-const OS_READS: Record<string, { value: string; source: ObsSource; confidence: number; days: number }[]> = {
-  'a-sw02': [{ value: 'JUNOS 15.1R7.9', source: 'snmp', confidence: 0.9, days: 0 }, { value: 'FreeBSD 11.X', source: 'nmap', confidence: 0.85, days: 2 }],
 }
 /** What a device of a given hand-entered host name answers over SNMP: `make dev` then shows the notice "Detected host name ...". */
 export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
@@ -257,8 +251,6 @@ export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
 
 // INV-47 (modules/inventory/detected.go): a value a person entered wins; a trusted source (agent, SNMP) that reads another one is a difference.
 const keptStore = collection<Record<string, string[]>>('inv_detected_keep', () => ({}))
-/** A keep holds for the pair (the person's value, the value read): the person's value of the field changed, so its keeps go. */
-const forgetKept = (id: string, field: string) => keptStore.update((m) => ({ ...m, [id]: (m[id] ?? []).filter((k) => !k.startsWith(`${field}\u0000`)) }))
 const DETECTED_FIELDS = ['hostname', 'vendor', 'model', 'os', 'kind'] as const
 type DetectedField = (typeof DETECTED_FIELDS)[number]
 const foldText = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -276,23 +268,6 @@ function sameValue(field: DetectedField, a: string, b: string, makerOf = ''): bo
   }
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
-/** INV-41 (modules/inventory/corrections.go): the OS a person set, with what the sources read without it. A device added by hand
- *  whose OS comes from its declared software row has none: that OS is the row's (Observed.software_id). */
-const sameOs = (a: string, b: string) => { const x = a.trim().toLowerCase(), y = b.trim().toLowerCase(); return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `) }
-function osCorrectionOf(a: Asset): DeviceDetail['asset']['os_correction'] {
-  const c = readOsCorrection(a)
-  // a conflict the person kept their OS against says nothing until the sources read another value (inv_detected_keep)
-  return c?.disagrees && c.detected && (keptStore.get()[a.id] ?? []).includes(`os\u0000${c.detected.value}`) ? { ...c, disagrees: false } : c
-}
-function readOsCorrection(a: Asset): DeviceDetail['asset']['os_correction'] {
-  if (a.os?.software_id) return undefined
-  const list = obsOf(a).filter((o) => o.field === 'os')
-  const mine = list.filter((o) => o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
-  if (!mine) return undefined
-  const best = list.filter((o) => o.source !== 'manual' && o.source !== 'declared').sort((x, y) => -compareObs(x, y))[0]
-  const detected = best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at, ...(osGuess(best) ? { basis: 'guess' as const } : {}) } : null
-  return { value: mine.value, set_at: mine.seen_at, detected, disagrees: !!detected && !sameOs(detected.value, mine.value) }
-}
 const rows0 = (list: { field: string; value: string }[]) => list.find((o) => o.field === 'vendor')?.value ?? ''
 function differsOf(a: Asset): NonNullable<DeviceDetail['detected_differs']> {
   const list = markCurrent(obsOf(a))
@@ -307,16 +282,9 @@ function differsOf(a: Asset): NonNullable<DeviceDetail['detected_differs']> {
   }
   return out
 }
-/** The difference a person acts on: a detected difference, or a person's OS a source contradicts (its own block, osCorrectionOf). */
-function differsFor(a: Asset, field: string, detected: unknown): NonNullable<DeviceDetail['detected_differs']>[number] | undefined {
-  const d = differsOf(a).find((x) => x.field === field && x.detected === detected)
-  if (d || field !== 'os') return d
-  const c = osCorrectionOf(a) // a kept conflict is gone here, as a kept difference is
-  return c?.disagrees && c.detected && c.detected.value === detected ? { field: 'os', entered: c.value, detected: c.detected.value, source: c.detected.source, seen_at: c.detected.seen_at } : undefined
-}
 function detectedChoice(request: Request, a: Asset, field: string, detected: unknown): Response | DetectedField {
   if (!(DETECTED_FIELDS as readonly string[]).includes(field)) return fail(400, 'bad_field', 'The field is one of hostname, vendor, model, os or kind.')
-  if (!differsFor(a, field, detected)) return fail(409, 'detected_changed', 'The detected value is no longer different from yours, or it changed. Reload the page to see what the device reads now.')
+  if (!differsOf(a).some((d) => d.field === field && d.detected === detected)) return fail(409, 'detected_changed', 'The detected value is no longer different from yours, or it changed. Reload the page to see what the device reads now.')
   void request
   return field as DetectedField
 }
@@ -1153,8 +1121,7 @@ export const handlers = [
     // INV-46: the newest manual observation or manual software row; a device added by hand with neither: when it was added
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
-    const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1316,21 +1283,13 @@ export const handlers = [
     if (!a) return notFound(request)
     const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string }>(request)
     const patch: Partial<Asset> = {}
-    let rematch = false
     if (b.os !== undefined) { // INV-41: a person's OS wins over every source and drives matching; empty clears it
       const os = typeof b.os === 'string' ? b.os.trim() : null
       if (os === null || os.length > 200 || /[<>]/.test(os)) return fail(400, 'bad_os', 'The operating system is at most 200 characters and cannot contain < or >.')
-      const had = obsOf(a).filter((o) => o.field === 'os' && o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
-      if (os ? had?.value !== os : !!had) { // the same OS again, or a clear with none set, changes nothing and matches nothing
-        // one correction per device: the previous one goes, and with it what the person kept against a reading (the pair changed)
-        obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === 'os' && o.source === 'manual')) }))
-        forgetKept(a.id, 'os')
-        if (os) addObs(a, 'os', os, 'manual', 1)
-        const best = markCurrent(obsOf(a)).find((o) => o.field === 'os' && o.current)
-        patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
-        audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
-        rematch = true
-      }
+      if (os) addObs(a, 'os', os, 'manual', 1)
+      else obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === 'os' && o.source === 'manual')) }))
+      patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : obsOf({ ...a }).filter((o) => o.field === 'os' && o.source !== 'manual').map((o) => ({ value: o.value, source: o.source, confidence: o.confidence, seen_at: o.seen_at }))[0] ?? null
+      audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
     }
     if (b.name !== undefined) { // the name in Vedette, as the backend checks it (trimmed, at most 64 characters, no < or >; empty clears it)
       const n = typeof b.name === 'string' ? b.name.trim() : null
@@ -1350,7 +1309,6 @@ export const handlers = [
       if (!KINDS.includes(b.kind)) return fail(400, 'bad_kind', `Device type must be one of: ${KINDS.join(', ')}.`)
       if (b.kind !== a.kind) {
         addObs(a, 'kind', b.kind, 'manual', 1)
-        forgetKept(a.id, 'kind')
         patch.kind = b.kind
         if (!metaStore.get()[a.id]?.fragile_manual) patch.fragile = policyFragile(b.kind)
         audit('inventory.set_kind', nameOf(a, a.kind), `${a.kind} → ${b.kind}`)
@@ -1368,7 +1326,7 @@ export const handlers = [
       audit('inventory.set_notes', nameOf(a, a.kind))
     }
     assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, ...patch } : x)))
-    if (rematch) { matchAssetToKev(a.id); rematchOs(a.id) }
+    if (b.os !== undefined) matchAssetToKev(a.id)
     return HttpResponse.json({ ok: true })
   }),
 
@@ -1430,13 +1388,11 @@ export const handlers = [
     const detected = (await body<{ detected: string }>(request)).detected
     const field = detectedChoice(request, a, String(params.field), detected)
     if (field instanceof Response) return field
-    const d = differsFor(a, field, detected)!
+    const d = differsOf(a).find((x) => x.field === field)!
     obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === field && o.source === 'manual')) }))
-    forgetKept(a.id, field)
     const read = { value: d.detected, source: d.source, confidence: 0.9, seen_at: d.seen_at }
     assetsStore.update((l) => l.map((x) => (x.id !== a.id ? x : field === 'hostname' ? { ...x, hostname: d.detected } : field === 'kind' ? { ...x, kind: d.detected as AssetKind } : { ...x, [field]: read })))
     audit('inventory.use_detected', nameOf(a, a.kind), `${field}: ${d.entered} → ${d.detected}`)
-    if (field !== 'hostname') rematchOs(a.id) // the OS, model, maker and type feed matching
     return HttpResponse.json({ ok: true })
   }),
 

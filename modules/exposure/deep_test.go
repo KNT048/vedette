@@ -310,14 +310,12 @@ func TestContract_INV28_Deep_EveryAddressOnce(t *testing.T) {
 	if deepOf(s, ipB).Deep != DeepScanned || deepOf(s, ipPriv).Deep != "" || deepOf(s, ipV6).Deep != "" {
 		t.Fatalf("hosts %+v", s.Hosts)
 	}
-	// a scan the box runs by itself never runs them, at any address
+	// an automatic scan without confirmed risky checks never runs them, at any address
 	d.seams.mu.Lock()
 	d.seams.services, d.seams.templates = nil, nil
 	d.seams.mu.Unlock()
 	d.advance(ScanEvery)
-	if _, err := d.svc.Scan(d.ctx(), SystemUser, d.dom.ID); err != nil {
-		t.Fatal(err)
-	}
+	d.scanAutoNow(d.dom.ID)
 	d.seams.mu.Lock()
 	defer d.seams.mu.Unlock()
 	if len(d.seams.templates) == 0 {
@@ -325,7 +323,7 @@ func TestContract_INV28_Deep_EveryAddressOnce(t *testing.T) {
 	}
 	for _, c := range d.seams.templates {
 		if c.st.Mode.Disruptive {
-			t.Fatalf("a scheduled scan ran the disruptive checks at %s", c.ip)
+			t.Fatalf("an automatic scan ran the disruptive checks at %s", c.ip)
 		}
 	}
 }
@@ -396,10 +394,11 @@ func TestContract_INV28_Deep_CapAndRotation(t *testing.T) {
 
 // LEGAL-2, reviews r1 H1 and r2: a domain's terms say the scan reaches third-party hosting, CDN and proxies, name the IP-level
 // tools, the customer's responsibility and the CNAME rule; an IP keeps its "yours alone" sentence; both say what the deep scan sends
-// and, in their own paragraph, what the disruptive checks add; the version is 2026-12-01 (accepted by default).
+// and, in their own paragraph, what the disruptive checks add and that automatic scans run them only when turned on and confirmed;
+// the version is 2026-12-11 (accepted by default).
 func TestContract_INV28_Deep_DomainTermsText(t *testing.T) {
 	t.Parallel()
-	if TermsVersion != "2026-12-01" {
+	if TermsVersion != "2026-12-11" {
 		t.Fatalf("version %s", TermsVersion)
 	}
 	dom := termsFor(KindDomain, "acme.example").Text
@@ -430,7 +429,9 @@ func TestContract_INV28_Deep_DomainTermsText(t *testing.T) {
 			"through a known authentication bypass",
 			"Some checks, OpenVAS's in particular, may write a harmless test file or record to confirm a flaw and then try to remove it.",
 			"\nDisruptive checks: denial of service, password guessing, sign-in attempts with default or well-known passwords, and exploit checks that send more than a harmless read, such as nuclei's POST exploit requests that may create or change data and nmap's SQL injection probes.",
-			"They run only in a scan a person starts with Scan now, never in the scans Vedette runs by itself on the schedule.",
+			"They run in a scan a person starts, and in automatic scans only when an administrator turns them on for this target's automatic scans and confirms it.",
+			"by itself only when an administrator sets up automatic scans on its page, with the checks chosen there, until they are turned off or removed.",
+			"was added before these terms, it keeps the weekly automatic scans it was given",
 			"including the public anonymous login a service may offer (for example anonymous FTP)",
 		} {
 			if !strings.Contains(text, want) {

@@ -24,9 +24,10 @@ import (
 // the templates with the domain's own step, ZAP by name, the certificates by name (a different Host can be a different web app).
 //
 // The source is the newest finished run of the IP target whose value is the address, and only when: it is a deep run that ended done
-// (a partly done, failed or stopped run is never a source), it started within ReuseWindow and not after now, the IP target's testing
-// terms and deep-scan settings were last changed before it started, its port and service steps ran, its settings allowed at least
-// what the domain's step allows now (no group it turned off that the step has on, the normal speed unless the step is gentle, every
+// (a partly done, failed or stopped run is never a source), it started within ReuseWindow and not after now, it recorded the set it
+// ran with and the groups it allowed (a person's scan or an automatic one: exp_scan.summary.settings), the IP target's settings of
+// that set were last changed before it started, its port and service steps ran, its settings allowed at least what the domain's step
+// allows now (no group it turned off that the step has on, the normal speed unless the step is gentle, every
 // port and web path it skipped skipped by the step too), and its OpenVAS and disruptive steps ran when the domain's step would run
 // them now on an address with open ports; every open port this run found there was seen by it; at least one port it saw open is one
 // the step does not skip when it would give a finding; and no finding it would give comes from a check the domain's step would not
@@ -104,9 +105,9 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 	if err != nil || !found || it.Kind != KindIP || it.Deep.Problem != nil {
 		return nil, ""
 	}
-	var runID, status, started, ended, mode, summary, by string
-	err = q.QueryRowContext(ctx, `SELECT r.id, r.status, coalesce(r.started_at, ''), r.ended_at, x.mode, x.summary, r.requested_by FROM exp_scan x JOIN core_run r ON r.id = x.run_id
-		WHERE x.target_id = ? AND r.ended_at IS NOT NULL ORDER BY r.ended_at DESC, r.started_at DESC LIMIT 1`, it.ID).Scan(&runID, &status, &started, &ended, &mode, &summary, &by)
+	var runID, status, started, ended, mode, summary string
+	err = q.QueryRowContext(ctx, `SELECT r.id, r.status, coalesce(r.started_at, ''), r.ended_at, x.mode, x.summary FROM exp_scan x JOIN core_run r ON r.id = x.run_id
+		WHERE x.target_id = ? AND r.ended_at IS NOT NULL ORDER BY r.ended_at DESC, r.started_at DESC LIMIT 1`, it.ID).Scan(&runID, &status, &started, &ended, &mode, &summary)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, "no finished scan of the address"
@@ -124,19 +125,24 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 	case now.Sub(at) > ReuseWindow:
 		return nil, "its newest deep scan started more than 24 hours ago"
 	}
-	// The IP target's settings as that run had them: a change since (a group turned on, fewer ports skipped) is never reused.
-	var setAt string
-	if err := q.QueryRowContext(ctx, `SELECT updated_at FROM exp_deep_setting WHERE target_id = ?`, it.ID).Scan(&setAt); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var sum scanSummary
+	if json.Unmarshal([]byte(summary), &sum) != nil || sum.Settings == nil || (sum.Settings.Set != SetManual.String() && sum.Settings.Set != SetAutomatic.String()) {
+		return nil, "the settings of its deep scan are not recorded"
+	}
+	ran, ok := groupsNamed(sum.Settings.Groups)
+	if !ok {
+		return nil, "the settings of its deep scan cannot be read"
+	}
+	// The IP target's settings of that run's set as that run had them: a change since (a group turned on, fewer ports skipped) is
+	// never reused. The deep-scan settings hold the speed and exclusions of both sets.
+	setAt, err := settingsChangedAt(ctx, q, it.ID, sum.Settings.Set == SetAutomatic.String())
+	if err != nil {
 		return nil, "its settings could not be read"
 	}
 	if setAt >= started {
-		return nil, "its deep-scan settings changed after its deep scan started"
+		return nil, "its settings changed after its deep scan started"
 	}
-	var sum scanSummary
-	if json.Unmarshal([]byte(summary), &sum) != nil || sum.Settings == nil {
-		return nil, "the settings of its deep scan are not recorded"
-	}
-	if why := scopeCovers(*sum.Settings, it.Deep, stD); why != "" {
+	if why := scopeCovers(*sum.Settings, ran, stD); why != "" {
 		return nil, why
 	}
 	steps, err := stepStates(ctx, q, runID)
@@ -174,7 +180,7 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 		return nil, "OpenVAS did not run in its deep scan"
 	}
 	_, canD := s.cfg.Services.(DisruptiveScanner) // the disruptive step's own conditions for a domain's address (disruptiveStep)
-	needD := canD && stD.Mode.Disruptive && st.User != SystemUser
+	needD := canD && stD.Mode.Disruptive
 	src.disruptive = needD && steps[stepNameDisruptive] == corerun.Done
 	if needD && open && !src.disruptive {
 		return nil, "nmap's disruptive scripts did not run in its deep scan"
@@ -197,7 +203,7 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 	if !open && len(src.issues) > 0 { // every open port it saw is one the step skips: the step would send nothing there
 		return nil, "this scan skips every open port its deep scan saw there"
 	}
-	if why := reuseNarrower(stD, it.Deep, by != SystemUser, src.issues); why != "" {
+	if why := reuseNarrower(stD, ran, sum.Settings.SkipPorts, src.issues); why != "" {
 		return nil, why
 	}
 	if why, err := s.reuseKeepsRows(ctx, q, st.ID, src, reported, stD); err != nil {
@@ -213,18 +219,15 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 const disruptiveGroups = GroupDoS | GroupLogins | GroupChange
 
 // reuseNarrower says "" when no finding a reuse would take (ins) can come from a check the domain's step stD would not run: a reuse
-// never reports what the domain's own terms and settings would not have found. The source's full sweep ran nmap's scripts of its
-// target's settings' groups (d, unchanged since it started); its OpenVAS config and disruptive scripts followed the disruptive groups
-// of its run, at most those same groups and only with the disruptive terms on a run a person started (disruptive). The sweep also
-// leaves out the scripts that follow ports another service names (nmapargv's followScripts) as soon as any port is skipped, so a
-// source that skipped none ran scripts a step that skips one would not. A finding does not say which check found it, so one such
-// finding is enough to scan the address instead.
-func reuseNarrower(stD ScanTarget, d DeepSettings, disruptive bool, ins []issueIn) string {
-	sweep, ran := d.Groups()&disruptiveGroups, Groups(0)
-	if disruptive {
-		ran = sweep
-	}
-	follows := len(d.SkipPorts) == 0 && len(stD.SkipPorts) > 0
+// never reports what the domain's own terms and settings would not have found. The source's full sweep ran nmap's scripts of the
+// groups its run allowed (srcGroups, as its summary recorded them, whichever set it used), and its OpenVAS config and disruptive
+// scripts followed the same disruptive groups. The sweep also leaves out the scripts that follow ports another service names
+// (nmapargv's followScripts) as soon as any port is skipped, so a source that skipped none (srcSkips) ran scripts a step that skips
+// one would not. A finding does not say which check found it, so one such finding is enough to scan the address instead.
+func reuseNarrower(stD ScanTarget, srcGroups Groups, srcSkips []int, ins []issueIn) string {
+	sweep := srcGroups & disruptiveGroups
+	ran := sweep
+	follows := len(srcSkips) == 0 && len(stD.SkipPorts) > 0
 	for _, in := range ins {
 		switch {
 		case in.engine == EngineSurface && strings.HasPrefix(in.key, keyScript) && sweep&^stD.Groups != 0:
@@ -238,16 +241,16 @@ func reuseNarrower(stD ScanTarget, d DeepSettings, disruptive bool, ins []issueI
 	return ""
 }
 
-// scopeCovers says "" when the settings a source run used (sum, with its target's settings d, unchanged since) allowed at least what
-// the domain's step stD allows now; else why not.
-func scopeCovers(sum settingsSummary, d DeepSettings, stD ScanTarget) string {
+// scopeCovers says "" when the settings a source run used (sum, the groups it allowed ran) allowed at least what the domain's step
+// stD allows now; else why not.
+func scopeCovers(sum settingsSummary, ran Groups, stD ScanTarget) string {
 	off, ok := groupsNamed(sum.Off)
 	switch {
 	case !ok:
 		return "the settings of its deep scan cannot be read"
 	case off&(modeGroups(stD.Mode)|stD.Groups) != 0:
 		return "its deep scan ran with a group turned off that this scan has on"
-	case stD.Groups&^d.Groups() != 0:
+	case (stD.Groups|modeGroups(stD.Mode))&^ran != 0:
 		return "its deep scan ran with fewer groups than this scan has on"
 	case sum.Speed != SpeedNormal && !stD.Gentle:
 		return "its deep scan ran at the gentle speed"
@@ -259,6 +262,21 @@ func scopeCovers(sum settingsSummary, d DeepSettings, stD ScanTarget) string {
 		return "its deep scan skipped web paths this scan does not skip"
 	}
 	return ""
+}
+
+// settingsChangedAt is when the settings a run of target id used were last saved ("" never): the deep-scan settings, and for an
+// automatic run its automatic settings too (they hold its groups; the deep-scan settings its speed and exclusions).
+func settingsChangedAt(ctx context.Context, q querier, id string, automatic bool) (string, error) {
+	var deepAt, autoAt string
+	if err := q.QueryRowContext(ctx, `SELECT coalesce(updated_at, '') FROM exp_deep_setting WHERE target_id = ?`, id).Scan(&deepAt); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	if automatic {
+		if err := q.QueryRowContext(ctx, `SELECT coalesce(updated_at, '') FROM exp_schedule_setting WHERE target_id = ?`, id).Scan(&autoAt); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return "", err
+		}
+	}
+	return max(deepAt, autoAt), nil
 }
 
 // stepStates is the state of each step of run id, by name.

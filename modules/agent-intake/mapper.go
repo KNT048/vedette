@@ -13,6 +13,7 @@ import (
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/rpmver"
+	"github.com/knt048/vedette/core/versionscheme"
 	"github.com/knt048/vedette/core/winrel"
 )
 
@@ -165,6 +166,13 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			items = append(items, s)
 		}
 	}
+	// The Kernel row of an apk or pacman list (listKernel), first like the Windows row: a list cut at limit keeps it.
+	kernelPkg, kernelRel, kernelOK := listKernel(snaps)
+	if p, ok := productid.ByID(kernelProductID); kernelOK && ok {
+		addPackage(p, kernelPkg, kernelRel, false, "", "", observe.PkgMeta{Origin: observe.OriginUpstream})
+	} else {
+		kernelOK = false
+	}
 	running := runningImages(snaps["deb_packages"])
 	distro := snapsDistro(snaps)
 	for _, r := range snaps["deb_packages"] {
@@ -210,24 +218,13 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 	}
 	rpmRows = false
-	kernelPkg, kernelRel := packageKernel(snaps["kernel_info"])
-	// addKernel adds the Kernel row when pkg is the package that is the running kernel, at the release that runs, marked as the
-	// upstream release the machine runs (packageKernel).
-	addKernel := func(pkg string) bool {
-		p, ok := productid.ByID(kernelProductID)
-		if !ok || pkg != kernelPkg {
-			return false
-		}
-		addPackage(p, pkg, kernelRel, false, "", "", observe.PkgMeta{Origin: observe.OriginUpstream})
-		return true
-	}
 	for _, r := range snaps["apk_packages"] {
 		if !apkNameRE.MatchString(r["name"]) || !apkver.Valid(r["version"]) {
 			dropped++ // not an Alpine package: never guessed
 			continue
 		}
-		if addKernel(r["name"]) {
-			continue
+		if kernelOK && r["name"] == kernelPkg {
+			continue // the Kernel row
 		}
 		name, origin, upstream := r["name"], cmp.Or(r["origin"], r["name"]), apkNVDVersion(r["version"])
 		if !apkNameRE.MatchString(origin) {
@@ -251,8 +248,8 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			dropped++
 			continue
 		}
-		if addKernel(strings.ToLower(name)) {
-			continue
+		if kernelOK && strings.ToLower(name) == kernelPkg {
+			continue // the Kernel row
 		}
 		if p, ok := linuxProduct(name); ok {
 			addPackage(p, name, version, false, "", "", observe.PkgMeta{})
@@ -315,21 +312,68 @@ const kernelProductID = "linux-kernel"
 
 // kernelUpstreamRE is the upstream release at the start of a running kernel release (uname -r), in the form core/versionscheme's
 // linux-kernel scheme reads: two to four numbers, followed by the end or by a character that is neither a digit nor a dot.
-var kernelUpstreamRE = regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,4}){1,3})(?:[^0-9.]|$)`)
+// pkgUpstreamRE is the same at the start of a kernel package's version ("6.18.63-r0", "6.12.arch1-1", "6.12.0.arch1-1").
+var (
+	kernelUpstreamRE = regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,4}){1,3})(?:[^0-9.]|$)`)
+	pkgUpstreamRE    = regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,4}){1,3})(?:[^0-9]|$)`)
+)
 
-// packageKernel is the package of an apk or pacman list that is the running kernel and the release the Kernel row gives it, from the
-// request's kernel_info row (the package reporter's version and package columns); "" when the row names no package or either column does
-// not fit.
-func packageKernel(rows []row) (pkg, release string) {
-	if len(rows) == 0 {
-		return "", ""
+// kernelRelease is the upstream release of a running kernel release ("6.18.63-0-lts" is 6.18.63); "" when it is no kernel release or
+// a release candidate ("6.13.0-rc3": a mainline pre-release, which no stable release's range places).
+func kernelRelease(uname string) string {
+	m := kernelUpstreamRE.FindStringSubmatch(uname)
+	if !kernelReleaseRE.MatchString(uname) || m == nil {
+		return ""
 	}
-	k, pkg := strings.ToLower(rows[0]["version"]), strings.ToLower(rows[0]["package"])
-	m := kernelUpstreamRE.FindStringSubmatch(k)
-	if pkg == "" || !apkNameRE.MatchString(pkg) || !kernelReleaseRE.MatchString(k) || m == nil {
-		return "", ""
+	if rest := strings.TrimLeft(uname[len(m[1]):], "-_.+~"); strings.HasPrefix(rest, "rc") {
+		return ""
 	}
-	return pkg, m[1]
+	return m[1]
+}
+
+// sameKernelRelease says a kernel package's version ("6.18.63-r0", "6.12.arch1-1") is of the upstream release rel, compared as the
+// linux-kernel scheme compares releases (Arch's 6.12.arch1 is 6.12.0). An Alpine -r1 or Arch arch2 build of the same release is
+// the same release.
+func sameKernelRelease(version, rel string) bool {
+	if i := strings.IndexByte(version, ':'); i > 0 && strings.Trim(version[:i], "0123456789") == "" {
+		version = version[i+1:]
+	}
+	m := pkgUpstreamRE.FindStringSubmatch(version)
+	if m == nil {
+		return false
+	}
+	a, okA := versionscheme.LinuxKernel.Parse(m[1])
+	b, okB := versionscheme.LinuxKernel.Parse(rel)
+	c, ok := versionscheme.Compare(a, b)
+	return okA && okB && ok && c == 0
+}
+
+// listKernel is the package of an apk or pacman list that is the running kernel and the release its Kernel row gives, from the
+// request's kernel_info row: the package the reporter names (the owner of the running kernel's modules) when the list holds it at the
+// running kernel's upstream release (a package of another release owning them is not the kernel that runs: a container's view of its
+// host, a vendor's own numbering), or the one ingest kept for the same running release (column "kept", set by withKernelPackage, never
+// by a node: the package is then the Kernel row even when the list no longer holds it, since the running release proves the kernel
+// runs). ok is false otherwise, and for a request without an apk or pacman list.
+func listKernel(snaps map[string][]row) (pkg, release string, ok bool) {
+	rows := snaps["kernel_info"]
+	if len(rows) == 0 || len(snaps["apk_packages"])+len(snaps["pacman_packages"]) == 0 {
+		return "", "", false
+	}
+	pkg, release = strings.ToLower(rows[0]["package"]), kernelRelease(strings.ToLower(rows[0]["version"]))
+	if pkg == "" || !apkNameRE.MatchString(pkg) || release == "" {
+		return "", "", false
+	}
+	if rows[0]["kept"] == "1" {
+		return pkg, release, true
+	}
+	for _, list := range []string{"apk_packages", "pacman_packages"} {
+		for _, r := range snaps[list] {
+			if strings.ToLower(r["name"]) == pkg {
+				return pkg, release, sameKernelRelease(r["version"], release)
+			}
+		}
+	}
+	return "", "", false
 }
 
 // apkNameRE is the name of an Alpine (or Arch) package.

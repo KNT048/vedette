@@ -1205,7 +1205,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   upstream build at that release (`swInfo.runningUpstream`): `distroBuilt` is false and its build is upstream, so NVD's ranges and
   the upstream project's records open its finding and the closing gate proves it gone from them once the machine runs a fixed release,
   and no distribution's data (Alpine's secdb lists fixed apk releases of the package, not the kernel that runs) speaks for it. Every
-  other Linux kernel row (a deb or rpm Kernel line, a person's entry, a scan's) is judged as before.
+  other Linux kernel row (a deb or rpm Kernel line, a person's entry, a scan's) is judged as before; only a reading of the Linux
+  kernel's identity is ever one. Agent-intake makes the row only when the package it names is of the same upstream release as uname -r.
+  An Alpine -r1 or Arch archN build that backports a fix under the same upstream release keeps the finding open (the safe direction),
+  and a vendor's kernel packaged for Alpine (postmarketOS and the like) is judged by NVD's ranges as well. A person's correction of
+  such a row is their own entry, without the mark: its finding is held open by the closing gate, never closed wrongly.
   `TestReporterKernel_AlpineRunningKernelOpensAndClosesByNVD`, `TestReporterKernel_ArchRunningKernelOpensAndClosesByNVD`,
   `TestReporterKernel_UbuntuKernelRowStaysTheDistributions` (cmd/vedette).
 - **INV-15** A Windows release line is judged by its build revision against Microsoft's fixed builds (`windows.go`).

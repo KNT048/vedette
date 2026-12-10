@@ -241,6 +241,14 @@ func TestReporterKernel_ArchRunningKernelOpensAndClosesByNVD(t *testing.T) {
 			t.Fatalf("upgraded, not restarted: %s %+v, want the running kernel's finding still detected", c, r.Row)
 		}
 	}
+	// the kept package removed, still not restarted (pacman -S linux; pacman -R linux-lts): the machine still runs 6.6.30
+	m.run("6.6.30-1-lts", "", map[string]string{"name": "linux", "version": "6.12.9.arch1-1", "arch": "x86_64"}, map[string]string{"name": "openssh", "version": "10.2p1-1", "arch": "x86_64"})
+	for _, c := range []string{cve, named} {
+		if r, ok := m.finding(c); !ok || !detected(r) {
+			t.Fatalf("kept package removed, not restarted: %s %+v (found %v), want the running kernel's finding still detected", c, r.Row, ok)
+		}
+	}
+	// linux-lts installed again, and the machine restarted into it
 	m.run("6.6.74-1-lts", "linux-lts", pac("6.6.74-1")...)
 	for _, c := range []string{cve, named} {
 		if r, _ := m.finding(c); !closedByNVD(r) {

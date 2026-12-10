@@ -65,7 +65,7 @@ func (s *Service) Log(ctx context.Context, src netip.Addr, in logIn) error {
 		var err error
 		var kNew, wNew bool
 		var kernelPkg string
-		if kernel, kernelPkg, kNew, err = s.nodeKernel(ctx, n, in); err != nil {
+		if kernel, kernelPkg, kNew, err = s.nodeKernel(ctx, n, in, ip); err != nil {
 			return err
 		}
 		in.snaps = withKernelPackage(in.snaps, kernel, kernelPkg)
@@ -174,19 +174,23 @@ func reqKernel(n nodeRow, in logIn) string {
 
 // nodeKernel is the running kernel release of the node: the one this request's kernel_info snapshot gives, stored on the node
 // when it changed, else the one stored. "" when the node never gave a usable one. changed says a new kernel came (the first one, or a
-// restart into another): a refresh opens unless this request's list was taken with it (refresh). pkg is the installed package the
-// package reporter names as that kernel's (kernel_info's package column, with a usable release): the one this request names, else the
-// one stored for the same kernel release. An apk or pacman upgrade of the running kernel's package removes its modules until the
-// machine restarts, so the reporter then names no package for the kernel that still runs: the package it named for that release is
-// kept (the Kernel row stays at the running release), and forgotten with a restart into another release.
-func (s *Service) nodeKernel(ctx context.Context, n nodeRow, in logIn) (k, pkg string, changed bool, err error) {
+// restart into another): a refresh opens unless this request's list was taken with it (refresh). pkg is the package of an apk or
+// pacman list that is that kernel (listKernel): the one this request names when its list holds it at the running release; else, for
+// the same running release, the one kept (stored with it); else the one another record of the same machine (bound to the same address
+// ip, enrolled again with another token) kept for that release. An upgrade or a removal of the running kernel's package removes its
+// modules until the machine restarts, so the reporter then names no package for the kernel that still runs: the kept one stays its
+// Kernel row (the running release proves it runs), and is forgotten with a restart into another release.
+func (s *Service) nodeKernel(ctx context.Context, n nodeRow, in logIn, ip netip.Addr) (k, pkg string, changed bool, err error) {
 	k = reqKernel(n, in)
-	if k == n.kernel {
+	named, _, ok := listKernel(in.snaps)
+	switch {
+	case ok && strings.ToLower(in.snaps["kernel_info"][0]["version"]) == k:
+		pkg = named
+	case k == n.kernel && n.kernelPkg != "":
 		pkg = n.kernelPkg
-	}
-	if rows := in.snaps["kernel_info"]; len(rows) > 0 && strings.ToLower(rows[0]["version"]) == k {
-		if p := strings.ToLower(rows[0]["package"]); apkNameRE.MatchString(p) {
-			pkg = p
+	case k != "" && len(in.snaps["apk_packages"])+len(in.snaps["pacman_packages"]) > 0:
+		if pkg, err = s.machineKernelPackage(ctx, n, ip, k); err != nil {
+			return "", "", false, err
 		}
 	}
 	if k == n.kernel && pkg == n.kernelPkg {
@@ -202,9 +206,27 @@ func (s *Service) nodeKernel(ctx context.Context, n nodeRow, in logIn) (k, pkg s
 	return k, pkg, k != n.kernel && k != "", nil
 }
 
-// withKernelPackage gives an apk or pacman list of the request the running kernel and the package that is it (nodeKernel), on a copy,
-// as the kernel_info row the mapper reads (packageKernel): the stored ones when the request's own row names no package (the running
-// kernel's modules removed by an upgrade) or the request has none. snaps itself when the request has no such list or no package is known.
+// machineKernelPackage is the kernel package another record of the same machine kept for the running release k: the newest other node
+// bound to the address ip (what the box saw, not a name a node claims: supersededBy) with that kernel; "" when none.
+func (s *Service) machineKernelPackage(ctx context.Context, n nodeRow, ip netip.Addr, k string) (string, error) {
+	if !ip.IsValid() {
+		return "", nil
+	}
+	var pkg string
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT kernel_package FROM intake_osquery_nodes WHERE bound_ip = ? AND id <> ? AND kernel = ? AND kernel_package IS NOT NULL
+		ORDER BY enrolled_at DESC LIMIT 1`, ip.String(), n.id, k).Scan(&pkg)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("agentintake: read the machine's kernel package: %w", err)
+	}
+	return pkg, nil
+}
+
+// withKernelPackage gives an apk or pacman list of the request the running kernel and the package that is it (nodeKernel, already
+// checked), on a copy, as the kernel_info row the mapper reads with its "kept" mark (listKernel): the package is then the Kernel row
+// whether or not the list still holds it. snaps itself when the request has no such list or no package is known.
 func withKernelPackage(snaps map[string][]row, kernel, pkg string) map[string][]row {
 	if kernel == "" || pkg == "" || len(snaps["apk_packages"])+len(snaps["pacman_packages"]) == 0 {
 		return snaps
@@ -213,7 +235,7 @@ func withKernelPackage(snaps map[string][]row, kernel, pkg string) map[string][]
 	for k, v := range snaps {
 		out[k] = v
 	}
-	out["kernel_info"] = []row{{"version": kernel, "package": pkg}}
+	out["kernel_info"] = []row{{"version": kernel, "package": pkg, "kept": "1"}}
 	return out
 }
 
@@ -279,7 +301,7 @@ func withKernel(snaps map[string][]row, kernel string) map[string][]row {
 // no config, reporterEvery) sends no kernel_info and is never waited for, and a node that still gave none after the window (an osquery
 // whose kernel_info never answers) is judged by the lowest installed kernel, as before: an answer that never comes is not waited for.
 // An apk or pacman list never waits: it keeps one kernel per flavour, and its Kernel row is the package the same request's kernel_info
-// names (mapper.go packageKernel), or none.
+// names or kept (mapper.go listKernel), or none.
 func (s *Service) kernelComing(n nodeRow) bool {
 	return n.platform != "windows" && n.callEvery != reporterEvery && !n.enrolledAt.IsZero() && s.now().Sub(n.enrolledAt) < firstReportWindow
 }

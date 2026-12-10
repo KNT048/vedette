@@ -2304,8 +2304,8 @@ type swInfo struct {
 	// upstreamBuild: an agent read the software from the device's deb database, and its version carries none of the distribution's
 	// packaging marks (distroData.upstream): the upstream product, matched like a program.
 	upstreamBuild bool
-	// runningUpstream: an agent's reading (Source agent, not packaged) whose origin is PkgOriginUpstream: the upstream release the machine
-	// runs (the Kernel row of an Alpine or Arch machine). NVD's and the upstream project's statements judge it both ways (distroBuilt is
+	// runningUpstream: an agent's reading of the Linux kernel (Source agent, not packaged) whose origin is PkgOriginUpstream: the upstream
+	// release the machine runs (the Kernel row of an Alpine or Arch machine). NVD's and the upstream project's statements judge it both ways (distroBuilt is
 	// false, its build is the upstream one); a person's entry or any other row never is one.
 	runningUpstream bool
 	// pkgVer and pkgSrc: the full Debian version and source package of a packaged row, "" otherwise.
@@ -2427,7 +2427,6 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.personPkg = strings.TrimSpace(s.PkgVersion)
 	}
 	in.packaged = s.Packaged && s.builtBy() == "agent"
-	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream
 	if in.packaged {
 		in.pkgVer, in.pkgSrc, in.pkgOrigin = s.PkgVersion, s.PkgSource, s.PkgOrigin
 		switch d, upstream := distroBuild(osName, s); {
@@ -2444,6 +2443,8 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 	}
 	in.ids = append(in.ids, s.AIProduct.ids()...)
+	// after the names: only the Linux kernel's reading is ever one
+	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)
 	return in
 }
 

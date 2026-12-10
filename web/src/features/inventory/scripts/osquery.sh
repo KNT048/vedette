@@ -198,7 +198,10 @@ until ln -s "$ME" "$L" 2>/dev/null; do
   if held; then
     if [ -z "$NOW_ASKED" ]; then say "vedette-reporter: another run is in progress"; exit 0; fi
     WAITED=1; sleep 2
-  else
+  # a stale lock goes only while it is still the one held() read: another run may have taken it since
+  elif [ -z "$O" ]; then
+    [ -L "$L" ] || rm -f "$L"
+  elif [ "$(readlink "$L" 2>/dev/null || true)" = "$O" ]; then
     rm -f "$L"
   fi
 done
@@ -337,7 +340,9 @@ elif [ -z "$LAST" ]; then DUE='first report'
 elif [ "$EVERY" -le 60 ]; then DUE='the box asked for it'
 # a minute early, so that a run a few seconds before the hour does not put the report off by five minutes; a clock set back counts as due
 elif [ "$NOW" -lt "$LAST" ] || [ $((NOW - LAST)) -ge $((EVERY - 60)) ]; then DUE='scheduled'
-elif [ "$FP" != "$OLDFP" ]; then DUE='packages or kernel changed'
+# the box takes one list per address every 5 minutes: a change sooner after the last report waits for the next run (the fingerprint
+# is kept as it was, so that run still sees the change)
+elif [ "$FP" != "$OLDFP" ] && [ $((NOW - LAST)) -ge 305 ]; then DUE='packages or kernel changed'
 fi
 if [ -z "$DUE" ]; then
   printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "checked in with $BOX; no report due" > "$S/last-run"
@@ -572,7 +577,8 @@ if [ -s "$TMP/listen" ]; then
     if [ "$(readlink "/proc/$P/fd/$FDN" 2>/dev/null || true)" = "socket:[$INO]" ]; then printf '%s %s\n' "$INO" "$P"; fi
   done < "$TMP/candidates" > "$TMP/holders"
 fi
-# One row per port, protocol and address (osquery's DISTINCT), with the program's name (its comm, through the plain set).
+# One row per port, protocol and address (osquery's DISTINCT), with the program's name (its comm, through the plain set). At most one
+# row more than the box keeps: a longer list then reaches the box as cut, and it keeps the ports it knows (as for osquery's).
 awk -v keep="$PLAINSET" '
   FILENAME == ARGV[1] { if (!($1 in pid) || pid[$1] == 1 || ($2 != 1 && $2 + 0 < pid[$1] + 0)) pid[$1] = $2; next }
   {
@@ -586,7 +592,7 @@ awk -v keep="$PLAINSET" '
     if (!(k in row) || (row[k] == "" && name != "")) row[k] = name
   }
   END { for (k in row) { split(k, v, "\t"); printf "{\"port\":\"%s\",\"protocol\":\"%s\",\"address\":\"%s\",\"name\":\"%s\"}\n", v[2], v[1], v[3], row[k] } }' \
-  "$TMP/holders" "$TMP/listen" | sort | head -n "$MAXROWS" | paste -sd, - > "$TMP/ports" || true
+  "$TMP/holders" "$TMP/listen" | sort | head -n "$((MAXROWS + 1))" | paste -sd, - > "$TMP/ports" || true
 
 send() {
   {

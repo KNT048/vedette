@@ -268,3 +268,49 @@ func TestReporter_ListeningPortsAreOpenServicesLikeOsquerys(t *testing.T) {
 		t.Fatalf("the reporter: %q, want %q (osquery's)", got, want)
 	}
 }
+
+// A reporter that moved behind NAT (its own interfaces do not hold the address the box sees) is not asked for its interfaces at every run
+// for ever: the full report it sends for that ask unbinds it, and its next config is hourly again.
+func TestReporter_BehindNATIsNotAskedEveryRun(t *testing.T) {
+	w := newWorld(t)
+	_, secret := w.token("routers", 7)
+	key := w.enrollReporter(secret, "alpine-router", "alpine")
+	w.reporterConfig(key, "2")
+	if r := w.post("/intake/osquery/log", peerA, alpineReport(key)); r.code != 200 || r.invalid() {
+		t.Fatalf("report: %d %s", r.code, r.raw)
+	}
+	w.clock.Advance(61 * time.Minute)
+	const natted = "198.51.100.7"
+	config := func() map[string]float64 {
+		t.Helper()
+		r := w.post("/intake/osquery/config", natted, map[string]any{"node_key": key, "reporter": "2"})
+		sch, _ := r.body["schedule"].(map[string]any)
+		if r.code != 200 || len(sch) != 10 {
+			t.Fatalf("config: %d %s", r.code, r.raw)
+		}
+		out := map[string]float64{}
+		for name, q := range sch {
+			out[name], _ = q.(map[string]any)["interval"].(float64)
+		}
+		return out
+	}
+	if iv := config(); iv["interfaces"] != 60 {
+		t.Fatalf("a bound machine calling from another address is not asked for its interfaces: %v", iv)
+	}
+	body := alpineReport(key)
+	for _, e := range body["data"].([]map[string]any) {
+		if e["name"] == "interfaces" {
+			e["snapshot"] = []map[string]string{ifaceRow(macA, "10.0.0.5")}
+		}
+	}
+	if r := w.post("/intake/osquery/log", natted, body); r.code != 200 || r.invalid() {
+		t.Fatalf("report: %d %s", r.code, r.raw)
+	}
+	w.clock.Advance(5 * time.Minute)
+	iv := config()
+	for _, q := range []string{"os_version", "system_info", "interfaces", "kernel_info", "listening_ports", "deb_packages"} {
+		if iv[q] != 3600 {
+			t.Errorf("behind NAT, %s every %v s: the reporter would send its full report at every run", q, iv[q])
+		}
+	}
+}

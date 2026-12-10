@@ -299,8 +299,8 @@ func (s *Service) Enroll(ctx context.Context, src netip.Addr, in enrollIn) (stri
 // enrollTx stores the node; it returns the id of the node it replaced (the same token and host_identifier), "" when none.
 func (s *Service) enrollTx(ctx context.Context, tx *sql.Tx, t tokenRow, in enrollIn, nodeKey string) (string, error) {
 	now := s.now()
-	var oldID, oldEnrolled string
-	err := tx.QueryRowContext(ctx, `SELECT id, enrolled_at FROM intake_osquery_nodes WHERE token_id = ? AND host_identifier = ?`, t.id, in.hostIdentifier).Scan(&oldID, &oldEnrolled)
+	var oldID, oldEnrolled, oldKernel, oldKernelPkg string
+	err := tx.QueryRowContext(ctx, `SELECT id, enrolled_at, kernel, ifnull(kernel_package, '') FROM intake_osquery_nodes WHERE token_id = ? AND host_identifier = ?`, t.id, in.hostIdentifier).Scan(&oldID, &oldEnrolled, &oldKernel, &oldKernelPkg)
 	replaced := err == nil
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("agentintake: read node: %w", err)
@@ -334,8 +334,14 @@ func (s *Service) enrollTx(ctx context.Context, tx *sql.Tx, t tokenRow, in enrol
 	if in.osqueryVersion == "" {
 		every = reporterEvery
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_osquery_nodes (id, token_id, node_key_hash, host_identifier, hostname, platform, osquery_version, enrolled_at, last_seen, last_call_at, call_every_s) VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?)`,
-		store.NewID("node"), t.id, hashHex(nodeKey), in.hostIdentifier, in.hostname, in.platform, in.osqueryVersion, ts, ts, ts, int64(every/time.Second)); err != nil {
+	// The kernel package the record it replaces kept for its running release (nodeKernel) goes over with that release: running the install
+	// command again must not drop the Kernel row of a machine whose kernel package an upgrade left without the running kernel's modules.
+	// Only such a kept package and its release: osquery's kernel comes again with its next kernel_info.
+	if oldKernelPkg == "" {
+		oldKernel = ""
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_osquery_nodes (id, token_id, node_key_hash, host_identifier, hostname, platform, osquery_version, enrolled_at, last_seen, last_call_at, call_every_s, kernel, kernel_package) VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, NULLIF(?, ''))`,
+		store.NewID("node"), t.id, hashHex(nodeKey), in.hostIdentifier, in.hostname, in.platform, in.osqueryVersion, ts, ts, ts, int64(every/time.Second), oldKernel, oldKernelPkg); err != nil {
 		return "", fmt.Errorf("agentintake: insert node: %w", err)
 	}
 	if replaced && now.Sub(oldAt) < auditEnrollEvery { // one audit row per node per day (a flapping client must not fill core_audit)

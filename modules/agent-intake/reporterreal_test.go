@@ -7,11 +7,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/modules/inventory"
 )
 
 // realBody is one request body the package reporter sent (testdata/reporter: captured on Alpine 3.23, Arch Linux, Debian 13,
-// Fedora 45, openSUSE Leap 15.6 and Ubuntu 24.04 in containers, three of them with the machine's own SMBIOS fields and kernel package;
-// the host names anonymised, the node keys fake), with key as its node key and every interfaces address the test's peer.
+// Fedora 45, openSUSE Leap 15.6 and Ubuntu 24.04 in containers; the host names anonymised, the node keys fake), with key as its node
+// key and every interfaces address the test's peer. The three *-composed files are composed, not captured: a container's capture
+// with the SMBIOS fields and a kernel package of the machine it ran on, which do not belong to the container's uname -r (its host's).
 func realBody(t *testing.T, file, key string) map[string]any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", "reporter", file))
@@ -104,18 +108,23 @@ func TestReporter_RealRequestsAreTakenWhole(t *testing.T) {
 					t.Errorf("after the full report %s is asked every %v s: the reporter would send its full report at every run", q, iv[q])
 				}
 			}
-			if c.name == "alpine-outside-container" { // linux-virt owns the running kernel's modules: it is the Kernel row
-				var kernel []string
-				for _, s := range w.software() {
-					if s.Vendor == "Linux" && s.Product == "Kernel" {
-						kernel = append(kernel, s.Version)
-					}
-					if s.Product == "linux-virt" {
-						t.Errorf("the kernel package is listed under its own name too")
-					}
+			var kernel []inventory.MatchSoftware
+			products := map[string]bool{}
+			for _, s := range w.software() {
+				products[s.Product] = true
+				if s.Vendor == "Linux" && s.Product == "Kernel" {
+					kernel = append(kernel, s)
 				}
-				if !slices.Equal(kernel, []string{"7.0.0"}) {
-					t.Errorf("Kernel rows %v", kernel)
+			}
+			switch c.name {
+			case "alpine-composed": // linux-virt 6.18.67-r0 is named for the host's 7.0.0 kernel: not the kernel that runs
+				if len(kernel) != 0 || !products["linux-virt"] {
+					t.Errorf("Kernel rows %+v, linux-virt listed %v; want none, and linux-virt under its own name", kernel, products["linux-virt"])
+				}
+			case "debian-composed": // a deb list's Kernel row is the distribution's package, whatever the reporter names: packaged, with
+				// its package release, never the upstream build (its origin is what the package database tells; this capture has no archive)
+				if len(kernel) != 1 || !kernel[0].Packaged || kernel[0].PkgVersion == "" || kernel[0].PkgOrigin == observe.OriginUpstream {
+					t.Errorf("Kernel rows %+v, want one packaged row of the distribution's package", kernel)
 				}
 			}
 		})

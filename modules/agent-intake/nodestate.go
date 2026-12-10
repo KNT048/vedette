@@ -102,8 +102,9 @@ const (
 
 // ReporterVersion is the version of the package reporter this box installs: the RVERSION line of scripts/osquery.sh (a test holds the
 // two equal). A reporter that sent an older version with its config fetch, or none (the hourly reporters before version 2, which
-// never fetch their config), is outdated: the box cannot change the script on a machine (it never sends code to run), so the device
-// page asks for the install command to be run again, and an ask to report now is refused (AskReport). Raise it with every change of
+// never fetch their config), is outdated: the box cannot change the script on a machine (it never sends code to run), so the API says
+// so (outdated of the device report and the agents list, for the device page to ask for the install command to be run again), and an
+// ask to report now is refused (AskReport). Raise it with every change of
 // what the reporter sends or how it reads the box's answers.
 const ReporterVersion = 2
 

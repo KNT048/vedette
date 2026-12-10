@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the package reporter (embedded in osquery.sh) in a throwaway alpine container against a stub curl that answers like the box, and
 # checks what each run sends: the config call at every run with the reporter's version, the full report only when it is due (first run,
-# the box asking with an interval of 60, a changed package database, an hour, --now), the node key kept between runs, the lock, and the
+# the box asking with an interval of 60, a changed package database five minutes or more after the last report, an hour, --now), the node key kept between runs, the lock, and the
 # report itself (valid JSON, every value a string, listening ports with the program that really holds each socket).
 # Needs podman; wrap it in heavy: ~/vedette-wt/heavy sh modules/agent-intake/scripts/reporter_test.sh
 # The reporter's own paths are the real ones, so it only runs inside the container (nothing on this machine is touched).
@@ -120,7 +120,10 @@ run; want "the box asks for the list every minute" "config log"
 answer 3600 60 > /tmp/config-answer
 run; want "only a query this reporter does not answer is asked every minute" "config"
 answer 3600 3600 > /tmp/config-answer
-touch /lib/apk/db/installed
+sleep 1; touch /lib/apk/db/installed # a second later than the database's last change: the fingerprint reads whole seconds
+# the box takes one list per address every 5 minutes: a change within them waits for the next run, which still sees it
+run; want "the package database changed within 5 minutes of the last report" "config"
+echo $(( $(date +%s) - 305 )) > /var/lib/vedette-reporter/last-full
 run; want "the package database changed" "config log"
 run; want "nothing changed" "config"
 printf 'not json {' > /tmp/config-answer
@@ -140,6 +143,7 @@ kill "$HOLDER"; wait "$HOLDER" 2>/dev/null || true
 run; want "the lock of a run that is gone" "config"
 [ ! -e /var/lib/vedette-reporter/lock ] && [ ! -L /var/lib/vedette-reporter/lock ] || { echo "FAIL: the run left its lock"; FAILED=1; }
 mv /lib/apk/db /lib/apk/db.off
+echo $(( $(date +%s) - 305 )) > /var/lib/vedette-reporter/last-full
 run; want "no package manager this reporter reads" "config log"
 mv /lib/apk/db.off /lib/apk/db
 jq -e '[.data[].name] == ["os_version","system_info","interfaces","kernel_info","listening_ports"]' "$(lastbody log)" >/dev/null || { echo "FAIL: without a package manager the report is $(jq -c '[.data[].name]' "$(lastbody log)")"; FAILED=1; }

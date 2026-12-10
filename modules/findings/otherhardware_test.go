@@ -59,7 +59,7 @@ func TestHardwareMayBe_NVDsNamesAgainstTheModel(t *testing.T) {
 		{[]string{"juniper:mx10004", "juniper:lc480", "juniper:mpc1_q", "juniper:mx-spc3"}, false},
 		{[]string{"juniper:qfx10008", "juniper:qfx10016"}, false},
 		{[]string{"juniper:ex2300", "juniper:ex3400", "juniper:ex4000", "juniper:ex4100", "juniper:ex4400"}, false}, // EX4000 is one model of the list
-		{[]string{"juniper:srx300", "juniper:ex4200"}, true},                                                     // NVD names the device (CVE-2023-36851)
+		{[]string{"juniper:srx300", "juniper:ex4200"}, true},                                                        // NVD names the device (CVE-2023-36851)
 		{[]string{"juniper:ex4200-vc"}, true},
 		{[]string{"juniper:ex4000"}, true}, // alone, a series the EX4200 may be of
 		{[]string{"juniper:ex-um-4x4sfp"}, true},

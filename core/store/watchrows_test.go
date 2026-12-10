@@ -104,7 +104,7 @@ func expect(t *testing.T, r *recorder, step string, want ...RowChanges) {
 
 func keys(kv ...any) RowChanges {
 	c := RowChanges{Keys: map[string][]string{}}
-	for i := 0; i < len(kv); i += 2 {
+	for i := 0; i+1 < len(kv); i += 2 {
 		vals, _ := kv[i+1].([]string)
 		c.Keys[kv[i].(string)] = vals
 	}

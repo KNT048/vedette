@@ -201,16 +201,16 @@ func (b *rowBuf) add(d sqlite.SQLitePreUpdateData) {
 	}
 }
 
-// read adds the key values of the row before (new false) or after the change. The driver reads the columns from the first up to
+// read adds the key values of the row before (after false) or after the change. The driver reads the columns from the first up to
 // width; a column it does not reach (the table lost columns within this Write) stays nil and is skipped.
-func (b *rowBuf) read(d *sqlite.SQLitePreUpdateData, k *tableKeys, pl keyPlaces, new bool) bool {
+func (b *rowBuf) read(d *sqlite.SQLitePreUpdateData, k *tableKeys, pl keyPlaces, after bool) bool {
 	if cap(b.row) < pl.width {
 		b.row = make([]any, pl.width)
 	}
 	row := b.row[:pl.width]
 	clear(row)
 	var err error
-	if new {
+	if after {
 		err = d.New(row...)
 	} else {
 		err = d.Old(row...)

@@ -83,7 +83,9 @@ func TestMatchChangesNameTheChangedCVEs(t *testing.T) {
 	}
 	exec := func(q string, args ...any) {
 		t.Helper()
-		write(t, db, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q, args...); return err })
+		if err := db.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q, args...); return err }); err != nil {
+			t.Fatal(err)
+		}
 	}
 	exec(`INSERT INTO feeds_cve (cve, updated_at) VALUES ('CVE-2026-1001', '2026-12-01T00:00:00.000Z'), ('CVE-2026-1002', '2026-12-01T00:00:00.000Z')`)
 	exec(`UPDATE feeds_source SET last_fetch = '2026-12-02T00:00:00.000Z' WHERE id = 'cisa-kev'`) // no CVE's rows

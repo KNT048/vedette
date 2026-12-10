@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"io/fs"
 	"os"
@@ -48,9 +49,9 @@ func keptCatalogue(t *testing.T, s *stack) (router, switcher findings.Asset) {
 
 // readSet is f's match set of scope, sorted by CVE, with every list's CPEs parsed (a list read without a cache is parsed by the matcher
 // when it reads it, a kept one before it is shared).
-func readSet(t *testing.T, f findingsFeeds, scope findings.MatchScope) []findings.Vuln {
+func readSet(ctx context.Context, t *testing.T, f findingsFeeds, scope findings.MatchScope) []findings.Vuln {
 	t.Helper()
-	vs, err := f.MatchSet(t.Context(), scope)
+	vs, err := f.MatchSet(ctx, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,13 +91,13 @@ func TestWiringKeptMatchSetIsTheCataloguesSet(t *testing.T) {
 		{"the router holding a finding of the switch's CVE", findings.NewMatchScope([]findings.Asset{router}, []string{"CVE-2026-93003"})},
 		{"both", findings.NewMatchScope([]findings.Asset{router, switcher}, nil)},
 	} {
-		want := readSet(t, plain, c.scope)
-		got := readSet(t, kept, c.scope)
+		want := readSet(t.Context(), t, plain, c.scope)
+		got := readSet(t.Context(), t, kept, c.scope)
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: the kept set %v differs from the catalogue's %v", c.name, cvesOf(got), cvesOf(want))
 		}
 	}
-	if got := cvesOf(readSet(t, kept, findings.NewMatchScope([]findings.Asset{switcher}, nil))); !slices.Contains(got, "CVE-2026-93003") || slices.Contains(got, "CVE-2026-93002") {
+	if got := cvesOf(readSet(t.Context(), t, kept, findings.NewMatchScope([]findings.Asset{switcher}, nil))); !slices.Contains(got, "CVE-2026-93003") || slices.Contains(got, "CVE-2026-93002") {
 		t.Errorf("the switch's set is %v, want its own catalogue CVE and not the router's", got)
 	}
 }
@@ -138,7 +139,7 @@ func TestWiringKeptMatchEntriesFollowEveryWrite(t *testing.T) {
 		built = nil
 		mu.Unlock()
 		for _, scope := range []findings.MatchScope{findings.NewMatchScope([]findings.Asset{router}, nil), both} {
-			if got, want := readSet(t, kept, scope), readSet(t, plain, scope); !reflect.DeepEqual(got, want) {
+			if got, want := readSet(ctx, t, kept, scope), readSet(ctx, t, plain, scope); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: the kept set %v differs from the catalogue's %v", name, cvesOf(got), cvesOf(want))
 			}
 		}
@@ -355,7 +356,7 @@ func TestWiringKeptMatchEntriesOfAQuietBoxAreDropped(t *testing.T) {
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	c := &vulnCache{now: func() time.Time { return now }}
 	kept := findingsFeeds{st: fs.Store(), cache: c}
-	readSet(t, kept, findings.NewMatchScope([]findings.Asset{router}, nil))
+	readSet(t.Context(), t, kept, findings.NewMatchScope([]findings.Asset{router}, nil))
 	c.dropIdleMatch(now.Add(matchKeepIdle - time.Second))
 	if c.match == nil {
 		t.Fatal("entries asked for within matchKeepIdle were dropped")
@@ -383,7 +384,7 @@ func TestWiringKeptMatchWaiterBuildsAgainAfterAFailedBuild(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := readSet(t, findingsFeeds{st: fs.Store()}, findings.NewMatchScope([]findings.Asset{router}, nil))
+			want := readSet(t.Context(), t, findingsFeeds{st: fs.Store()}, findings.NewMatchScope([]findings.Asset{router}, nil))
 			waiting := make(chan struct{}, 4)
 			var mu sync.Mutex
 			builds := 0

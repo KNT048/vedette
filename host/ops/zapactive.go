@@ -30,14 +30,16 @@ import (
 //     scan on the page's site in practice; the boundary is the network fence: only IP:Port, no DNS, the one name pinned to IP. Its
 //     first exclude keeps every job out of the web consoles of a database and the version-control folders (zapNeverRE);
 //   - a spider bounded in time, depth and children per node, that submits forms only with GET unless the disruptive rules run;
+//   - with Ajax and the memory for it, the AJAX spider after it (zapajax.go): a headless browser for 3 minutes, links only unless
+//     forms are posted, never an element labelled with a destructive word; the active scan then gives it its 3 minutes;
 //   - the passive rules off (the baseline already ran them on this page: no alert counted twice);
 //   - the active scan bounded per rule and per page, at two threads with a delay between requests, with the rule split below;
 //   - the report as the traditional JSON report, read by exposure's ParseZAPReport like the baseline's.
 //
 // With Passive (api.ZapActiveArgs.Passive) the one run does the page's passive pass too, so ZAP starts once and spiders once: the
-// passive rules stay on (as zap.baseline's, at most 10 alerts a rule), the plan waits for them after the spider, writes their report
-// (passive.json), and only then runs the active scan and writes its report. The spider, the active scan, the rule split and every
-// bound are those of the active plan above.
+// passive rules stay on (as zap.baseline's, at most 10 alerts a rule), the plan waits for them after the spider (and the AJAX
+// spider), writes their report (passive.json), and only then runs the active scan and writes its report. The spiders, the active
+// scan, the rule split and every bound are those of the active plan above.
 
 // The bounds of one active page. The page's own limit holds everything up to the end of podman run: about a minute of JVM start, the
 // spider's minutes, the active scan's own cap, the report; exposure waits a little longer (ActiveScanTimeout) so it never gives up
@@ -68,12 +70,15 @@ const (
 	zapStopTimeout       = 3 * time.Minute  // zap.stop: the run's cleanup (podman rm, its proof, nft delete) after the cancel
 
 	// zapActiveMemory is the container's memory and swap cap (the JVM heap is half of it, the home tmpfs counts against it): the
-	// active scan keeps every request it sends in ZAP's session database, more than the baseline's.
+	// active scan keeps every request it sends in ZAP's session database, more than the baseline's. A run with the AJAX spider has
+	// zapAjaxMemCap.
 	zapActiveMemory = "2g"
 	zapActiveHeap   = "-Xmx1g"
-	zapActiveTmpfs  = "/home/zap:rw,size=512m,mode=1777"
-	zapActivePids   = "--pids-limit=512"
-	zapPlanName     = "plan.yaml"
+	// zapActiveTmpfs is ZAP's home, noexec: podman gives a tmpfs with options of its own exec unless they say noexec (read in a
+	// container on a test box: rw,nosuid,nodev). Only the AJAX spider's driver folder allows exec (zapDriverTmpfs).
+	zapActiveTmpfs = "/home/zap:rw,noexec,nosuid,nodev,size=512m,mode=1777"
+	zapActivePids  = "--pids-limit=512"
+	zapPlanName    = "plan.yaml"
 	// zapPassiveReportName is the report of the passive pass of a run with Passive, written before its active scan starts.
 	zapPassiveReportName = "passive.json"
 )
@@ -208,9 +213,11 @@ func zapNeverRE(pageURL string) string {
 
 // zapActiveOpts are how one active page runs: with the disruptive rules or not (after the host's own checks), and the deep-scan
 // settings of the target, which only narrow. passive runs the page's passive pass in the same run.
+// ajax runs the AJAX spider after the spider (zapajax.go), once the memory guard let it.
 type zapActiveOpts struct {
 	disruptive, noDoS, noChange, gentle bool
 	passive                             bool
+	ajax                                bool
 }
 
 // postsForms says whether the spider posts forms: only with the disruptive rules and the checks that may change data.
@@ -390,17 +397,26 @@ func zapPlanActive(p zapPage, o zapActiveOpts) string {
 		"      postForm: "+strconv.FormatBool(o.postsForms()),
 		"      acceptCookies: true")
 	z.spiderSeeds(p)
-	if o.passive { // the passive rules read every page the spider found, then their report is written before any attack request
-		z.w("  - type: passiveScan-wait",
-			"    parameters:",
-			"      maxDuration: "+strconv.Itoa(zapPassiveWaitMinutes))
+	// The passive rules read every page the spiders found, then their report is written before any attack request. With the AJAX
+	// spider their wait is split around it: the regular spider's pages before the browser starts, the browser's after.
+	switch {
+	case o.passive && o.ajax:
+		z.passiveWait(zapAjaxWaitBefore)
+		z.spiderAjax(p, o)
+		z.passiveWait(zapAjaxWaitAfter)
+	case o.passive:
+		z.passiveWait(zapPassiveWaitMinutes)
+	case o.ajax:
+		z.spiderAjax(p, o)
+	}
+	if o.passive {
 		z.reportAs(zapPassiveReportName)
 	}
 	z.w("  - type: activeScan",
 		"    parameters:",
 		"      context: page",
 		"      maxRuleDurationInMins: "+strconv.Itoa(zapRuleMinutes),
-		"      maxScanDurationInMins: "+strconv.Itoa(zapActiveMinutes),
+		"      maxScanDurationInMins: "+strconv.Itoa(zapActiveScanMinutes(o)),
 		"      threadPerHost: "+strconv.Itoa(threads),
 		"      delayInMs: "+strconv.Itoa(delay),
 		"      maxAlertsPerRule: "+strconv.Itoa(zapMaxAlertsPerRule),
@@ -472,29 +488,39 @@ func zapExcludeRE(pageURL, prefix string) string {
 }
 
 // zapActiveArgv is the one podman run of zap.active: the container of zap.baseline with the active pass's memory, heap, tmpfs and pid
-// caps, and ZAP's own runner (zap.sh -cmd) on the plan the host wrote into the work folder.
-func zapActiveArgv(addHost, wrk string) []string {
+// caps, and ZAP's own runner (zap.sh -cmd) on the plan the host wrote into the work folder. With ajax (a plan with the AJAX spider):
+// the driver folder that allows exec, Firefox's one environment variable, 3 GiB, and the OOM killer's first pick (zapajax.go).
+func zapActiveArgv(addHost, wrk string, ajax bool) []string {
 	a := []string{"--module", AppArmorConfModule, "run", "--rm", "--pull=never", "--name", zapContainer, "--label", zapLabel, "--network", zapNetwork, "--dns", "none"}
 	if addHost != "" {
 		a = append(a, "--add-host", addHost)
 	}
-	return append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapActiveTmpfs,
-		"--volume", wrk+":"+zapWorkDir+zapMountOpts, "--user", "1000:1000", "--memory="+zapActiveMemory, "--memory-swap="+zapActiveMemory, zapActivePids, "--no-healthcheck",
+	a = append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapActiveTmpfs, "--tmpfs", zapTmpTmpfs)
+	mem := zapActiveMemory
+	if ajax {
+		a = append(a, "--tmpfs", zapDriverTmpfs, "--env", zapAjaxEnv)
+		mem = zapAjaxMemCap
+	}
+	a = append(a, "--volume", wrk+":"+zapWorkDir+zapMountOpts, "--user", "1000:1000", "--memory="+mem, "--memory-swap="+mem)
+	if ajax {
+		a = append(a, zapAjaxOOMScore)
+	}
+	return append(a, zapActivePids, "--no-healthcheck",
 		"--workdir", zapCwd,
 		zapImage, "zap.sh", "-cmd", "-silent", zapActiveHeap, "-autorun", zapWorkDir+"/"+zapPlanName)
 }
 
-func (p zapPage) activeArgv(wrk string) []string {
+func (p zapPage) activeArgv(wrk string, ajax bool) []string {
 	addHost := ""
 	if p.kind == api.ZapKindDomain {
 		addHost = p.host + ":" + p.ip.String()
 	}
-	return zapActiveArgv(addHost, wrk)
+	return zapActiveArgv(addHost, wrk, ajax)
 }
 
 // isZapActiveArgv: the add-host (a name pinned to a public IPv4) and the work folder (exactly <stateDir>/zap/wrk) pass their own
-// check, and the argv is then exactly what zapActiveArgv builds of them. The page's URL is in the plan, which zapRun writes from the
-// validated page.
+// check, and the argv is then exactly what zapActiveArgv builds of them, with or without the AJAX spider. The page's URL is in the
+// plan, which zapRun writes from the validated page.
 func isZapActiveArgv(stateDir string, a []string) bool {
 	if len(a) < 4 || a[0] != "--module" || a[2] != "run" || !slices.Contains(a, "-autorun") {
 		return false
@@ -516,7 +542,7 @@ func isZapActiveArgv(stateDir string, a []string) bool {
 	if !ok || !validBuildDir(wrk) || wrk != filepath.Join(stateDir, "zap", "wrk") {
 		return false
 	}
-	return slices.Equal(a, zapActiveArgv(addHost, wrk))
+	return slices.Equal(a, zapActiveArgv(addHost, wrk, false)) || slices.Equal(a, zapActiveArgv(addHost, wrk, true))
 }
 
 // zapActiveArgs validates the args of zap.active: those of zap.baseline.
@@ -538,7 +564,7 @@ func (o *Ops) cmdZapActive() server.Command {
 			if err != nil {
 				return nil, err
 			}
-			pass := zapPass{active: true, disruptive: a.Disruptive, req: rc.RequestID, passive: a.Passive}
+			pass := zapPass{active: true, disruptive: a.Disruptive, req: rc.RequestID, passive: a.Passive, ajax: a.Ajax}
 			if st := a.Settings; st != nil {
 				pass.noDoS, pass.noChange, pass.gentle = st.NoDoS, st.NoChange, st.Gentle
 			}
@@ -620,8 +646,8 @@ func (o *Ops) zapStopRun(ctx context.Context, logf func(string), req string) (an
 var zapJobEndRE = regexp.MustCompile(`Job activeScan finished, time taken: (\d{1,3}):(\d{2}):(\d{2})`)
 
 // zapCutShort reads ZAP's output: the active scan was cut short when the framework terminated the job, when it took its whole time
-// cap (ZAP's own maxScanDurationInMins ends it there), or when it started and never said it finished.
-func zapCutShort(out []byte) bool {
+// cap of minutes (ZAP's own maxScanDurationInMins ends it there), or when it started and never said it finished.
+func zapCutShort(out []byte, minutes int) bool {
 	if bytes.Contains(out, []byte("Job activeScan terminated")) {
 		return true
 	}
@@ -632,5 +658,5 @@ func zapCutShort(out []byte) bool {
 	h, _ := strconv.Atoi(string(m[1]))
 	mi, _ := strconv.Atoi(string(m[2]))
 	s, _ := strconv.Atoi(string(m[3]))
-	return time.Duration(h)*time.Hour+time.Duration(mi)*time.Minute+time.Duration(s)*time.Second >= zapActiveMinutes*time.Minute-5*time.Second
+	return time.Duration(h)*time.Hour+time.Duration(mi)*time.Minute+time.Duration(s)*time.Second >= time.Duration(minutes)*time.Minute-5*time.Second
 }

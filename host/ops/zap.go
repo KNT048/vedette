@@ -38,7 +38,7 @@ import (
 //     before nft sees it) and read back, which drops everything that enters the host from that bridge (forward and input) except TCP to
 //     IP:Port. The container gets no resolver (--dns none) and, for a domain, the one name pinned to IP (--add-host), so a redirect to
 //     another host or port, a DNS lookup or a call home to zaproxy.org fails at the network layer.
-//  5. The container: --rm, --read-only (tmpfs for ZAP's home, podman's own for /tmp and /run), --cap-drop ALL, no-new-privileges,
+//  5. The container: --rm, --read-only (tmpfs for ZAP's home and a noexec one of 256 MiB for /tmp, podman's own for /run), --cap-drop ALL, no-new-privileges,
 //     Vedette's AppArmor profile, 1 GiB without swap, 256 pids, the image's zap user, a JVM heap of 512 MiB, -silent (no
 //     update check, no call home), spider 1 minute, passive rules 5 minutes, no form posted (the traditional runner, --autooff),
 //     never -a (active scan), -j (AJAX spider) or -u.
@@ -77,6 +77,9 @@ const (
 	// options uid= and gid= ("unknown mount option", podman 5.7 on a test box: ZAP never started), and the tmpfs belongs to this
 	// one container. Plain tmpfs options only, so every podman the installer supports accepts it.
 	zapTmpfs = "/home/zap:rw,size=256m,mode=1777"
+	// zapTmpTmpfs is /tmp of every ZAP run: with --read-only alone podman mounts its own /tmp, writable, exec and as large as the
+	// box's memory allows (read in a container on a test box: rw,nosuid,nodev, 3.6 GiB); this one is noexec and bounded.
+	zapTmpTmpfs = "/tmp:rw,noexec,nosuid,nodev,size=256m"
 	// zapCwd is the container's working directory: zap-baseline.py's traditional runner (--autooff) writes ZAP's own log to zap.out
 	// in the current directory (zap_common.start_zap), and the image's WORKDIR /zap is on the read-only root. It is the work
 	// mount, so zap.out outlives the container and the host logs its last lines when ZAP fails (zaptmpfs review M: on the tmpfs
@@ -249,7 +252,7 @@ func zapRunArgv(pageURL, addHost, wrk string) []string {
 	if addHost != "" {
 		a = append(a, "--add-host", addHost)
 	}
-	return append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapTmpfs,
+	return append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapTmpfs, "--tmpfs", zapTmpTmpfs,
 		"--volume", wrk+":"+zapWorkDir+zapMountOpts, "--user", "1000:1000", "--memory=1g", "--memory-swap=1g", "--pids-limit=256", "--no-healthcheck",
 		"--workdir", zapCwd,
 		zapImage, "zap-baseline.py", "--autooff", "-t", pageURL, "-m", "1", "-T", "5", "-J", zapReportName, "-z", zapOptions)
@@ -485,6 +488,8 @@ type zapPass struct {
 	noDoS, noChange, gentle bool
 	// passive runs the page's passive pass in the same active run (api.ZapActiveArgs.Passive).
 	passive bool
+	// ajax asks for the AJAX spider (api.ZapActiveArgs.Ajax); the memory guard decides right before the run.
+	ajax bool
 }
 
 func (o *Ops) zapBaseline(ctx context.Context, logf func(string), p zapPage) (any, error) {
@@ -554,37 +559,59 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 	}
 	argv := p.runArgv(wrk)
 	opts := zapActiveOpts{disruptive: pass.disruptive, noDoS: pass.noDoS, noChange: pass.noChange, gentle: pass.gentle, passive: pass.passive}
+	ajax, memMiB := api.ZapAjaxOff, int64(0) // what became of the AJAX spider (api.ZapActiveResult.Ajax)
 	switch {
 	case pass.active:
+		if pass.ajax { // the memory guard, right before the run: the AJAX spider only on a box with the memory for it
+			var fits bool
+			fits, memMiB = o.zapAjaxMemory()
+			opts.ajax = fits
+			if !fits {
+				ajax = api.ZapAjaxMemory
+				logf(fmt.Sprintf("the AJAX spider does not run on this page: %d MiB of memory available; it runs with %d MiB available on a box of at least %d MiB",
+					memMiB, zapAjaxMinAvailKiB>>10, bigCoreMinKiB>>10))
+			}
+		}
 		// The plan is the host's own text, readable by the container's zap user (the folder is its; the file is root's, 0644).
 		if err := os.WriteFile(filepath.Join(wrk, zapPlanName), []byte(zapPlanActive(p, opts)), 0o644); err != nil { //nolint:gosec // ZAP's user reads it in the container
 			return nil, fail(api.CodeZapFailed, "The host could not write the plan of the active web scan.")
 		}
-		argv = p.activeArgv(wrk)
+		argv = p.activeArgv(wrk, opts.ajax)
 		rules := "the disruptive rules off"
 		if pass.disruptive {
 			rules = "the disruptive rules on"
 		}
 		threads, delay := zapPace(opts)
+		spiders := fmt.Sprintf("spider %d minutes, depth %d", zapSpiderMinutes, zapSpiderDepth)
+		if opts.ajax {
+			clicks := "links only"
+			if opts.postsForms() {
+				clicks = "links, buttons and form fields"
+			}
+			spiders += fmt.Sprintf("; AJAX spider (headless Firefox) %d minutes, depth %d, %s", zapAjaxMinutes, zapAjaxDepth, clicks)
+		}
 		if pass.passive {
-			logf("passive and active web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + fmt.Sprintf(" in one ZAP run (spider %d minutes, depth %d; passive rules, their report; then active rules %d minutes at most, %d threads, %d ms between requests; %s%s)",
-				zapSpiderMinutes, zapSpiderDepth, zapActiveMinutes, threads, delay, rules, zapSettingsNote(p, opts)))
+			logf("passive and active web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + fmt.Sprintf(" in one ZAP run (%s; passive rules, their report; then active rules %d minutes at most, %d threads, %d ms between requests; %s%s)",
+				spiders, zapActiveScanMinutes(opts), threads, delay, rules, zapSettingsNote(p, opts)))
 			break
 		}
-		logf("active web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + fmt.Sprintf(" (ZAP active scan: spider %d minutes, depth %d; active rules %d minutes at most, %d threads, %d ms between requests; %s%s)",
-			zapSpiderMinutes, zapSpiderDepth, zapActiveMinutes, threads, delay, rules, zapSettingsNote(p, opts)))
+		logf("active web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + fmt.Sprintf(" (ZAP active scan: %s; active rules %d minutes at most, %d threads, %d ms between requests; %s%s)",
+			spiders, zapActiveScanMinutes(opts), threads, delay, rules, zapSettingsNote(p, opts)))
 	case len(p.skip) > 0:
 		// zap-baseline.py has no exclude: the passive pass runs as the host's own plan, with the paths to skip out of its context.
 		if err := os.WriteFile(filepath.Join(wrk, zapPlanName), []byte(zapPassivePlan(p)), 0o644); err != nil { //nolint:gosec // ZAP's user reads it in the container
 			return nil, fail(api.CodeZapFailed, "The host could not write the plan of the passive web scan.")
 		}
-		argv = p.activeArgv(wrk)
+		argv = p.activeArgv(wrk, false)
 		logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP passive plan, spider 1 minute, passive rules" + zapSettingsNote(p, opts) + ")")
 	default:
 		logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP baseline, spider 1 minute, passive rules)")
 	}
 	res, code, err := o.zx()(ctx, binPodman, nil, argv...)
 	stopped, slow := errors.Is(context.Cause(ctx), errZapStopped), ctx.Err() != nil
+	if opts.ajax {
+		ajax = zapAjaxOutcome(res.Stdout)
+	}
 	// A run with its passive pass wrote the passive report before its active scan started: it is kept whatever the active part did,
 	// unless the run was stopped (core gave up on the page, or the scan was stopped) or podman could not run at all (the page's limit
 	// ends podman run with an error too).
@@ -597,7 +624,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			}
 		} else {
 			passive = &api.ZapActiveResult{PassiveReportID: pid, PassiveSize: psize, ExitCode: code, CutShort: true, DisruptiveRules: zapDisruptiveRuleIDs(),
-				SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts)}
+				SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts), Ajax: ajax, MemAvailableMB: memMiB}
 		}
 	}
 	switch {
@@ -649,12 +676,16 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 	}
 	logf("ZAP finished with exit code " + strconv.Itoa(code) + "; report " + strconv.FormatInt(size, 10) + " bytes")
 	if pass.active {
-		cut := zapCutShort(res.Stdout)
+		minutes := zapActiveScanMinutes(opts)
+		cut := zapCutShort(res.Stdout, minutes)
 		if cut {
-			logf(fmt.Sprintf("the active scan reached its limit of %d minutes: the report holds what it found until then", zapActiveMinutes))
+			logf(fmt.Sprintf("the active scan reached its limit of %d minutes: the report holds what it found until then", minutes))
+		}
+		if ajax == api.ZapAjaxNoURLs {
+			logf("the AJAX spider found no URL (its browser did not load the page): the page was attacked on the regular spider's pages")
 		}
 		out := api.ZapActiveResult{ReportID: id, Size: size, ExitCode: code, CutShort: cut, DisruptiveRules: zapDisruptiveRuleIDs(),
-			SkippedRules: zapSkippedRules(p, opts)}
+			SkippedRules: zapSkippedRules(p, opts), Ajax: ajax, MemAvailableMB: memMiB}
 		if passive != nil {
 			out.PassiveReportID, out.PassiveSize, out.Rules = passive.PassiveReportID, passive.PassiveSize, passive.Rules
 		}

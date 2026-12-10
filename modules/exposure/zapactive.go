@@ -33,20 +33,36 @@ type ActiveWebScanner interface {
 	Active(ctx context.Context, t ScanTarget, page WebPage) (WebScan, error)
 }
 
-// Limits of the active web scan (INV-24). The host bounds one page itself at 20 minutes (spider 2 minutes, active rules 12 minutes, 2
-// threads, 100 ms between requests, depth 5, 20 children per node, a 2 GiB container); exposure waits a minute more.
+// Limits of the active web scan (INV-24). The host bounds one page itself at 20 minutes (spider 2 minutes; the AJAX spider 3 minutes
+// when the box has the memory; active rules 12 minutes, 9 after the AJAX spider; 2 threads, 100 ms between requests, depth 5, 20
+// children per node, a 2 GiB container, 3 GiB with the AJAX spider); exposure waits a minute more.
 const (
 	ActiveScanTimeout = 21 * time.Minute
 	ActiveRunLimit    = 60 * time.Minute // the active pass of one scan: a page starts only while a whole page still fits
 
 	passActive = "active"
-
-	webActiveTool           = "ZAP active scan: spider 2 minutes, depth 5, forms sent with GET only; active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules off"
-	webActiveToolDisruptive = "ZAP active scan: spider 2 minutes, depth 5, forms posted; active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules on"
-	// The tools of a page whose passive and active scans run in one ZAP run (CombinedWebScanner): one probe-log row for both.
-	webCombinedTool           = "ZAP passive and active scan in one run: spider 2 minutes, depth 5, forms sent with GET only; passive rules; then active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules off"
-	webCombinedToolDisruptive = "ZAP passive and active scan in one run: spider 2 minutes, depth 5, forms posted; passive rules; then active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules on"
 )
+
+// webActiveToolOf is the tool of a page's probe-log row, written before ZAP starts on it: the spiders (forms posted, and the AJAX
+// spider's buttons and form fields, only with the disruptive rules and the data-change checks: the host's postsForms), the rules
+// and their bounds. combined: the page's passive scan in the same run (CombinedWebScanner), one row for both. The scan module
+// keeps 300 characters of it, "exposure: " first (TestZapAjax_TheProbeLogSaysItFirst).
+func webActiveToolOf(m ScanMode, combined bool) string {
+	forms, clicks := "forms sent with GET only", "links only"
+	if m.Disruptive && m.Change {
+		forms, clicks = "forms posted", "links, buttons and form fields"
+	}
+	rules := "disruptive rules off"
+	if m.Disruptive {
+		rules = "disruptive rules on"
+	}
+	spiders := "spider 2 min, depth 5, " + forms + "; AJAX spider 3 min if memory allows, " + clicks + ", never delete/reset/logout"
+	active := "active rules 12 min (9 after AJAX), 2 threads, 100 ms apart; " + rules
+	if combined {
+		return "ZAP passive and active scan in one run: " + spiders + "; passive rules; then " + active
+	}
+	return "ZAP active scan: " + spiders + "; " + active
+}
 
 // The lines of the active web scan.
 const (
@@ -57,7 +73,7 @@ const (
 	notActiveSlow      = "Active web scan (ZAP) did not finish within 21 minutes, so the page's active results are not known."
 	notActiveHostSlow  = "Active web scan (ZAP) did not finish within the box's time limit for a page, so the page's active results are not known; its passive results are kept."
 	notActiveUnread    = "Active web scan (ZAP) returned a report that could not be read, so the page's active results are not known."
-	notActiveCut       = "Active web scan (ZAP) reached its limit of 12 minutes on this page: the alerts it found until then are kept, and some rules did not run."
+	notActiveCut       = "Active web scan (ZAP) reached its time limit on this page (12 minutes, 9 after the AJAX spider): the alerts it found until then are kept, and some rules did not run."
 	notActiveRunLimit  = "Active web scan (ZAP): %s not attacked: the active pass of one scan takes at most 60 minutes. Scan again to check %s."
 	notActiveDisrupt   = "Active web scan (ZAP) ran without its disruptive rules (denial of service, checks that may change data) on %s: the settings read right before the page leave them out."
 	// notActiveSettings is the line of the pages whose disruptive rules this target's settings removed: ZAP's disruptive rules are
@@ -115,7 +131,7 @@ func activeEnd(ok, failed, left int, t activeTally) (corerun.Status, string) {
 		note = fmt.Sprintf("ZAP attacked none of %s.", plural(t.pages, "page"))
 	}
 	if len(t.cut) > 0 {
-		note += " Cut short at its time limit (12 minutes) on " + strings.Join(t.cut, ", ") + ": what it found until then is kept."
+		note += " Cut short at its time limit on " + strings.Join(t.cut, ", ") + ": what it found until then is kept."
 	}
 	if left > 0 {
 		note += " " + plural(left, "page") + " not attacked."
@@ -180,10 +196,7 @@ func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage)
 		call.narrowed = true
 		pst.Mode = pst.Mode.withoutDisruptive()
 	}
-	call.tool = webActiveTool
-	if pst.Mode.Disruptive {
-		call.tool = webActiveToolDisruptive
-	}
+	call.tool = webActiveToolOf(pst.Mode, false)
 	call.st = pst
 	return call, nil
 }
@@ -219,6 +232,19 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 		return c, nil
 	}
 	pages = slices.DeleteFunc(slices.Clone(pages), func(p WebPage) bool { return st.Skips(p.Port) }) // never a port the settings skip
+	consoles := 0                                                                                    // an admin console at the root of its port: passive only, never attacked (its passive step never ran it ahead)
+	pages = slices.DeleteFunc(pages, func(p WebPage) bool {
+		product := webConsole(c, p)
+		if product != "" {
+			consoles++
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(fmt.Sprintf(notActiveConsole, p.URL, product), maxLineText)})
+		}
+		return product != ""
+	})
+	if len(pages) == 0 && consoles > 0 {
+		rs.skip(ctx, stepKeyZAPActive, "Every web page read is an admin console, which the active web scan does not attack.")
+		return c, nil
+	}
 	aw, _ := s.cfg.Web.(ActiveWebScanner)
 	if aw == nil {
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: notActiveNoScanner})
@@ -334,11 +360,15 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 			if run != nil { // one ZAP session: its active report holds the passive alerts too, read by the passive step
 				rows = slices.DeleteFunc(rows, func(r WebFindingRow) bool { return !slices.Contains(res.Rules, r.PluginID) })
 			}
+			if line := ajaxLine(page.URL, res); line != "" { // attacked without the AJAX spider's pages: its alerts stay open
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: line})
+			}
 			switch {
 			case perr == nil || errors.Is(perr, ErrNoPage):
 				for i := range rows {
 					rows[i].Pass = passActive
 					rows[i].Disruptive = rough && (len(res.DisruptiveRules) == 0 || slices.Contains(res.DisruptiveRules, rows[i].PluginID))
+					rows[i].Ajax = res.Ajax == AjaxRan
 				}
 				c.WebFindings = mergeWebRows(c.WebFindings, rows)
 				for _, r := range res.SkippedRules { // a rule the settings left out of the page did not look at it again
@@ -349,6 +379,9 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 					c.WebActivePages = append(c.WebActivePages, page.URL)
 					if rough {
 						c.WebDisruptivePages = append(c.WebDisruptivePages, page.URL)
+					}
+					if res.Ajax == AjaxRan {
+						c.WebActiveAjaxPages = append(c.WebActiveAjaxPages, page.URL)
 					}
 				}
 				scanned = append(scanned, page.URL)
@@ -471,10 +504,7 @@ func (s *Service) aheadCall(ctx context.Context, st, passive ScanTarget, page We
 	if err != nil || call.line != "" || !slices.Equal(call.st.SkipPaths, passive.SkipPaths) {
 		return activeCall{}, false, err
 	}
-	call.tool = webCombinedTool
-	if call.st.Mode.Disruptive {
-		call.tool = webCombinedToolDisruptive
-	}
+	call.tool = webActiveToolOf(call.st.Mode, true)
 	return call, true, nil
 }
 
@@ -503,6 +533,7 @@ func mergeWebRows(have, rows []WebFindingRow) []WebFindingRow {
 		if h.Pass == passActive && r.Pass == passActive { // a rule a pass without the disruptive rules ran too can close it
 			h.Disruptive = h.Disruptive && r.Disruptive
 		}
+		h.Ajax = h.Ajax && r.Ajax // seen by a pass without the AJAX spider too: such a pass can close it
 		if riskRank(r.Risk) > riskRank(h.Risk) {
 			h.Risk = r.Risk
 		}

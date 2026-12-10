@@ -1,0 +1,467 @@
+env:
+  contexts:
+    - name: page
+      urls:
+        - "https://93.184.216.34:8443/"
+      includePaths:
+        - "^https://93\\.184\\.216\\.34:8443(?:[/?].*)?$"
+      excludePaths:
+        - "(?i)^https://93\\.184\\.216\\.34:8443/(?:[^?#]*/)?(?:pma|phpma|myadmin|mysqladmin|webmin|sqlite|mongo-express|\\.git|\\.svn|\\.hg|\\.bzr|phpmyadmin[^/?#;]*|_phpmyadmin[^/?#;]*|adminer[^/?#;]*|_adminer[^/?#;]*|phppgadmin[^/?#;]*|pgadmin[^/?#;]*|phpliteadmin[^/?#;]*|sqlitemanager[^/?#;]*)(?:[/?#;].*)?$"
+  parameters:
+    failOnError: false
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+  - type: spider
+    parameters:
+      context: page
+      url: "https://93.184.216.34:8443/"
+      maxDuration: 2
+      maxDepth: 5
+      maxChildren: 20
+      threadCount: 2
+      processForm: true
+      postForm: true
+      acceptCookies: true
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 1
+  - type: spiderAjax
+    parameters:
+      context: page
+      url: "https://93.184.216.34:8443/"
+      maxDuration: 3
+      maxCrawlDepth: 5
+      numberOfBrowsers: 1
+      browserId: firefox-headless
+      inScopeOnly: true
+      scopeCheck: Strict
+      logoutAvoidance: true
+      runOnlyIfModern: false
+      clickElemsOnce: true
+      clickDefaultElems: true
+      randomInputs: true
+      excludedElements:
+        - description: "a: delete"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'delete')]"
+        - description: "a: remove"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'remove')]"
+        - description: "a: reset"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'reset')]"
+        - description: "a: drop"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'drop')]"
+        - description: "a: destroy"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'destroy')]"
+        - description: "a: purge"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'purge')]"
+        - description: "a: erase"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'erase')]"
+        - description: "a: wipe"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'wipe')]"
+        - description: "a: truncate"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'truncate')]"
+        - description: "a: clear"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'clear')]"
+        - description: "a: uninstall"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'uninstall')]"
+        - description: "a: deactivate"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'deactivate')]"
+        - description: "a: disable"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'disable')]"
+        - description: "a: unsubscribe"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'unsubscribe')]"
+        - description: "a: revoke"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'revoke')]"
+        - description: "a: terminate"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'terminate')]"
+        - description: "a: shutdown"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'shutdown')]"
+        - description: "a: shut down"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'shut down')]"
+        - description: "a: reboot"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'reboot')]"
+        - description: "a: restart"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'restart')]"
+        - description: "a: logout"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'logout')]"
+        - description: "a: log out"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'log out')]"
+        - description: "a: log off"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'log off')]"
+        - description: "a: sign out"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'sign out')]"
+        - description: "a: sign off"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'sign off')]"
+        - description: "a: xóa"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'xóa')]"
+        - description: "a: xoá"
+          element: "a"
+          xpath: "//a[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'xoá')]"
+        - description: "button: delete"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'delete')]"
+        - description: "button: remove"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'remove')]"
+        - description: "button: reset"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'reset')]"
+        - description: "button: drop"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'drop')]"
+        - description: "button: destroy"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'destroy')]"
+        - description: "button: purge"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'purge')]"
+        - description: "button: erase"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'erase')]"
+        - description: "button: wipe"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'wipe')]"
+        - description: "button: truncate"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'truncate')]"
+        - description: "button: clear"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'clear')]"
+        - description: "button: uninstall"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'uninstall')]"
+        - description: "button: deactivate"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'deactivate')]"
+        - description: "button: disable"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'disable')]"
+        - description: "button: unsubscribe"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'unsubscribe')]"
+        - description: "button: revoke"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'revoke')]"
+        - description: "button: terminate"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'terminate')]"
+        - description: "button: shutdown"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'shutdown')]"
+        - description: "button: shut down"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'shut down')]"
+        - description: "button: reboot"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'reboot')]"
+        - description: "button: restart"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'restart')]"
+        - description: "button: logout"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'logout')]"
+        - description: "button: log out"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'log out')]"
+        - description: "button: log off"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'log off')]"
+        - description: "button: sign out"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'sign out')]"
+        - description: "button: sign off"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'sign off')]"
+        - description: "button: xóa"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'xóa')]"
+        - description: "button: xoá"
+          element: "button"
+          xpath: "//button[contains(translate(concat(., ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'xoá')]"
+        - description: "input: delete"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'delete')]"
+        - description: "input: remove"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'remove')]"
+        - description: "input: reset"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'reset')]"
+        - description: "input: drop"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'drop')]"
+        - description: "input: destroy"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'destroy')]"
+        - description: "input: purge"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'purge')]"
+        - description: "input: erase"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'erase')]"
+        - description: "input: wipe"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'wipe')]"
+        - description: "input: truncate"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'truncate')]"
+        - description: "input: clear"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'clear')]"
+        - description: "input: uninstall"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'uninstall')]"
+        - description: "input: deactivate"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'deactivate')]"
+        - description: "input: disable"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'disable')]"
+        - description: "input: unsubscribe"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'unsubscribe')]"
+        - description: "input: revoke"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'revoke')]"
+        - description: "input: terminate"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'terminate')]"
+        - description: "input: shutdown"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'shutdown')]"
+        - description: "input: shut down"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'shut down')]"
+        - description: "input: reboot"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'reboot')]"
+        - description: "input: restart"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'restart')]"
+        - description: "input: logout"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'logout')]"
+        - description: "input: log out"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'log out')]"
+        - description: "input: log off"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'log off')]"
+        - description: "input: sign out"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'sign out')]"
+        - description: "input: sign off"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'sign off')]"
+        - description: "input: xóa"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'xóa')]"
+        - description: "input: xoá"
+          element: "input"
+          xpath: "//input[contains(translate(concat(@value, ' ', @title, ' ', @aria-label), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'xoá')]"
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 3
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "/zap/wrk"
+      reportFile: "passive.json"
+  - type: activeScan
+    parameters:
+      context: page
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 9
+      threadPerHost: 2
+      delayInMs: 100
+      maxAlertsPerRule: 10
+      addQueryParam: false
+      injectPluginIdInHeader: false
+      scanHeadersAllRequests: false
+      handleAntiCSRFTokens: true
+    policyDefinition:
+      defaultStrength: medium
+      defaultThreshold: "off"
+      rules:
+        - id: 0
+          strength: medium
+          threshold: medium
+        - id: 6
+          strength: medium
+          threshold: medium
+        - id: 7
+          strength: medium
+          threshold: medium
+        - id: 10045
+          strength: medium
+          threshold: medium
+        - id: 10047
+          strength: medium
+          threshold: medium
+        - id: 10048
+          strength: medium
+          threshold: medium
+        - id: 10058
+          strength: medium
+          threshold: medium
+        - id: 10104
+          strength: medium
+          threshold: medium
+        - id: 10106
+          strength: medium
+          threshold: medium
+        - id: 20015
+          strength: medium
+          threshold: medium
+        - id: 20017
+          strength: medium
+          threshold: medium
+        - id: 20018
+          strength: medium
+          threshold: medium
+        - id: 20019
+          strength: medium
+          threshold: medium
+        - id: 30001
+          strength: medium
+          threshold: medium
+        - id: 30002
+          strength: medium
+          threshold: medium
+        - id: 40003
+          strength: medium
+          threshold: medium
+        - id: 40008
+          strength: medium
+          threshold: medium
+        - id: 40009
+          strength: medium
+          threshold: medium
+        - id: 40012
+          strength: medium
+          threshold: medium
+        - id: 40014
+          strength: medium
+          threshold: medium
+        - id: 40016
+          strength: medium
+          threshold: medium
+        - id: 40017
+          strength: medium
+          threshold: medium
+        - id: 40018
+          strength: medium
+          threshold: medium
+        - id: 40019
+          strength: medium
+          threshold: medium
+        - id: 40020
+          strength: medium
+          threshold: medium
+        - id: 40021
+          strength: medium
+          threshold: medium
+        - id: 40022
+          strength: medium
+          threshold: medium
+        - id: 40027
+          strength: medium
+          threshold: medium
+        - id: 40028
+          strength: medium
+          threshold: medium
+        - id: 40029
+          strength: medium
+          threshold: medium
+        - id: 40032
+          strength: medium
+          threshold: medium
+        - id: 40034
+          strength: medium
+          threshold: medium
+        - id: 40035
+          strength: medium
+          threshold: medium
+        - id: 40042
+          strength: medium
+          threshold: medium
+        - id: 40044
+          strength: medium
+          threshold: medium
+        - id: 40045
+          strength: medium
+          threshold: medium
+        - id: 40048
+          strength: medium
+          threshold: medium
+        - id: 90017
+          strength: medium
+          threshold: medium
+        - id: 90019
+          strength: medium
+          threshold: medium
+        - id: 90020
+          strength: medium
+          threshold: medium
+        - id: 90021
+          strength: medium
+          threshold: medium
+        - id: 90023
+          strength: medium
+          threshold: medium
+        - id: 90024
+          strength: medium
+          threshold: medium
+        - id: 90026
+          strength: medium
+          threshold: medium
+        - id: 90029
+          strength: medium
+          threshold: medium
+        - id: 90034
+          strength: medium
+          threshold: medium
+        - id: 90035
+          strength: medium
+          threshold: medium
+        - id: 90036
+          strength: medium
+          threshold: medium
+        - id: 90037
+          strength: medium
+          threshold: medium
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "/zap/wrk"
+      reportFile: "out.json"

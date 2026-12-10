@@ -25,6 +25,8 @@ type activeWeb struct {
 	hook    func()
 	logRows []int    // rows in the probe log at each active call
 	skipped []string // the rules the host says the settings left out of each page (WebScan.SkippedRules)
+	ajax    string   // what the host says became of the AJAX spider (WebScan.Ajax)
+	memMiB  int64    // the memory it read (WebScan.MemAvailableMB)
 }
 
 func (a *activeWeb) Active(_ context.Context, st ScanTarget, p WebPage) (WebScan, error) {
@@ -33,7 +35,7 @@ func (a *activeWeb) Active(_ context.Context, st ScanTarget, p WebPage) (WebScan
 	}
 	a.calls, a.urls = append(a.calls, st), append(a.urls, p.URL)
 	a.logRows = append(a.logRows, len(a.log.rows))
-	return WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, SkippedRules: a.skipped}, nil
+	return WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, SkippedRules: a.skipped, Ajax: a.ajax, MemAvailableMB: a.memMiB}, nil
 }
 
 // zapTestDisruptiveRules are the rules the host names as run only with the disruptive rules (ZapActiveResult.DisruptiveRules).
@@ -280,7 +282,7 @@ func TestZapActive_CutShortAndTheRunLimit(t *testing.T) {
 		t.Fatalf("findings %d, not checked %q", n, notChecked(s))
 	}
 	st, note := e.runStep(stepNameZAPAct)
-	if st.Status != corerun.Partial || !strings.HasPrefix(note, "ZAP attacked 2 of 3 pages with the disruptive rules, 4 alerts. Cut short at its time limit (12 minutes) on ") ||
+	if st.Status != corerun.Partial || !strings.HasPrefix(note, "ZAP attacked 2 of 3 pages with the disruptive rules, 4 alerts. Cut short at its time limit on ") ||
 		!strings.HasSuffix(note, "1 page not attacked.") {
 		t.Fatalf("the active step: %s %q", st.Status, note)
 	}

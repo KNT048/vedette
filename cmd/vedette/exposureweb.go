@@ -161,7 +161,8 @@ func (w exposureWebScan) Combined(ctx context.Context, t exposure.ScanTarget, pa
 	if err != nil {
 		return exposure.WebScan{}, exposure.WebScan{}, nil, err
 	}
-	return exposure.WebScan{Report: out.passive}, out.scan, out.activeErr, nil
+	// the passive report was written after the AJAX spider: it read the pages the AJAX spider found too
+	return exposure.WebScan{Report: out.passive, Ajax: out.ajax, MemAvailableMB: out.memMiB}, out.scan, out.activeErr, nil
 }
 
 // zapRunOut is what one run gave: the report (the active one of an active run), and of a run with its passive pass the passive
@@ -170,6 +171,22 @@ type zapRunOut struct {
 	scan      exposure.WebScan
 	passive   []byte
 	activeErr error
+	// ajax and memMiB are what became of the AJAX spider of an active run (exposure.WebScan.Ajax).
+	ajax   string
+	memMiB int64
+}
+
+// zapAjaxOf is the host's word for the AJAX spider in exposure's; "" for anything else (not asked, or a value it does not know).
+func zapAjaxOf(v string) string {
+	switch v {
+	case api.ZapAjaxRan:
+		return exposure.AjaxRan
+	case api.ZapAjaxMemory:
+		return exposure.AjaxMemory
+	case api.ZapAjaxNoURLs:
+		return exposure.AjaxNoURLs
+	}
+	return ""
 }
 
 // zapArgsOf is the host args of one page of target t.
@@ -206,7 +223,10 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 	var run api.Run
 	sentSettings := false // the page went with the target's deep-scan settings (api.ZapSettings), which an older host refuses
 	if active {
-		aa := api.ZapActiveArgs{ZapBaselineArgs: args, Disruptive: t.Mode.WebDisruptive()}
+		// Every active page asks for the AJAX spider: the host runs it when the box has the memory, and says so (exposure INV-24a).
+		// It ships with the host of the same release; a refusal of it is not read as an older host (every active page carries it,
+		// so that would hide a refusal of the page itself).
+		aa := api.ZapActiveArgs{ZapBaselineArgs: args, Disruptive: t.Mode.WebDisruptive(), Ajax: true}
 		aa.Settings = zapSettingsOf(t, true, aa.Disruptive)
 		sentSettings = aa.Settings != nil
 		if combined {
@@ -257,6 +277,7 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 			return zapRunOut{}, err
 		}
 		reportID, cut = res.ReportID, res.CutShort
+		out.ajax, out.memMiB = zapAjaxOf(res.Ajax), max(res.MemAvailableMB, 0)
 		if combined {
 			if res.PassiveReportID == "" { // a run asked for its passive pass without its report: nothing of the page is known
 				return zapRunOut{}, errors.New("exposure web scan: the host's run came without its passive report")
@@ -300,7 +321,7 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 		}
 		return zapRunOut{}, err
 	}
-	out.scan = exposure.WebScan{Report: b, CutShort: cut, DisruptiveRules: disruptiveRules, SkippedRules: skippedRules, Rules: rules}
+	out.scan = exposure.WebScan{Report: b, CutShort: cut, DisruptiveRules: disruptiveRules, SkippedRules: skippedRules, Rules: rules, Ajax: out.ajax, MemAvailableMB: out.memMiB}
 	return out, nil
 }
 

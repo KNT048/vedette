@@ -409,16 +409,31 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   line and the step's note say why in the host's words. ZAP's context includes the page's origin (anchored to scheme,
   host and port; ZAP adds its own unescaped "<url>.*", which a look-alike name matches); the boundary is the host's network fence
   (that address and port only, no DNS, the one name pinned). Bounds: 21 minutes a page (the host's own 20: spider 2 minutes, depth 5, 20
-  children a node; active rules 12 minutes, 2 a rule, 2 threads, 100 ms between requests; a 2 GiB container), 60 minutes for the
+  children a node; the AJAX spider 3 minutes when it runs; active rules 12 minutes, 9 after the AJAX spider, 2 a rule, 2 threads, 100 ms
+  between requests; a 2 GiB container, 3 GiB with the AJAX spider), 60 minutes for the
   active pass of a scan (a page starts only while a whole page still fits; the rest are named as not attacked). Every page is in
-  the probe log before ZAP attacks it. A page that reached the 12 minutes keeps what it found and says it was cut short. A
+  the probe log before ZAP attacks it, its tool naming the AJAX spider and what it may click (`webActiveToolOf`). A page that reached
+  its cap keeps what it found and says it was cut short. A
   stopped scan stops ZAP on the host (`zap.stop`: the container removed and proven gone before it answers). Active alerts are
   issues of the `zap` engine apart from the exploited CVEs (except the active rules that test one named CVE, `zapActiveCVEs` in `zaprules.go`, the
   one table: an alert of 10048, 20017, 20018, 40045, 40048 or 20015 carries its CVE, so the exploited check and the alert see it, but only at medium, high or confirmed confidence: a low-confidence alert stays an issue without the CVE; `TestZapActive_ACVERuleCarriesItsCVEAndAlerts`), one per alert and site (an alert both passes report is one issue), with
   ZAP's risk, confidence and pass in `detail.zap`; an active alert goes "gone" only when the active scan finished on its page again
   (a page cut short does not close one), never because a scan without the active pass read the page; an alert of a rule the host runs only
   with the disruptive rules (`ZapActiveResult.disruptive_rules`), found by a pass that ran them, carries `detail.zap.disruptive`
-  and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open). The active pass is one step of the run (`zap_active` in `scanPlan`, right after the passive
+  and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open). Every active page asks the
+  host for ZAP's AJAX spider (`ZapActiveArgs.ajax`; a headless browser after the spider, so the links and requests a page's scripts
+  build are attacked too): links only with no text typed unless forms are posted (the disruptive rules with the data-change group),
+  never an element labelled with a destructive word; the host runs it only on a box with the memory for it, read right before the
+  run (host INV-31a), and says what became of it (`WebScan.Ajax`). A page attacked without it says why in one line ("the active web
+  scan ran without ZAP's AJAX spider: the box had N MiB of memory available ...", or its browser loaded nothing). Every alert of a
+  pass that read the AJAX spider's pages, the passive alerts of a one-run page included, carries `detail.zap.ajax` and goes "gone"
+  only after a later scan whose same pass ran the AJAX spider again (`WebAjaxPages`, `WebActiveAjaxPages`), AND the disruptive rule
+  above; an alert a pass without it reported too loses the mark (`mergeWebRows`, and the next write of the issue). A page that is an
+  admin console at the root of its port (`webConsole`: the surface scan's admin row of risk danger, or what the deep scan read on the
+  port matched in `content/adminpages` as admin and danger: database and server consoles, firewalls, routers, NAS, CI and container
+  consoles) is never attacked, by the active scan or its AJAX spider, and never run in one run with its passive scan: its passive
+  scan runs, and one line says why ("Active web scan (ZAP) is not run on an admin console (<product>) ..."). A console on one name
+  of a shared address and port keeps the active scan off the others there. `TestZapAjax_*` (`zapajax_test.go`). The active pass is one step of the run (`zap_active` in `scanPlan`, right after the passive
   ZAP step, in a deep scan's plan only): while it runs its note is the page it attacks; it ends with the pages attacked of those it
   takes, with or without the disruptive rules, the alerts and the pages cut short at their limit, or is skipped with why. Tests:
   `zapactive_test.go` (`TestZapActive_*`), `cmd/vedette/exposureweb_test.go` (`TestExposureWeb_Active*`,
@@ -436,7 +451,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   without it run the baseline alone; a host that refuses the run before starting (`ErrNoCombined`, older than `passive`) makes
   the rest of the pass run the baseline then the active scan as before. A one-run page whose passive report gives no page or cannot
   be read is not taken by the active pass and says so (`notActiveNotRead`); nothing of it closes. The passive check line says
-  which pages were read by the active scan's spider (which sends forms) instead of "no form sent". `TestWebCombined_*`,
+  which pages were read by the active scan's spider (which sends forms) instead of "no form sent". The passive report of a one-run
+  page is written after its AJAX spider, so its alerts carry the AJAX mark of INV-24a when it ran. `TestWebCombined_*`,
   `TestExposureWeb_Combined*`.
 - **INV-25** Greenbone (OpenVAS) is optional and on by default: until an administrator turns it on or off (`exp_setting.greenbone_by`
   stays NULL), it counts as on, and it starts only once it has something to scan (`gbWanted`): a proven target (a verification that passed, or a

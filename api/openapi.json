@@ -34875,6 +34875,10 @@
                                   "disruptive": {
                                     "description": "Active only: a rule that runs only with the disruptive checks found it, so only a later active scan with them closes it; missing when not",
                                     "type": "boolean"
+                                  },
+                                  "ajax": {
+                                    "description": "The pass that found it read the pages ZAP's AJAX spider found too (a browser that follows the links a page's scripts build), so only a later scan whose same pass ran the AJAX spider closes it; missing when not",
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [

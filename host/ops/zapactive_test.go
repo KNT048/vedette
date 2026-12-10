@@ -116,7 +116,7 @@ func TestZapActive_NeverAnotherHost(t *testing.T) {
 	w.cleanedUp(t)
 	// The validator takes the active run's argv, and nothing else of that shape.
 	validate := validatePodmanIn("/var/lib/vedette-host")
-	got := zapActivePage(t, api.ZapKindDomain).activeArgv("/var/lib/vedette-host/zap/wrk")
+	got := zapActivePage(t, api.ZapKindDomain).activeArgv("/var/lib/vedette-host/zap/wrk", false)
 	if err := validate(got); err != nil {
 		t.Fatalf("the validator refuses the active run: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestZapActive_Bounds(t *testing.T) {
 			t.Errorf("the plan has no %q", want)
 		}
 	}
-	argv := zapActivePage(t, api.ZapKindIP).activeArgv("/w")
+	argv := zapActivePage(t, api.ZapKindIP).activeArgv("/w", false)
 	for _, want := range []string{"--memory=2g", "--memory-swap=2g", "--pids-limit=512", "-Xmx1g", "--read-only", "-silent"} {
 		if !slices.Contains(argv, want) {
 			t.Errorf("the run has no %s", want)
@@ -356,7 +356,8 @@ func TestZapActive_ACutShortRunKeepsWhatItFound(t *testing.T) {
 	}
 	// the recorded cut run had a cap of 1 minute: put it at the cap of the plan
 	cut = []byte(strings.Replace(string(cut), "time taken: 00:01:00", "time taken: 00:12:00", 1))
-	if !zapCutShort(cut) || zapCutShort(done) || !zapCutShort([]byte("Job activeScan started\n")) || !zapCutShort([]byte("Job activeScan terminated\n")) {
+	if !zapCutShort(cut, zapActiveMinutes) || zapCutShort(done, zapActiveMinutes) || !zapCutShort([]byte("Job activeScan started\n"), zapActiveMinutes) ||
+		!zapCutShort([]byte("Job activeScan terminated\n"), zapActiveMinutes) {
 		t.Fatal("cut short is read wrongly")
 	}
 	w := newZapWorld(t, Deps{})

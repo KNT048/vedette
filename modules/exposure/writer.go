@@ -791,7 +791,7 @@ func zapIssues(rows []WebFindingRow) []issueIn {
 			pass = passActive
 		}
 		in := issueIn{engine: EngineZAP, key: r.PluginID + "@" + r.Site, severity: sev, title: clipText(firstOf(r.Name, "ZAP alert "+r.PluginID), 300),
-			detail: IssueDetail{Description: r.Description, Solution: r.Solution, Evidence: nz(r.URLs), ZAP: &IssueZAP{Risk: r.Risk, Confidence: r.Confidence, Pass: pass, Disruptive: pass == passActive && r.Disruptive}}}
+			detail: IssueDetail{Description: r.Description, Solution: r.Solution, Evidence: nz(r.URLs), ZAP: &IssueZAP{Risk: r.Risk, Confidence: r.Confidence, Pass: pass, Disruptive: pass == passActive && r.Disruptive, Ajax: r.Ajax}}}
 		if pass == passActive && slices.Contains(zapConfidences[2:], r.Confidence) { // a low-confidence hit is a guess: no CVE, so no exploited alert
 			in.cves = slices.Clone(zapActiveCVEs[r.PluginID])
 		}
@@ -966,7 +966,7 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			continue
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT i.id, i.key, i.service_id IS NOT NULL, coalesce(x.ip, ''), coalesce(x.port, 0), coalesce(json_extract(i.detail, '$.zap.pass'), ''), coalesce(json_extract(i.detail, '$.zap.disruptive'), 0) = 1,
-			coalesce(json_extract(i.detail, '$.evidence'), '[]') FROM exp_issue i
+			coalesce(json_extract(i.detail, '$.zap.ajax'), 0) = 1, coalesce(json_extract(i.detail, '$.evidence'), '[]') FROM exp_issue i
 			LEFT JOIN exp_service x ON x.id = i.service_id WHERE i.target_id = ? AND i.engine = ? AND i.state = 'open'`, target, string(e))
 		if err != nil {
 			return nil, nil, fmt.Errorf("issues of %s: %w", e, err)
@@ -976,7 +976,7 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			var id string
 			var w issueWhere
 			var evidence string
-			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port, &w.pass, &w.disruptive, &evidence); err != nil {
+			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port, &w.pass, &w.disruptive, &w.ajax, &evidence); err != nil {
 				_ = rows.Close()
 				return nil, nil, err
 			}
@@ -1022,6 +1022,8 @@ type issueWhere struct {
 	pass    string // a ZAP issue's pass (IssueZAP.Pass): "active" is covered only by the active scan
 	// disruptive: an active ZAP issue of a disruptive rule (IssueZAP.Disruptive), covered only by an active scan that ran them
 	disruptive bool
+	// ajax: a ZAP issue found by a pass that read the AJAX spider's pages (IssueZAP.Ajax), covered only by such a pass of the same kind
+	ajax bool
 	// evidence are a ZAP issue's URLs (IssueDetail.Evidence): one under a web path this run skipped was not looked at again
 	evidence    []string
 	evidenceBad bool // the evidence could not be read
@@ -1072,6 +1074,13 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	for _, u := range c.WebDisruptivePages {
 		disruptivePages[siteOf(u)] = true
 	}
+	ajaxPages, activeAjaxPages := map[string]bool{}, map[string]bool{} // the passes that read the AJAX spider's pages too
+	for _, u := range c.WebAjaxPages {
+		ajaxPages[siteOf(u)] = true
+	}
+	for _, u := range c.WebActiveAjaxPages {
+		activeAjaxPages[siteOf(u)] = true
+	}
 	skippedRules := map[string]bool{}
 	for _, k := range c.WebSkippedRules {
 		skippedRules[k] = true
@@ -1117,10 +1126,12 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			if skip := skippedPaths[siteOf(site)]; ok && len(skip) > 0 && (x.evidenceBad || underSkippedPath(x.evidence, skip)) { // seen where this run's passes never requested
 				return false
 			}
+			// One found with the AJAX spider only when the same pass ran it again: a run without it never looked at the pages it found.
 			if x.pass == passActive { // and one of a disruptive rule only when that scan ran the disruptive rules, and never one of a rule the settings left out
-				return ok && activePages[siteOf(site)] && (!x.disruptive || disruptivePages[siteOf(site)]) && !skippedRules[plugin+"@"+siteOf(site)]
+				return ok && activePages[siteOf(site)] && (!x.disruptive || disruptivePages[siteOf(site)]) && (!x.ajax || activeAjaxPages[siteOf(site)]) &&
+					!skippedRules[plugin+"@"+siteOf(site)]
 			}
-			return ok && pages[siteOf(site)]
+			return ok && pages[siteOf(site)] && (!x.ajax || ajaxPages[siteOf(site)])
 		},
 		EngineMatch: func(x issueWhere) bool { // the comparison read the service again this run
 			if strings.Contains(x.key, keyWPMatch) { // a WordPress component's CVE: by the reads of its site, whatever its service (INV-50)

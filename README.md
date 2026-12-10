@@ -15,7 +15,7 @@ Vedette is free, open-source software for a small or mid-size office. It runs on
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-home-dark.png">
-  <img src="docs/images/screenshot-home.png" alt="The Vedette home page: the one update to do first, open findings by urgency and severity with their trend, devices affected, the next fixes, and what needs review" width="830">
+  <img src="docs/images/screenshot-home.png" alt="The Vedette home page: the one update to do first, open findings by urgency and severity with their trend, devices affected, exploited vulnerabilities on the public addresses, the next fixes, and what needs review" width="830">
 </picture>
 
 <sub>The home page, with the made-up sample data of a trial build.</sub>
@@ -27,7 +27,7 @@ Vedette is free, open-source software for a small or mid-size office. It runs on
 - **Matches the two, and shows how sure it is.** A finding says whether the version is confirmed (the device reports it) or only suspected (read from a service banner), and whether the device is reachable from the Internet. When the data on the box cannot decide whether your version is affected, the CVE is listed as Not decided instead of guessed; with an AI provider you add, one click reads the vendor's advisory and proposes an answer that waits for you to confirm it.
 - **Tells you what to do.** Each finding starts with the update that fixes it. For a growing set of exploited CVEs it adds a checked workaround, a ready firewall rule to cut off access (FortiGate, MikroTik or generic) and how to tell whether you have already been hit.
 - **Tells the right people.** Alerts by email (Microsoft 365 / Graph, Gmail or any SMTP server), Slack, Telegram or webhook, only for devices you have: at once for what is exploited in the wild and for attacks the box sees, and the rest in an optional daily summary.
-- **Sees your outside.** Your public IP and the domains you verify are scanned the way an attacker would see them (subdomains, open ports and services, known flaws; with nmap, nuclei, ZAP and, on a machine with enough memory, OpenVAS), and each scan can send its report by email.
+- **Sees your outside.** Your public IP and the domains you verify are scanned the way an attacker would see them (subdomains, open ports and services, known flaws; with nmap, nuclei, ZAP and, on a machine with enough memory, OpenVAS; on a WordPress site, the versions of WordPress and its plugins and themes). An exploited vulnerability found there shows on Home and in Findings, and each scan can send its report by email.
 - **In preview** (off by default, turn on under Settings › Modules): vulnerability scans of your internal devices; internal traps (a honeypot that raises an alert when touched); a log receiver that flags connections to known-bad addresses and your firewall's intrusion alerts; an AI assistant with your own provider and key, which answers questions about your devices and findings and checks the CVEs that are Not decided; reports.
 
 What it does **not** do: it does not sit in the network path, block traffic or replace your firewall, and it does not find every vulnerability. It watches and warns; the change is yours to make.
@@ -43,11 +43,11 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 sudo sh install.sh
 ```
 
-Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.1.2/install.sh`.
+Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.2.0/install.sh`.
 
 **2. Open the address it prints**, `https://<address of the machine>:8443`. The certificate is self-signed: accept it once.
 
-**3. Follow the setup wizard:** terms of use, your administrator account (with the one-time setup code the installer printed), your network range, and the modules to turn on; an optional step adds a VulnCheck key, an AI profile and an alert channel. The last step shows the first load of the vulnerability data; a few minutes later Vedette is watching.
+**3. Follow the setup wizard:** terms of use, your organization and admin account (with the one-time setup code the installer printed), your network range, and the modules to turn on; an optional step adds a VulnCheck key, an AI model and an alert channel. The last step shows the first load of the vulnerability data; a few minutes later Vedette is watching.
 
 <details>
 <summary><b>Check the installer's signature before you run it</b></summary>
@@ -59,7 +59,7 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 minisign -Vm install.sh -P RWTQSA1VTnZ4e4eM2iBmUKE1/t5l9pmrScK2+wR/EohjSfFEZQ8VwT/m
 ```
 
-It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.1.2`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
+It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.2.0`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
 </details>
 
 <details>
@@ -80,7 +80,7 @@ Small machine, or you would rather set it up yourself on Docker or Podman? [Inst
 
 ## Status
 
-**Vedette 1.1 is the newest stable release** (1.0, the first, came out on 2026-12-02), for everyday use in a real office. 1.1 adds Red Hat Enterprise Linux, Rocky Linux and AlmaLinux devices judged by their distribution's own security data, and a faster first load of the vulnerability data. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page. What changed in each release is in the [changelog](CHANGELOG.md); please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
+**Vedette 1.2 is the newest stable release** (1.0, the first, came out on 2026-12-02), for everyday use in a real office. 1.2 brings a new design for every page, exploited vulnerabilities on your public addresses on Home and in Findings, WordPress version checks in the external scan, and scans that say what they will do and when. 1.1 added Red Hat Enterprise Linux, Rocky Linux and AlmaLinux devices judged by their distribution's own security data, and a faster first load of the vulnerability data. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page. What changed in each release is in the [changelog](CHANGELOG.md); please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
 
 A machine on a 0.1.x release (0.1.1 or later) that follows the beta channel is not offered 1.x until you move it to stable: under **Settings › Updates**, open the Settings tab and set **Software channel** to **Stable**, then press **Check for Vedette releases** on the Vedette tab and install the newest release (on 0.1.1 to 0.1.8 the page has no tabs: **Software channel** is under Channel and update method). Rolling back from a 1.x release to the release before it restores the database backup taken just before the update, so anything changed after the update is lost.
 

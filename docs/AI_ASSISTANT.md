@@ -15,12 +15,12 @@ job by job, is flow 3 of [PRIVACY.md](../PRIVACY.md).
 | OpenAI-compatible | a base URL and a key: Ollama, vLLM, LM Studio, OpenRouter, an internal gateway |
 | Gemini | the native Gemini API |
 
-- A **profile** is one provider, address, key and model. Several profiles can exist (for example a small model for logs and a larger
+- A **profile** (an **AI model** in the app: Settings → AI → Models) is one provider, address, key and model. Several profiles can exist (for example a small model for logs and a larger
   one for explanations). A profile is marked **in your network** or **cloud**; an in-network profile must use a private address or a
   name that resolves to one, checked at every connection, and may have no key.
 - The key is stored encrypted (`core/secrets`), only its last 4 characters are shown, and it is never logged or exported. A stored key
   goes only to the address it was saved for: changing the provider type or the address needs the key entered again.
-- **Test** sends three tiny fixed requests to learn what the model supports (tools, structured output); the Add profile dialog reads the
+- **Test** sends three tiny fixed requests to learn what the model supports (tools, structured output); the Add AI model dialog reads the
   provider's model list. The box makes these calls, not the browser.
 
 ## 2. Jobs, assignments and skills
@@ -58,8 +58,8 @@ is always shown as confirmed; an AI answer never is.
 
 - **`research-cves`** answers, for one CVE and one release line of a product, whether the installed release is affected, when the
   box's own data (the CVE record's rows, NVD, the distributions' data and the reference pages the box fetched and read itself)
-  cannot decide it. It runs when an operator presses Check with AI and, unless an administrator turns off **Read by itself after
-  each match** in Settings → AI assistant, by itself after each hourly match, within a daily number of calls (300 by default) and a
+  cannot decide it. It runs when an operator presses Check with AI and, unless an administrator turns off **Check by itself after
+  each match** in Settings → AI → Check with AI, by itself after each hourly match, within a daily number of calls (300 by default) and a
   share of the monthly token budget (50 % by default). The primary profile is the quick layer and the fallback the strong one: the
   balanced mode (the default) asks the strong layer again when the quick answer is unsure or rests on a quote the box cannot find,
   the economy mode asks only the quick layer and the thorough mode only the strong one. With an Anthropic profile the model may use
@@ -107,7 +107,7 @@ is always shown as confirmed; an AI answer never is.
   answer that feeds a decision must match a strict schema (no extra field, values from a fixed list, length limits), and free text a
   model writes is kept without links.
 - **Each job can do only what its row allows.** Only "Ask your data" may call the read tools of connections; a connection outside your
-  network is used only after an administrator allows it in Settings, AI assistant. The box tests every job against injected text with
+  network is used only after an administrator allows it in Settings → AI → Models (Connections outside your network in Ask). The box tests every job against injected text with
   a fake model that obeys any instruction.
 - **Risky configuration lines are marked.** A configuration the AI drafts is read by the device's syntax, and a line that allows any
   to any, adds a user or credential, turns logging, sign-in checks or a protection off, or opens management to the internet side is

@@ -14,7 +14,7 @@ Everything related to law, licences and cookies must be clear, transparent and c
 
 - Vedette runs **at the customer**; the customer is the data controller. Vedette processes: device IP/MAC/hostname, network logs (which may contain user names and emails in the logs). All of it is on the customer's box.
 - The Vedette project receives **no data about the box or the customer's network**: the anonymous signal is not sent (`PRIVACY.md` flow 2). The project receives two things: the running version in the update check (flow 6), and, while sharing is on (on by default, ticked at first-run setup), the shared research (flow 17): claims of what public pages state about products, under a random contributor ID that changes every month, sent to the project's relay and published in the public feed repository. The only connections the box makes are the ones listed in `PRIVACY.md`.
-- The customer can: choose which outbound connections are on (Settings → Privacy); set log retention; turn on PII redaction before sending to the AI; export or delete all data (Settings → Data).
+- The customer can: choose which outbound connections are on (Settings → Privacy); set log retention; turn on PII redaction before sending to the AI; export or delete all data (Settings → Data and backups).
 - When the customer turns on BYOK AI: data goes to the **customer's** provider under their contract with that provider; Vedette says this plainly at the configuration step and lets the customer choose redaction.
 - The PDPL report Vedette generates (S-REP-2) is an **assessment aid**, not legal advice; the report says so. Apache-2.0 §7-8: no warranty, the authors are not liable.
 

@@ -4,20 +4,56 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-10
+
+Published on the stable channel. A new design for every page, exploited vulnerabilities on your public addresses on Home and in Findings, and scans that say what they will do and when. Boxes on 1.0.0, 1.1.1 or 1.1.2 update in place from Settings → Updates.
+
 ### Upgrade notes
-- A sensor on another machine must run Vedette 1.1.1 or later before the box takes this update: the box now accepts sensors of its own release and of 1.1.1 and 1.1.2, and refuses older ones until they are updated.
+- Boxes on 1.0.0, 1.1.1 and 1.1.2 are offered 1.2.0 under Settings → Updates. Boxes that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable).
+- Rolling back from 1.2.0 to 1.1.2 restores the database backup taken just before the update: what changed after the update is lost. The update rewrites the history of earlier runs (see Fixed), so the older release cannot keep the database as it is.
+- A sensor on another machine keeps working while it runs 1.0.0 or later. Until it is updated to 1.2.0 it runs one scan of each engine at a time.
+- At the update the box reads its stored CVE records again from its own copies (no download), with the corrections under Fixed. Some findings at patched versions close after the first match.
+- Every page has a new design and some places moved: Scans is in the main menu (scan policy, runs and advanced settings left Settings; old links still lead there), AI usage is a page of its own, two-step sign-in is under My account, and Search opens with Ctrl+K.
+
+### Added
+- Exploited vulnerabilities found on your public addresses (External exposure) show on Home and in Findings. Home counts them in a Public addresses tile and can lead with one, as an action ("Update wp-file-manager to 6.9 or later on www.example.com:443"). Findings → Open lists each public target as its own External group, beside the devices and the fixes. The count stays apart from the findings on your devices. Before, such a CVE raised an alert but was shown only on its target's page.
+- The external scan reads the version of WordPress and of the WordPress plugins and themes named on an exploited-vulnerability list, on a verified target whose home page is a WordPress site, and matches them with the exploited CVEs. It only requests public files, slowly, and every request is in the request log.
+- Before you press a "… now" scan button (Scan network now, Check this device now, Deep scan now, SNMP Check now, a device's vulnerability check), a line under it says whether the scan would start after another run and about when, or wait for the scan window. A press the box would refuse is disabled, with the reason.
+- A device page says whether the device is being checked now or waiting, when its next check runs and when its weekly scan of every port runs.
+- Scans → Overview shows what the next scan window will run, in order, with each step's expected start, length and size, and warns when the work does not fit the window.
+- Scans → Overview, Scanners now: what each scan engine is running, who started it, about how long it has left, and what waits.
+- A step that did not run says why (Out of time, Scanner not available, Waited over 4 hours, …). A partly done run names those steps and offers Run the remaining steps; an external scan that cannot be resumed offers Scan again.
+- Each alert channel shows its last delivery. The web checks (ZAP) and OpenVAS cards under Scans show their next scheduled run.
+- Every role sees disk space, the last scheduled backup and the last match pass, in Settings → System health and in the top bar.
+- API: `GET /core/status`, `GET /exposure/issues/exploited` and `GET /runs/forecast`; `GET /runs/engines`, `GET /findings/overview` and `GET /notify/channels` carry new fields.
 
 ### Changed
+- A new design for every page: one design system with dark and light themes, a slim sidebar, settings in groups with a search, and every page fits a phone without sideways scrolling. Every action of the previous screens is still there.
+- Alerts, digests, report emails and the Devices CSV use the status names of the screens: Active attack, Exploited, Public exploit, Critical on edge, No known exploit.
+- Home reads its figures (severity bands, fixes waiting, the sources of exploited findings) from the box. Before, a large box could show lower counts.
 - The scan container runs two scans of each engine (nmap and nuclei) at once. A scan you start gets the second place at once, beside the background work, instead of waiting for it; background work still runs one at a time.
 - Scans that wait for an engine wait in its queue, in order: scans a person started first, then scheduled ones, then background work. A waiting scan says where it is in line and about when it starts, and a step of a scan that waits shows the same line.
 - A second Scan now on the vulnerability checks, or one asked while the scanner finishes a stopped scan, is queued behind it instead of refused, and the scan list shows it as Queued.
 - An external scan asked while OpenVAS updates its feed is queued and runs when the update ends, instead of being refused.
+- The engines' total memory limit is an information line, no longer a notice or a To review item: the box already refuses an engine that the memory cannot hold.
+- On a CVE page, the latest news is fetched when Include latest news is ticked and Ask AI is pressed.
+- SIEM forwarding and Declared software follow the layout of the other settings pages.
+- The page's security policy allows `data:` images, which some browser extensions draw; remote images stay blocked.
 
 ### Fixed
+- A device export imports back whole. A row naming a device by its MAC alone says why it is not imported.
+- The Devices search matches the operating system the row shows.
+- A device's exploited count is its open findings, the same unit as every list.
+- A CVE record range that spans release lines no longer marks a version already fixed on its own line (for example WordPress 5.5.25 or Redis 7.2.14).
+- The CVE record reader no longer treats every row of a record as unreadable because of one entry it could not read, and reads `defaultStatus: affected` beside ranges that end at a version as those ranges. Fixed releases of such CVEs no longer get findings.
+- Needs review accepts only the AI suggestions it shows, and the confirmation lists them.
 - A scan you start no longer waits behind, or is skipped because of, the first checks of newly found devices. Before, an external scan could report every step finished while service identification had given up after a fixed wait.
-- A run with a step that could not run (the scanner unavailable, no time left, too long in the queue) ends Partly done and the step says why. Before, such a run could end Done.
+- A run with a step that could not run (the scanner unavailable, no time left, too long in the queue) ends Partly done and the step says why. Before, such a run could end Done. Earlier runs are corrected the same way.
 - The time limit of a step, or of a device in a vulnerability check, counts from when its scanner starts it, never the time it waited in the queue.
 - A device's identification in Scan now, and SNMP Check now during the scan window, wait for their turn instead of answering busy.
+- A device check queued while a network pass runs takes its turn after the pass's current batch, not after the whole pass.
+- After Delete all data, the list of what could not be deleted stays on screen until you continue to setup.
+- A vulnerability check's run page links each device to the finding it confirmed; messages name the Scans pages where those settings now live.
 
 ## [1.1.2] - 2026-12-07
 
@@ -282,7 +318,9 @@ First public beta, for testing on a lab or spare box, not for production. Instal
 - SPAN capture and the offline update bundle are not in this beta.
 - Zalo personal is experimental.
 
-[Unreleased]: https://github.com/KNT048/vedette/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/KNT048/vedette/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/KNT048/vedette/releases/tag/v1.2.0
+[1.1.2]: https://github.com/KNT048/vedette/releases/tag/v1.1.2
 [1.1.1]: https://github.com/KNT048/vedette/releases/tag/v1.1.1
 [1.0.0]: https://github.com/KNT048/vedette/releases/tag/v1.0.0
 [0.1.10]: https://github.com/KNT048/vedette/releases/tag/v0.1.10

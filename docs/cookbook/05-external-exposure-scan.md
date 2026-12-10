@@ -30,7 +30,7 @@
 
    ① Ownership ② the proof this target needs ③ the TXT record to add ④ Check
 
-4. **Scan it.** Once the target is verified, press **Deep scan now**. Every scan is a deep scan (every TCP port, service versions, safe checks, web scanning and OpenVAS when it is on), and a scan you start also runs the disruptive checks. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later deep scans ask once more before they start, because a deep scan can load the router or firewall in front of the target: press **Start deep scan**.
+4. **Scan it.** Once the target is verified, press **Deep scan now**. Every scan is a deep scan (every TCP port, service versions, safe checks, web scanning and OpenVAS when it is on), and a scan you start also runs the risky checks. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later deep scans ask once more before they start, because a deep scan can load the router or firewall in front of the target: press **Start deep scan**.
 
    ![A target page](images/05-target.webp)
 
@@ -55,6 +55,8 @@
 - **Scans** lists each run with who started it, its depth, its state and its result. A run that could not test everything ends **Partly done** and says why (for example a firewall that blocked the box's public IP: allow it in the site's WAF or firewall during scans).
 - **Open the run** shows its steps and, at the head of the page, the scan's **Report**: what is newly open or closed since the previous scan and the new issues.
 - **Services** lists the open ports and versions; **Issues** lists what is exposed, with its severity and **Close…**.
+- An issue whose CVE is exploited in the wild also shows on **Home** (the **Public addresses** tile, and the headline when it is the most urgent work) and in **Findings → Open**, where the target is a group of its own with an **External** badge. Its row opens the issue on the target page, where you handle it.
+- On a WordPress site the scan also reads the versions of WordPress and of the plugins and themes named on an exploited-vulnerability list; each one it matches is an issue that names the file it read.
 - The exposure page's counters show the open services, open issues and the time of the last scan.
 
 ## Next

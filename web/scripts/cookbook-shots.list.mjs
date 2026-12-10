@@ -4,6 +4,29 @@
 
 const main = (page) => page.locator('main')
 const dialog = (page) => page.getByRole('dialog')
+/** A form field: its label, control and hint. */
+const field = (control) => control.locator('xpath=ancestor::div[.//label][1]')
+/** The Email channel set to Microsoft 365 (sign in as the user), signed in with the sample's device code, with its addresses. */
+async function m365Form(page) {
+  await page.goto('/settings/channels')
+  await page.getByRole('button', { name: 'Edit Email' }).click()
+  const d = dialog(page)
+  await d.getByRole('combobox', { name: 'Provider' }).selectOption('microsoft365-user')
+  await d.getByRole('textbox', { name: 'Tenant ID' }).fill('00000000-0000-0000-0000-000000000000')
+  await d.getByRole('textbox', { name: 'Client ID' }).fill('11111111-1111-1111-1111-111111111111')
+  await d.getByRole('button', { name: 'Sign in with Microsoft' }).click()
+  await d.getByRole('button', { name: /^I have signed in/ }).click()
+  await expectValue(d.getByRole('textbox', { name: 'Mailbox' }), /@/)
+  await d.getByRole('textbox', { name: 'Send from' }).fill('alerts@acme.example')
+  await d.getByRole('textbox', { name: 'Send to' }).fill('it@acme.example')
+  return d
+}
+/** Waits until a text box holds a value that matches `re` (the sample answers after a short delay). */
+async function expectValue(box, re, ms = 10_000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) { if (re.test(await box.inputValue())) return; await new Promise((r) => setTimeout(r, 200)) }
+  throw new Error(`no value matching ${re} within ${ms / 1000} s`)
+}
 const TERMS = 'I have read, understood and agree to the terms of use'
 /** The setup wizard up to its Account step, filled with example values. */
 async function setupAccount(page) {
@@ -104,7 +127,7 @@ export const SHOTS = [
     name: '01-home',
     async run({ page, mark, shoot }) {
       await page.goto('/')
-      await mark(page.getByRole('link', { name: 'Open the fix' }).locator('xpath=ancestor::*[.//h1][1]'), 1)
+      await mark(page.getByRole('link', { name: /^Open the (fix|issue)$/ }).locator('xpath=ancestor::*[.//h1][1]'), 1)
       await mark(page.getByRole('region', { name: 'Your posture' }), 2)
       await mark(page.getByRole('region', { name: 'After that' }), 3)
       await mark(page.getByRole('region', { name: 'Needs review' }), 4)
@@ -202,8 +225,8 @@ export const SHOTS = [
     name: '03-home-fix-first', height: 800,
     async run({ page, mark, shoot }) {
       await page.goto('/')
-      await mark(page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::*[.//a[normalize-space()="Open the fix"]][1]'), 1)
-      await mark(page.getByRole('link', { name: 'Open the fix' }), 2)
+      await mark(page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::*[.//a[normalize-space()="Open the fix" or normalize-space()="Open the issue"]][1]'), 1)
+      await mark(page.getByRole('link', { name: /^Open the (fix|issue)$/ }), 2)
       await mark(page.getByRole('region', { name: 'Your posture' }).getByRole('list').first(), 3)
       await mark(page.getByRole('region', { name: 'After that' }), 4)
       await shoot()
@@ -282,6 +305,27 @@ export const SHOTS = [
       await mark(d.getByText('Minimum level for incidents and system notices', { exact: true }).locator('xpath=ancestor::*[.//*[@role="radiogroup"] or .//select][1]'), 3)
       await mark(d.getByRole('button', { name: 'Save and send test' }), 4)
       await shoot({ area: d, fixed: true })
+    },
+  },
+  {
+    name: '04-m365-form-provider', height: 1800,
+    async run({ page, mark, shoot }) {
+      const d = await m365Form(page)
+      await mark(d.getByRole('combobox', { name: 'Provider' }), 1)
+      await mark(d.getByText('Sign in once as the mailbox user with a code', { exact: false }).locator('xpath=ancestor::*[.//a][1]'), 2)
+      await mark(field(d.getByRole('textbox', { name: 'Mailbox' })), 3)
+      await shoot({ area: field(d.getByRole('combobox', { name: 'Provider' })), fixed: true })
+    },
+  },
+  {
+    name: '04-m365-form-ids', height: 1800,
+    async run({ page, mark, shoot }) {
+      const d = await m365Form(page)
+      await mark(field(d.getByRole('textbox', { name: 'Tenant ID' })), 1)
+      await mark(field(d.getByRole('textbox', { name: 'Client ID' })), 2)
+      await mark(field(d.getByRole('textbox', { name: 'Send from' })), 3)
+      await mark(field(d.getByRole('textbox', { name: 'Send to' })), 4)
+      await shoot({ area: field(d.getByRole('textbox', { name: 'Mailbox' })), fixed: true })
     },
   },
   {

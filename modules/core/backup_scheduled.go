@@ -198,7 +198,7 @@ func (h *OSHandlers) tellBackupFailed(ctx context.Context, runID, reason string)
 		return
 	}
 	h.sendAlert(ctx, "core-backup-failed-"+runID, "A scheduled backup failed",
-		"The scheduled backup of "+h.auditStamp(ctx, h.now())+" failed: "+reason+" The box still has its earlier backups (Settings, Data). Until a backup works, a restore goes back to the last one that did.")
+		"The scheduled backup of "+h.auditStamp(ctx, h.now())+" failed: "+reason+" The box still has its earlier backups (Settings, Data and backups). Until a backup works, a restore goes back to the last one that did.")
 }
 
 // tellBackupWorks sends "scheduled backups work again" when the backup run before this one (a person's stop and a restart do not
@@ -213,7 +213,7 @@ func (h *OSHandlers) tellBackupWorks(ctx context.Context, runID string) {
 		return
 	}
 	h.sendAlert(ctx, "core-backup-works-"+prev.ID, "Scheduled backups work again",
-		"The scheduled backup of "+h.auditStamp(ctx, h.now())+" was made and is kept on the box (Settings, Data).")
+		"The scheduled backup of "+h.auditStamp(ctx, h.now())+" was made and is kept on the box (Settings, Data and backups).")
 }
 
 // sendAlert hands a notice to Alert. Notify being off, or any error, is only logged: the backup is what matters.

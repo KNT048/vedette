@@ -118,7 +118,7 @@ func stateView(hs api.OSState, win maintWindow, busy bool) osStateView {
 func releaseUpgrade(distro, release string) *releaseUpgradeView {
 	if distro == "ubuntu" && release == "24.04" {
 		return &releaseUpgradeView{To: "Ubuntu 26.04 LTS", Steps: []string{
-			"Take a snapshot of the machine, or at least download the Vedette backup under Settings, Data.",
+			"Take a snapshot of the machine, or at least download the Vedette backup under Settings, Data and backups.",
 			"Install every pending update on this page first and reboot.",
 			"Open a console or SSH session on the box (not this web page) and run: sudo do-release-upgrade",
 			"Answer the prompts, let it restart, then check that this page shows the new release and that the health check is green.",

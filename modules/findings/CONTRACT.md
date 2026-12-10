@@ -1411,18 +1411,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`row_unread`). The closing gate takes the verdict as an `other_hardware` proof (refused for an
   exploited CVE), placing the model against the list by its shape (`PlatformSet.contains`: "EX4100-48P" is inside "EX4100 Series");
   a verdict of the record without that model (no NVD row covers the version) holds the finding (`hardware_unproved`, its held event
-  naming the hardware and the model: `hardwareWhy`). An open finding of such a record that Vedette keeps carries the record's
-  hardware, the model and why, the first that holds: the CVE is exploited, the lines share hardware (`hybridModel`, `twinLines`), the
-  model is not from a recent SNMP answer with the version, some hardware listed has the model's letters, NVD's rows decide
-  (`Evidence.Hardware`, `hardwareNoteOf`, written again at every match and with the hold; View and CveRow `other_hardware`, null once
-  handled): the finding page and the device's list offer "Not relevant" with that evidence as the note (an exploited CVE one at a
-  time), a person's handling, never a proof (INV-16p). A close that rests on a vendor row set aside for the model says so in its note. A device that
+  naming the hardware and the model: `hardwareWhy`). An open finding of such a record that Vedette keeps (Junos OS only) carries the
+  record's hardware, the model and why, the first that holds (`Evidence.Hardware`, `hardwareNoteOf`, written again at every match and
+  with any hold, whose event says it when the record's step holds it; View and CveRow `other_hardware`, null once handled). The device
+  may be affected: `exploited` (an exploited list, or the finding exploited or under attack here, as the urgency pass rates it since
+  the match: `otherHardwareOf`), `exploit_signal` (a public exploit or another signal), `shared_hardware` (a line listed shares the
+  model's hardware, either way: `twinListed`), `nvd_may_cover` (a row NVD read with its hardware covers the version on every device or
+  on hardware the model may be). The model alone keeps it: `hybrid_model`, `unverified` (no recent SNMP answer of one chassis stating
+  the version), `same_series`, `nvd_unread`. The finding page offers "Not relevant" with that evidence as the note one finding at a time
+  for every reason but `shared_hardware` and `nvd_may_cover`, which it only states; the device's list offers it at once only for
+  `unverified`, `same_series` and `nvd_unread`, never for a finding exploited or under attack, and its request (`exclude_exploited`)
+  leaves out, when written, a finding that is exploited by then (`exploited` in the answer). A person's handling, never a proof
+  (INV-16p). A close that rests on a vendor row set aside for the model says so in its note. A device that
   stops answering SNMP for longer than `SNMPFresh` has these findings open again. The limits of this rule (a Virtual Chassis whose
   description names its master only, a vendor list that leaves hardware out) are recorded with the decision.
   `TestTrustedModel_OnlyTheDevicesOwnSNMPAnswer`, `TestHardwareMayBe_NVDsNamesAgainstTheModel`,
   `TestPlatformSet_HardwareIsReadByItsShape`, `TestMatchAsset_JunosOtherHardwareOverNVDsRow`,
   `TestGate_OtherHardwareClosesOnTheDevicesSNMPModel`, `TestGate_AnUnreadRowIsSetAsideOnlyForOtherLettersAndNoExploitedCVE`, `TestHardwareNote_WhatTheVendorListsAndWhyTheFindingStaysOpen`,
-  `TestHardwareNote_TheFindingPageAndTheListsSayIt`.
+  `TestHardwareNote_TheFindingPageAndTheListsSayIt`, `TestHardwareNote_AFindingUnderAttackIsNeverOfferedInBulk`,
+  `TestHardwareNote_AnExploitedFindingTheGateHoldsKeepsItsNote`, `TestHandle_ABulkOfferLeavesOutWhatIsExploitedNow`,
+  `TestContract_HandleExcludeExploited`.
 - **INV-17** A version match on an agent line says, in its evidence, what the agent reported.
 - **INV-19** An exploited-list CVE published and added more than 365 days ago no longer matches by product name only.
 - **INV-21** An Edge Legacy CVE (every Microsoft Edge row of NVD's list is EdgeHTML's, published before Chromium Edge) is about another

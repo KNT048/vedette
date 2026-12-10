@@ -196,11 +196,11 @@ const steps: Step[] = [
   { name: 'accepted needs a last day', role: 'operator', method: 'POST', path: '/findings/handle', body: (c) => ({ ids: [c.fid], resolution: 'accepted', note: 'a test machine' }), status: 400, code: 'bad_until' },
   { name: 'a last day only with accepted', role: 'operator', method: 'POST', path: '/findings/handle', body: (c) => ({ ids: [c.fid], resolution: 'patched', note: '', until: '2099-01-01' }), status: 400, code: 'bad_until' },
   { name: 'patched: every open finding of one fix on one device', role: 'operator', method: 'POST', path: '/findings/handle', body: (c) => ({ device: c.device, fix: c.fix, ...(c.software ? { software: c.software } : {}), resolution: 'patched', note: 'updated by hand' }), status: 200,
-    check: (b, c) => expect(b).toEqual({ handled: Number(c.blockSize), skipped: 0 }) },
+    check: (b, c) => expect(b).toEqual({ handled: Number(c.blockSize), skipped: 0, exploited: 0 }) },
   { name: 'the open findings went down by exactly that many, in every list', role: 'viewer', method: 'GET', path: '/findings/overview', status: 200, schema: Overview,
     check: async (b, c) => { expect(b.open.findings).toBe(Number(c.open) - Number(c.blockSize)); expect(await counts()).toBe(b.open.findings) } },
   { name: 'the same handling again is skipped', role: 'operator', method: 'POST', path: '/findings/handle', body: (c) => ({ ids: c.blockIds!.split(','), resolution: 'patched', note: '' }), status: 200,
-    check: (b, c) => expect(b).toEqual({ handled: 0, skipped: Number(c.blockSize) }) },
+    check: (b, c) => expect(b).toEqual({ handled: 0, skipped: Number(c.blockSize), exploited: 0 }) },
   { name: 'the view says who and how', role: 'viewer', method: 'GET', path: (c) => `/findings/${c.fid}/view`, status: 200, schema: View,
     check: (b) => {
       expect(b.status).toBe('patched')
@@ -212,7 +212,7 @@ const steps: Step[] = [
   { name: 'handled lists it', role: 'viewer', method: 'GET', path: (c) => `/findings/handled?device=${encodeURIComponent(c.device!)}&limit=100`, status: 200, schema: HandledList,
     check: (b, c) => expect(b.items.map((r: { id: string }) => r.id)).toContain(c.fid) },
   { name: 'one finding handled another way changes exactly that one', role: 'operator', method: 'POST', path: '/findings/handle', body: (c) => ({ ids: [c.fid], resolution: 'mitigated', note: 'firewall rule' }), status: 200,
-    check: (b) => expect(b).toEqual({ handled: 1, skipped: 0 }) },
+    check: (b) => expect(b).toEqual({ handled: 1, skipped: 0, exploited: 0 }) },
   { name: 'reopen', role: 'operator', method: 'POST', path: (c) => `/findings/${c.fid}/reopen`, body: { note: 'it came back' }, status: 200, schema: View,
     check: (b) => { expect(b.handled).toBeNull(); expect(b.events.at(-1)).toMatchObject({ kind: 'reopened', note: 'it came back' }) } },
   { name: 'reopen an open finding', role: 'operator', method: 'POST', path: (c) => `/findings/${c.fid}/reopen`, body: { note: '' }, status: 409, code: 'already_open' },

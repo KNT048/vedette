@@ -51057,13 +51057,19 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware
 	switch s {
 	case "exploited":
 		return nil
+	case "exploit_signal":
+		return nil
 	case "shared_hardware":
+		return nil
+	case "nvd_may_cover":
+		return nil
+	case "hybrid_model":
 		return nil
 	case "unverified":
 		return nil
 	case "same_series":
 		return nil
-	case "nvd_lists":
+	case "nvd_unread":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -58474,13 +58480,19 @@ func (s FindingsGetFindingsIDViewOKOtherHardwareKept) Validate() error {
 	switch s {
 	case "exploited":
 		return nil
+	case "exploit_signal":
+		return nil
 	case "shared_hardware":
+		return nil
+	case "nvd_may_cover":
+		return nil
+	case "hybrid_model":
 		return nil
 	case "unverified":
 		return nil
 	case "same_series":
 		return nil
-	case "nvd_lists":
+	case "nvd_unread":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -61221,13 +61233,19 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept
 	switch s {
 	case "exploited":
 		return nil
+	case "exploit_signal":
+		return nil
 	case "shared_hardware":
+		return nil
+	case "nvd_may_cover":
+		return nil
+	case "hybrid_model":
 		return nil
 	case "unverified":
 		return nil
 	case "same_series":
 		return nil
-	case "nvd_lists":
+	case "nvd_unread":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -68152,6 +68170,27 @@ func (s *FindingsPostFindingsHandleOK) Validate() error {
 	}
 
 	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Exploited)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "exploited",
+			Error: err,
+		})
+	}
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
@@ -76005,13 +76044,19 @@ func (s FindingsPostFindingsIDReopenOKOtherHardwareKept) Validate() error {
 	switch s {
 	case "exploited":
 		return nil
+	case "exploit_signal":
+		return nil
 	case "shared_hardware":
+		return nil
+	case "nvd_may_cover":
+		return nil
+	case "hybrid_model":
 		return nil
 	case "unverified":
 		return nil
 	case "same_series":
 		return nil
-	case "nvd_lists":
+	case "nvd_unread":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -78387,13 +78432,19 @@ func (s FindingsPostFindingsIDUnverifyOKOtherHardwareKept) Validate() error {
 	switch s {
 	case "exploited":
 		return nil
+	case "exploit_signal":
+		return nil
 	case "shared_hardware":
+		return nil
+	case "nvd_may_cover":
+		return nil
+	case "hybrid_model":
 		return nil
 	case "unverified":
 		return nil
 	case "same_series":
 		return nil
-	case "nvd_lists":
+	case "nvd_unread":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -80734,13 +80785,19 @@ func (s FindingsPostFindingsIDVerifyOKOtherHardwareKept) Validate() error {
 	switch s {
 	case "exploited":
 		return nil
+	case "exploit_signal":
+		return nil
 	case "shared_hardware":
+		return nil
+	case "nvd_may_cover":
+		return nil
+	case "hybrid_model":
 		return nil
 	case "unverified":
 		return nil
 	case "same_series":
 		return nil
-	case "nvd_lists":
+	case "nvd_unread":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

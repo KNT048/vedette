@@ -170,8 +170,9 @@ const fortios = { id: 's-fw01', name: 'FortiGate firewall', version: '7.2' }
 const winSrv16 = { id: 's-srvad', name: 'Windows Server 2016', version: 'Server 2016 (1607)' }
 
 /** SW-FLOOR3 (a-sw03, an EX4200-48T switch, the preview only): Junos OS CVEs Juniper's own records list only on other hardware.
- *  The switch states its model in an LLDP announcement, never in its SNMP answer, so Vedette keeps them open; one is exploited (a
- *  person decides it on its own), the others can be marked not relevant at once. One more Junos OS CVE is the switch's own. */
+ *  The switch states its model in an LLDP announcement, never in its SNMP answer, so Vedette keeps them open: two can be marked
+ *  not relevant at once; one exploited and one with a public exploit are decided one at a time; NVD lists one more on every device,
+ *  so the switch may be affected by it. One more Junos OS CVE is the switch's own. */
 function otherHardwareSample(): FindingRecord[] {
   const junos = { id: 's-sw03', name: 'Junos OS', version: '12.3R12.4' }
   const fix = fixOf('juniper:junos', 'Junos OS', 'unknown', null, null, 'https://supportportal.juniper.example.com/s/security-advisories')
@@ -181,9 +182,10 @@ function otherHardwareSample(): FindingRecord[] {
   return [
     row(0, 2, [kev(20, 1)], hw(['SRX Series'], 'exploited')),
     row(1, 5, [], hw(['SRX Series', 'vSRX'])),
-    row(2, 5, [], hw(['MX Series', 'PTX Series'])),
+    row(2, 5, [], hw(['MX Series', 'PTX Series'], 'nvd_may_cover')),
     row(3, 5, [], hw(['QFX5000 Series', 'QFX10000 Series', 'ACX Series']), { held: { cause: 'hardware_unproved', at: D(1) } }),
-    row(4, 5, [], hw(['SRX Series'])),
+    row(4, 3, [{ layer: 3, source: 'github-poc', name: 'GitHub', date: day(4), url: 'https://github.example.com/sample/junos-poc', detail: '3 independent authors', due: null }],
+      hw(['SRX Series'], 'exploit_signal')),
     row(5, 5, [], null),
   ]
 }

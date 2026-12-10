@@ -173224,14 +173224,20 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwar
 	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept(v) {
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries
-	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdLists:
-		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdLists
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdUnread:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdUnread
 	default:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept(v)
 	}
@@ -193882,14 +193888,20 @@ func (s *FindingsGetFindingsIDViewOKOtherHardwareKept) Decode(d *jx.Decoder) err
 	switch FindingsGetFindingsIDViewOKOtherHardwareKept(v) {
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploited
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries
-	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdLists:
-		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptNvdLists
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdUnread:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptNvdUnread
 	default:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKept(v)
 	}
@@ -200236,14 +200248,20 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKep
 	switch FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept(v) {
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries
-	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdLists:
-		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdLists
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdUnread:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdUnread
 	default:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept(v)
 	}
@@ -216147,6 +216165,10 @@ func (s *FindingsPostFindingsHandleOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *FindingsPostFindingsHandleOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
 		e.FieldStart("handled")
 		e.Int(s.Handled)
 	}
@@ -216156,9 +216178,10 @@ func (s *FindingsPostFindingsHandleOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsHandleOK = [2]string{
-	0: "handled",
-	1: "skipped",
+var jsonFieldsNameOfFindingsPostFindingsHandleOK = [3]string{
+	0: "exploited",
+	1: "handled",
+	2: "skipped",
 }
 
 // Decode decodes FindingsPostFindingsHandleOK from json.
@@ -216170,8 +216193,20 @@ func (s *FindingsPostFindingsHandleOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "handled":
+		case "exploited":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "handled":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Handled = int(v)
@@ -216183,7 +216218,7 @@ func (s *FindingsPostFindingsHandleOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"handled\"")
 			}
 		case "skipped":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.Skipped = int(v)
@@ -216204,7 +216239,7 @@ func (s *FindingsPostFindingsHandleOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -216272,6 +216307,12 @@ func (s *FindingsPostFindingsHandleReq) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ExcludeExploited.Set {
+			e.FieldStart("exclude_exploited")
+			s.ExcludeExploited.Encode(e)
+		}
+	}
+	{
 		if s.Fix.Set {
 			e.FieldStart("fix")
 			s.Fix.Encode(e)
@@ -216315,16 +216356,17 @@ func (s *FindingsPostFindingsHandleReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsHandleReq = [9]string{
+var jsonFieldsNameOfFindingsPostFindingsHandleReq = [10]string{
 	0: "confirm",
 	1: "device",
-	2: "fix",
-	3: "ids",
-	4: "note",
-	5: "resolution",
-	6: "review",
-	7: "software",
-	8: "until",
+	2: "exclude_exploited",
+	3: "fix",
+	4: "ids",
+	5: "note",
+	6: "resolution",
+	7: "review",
+	8: "software",
+	9: "until",
 }
 
 // Decode decodes FindingsPostFindingsHandleReq from json.
@@ -216356,6 +216398,16 @@ func (s *FindingsPostFindingsHandleReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"device\"")
 			}
+		case "exclude_exploited":
+			if err := func() error {
+				s.ExcludeExploited.Reset()
+				if err := s.ExcludeExploited.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exclude_exploited\"")
+			}
 		case "fix":
 			if err := func() error {
 				s.Fix.Reset()
@@ -216386,7 +216438,7 @@ func (s *FindingsPostFindingsHandleReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ids\"")
 			}
 		case "note":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Note = string(v)
@@ -216398,7 +216450,7 @@ func (s *FindingsPostFindingsHandleReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"note\"")
 			}
 		case "resolution":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Resolution.Decode(d); err != nil {
 					return err
@@ -216447,7 +216499,7 @@ func (s *FindingsPostFindingsHandleReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00110000,
+		0b01100000,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -241339,14 +241391,20 @@ func (s *FindingsPostFindingsIDReopenOKOtherHardwareKept) Decode(d *jx.Decoder) 
 	switch FindingsPostFindingsIDReopenOKOtherHardwareKept(v) {
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries
-	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdLists:
-		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdLists
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdUnread:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdUnread
 	default:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKept(v)
 	}
@@ -248039,14 +248097,20 @@ func (s *FindingsPostFindingsIDUnverifyOKOtherHardwareKept) Decode(d *jx.Decoder
 	switch FindingsPostFindingsIDUnverifyOKOtherHardwareKept(v) {
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries
-	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdLists:
-		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdLists
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdUnread:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdUnread
 	default:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKept(v)
 	}
@@ -254643,14 +254707,20 @@ func (s *FindingsPostFindingsIDVerifyOKOtherHardwareKept) Decode(d *jx.Decoder) 
 	switch FindingsPostFindingsIDVerifyOKOtherHardwareKept(v) {
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries
-	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdLists:
-		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdLists
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdUnread:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdUnread
 	default:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKept(v)
 	}

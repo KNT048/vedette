@@ -489,13 +489,19 @@ type otherHardwareJS struct {
 }
 
 // otherHardwareOf is an open finding's hardware note (Evidence.Hardware) as the API names it: the vendor's own record lists the CVE
-// only on other hardware than the model the device states, and why Vedette keeps it open. nil for a handled finding and any other.
+// only on other hardware than the model the device states, and why Vedette keeps it open. A finding the urgency pass rated exploited or
+// under attack here since the match wrote its note says exploited: the lists never offer it in bulk. nil for a handled finding and
+// any other.
 func otherHardwareOf(f Finding) *otherHardwareJS {
 	if f.State != StateOpen || f.Evidence == nil || f.Evidence.Hardware == nil {
 		return nil
 	}
 	n := f.Evidence.Hardware
-	return &otherHardwareJS{Vendor: n.Vendor, Listed: slices.Clone(n.Listed), Model: n.Model, Kept: n.Kept}
+	kept := n.Kept
+	if f.Exploited() {
+		kept = KeptExploited
+	}
+	return &otherHardwareJS{Vendor: n.Vendor, Listed: slices.Clone(n.Listed), Model: n.Model, Kept: kept}
 }
 
 // foundByAI reports whether a finding rests on the AI's reading of the vendor's statement (range origin ai_read): the finding the lists mark

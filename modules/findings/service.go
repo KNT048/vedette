@@ -985,13 +985,21 @@ func (s *Service) matchOne(ctx context.Context, assetID, cve string) (Asset, Mat
 // device (else ErrManyDevices). A finding that already has this handling is skipped. One event and one audit row per finding, all
 // or nothing.
 func (s *Service) Handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string) (handled, skipped int, err error) {
-	return s.handle(ctx, ids, res, note, until, user, false)
+	handled, skipped, _, err = s.handle(ctx, ids, res, note, until, user, handleOpts{})
+	return handled, skipped, err
 }
 
 // HandleConfirmed is Handle after the person saw what still contradicts their "patched" (ErrStillReported) and keeps it.
 func (s *Service) HandleConfirmed(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string) (handled, skipped int, err error) {
-	return s.handle(ctx, ids, res, note, until, user, true)
+	handled, skipped, _, err = s.handle(ctx, ids, res, note, until, user, handleOpts{confirm: true})
+	return handled, skipped, err
 }
+
+// handleOpts are how a handle request is written (POST /findings/handle): confirm keeps "patched" against a reading
+// (ErrStillReported); notExploited (exclude_exploited, a bulk offer made before the person saw what is exploited now) leaves out a
+// finding that is exploited or under attack here (Finding.Exploited) when the request is written, counted in exploited and skipped:
+// a person decides each one on its own.
+type handleOpts struct{ confirm, notExploited bool }
 
 // stillReported says the latest match still detects f on a version reading: the version the device (or a banner, or a person's entry)
 // reports now is inside the affected range. A person's "patched" on it contradicts that evidence (contract M-3): it is said once with
@@ -1053,13 +1061,13 @@ func shortCVEList(fs []Finding, n int) string {
 	return fmt.Sprintf("%s and %d more", strings.Join(cves[:n], ", "), len(cves)-n)
 }
 
-func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string, confirm bool) (handled, skipped int, err error) {
+func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string, o handleOpts) (handled, skipped, exploited int, err error) {
 	if err := ValidUser(user); err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	uniq := uniqueIDs(ids)
 	if len(uniq) == 0 || len(uniq) > MaxBulk {
-		return 0, 0, ErrTooMany
+		return 0, 0, 0, ErrTooMany
 	}
 	var dev Asset // a mitigation's device, for the ports its lines answer on (one device per request: ErrManyDevices)
 	devRead := false
@@ -1069,7 +1077,7 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 		}
 	}
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
-		handled, skipped = 0, 0
+		handled, skipped, exploited = 0, 0, 0
 		device := ""
 		var still []Finding
 		for _, id := range uniq {
@@ -1081,7 +1089,12 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 				return ErrManyDevices
 			}
 			device = f.AssetID
-			if res == ResolutionPatched && !confirm && stillReported(f) {
+			if o.notExploited && f.Open() && f.Exploited() { // rated exploited or under attack since the offer: decided on its own
+				exploited++
+				skipped++
+				continue
+			}
+			if res == ResolutionPatched && !o.confirm && stillReported(f) {
 				still = append(still, f) // said after every other check of the request, and nothing is written
 			}
 			t := markTrigger(Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: until}, f, dev, devRead)
@@ -1101,12 +1114,12 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 		return nil
 	})
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	if handled > 0 {
 		s.wakeResearch() // a handled finding is no anchor: the possible CVEs it covered are researched now (deferred.go)
 	}
-	return handled, skipped, nil
+	return handled, skipped, exploited, nil
 }
 
 // Reopen opens a handled finding again on a person's word (their handling was a mistake).

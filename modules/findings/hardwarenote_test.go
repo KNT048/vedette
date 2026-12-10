@@ -41,15 +41,29 @@ func TestHardwareNote_WhatTheVendorListsAndWhyTheFindingStaysOpen(t *testing.T) 
 		{"an unread row of other hardware, a passive model", labEX4200, otherHardwareVuln("CVE-2099-0704", false, unreadSRX, nvdJunos(true, srx...)), KeptUnverified, nil},
 		{"an SNMP model of another answer", func() Asset { a := snmpEX4200(); a.SNMPModelAt = a.SNMPOSAt.Add(time.Hour); return a },
 			otherHardwareVuln("CVE-2099-0705", false, junosRows(t, "SRX Series"), nvdJunos(true, srx...)), KeptUnverified, nil},
+		{"a public exploit only", labEX4200, func() Vuln {
+			v := otherHardwareVuln("CVE-2099-0718", false, junosRows(t, "SRX Series"), nvdJunos(true, srx...))
+			v.Signalled = true
+			return v
+		}(), KeptExploitSignal, nil},
+		{"NVD names the model, a passive model", labEX4200, otherHardwareVuln("CVE-2099-0719", false, junosRows(t, "SRX Series"), nvdJunos(true, append(srx, "juniper:ex4200")...)),
+			KeptNVDMayCover, nil},
+		{"NVD names no hardware", snmpEX4200, otherHardwareVuln("CVE-2099-0721", false, junosRows(t, "SRX Series"), nvdJunos(true)), KeptNVDMayCover, nil},
+		{"an EX4600 and a record of SRX (not its hardware)", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "EX4600-40F", "EX4600-40F"; return a },
+			otherHardwareVuln("CVE-2099-0722", false, junosRows(t, "SRX Series"), nvdJunos(true, srx...)), KeptHybrid, nil},
+		{"an EX4600 and a record of QFX5100 (its hardware)", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "EX4600-40F", "EX4600-40F"; return a },
+			otherHardwareVuln("CVE-2099-0723", false, junosRows(t, "QFX5100 Series"), nvdJunos(true, "juniper:qfx5100")), KeptShared, nil},
+		{"a Virtual Chassis in a recent SNMP answer", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "EX4200-VC", "EX4200-VC"; return a },
+			otherHardwareVuln("CVE-2099-0724", false, junosRows(t, "SRX Series"), nvdJunos(true, srx...)), KeptUnverified, nil},
 		{"an EX9208 (MX line cards) and a record of MX", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "EX9208", "EX9208"; return a },
 			otherHardwareVuln("CVE-2099-0716", false, junosRows(t, "MX Series"), nvdJunos(true, "juniper:mx240")), KeptShared, []string{"MX Series"}},
 		{"a QFX5100 and a record of EX4600 (its hardware)", func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "QFX5100-48S", "QFX5100-48S"; return a },
 			otherHardwareVuln("CVE-2099-0717", false, junosRows(t, "EX4600 Series"), nvdJunos(true, "juniper:ex4600")), KeptShared, nil},
 		{"hardware of the model's letters", snmpEX4200, otherHardwareVuln("CVE-2099-0706", false, junosRows(t, "EX4100 Series", "EX4400 Series"), nvdJunos(false)),
 			KeptSameSeries, []string{"EX4100 Series", "EX4400 Series"}},
-		{"NVD's row read before its hardware was kept", snmpEX4200, otherHardwareVuln("CVE-2099-0707", false, junosRows(t, "SRX Series"), nvdJunos(false)), KeptNVDLists, nil},
+		{"NVD's row read before its hardware was kept", snmpEX4200, otherHardwareVuln("CVE-2099-0707", false, junosRows(t, "SRX Series"), nvdJunos(false)), KeptNVDUnread, nil},
 		{"NVD names the model", snmpEX4200, otherHardwareVuln("CVE-2099-0708", false, junosRows(t, "SRX Series"), nvdJunos(true, append(srx, "juniper:ex4200")...)),
-			KeptNVDLists, nil},
+			KeptNVDMayCover, nil},
 		{"no model stated", noModel, otherHardwareVuln("CVE-2099-0709", false, junosRows(t, "SRX Series"), nvdJunos(true, srx...)), "", nil},
 		{"a row for every device", labEX4200, otherHardwareVuln("CVE-2099-0710", false, everyDevice, nvdJunos(true, srx...)), "", nil},
 		{"a row about the model", labEX4200, otherHardwareVuln("CVE-2099-0711", false, junosRows(t, "SRX Series", "EX4200"), nvdJunos(true, srx...)), "", nil},
@@ -156,5 +170,143 @@ func TestHardwareNote_TheFindingPageAndTheListsSayIt(t *testing.T) {
 	}
 	if j := view(f.ID); j.OtherHardware != nil {
 		t.Errorf("a handled finding offers the note: %+v", j.OtherHardware)
+	}
+}
+
+// A finding the urgency pass rates under attack here (an intrusion alert) after the match wrote its note says exploited to the lists:
+// they offer it in bulk never, whatever reason the last match gave.
+func TestHardwareNote_AFindingUnderAttackIsNeverOfferedInBulk(t *testing.T) {
+	t.Parallel()
+	e := newUrgencyEnv(t)
+	a := snmpEX4200()
+	a.ID = "a-1"
+	e.inv.assets[a.ID] = AssetView{ID: a.ID, Name: a.Name, Kind: "switch", Approved: true}
+	const cve = "CVE-2099-0790"
+	v := otherHardwareVuln(cve, false, junosRows(t, "EX4100 Series"), nvdJunos(false))
+	v.Published = time.Time{}
+	e.advance(time.Hour)
+	if _, err := e.svc.UpsertFromMatch(t.Context(), a, []Vuln{v}); err != nil {
+		t.Fatal(err)
+	}
+	f := e.only(t)
+	if n := f.Evidence.Hardware; n == nil || n.Kept != KeptSameSeries {
+		t.Fatalf("setup: %+v", n)
+	}
+	at := *e.clock
+	e.mu.Lock()
+	e.attacks = []Attack{{CVE: cve, AssetID: "a-1", FirstSeen: at, LastSeen: at, AlertID: "al-1"}}
+	e.mu.Unlock()
+	e.rate()
+	view, err := e.svc.View(t.Context(), f.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !view.Finding.Exploited() {
+		t.Fatal("setup: the alert did not rate it under attack")
+	}
+	if row := cveRow(view); row.OtherHardware == nil || row.OtherHardware.Kept != KeptExploited {
+		t.Errorf("an exploited finding's row: %+v", row.OtherHardware)
+	}
+	if j := view.JSON(); j.OtherHardware == nil || j.OtherHardware.Kept != KeptExploited {
+		t.Errorf("an exploited finding's page: %+v", j.OtherHardware)
+	}
+}
+
+// An exploited CVE the vendor lists for SRX only, on an EX4200 whose model its own SNMP answer states: once NVD's row stops covering
+// the version the gate holds it (the record's other_hardware proof is refused for an exploited CVE: exploited_kind). The held finding
+// keeps its note, and its held event says what the vendor lists.
+func TestHardwareNote_AnExploitedFindingTheGateHoldsKeepsItsNote(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	a := snmpEX4200()
+	a.ID = "a-1"
+	at := (*e.clock).Add(-time.Hour)
+	a.SNMPOSAt, a.SNMPModelAt = at, at.Add(time.Second)
+	e.inv.assets[a.ID] = AssetView{ID: a.ID, Name: a.Name, Kind: "switch", Approved: true}
+	pass := func(v Vuln) Finding {
+		t.Helper()
+		v.Published = time.Time{}
+		e.advance(time.Hour)
+		if _, err := e.svc.UpsertFromMatch(t.Context(), a, []Vuln{v}); err != nil {
+			t.Fatal(err)
+		}
+		return e.only(t)
+	}
+	const cve = "CVE-2099-0793"
+	f := pass(otherHardwareVuln(cve, true, junosRows(t, "SRX Series"), nvdJunos(true, "juniper:srx300")))
+	if f.Evidence == nil || f.Evidence.Hardware == nil || f.Evidence.Hardware.Kept != KeptExploited {
+		t.Fatalf("detected: %+v", f.Evidence)
+	}
+	later := Affected{CPE: "cpe:2.3:o:juniper:junos:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "21.2", EndExcl: "22.2"}, HardwareRead: true, Hardware: []string{}}
+	f = pass(otherHardwareVuln(cve, true, junosRows(t, "SRX Series"), later))
+	if f.State != StateOpen || f.held() == "" {
+		t.Fatalf("an exploited CVE: %s held %q (%s %s)", f.State, f.held(), f.Resolution, f.Via)
+	}
+	v, err := e.svc.View(t.Context(), f.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := v.JSON()
+	if j.OtherHardware == nil || j.OtherHardware.Kept != KeptExploited {
+		t.Errorf("held %q: note %+v", f.held(), j.OtherHardware)
+	}
+	if i := slices.IndexFunc(j.Events, func(ev eventJS) bool { return ev.Kind == string(EvHeld) }); i < 0 || j.Events[i].Note == nil ||
+		!strings.Contains(*j.Events[i].Note, "SRX Series") || !strings.Contains(*j.Events[i].Note, "never rules it out") {
+		t.Errorf("held event %+v", j.Events)
+	}
+}
+
+// A bulk "Not relevant" (exclude_exploited) leaves out, when it is written, a finding that is exploited now: it is counted in exploited
+// and skipped and stays open; the others are handled. Without the flag both are.
+func TestHandle_ABulkOfferLeavesOutWhatIsExploitedNow(t *testing.T) {
+	t.Parallel()
+	for _, exclude := range []bool{true, false} {
+		e := newEnv(t)
+		a := snmpEX4200()
+		a.ID = "a-1"
+		e.inv.assets[a.ID] = AssetView{ID: a.ID, Name: a.Name, Kind: "switch", Approved: true}
+		kev := otherHardwareVuln("CVE-2099-0794", true, junosRows(t, "SRX Series"), nvdJunos(false))
+		plain := otherHardwareVuln("CVE-2099-0795", false, junosRows(t, "SRX Series"), nvdJunos(false))
+		kev.Published, plain.Published = time.Time{}, time.Time{}
+		e.advance(time.Hour)
+		if _, err := e.svc.UpsertFromMatch(t.Context(), a, []Vuln{kev, plain}); err != nil {
+			t.Fatal(err)
+		}
+		fs, err := e.svc.Findings(t.Context(), a.ID)
+		if err != nil || len(fs) != 2 {
+			t.Fatalf("setup: %d findings, %v", len(fs), err)
+		}
+		ids := []string{fs[0].ID, fs[1].ID}
+		handled, skipped, exploited, err := e.svc.handle(t.Context(), ids, ResolutionNotRelevant, "Juniper lists these only on SRX Series.", time.Time{},
+			"anna@example.com", handleOpts{notExploited: exclude})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := [3]int{2, 0, 0}
+		if exclude {
+			want = [3]int{1, 1, 1}
+		}
+		if got := [3]int{handled, skipped, exploited}; got != want {
+			t.Errorf("exclude %v: handled, skipped, exploited %v, want %v", exclude, got, want)
+		}
+	}
+}
+
+// POST /findings/handle with exclude_exploited leaves out a finding that is exploited when it is written and says how many (exploited,
+// counted in skipped); the same request without it handles the finding.
+func TestContract_HandleExcludeExploited(t *testing.T) {
+	t.Parallel()
+	e := newHTTPEnv(t)
+	id := e.seed()
+	fs, err := e.svc.Findings(t.Context(), "a-1")
+	if err != nil || len(fs) != 1 || !fs[0].Exploited() {
+		t.Fatalf("setup: the seeded finding is not exploited: %+v %v", fs, err)
+	}
+	body := `{"ids":["` + id + `"],"resolution":"not_relevant","note":"Juniper lists it only on SRX Series.","exclude_exploited":true}`
+	if code, b := e.call("POST", "/findings/handle", "operator", body); code != 200 || b["handled"] != 0.0 || b["skipped"] != 1.0 || b["exploited"] != 1.0 {
+		t.Fatalf("exclude_exploited: %d %v", code, b)
+	}
+	if code, b := e.call("POST", "/findings/handle", "operator", strings.Replace(body, `,"exclude_exploited":true`, "", 1)); code != 200 || b["handled"] != 1.0 || b["exploited"] != 0.0 {
+		t.Fatalf("without it: %d %v", code, b)
 	}
 }

@@ -462,7 +462,7 @@ function patch(ids: string[], fn: (r: FindingRecord) => FindingRecord) {
 }
 const one = (id: string) => rows().find((r) => r.id === id)
 
-interface HandleBody { ids: string[]; device: string; fix: string; software?: string; resolution: Resolution; note: string; until: string; review?: string }
+interface HandleBody { ids: string[]; device: string; fix: string; software?: string; resolution: Resolution; note: string; until: string; review?: string; exclude_exploited?: boolean }
 
 /** A mitigation's measure is required; its review day is tomorrow up to a year ahead, 90 days ahead when not given. */
 export const MEASURE_REQUIRED = 'Write the measure that blocks the attack (at least 3 characters), for example "SSH turned off, managed from the console only".'
@@ -511,7 +511,8 @@ export const modelHandlers = [
     const denied = guard('operator'); if (denied) return denied
     const b = await body<HandleBody>(request.clone())
     if (Array.isArray(b.ids) && b.ids.length && !b.ids.some((id) => records.get().some((r) => r.id === id))) return undefined // the finding page's older ids: mocks.ts
-    if (!RESOLUTIONS.includes(b.resolution as Resolution) || (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 500))) return fail(400, 'invalid', 'The request is not valid.')
+    if (!RESOLUTIONS.includes(b.resolution as Resolution) || (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 500))
+      || (b.exclude_exploited !== undefined && typeof b.exclude_exploited !== 'boolean')) return fail(400, 'invalid', 'The request is not valid.')
     const byIds = b.ids !== undefined, byFix = b.device !== undefined || b.fix !== undefined
     if (byIds === byFix || (byFix && (!b.device || !b.fix)) || (byIds && (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > MAX_HANDLE)))
       return fail(400, 'bad_target', `Choose the findings: up to ${MAX_HANDLE} ids, or a device and one of its fixes.`)
@@ -532,13 +533,15 @@ export const modelHandlers = [
     // marking a mitigation again (another measure or day, or after its review came or a scan still reached it) is the person's renewed word
     const same = (r: FindingRecord) => r.state === 'handled' && r.resolution === resolution && r.accepted_until === until
       && (resolution !== 'mitigated' || (r.review_at === review && r.note === note && !r.review_told && !r.mitigation_seen))
-    const change = found.filter((r) => !same(r))
+    // a bulk offer made before a finding became exploited or under attack here (layer 1 or 2) never closes it: left out, counted
+    const exploited = b.exclude_exploited ? found.filter((r) => !same(r) && r.layer <= 2) : []
+    const change = found.filter((r) => !same(r) && !exploited.includes(r))
     const user = who(), at = nowIso()
     patch(change.map((r) => r.id), (r) => ({ ...r, state: 'handled', resolution, via: 'person', resolved_by: user, resolved_at: at, note: note || null, accepted_until: until,
       ...mitigation(resolution, review),
       from_version: null, to_version: null, reopened: null, events: [...r.events, event(user, 'handled', { resolution, via: 'person', note: note || null })] }))
     for (const r of change) audit('findings.handle', r.id, `${r.cve} ${resolution}${until ? ` until ${until}` : ''}${review ? ` review on ${review}` : ''}${note ? `: ${note}` : ''}`)
-    return HttpResponse.json({ handled: change.length, skipped: found.length - change.length })
+    return HttpResponse.json({ handled: change.length, skipped: found.length - change.length, exploited: exploited.length })
   }),
 
   // Not this product: every open finding resting on the same AI identification of the same software closes as the person's correction

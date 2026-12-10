@@ -150,9 +150,12 @@ function useModelWrite<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient()
   return useMutation({ mutationFn: fn, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['findings'] }); void qc.invalidateQueries({ queryKey: ['inventory'] }) } })
 }
-/** The handle request: findings of one device, by ids or by one of its fixes. */
-export type HandleInput = ({ ids: string[] } | { device: string; fix: string; software?: string }) & { resolution: Resolution; note: string; until?: string; review?: string; confirm?: boolean }
-export const useHandle = () => useModelWrite((v: HandleInput) => api.post<{ handled: number; skipped: number }>('/findings/handle', v))
+/** The handle request: findings of one device, by ids or by one of its fixes. `exclude_exploited`: a bulk offer leaves out, when it is
+ *  written, the findings that are exploited or under attack by then (counted in the answer's `exploited`). */
+export type HandleInput = ({ ids: string[] } | { device: string; fix: string; software?: string }) & {
+  resolution: Resolution; note: string; until?: string; review?: string; confirm?: boolean; exclude_exploited?: boolean
+}
+export const useHandle = () => useModelWrite((v: HandleInput) => api.post<{ handled: number; skipped: number; exploited: number }>('/findings/handle', v))
 export const useReopen = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/reopen`, { note: v.note }))
 export const useVerify = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/verify`, { note: v.note }))
 export const useUnverify = () => useModelWrite((v: { id: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/unverify`, {}))

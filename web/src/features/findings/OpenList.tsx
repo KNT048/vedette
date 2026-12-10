@@ -260,7 +260,8 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         more={rows.hasNextPage ? () => void rows.fetchNextPage() : undefined} />
       <ListActions>
         <HandleFix title={title} blocks={blocks} state={state} onHandle={onHandle} />
-        <OtherHardwareLine groups={blocks.map(({ device, block }) => ({ device, rows: block.findings }))} onHandle={onHandle} />
+        {/* the fix's devices are read page by page: until all are, the line counts the devices shown */}
+        <OtherHardwareLine groups={blocks.map(({ device, block }) => ({ device, rows: block.findings }))} onHandle={onHandle} partial={rows.hasNextPage} />
         <FixLink fix={card.fix} cve={card.cause} />
         <AiFoundCount count={card.ai_found} community={card.community_found} />
         {card.findings > 1 ? <span>{t('byDevice.cause', { cve: card.cause })}</span> : null}
@@ -414,7 +415,7 @@ function DeviceGroup({ card, state, isOpen, toggle, activeId, onOpen, onHandle, 
       tags={notAdded ? <Tag>{t('notAdded.chip')}</Tag> : null}
       open={isOpen(key)} onToggle={() => toggle(key)} toggleLabel={t('byDevice.toggle', { device: d.name })}>
       {notAdded ? <ListActions className="border-t-0"><NotAdded asset={asAsset(d)} findings={card.findings} /></ListActions> : null}
-      {findings.some((r) => r.other_hardware) ? <ListActions className="border-t-0"><OtherHardwareLine groups={[{ device: d, rows: findings }]} onHandle={onHandle} /></ListActions> : null}
+      <OtherHardwareLine bar groups={[{ device: d, rows: findings }]} onHandle={onHandle} />
       {rows}
     </DeviceRow>
   )

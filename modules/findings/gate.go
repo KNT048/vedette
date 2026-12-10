@@ -353,10 +353,11 @@ const (
 type gateGone struct {
 	device, line, cve, via, would, cause, producer string
 	exploited                                      bool
-	// why: held by others_named, the sentence that names the products the rows name (othersNamedWhy), by hardware_unproved what the
-	// vendor lists and the model (hardwareWhy): the held event's note; "" otherwise
+	// why: held by others_named, the sentence that names the products the rows name (othersNamedWhy); held by hardware_unproved or by
+	// the record of other hardware's step (exploited_kind), what the vendor lists and the model (hardwareWhy): the held event's note; ""
+	// otherwise
 	why string
-	// hardware: held by hardware_unproved, the finding's hardware note (Evidence.Hardware); nil otherwise
+	// hardware: held, the finding's hardware note when it has one (Evidence.Hardware, hardwareNoteOf); nil otherwise
 	hardware *HardwareNote
 }
 
@@ -408,11 +409,13 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would = gateWouldNotAffected
 	default:
 		g.would, g.cause = gateWouldHeld, string(cmp.Or(d.Cause, CauseNoProof))
-		switch d.Cause {
-		case CauseOthersNamed:
+		// a finding of a record of other hardware keeps its note whatever holds it (an exploited CVE's other_hardware proof is
+		// refused: exploited_kind), and the held event says it unless the cause names its own reason
+		g.hardware = hardwareNoteOf(a, l.sw, rowInfo(l.sw, a), v)
+		switch {
+		case d.Cause == CauseOthersNamed:
 			g.why = othersNamedWhy(v, gs[0].named, clean(l.sw.Display))
-		case CauseHardwareUnproved:
-			g.hardware = hardwareNoteOf(a, l.sw, rowInfo(l.sw, a), v)
+		case g.hardware != nil && (d.Cause == CauseHardwareUnproved || producer == prodSchemeElsewhere):
 			g.why = hardwareWhy(g.hardware, v, clean(l.sw.Display))
 		}
 	}

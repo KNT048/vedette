@@ -46,10 +46,11 @@ const GROUPS: { id: string; choices: readonly Resolution[] }[] = [
 ]
 
 /** `decide`: one finding (its drawer and page): the dialog speaks of that finding, not of a count. `note`: the note it opens with (a
- *  mitigation checked again starts from its measure). */
-export function HandleDialog({ device, rows, fix, software, complete = false, resolutions = FINDING_RESOLUTIONS, title, decide = false, note: initialNote = '', submit: submitLabel, onClose }: {
+ *  mitigation checked again starts from its measure). `excludeExploited`: a bulk offer that never closes an exploited finding: the box
+ *  leaves out the findings exploited or under attack by the time it writes, and the result says how many. */
+export function HandleDialog({ device, rows, fix, software, complete = false, resolutions = FINDING_RESOLUTIONS, title, decide = false, note: initialNote = '', submit: submitLabel, excludeExploited = false, onClose }: {
   device: DeviceRef; rows: HandleRow[]; fix?: string; software?: string | null; complete?: boolean; resolutions?: readonly Resolution[]; title?: string
-  decide?: boolean; note?: string; submit?: string; onClose: () => void
+  decide?: boolean; note?: string; submit?: string; excludeExploited?: boolean; onClose: () => void
 }) {
   const { t } = useTranslation('findings')
   const handle = useHandle()
@@ -94,13 +95,18 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
     if (first) document.getElementById(first)?.focus()
     if (first || !resolution) return
     const target = fix && complete && all ? { device: device.id, fix, ...(software ? { software } : {}) } : { ids: chosen.map((r) => r.id) }
-    const body: HandleInput = { ...target, resolution, note: note.trim(), ...(accept ? { until } : {}), ...(mitigated ? { review } : {}), ...(confirm ? { confirm: true } : {}) }
+    const body: HandleInput = { ...target, resolution, note: note.trim(), ...(accept ? { until } : {}), ...(mitigated ? { review } : {}), ...(confirm ? { confirm: true } : {}),
+      ...(excludeExploited ? { exclude_exploited: true } : {}) }
     handle.mutate(body, {
       onSuccess: (r) => {
         // the status in a sentence: "Risk accepted until 31 Dec 2026", not the option's "Accept risk"; a mitigation is not a close
         const done = mitigated ? t('handle.doneMitigated', { count: r.handled, date: fmtDate(review) })
           : t('handle.done', { count: r.handled, status: label(resolution, { until: accept ? until : null }) })
-        toast.success(r.skipped > 0 ? `${done} ${t('handle.skipped', { count: r.skipped })}` : done)
+        // what was left out: already handled this way, and (a bulk offer) exploited by now, which a person decides one at a time
+        const exploited = r.exploited ?? 0
+        const already = r.skipped - exploited
+        const said = [done, already > 0 ? t('handle.skipped', { count: already }) : '', exploited > 0 ? t('handle.skippedExploited', { count: exploited }) : ''].filter(Boolean).join(' ')
+        if (exploited > 0) toast.warning(said); else toast.success(said)
         onClose()
       },
       onError: (e) => { if (e instanceof ApiError && e.code === 'still_reported') setStill(e.message); else setError(errorText(e)) },

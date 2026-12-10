@@ -577,6 +577,8 @@
     "done_other": "Closed {{count}} findings: {{status}}.",
     "skipped_one": "{{count}} already was.",
     "skipped_other": "{{count}} already were.",
+    "skippedExploited_one": "{{count}} skipped: exploited, open it to decide.",
+    "skippedExploited_other": "{{count}} skipped: exploited, open each one to decide.",
     "group": {
       "fixed": "It is fixed",
       "blocked": "The attack is blocked, the flaw stays",
@@ -1236,19 +1238,25 @@
     "more_other": "{{count}} more",
     "title": "{{vendor}} lists {{cve}} only on {{listed}}",
     "kept": {
-      "exploited": "This device states its model as {{model}}. The CVE is exploited, so Vedette never rules it out on a model: you decide, one finding at a time.",
-      "shared_hardware": "This device states its model as {{model}}. Its line and a line listed are built on the same hardware, so the name does not rule it out.",
-      "unverified": "This device states its model as {{model}}, but not in a recent SNMP answer that gave its OS version, so Vedette does not take it as proof.",
+      "exploited": "This device states its model as {{model}}. The CVE is on an exploited list, or exploited or under attack here, so Vedette never rules it out on a model: you decide, one finding at a time.",
+      "exploit_signal": "This device states its model as {{model}}. A public exploit or another exploitation signal names this CVE, so Vedette never rules it out on a model: you decide, one finding at a time.",
+      "shared_hardware": "This device states its model as {{model}}. A line listed shares this model's hardware, so a flaw listed for it may be in this device: it may be affected.",
+      "nvd_may_cover": "This device states its model as {{model}}. NVD lists this version as affected on every device, or on hardware this model may be, so this device may be affected.",
+      "hybrid_model": "This device states its model as {{model}}. Its line is built on another line's hardware, so Vedette does not rule hardware out by its name: you decide, one finding at a time.",
+      "unverified": "This device states its model as {{model}}. Vedette takes a model as proof only from a recent SNMP answer of one chassis that also states this OS version; this one is not.",
       "same_series": "This device states its model as {{model}}. Some of the hardware listed has the same letters, and Vedette does not tell such names apart.",
-      "nvd_lists": "This device states its model as {{model}}. NVD lists this version as affected without naming its hardware, or naming hardware this model may be."
+      "nvd_unread": "This device states its model as {{model}}. NVD's rows for this version were read before Vedette kept their hardware; the next full read of NVD decides."
     },
     "ask": "If that is its model, mark it not relevant.",
     "why": {
       "exploited": "Attackers exploit this CVE, so neither a stated model nor the vendor's list of hardware closes it by itself. Check the device's model, then decide.",
+      "exploit_signal": "An exploit is public or another source reports exploitation, so neither a stated model nor the vendor's list of hardware closes it by itself. Check the device's model, then decide.",
       "shared_hardware": "Some Juniper lines are built on another line's hardware: the EX4600 and EX4650 on the QFX5100 and QFX5120, the EX9200 and EX9250 on the MX Series' line cards. A flaw listed for one may be in the other.",
-      "unverified": "Vedette rules a finding out on hardware only with the model the device states in a recent SNMP answer to Vedette (the last 15 days), together with its OS version. A network announcement such as LLDP can come from any device.",
+      "nvd_may_cover": "The vendor's record names other hardware, but NVD lists this version as affected without limiting it to that hardware.",
+      "hybrid_model": "Some Juniper lines are built on another line's hardware (an EX4600 on a QFX5100), so a flaw the vendor lists for other hardware may still be in it. Check what the flaw needs, then decide.",
+      "unverified": "A network announcement such as LLDP can come from any device, and an older SNMP answer, a Virtual Chassis or stack, or an OS a person set may name other hardware than the one that runs this version. A recent answer is one from the last 15 days.",
       "same_series": "Vedette reads hardware by its name only, and a listed name with the same letters as this model may be the same product line.",
-      "nvd_lists": "The vendor's record names other hardware, but NVD lists this version without naming hardware, or names hardware this model may be.",
+      "nvd_unread": "Until then, NVD's rows may name hardware this model is, so Vedette keeps the finding open.",
       "yours": "Not relevant is your decision: Vedette records it with your name and this evidence as its note."
     },
     "button": "Not relevant…",
@@ -1266,6 +1274,8 @@
     "deviceAsk_other": "If that is its model, mark them not relevant.",
     "line_one": "{{count}} listed only for other hardware",
     "line_other": "{{count}} listed only for other hardware",
+    "lineShown_one": "{{count}} listed only for other hardware on the devices shown",
+    "lineShown_other": "{{count}} listed only for other hardware on the devices shown",
     "lineTitle": "{{vendor}} lists these CVEs only on hardware other than {{model}}, the model this device states",
     "bulk_one": "Mark {{count}} not relevant…",
     "bulk_other": "Mark {{count}} not relevant…",
@@ -1273,8 +1283,8 @@
     "bulkOf_other": "Mark {{count}} findings listed only for other hardware not relevant on {{device}}",
     "bulkTitle": "Not relevant: listed for other hardware",
     "bulkOn": "Mark not relevant on…",
-    "exploited_one": "{{count}} is exploited: open it to decide.",
-    "exploited_other": "{{count}} are exploited: open each one to decide."
+    "oneByOne_one": "{{count}} needs deciding on its own: open it.",
+    "oneByOne_other": "{{count}} need deciding one at a time: open each one."
   },
   "foundByAi": {
     "chip": "Found by AI",

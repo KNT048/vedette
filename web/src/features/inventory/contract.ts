@@ -371,7 +371,10 @@ export const OsqueryEnrollBody = z.looseObject({
   host_identifier: z.string().max(256), host_details: z.looseObject({}).optional(),
 })
 export const OsqueryEnrollResult = z.object({ node_key: z.string().optional().describe('Returned once, only when enrollment succeeds; osquery sends it with every later call'), node_invalid: z.boolean() })
-export const OsqueryNodeBody = z.looseObject({ node_key: z.string().max(128) })
+export const OsqueryNodeBody = z.looseObject({
+  node_key: z.string().max(128),
+  reporter: z.string().max(16).optional().describe('Sent only by the Vedette package reporter (the install script\'s reporter for systems osquery does not run on): its version, digits. A node that sends it fetches its config every 5 minutes like osquery; anything that is not a version is ignored'),
+})
 export const OsquerySchedule = z.object({ query: z.string(), interval: z.number().int(), snapshot: z.boolean().optional(), platform: z.string().optional() })
 export const OsqueryConfig = z.object({ schedule: z.record(z.string(), OsquerySchedule).optional(), node_invalid: z.boolean().optional() })
 export const OsqueryLogBody = z.looseObject({
@@ -391,12 +394,15 @@ export const WazuhTestResult = z.object({ ok: z.literal(true), version: z.string
 /** How an enrolled osquery agent is doing, from its own check-ins against its own schedule (it asks for its config every 5 minutes). */
 export const AgentState = z.enum(['reporting', 'quiet', 'never_reported', 'replaced'])
 export const AgentOs = z.enum(['windows', 'linux'])
+export const AgentProgram = z.enum(['osquery', 'reporter']).describe('What reports on the machine: osquery, or the Vedette package reporter the install script puts where osquery does not run (Alpine and other musl systems, Arch, other architectures)')
 export const AgentNode = z.object({
   id: z.string(), token_id: z.string(), host: z.string().describe('The name the machine enrolled under'), os: AgentOs,
   state: AgentState.describe('reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its last call); never_reported = it calls but has delivered no result since it enrolled, after the first hour; replaced = a newer agent of the same machine (same name, any token) took over, so this record is only left to remove'),
   enrolled_at: dt, last_seen: dt.describe('Its last call to the box (config or results)'), last_result_at: dt.nullable().describe('Its last delivered result log; null = none yet'),
   quiet_since: dt.nullable().describe('state quiet: when it was last heard; null otherwise'),
-  rhythm_s: z.number().int().describe('The interval it is judged by, in seconds: the longer of how often it was told to call (osquery: its 5-minute config refresh; the package reporter: its hourly run) and how often it really calls. Quiet after three of it'),
+  rhythm_s: z.number().int().describe('The interval it is judged by, in seconds: the longer of how often it was told to call (osquery and the Vedette reporter: their 5-minute config fetch; an outdated reporter: its hourly run) and how often it really calls. Quiet after three of it'),
+  program: AgentProgram,
+  outdated: z.boolean().describe('program reporter: the reporter on the machine is older than the one this box installs (an hourly one that cannot be asked included): run the install command on it again; false otherwise'),
 })
 export const AgentsResponse = z.object({ install: Installers, tokens: z.array(AgentToken), nodes: z.array(AgentNode).describe('Every enrolled osquery agent, the quiet ones first, then by name'), server_url: z.string().describe('https://<box IP>:8443, or https://<VEDETTE_BOX_IP>:8443 when the IP is unknown'), wazuh: WazuhConnection.nullable() })
 export const CreateTokenResult = z.object({ token: AgentToken, secret: z.string().describe('Full token, returned only at creation') })
@@ -404,17 +410,19 @@ export const RemoveUnusedResult = z.object({ removed: z.number().int() })
 export const SampleResult = z.object({ devices: z.number().int(), software: z.number().int() })
 /** "I updated it" for software an agent reads (S-MIT-1): which agent of this box reads the device, and the open ask. */
 export const AgentReport = z.object({
-  agent: z.enum(['osquery', 'wazuh', 'none', 'box']).describe('osquery = an osquery agent enrolled with this box reports on the device: Vedette can ask it to send its software now; wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own packages every hour'),
+  agent: z.enum(['osquery', 'wazuh', 'none', 'box']).describe('osquery = an agent enrolled with this box\'s osquery endpoints reports on the device (osquery itself or the Vedette package reporter, see program): Vedette can ask it to send its software now (an outdated reporter: no); wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own packages every hour'),
   asked_at: dt.nullable().describe('The open ask: when a person asked the osquery agent to send its software now, until its list (built with its OS answer: kernel_info, os_revision) arrives or 15 minutes pass; null when none is open'),
   ask_again_at: dt.nullable().describe('agent osquery: when a new ask is possible (10 minutes after the last one) while that is still ahead; null otherwise'),
   last_seen: dt.nullable().describe('agent osquery: when the agent last called the box (config or results); agent wazuh: when a pull last delivered the device; null otherwise'),
   state: AgentState.nullable().describe('agent osquery or wazuh: reporting, quiet (silent for more than three of its rhythm: show "quiet since quiet_since" and, for osquery, the command to check the service) or never_reported (osquery); null for the other agents'),
   quiet_since: dt.nullable().describe('state quiet: when the agent last called the box; null otherwise'),
-  rhythm_s: z.number().int().nullable().describe('agent osquery or wazuh: the interval its state is judged by, in seconds (osquery: the longer of its config refresh and how often it really calls; wazuh: the pull interval); null otherwise'),
+  rhythm_s: z.number().int().nullable().describe('agent osquery or wazuh: the interval its state is judged by, in seconds (osquery and the Vedette reporter: the longer of its config refresh and how often it really calls, an outdated reporter its hourly run; wazuh: the pull interval); null otherwise'),
   off: z.boolean().describe('A person turned the agent off for this device: its data is refused and it cannot be asked (409 agent_off)'),
   os: AgentOs.nullable().describe('agent osquery: the machine\'s system, which picks the service commands to show; null otherwise'),
   stale: z.boolean().describe('state quiet: no agent reports this device now (an ask reaches an osquery agent only when it is back); false otherwise'),
   wazuh_interval_minutes: z.number().int().nullable().describe('agent wazuh: how often Vedette pulls from the Wazuh server, in minutes (5 or more); null otherwise'),
+  program: AgentProgram.nullable().describe('agent osquery: what reports on the machine, osquery or the Vedette package reporter; null otherwise'),
+  outdated: z.boolean().describe('agent osquery, program reporter: the reporter on the machine is older than the one this box installs (an hourly reporter included), so it cannot be asked to report now (409 reporter_outdated): show "run the install command again" with Show setup; false otherwise'),
 })
 
 /** S-INV-1: SNMP is set up per device, like a Zabbix host's SNMP interface. Each device has its own version, community or
@@ -541,7 +549,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/inventory/agents/tokens/remove-unused', summary: 'Remove every token with no machine enrolled now, made over an hour ago (tokens with machines and tokens made in the last hour stay). Audited. Also offered when 409 too_many_tokens says the limit of 500 is reached', stories: ['S-INV-4'], role: 'admin', response: RemoveUnusedResult },
   { method: 'delete', path: '/inventory/agents/tokens/{id}', summary: 'Revoke an osquery token', stories: ['S-INV-4'], role: 'admin', params: id, response: null },
   { method: 'get', path: '/inventory/agents/devices/{id}/report', summary: 'Which agent of this box reads the device and whether an ask to send its software now is open ("I updated it", S-MIT-1). 404 not_found: no such device; 404 too while agent-intake is off', stories: ['S-MIT-1', 'S-INV-4'], role: 'viewer', params: id, response: AgentReport },
-  { method: 'post', path: '/inventory/agents/devices/{id}/report', summary: 'I updated it: ask the device\'s osquery agent to send its software now. For 15 minutes, or until its list arrives, the box\'s config gives the agent\'s software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited', stories: ['S-MIT-1', 'S-INV-4'], role: 'operator', params: id, response: AgentReport },
+  { method: 'post', path: '/inventory/agents/devices/{id}/report', summary: 'I updated it: ask the device\'s osquery agent to send its software now. For 15 minutes, or until its list arrives, the box\'s config gives the agent\'s software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 reporter_outdated: the Vedette package reporter on the machine is older than the one this box installs, so it cannot be asked; running the install command on the machine again updates it. 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited', stories: ['S-MIT-1', 'S-INV-4'], role: 'operator', params: id, response: AgentReport },
   { method: 'delete', path: '/inventory/agents/nodes/{id}', summary: 'Remove one agent record (an uninstalled agent, a decommissioned machine, or the older record of a machine enrolled again) without revoking the token the other machines use. The device it was bound to is released. The agent, if it still runs, enrols again with its token. 404 not_found. Audited', stories: ['S-INV-4'], role: 'admin', params: id, response: null },
   { method: 'post', path: '/inventory/agents/tokens/{id}/sample-data', summary: 'PREVIEW ONLY (mock): send sample data as if the agent had reported in, to see the effect', stories: ['S-INV-4'], role: 'admin', params: id, response: SampleResult },
   { method: 'get', path: '/install/osquery.sh', summary: 'One-line osquery install script for Linux (Debian, Ubuntu, RHEL, Rocky, AlmaLinux; x86_64 or arm64), served by the box; public, contains no secrets (the token is passed as a parameter); 404 no_box_address while the box knows no address other machines can reach', stories: ['S-INV-4'], role: 'public', response: 'file' },

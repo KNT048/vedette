@@ -141,10 +141,11 @@ detail is in its doc comment.
   full package version and source package for distribution matching (`fullVersion`: Debian's, Alpine's, or rpm's
   `epoch:version-release` with its binary package name, whose case rpm keeps; `TestPackagedRpmRowKeepsFullVersionAndBinaryName`). An agent's reading (osquery, Wazuh, the box) also keeps who built
   the package (`inv_software_reading.pkg_meta`, `pkgmeta.go`: `core/observe.PkgMeta` cleaned at the boundary by `PkgMeta.Clean`: origin
-  `distribution`/`vendor`, archive label, repo host, maintainer domain, rpm vendor, homepage host; never a name or an e-mail address;
+  `distribution`/`vendor`/`upstream` (the last only on agent-intake's Kernel row of an apk or pacman list: the upstream release the
+  machine runs, read from uname -r), archive label, repo host, maintainer domain, rpm vendor, homepage host; never a name or an e-mail address;
   NULL when none). It moves with the reading (`itemEvidence`), is cleared by a list without it, is never stored for a sensor, and
   stays on the box (PRIVACY.md "Who built each package"). The matcher's input carries its origin (`MatchSoftware.PkgOrigin`:
-  `distribution`, `vendor` or "" when not known) and the metadata as kept (`MatchSoftware.Meta`, cleaned again when read).
+  `distribution`, `vendor`, `upstream` or "" when not known) and the metadata as kept (`MatchSoftware.Meta`, cleaned again when read).
   A source's list that changes anything findings reads of a reading is a change of the device's software, as a new release is
   (`inventory.software.changed` and the device matched again): `readView` holds those fields (display, versions, source package, CPE,
   packaged, who set it, the whole pkg_meta; never the confidence, which a scan's score moves and no verdict reads), and ReplaceSoftware compares each

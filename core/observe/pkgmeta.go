@@ -14,6 +14,10 @@ const (
 	OriginDistribution = "distribution"
 	// OriginVendor: another party built it: a vendor's own repository, a PPA, another distribution's archive, a vendor's rpm.
 	OriginVendor = "vendor"
+	// OriginUpstream: the reading is not a package release but the upstream release the machine runs, of a build that carries no
+	// fixes of its distribution's own under it: the running kernel of Alpine or Arch Linux, read from uname -r (agent-intake's apk and
+	// pacman Kernel row). The upstream project's data judges it, in both directions; no distribution's data speaks for it.
+	OriginUpstream = "upstream"
 )
 
 // Bounds of PkgMeta's fields.
@@ -26,7 +30,8 @@ const (
 // reporter's, the box's own dpkg list. It is evidence only and stays on the box. The zero value says nothing (a source that does not
 // read it, an older agent). A sender builds it with MailDomain and URLHost; the inventory keeps only what Clean keeps.
 type PkgMeta struct {
-	// Origin is OriginDistribution, OriginVendor or "" (not known: no evidence, or evidence that does not decide).
+	// Origin is OriginDistribution, OriginVendor, OriginUpstream (a reading that is the upstream release the machine runs, on a row
+	// that is not packaged) or "" (not known: no evidence, or evidence that does not decide).
 	Origin string
 	// Archive is the Origin label of the apt archive whose package list holds the installed version ("Ubuntu", "Debian",
 	// "LP-PPA-example"), "" when no list holds it or lists of different labels do.
@@ -51,12 +56,12 @@ var hostRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9](
 // labelRE is an archive label: letters, digits and the punctuation archive names use; no quote, bracket, '@' or control character.
 var labelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._+:/(),&~-]*$`)
 
-// Clean is m as the inventory keeps it: each field that does not fit its rule is dropped (Origin outside the two values, a host that
+// Clean is m as the inventory keeps it: each field that does not fit its rule is dropped (Origin outside the three values, a host that
 // is not a DNS name, a label with other characters or an address); Archive and Vendor are cut to 64 characters. It never keeps an
 // e-mail address or a name: Maint and Home are host names only.
 func (m PkgMeta) Clean() PkgMeta {
 	var out PkgMeta
-	if m.Origin == OriginDistribution || m.Origin == OriginVendor {
+	if m.Origin == OriginDistribution || m.Origin == OriginVendor || m.Origin == OriginUpstream {
 		out.Origin = m.Origin
 	}
 	out.Archive = cleanLabel(m.Archive)

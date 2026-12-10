@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -43,7 +44,9 @@ var columns = map[string][]string{
 	"system_info":  {"hostname", "hardware_vendor", "hardware_model"},
 	"interfaces":   {"mac", "address"},
 	"deb_packages": {"name", "version", "arch", "source", "maintainer", "homepage", "archive", "repo"},
-	"kernel_info":  {"version"}, // the running kernel release
+	// the running kernel release; the package reporter adds the installed package that owns the running kernel's modules, "" when none
+	// does (a container, LXC: the kernel is the host's), the package that is the Kernel row of an apk or pacman list (mapper.go)
+	"kernel_info":  {"version", "package"},
 	"rpm_packages": {"name", "version", "release", "arch", "epoch", "vendor", "packager", "url"},
 	// reg_key: the registry key of a version value the programs query reads with the list (programsQuery); '' on a program.
 	// sql_setup is its name in the query before .NET's values were read (a node on its last config until it fetches this one).
@@ -134,12 +137,28 @@ func detail(details oas.InventoryPostIntakeOsqueryEnrollReqHostDetails, group, k
 
 // ---- config ----
 
-// parseConfig reads the node key of a config request; ok is false when it cannot be a key we issued.
-func parseConfig(req *oas.InventoryPostIntakeOsqueryConfigReq) (nodeKey string, ok bool) {
+// configIn is a parsed config request.
+type configIn struct {
+	nodeKey string
+	// reporter is the version of the Vedette package reporter the request names (scripts/osquery.sh, its RVERSION line), 0 when it names
+	// none or one that is not a version: osquery sends no such field, and the reporters before version 2 fetched no config.
+	reporter int
+}
+
+// reporterVersionRE is a reporter version as the reporter sends it: digits, no sign, no leading zero, at most four of them.
+var reporterVersionRE = regexp.MustCompile(`^[1-9][0-9]{0,3}$`)
+
+// parseConfig reads a config request; ok is false when its node key cannot be a key we issued. A reporter field that is not a version is
+// left out (the request is still a config fetch of the node), never guessed.
+func parseConfig(req *oas.InventoryPostIntakeOsqueryConfigReq) (configIn, bool) {
 	if req == nil || !nodeKeyRE.MatchString(req.NodeKey) {
-		return "", false
+		return configIn{}, false
 	}
-	return req.NodeKey, true
+	in := configIn{nodeKey: req.NodeKey}
+	if v, ok := req.Reporter.Get(); ok && reporterVersionRE.MatchString(v) {
+		in.reporter, _ = strconv.Atoi(v)
+	}
+	return in, true
 }
 
 // ---- status ----

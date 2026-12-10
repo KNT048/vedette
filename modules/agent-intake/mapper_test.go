@@ -557,3 +557,37 @@ func TestWazuhRpmRowsCarryFullVersionAndVendor(t *testing.T) {
 		t.Errorf("origins %v: want glibc the distribution's, nginx a vendor's", origin)
 	}
 }
+
+// INV-31: a firmware's placeholder for the maker or the model (systemd's hwdb.d/20-dmi-id.hwdb lists) is no vendor or model of the
+// device, however it is spaced or cased; a real value is kept, and a Supermicro server's "Super Server" is no model.
+func TestObservationsDropFirmwarePlaceholders(t *testing.T) {
+	t.Parallel()
+	got := func(vendor, model string) (v, m string) {
+		for _, o := range observations(observe.AssetHint{}, map[string][]row{"system_info": {{"hostname": "srv", "hardware_vendor": vendor, "hardware_model": model}}}, "") {
+			switch o.Field {
+			case observe.Vendor:
+				v = o.Value
+			case observe.Model:
+				m = o.Value
+			}
+		}
+		return v, m
+	}
+	for _, c := range []struct{ vendor, model, wantV, wantM string }{
+		{"Default string", "Default string", "", ""},
+		{"To Be Filled By O.E.M.", "To be filled by O.E.M.", "", ""},
+		{"System manufacturer", "System Product Name", "", ""},
+		{" OEM ", "System Name", "", ""},
+		{"O.E.M.", "N/A", "", ""},
+		{"N/A", "o.e.m.", "", ""},
+		{"Supermicro", "Super Server", "Supermicro", ""},
+		{"Acme", "Super Server", "Acme", "Super Server"},
+		{"Dell Inc.", "PowerEdge R650", "Dell Inc.", "PowerEdge R650"},
+		{"QEMU", "Standard PC (Q35 + ICH9, 2009)", "QEMU", "Standard PC (Q35 + ICH9, 2009)"},
+		{"Default", "OEM Board", "Default", "OEM Board"},
+	} {
+		if v, m := got(c.vendor, c.model); v != c.wantV || m != c.wantM {
+			t.Errorf("%q / %q: vendor %q model %q, want %q %q", c.vendor, c.model, v, m, c.wantV, c.wantM)
+		}
+	}
+}

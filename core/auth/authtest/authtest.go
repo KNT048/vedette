@@ -10,12 +10,12 @@ import (
 	"log/slog"
 	"net/netip"
 	"os"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/internal/reporoot"
 
 	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/audit"
@@ -215,11 +215,7 @@ func (e *Env) Count(t testing.TB, query string, args ...any) int {
 // modules/core (dependency direction is module -> core), so the SQL files are read from disk.
 func migrationsDir(t testing.TB) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("authtest: cannot locate the source tree")
-	}
-	return filepath.Join(filepath.Dir(file), "..", "..", "..", "modules", "core", "migrations", "sqlite")
+	return reporoot.Path("modules", "core", "migrations", "sqlite")
 }
 
 // WrongCode returns a 6-digit code that is none of valid, for a test that needs a code the box refuses. A fixed "000000" is

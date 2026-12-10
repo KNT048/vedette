@@ -72,7 +72,9 @@ describe('Show setup again hands out commands that run', () => {
     expect(all.find((k) => k.last4 === secret.slice(-4))!.name).toBe('FW-HQ') // named after the machine of the row
     const line = within(dialog).getByLabelText('Linux shell')
     expect(line.textContent).toContain(`--token ${secret};`)
-    expect(dialog.textContent).not.toContain(PLACEHOLDER)
+    // no command is left with the placeholder (the readable install script names it, as the word it answers)
+    expect(within(dialog).queryAllByText(PLACEHOLDER, { selector: 'mark' })).toHaveLength(0)
+    expect(within(dialog).queryByText('Replace PASTE_YOUR_TOKEN_HERE with the token you saved')).toBeNull()
     await user.click(within(line.parentElement!).getByRole('button', { name: 'Copy' }))
     expect(out.at(-1)).toContain(`--token ${secret};`)
     expect(screen.queryByText(/^Copied with PASTE_YOUR_TOKEN_HERE/)).toBeNull()

@@ -40,7 +40,9 @@ export function CodeBlock({ code, label, wrapOnPhone, mark }: { code: string; la
       </div>
       {marked ? <p className="border-b border-rule bg-warn-soft px-3 py-1 text-caption text-ink" data-testid="code-mark-note">{marked.label}</p> : null}
       {/* tabIndex: a horizontally scrolling block must be usable from the keyboard (WCAG 2.1.1) */}
-      <pre tabIndex={0} aria-label={label || t('codeBlock')} className={cn('overflow-x-auto p-3 font-mono text-meta leading-relaxed', wrapOnPhone && 'whitespace-pre-wrap [overflow-wrap:anywhere] sm:whitespace-pre sm:[overflow-wrap:normal]')}>
+      {/* a marked block wraps at every width, so the word to replace is in sight even at the end of a long one-line command */}
+      <pre tabIndex={0} aria-label={label || t('codeBlock')} className={cn('overflow-x-auto p-3 font-mono text-meta leading-relaxed', marked ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
+        : wrapOnPhone && 'whitespace-pre-wrap [overflow-wrap:anywhere] sm:whitespace-pre sm:[overflow-wrap:normal]')}>
         <code>{marked ? code.split(marked.text).flatMap((part, i) => (i === 0 ? [part] : [<mark key={i} className="rounded-sm bg-warn-soft px-0.5 font-semibold text-ink ring-1 ring-warn/70">{marked.text}</mark>, part])) : code}</code>
       </pre>
     </div>

@@ -677,7 +677,7 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
             {t(showOld ? 'agents.machines.hideReplaced' : 'agents.machines.showReplaced', { count: old.length })}
           </Button>
           {showOld ? (
-            <ul id="agents-replaced" aria-label={t('agents.machines.replacedCaption')} className="grid w-full gap-1.5">
+            <ul id="agents-replaced" aria-label={t('agents.machines.replacedCaption')} className="grid w-full gap-3 sm:gap-1.5">
               {old.map((n) => {
                 const k = tokens.get(n.token_id)
                 return (

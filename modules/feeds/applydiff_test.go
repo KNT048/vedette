@@ -394,7 +394,7 @@ func TestApplyDistro_SameResultAsReplacingEveryRow_Random(t *testing.T) {
 	for seed := range uint64(4) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
-			r := rand.New(rand.NewPCG(seed, 2026))
+			r := rand.New(rand.NewPCG(seed, 2026)) //nolint:gosec // seeded test data, the same every run
 			pick := func(s ...string) string { return s[r.IntN(len(s))] }
 			row := func(odd bool) DistroFix {
 				f := DistroFix{Distro: pick(DistroDebian, DistroUbuntu, DistroAlpine, DistroRHEL, DistroRHEL), Release: pick("9", "12", "24.04"),
@@ -597,7 +597,7 @@ func TestApplyReleaseLines_SameResultAsReplacingEveryRow(t *testing.T) {
 	_, cur := newStore(t)
 	const dump = `SELECT quote(vendor) || '|' || quote(product) || '|' || quote(line) || '|' || quote(source_id) || '|' || quote(released) FROM feeds_release_line
 ORDER BY vendor, product, line, source_id, released`
-	r := rand.New(rand.NewPCG(7, 2026))
+	r := rand.New(rand.NewPCG(7, 2026)) //nolint:gosec // seeded test data, the same every run
 	pick := func(s ...string) string { return s[r.IntN(len(s))] }
 	gen := func() releaseLine {
 		return releaseLine{Vendor: pick("acme", "globex"), Product: pick("widget", "gadget"), Line: pick("1", "1.5", "2", "10"),
@@ -649,7 +649,7 @@ func TestApplySupport_SameResultAsReplacingEveryRow(t *testing.T) {
 	_, cur := newStore(t)
 	const dump = `SELECT quote(product) || '|' || quote(line) || '|' || quote(source_id) || '|' || quote(released) || '|' || quote(assessed_until) || '|' ||
 quote(eol) || '|' || quote(last_release) FROM feeds_line_support ORDER BY product, line, source_id, released, assessed_until, eol, last_release`
-	r := rand.New(rand.NewPCG(11, 2026))
+	r := rand.New(rand.NewPCG(11, 2026)) //nolint:gosec // seeded test data, the same every run
 	pick := func(s ...string) string { return s[r.IntN(len(s))] }
 	gen := func() lineSupport {
 		end := pick("", "", "2026-04-30", "2027-04-30")

@@ -1699,7 +1699,9 @@ func (s *Store) readChunk(ctx context.Context, chunk []string, use func(context.
 		return err
 	}
 	for i, j := 0, 0; i < len(rows); i = j {
-		for j = i + 1; j < len(rows) && rows[j].CVE == rows[i].CVE; j++ {
+		j = i + 1
+		for j < len(rows) && rows[j].CVE == rows[i].CVE {
+			j++
 		}
 		if h, ok := hs[rows[i].CVE]; ok {
 			stampRanges(h, put, rows[i:j], stored[i:j])

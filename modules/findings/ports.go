@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 // Event names published by this module (CONTRACT, Events).
@@ -16,7 +17,43 @@ const (
 	// EventFirstRun: the rises of one first-run window in one pass (a signal source's first load, or the box's own first discovery),
 	// told as one summary (FirstRunEvent); none of them sends an alert of its own (their urgency_raised go under the Backlog mark).
 	EventFirstRun = "findings.urgency.first_run"
+	// EventMitigationCheck: a person's mitigation needs their eyes, the finding staying mitigated (MitigationCheckEvent): a network
+	// reading after the mark still reached the flaw (once until the person marks it again), or its review day came (once per review).
+	EventMitigationCheck = "findings.finding.mitigation_check"
 )
+
+// The kinds of a MitigationCheckEvent.
+const (
+	MitigationNotSeen   = "not_seen"
+	MitigationReviewDue = "review_due"
+)
+
+// MitigationCheckEvent is the payload of findings.finding.mitigation_check.
+type MitigationCheckEvent struct {
+	FindingID string `json:"finding_id"`
+	AssetID   string `json:"asset_id"`
+	CVE       string `json:"cve"`
+	Kind      string `json:"kind"`              // MitigationNotSeen or MitigationReviewDue
+	Measure   string `json:"measure"`           // the person's note: what blocks the attack
+	By        string `json:"by"`                // who marked it mitigated
+	Seen      string `json:"seen,omitempty"`    // not_seen: what reached the flaw ("a network scan still saw OpenSSH 9.6p1 answering")
+	SeenAt    string `json:"seen_at,omitempty"` // not_seen: when (RFC 3339)
+	Review    string `json:"review,omitempty"`  // review_due: the review day (YYYY-MM-DD)
+}
+
+// mitigationCheckOf is the bus event of a mitigation_not_seen or review_due event of finding f.
+func mitigationCheckOf(f Finding, e Event) MitigationCheckEvent {
+	out := MitigationCheckEvent{FindingID: f.ID, AssetID: f.AssetID, CVE: f.CVE, Measure: f.Note, By: f.ResolvedBy}
+	if e.Kind == EvReviewDue {
+		out.Kind, out.Review = MitigationReviewDue, e.Detail.AcceptedUntil
+		return out
+	}
+	out.Kind, out.Seen = MitigationNotSeen, e.Detail.Note
+	if !f.MitigationSeenAt.IsZero() {
+		out.SeenAt = f.MitigationSeenAt.UTC().Format(time.RFC3339)
+	}
+	return out
+}
 
 // UrgencyRaisedEvent is the payload of findings.finding.urgency_raised. At is the rise's time (RFC 3339).
 type UrgencyRaisedEvent struct {

@@ -1,8 +1,10 @@
 package findings
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"time"
 )
 
@@ -23,7 +25,7 @@ const (
 	TrVerify TriggerKind = "verify"
 	// TrUnverify: a person takes back their own confirmation.
 	TrUnverify TriggerKind = "unverify"
-	// TrTick: time passes (an accepted risk reaches the end of its last day).
+	// TrTick: time passes (an accepted risk reaches the end of its last day; a mitigation reaches its review day).
 	TrTick TriggerKind = "tick"
 	// TrUrgency: the urgency pass sets the layer (Trigger.Layer).
 	TrUrgency TriggerKind = "urgency"
@@ -33,10 +35,14 @@ const (
 	// TrRecheck: the one look of the closing gate at a finding Vedette closed on data before closes went through the gate
 	// (Evidence.Recheck): with a cause (Trigger.Cause: the gate does not prove it gone) it opens again, held; with none it stays closed.
 	TrRecheck TriggerKind = "recheck"
+	// TrReached: a network reading of the finding's software line (Trigger.Detection: a banner's reading, its ReadAt and Evidence.Read)
+	// that the match does not compare with the CVE (no version, a question): the service still answers. Only a person's mitigation
+	// reads it (mitigation_not_seen when it is newer than the mark); it changes nothing else.
+	TrReached TriggerKind = "reached"
 )
 
 // TriggerKinds lists every trigger.
-var TriggerKinds = []TriggerKind{TrDetected, TrGone, TrHandle, TrReopen, TrVerify, TrUnverify, TrTick, TrUrgency, TrHeld, TrRecheck}
+var TriggerKinds = []TriggerKind{TrDetected, TrGone, TrHandle, TrReopen, TrVerify, TrUnverify, TrTick, TrUrgency, TrHeld, TrRecheck, TrReached}
 
 // Trigger is one input of Transition.
 type Trigger struct {
@@ -48,7 +54,7 @@ type Trigger struct {
 	// means SystemUser.
 	Actor string
 
-	Detection Detection // TrDetected
+	Detection Detection // TrDetected; TrReached: the network reading
 
 	// Via, FromVersion, ToVersion: TrGone, how it went away; TrReopen, how the data last said it went away (the newest
 	// no_longer_detected event, or Vedette's own close), for a finding the latest match no longer detects.
@@ -59,8 +65,9 @@ type Trigger struct {
 	Corrected bool
 
 	Resolution Resolution // TrHandle
-	Note       string     // TrHandle, TrReopen, TrVerify; TrGone: Vedette's reason from the match's proof (shown as the closing note); TrHeld: what the cause rests on (the products others_named names)
-	Until      time.Time  // TrHandle accepted: the last day
+	Note       string     // TrHandle (mitigated: the measure), TrReopen, TrVerify; TrGone: Vedette's reason from the match's proof (shown as the closing note); TrHeld: what the cause rests on (the products others_named names)
+	// Until is, on TrHandle accepted, the last day; on TrHandle mitigated, the review day (zero: MitigationReviewDays ahead).
+	Until time.Time
 
 	Layer int // TrUrgency
 	// Tell (TrUrgency, a rise): how the rise is told, TellingNames of Tell ("news": an alert of its own); kept in the event's detail so
@@ -99,27 +106,36 @@ type Detection struct {
 //     person's confirmation stays as the proof, never taken back by a weaker one; a finding on no line takes the line it is found
 //     on); a finding Vedette had closed opens again (detected_again), except that a banner or a person's statement does not overrule a
 //     clear safe check; a finding a person marked patched opens again when a reading newer than their mark still detects it
-//     (still_detected); mitigated, accepted, false positive and not relevant hold.
+//     (still_detected); mitigated, accepted, false positive and not relevant hold. A network reading of the flaw (a banner, a safe
+//     check) newer than a person's mitigation marks it "mitigation not seen" (mitigation_not_seen, once until the person marks it
+//     again): the service the measure should have closed still answers; it stays mitigated. The device's own list is no such sign.
 //   - gone (an edge: only a finding detected until now): an open finding is handled by Vedette, patched when something changed on
 //     the device (version_moved, software_removed, distro_fixed, scan_clear), not relevant when only the data changed
 //     (data_corrected) or a person said the software is not installed (not_installed). A mitigation or an accepted risk gives way to
-//     patch credit (the flaw is gone). A person's patched, false positive and not relevant hold. A safe check's proof or a person's
+//     patch credit (the flaw is gone), except that silence on the network (a clear safe check, a banner line gone) is what a
+//     mitigation itself makes: a mitigation stays. A person's patched, false positive and not relevant hold. A safe check's proof or a person's
 //     confirmation is not undone by range data (data_corrected, distro_fixed, also a question the match asks instead), only by a
 //     newer reading of the device or a person's "not installed" (a person's version correction also undoes a person's confirmation); a
 //     clear safe check does not credit a flaw the device's own reading
 //     still shows.
 //   - handle, reopen, verify, unverify: a person's word, checked like the API reports it. Marking a finding the way Vedette already
 //     closed it takes it over with the person's note, except Vedette's patch credit, which stays (the person's note is an event).
+//     A mitigation needs its measure and has a review day; marking it again with another measure or day, or after its review came
+//     or a network reading still reached it, is the person's renewed word (its marks clear).
 //     A finding is open only while the latest match detects it: a person who reopens one the device no longer has is recorded, and
 //     Vedette closes it again at once on the data's word, saying why (closeUndetected); gone also closes an open finding that is not
 //     detected (one reopened before this rule). A close of Vedette's the closing gate has not looked at yet (Evidence.Recheck) rested
-//     on no proof: reopened, it stays open, held, for the next match to ask the gate.
+//     on no proof: reopened, it stays open, held, for the next match to ask the gate; so does a mitigation the data no longer detects
+//     (its silence proves nothing gone).
 //   - tick: an accepted risk whose last day is over opens again: detected, or held (no_proof) when the data no longer detects it, so
-//     the next match asks the closing gate, which alone closes on data.
+//     the next match asks the closing gate, which alone closes on data. A mitigation whose review day came is reminded once
+//     (review_due) and stays mitigated: nothing reopens or closes it.
 //   - urgency: the layer, with an event when it changes.
 //   - held: an open finding the data no longer detects while the closing gate proves nothing stays open and detected, with the gate's
 //     cause (Evidence.Held) and an event when the cause first shows or changes; a detection clears the cause (redetected). A safe
 //     check's or a person's confirmation already holds it (no cause recorded), and a handled finding is unchanged.
+//   - reached: a network reading of the line the match does not compare: a person's mitigation is marked "not seen" as on a detection;
+//     nothing else changes.
 //   - recheck: a finding Vedette closed as data_corrected before closes went through the closing gate (Evidence.Recheck) opens again,
 //     held, when the gate does not prove it gone (a cause); the mark goes either way, so the gate looks once.
 func Transition(f Finding, t Trigger) (Finding, []Event, error) {
@@ -153,6 +169,10 @@ func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 		err = tr.held(t.Cause, t.Note)
 	case TrRecheck:
 		tr.recheck(t.Cause)
+	case TrReached:
+		if was := tr.before; was.State == StateHandled && was.Via == ViaPerson && was.Resolution == ResolutionMitigated {
+			tr.mitigationSeen(t.Detection, t.Detection.ReadAt.UTC().Truncate(time.Millisecond))
+		}
 	default:
 		err = fmt.Errorf("findings: unknown trigger %q", t.Kind)
 	}
@@ -187,6 +207,7 @@ func (t *transition) open() {
 	f := &t.f
 	f.State, f.Resolution, f.Via, f.ResolvedBy, f.ResolvedAt, f.Note, f.AcceptedUntil, f.FromVersion, f.ToVersion =
 		StateOpen, "", "", "", time.Time{}, "", time.Time{}, "", ""
+	f.clearMitigation()
 	if f.recheck() {
 		ev := *f.Evidence
 		ev.Recheck = false
@@ -206,11 +227,18 @@ func (t *transition) holdOpen(cause GateCause, note string) {
 	t.emit(SystemUser, EvHeld, EventDetail{Why: string(cause), Note: note})
 }
 
-// close sets the handling.
+// close sets the handling; until is an accepted risk's last day or a mitigation's review day.
 func (t *transition) close(res Resolution, via Via, by, note string, until time.Time, from, to string) {
 	f := &t.f
 	f.State, f.Resolution, f.Via, f.ResolvedBy, f.ResolvedAt, f.Note, f.AcceptedUntil, f.FromVersion, f.ToVersion =
-		StateHandled, res, via, by, t.now, note, until, from, to
+		StateHandled, res, via, by, t.now, note, time.Time{}, from, to
+	f.clearMitigation()
+	switch res {
+	case ResolutionAccepted:
+		f.AcceptedUntil = until
+	case ResolutionMitigated:
+		f.ReviewAt = until
+	}
 	if f.held() != "" { // a handled finding is not held: the cause belongs to the open finding it was
 		ev := *f.Evidence
 		ev.Held = ""
@@ -313,7 +341,9 @@ func (t *transition) detected(d Detection) error {
 			}
 			t.emit(SystemUser, EvReopened, d)
 		}
-	case was.Via == ViaPerson: // mitigated, accepted, false positive and not relevant hold while detected
+	case was.Via == ViaPerson && was.Resolution == ResolutionMitigated: // it holds; a network reading after the mark says the service still answers
+		t.mitigationSeen(d, read)
+	case was.Via == ViaPerson: // accepted, false positive and not relevant hold while detected
 	case was.Via == ViaScanClear && (d.Basis == DetectBannerVersion || d.Basis == DetectStatement):
 		// a banner or a person's statement does not overrule a clear safe check; the device's own reading or another check does
 	default: // Vedette closed it, a person's version change closed it, or a person said the software is not installed: detected again
@@ -327,11 +357,62 @@ func (t *transition) detected(d Detection) error {
 	return nil
 }
 
+// mitigationSeen marks a person's mitigation "not seen" when a network reading newer than their mark (and than the last sighting) still
+// reaches the flaw: a banner of the service, or a safe check. The event is said once, at the first sighting after the mark; a later one
+// only moves the time. The device's own list (its agent, SNMP, a package release) is no sign: a mitigation leaves the software installed.
+func (t *transition) mitigationSeen(d Detection, read time.Time) {
+	was, f := t.before, &t.f
+	if !d.overNetwork() || !read.After(was.ResolvedAt) || !read.After(was.MitigationSeenAt) {
+		return
+	}
+	f.MitigationSeenAt, f.MitigationSeen = read, sightingOf(d)
+	if was.MitigationSeenAt.IsZero() {
+		t.emit(SystemUser, EvMitigationNotSeen, EventDetail{ReadingAt: read.Format(tsLayout), Note: f.MitigationSeen})
+	}
+}
+
+// overNetwork says a detection reached a service of the device over the network: a safe check, or a scan's banner of the service
+// (a reading of a networkSources source). A banner basis read from anything else (what the device announces by itself: LLDP, SSDP,
+// mDNS; a source not known) is not: it states the system whatever service is turned off.
+func (d Detection) overNetwork() bool {
+	switch d.Basis {
+	case DetectScan:
+		return true
+	case DetectBannerVersion:
+		return d.Evidence != nil && d.Evidence.Read != nil && networkSources[d.Evidence.Read.Source]
+	}
+	return false
+}
+
+// sightingOf says, for display, what network reading still reached a mitigated flaw.
+func sightingOf(d Detection) string {
+	e := d.Evidence
+	if d.Basis == DetectScan {
+		if e != nil && e.Template != "" {
+			return "a safe check (" + oneLine(e.Template, 100) + ") still found the flaw"
+		}
+		return "a safe check still found the flaw"
+	}
+	what := strings.TrimSpace(oneLine(d.MatchedVersion, 100))
+	if e != nil && e.Read != nil && e.Read.Software != "" {
+		what = strings.TrimSpace(oneLine(e.Read.Software, 100) + " " + oneLine(e.Read.Version, 100))
+	}
+	if what == "" {
+		what = "the affected version"
+	}
+	return "a network scan still saw " + what + " answering"
+}
+
 func (t *transition) held(cause GateCause, note string) error {
 	if cause == "" {
 		return fmt.Errorf("findings: held without a cause")
 	}
 	f := &t.f
+	if f.State == StateHandled && f.silenced() {
+		// a handling the gate holds on its line's absence after the network went quiet (gateGoneOf): it stands, not detected now
+		f.Detected = false
+		return nil
+	}
 	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
 		return nil
 	}
@@ -370,6 +451,11 @@ func (t *transition) gone(tr Trigger) error {
 		// finding that is not detected closes: open means detected)
 		return nil
 	}
+	if f.State == StateOpen && f.silenced() && silenceVia(via, f.Basis) {
+		// the network went quiet on it while a mitigation held it: that silence proves nothing gone, so it stays open (held), whoever
+		// says otherwise (the closing gate never does: gateGoneOf)
+		return nil
+	}
 	if via == ViaVersionMoved && (from == "" || to == "" || from == to) {
 		via = ViaDataCorrected // no version change to credit
 	}
@@ -405,8 +491,17 @@ func (t *transition) gone(tr Trigger) error {
 	switch was := t.before; {
 	case was.State == StateOpen:
 		t.close(res, via, by, note, time.Time{}, from, to)
+		t.clearSilence() // closed on the data's word (the gate let it out on no silence): a later reopen reads that word
+	case was.Via == ViaPerson && (was.Resolution == ResolutionMitigated || was.silenced()) && silenceVia(via, was.Basis):
+		// silence on the network is what the mitigation itself makes (the service it closed no longer answers, a safe check no longer
+		// gets through): no proof the flaw is gone, so the mitigation (or a person's handling made since that silence) stays, marked
+		// silent so that no later path reads the silence as a close (a reopen, the end of another handling, the next match: gateGoneOf)
+		// (WhyMitigationSilence, no way: a later reopen never reads it as how the flaw went away)
+		t.markSilence()
+		t.emit(SystemUser, EvNoLongerDetected, EventDetail{Why: WhyMitigationSilence})
 	case was.Via == ViaPerson && (was.Resolution == ResolutionMitigated || was.Resolution == ResolutionAccepted) && via.Credit():
 		t.close(res, via, by, note, time.Time{}, from, to) // the flaw is gone: the workaround or the accepted risk no longer matters
+		t.clearSilence()
 	default:
 		t.emit(SystemUser, EvNoLongerDetected, EventDetail{Via: via, FromVersion: from, ToVersion: to})
 	}
@@ -423,24 +518,41 @@ func (t *transition) handle(tr Trigger) error {
 	if err := ValidUser(t.actor); err != nil {
 		return err
 	}
-	note, err := personNote(tr.Note, tr.Resolution == ResolutionFalsePositive || tr.Resolution == ResolutionNotRelevant || tr.Resolution == ResolutionAccepted)
+	note, err := personNote(tr.Note, tr.Resolution == ResolutionFalsePositive || tr.Resolution == ResolutionNotRelevant ||
+		tr.Resolution == ResolutionAccepted || tr.Resolution == ResolutionMitigated)
+	if errors.Is(err, ErrNoteRequired) && tr.Resolution == ResolutionMitigated {
+		err = ErrMeasureRequired // a mitigation is its measure: what blocks the attack
+	}
 	if err != nil {
 		return fmt.Errorf("findings: handling as %s: %w", tr.Resolution, err)
 	}
 	var until time.Time
-	if tr.Resolution == ResolutionAccepted {
+	switch {
+	case tr.Resolution == ResolutionAccepted:
 		if err := validUntil(tr.Until, t.now); err != nil {
 			return err
 		}
 		until = dayOf(tr.Until)
-	} else if !tr.Until.IsZero() {
+	case tr.Resolution == ResolutionMitigated:
+		review := tr.Until
+		if review.IsZero() {
+			review = dayOf(t.now).AddDate(0, 0, MitigationReviewDays)
+		}
+		if err := validReview(review, t.now); err != nil {
+			return err
+		}
+		until = dayOf(review)
+	case !tr.Until.IsZero():
 		return fmt.Errorf("findings: handling as %s with a date: %w", tr.Resolution, ErrBadUntil)
 	}
 	was := t.before
-	if was.State == StateHandled && was.Resolution == tr.Resolution && was.AcceptedUntil.Equal(until) {
+	if was.State == StateHandled && was.Resolution == tr.Resolution && was.handlingDay().Equal(until) {
 		switch {
-		case was.Via == ViaPerson:
+		case was.Via == ViaPerson && (tr.Resolution != ResolutionMitigated || note == was.Note && !was.ReviewTold && was.MitigationSeenAt.IsZero()):
 			return nil // already handled this way
+		case was.Via == ViaPerson:
+			// a mitigation marked again: another measure, or after its review came or a network reading still reached it: the
+			// person's renewed word, its marks clear
 		case was.Via.Credit():
 			// Vedette already credited the patch: the credit stays, and a note the person wrote is kept in the history
 			if note != "" {
@@ -472,6 +584,13 @@ func (t *transition) reopen(tr Trigger) error {
 	t.emit(t.actor, EvReopened, EventDetail{Why: WhyPerson, Note: note})
 	switch {
 	case !t.f.Detected && t.before.recheck(): // Vedette's close rested on no proof: open, held, until the next match asks the gate
+		t.holdOpen(CauseNoProof, "")
+	case !t.f.Detected && t.before.silenced():
+		// the network went quiet on it while a mitigation held it, whatever handling it has now: that silence proves nothing gone, so it
+		// opens held and only the closing gate's proof closes it (gateGoneOf never lets the silence out)
+		t.holdOpen(CauseNoProof, silenceNote)
+	case !t.f.Detected && t.before.Via == ViaPerson && t.before.Resolution == ResolutionMitigated:
+		// a mitigation the data stopped seeing proves nothing gone: open, held, and only the closing gate closes it at the next match
 		t.holdOpen(CauseNoProof, "")
 	case !t.f.Detected:
 		t.closeUndetected(tr.Via, tr.FromVersion, tr.ToVersion)
@@ -580,6 +699,13 @@ func (t *transition) unverify() error {
 
 func (t *transition) tick() {
 	was := t.before
+	if was.State == StateHandled && was.Resolution == ResolutionMitigated {
+		if !was.ReviewTold && !was.ReviewAt.IsZero() && !t.now.Before(was.ReviewAt) { // its review day came: said once, it stays mitigated
+			t.f.ReviewTold = true
+			t.emit(SystemUser, EvReviewDue, EventDetail{AcceptedUntil: was.ReviewAt.Format(time.DateOnly), From: was.ResolvedBy})
+		}
+		return
+	}
 	if was.State != StateHandled || was.Resolution != ResolutionAccepted || t.now.Before(AcceptanceEnds(was.AcceptedUntil)) {
 		return
 	}
@@ -592,7 +718,11 @@ func (t *transition) tick() {
 	t.emit(SystemUser, EvAcceptanceExpire, d)
 	// nothing detects it now, and only the closing gate closes on data: open, held, until the next match asks the gate
 	t.open()
-	t.holdOpen(CauseNoProof, "")
+	note := ""
+	if was.silenced() {
+		note = silenceNote
+	}
+	t.holdOpen(CauseNoProof, note)
 }
 
 func (t *transition) urgency(layer int, tell string) error {
@@ -644,4 +774,69 @@ func sameEvidence(a, b *Evidence) bool {
 func sameFinding(a, b Finding) bool {
 	a.UpdatedAt, b.UpdatedAt = time.Time{}, time.Time{}
 	return reflect.DeepEqual(a, b)
+}
+
+// healMitigation makes a row an older build wrote after a rollback (migration 0015's columns unknown to it) read as this build writes it:
+// a mitigation with no review day is due MitigationReviewDays after its mark, any other handling has no review day or marks, and a
+// sighting has both its time and its words. healMitigations writes the same on the rows (Reconcile), so the selfcheck holds again.
+func (f *Finding) healMitigation() {
+	switch {
+	case f.Resolution != ResolutionMitigated:
+		f.clearMitigation()
+	case f.ReviewAt.IsZero(), f.ReviewAt.Before(dayOf(f.ResolvedAt)):
+		// none, or one before the mark: an older build marked it again over the last mark's review (and its reminder)
+		f.ReviewAt, f.ReviewTold = dayOf(f.ResolvedAt).AddDate(0, 0, MitigationReviewDays), false
+	}
+	// a sighting has its time and its words, and comes after the mark (an older build's mark again keeps the last mark's sighting)
+	if f.MitigationSeenAt.IsZero() != (f.MitigationSeen == "") || f.MitigationSeenAt.Before(f.ResolvedAt) {
+		f.MitigationSeenAt, f.MitigationSeen = time.Time{}, ""
+	}
+}
+
+// clearMitigation clears what goes with a person's mitigation only: its review day and its marks.
+func (f *Finding) clearMitigation() {
+	f.ReviewAt, f.ReviewTold, f.MitigationSeenAt, f.MitigationSeen = time.Time{}, false, time.Time{}, ""
+}
+
+// handlingDay is the day of the finding's handling: an accepted risk's last day, a mitigation's review day; zero otherwise.
+func (f Finding) handlingDay() time.Time {
+	if f.Resolution == ResolutionMitigated {
+		return f.ReviewAt
+	}
+	return f.AcceptedUntil
+}
+
+// overNetwork says a basis is a reading over the network: a service's banner, or a safe check.
+func overNetwork(b DetectionBasis) bool { return b == DetectBannerVersion || b == DetectScan }
+
+// silenceVia says a finding detected on basis b going away through via is silence on the network, which a mitigation itself makes: a
+// safe check comes back clear, or a line only the network read (a service's banner, a safe check's hit) is gone.
+func silenceVia(via Via, b DetectionBasis) bool {
+	return via == ViaScanClear || via == ViaSoftwareRemoved && overNetwork(b)
+}
+
+// silenceNote is the held event's note of a finding the network went quiet on while a mitigation held it.
+const silenceNote = "The network stopped seeing this service after a mitigation was put in place: that silence is the mitigation's own " +
+	"effect, not proof the flaw is gone."
+
+// markSilence marks the finding silenced (Evidence.MitigationSilence).
+func (t *transition) markSilence() {
+	f := &t.f
+	ev := Evidence{}
+	if f.Evidence != nil {
+		ev = *f.Evidence
+	}
+	ev.MitigationSilence = true
+	f.Evidence = &ev
+}
+
+// clearSilence takes the silence mark off a finding Vedette closed on the data's word.
+func (t *transition) clearSilence() {
+	f := &t.f
+	if !f.silenced() {
+		return
+	}
+	ev := *f.Evidence
+	ev.MitigationSilence = false
+	f.Evidence = &ev
 }

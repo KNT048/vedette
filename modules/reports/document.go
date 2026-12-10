@@ -122,6 +122,9 @@ type history struct {
 	handled              *Handled  // the last handling in (from, to]
 	handledAtTo          *Handled  // the handling in force at to; nil when open at to
 	reopenedAt           time.Time // open at to again after a handling, opened in (from, to]; zero otherwise
+	// openAtMark: the finding was open when it was first handled in (from, to] (open at the start, or new or reopened in the period);
+	// false for a handling that only renews one already in force (a mitigation marked again after its review or a sighting)
+	openAtMark bool
 }
 
 // historyOf replays a finding's state events. A finding exists from its first sighting; a handled event closes it unless it only adds a
@@ -145,7 +148,7 @@ func historyOf(f FindingView, from, to time.Time) history {
 		h.openAtFrom = h.existsAtFrom && !closedAt(from)
 		h.openAtTo = !f.FirstSeen.After(to) && !closedAt(to)
 		if f.Handled != nil && inPeriod(parseTS(f.Handled.At)) {
-			h.handled = f.Handled
+			h.handled, h.openAtMark = f.Handled, true // the one handling known: it closed the finding
 		}
 		if !h.openAtTo && !f.FirstSeen.After(to) {
 			h.handledAtTo = f.Handled
@@ -154,7 +157,7 @@ func historyOf(f FindingView, from, to time.Time) history {
 	}
 	var cur *Handled // the handling in force; nil = open
 	open := true
-	var fromDone bool
+	var fromDone, marked bool
 	for _, e := range states {
 		if !fromDone && e.At.After(from) {
 			h.openAtFrom, fromDone = open, true
@@ -185,6 +188,9 @@ func historyOf(f FindingView, from, to time.Time) history {
 				continue
 			}
 			x := *e.Handled
+			if inPeriod(e.At) && !marked {
+				h.openAtMark, marked = open, true
+			}
 			open, cur = false, &x
 			h.reopenedAt = time.Time{}
 			if inPeriod(e.At) {
@@ -277,8 +283,9 @@ func buildDocument(in docInput) Document {
 	doc := Document{DefinitionID: in.def.ID, Title: clip(in.def.Name, 120), GeneratedAt: ts(in.now), Org: clip(in.org, 120),
 		Period: DocPeriod{Kind: o.Period, From: ts(from), To: ts(to), TZ: clip(in.loc.String(), 64)}, Options: o}
 
-	var open, fresh, handled []row
-	leftOut := 0 // closed as not relevant in the period, left out by the option
+	var open, fresh, handled, still []row
+	mitigated := 0 // mitigated in the period: still affected, so never counted as handled (findings M-3c)
+	leftOut := 0   // closed as not relevant in the period, left out by the option
 	before, reopened := 0, 0
 	for _, f := range in.findings {
 		if !o.IncludeNotAdded && !f.Device.Added {
@@ -307,10 +314,19 @@ func buildDocument(in docInput) Document {
 		if inPeriod(f.FirstSeen) {
 			fresh = append(fresh, r)
 		}
-		if r.h.handled != nil {
+		switch {
+		case r.h.handled != nil && r.h.handled.Resolution == "mitigated":
+			if r.h.openAtMark { // a mitigation marked again in the period (renewed after its review or a sighting) leaves nothing open
+				mitigated++
+			}
+		case r.h.handled != nil:
 			handled = append(handled, r)
 		}
+		if !r.h.openAtTo && r.h.handledAtTo != nil && r.h.handledAtTo.Resolution == "mitigated" && !f.FirstSeen.After(to) {
+			still = append(still, r)
+		}
 	}
+	slices.SortStableFunc(still, byUrgency)
 	slices.SortStableFunc(open, byUrgency)
 	slices.SortStableFunc(fresh, func(a, b row) int {
 		if a.h.openAtTo != b.h.openAtTo { // still open first, then what was handled since
@@ -351,6 +367,7 @@ func buildDocument(in docInput) Document {
 	if s.Summary {
 		doc.Summary = summaryOf(open, len(fresh), len(handled), before)
 		doc.Summary.Reopened = reopened
+		doc.Summary.Mitigated, doc.Summary.StillMitigated = mitigated, len(still)
 	}
 	if s.Handled {
 		doc.Handled = handledOf(handled)
@@ -358,6 +375,9 @@ func buildDocument(in docInput) Document {
 	}
 	if s.Open {
 		doc.Open = openOf(open, o.Grouping, reasons)
+		for _, r := range still[:min(len(still), MaxRows)] {
+			doc.Open.Mitigated = append(doc.Open.Mitigated, r.listed(reasons))
+		}
 	}
 	if s.New {
 		items := make([]ReportFinding, 0, min(len(fresh), MaxRows))
@@ -449,7 +469,7 @@ func handledOf(rows []row) *ReportHandled {
 			via = "person"
 		}
 		totals[key{h.Resolution, via}]++
-		if h.Resolution == "patched" || h.Resolution == "mitigated" {
+		if h.Resolution == "patched" { // time to fix: a mitigation fixes nothing (findings M-3c)
 			if at := parseTS(h.At); !at.IsZero() && !at.Before(r.f.FirstSeen) {
 				days = append(days, at.Sub(r.f.FirstSeen).Hours()/24)
 			}

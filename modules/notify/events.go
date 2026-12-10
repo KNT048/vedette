@@ -31,7 +31,11 @@ const (
 	EventUrgencyRaised = "findings.finding.urgency_raised"
 	// EventFirstRun: the rises of a first-run window in one pass {key, at, findings, devices, layer, finding_ids, cve_list}: one summary
 	// notice each, the later ones of a window saying "N more".
-	EventFirstRun        = "findings.urgency.first_run"
+	EventFirstRun = "findings.urgency.first_run"
+	// EventMitigationCheck: a person's mitigation needs their eyes, the finding staying mitigated {finding_id, cve, kind, measure, by,
+	// seen, seen_at, review}: kind not_seen (a network reading after the mark still reached the flaw) or review_due (its review day came).
+	// Each is published once per mark (findings).
+	EventMitigationCheck = "findings.finding.mitigation_check"
 	EventAssetDiscovered = "inventory.asset.discovered"
 	EventAssetApproved   = "inventory.asset.approved" // B9: {asset_id, actor}
 	EventAssetIgnored    = "inventory.asset.ignored"  // {asset_id, actor}: a person said the device needs no watching
@@ -62,6 +66,7 @@ func (s *Service) Subscriber() events.Subscriber {
 		EventFindingStatusChanged: s.findingStatus,
 		EventUrgencyRaised:        s.urgencyRaised,
 		EventFirstRun:             s.urgencyFirstRun,
+		EventMitigationCheck:      s.mitigationCheck,
 		EventAssetDiscovered:      s.assetEvent,
 		EventAssetApproved:        s.assetApproved,
 		EventAssetIgnored:         s.assetIgnored,
@@ -99,6 +104,10 @@ const (
 	NoticeReopened          NoticeEvent = "reopened"
 	NoticeAcceptanceExpired NoticeEvent = "acceptance_expired"
 	NoticeFirstRun          NoticeEvent = "first_run"
+	// NoticeMitigationNotSeen: a network reading after a person's mitigation still reached the flaw; NoticeReviewDue: a mitigation's
+	// review day came. The finding stays mitigated in both.
+	NoticeMitigationNotSeen NoticeEvent = "mitigation_not_seen"
+	NoticeReviewDue         NoticeEvent = "review_due"
 )
 
 // NoticeEvent is the finding event a vulnerability notice tells. The column is an open vocabulary (a shape check); these are the ones notify
@@ -106,7 +115,8 @@ const (
 type NoticeEvent string
 
 // NoticeEvents lists every event notify writes.
-var NoticeEvents = []NoticeEvent{NoticeCreated, NoticeUrgencyChanged, NoticeReopened, NoticeAcceptanceExpired, NoticeFirstRun}
+var NoticeEvents = []NoticeEvent{NoticeCreated, NoticeUrgencyChanged, NoticeReopened, NoticeAcceptanceExpired, NoticeFirstRun, NoticeMitigationNotSeen,
+	NoticeReviewDue}
 
 // Valid reports whether e is "" or one of NoticeEvents.
 func (e NoticeEvent) Valid() bool { return e == "" || slices.Contains(NoticeEvents, e) }
@@ -198,11 +208,83 @@ func (s *Service) urgencyRaised(ctx context.Context, data any) error {
 	})
 }
 
+// mitigationCheck turns findings.finding.mitigation_check into a notice while the finding is still mitigated: a network reading after the
+// mark still reached the flaw (the service the measure should have closed still answers), or the mitigation's review day came. Each is
+// told once (its id carries the sighting's time or the review's day); the finding stays mitigated, a person decides. Old news is never sent.
+func (s *Service) mitigationCheck(ctx context.Context, data any) error {
+	var e struct {
+		FindingID string `json:"finding_id"`
+		CVE       string `json:"cve"`
+		Kind      string `json:"kind"`
+		Measure   string `json:"measure"`
+		By        string `json:"by"`
+		Seen      string `json:"seen"`
+		SeenAt    string `json:"seen_at"`
+		Review    string `json:"review"`
+	}
+	if err := decode(data, &e); err != nil {
+		return err
+	}
+	if e.FindingID == "" || events.IsBaseline(ctx) {
+		return nil
+	}
+	measure := ""
+	if m := strings.TrimSpace(e.Measure); m != "" && utf8.RuneCountInString(m) <= 500 {
+		measure = " (" + m + ")"
+	}
+	mitigated := func(f FindingInfo) bool { return f.Mitigated }
+	switch e.Kind {
+	case "not_seen":
+		seen := strings.TrimSpace(e.Seen)
+		if seen == "" || utf8.RuneCountInString(seen) > 300 {
+			seen = "a network scan still reached the flaw"
+		}
+		when, at := "", time.Time{}
+		if t, err := time.Parse(time.RFC3339, e.SeenAt); err == nil {
+			when, at = " ("+orgtime.CalendarDay(t)+")", t
+		}
+		return s.noticeIf(ctx, e.FindingID, e.CVE, "", NoticeMitigationNotSeen, mitigated, func(f FindingInfo, cve string, n *Notice) {
+			// one notice per sighting: a mark again and a new sighting the same day is told again; the same event handed twice is not
+			if at.IsZero() {
+				at = n.At
+			}
+			n.ID += "-" + at.UTC().Format("20060102T150405Z")
+			n.Change = "mitigation not seen"
+			n.Title = "Mitigation not seen: " + about(cve, f)
+			n.What = "You marked this mitigated" + measure + ", but " + seen + when + ". The flaw is still there: check that the measure is in place, " +
+				"or update the software. Vedette keeps it marked mitigated until you decide."
+		})
+	case "review_due":
+		day := ""
+		if d, err := time.Parse(time.DateOnly, e.Review); err == nil {
+			day = " on " + orgtime.CalendarDay(d)
+		}
+		who := strings.TrimSpace(e.By)
+		if who == "" || len(who) > 320 {
+			who = "Someone"
+		}
+		return s.noticeIf(ctx, e.FindingID, e.CVE, "", NoticeReviewDue, mitigated, func(f FindingInfo, cve string, n *Notice) {
+			n.ID += "-" + strings.ReplaceAll(e.Review, "-", "")
+			n.Change = "mitigation due for review"
+			n.Title = "Mitigation due for review: " + about(cve, f)
+			n.What = who + " marked this mitigated" + measure + " with a review" + day + ". Check that the measure still holds, then mark it " +
+				"mitigated again with a new review date, or update the software. It stays mitigated meanwhile."
+		})
+	}
+	return nil
+}
+
 // findingNotice builds the vulnerability notice of one finding event from the finding as the directory reads it now, and publishes it.
 // Only an open finding at an urgency of 1–4 is told (layer 5 never alerts); a finding that was handled or dropped since the event is not.
 // The id is the finding's and the event's; frame changes the default texts and the id for the kinds that need it. The default texts are
 // the status name, its meaning and the reasons, all from findings.
 func (s *Service) findingNotice(ctx context.Context, id, eventCVE string, eventSeverity Severity, event NoticeEvent, frame func(f FindingInfo, cve string, n *Notice)) error {
+	return s.noticeIf(ctx, id, eventCVE, eventSeverity, event, func(f FindingInfo) bool { return f.Open }, frame)
+}
+
+// noticeIf is findingNotice for a finding in the state tell accepts (open, or still mitigated), at an urgency of 1–4.
+func (s *Service) noticeIf(ctx context.Context, id, eventCVE string, eventSeverity Severity, event NoticeEvent, tell func(FindingInfo) bool,
+	frame func(f FindingInfo, cve string, n *Notice)) error {
 	if s.cfg.Findings == nil {
 		s.cfg.Log.WarnContext(ctx, "finding event skipped: no finding directory is wired")
 		return nil
@@ -211,7 +293,7 @@ func (s *Service) findingNotice(ctx context.Context, id, eventCVE string, eventS
 	if err != nil || !ok {
 		return err
 	}
-	if !f.Open || f.Layer < 1 || f.Layer >= layerUpdate {
+	if !tell(f) || f.Layer < 1 || f.Layer >= layerUpdate {
 		return nil
 	}
 	sev := f.Severity

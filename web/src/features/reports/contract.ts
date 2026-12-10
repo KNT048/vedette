@@ -166,8 +166,10 @@ export const ReportSummary = z.object({
   open_now: z.number().int().describe('Open at the end of the period'),
   open_before: z.number().int().describe('Open at the start of the period'),
   new: z.number().int().describe('Findings first seen in the period, whether still open or handled since (the New section counts the same)'),
-  handled: z.number().int().describe('Findings handled in the period (the Handled section counts the same). open_before + new - handled + reopened differs from open_now only by other changes: a finding left out since the start'),
+  handled: z.number().int().describe('Findings handled in the period (the Handled section counts the same), a mitigation not among them. open_before + new - handled - mitigated + reopened differs from open_now only by other changes: a finding left out since the start'),
   reopened: z.number().int().optional().describe('Findings open at the end that opened again in the period after a handling; absent when none and in reports sent before it existed'),
+  mitigated: z.number().int().optional().describe('Findings a person marked mitigated in the period: a measure blocks the attack, the flaw is still there, so they are never counted as handled; absent when none and in reports sent before it existed'),
+  still_mitigated: z.number().int().optional().describe('Findings mitigated at the end of the period, still affected (open.mitigated lists them); absent when none'),
   first: z.array(z.object({
     status: OpenStatus, cve: z.string(), finding_id: z.string().describe('Its most urgent finding'), product: z.string().max(200),
     severity: CveSeverity.nullable(), fix: Fix, devices: z.array(DeviceRef).max(3), device_count: z.number().int(), finding_count: z.number().int(),
@@ -177,7 +179,7 @@ export const ReportHandled = z.object({
   totals: z.array(z.object({ resolution: HandledStatus, via: Via, n: z.number().int() })).describe('Handled in the period by resolution'),
   devices: z.array(z.object({ device: DeviceRef, items: z.array(HandledItem) })),
   more: z.number().int().describe('Handled findings not listed (a report lists 100 at most)'),
-  median_days: z.number().min(0).nullable().describe('Median days from first seen to handled, of the findings patched or mitigated in the period; null when none'),
+  median_days: z.number().min(0).nullable().describe('Median days from first seen to patched, of the findings patched in the period (a mitigation fixes nothing); null when none'),
   not_relevant_left_out: z.number().int().min(0).optional().describe('Findings closed as not relevant in the period that this report leaves out ("Include not relevant" off): why its count is lower than Findings › Handled. Absent when none, and in documents sent before it existed'),
 })
 export const ReportOpen = z.object({
@@ -188,6 +190,7 @@ export const ReportOpen = z.object({
     total: z.number().int().optional().describe('Every open finding of the group, listed or not (items stops at the 100 rows a report lists); absent in reports sent before it was counted'),
   })).describe('Most urgent first'),
   more: z.number().int().describe('Open findings not listed (a report lists 100 at most)'),
+  mitigated: z.array(ReportFinding).optional().describe('Findings mitigated at the end of the period: still affected, listed apart from the open ones and not in total (100 at most); absent when none'),
 })
 export const ReportNew = z.object({ total: z.number().int().describe('Findings first seen in the period, open or handled since; equals summary.new'),
   open: z.number().int().optional().describe('Of total, the findings still open at the end of the period, listed or not; absent in reports sent before it was counted'), items: z.array(ReportFinding).describe('Found in the period, with their status now (open or how it was handled)'), more: z.number().int() })

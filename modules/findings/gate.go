@@ -377,6 +377,12 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		v = Vuln{CVE: f.CVE}
 	}
 	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
+	if f.silenced() && silenceVia(via, f.Basis) {
+		// the network went quiet on it while a person's mitigation held it: the line's absence (or a clear safe check) is the measure's
+		// own effect, never proof the flaw is gone, whatever the finding's handling is now (reopened, accepted since)
+		g.would, g.cause, g.why = gateWouldHeld, string(CauseNoProof), silenceNote
+		return g
+	}
 	if via == ViaNotInstalled || via == ViaSoftwareRemoved || via == ViaSharedWithdrawn || personSaid {
 		// the shared feed withdrew the only reading that opened it: an exit that undoes the item, no claim about the version
 		g.would = gateWouldExit

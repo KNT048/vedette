@@ -1,5 +1,5 @@
 // Days of "Accept risk until…" (S-MIT-1), on the person's own calendar.
-import { MAX_ACCEPT_DAYS } from './contract'
+import { MAX_ACCEPT_DAYS, MITIGATION_REVIEW_DAYS } from './contract'
 
 /** 'YYYY-MM-DD' of the day `days` after `from`, on the person's own calendar. */
 export function dayAfter(from: Date, days: number): string {
@@ -18,3 +18,6 @@ export function untilOk(until: string, today = new Date()) {
   const { min, max } = untilBounds(today)
   return /^\d{4}-\d{2}-\d{2}$/.test(until) && until >= min && until <= max
 }
+
+/** A mitigation's review day when the person picks none: MITIGATION_REVIEW_DAYS ahead on their own calendar. */
+export const defaultReview = () => dayAfter(new Date(), MITIGATION_REVIEW_DAYS)

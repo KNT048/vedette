@@ -159,10 +159,52 @@ type ReportState struct {
 	Setup *Token
 }
 
-// askNode is the osquery node bound to a device, as the ask needs it.
+// askNode is the osquery node that reads a device's machine now (deviceNode), with its ask.
 type askNode struct {
-	id                  string
+	nodeStateRow
 	askedAt, softwareAt time.Time
+}
+
+const askNodeCols = nodeStateCols + `, ifnull(report_asked_at, ''), ifnull(software_taken_at, '')`
+
+func scanAskNode(sc interface{ Scan(...any) error }) (askNode, error) {
+	var asked, taken string
+	r, err := scanNodeState(sc, &asked, &taken)
+	if err != nil {
+		return askNode{}, err
+	}
+	n := askNode{nodeStateRow: r}
+	n.askedAt, _ = time.Parse(time.RFC3339Nano, asked)
+	n.softwareAt, _ = time.Parse(time.RFC3339Nano, taken)
+	return n, nil
+}
+
+// deviceNode is the node that reads the machine of a device the inventory binds to node id. The inventory keeps a device bound to the
+// first node that read it (a binding is never overwritten: inventory bindAgent), so a machine enrolled again under another token keeps
+// its device bound to a record that never calls again. The node that calls now is the record that superseded it (supersededBy: the
+// newest record bound to the same source address, the rule that marks a record replaced in the agents list). Everything said or done
+// about the device's agent reads this node: its state, its ask (the node asked, the open ask, the cooldown, the outdated refusal) and
+// the token Show setup names. An error wrapping sql.ErrNoRows says the bound node is gone.
+func (s *Service) deviceNode(ctx context.Context, id string) (askNode, error) {
+	q := s.db.Reader()
+	bound, err := scanAskNode(q.QueryRowContext(ctx, `SELECT `+askNodeCols+` FROM intake_osquery_nodes WHERE id = ?`, id))
+	if err != nil {
+		return askNode{}, fmt.Errorf("agentintake: read node: %w", err)
+	}
+	if bound.boundIP == "" {
+		return bound, nil
+	}
+	top, err := scanAskNode(q.QueryRowContext(ctx, `SELECT `+askNodeCols+` FROM intake_osquery_nodes WHERE bound_ip = ? AND id <> ? ORDER BY enrolled_at DESC LIMIT 1`,
+		bound.boundIP, bound.id))
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return bound, nil
+	case err != nil:
+		return askNode{}, fmt.Errorf("agentintake: read newest node: %w", err)
+	case supersededBy(bound.nodeStateRow, top.nodeStateRow):
+		return top, nil
+	}
+	return bound, nil
 }
 
 // ReportState says which agent of this box reads the device and whether an ask is open. 404 not_found for an unknown device.
@@ -193,23 +235,11 @@ func (s *Service) reportState(ctx context.Context, device string) (ReportState, 
 		return st, err
 	}
 	if id, ok := strings.CutPrefix(d.Agent, "osquery:"); ok {
-		var asked, taken string
-		bound, err := scanNodeState(s.db.Reader().QueryRowContext(ctx, `SELECT `+nodeStateCols+`, ifnull(report_asked_at, ''), ifnull(software_taken_at, '') FROM intake_osquery_nodes WHERE id = ?`, id), &asked, &taken)
+		n, err := s.deviceNode(ctx, id)
 		switch {
 		case err == nil:
-			n := askNode{id: id}
-			n.askedAt, _ = time.Parse(time.RFC3339Nano, asked)
-			n.softwareAt, _ = time.Parse(time.RFC3339Nano, taken)
-			// The device stays bound to the first node that read it. When the machine was enrolled again (another token, a re-install),
-			// its state is the newest record bound to the same source address (what the box saw, not a name a node claims).
-			live := bound
-			if top, found, err := s.newestOf(ctx, bound); err != nil {
-				return ReportState{}, askNode{}, err
-			} else if found && supersededBy(bound, top) {
-				live = top
-			}
-			c := live.cadence("")
-			st := ReportState{Agent: ReportOsquery, LastSeen: live.lastCall, Rhythm: c.Rhythm(), OS: osOf(live.platform), Program: live.program(), Outdated: live.outdated()}
+			c := n.cadence("")
+			st := ReportState{Agent: ReportOsquery, LastSeen: n.lastCall, Rhythm: c.Rhythm(), OS: osOf(n.platform), Program: n.program(), Outdated: n.outdated()}
 			st.State, st.QuietSince = NodeHealth(c, now)
 			st.Stale = st.State == StateQuiet // one rule: "no agent reports this device now" and "quiet" are the same fact
 			if askOpen(nodeRow{askedAt: n.askedAt, softwareAt: n.softwareAt}, now) {
@@ -218,10 +248,10 @@ func (s *Service) reportState(ctx context.Context, device string) (ReportState, 
 			if again := n.askedAt.Add(reportCooldown); !n.askedAt.IsZero() && again.After(now) {
 				st.AskAgainAt = again
 			}
-			st, err := setup(st, live.tokenID)
+			st, err := setup(st, n.tokenID)
 			return st, n, err
 		case !errors.Is(err, sql.ErrNoRows): // a binding whose node is gone (the inventory releases it) is no osquery agent
-			return ReportState{}, askNode{}, fmt.Errorf("agentintake: read node: %w", err)
+			return ReportState{}, askNode{}, err
 		}
 	}
 	w, err := s.wazuhReads(ctx, d)
@@ -284,7 +314,8 @@ func errReporterOutdated() error {
 	return apierr.New(409, "reporter_outdated", "This machine runs an older Vedette reporter, which cannot be asked to report now. Run the install command on the machine again (Show setup) to update it; it then reports within five minutes of an ask.")
 }
 
-// AskReport asks the osquery node bound to the device to send its software now (operator, audited). An ask that is still open is
+// AskReport asks the node that reads the device's machine now (deviceNode: the bound node, or the record of the same machine that
+// superseded it) to send its software now (operator, audited). An ask that is still open is
 // answered as it is (nothing written, no second audit row); a new ask within reportCooldown of the last is 429 rate_limited; a device
 // Vedette cannot ask (Wazuh only, no agent) is 409 cannot_ask, one whose package reporter is outdated 409 reporter_outdated; an unknown
 // device 404. A package reporter of the box's version fetches its config every five minutes and reads the intervals of the queries it
@@ -332,19 +363,4 @@ func (s *Service) AskReport(ctx context.Context, actor, device string) (ReportSt
 	}
 	st.AskedAt, st.AskAgainAt = now, now.Add(reportCooldown)
 	return st, nil
-}
-
-// newestOf is the newest record bound to the same source address as n; found is false when n has no binding or is the newest.
-func (s *Service) newestOf(ctx context.Context, n nodeStateRow) (nodeStateRow, bool, error) {
-	if n.boundIP == "" {
-		return nodeStateRow{}, false, nil
-	}
-	top, err := scanNodeState(s.db.Reader().QueryRowContext(ctx, `SELECT `+nodeStateCols+` FROM intake_osquery_nodes WHERE bound_ip = ? AND id <> ? ORDER BY enrolled_at DESC LIMIT 1`, n.boundIP, n.id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nodeStateRow{}, false, nil
-	}
-	if err != nil {
-		return nodeStateRow{}, false, fmt.Errorf("agentintake: read newest node: %w", err)
-	}
-	return top, top.enrolled.After(n.enrolled), nil
 }

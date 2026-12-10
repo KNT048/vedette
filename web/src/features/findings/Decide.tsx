@@ -30,21 +30,31 @@ export function DecideAction({ f, size }: { f: FindingDetail; size?: 'sm' }) {
   const opener = useRef<HTMLButtonElement>(null)
   const confirmer = useRef<HTMLButtonElement>(null)
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
+  const name = deviceName(f.asset, t('removedDevice'))
+  const device = { id: f.asset?.id ?? f.asset_id, name, ip: f.asset && hasIp(f.asset) ? f.asset.ip : null, kind: f.asset?.kind ?? 'unknown', added: f.asset?.approved ?? true, ignored: f.asset?.ignored ?? false }
   if (!isOpen(f.status)) {
     return (
-      <Button size={size} variant="primary" disabled={!can} title={need} busy={reopen.isPending} busyLabel={t('status.reopening')}
-        onClick={() => reopen.mutate({ id: f.id, note: '' }, { onSuccess: () => toast.success(t('status.reopened')), onError: (e) => toast.error(errorText(e)) })}>{t('status.reopen')}</Button>
+      <>
+        {/* a mitigation is checked, not closed: the person who looked again says it still holds (a new review day, the marks cleared) */}
+        {f.status === 'mitigated' ? (
+          <Button ref={opener} size={size} disabled={!can} title={need} onClick={() => setOpen(true)}>{t('mitigate.still')}</Button>
+        ) : null}
+        <Button size={size} variant="primary" disabled={!can} title={need} busy={reopen.isPending} busyLabel={t('status.reopening')}
+          onClick={() => reopen.mutate({ id: f.id, note: '' }, { onSuccess: () => toast.success(t('status.reopened')), onError: (e) => toast.error(errorText(e)) })}>{t('status.reopen')}</Button>
+        {open ? (
+          <HandleDialog decide resolutions={['mitigated']} note={f.resolution_note ?? ''} title={t('mitigate.stillTitle', { cve: f.cve })} submit={t('mitigate.stillSubmit')} device={device}
+            rows={[{ id: f.id, cve: f.cve }]} onClose={() => { setOpen(false); opener.current?.focus() }} />
+        ) : null}
+      </>
     )
   }
-  const name = deviceName(f.asset, t('removedDevice'))
   return (
     <>
       {canConfirm(f) ? <ConfirmButton f={f} size={size} buttonRef={confirmer} onClick={() => setConfirming(true)} /> : null}
       <Button ref={opener} size={size} variant="primary" disabled={!can} title={need} onClick={() => setOpen(true)}>{t('decide.button')}</Button>
       {confirming ? <ConfirmDialog f={f} opener={confirmer} onClose={() => setConfirming(false)} /> : null}
       {open ? (
-        <HandleDialog decide title={t('decide.title', { cve: f.cve })} onClose={() => { setOpen(false); opener.current?.focus() }} rows={[{ id: f.id, cve: f.cve }]}
-          device={{ id: f.asset?.id ?? f.asset_id, name, ip: f.asset && hasIp(f.asset) ? f.asset.ip : null, kind: f.asset?.kind ?? 'unknown', added: f.asset?.approved ?? true, ignored: f.asset?.ignored ?? false }} />
+        <HandleDialog decide title={t('decide.title', { cve: f.cve })} onClose={() => { setOpen(false); opener.current?.focus() }} rows={[{ id: f.id, cve: f.cve }]} device={device} />
       ) : null}
     </>
   )

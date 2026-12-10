@@ -50,18 +50,22 @@ goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's ma
 saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
 ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left
 running. A device the reader still has an event under the old-news mark for (`BaselineFor`: a first catalogue load's baseline) is
-not matched in the request, so its backlog stays old news and alerts nobody: the outcome is pending past the event log's head and the
-reader matches it under the mark.
+not matched in the request, so its backlog stays old news and alerts nobody: the outcome is pending past the event log's head, with
+`other_changes` (the backlog will be in what is read later), and the reader matches it under the mark. When `BaselineFor` cannot be
+read, every device is treated so (pending): a backlog is never risked as news.
 - `state` `settled` (every match ended: the counts are the result), `pending` (a match still runs or waits for a slot past the wait:
   it goes on, the counts are what changed so far, `follow.after` is the event log's place after the write, 0 for findings' own change
-  which has no event), `failed` (a match failed, also while another still runs: `follow` stays; `failed_why` in words; the write stands
+  which has no event, `follow.other_changes` what the answer already knew of other changes, for the later read), `failed` (a match failed, also while another still runs: `follow` stays; `failed_why` in words; the write stands
   and the hourly pass matches the device), `findings_off` (the module is off: `cmd/vedette`'s `matchOutcome` saves the write and
   matches nothing), `unknown` (read later only: nothing shows the device was matched since the write).
 - `opened`, `closed` (patched, not relevant, false positive), `handled` (accepted risk or mitigated: still affected, never told as
-  closed), `reopened`: counts of CVEs, not rows, and the first five ids. A CVE closed only when no open finding of it is left on the
-  devices: a finding folded into another open one of its CVE (a device merge, a line's or a source's parts joined) is no change; a
-  CVE opened only when none of it was open before (`TestDiffSnapshots_AFoldedFindingIsNoChangeOfItsCVE`,
-  `TestWiringAMergeClosesNoCVEThatStaysOpen`); `questions`: open now, added, removed, asked again and the main
+  closed), `reopened`: counts of (device, CVE) pairs, not rows, and the first five CVE ids, each once, in CVE order. A (device, CVE)
+  closed only when no open finding of the CVE is left on that device: a finding folded into another row of its CVE there (a line's or
+  a source's parts joined) is no change, folded into a row a person accepted or mitigated it is handled, never closed; opened only
+  when none of it was open there before. A row that kept its id is judged on the device it is on after (a split moved it). A device
+  merged into another (gone after the write) is judged on the CVE across the devices left: closed only when none has it open,
+  handled when one has it accepted or mitigated, counted once. A CVE that closes on one named device and stays open on another
+  closed there (`TestDiffSnapshots_AFoldedFindingIsNoChangeOfItsCVE`, `TestWiringAMergeClosesNoCVEThatStaysOpen`); `questions`: open now, added, removed, asked again and the main
   thing asked in words (`questionWords`); `unchanged_why` when nothing changed (matched and unchanged, nothing the match reads
   changed, or the device is ignored); `other_changes` when someone else changed the devices' software since the write started
   (inventory's software history, `OthersChanged`: the rows the request's own transactions wrote are its own, any other row is
@@ -82,9 +86,11 @@ import: bulk, matched by the reader).
 `GET /findings/outcome` (viewer: whoever reads the device) reads it later: pending while a match a person's write asked for runs; then
 settled (failed when it failed) when a match of the device started since then or read the log past `after`; for a write with events
 (`after` > 0) settled once the `findings.match` reader is past `after`, pending before; else (findings' own change whose match a restart
-lost) unknown, never settled. Its counts come from `fnd_finding_event` since `since` and the questions as they are
-(`removed` is null: a question that went leaves no row); `other_changes` is relative to the reader (rows of the software history
-stamped at the instant of one of theirs are theirs). No table keeps outcomes. `since` is written to the millisecond
+lost) unknown, never settled. Its counts come from `fnd_finding_event` since `since`, per (device, CVE) with the same rules (a new
+row of a CVE open on its device then is not opened; a row closed while its CVE stays open there is no change), and the questions as
+they are (`removed` is null: a question that went leaves no row); `other_changes` is relative to the reader (rows of the software
+history stamped at the instant of one of theirs are theirs), or true when the query's `others` (the write's `follow.other_changes`)
+says the answer already included other changes (a baseline the reader matched, a match running then). No table keeps outcomes. `since` is written to the millisecond
 (`outcome.Millis`) so a page sends it back as it is. `Outcome` is one shared schema (`components.schemas.Outcome`, zod
 `.meta({ id: 'Outcome' })`). A match a person's write left running is lost with a restart; read after that a write with events
 follows the reader, and findings' own change is unknown.

@@ -229,15 +229,13 @@ func (r lineReading) newest() *LineStatement {
 func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 	var r lineReading
 	view := make([]*LineStatement, len(sts)) // each reading as the resolution sees it: rejected by a person, or covered by one's rejection
-	says := lineSays(sts, cve, id)
+	says := [][]string{lineSays(sts, cve, id)}
 	for i := range sts {
 		view[i] = &sts[i]
-		if sts[i].RejectedBy == "" {
-			if by := coveredBy(sts, says, i); by != nil {
-				c := sts[i]
-				c.RejectedBy, c.RejectedAt = by.RejectedBy, by.RejectedAt
-				view[i] = &c
-			}
+		if by := refusal(sts, says, i); by != nil && by != &sts[i] {
+			c := sts[i]
+			c.RejectedBy, c.RejectedAt = by.RejectedBy, by.RejectedAt
+			view[i] = &c
 		}
 	}
 	for _, st := range view {
@@ -301,6 +299,31 @@ func lineSays(sts []LineStatement, cve string, id CheckID) []string {
 	return out
 }
 
+// refusal is the person's "no" that stands for reading sts[i] (nil when none): its own rejection, else a rejection that covers it for
+// one of the versions (coveredBy; says holds, per version, what each reading says for it: lineSays). It is the one rule of what a person
+// rejected: the match reads it for the device's version (readingFor), a record re-read moves every reading it names so each cover holds
+// (rehashStatement), and sharing never sends a reading it names, for any version a device has on the line (SharedReadings).
+func refusal(sts []LineStatement, says [][]string, i int) *LineStatement {
+	if sts[i].RejectedBy != "" {
+		return &sts[i]
+	}
+	for _, s := range says {
+		if by := coveredBy(sts, s, i); by != nil {
+			return by
+		}
+	}
+	return nil
+}
+
+// linesSays is lineSays for each of the versions ids, as refusal reads it.
+func linesSays(sts []LineStatement, cve string, ids []CheckID) [][]string {
+	out := make([][]string, len(ids))
+	for i, id := range ids {
+		out[i] = lineSays(sts, cve, id)
+	}
+	return out
+}
+
 // coveredBy is the person's rejection that covers reading sts[i] for a version (nil when none; says is what each reading says for it), so one rejection is enough (P-12):
 // a rejected reading of the same line that says the same for the version, and either was stored after it (sts is newest first: an
 // older reading must not hold a finding open after the person said no to a newer one) or was read from the same CVE record and cited page
@@ -308,22 +331,38 @@ func lineSays(sts []LineStatement, cve string, id CheckID) []string {
 // "fixed" reading calls one version affected and another not, so a rejection never covers a reading that says the opposite for the
 // version, and a newer reading from a changed record or page is a new statement.
 func coveredBy(sts []LineStatement, says []string, i int) *LineStatement {
-	n := &sts[i]
-	v := says[i]
-	if v == "" {
+	if says[i] == "" {
 		return nil
 	}
-	byURL := n.Research != nil && (n.Research.QuoteCheck == QuoteTool || n.Research.QuoteCheck == QuoteLive)
 	for j := range sts {
-		r := &sts[j]
-		if j == i || r.RejectedBy == "" || r.CVE != n.CVE || r.Product != n.Product || r.Line != n.Line || says[j] != v {
-			continue
-		}
-		if j < i || r.RecordHash == n.RecordHash && r.URL == n.URL && (r.PageHash == n.PageHash || byURL) {
-			return r
+		if says[j] == says[i] && coverable(sts, j, i) {
+			return &sts[j]
 		}
 	}
 	return nil
+}
+
+// mayBeCovered is a person's rejection that covers reading sts[i] for any version on which the two say the same (nil when none):
+// coveredBy's rule without the version, for a line no version is left on to decide it (sharing reads it so: SharedReadings).
+func mayBeCovered(sts []LineStatement, i int) *LineStatement {
+	for j := range sts {
+		if coverable(sts, j, i) {
+			return &sts[j]
+		}
+	}
+	return nil
+}
+
+// coverable says the rejected reading sts[j] covers sts[i] wherever the two say the same for a version (coveredBy): a reading of the same
+// line that was stored after it (sts is newest first), or was read from the same CVE record and cited page (its text, or for a page only
+// the AI's tools read, its address).
+func coverable(sts []LineStatement, j, i int) bool {
+	r, n := &sts[j], &sts[i]
+	if j == i || r.RejectedBy == "" || r.CVE != n.CVE || r.Product != n.Product || r.Line != n.Line {
+		return false
+	}
+	byURL := n.Research != nil && (n.Research.QuoteCheck == QuoteTool || n.Research.QuoteCheck == QuoteLive)
+	return j < i || r.RecordHash == n.RecordHash && r.URL == n.URL && (r.PageHash == n.PageHash || byURL)
 }
 
 // coversLine says the reading's release line, as its quote names it, contains id's version: "8.6" contains 8.6.5, never 8.60.

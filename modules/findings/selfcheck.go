@@ -40,11 +40,11 @@ var invariants = []selfcheck.Invariant{
 			OR fix_kind NOT IN (` + quoted(knownFixKinds) + `)
 			OR fix_channel NOT IN (` + quoted(FixChannels) + `)`,
 	},
-	{ // a mitigation has a review day, and only a mitigation has it or its marks (a reminder told, a network reading that still reached it)
+	{ // a mitigation has a review day, and only a mitigation has it, its marks (a reminder told, a network reading that still reached it) or its ports
 		Name: "findings.mitigation_marks",
 		Query: `SELECT count(*) FROM fnd_finding WHERE (resolution IS 'mitigated') <> (review_at IS NOT NULL)
-			OR resolution IS NOT 'mitigated' AND (review_told <> 0 OR mitigation_seen_at IS NOT NULL OR mitigation_seen IS NOT NULL)
-			OR (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL)`,
+			OR resolution IS NOT 'mitigated' AND (review_told <> 0 OR mitigation_seen_at IS NOT NULL OR mitigation_seen IS NOT NULL OR mitigation_ports IS NOT NULL)
+			OR (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL) OR (mitigation_ports IS NULL) <> (mitigation_ports_at IS NULL)`,
 	},
 	{
 		Name:  "findings.event_vocabulary",

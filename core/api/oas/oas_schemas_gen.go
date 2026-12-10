@@ -112712,8 +112712,13 @@ type FindingsGetFindingsPossibleOKItemsItem struct {
 	Cause NilFindingsGetFindingsPossibleOKItemsItemCause `json:"cause"`
 	Check NilFindingsGetFindingsPossibleOKItemsItemCheck `json:"check"`
 	// A check of its advisories can still run for it.
-	Checkable bool   `json:"checkable"`
-	Cve       string `json:"cve"`
+	Checkable bool `json:"checkable"`
+	// Kind platform, or not_comparable of attribute platform: the answers, each with what it decides
+	// (outcome, says) and the one the box's trusted evidence names (chosen, evidence), computed by the
+	// match that asked; an answer is PATCH /inventory/devices/{device.id}/software/{software.id}
+	// {platform}. Absent for every other question, and for one stored before its answers were computed.
+	Choices []FindingsGetFindingsPossibleOKItemsItemChoicesItem `json:"choices"`
+	Cve     string                                              `json:"cve"`
 	// Covered by an update its line already needs: grouped under that action, counted in counts.deferred,
 	// not in counts.possible, its causes or the device badge; null otherwise. Never set on an exploited
 	// CVE.
@@ -112778,6 +112783,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItem) GetCheck() NilFindingsGetFindin
 // GetCheckable returns the value of Checkable.
 func (s *FindingsGetFindingsPossibleOKItemsItem) GetCheckable() bool {
 	return s.Checkable
+}
+
+// GetChoices returns the value of Choices.
+func (s *FindingsGetFindingsPossibleOKItemsItem) GetChoices() []FindingsGetFindingsPossibleOKItemsItemChoicesItem {
+	return s.Choices
 }
 
 // GetCve returns the value of Cve.
@@ -112878,6 +112888,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItem) SetCheck(val NilFindingsGetFind
 // SetCheckable sets the value of Checkable.
 func (s *FindingsGetFindingsPossibleOKItemsItem) SetCheckable(val bool) {
 	s.Checkable = val
+}
+
+// SetChoices sets the value of Choices.
+func (s *FindingsGetFindingsPossibleOKItemsItem) SetChoices(val []FindingsGetFindingsPossibleOKItemsItemChoicesItem) {
+	s.Choices = val
 }
 
 // SetCve sets the value of Cve.
@@ -114593,6 +114608,231 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckVerdict) UnmarshalText(data 
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FindingsGetFindingsPossibleOKItemsItemChoicesItem struct {
+	// What the person types: pkg_version → PATCH /inventory/devices/{asset_id}/software/{software_id}
+	// {pkg_version} (the bare release or the line `apk info -e -v openssh-server` prints,
+	// "openssh-server-10.2_p1-r1").
+	Ask []FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem `json:"ask"`
+	// True: what the box trusts about the line's system names this answer (the device's OS its agent or
+	// SNMP states, a Junos statement, the package database): show it selected; it still takes the person's
+	// click.
+	Chosen OptBool `json:"chosen"`
+	// Chosen: what the box read ("The device states JUNOS 15.1R7.9 over SNMP.").
+	Evidence OptString `json:"evidence"`
+	// The button: "Alpine Linux 3.23", "Another system", "Enter the package release".
+	Label string `json:"label"`
+	// What Vedette decides once this answer is given, computed before the click: affected (a finding
+	// opens), not_affected (the question closes, no finding), package (it then asks the package release),
+	// version (it then asks the version), unknown (the question stays). Absent on a question stored before
+	// the outcome was computed.
+	Outcome OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome `json:"outcome"`
+	// One click: the line's system, PATCH /inventory/devices/{asset_id}/software/{software_id} {platform:
+	// this}. An answer never sets the device's OS.
+	Platform OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform `json:"platform"`
+	// The outcome in words, for the button's line.
+	Says OptString `json:"says"`
+}
+
+// GetAsk returns the value of Ask.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) GetAsk() []FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem {
+	return s.Ask
+}
+
+// GetChosen returns the value of Chosen.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) GetChosen() OptBool {
+	return s.Chosen
+}
+
+// GetEvidence returns the value of Evidence.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) GetEvidence() OptString {
+	return s.Evidence
+}
+
+// GetLabel returns the value of Label.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) GetLabel() string {
+	return s.Label
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) GetOutcome() OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome {
+	return s.Outcome
+}
+
+// GetPlatform returns the value of Platform.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) GetPlatform() OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform {
+	return s.Platform
+}
+
+// GetSays returns the value of Says.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) GetSays() OptString {
+	return s.Says
+}
+
+// SetAsk sets the value of Ask.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) SetAsk(val []FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem) {
+	s.Ask = val
+}
+
+// SetChosen sets the value of Chosen.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) SetChosen(val OptBool) {
+	s.Chosen = val
+}
+
+// SetEvidence sets the value of Evidence.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) SetEvidence(val OptString) {
+	s.Evidence = val
+}
+
+// SetLabel sets the value of Label.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) SetOutcome(val OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) {
+	s.Outcome = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) SetPlatform(val OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) {
+	s.Platform = val
+}
+
+// SetSays sets the value of Says.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItem) SetSays(val OptString) {
+	s.Says = val
+}
+
+type FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem string
+
+const (
+	FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItemPkgVersion FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem = "pkg_version"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem values.
+func (FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem) AllValues() []FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem {
+	return []FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem{
+		FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItemPkgVersion,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItemPkgVersion:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItem(data) {
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItemPkgVersion:
+		*s = FindingsGetFindingsPossibleOKItemsItemChoicesItemAskItemPkgVersion
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What Vedette decides once this answer is given, computed before the click: affected (a finding
+// opens), not_affected (the question closes, no finding), package (it then asks the package release),
+// version (it then asks the version), unknown (the question stays). Absent on a question stored before
+// the outcome was computed.
+type FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome string
+
+const (
+	FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeAffected    FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome = "affected"
+	FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeNotAffected FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome = "not_affected"
+	FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomePackage     FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome = "package"
+	FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeVersion     FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome = "version"
+	FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeUnknown     FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome values.
+func (FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) AllValues() []FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome {
+	return []FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome{
+		FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeAffected,
+		FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeNotAffected,
+		FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomePackage,
+		FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeVersion,
+		FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeAffected:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeNotAffected:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomePackage:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome(data) {
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeAffected:
+		*s = FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeAffected
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeNotAffected:
+		*s = FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeNotAffected
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomePackage:
+		*s = FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomePackage
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeVersion:
+		*s = FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeVersion
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeUnknown:
+		*s = FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcomeUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One click: the line's system, PATCH /inventory/devices/{asset_id}/software/{software_id} {platform:
+// this}. An answer never sets the device's OS.
+type FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform struct {
+	// The system the software line runs on ("Alpine Linux 3.23").
+	Is OptString `json:"is"`
+	// The systems it does not run on: the answer "Another system" (platform ids: "alpine", "linux",
+	// "windows").
+	Not []string `json:"not"`
+}
+
+// GetIs returns the value of Is.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) GetIs() OptString {
+	return s.Is
+}
+
+// GetNot returns the value of Not.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) GetNot() []string {
+	return s.Not
+}
+
+// SetIs sets the value of Is.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) SetIs(val OptString) {
+	s.Is = val
+}
+
+// SetNot sets the value of Not.
+func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) SetNot(val []string) {
+	s.Not = val
 }
 
 // An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal
@@ -116463,8 +116703,13 @@ type FindingsGetFindingsReviewOKItemsItem struct {
 	Cause NilFindingsGetFindingsReviewOKItemsItemCause `json:"cause"`
 	Check NilFindingsGetFindingsReviewOKItemsItemCheck `json:"check"`
 	// A check of its advisories can still run for it.
-	Checkable bool   `json:"checkable"`
-	Cve       string `json:"cve"`
+	Checkable bool `json:"checkable"`
+	// Kind platform, or not_comparable of attribute platform: the answers, each with what it decides
+	// (outcome, says) and the one the box's trusted evidence names (chosen, evidence), computed by the
+	// match that asked; an answer is PATCH /inventory/devices/{device.id}/software/{software.id}
+	// {platform}. Absent for every other question, and for one stored before its answers were computed.
+	Choices []FindingsGetFindingsReviewOKItemsItemChoicesItem `json:"choices"`
+	Cve     string                                            `json:"cve"`
 	// Covered by an update its line already needs: grouped under that action, counted in counts.deferred,
 	// not in counts.possible, its causes or the device badge; null otherwise. Never set on an exploited
 	// CVE.
@@ -116529,6 +116774,11 @@ func (s *FindingsGetFindingsReviewOKItemsItem) GetCheck() NilFindingsGetFindings
 // GetCheckable returns the value of Checkable.
 func (s *FindingsGetFindingsReviewOKItemsItem) GetCheckable() bool {
 	return s.Checkable
+}
+
+// GetChoices returns the value of Choices.
+func (s *FindingsGetFindingsReviewOKItemsItem) GetChoices() []FindingsGetFindingsReviewOKItemsItemChoicesItem {
+	return s.Choices
 }
 
 // GetCve returns the value of Cve.
@@ -116629,6 +116879,11 @@ func (s *FindingsGetFindingsReviewOKItemsItem) SetCheck(val NilFindingsGetFindin
 // SetCheckable sets the value of Checkable.
 func (s *FindingsGetFindingsReviewOKItemsItem) SetCheckable(val bool) {
 	s.Checkable = val
+}
+
+// SetChoices sets the value of Choices.
+func (s *FindingsGetFindingsReviewOKItemsItem) SetChoices(val []FindingsGetFindingsReviewOKItemsItemChoicesItem) {
+	s.Choices = val
 }
 
 // SetCve sets the value of Cve.
@@ -118344,6 +118599,231 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckVerdict) UnmarshalText(data []
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FindingsGetFindingsReviewOKItemsItemChoicesItem struct {
+	// What the person types: pkg_version → PATCH /inventory/devices/{asset_id}/software/{software_id}
+	// {pkg_version} (the bare release or the line `apk info -e -v openssh-server` prints,
+	// "openssh-server-10.2_p1-r1").
+	Ask []FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem `json:"ask"`
+	// True: what the box trusts about the line's system names this answer (the device's OS its agent or
+	// SNMP states, a Junos statement, the package database): show it selected; it still takes the person's
+	// click.
+	Chosen OptBool `json:"chosen"`
+	// Chosen: what the box read ("The device states JUNOS 15.1R7.9 over SNMP.").
+	Evidence OptString `json:"evidence"`
+	// The button: "Alpine Linux 3.23", "Another system", "Enter the package release".
+	Label string `json:"label"`
+	// What Vedette decides once this answer is given, computed before the click: affected (a finding
+	// opens), not_affected (the question closes, no finding), package (it then asks the package release),
+	// version (it then asks the version), unknown (the question stays). Absent on a question stored before
+	// the outcome was computed.
+	Outcome OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome `json:"outcome"`
+	// One click: the line's system, PATCH /inventory/devices/{asset_id}/software/{software_id} {platform:
+	// this}. An answer never sets the device's OS.
+	Platform OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform `json:"platform"`
+	// The outcome in words, for the button's line.
+	Says OptString `json:"says"`
+}
+
+// GetAsk returns the value of Ask.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) GetAsk() []FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem {
+	return s.Ask
+}
+
+// GetChosen returns the value of Chosen.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) GetChosen() OptBool {
+	return s.Chosen
+}
+
+// GetEvidence returns the value of Evidence.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) GetEvidence() OptString {
+	return s.Evidence
+}
+
+// GetLabel returns the value of Label.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) GetLabel() string {
+	return s.Label
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) GetOutcome() OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome {
+	return s.Outcome
+}
+
+// GetPlatform returns the value of Platform.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) GetPlatform() OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform {
+	return s.Platform
+}
+
+// GetSays returns the value of Says.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) GetSays() OptString {
+	return s.Says
+}
+
+// SetAsk sets the value of Ask.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) SetAsk(val []FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem) {
+	s.Ask = val
+}
+
+// SetChosen sets the value of Chosen.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) SetChosen(val OptBool) {
+	s.Chosen = val
+}
+
+// SetEvidence sets the value of Evidence.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) SetEvidence(val OptString) {
+	s.Evidence = val
+}
+
+// SetLabel sets the value of Label.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) SetOutcome(val OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) {
+	s.Outcome = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) SetPlatform(val OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) {
+	s.Platform = val
+}
+
+// SetSays sets the value of Says.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItem) SetSays(val OptString) {
+	s.Says = val
+}
+
+type FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem string
+
+const (
+	FindingsGetFindingsReviewOKItemsItemChoicesItemAskItemPkgVersion FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem = "pkg_version"
+)
+
+// AllValues returns all FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem values.
+func (FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem) AllValues() []FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem {
+	return []FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem{
+		FindingsGetFindingsReviewOKItemsItemChoicesItemAskItemPkgVersion,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemAskItemPkgVersion:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsReviewOKItemsItemChoicesItemAskItem(data) {
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemAskItemPkgVersion:
+		*s = FindingsGetFindingsReviewOKItemsItemChoicesItemAskItemPkgVersion
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What Vedette decides once this answer is given, computed before the click: affected (a finding
+// opens), not_affected (the question closes, no finding), package (it then asks the package release),
+// version (it then asks the version), unknown (the question stays). Absent on a question stored before
+// the outcome was computed.
+type FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome string
+
+const (
+	FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeAffected    FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome = "affected"
+	FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeNotAffected FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome = "not_affected"
+	FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomePackage     FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome = "package"
+	FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeVersion     FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome = "version"
+	FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeUnknown     FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome values.
+func (FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) AllValues() []FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome {
+	return []FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome{
+		FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeAffected,
+		FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeNotAffected,
+		FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomePackage,
+		FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeVersion,
+		FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeAffected:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeNotAffected:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomePackage:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome(data) {
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeAffected:
+		*s = FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeAffected
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeNotAffected:
+		*s = FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeNotAffected
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomePackage:
+		*s = FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomePackage
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeVersion:
+		*s = FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeVersion
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeUnknown:
+		*s = FindingsGetFindingsReviewOKItemsItemChoicesItemOutcomeUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One click: the line's system, PATCH /inventory/devices/{asset_id}/software/{software_id} {platform:
+// this}. An answer never sets the device's OS.
+type FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform struct {
+	// The system the software line runs on ("Alpine Linux 3.23").
+	Is OptString `json:"is"`
+	// The systems it does not run on: the answer "Another system" (platform ids: "alpine", "linux",
+	// "windows").
+	Not []string `json:"not"`
+}
+
+// GetIs returns the value of Is.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) GetIs() OptString {
+	return s.Is
+}
+
+// GetNot returns the value of Not.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) GetNot() []string {
+	return s.Not
+}
+
+// SetIs sets the value of Is.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) SetIs(val OptString) {
+	s.Is = val
+}
+
+// SetNot sets the value of Not.
+func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) SetNot(val []string) {
+	s.Not = val
 }
 
 // An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal
@@ -160854,7 +161334,11 @@ type InventoryGetInventoryDevicesIDOKAssetSoftwareItem struct {
 	// The full package release: an agent's packaged reading ("1:9.6p1-3ubuntu13.14") or a person's entry
 	// ("10.2_p1-r1"); absent when none.
 	PkgVersion OptString `json:"pkg_version"`
-	Product    string    `json:"product"`
+	// A person's answer about the system the line runs on (INV-60), from a platform question; absent when
+	// none or on a line marked not installed. Clear = PATCH /inventory/devices/{id}/software/{sid}
+	// {platform: {}}.
+	Platform OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform `json:"platform"`
+	Product  string                                                       `json:"product"`
 	// When the source of the value last read it.
 	SeenAt time.Time `json:"seen_at"`
 	// Who entered the value, when it is a person's entry (source manual); "" otherwise.
@@ -160942,6 +161426,11 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) GetPackaged() bool {
 // GetPkgVersion returns the value of PkgVersion.
 func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) GetPkgVersion() OptString {
 	return s.PkgVersion
+}
+
+// GetPlatform returns the value of Platform.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) GetPlatform() OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform {
+	return s.Platform
 }
 
 // GetProduct returns the value of Product.
@@ -161052,6 +161541,11 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) SetPackaged(val bool
 // SetPkgVersion sets the value of PkgVersion.
 func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) SetPkgVersion(val OptString) {
 	s.PkgVersion = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) SetPlatform(val OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) {
+	s.Platform = val
 }
 
 // SetProduct sets the value of Product.
@@ -161558,6 +162052,75 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSour
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// A person's answer about the system the line runs on (INV-60), from a platform question; absent when
+// none or on a line marked not installed. Clear = PATCH /inventory/devices/{id}/software/{sid}
+// {platform: {}}.
+type InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform struct {
+	// The line's evidence moved since the answer (another port, another source, the device stating another
+	// system): the evidence now, in words ("nmap, ports 22,2222"); findings does not read the answer and
+	// asks again. Absent while the answer holds.
+	Aside OptString `json:"aside"`
+	// When.
+	At time.Time `json:"at"`
+	// Who answered; "" when not known.
+	By string `json:"by"`
+	// The system the person said the line runs on ("Alpine Linux 3.23").
+	Is OptString `json:"is"`
+	// The systems they said it does not run on, named in a sentence ("Alpine Linux"): their answers
+	// "Another system".
+	NotOn []string `json:"not_on"`
+}
+
+// GetAside returns the value of Aside.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) GetAside() OptString {
+	return s.Aside
+}
+
+// GetAt returns the value of At.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) GetBy() string {
+	return s.By
+}
+
+// GetIs returns the value of Is.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) GetIs() OptString {
+	return s.Is
+}
+
+// GetNotOn returns the value of NotOn.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) GetNotOn() []string {
+	return s.NotOn
+}
+
+// SetAside sets the value of Aside.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetAside(val OptString) {
+	s.Aside = val
+}
+
+// SetAt sets the value of At.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetBy(val string) {
+	s.By = val
+}
+
+// SetIs sets the value of Is.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetIs(val OptString) {
+	s.Is = val
+}
+
+// SetNotOn sets the value of NotOn.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetNotOn(val []string) {
+	s.NotOn = val
 }
 
 type InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource string
@@ -172340,6 +172903,11 @@ type InventoryPatchInventoryDevicesIDSoftwareSidOK struct {
 	Ok      bool `json:"ok"`
 	// What came of the write for the findings of the devices it changed.
 	Outcome OptOutcome `json:"outcome"`
+	// Platform edits that changed the line: the answer it held before (system ids), to put back with
+	// {platform: previous, replace: true}; null when it held none ({platform: {}, replace: true} puts that
+	// back). Absent for other edits, when nothing changed, or when the answer before was set aside (no
+	// edit puts it back as it was).
+	Previous OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious `json:"previous"`
 }
 
 // GetChanged returns the value of Changed.
@@ -172357,6 +172925,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) GetOutcome() OptOutcome 
 	return s.Outcome
 }
 
+// GetPrevious returns the value of Previous.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) GetPrevious() OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
+	return s.Previous
+}
+
 // SetChanged sets the value of Changed.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetChanged(val bool) {
 	s.Changed = val
@@ -172370,6 +172943,36 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetOk(val bool) {
 // SetOutcome sets the value of Outcome.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetOutcome(val OptOutcome) {
 	s.Outcome = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetPrevious(val OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) {
+	s.Previous = val
+}
+
+type InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious struct {
+	Is  OptString `json:"is"`
+	Not []string  `json:"not"`
+}
+
+// GetIs returns the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) GetIs() OptString {
+	return s.Is
+}
+
+// GetNot returns the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) GetNot() []string {
+	return s.Not
+}
+
+// SetIs sets the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetIs(val OptString) {
+	s.Is = val
+}
+
+// SetNot sets the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetNot(val []string) {
+	s.Not = val
 }
 
 type InventoryPatchInventoryDevicesIDSoftwareSidReq struct {
@@ -172485,8 +173088,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetVersion(val OptStrin
 type InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform struct {
 	// The system the line runs on, as the person chose it ("Alpine Linux 3.23").
 	Is OptString `json:"is"`
-	// The systems it does not run on ("Another system"): added to the ones said before.
+	// The systems it does not run on ("Another system"): added to the ones said before, unless replace.
 	Not []string `json:"not"`
+	// True: the line holds exactly this answer afterwards (an Undo sending back `previous`); {} with it
+	// clears the answer.
+	Replace OptBool `json:"replace"`
 }
 
 // GetIs returns the value of Is.
@@ -172499,6 +173105,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetNot() []stri
 	return s.Not
 }
 
+// GetReplace returns the value of Replace.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetReplace() OptBool {
+	return s.Replace
+}
+
 // SetIs sets the value of Is.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetIs(val OptString) {
 	s.Is = val
@@ -172507,6 +173118,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetIs(val OptSt
 // SetNot sets the value of Not.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetNot(val []string) {
 	s.Not = val
+}
+
+// SetReplace sets the value of Replace.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetReplace(val OptBool) {
+	s.Replace = val
 }
 
 type InventoryPatchInventorySensorsIDOK struct {
@@ -226284,6 +226900,98 @@ func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailRelea
 	return d
 }
 
+// NewOptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome returns new OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome with value set to v.
+func NewOptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome(v FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome {
+	return OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome is optional FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome.
+type OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome struct {
+	Value FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) Reset() {
+	var v FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) SetTo(v FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) Get() (v FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) Or(d FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome) FindingsGetFindingsPossibleOKItemsItemChoicesItemOutcome {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform returns new OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform with value set to v.
+func NewOptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform(v FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform {
+	return OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform is optional FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform.
+type OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform struct {
+	Value FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) Reset() {
+	var v FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) SetTo(v FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) Get() (v FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) Or(d FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsGetFindingsPossibleState returns new OptFindingsGetFindingsPossibleState with value set to v.
 func NewOptFindingsGetFindingsPossibleState(v FindingsGetFindingsPossibleState) OptFindingsGetFindingsPossibleState {
 	return OptFindingsGetFindingsPossibleState{
@@ -226560,6 +227268,98 @@ func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailRelease
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome returns new OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome with value set to v.
+func NewOptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome(v FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome {
+	return OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome is optional FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome.
+type OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome struct {
+	Value FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) Reset() {
+	var v FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) SetTo(v FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) Get() (v FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) Or(d FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome) FindingsGetFindingsReviewOKItemsItemChoicesItemOutcome {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform returns new OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform with value set to v.
+func NewOptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform(v FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform {
+	return OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform is optional FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform.
+type OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform struct {
+	Value FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) Reset() {
+	var v FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) SetTo(v FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) Get() (v FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) Or(d FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -228050,6 +228850,52 @@ func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrection) Get() (v
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrection) Or(d InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrection) InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrection {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform returns new OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform(v InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform {
+	return OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform is optional InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform.
+type OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform struct {
+	Value InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetTo(v InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) Get() (v InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) Or(d InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -229726,6 +230572,74 @@ func (o OptNilInt) Get() (v int, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious returns new OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious with value set to v.
+func NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious(v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
+	return OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious is optional nullable InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious.
+type OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious struct {
+	Value InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious was set.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Reset() {
+	var v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetTo(v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Get() (v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Or(d InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
 	if v, ok := o.Get(); ok {
 		return v
 	}

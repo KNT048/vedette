@@ -26,6 +26,7 @@ import { KINDS } from './types'
 import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from './validate'
 import { badUserName, declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
 import { deviceRisk, exploitedFindingsOf } from '@/features/findings/mocks'
+import { applyPlatform } from '@/features/findings/modelMocks'
 import { DEVICE_STATUSES } from '@/lib/statusCodes'
 import { actsAs, lookupType, TYPE_IDS } from '@/lib/deviceTypes'
 
@@ -502,12 +503,19 @@ export function linesOf(a: Asset): SoftwareLine[] {
       differs: !marked && g.some((o) => o !== top && o !== det && !o.not_installed && o.source !== 'manual' && !sameRelease(top, o)), corrected: !marked && top === corr && disagrees,
       corrected_from: !marked && top === corr && disagrees && det ? { source: det.source, version: det.version ?? '', pkg_version: det.pkg_version ?? '' } : null, can_correct: true,
       package_line: packageLine(a, g),
+      ...(!marked && g.some((x) => x.platform) ? { platform: platformLine(g.find((x) => x.platform)!.platform!) } : {}),
       ...(corr ? { correction: { set_at: corr.set_at ?? nowIso(), set_by: currentUser()?.email ?? '', active: true, disagrees, ...(marked ? { not_installed: true } : {}),
         detected: det ? { id: det.id, display: det.display, version: det.version, pkg_version: det.pkg_version ?? null, source: det.source, seen_at: at(det) } : null } } : {}),
     }
   })
   return lines.sort((x, y) => x.display.localeCompare(y.display) || x.id.localeCompare(y.id))
 }
+/** The systems of findings' vocabulary, named in a sentence (core/platformid). */
+const SYSTEM_NAMES: Record<string, string> = { linux: 'Linux', alpine: 'Alpine Linux', ubuntu: 'Ubuntu', debian: 'Debian', rhel: 'Red Hat Enterprise Linux or a rebuild of it', suse: 'SUSE', windows: 'Windows', macos: 'macOS', bsd: 'a BSD', junos: 'Juniper Junos OS' }
+/** A person's answer about a line's system as the device page shows it (contract SoftwareLine.platform). */
+const platformLine = (p: NonNullable<Software['platform']>): NonNullable<SoftwareLine['platform']> => ({
+  ...(p.is ? { is: p.is } : { not_on: (p.not ?? []).map((id) => SYSTEM_NAMES[id] ?? id) }), by: p.by, at: p.at,
+})
 /** A line as the device list's matched_software and product carry it (contract Software). */
 const listRowOf = (a: Asset) => linesOf(a).map((l) => {
   const top = a.software.find((s) => s.id === l.id) ?? a.software.find((s) => s.display === l.display)
@@ -1018,6 +1026,34 @@ function recordSnmp(a: Asset, ans: SnmpAnswer) {
 /** INV-41 (6): PATCH …/software/{sid} with `not_installed: true` (alone): a "not installed" correction of the reported row (or of the row
  *  a correction replaces) that holds what the source reads and matches nothing; findings closes what only that row produced
  *  (INV-6c). A row a person added is removed instead (DELETE). */
+/** INV-60: a person's answer about the system a line runs on (a platform question's choice), sent alone; {} clears it. "not" adds to
+ *  what they said before. Findings matches the line again with it (applyPlatform). Never the device's OS. */
+function setPlatform(a: Asset, sid: string, b: { platform?: { is?: string; not?: string[]; replace?: boolean } } & Record<string, unknown>) {
+  const bad = () => fail(400, 'bad_platform', 'Say the system the software runs on (up to 100 characters, no < or >), or the systems it does not run on.')
+  if (Object.keys(b).some((k) => k !== 'platform')) return fail(400, 'bad_edit', 'The system the software runs on is sent alone.')
+  const p = b.platform ?? {}
+  const is = typeof p.is === 'string' ? p.is.trim() : ''
+  const not = Array.isArray(p.not) ? p.not : []
+  if ((is && not.length) || is.length > 100 || /[<>]/.test(is) || not.length > 16 || not.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,19}$/.test(x))) return bad()
+  const sw = a.software.find((s) => s.id === sid)
+  if (!sw) return fail(404, 'not_found', 'No such software on this device.')
+  if (a.software.some((c) => c.corrects === sw.id && c.not_installed)) return fail(400, 'bad_edit', 'This software is marked not installed: say what is installed before the system it runs on.')
+  const prev = sw.platform
+  // "not" adds to what was said before, unless replace (an Undo putting back exactly the answer before)
+  const next = is ? { is } : not.length ? { not: [...new Set([...(prev && !prev.is && !p.replace ? prev.not ?? [] : []), ...not])].sort() } : null
+  if (JSON.stringify(prev ? { is: prev.is, not: prev.not } : null) === JSON.stringify(next ? { is: next.is, not: next.not } : null)) {
+    return HttpResponse.json({ ok: true, changed: false, outcome: startOutcome([a.id], false)() })
+  }
+  const done = startOutcome([a.id])
+  const stored = next ? { ...next, by: currentUser()?.email ?? '', at: nowIso() } : undefined
+  assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: x.software.map((s) => (s.id === sw.id ? { ...s, platform: stored } : s)) } : x)))
+  applyPlatform(a.id, sw.id, next)
+  audit('inventory.software_platform', `${nameOf(a, a.kind)}: ${sw.display}`, `${prev?.is ?? (prev?.not ? `not ${prev.not.join(', ')}` : 'none')} → ${next?.is ?? (next?.not ? `not ${next.not.join(', ')}` : 'none')}`)
+  // the answer before, for an Undo ({platform: previous, replace: true}); null when there was none
+  const previous = prev ? (prev.is ? { is: prev.is } : { not: prev.not ?? [] }) : null
+  return HttpResponse.json({ ok: true, changed: true, previous, outcome: done() })
+}
+
 function notInstalled(a: Asset, sid: string, b: { version?: string; pkg_version?: string; catalog_id?: string; vendor?: string; product?: string }) {
   if (b.version !== undefined || b.pkg_version !== undefined || b.catalog_id || b.vendor || b.product) return fail(400, 'bad_edit', '"Not installed" takes no version, package release or product: send it alone.')
   const sw = a.software.find((s) => s.id === sid)
@@ -1532,7 +1568,8 @@ export const handlers = [
     const denied = guard('operator'); if (denied) return denied
     const a = find(String(params.id))
     if (!a) return notFound(request)
-    const b = await body<{ version?: string; pkg_version?: string; catalog_id?: string; vendor?: string; product?: string; not_installed?: boolean }>(request)
+    const b = await body<{ version?: string; pkg_version?: string; catalog_id?: string; vendor?: string; product?: string; not_installed?: boolean; platform?: { is?: string; not?: string[] } }>(request)
+    if (b.platform !== undefined) return setPlatform(a, String(params.sid), b)
     if (b.not_installed === true) return notInstalled(a, String(params.sid), b)
     if (b.version === undefined && b.pkg_version === undefined) return fail(400, 'bad_edit', 'Nothing to change: give a version or a package release.')
     const version = typeof b.version === 'string' ? b.version.trim() : b.version === undefined ? undefined : null

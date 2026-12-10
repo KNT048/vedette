@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/modules/notify/channel"
@@ -76,6 +77,17 @@ func (s *Service) EmailSecretForTest(ctx context.Context) string {
 
 // ListenZaloForTest runs the job "zalo-listen" once.
 func (s *Service) ListenZaloForTest(ctx context.Context) error { return s.listenZalo(ctx) }
+
+// ZaloWorkersForTest is how many replies the Zalo listener decides at once; a reply that finds them all busy is dropped.
+const ZaloWorkersForTest = zaloWorkers
+
+// ListenZaloNowForTest runs the job "zalo-listen" once without the wait after an earlier connection ended.
+func (s *Service) ListenZaloNowForTest(ctx context.Context) error {
+	s.zaloRetry.mu.Lock()
+	s.zaloRetry.next = time.Time{}
+	s.zaloRetry.mu.Unlock()
+	return s.listenZalo(ctx)
+}
 
 // NormReplyCodeForTest is the normalisation of spec 7.1.
 func NormReplyCodeForTest(s string) (string, bool, bool) { return normReplyCode(s) }

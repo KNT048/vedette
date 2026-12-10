@@ -450,22 +450,39 @@ func (h *Handlers) InventoryPatchInventoryDevicesIDSoftwareSid(ctx context.Conte
 		e.PkgVersion = &v
 	}
 	if p, ok := req.Platform.Get(); ok { // a person's answer about the line's system (INV-60)
-		e.Platform = &PlatformEdit{Is: p.Is.Or(""), Not: p.Not}
+		e.Platform = &PlatformEdit{Is: p.Is.Or(""), Not: p.Not, Replace: p.Replace.Or(false)}
 	}
 	var changed bool
+	var was PlatformWas
 	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
 		var err error
-		changed, err = h.svc.Edit(ctx, who, params.ID, params.Sid, e)
+		if e.Platform != nil {
+			changed, was, err = h.svc.EditPlatform(ctx, who, params.ID, params.Sid, e)
+		} else {
+			changed, err = h.svc.Edit(ctx, who, params.ID, params.Sid, e)
+		}
 		return err
 	})
 	if err != nil {
 		return nil, fail(err)
 	}
+	// the answer the line held before, for an Undo that puts it back ({platform: previous, replace: true}): null when it held none;
+	// absent when nothing changed, for another edit, or when that answer was set aside (no edit puts it back as it was)
+	var previous json.RawMessage
+	if e.Platform != nil && changed && was.Restorable {
+		previous = json.RawMessage("null")
+		if was.Is != "" || len(was.Not) > 0 {
+			if previous, err = json.Marshal(was); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return convert[oas.InventoryPatchInventoryDevicesIDSoftwareSidOK](struct {
-		Ok      bool             `json:"ok"`
-		Changed bool             `json:"changed"`
-		Outcome *outcome.Outcome `json:"outcome,omitempty"`
-	}{true, changed, o})
+		Ok       bool             `json:"ok"`
+		Changed  bool             `json:"changed"`
+		Previous json.RawMessage  `json:"previous,omitempty"`
+		Outcome  *outcome.Outcome `json:"outcome,omitempty"`
+	}{true, changed, previous, o})
 }
 
 // InventoryDeleteInventoryDevicesIDSoftwareSid implements DELETE /inventory/devices/{id}/software/{sid} (operator): 200 with what came

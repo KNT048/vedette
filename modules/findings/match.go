@@ -106,6 +106,11 @@ type Software struct {
 	// Ports are the TCP ports a network scan read the row on (inventory MatchSoftware.Ports), lowest first: the service a finding of it
 	// is about. nil for every other row.
 	Ports []int `json:",omitempty"`
+	// LinePorts and LineReadAt are, on every row of the line, what all its network readings say, also the ones inventory folds into
+	// another row (inventory MatchSoftware.LinePorts): the open TCP ports they were read on, lowest first, each with its newest reading,
+	// and the newest network reading of the line (zero when none). A mitigation is checked on them (checkMitigations).
+	LinePorts  []PortRead `json:",omitempty"`
+	LineReadAt time.Time  `json:",omitzero"`
 	// AIProduct is the catalogue product the customer's AI chose for the line when nothing else identifies it (aiidentity.go: one
 	// choice per cleaned publisher and name, set on the line when findings reads its device); nil otherwise. It only opens: a version
 	// inside one of its ranges is a finding, and what its ranges say otherwise decides nothing (devMatch.aiGuard). Its package metadata

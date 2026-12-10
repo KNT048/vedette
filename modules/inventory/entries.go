@@ -120,7 +120,8 @@ func (s *Service) Edit(ctx context.Context, actor, assetID, softwareID string, e
 		return false, err
 	}
 	if e.Platform != nil {
-		return s.editPlatform(ctx, actor, assetID, softwareID, e)
+		changed, _, err := s.EditPlatform(ctx, actor, assetID, softwareID, e)
+		return changed, err
 	}
 	if e.Version == nil && e.PkgVersion == nil && !e.product() && !e.NotInstalled {
 		return false, badRequest("bad_edit", "Say what to change: the product, the version or the package release, or that it is not installed.")
@@ -192,15 +193,16 @@ func (s *Service) Edit(ctx context.Context, actor, assetID, softwareID string, e
 	return changed, err
 }
 
-// editPlatform is Edit of the system the line runs on (INV-60): alone, never with a version, a product or "not installed". The device's
-// OS is not touched. The device's findings are matched again when the answer changed.
-func (s *Service) editPlatform(ctx context.Context, actor, assetID, softwareID string, e SoftwareEdit) (changed bool, err error) {
-	if e.Version != nil || e.PkgVersion != nil || e.product() || e.NotInstalled {
-		return false, badRequest("bad_edit", "The system the software runs on takes no version, package release or product: send it alone.")
+// EditPlatform is Edit of the system the line runs on (INV-60): alone, never with a version, a product or "not installed". The device's
+// OS is not touched. The device's findings are matched again when the answer changed. was is the answer the line held before, for an
+// Undo (PlatformEdit.Replace).
+func (s *Service) EditPlatform(ctx context.Context, actor, assetID, softwareID string, e SoftwareEdit) (changed bool, was PlatformWas, err error) {
+	if e.Platform == nil || e.Version != nil || e.PkgVersion != nil || e.product() || e.NotInstalled {
+		return false, was, badRequest("bad_edit", "The system the software runs on takes no version, package release or product: send it alone.")
 	}
 	pe, err := e.Platform.check()
 	if err != nil {
-		return false, err
+		return false, was, err
 	}
 	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
 		changed = false
@@ -215,13 +217,13 @@ func (s *Service) editPlatform(ctx context.Context, actor, assetID, softwareID s
 		if err != nil {
 			return err
 		}
-		if changed, err = s.setPlatformTx(ctx, tx, actor, l, pe); err != nil || !changed {
+		if changed, was, err = s.setPlatformTx(ctx, tx, actor, l, pe); err != nil || !changed {
 			return err
 		}
 		o.add(EventSoftwareChanged, AssetEvent{AssetID: assetID}) // findings matches the device again on it
 		return nil
 	})
-	return changed, err
+	return changed, was, err
 }
 
 // checkClaim checks what a person gives a line against the line's evidence before it is written: a package release only on a

@@ -162,7 +162,9 @@ func (w exposureWebScan) Combined(ctx context.Context, t exposure.ScanTarget, pa
 		return exposure.WebScan{}, exposure.WebScan{}, nil, err
 	}
 	// the passive report was written after the AJAX spider: it read the pages the AJAX spider found too
-	return exposure.WebScan{Report: out.passive, Ajax: out.ajax, MemAvailableMB: out.memMiB}, out.scan, out.activeErr, nil
+	passive = exposure.WebScan{Report: out.passive, BeforeAjax: out.beforeAjax}
+	setAjax(&passive, out)
+	return passive, out.scan, out.activeErr, nil
 }
 
 // zapRunOut is what one run gave: the report (the active one of an active run), and of a run with its passive pass the passive
@@ -171,9 +173,17 @@ type zapRunOut struct {
 	scan      exposure.WebScan
 	passive   []byte
 	activeErr error
-	// ajax and memMiB are what became of the AJAX spider of an active run (exposure.WebScan.Ajax).
-	ajax   string
-	memMiB int64
+	// ajax and mem are what became of the AJAX spider of an active run (exposure.WebScan.Ajax) and the memory the host read; beforeAjax
+	// is the passive report written before it (a run with its passive pass whose AJAX spider ran).
+	ajax       string
+	mem        [4]int64 // MemAvailableMB, MemTotalMB, AjaxMinAvailableMB, AjaxMinTotalMB
+	beforeAjax []byte
+}
+
+// setAjax writes what became of the AJAX spider into a scan of the run.
+func setAjax(s *exposure.WebScan, out zapRunOut) {
+	s.Ajax = out.ajax
+	s.MemAvailableMB, s.MemTotalMB, s.AjaxMinAvailableMB, s.AjaxMinTotalMB = out.mem[0], out.mem[1], out.mem[2], out.mem[3]
 }
 
 // zapAjaxOf is the host's word for the AJAX spider in exposure's; "" for anything else (not asked, or a value it does not know).
@@ -223,10 +233,10 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 	var run api.Run
 	sentSettings := false // the page went with the target's deep-scan settings (api.ZapSettings), which an older host refuses
 	if active {
-		// Every active page asks for the AJAX spider: the host runs it when the box has the memory, and says so (exposure INV-24a).
-		// It ships with the host of the same release; a refusal of it is not read as an older host (every active page carries it,
-		// so that would hide a refusal of the page itself).
-		aa := api.ZapActiveArgs{ZapBaselineArgs: args, Disruptive: t.Mode.WebDisruptive(), Ajax: true}
+		// A page that posts forms and is not gentle asks for the AJAX spider (exposure INV-24a): the host runs it when the box has the
+		// memory, and says so. It ships with the host of the same release; a refusal of it is not read as an older host (that would
+		// hide a refusal of the page itself).
+		aa := api.ZapActiveArgs{ZapBaselineArgs: args, Disruptive: t.Mode.WebDisruptive(), Ajax: t.WebAjax()}
 		aa.Settings = zapSettingsOf(t, true, aa.Disruptive)
 		sentSettings = aa.Settings != nil
 		if combined {
@@ -277,13 +287,17 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 			return zapRunOut{}, err
 		}
 		reportID, cut = res.ReportID, res.CutShort
-		out.ajax, out.memMiB = zapAjaxOf(res.Ajax), max(res.MemAvailableMB, 0)
+		out.ajax = zapAjaxOf(res.Ajax)
+		out.mem = [4]int64{max(res.MemAvailableMB, 0), max(res.MemTotalMB, 0), max(res.AjaxMinAvailableMB, 0), max(res.AjaxMinTotalMB, 0)}
 		if combined {
 			if res.PassiveReportID == "" { // a run asked for its passive pass without its report: nothing of the page is known
 				return zapRunOut{}, errors.New("exposure web scan: the host's run came without its passive report")
 			}
 			if out.passive, err = w.readReport(ctx, res.PassiveReportID); err != nil {
 				return zapRunOut{}, err
+			}
+			if out.ajax == exposure.AjaxRan && res.PassivePreReportID != "" { // unread: nil, and exposure marks every passive alert
+				out.beforeAjax, _ = w.readReport(ctx, res.PassivePreReportID)
 			}
 			for _, r := range res.Rules {
 				rules = append(rules, strconv.Itoa(r))
@@ -321,7 +335,8 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 		}
 		return zapRunOut{}, err
 	}
-	out.scan = exposure.WebScan{Report: b, CutShort: cut, DisruptiveRules: disruptiveRules, SkippedRules: skippedRules, Rules: rules, Ajax: out.ajax, MemAvailableMB: out.memMiB}
+	out.scan = exposure.WebScan{Report: b, CutShort: cut, DisruptiveRules: disruptiveRules, SkippedRules: skippedRules, Rules: rules}
+	setAjax(&out.scan, out)
 	return out, nil
 }
 

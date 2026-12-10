@@ -123,18 +123,20 @@ type ZapActiveArgs struct {
 	// the field refuses the run (an unknown field): nothing is started, and core runs zap.baseline and zap.active one after the other.
 	Passive bool `json:"passive,omitempty"`
 	// Ajax runs ZAP's AJAX spider (headless Firefox in the same container) after the spider, so the links and requests a page's
-	// scripts build are attacked too: links only, unless the spider posts forms (Disruptive without settings.no_change), when it also
-	// clicks buttons and fills in form fields; never an element labelled with a destructive word. The host runs it only when the box
-	// has the memory for it, checked right before the run (ZapActiveResult.Ajax). A host older than the field refuses the run.
+	// scripts build are attacked too: it clicks links, buttons and form fields and types random values, never an element labelled
+	// with a destructive word. The host runs it only when the spider posts forms (Disruptive without settings.no_change), on a page
+	// that is not gentle, and when the box has the memory for it, checked right before the run (ZapActiveResult.Ajax). A host older
+	// than the field refuses the run.
 	Ajax bool `json:"ajax,omitempty"`
 }
 
 // The values of ZapActiveResult.Ajax.
 const (
-	ZapAjaxRan    = "ran"     // the AJAX spider ran and found at least one URL (ZAP's own line)
-	ZapAjaxMemory = "memory"  // not run: the box had too little memory (ZapActiveResult.MemAvailableMB)
-	ZapAjaxNoURLs = "no_urls" // in the plan, but ZAP did not say it found a URL (its browser did not load the page, or the run ended first)
-	ZapAjaxOff    = "off"     // not asked for
+	ZapAjaxRan      = "ran"      // the AJAX spider ran and found at least one URL (ZAP's own line)
+	ZapAjaxMemory   = "memory"   // not run: the box had too little memory (ZapActiveResult.MemAvailableMB and the thresholds)
+	ZapAjaxSettings = "settings" // not run: forms are not posted, or the page is gentle (the memory is not read)
+	ZapAjaxNoURLs   = "no_urls"  // in the plan, but ZAP did not say it found a URL (its browser did not load the page, or the run ended first)
+	ZapAjaxOff      = "off"      // not asked for
 )
 
 // ZapActiveResult is the result of a zap.active that produced a report: the Automation Framework's exit code (0 no error or
@@ -166,9 +168,18 @@ type ZapActiveResult struct {
 	// whose pages include the AJAX spider's: an alert found by such a run is closed by core only after another one. The passive
 	// report of a run with Passive is written after the AJAX spider, so the value holds for both reports.
 	Ajax string `json:"ajax,omitempty"`
-	// MemAvailableMB is the box's MemAvailable (MiB) the host read right before the run when AJAX was asked for; 0 when not asked
-	// or unreadable.
-	MemAvailableMB int64 `json:"mem_available_mb,omitempty"`
+	// MemAvailableMB and MemTotalMB are the box's MemAvailable and MemTotal (MiB) the memory guard read right before the run, and
+	// AjaxMinAvailableMB and AjaxMinTotalMB the least it runs the AJAX spider with; all 0 when the guard did not read the memory (not
+	// asked, not allowed by the settings, or unreadable).
+	MemAvailableMB     int64 `json:"mem_available_mb,omitempty"`
+	MemTotalMB         int64 `json:"mem_total_mb,omitempty"`
+	AjaxMinAvailableMB int64 `json:"ajax_min_available_mb,omitempty"`
+	AjaxMinTotalMB     int64 `json:"ajax_min_total_mb,omitempty"`
+	// PassivePreReportID and PassivePreSize (a run with Passive whose AJAX spider was in the plan) are the passive report of the
+	// regular spider's pages, written before the browser started: core marks as found with the AJAX spider only the passive alerts
+	// that are not in it. Empty when that report could not be kept.
+	PassivePreReportID string `json:"passive_pre_report_id,omitempty"`
+	PassivePreSize     int64  `json:"passive_pre_size,omitempty"`
 }
 
 // ZapStopArgs are the args of zap.stop: the X-Request-Id (a UUID v4) of the zap.baseline or zap.active run to stop.

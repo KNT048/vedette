@@ -353,6 +353,10 @@ type Content struct {
 	// AJAX spider (WebFindingRow.Ajax) is "gone" only from one of these (a pass without it never looked where it was).
 	WebAjaxPages       []string `json:"-"`
 	WebActiveAjaxPages []string `json:"-"`
+	// WebNoAjaxPages are those of WebPages the AJAX spider never runs on under this run's settings (the active scan off, no form
+	// posted, the gentle speed) or because the active scan never attacks them (an admin console, a root not read): the passive pass
+	// is all that looks there, so it closes a passive alert found with the AJAX spider (else such an alert would never close).
+	WebNoAjaxPages []string `json:"-"`
 	// WebSkippedRules are "<plugin id>@<site>" of the rules the active scan left out of a page this run because of the target's
 	// settings (WebScan.SkippedRules): an alert of that rule on that page is not "gone".
 	WebSkippedRules []string `json:"-"`

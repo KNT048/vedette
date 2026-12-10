@@ -26,7 +26,14 @@ type activeWeb struct {
 	logRows []int    // rows in the probe log at each active call
 	skipped []string // the rules the host says the settings left out of each page (WebScan.SkippedRules)
 	ajax    string   // what the host says became of the AJAX spider (WebScan.Ajax)
-	memMiB  int64    // the memory it read (WebScan.MemAvailableMB)
+	mem     [4]int64 // the memory it read and its thresholds (WebScan.MemAvailableMB, MemTotalMB, AjaxMinAvailableMB, AjaxMinTotalMB)
+}
+
+// ajaxOf is the AJAX spider's part of a fake host's answer.
+func (a *activeWeb) ajaxOf(s WebScan) WebScan {
+	s.Ajax = a.ajax
+	s.MemAvailableMB, s.MemTotalMB, s.AjaxMinAvailableMB, s.AjaxMinTotalMB = a.mem[0], a.mem[1], a.mem[2], a.mem[3]
+	return s
 }
 
 func (a *activeWeb) Active(_ context.Context, st ScanTarget, p WebPage) (WebScan, error) {
@@ -35,7 +42,7 @@ func (a *activeWeb) Active(_ context.Context, st ScanTarget, p WebPage) (WebScan
 	}
 	a.calls, a.urls = append(a.calls, st), append(a.urls, p.URL)
 	a.logRows = append(a.logRows, len(a.log.rows))
-	return WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, SkippedRules: a.skipped, Ajax: a.ajax, MemAvailableMB: a.memMiB}, nil
+	return a.ajaxOf(WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, SkippedRules: a.skipped}), nil
 }
 
 // zapTestDisruptiveRules are the rules the host names as run only with the disruptive rules (ZapActiveResult.DisruptiveRules).
@@ -57,8 +64,14 @@ func (e *env) wireActive(active func(string) []byte) *activeWeb {
 	w.log = l
 	e.svc.cfg.Web, e.svc.cfg.Probes = w, l
 	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Services: webServices(), Ports: 98}}
-	e.svc.SetRunner(&fakeRunner{content: Content{}})
+	e.svc.SetRunner(&fakeRunner{content: Content{Ports: webRoots()}})
 	return w
+}
+
+// webRoots are the surface scan's answers of the web pages of webServices (its page request on each port): this scan read their
+// root, so the active scan may attack them (activeBlock).
+func webRoots() []PortRow {
+	return []PortRow{{IP: ipA, Port: 80, Service: "http", HTTP: true}, {IP: ipA, Port: 443, Service: "https", HTTP: true}, {IP: ipA, Port: 18443, Service: "ssl/http", HTTP: true}}
 }
 
 func lineWith(lines []string, part string) bool {

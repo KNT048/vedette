@@ -30,8 +30,8 @@ import (
 //     scan on the page's site in practice; the boundary is the network fence: only IP:Port, no DNS, the one name pinned to IP. Its
 //     first exclude keeps every job out of the web consoles of a database and the version-control folders (zapNeverRE);
 //   - a spider bounded in time, depth and children per node, that submits forms only with GET unless the disruptive rules run;
-//   - with Ajax and the memory for it, the AJAX spider after it (zapajax.go): a headless browser for 3 minutes, links only unless
-//     forms are posted, never an element labelled with a destructive word; the active scan then gives it its 3 minutes;
+//   - with Ajax, forms posted, a page that is not gentle and the memory for it, the AJAX spider after it (zapajax.go): a headless
+//     browser for 3 minutes, never an element labelled with a destructive word; the active scan then gives it its 3 minutes;
 //   - the passive rules off (the baseline already ran them on this page: no alert counted twice);
 //   - the active scan bounded per rule and per page, at two threads with a delay between requests, with the rule split below;
 //   - the report as the traditional JSON report, read by exposure's ParseZAPReport like the baseline's.
@@ -399,15 +399,18 @@ func zapPlanActive(p zapPage, o zapActiveOpts) string {
 	z.spiderSeeds(p)
 	// The passive rules read every page the spiders found, then their report is written before any attack request. With the AJAX
 	// spider their wait is split around it: the regular spider's pages before the browser starts, the browser's after.
+	// The passive report of the regular spider's pages is written before the browser starts, so core tells the alerts only the AJAX
+	// spider's pages showed (zapPrePassiveReportName).
 	switch {
-	case o.passive && o.ajax:
+	case o.passive && o.runsAjax():
 		z.passiveWait(zapAjaxWaitBefore)
-		z.spiderAjax(p, o)
+		z.reportAs(zapPrePassiveReportName)
+		z.spiderAjax(p)
 		z.passiveWait(zapAjaxWaitAfter)
 	case o.passive:
 		z.passiveWait(zapPassiveWaitMinutes)
-	case o.ajax:
-		z.spiderAjax(p, o)
+	case o.runsAjax():
+		z.spiderAjax(p)
 	}
 	if o.passive {
 		z.reportAs(zapPassiveReportName)
@@ -495,7 +498,8 @@ func zapActiveArgv(addHost, wrk string, ajax bool) []string {
 	if addHost != "" {
 		a = append(a, "--add-host", addHost)
 	}
-	a = append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapActiveTmpfs, "--tmpfs", zapTmpTmpfs)
+	a = append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapActiveTmpfs)
+	a = append(a, zapNoexecTmpfs...)
 	mem := zapActiveMemory
 	if ajax {
 		a = append(a, "--tmpfs", zapDriverTmpfs, "--env", zapAjaxEnv)

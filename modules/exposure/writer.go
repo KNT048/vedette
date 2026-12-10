@@ -923,10 +923,12 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 		if err != nil {
 			return nil, nil, err
 		}
-		var id, state, res, by, resolvedAt string
-		err = tx.QueryRowContext(ctx, `SELECT id, state, coalesce(resolution, ''), coalesce(resolved_by, ''), coalesce(resolved_at, '') FROM exp_issue
+		var id, state, res, by, resolvedAt, wasEvidence string
+		var wasAjax bool
+		err = tx.QueryRowContext(ctx, `SELECT id, state, coalesce(resolution, ''), coalesce(resolved_by, ''), coalesce(resolved_at, ''),
+			coalesce(json_extract(detail, '$.zap.ajax'), 0) = 1, coalesce(json_extract(detail, '$.evidence'), '[]') FROM exp_issue
 			WHERE target_id = ? AND engine = ? AND key = ? AND ifnull(service_id, '') = ifnull(?, '')`,
-			target, string(in.engine), clipText(in.key, 600), svc).Scan(&id, &state, &res, &by, &resolvedAt)
+			target, string(in.engine), clipText(in.key, 600), svc).Scan(&id, &state, &res, &by, &resolvedAt, &wasAjax, &wasEvidence)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			id = store.NewID("xi")
@@ -938,6 +940,14 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			reported[id] = true // a reuse never opens again what a scan closed or a person marked fixed (INV-47)
 			continue
 		case err == nil:
+			if keepAjaxMark(in, state, wasAjax, wasEvidence) {
+				z := *in.detail.ZAP
+				z.Ajax = true
+				in.detail.ZAP = &z
+				if detail, err = json.Marshal(storedDetail{IssueDetail: in.detail, Match: in.match, OpenVAS: in.openvas}); err != nil {
+					return nil, nil, err
+				}
+			}
 			reopened := false
 			if state == IssueGone {
 				fresh = append(fresh, id)
@@ -1012,6 +1022,26 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 	return fresh, again, nil
 }
 
+// keepAjaxMark says an open ZAP issue found with the AJAX spider (its stored detail.zap.ajax) keeps the mark although this scan
+// reported it without: only when this scan's sample pages cover every one stored did a pass without the AJAX spider see it where it
+// was. Otherwise it may be one alert on two kinds of page, and dropping the mark would let a run without the AJAX spider close what
+// only it reaches (closed, then opened again by the next run with it). Stored evidence that cannot be read is not covered.
+func keepAjaxMark(in issueIn, state string, wasAjax bool, wasEvidence string) bool {
+	if in.engine != EngineZAP || in.detail.ZAP == nil || in.detail.ZAP.Ajax || !wasAjax || state == IssueGone {
+		return false
+	}
+	var was []string
+	if json.Unmarshal([]byte(wasEvidence), &was) != nil {
+		return true
+	}
+	for _, u := range was {
+		if !slices.Contains(in.detail.Evidence, u) {
+			return true
+		}
+	}
+	return false
+}
+
 // issueWhere is where an open issue is, for the coverage of the engine that reported it.
 type issueWhere struct {
 	key     string
@@ -1076,6 +1106,9 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	}
 	ajaxPages, activeAjaxPages := map[string]bool{}, map[string]bool{} // the passes that read the AJAX spider's pages too
 	for _, u := range c.WebAjaxPages {
+		ajaxPages[siteOf(u)] = true
+	}
+	for _, u := range c.WebNoAjaxPages { // the AJAX spider never runs there under this run's settings: the passive pass decides
 		ajaxPages[siteOf(u)] = true
 	}
 	for _, u := range c.WebActiveAjaxPages {

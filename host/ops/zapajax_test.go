@@ -11,12 +11,15 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/knt048/vedette/host/api"
 )
 
-// zap.active with the AJAX spider: the plan the host writes, the container it runs it in, the memory guard right before the run, the
-// time budget of a page and what the result says, against the fake podman and nft of zap_test.go. No real browser, no real sleep.
+// zap.active with the AJAX spider: when it runs, the plan the host writes, the container it runs it in, the memory guard right before
+// the run, the time budget of a page and what the result says, against the fake podman and nft of zap_test.go. No real browser, no
+// real sleep.
 
 // zapPlanCase is one shape of an active page's plan.
 type zapPlanCase struct {
@@ -24,18 +27,19 @@ type zapPlanCase struct {
 	o    zapActiveOpts
 }
 
-// zapGoldenPlans are the golden plans: one run with the passive pass, AJAX off and on, forms posted or not.
+// zapGoldenPlans are the golden plans: with the passive pass, forms posted or not, the AJAX spider in or out; the active pass alone
+// with it.
 func zapGoldenPlans() []zapPlanCase {
 	return []zapPlanCase{
 		{"combined-links", zapActiveOpts{passive: true}},
 		{"combined-forms", zapActiveOpts{passive: true, disruptive: true}},
-		{"combined-ajax-links", zapActiveOpts{passive: true, ajax: true}},
 		{"combined-ajax-forms", zapActiveOpts{passive: true, ajax: true, disruptive: true}},
+		{"active-ajax-forms", zapActiveOpts{ajax: true, disruptive: true}},
 	}
 }
 
-// The plans of AJAX off and on, with and without forms posted, are the golden files byte for byte (UPDATE_GOLDEN=1 rewrites them):
-// any change to what ZAP is told to do shows here and is made on purpose.
+// The plans are the golden files byte for byte (UPDATE_GOLDEN=1 rewrites them): any change to what ZAP is told to do shows here and
+// is made on purpose.
 func TestZapAjax_GoldenPlans(t *testing.T) {
 	t.Parallel()
 	page := zapActivePage(t, api.ZapKindIP)
@@ -63,25 +67,25 @@ func planParam(job, key string) string {
 	return m[1]
 }
 
-// The order of the jobs, the AJAX spider's own bounds, and what it may click: links only and no text typed without form posting
-// (the disruptive rules with the data-change checks), ZAP's default elements with random values typed only with it; the active
-// scan gives the AJAX spider its minutes.
-func TestZapAjax_PlanOrderAndWhatItClicks(t *testing.T) {
+// The AJAX spider is in a plan only when it was asked for, forms are posted (the disruptive rules with the data-change checks) and the
+// page is not gentle: then the regular spider's passive report is written before it starts, it clicks ZAP's default elements with
+// random values typed, and the active scan gives it its minutes. Anything else is the plan without it.
+func TestZapAjax_OnlyWithFormsPostedAndNotGentle(t *testing.T) {
 	t.Parallel()
 	page := zapActivePage(t, api.ZapKindIP)
+	withAjax := []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "spiderAjax", "passiveScan-wait", "report", "activeScan", "report"}
 	for _, c := range []struct {
 		o      zapActiveOpts
 		jobs   []string
-		forms  bool
 		active string
 	}{
-		{zapActiveOpts{passive: true, ajax: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "spiderAjax", "passiveScan-wait", "report", "activeScan", "report"}, false, "9"},
-		{zapActiveOpts{passive: true, ajax: true, disruptive: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "spiderAjax", "passiveScan-wait", "report", "activeScan", "report"}, true, "9"},
-		{zapActiveOpts{passive: true, ajax: true, disruptive: true, noChange: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "spiderAjax", "passiveScan-wait", "report", "activeScan", "report"}, false, "9"},
-		{zapActiveOpts{ajax: true}, []string{"passiveScan-config", "spider", "spiderAjax", "activeScan", "report"}, false, "9"},
-		{zapActiveOpts{ajax: true, disruptive: true, gentle: true}, []string{"passiveScan-config", "spider", "spiderAjax", "activeScan", "report"}, true, "9"},
-		{zapActiveOpts{passive: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, false, "12"},
-		{zapActiveOpts{disruptive: true}, []string{"passiveScan-config", "spider", "activeScan", "report"}, true, "12"},
+		{zapActiveOpts{passive: true, ajax: true, disruptive: true}, withAjax, "9"},
+		{zapActiveOpts{ajax: true, disruptive: true}, []string{"passiveScan-config", "spider", "spiderAjax", "activeScan", "report"}, "9"},
+		{zapActiveOpts{passive: true, ajax: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
+		{zapActiveOpts{passive: true, ajax: true, disruptive: true, noChange: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
+		{zapActiveOpts{passive: true, ajax: true, disruptive: true, gentle: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
+		{zapActiveOpts{ajax: true, disruptive: true, noDoS: true}, []string{"passiveScan-config", "spider", "spiderAjax", "activeScan", "report"}, "9"},
+		{zapActiveOpts{passive: true, disruptive: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
 	} {
 		plan := zapPlanActive(page, c.o)
 		if got := planJobs(plan); !slices.Equal(got, c.jobs) {
@@ -90,81 +94,101 @@ func TestZapAjax_PlanOrderAndWhatItClicks(t *testing.T) {
 		if got := planParam(planJob(t, plan, "activeScan", 0), "maxScanDurationInMins"); got != c.active {
 			t.Errorf("%+v: the active scan's cap %s, want %s", c.o, got, c.active)
 		}
-		if got := planParam(planJob(t, plan, "spider", 0), "postForm"); got != strconv.FormatBool(c.forms) {
-			t.Errorf("%+v: the spider's postForm %s", c.o, got)
-		}
-		if c.o.passive && c.o.ajax {
-			if planParam(planJob(t, plan, "passiveScan-wait", 0), "maxDuration") != "1" || planParam(planJob(t, plan, "passiveScan-wait", 1), "maxDuration") != "3" {
-				t.Errorf("%+v: the passive waits around the AJAX spider: %s", c.o, plan)
-			}
-		}
-		if !c.o.ajax {
-			if strings.Contains(plan, "spiderAjax") || strings.Contains(plan, "excludedElements") {
+		if !c.o.runsAjax() {
+			if strings.Contains(plan, "spiderAjax") || strings.Contains(plan, "excludedElements") || strings.Contains(plan, zapPrePassiveReportName) {
 				t.Fatalf("%+v: the AJAX spider is in a plan without it", c.o)
 			}
 			continue
 		}
+		if c.o.passive {
+			if planParam(planJob(t, plan, "passiveScan-wait", 0), "maxDuration") != "2" || planParam(planJob(t, plan, "passiveScan-wait", 1), "maxDuration") != "2" ||
+				!strings.Contains(planJob(t, plan, "report", 0), `reportFile: "`+zapPrePassiveReportName+`"`) || !strings.Contains(planJob(t, plan, "report", 1), `reportFile: "passive.json"`) {
+				t.Errorf("%+v: the passive waits and reports around the AJAX spider: %s", c.o, plan)
+			}
+		}
 		job := planJob(t, plan, "spiderAjax", 0)
 		for key, want := range map[string]string{"context": "page", "url": `"` + page.url + `"`, "maxDuration": "3", "maxCrawlDepth": "5", "numberOfBrowsers": "1",
 			"browserId": "firefox-headless", "inScopeOnly": "true", "scopeCheck": "Strict", "logoutAvoidance": "true", "runOnlyIfModern": "false",
-			"clickElemsOnce": "true", "clickDefaultElems": strconv.FormatBool(c.forms), "randomInputs": strconv.FormatBool(c.forms)} {
+			"clickElemsOnce": "true", "clickDefaultElems": "true", "randomInputs": "true"} {
 			if got := planParam(job, key); got != want {
 				t.Errorf("%+v: spiderAjax %s = %q, want %q", c.o, key, got, want)
 			}
 		}
-		links := strings.Contains(job, "      elements:\n        - \"a\"\n      excludedElements:")
-		if links == c.forms {
-			t.Errorf("%+v: links only %v, forms %v: %s", c.o, links, c.forms, job)
+		if strings.Contains(job, "      elements:") {
+			t.Errorf("%+v: a list of elements: %s", c.o, job)
 		}
 	}
 }
 
-// Every element the AJAX spider may click has one short exclusion per destructive word, in both modes (an XPath that joins words
-// with "or" was ignored by ZAP on a test page): ZAP refuses a repeated description, and an XPath is one contains() of one word.
+// Every element the AJAX spider may click has short exclusions per destructive word, one contains() each (an XPath that joins words
+// with "or" was ignored by ZAP on a test page): its label (text, title, aria-label, link, script; an input's value), its class and
+// id, and an icon inside it. ZAP refuses a repeated description. The Vietnamese words match in capitals too.
 func TestZapAjax_DestructiveElementsAreNeverClicked(t *testing.T) {
 	t.Parallel()
 	page := zapActivePage(t, api.ZapKindIP)
+	job := planJob(t, zapPlanActive(page, zapActiveOpts{ajax: true, disruptive: true}), "spiderAjax", 0)
 	entryRE := regexp.MustCompile(`(?m)^        - description: "([^"]+)"\n          element: "([a-z]+)"\n          xpath: "([^"\n]+)"$`)
-	for _, forms := range []bool{false, true} {
-		o := zapActiveOpts{ajax: true, disruptive: forms}
-		job := planJob(t, zapPlanActive(page, o), "spiderAjax", 0)
-		tags := []string{"a"}
-		if forms {
-			tags = []string{"a", "button", "input"}
+	entries := entryRE.FindAllStringSubmatch(job, -1)
+	if len(entries) == 0 || strings.Count(job, "- description: ") != len(entries) {
+		t.Fatalf("%d exclusions read of %d: %s", len(entries), strings.Count(job, "- description: "), job)
+	}
+	seen := map[string]string{}
+	for _, e := range entries {
+		desc, tag, xp := e[1], e[2], e[3]
+		if _, dup := seen[desc]; dup {
+			t.Fatalf("the description %q twice (ZAP refuses the job)", desc)
 		}
-		entries := entryRE.FindAllStringSubmatch(job, -1)
-		if len(entries) != len(tags)*len(zapAjaxWords) || strings.Count(job, "- description: ") != len(entries) {
-			t.Fatalf("forms %v: %d exclusions, want %d: %s", forms, len(entries), len(tags)*len(zapAjaxWords), job)
+		seen[desc] = xp
+		if !slices.Contains(zapAjaxDefaultTags, tag) || !strings.HasPrefix(xp, "//"+tag+"[") || strings.Count(xp, "contains(") != 1 || strings.Contains(xp, " or ") ||
+			utf8.RuneCountInString(xp) > 220 {
+			t.Errorf("%q", e[0])
 		}
-		seen := map[string]bool{}
-		for _, e := range entries {
-			desc, tag, xp := e[1], e[2], e[3]
-			if seen[desc] {
-				t.Fatalf("forms %v: the description %q twice (ZAP refuses the job)", forms, desc)
+	}
+	for _, tag := range zapAjaxDefaultTags {
+		for _, w := range []string{"delete", "remove", "trash", "drop", "reset", "erase", "destroy", "purge", "wipe", "truncate", "logout", "sign out",
+			"xóa", "xoá", "hủy", "huỷ", "đặt lại", "đăng xuất", "gỡ"} {
+			if xp, ok := seen[tag+": "+w]; !ok || !strings.HasSuffix(xp, "'"+w+"')]") || !strings.Contains(xp, "@href") || !strings.Contains(xp, "@onclick") {
+				t.Errorf("%s labelled %q may be clicked: %q", tag, w, xp)
 			}
-			seen[desc] = true
-			word := strings.TrimPrefix(desc, tag+": ")
-			if !slices.Contains(tags, tag) || !strings.HasPrefix(xp, "//"+tag+"[") || strings.Count(xp, "contains(") != 1 || strings.Contains(xp, " or ") ||
-				!strings.HasSuffix(xp, ", '"+word+"')]") || len(xp) > 200 {
-				t.Errorf("forms %v: %q", forms, e[0])
-			}
 		}
-		for _, tag := range tags {
-			for _, w := range []string{"delete", "remove", "drop", "reset", "erase", "destroy", "purge", "wipe", "truncate", "logout", "sign out", "xóa", "xoá"} {
-				if !seen[tag+": "+w] {
-					t.Errorf("forms %v: %s labelled %q may be clicked", forms, tag, w)
-				}
+		for _, w := range []string{"delete", "remove", "trash"} { // a class or id word: matched whole ("fa-trash", not "trashy")
+			if xp := seen[tag+": "+w+" (class)"]; !strings.Contains(xp, "concat(@class, ' ', @id)") || !strings.HasSuffix(xp, "' "+w+" ')]") {
+				t.Errorf("%s with a class or id %q may be clicked: %q", tag, w, xp)
+			}
+			xp, icon := seen[tag+": "+w+" (icon)"]
+			if icon != (tag != "input") || icon && (!strings.HasPrefix(xp, "//"+tag+"[.//*[") || !strings.Contains(xp, "concat(@class, ' ', @alt)")) {
+				t.Errorf("%s with an icon %q inside: %q (%v)", tag, w, xp, icon)
 			}
 		}
 	}
+	if !strings.Contains(seen["input: delete"], "concat(@value, ") || !strings.Contains(seen["a: delete"], "concat(., ") {
+		t.Fatal("the label an exclusion reads")
+	}
+	// translate() folds every capital letter a word may be written in: ASCII, and each letter of the words beyond it
+	label := regexp.MustCompile(`translate\(concat\([^)]*\), '([^']*)', '([^']*)'\)`).FindStringSubmatch(seen["a: xóa"])
+	if label == nil || utf8.RuneCountInString(label[1]) != utf8.RuneCountInString(label[2]) {
+		t.Fatalf("the label's translate(): %q", seen["a: xóa"])
+	}
+	up, low := []rune(label[1]), []rune(label[2])
 	for _, w := range zapAjaxWords {
 		if w != strings.ToLower(w) || strings.ContainsAny(w, `'"\`) || strings.TrimSpace(w) != w {
 			t.Errorf("the word %q cannot be matched as written", w)
 		}
+		for _, r := range w {
+			if !unicode.IsLetter(r) {
+				continue
+			}
+			if i := slices.Index(low, r); i < 0 || up[i] != unicode.ToUpper(r) {
+				t.Errorf("%q in capitals (%q) is not folded", w, unicode.ToUpper(r))
+			}
+		}
 	}
-	// an input's label is its value; a link's and a button's their text
-	if !strings.Contains(zapAjaxXPath("input", "delete"), "concat(@value, ") || !strings.Contains(zapAjaxXPath("a", "delete"), "concat(., ") {
-		t.Fatal("the label an exclusion reads")
+	// a multi-word or Vietnamese word is no class word
+	if _, ok := seen["a: sign out (class)"]; ok {
+		t.Error("a class word with a space")
+	}
+	if _, ok := seen["a: xóa (icon)"]; ok {
+		t.Error("an icon word beyond ASCII")
 	}
 }
 
@@ -172,7 +196,7 @@ func TestZapAjax_DestructiveElementsAreNeverClicked(t *testing.T) {
 func TestZapAjax_TheConsoleExcludeHoldsForTheAjaxSpider(t *testing.T) {
 	t.Parallel()
 	page := zapActivePage(t, api.ZapKindIP)
-	for _, o := range []zapActiveOpts{{ajax: true}, {ajax: true, passive: true, disruptive: true}} {
+	for _, o := range []zapActiveOpts{{ajax: true, disruptive: true}, {ajax: true, passive: true, disruptive: true}} {
 		plan := zapPlanActive(page, o)
 		if planParam(planJob(t, plan, "spiderAjax", 0), "context") != "page" || strings.Count(plan, "- name: ") != 1 ||
 			!slices.Equal(planExcludes(t, plan), []string{zapNeverRE(page.url)}) || planParam(planJob(t, plan, "spiderAjax", 0), "inScopeOnly") != "true" {
@@ -181,15 +205,16 @@ func TestZapAjax_TheConsoleExcludeHoldsForTheAjaxSpider(t *testing.T) {
 	}
 }
 
-// The container of a run with the AJAX spider, exactly: ZAP's home, /tmp and the work folder noexec, the driver folder alone exec
-// (nosuid, nodev, 64 MiB), Firefox's one variable, 3 GiB without swap, the OOM killer's first pick; heap and pids unchanged. The
-// validator takes both shapes and nothing in between.
+// The container of a run with the AJAX spider, exactly: ZAP's home, /tmp, /var/tmp, /run and the work folder noexec, the driver
+// folder alone exec (nosuid, nodev, 64 MiB), Firefox's one variable, 3 GiB without swap, the OOM killer's first pick; heap and pids
+// unchanged. The validator takes both shapes and nothing in between.
 func TestZapAjax_ArgvIsFixedAndValidated(t *testing.T) {
 	t.Parallel()
 	const state, wrk = "/var/lib/vedette-host", "/var/lib/vedette-host/zap/wrk"
 	head := "--module /usr/lib/vedette/apparmor-containers.conf run --rm --pull=never --name vedette-zap --label io.vedette.owner=vedette-host --network vedette-zap --dns none" +
 		" --add-host www.example.com:" + zapTestIP + " --cap-drop ALL --security-opt no-new-privileges --read-only" +
-		" --tmpfs /home/zap:rw,noexec,nosuid,nodev,size=512m,mode=1777 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m"
+		" --tmpfs /home/zap:rw,noexec,nosuid,nodev,size=512m,mode=1777 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m" +
+		" --tmpfs /var/tmp:rw,noexec,nosuid,nodev,size=16m --tmpfs /run:rw,noexec,nosuid,nodev,size=16m"
 	tail := " --pids-limit=512 --no-healthcheck --workdir /zap/wrk " + zapImage + " zap.sh -cmd -silent -Xmx1g -autorun /zap/wrk/plan.yaml"
 	vol := " --volume " + wrk + ":/zap/wrk:rw,nosuid,nodev,noexec --user 1000:1000"
 	page := zapActivePage(t, api.ZapKindDomain)
@@ -215,6 +240,9 @@ func TestZapAjax_ArgvIsFixedAndValidated(t *testing.T) {
 		"the driver folder without it":  slices.Insert(slices.Clone(without), at(without, "--volume"), "--tmpfs", zapDriverTmpfs),
 		"the home that allows exec":     set(with, at(with, "/home/zap:rw,noexec,nosuid,nodev,size=512m,mode=1777"), "/home/zap:rw,size=512m,mode=1777"),
 		"/tmp that allows exec":         set(with, at(with, "/tmp:rw,noexec,nosuid,nodev,size=256m"), "/tmp:rw,size=256m"),
+		"/var/tmp that allows exec":     set(with, at(with, zapVarTmpTmpfs), "/var/tmp:rw,size=16m"),
+		"/run that allows exec":         set(without, at(without, zapRunTmpfs), "/run:rw,size=16m"),
+		"podman's own /run":             slices.Delete(slices.Clone(with), at(with, zapRunTmpfs)-1, at(with, zapRunTmpfs)+1),
 		"a driver folder with suid":     set(with, at(with, zapDriverTmpfs), "/home/zap/.ZAP/webdriver:rw,exec,size=64m,mode=1777"),
 		"exec somewhere else":           set(with, at(with, zapDriverTmpfs), "/zap/wrk:rw,exec,nosuid,nodev,size=64m,mode=1777"),
 		"another variable":              set(with, at(with, zapAjaxEnv), "LD_PRELOAD=/zap/wrk/x.so"),
@@ -245,34 +273,34 @@ func TestZapAjax_MemoryGuardBoundaries(t *testing.T) {
 	const gib = 1 << 20 // kiB
 	big, avail := int64(bigCoreMinKiB), int64(7*gib/2)
 	for _, c := range []struct {
-		name  string
-		text  []byte
-		fits  bool
-		avMiB int64
+		name         string
+		text         []byte
+		fits         bool
+		avMiB, toMiB int64
 	}{
-		{"7 GiB box, 5 GiB available (a test box at rest)", meminfo(7*gib, 5*gib), true, 5 << 10},
-		{"available exactly 3.5 GiB", meminfo(big, avail), true, 3584},
-		{"available 1 kiB under 3.5 GiB", meminfo(big, avail-1), false, 3583},
-		{"available 1 kiB over 3.5 GiB", meminfo(big, avail+1), true, 3584},
-		{"MemTotal exactly 6.5 GiB", meminfo(big, 4*gib), true, 4 << 10},
-		{"MemTotal 1 kiB under 6.5 GiB", meminfo(big-1, 4*gib), false, 4 << 10},
-		{"a 6 GB box with everything free", meminfo(5600<<10, 5000<<10), false, 5000},
-		{"a 4 GB box", meminfo(4*gib, 3*gib), false, 3 << 10},
-		{"no MemAvailable line", []byte("MemTotal: 16777216 kB\nMemFree: 8388608 kB\n"), false, 0},
-		{"no MemTotal line", []byte("MemAvailable: 8388608 kB\n"), false, 8 << 10},
-		{"a value that is not a number", []byte("MemTotal: x kB\nMemAvailable: 8388608 kB\n"), false, 8 << 10},
-		{"a negative value", []byte("MemTotal: 16777216 kB\nMemAvailable: -1 kB\n"), false, 0},
-		{"another unit", []byte("MemTotal: 16 GB\nMemAvailable: 8 GB\n"), false, 0},
-		{"empty", nil, false, 0},
+		{"7 GiB box, 5 GiB available (a test box at rest)", meminfo(7*gib, 5*gib), true, 5 << 10, 7 << 10},
+		{"available exactly 3.5 GiB", meminfo(big, avail), true, 3584, 6656},
+		{"available 1 kiB under 3.5 GiB", meminfo(big, avail-1), false, 3583, 6656},
+		{"available 1 kiB over 3.5 GiB", meminfo(big, avail+1), true, 3584, 6656},
+		{"MemTotal exactly 6.5 GiB", meminfo(big, 4*gib), true, 4 << 10, 6656},
+		{"MemTotal 1 kiB under 6.5 GiB", meminfo(big-1, 4*gib), false, 4 << 10, 6655},
+		{"a 6 GB box with everything free", meminfo(5600<<10, 5000<<10), false, 5000, 5600},
+		{"a 4 GB box", meminfo(4*gib, 3*gib), false, 3 << 10, 4 << 10},
+		{"no MemAvailable line", []byte("MemTotal: 16777216 kB\nMemFree: 8388608 kB\n"), false, 0, 16 << 10},
+		{"no MemTotal line", []byte("MemAvailable: 8388608 kB\n"), false, 8 << 10, 0},
+		{"a value that is not a number", []byte("MemTotal: x kB\nMemAvailable: 8388608 kB\n"), false, 8 << 10, 0},
+		{"a negative value", []byte("MemTotal: 16777216 kB\nMemAvailable: -1 kB\n"), false, 0, 16 << 10},
+		{"another unit", []byte("MemTotal: 16 GB\nMemAvailable: 8 GB\n"), false, 0, 0},
+		{"empty", nil, false, 0, 0},
 	} {
-		fits, av := zapAjaxFits(c.text)
-		if fits != c.fits || av != c.avMiB {
-			t.Errorf("%s: fits %v (%d MiB), want %v (%d MiB)", c.name, fits, av, c.fits, c.avMiB)
+		fits, m := zapAjaxFits(c.text)
+		if fits != c.fits || m.availMiB != c.avMiB || m.totalMiB != c.toMiB {
+			t.Errorf("%s: fits %v (%+v), want %v (%d, %d MiB)", c.name, fits, m, c.fits, c.avMiB, c.toMiB)
 		}
 	}
 }
 
-// ajaxWorld is a zapWorld whose box has the memory text given ("" none) and whose ZAP prints out.
+// ajaxWorld is a zapWorld whose box has the memory text given (nil: none) and whose ZAP prints out.
 func ajaxWorld(t *testing.T, mem []byte, out string) *zapWorld {
 	t.Helper()
 	w := newZapWorld(t, Deps{})
@@ -306,39 +334,50 @@ func (l *logLines) has(part string) bool {
 const zapAjaxFoundOut = "Job spider finished, time taken: 00:00:18\nJob spiderAjax started\nJob spiderAjax found 1,170 URLs\nJob spiderAjax finished, time taken: 00:03:00\n" +
 	"Job activeScan started\nJob activeScan finished, time taken: 00:09:00\n"
 
-// A run that asks for the AJAX spider on a box with the memory runs it: the plan has the job, the container is the AJAX one, and the
-// result says it ran (ZAP's own line) with the memory read; on a box without the memory, or whose memory cannot be read, the page
-// runs without it at the old cap and the result and the log say why; a run that does not ask never reads the memory.
+// A run that asks for the AJAX spider with forms posted, on a page that is not gentle and a box with the memory, runs it: the plan has
+// the job, the container is the AJAX one, and the result says it ran (ZAP's own line) with the memory read and the thresholds. Asked
+// for without forms posted, or on a gentle page, it does not run and the memory is not read ("settings"); on a box without the
+// memory, or whose memory cannot be read, the page runs without it at the old cap ("memory"); a run that does not ask says "off".
 func TestZapAjax_TheGuardDecidesRightBeforeTheRun(t *testing.T) {
 	t.Parallel()
 	const gib = 1 << 20
+	forms := zapPass{active: true, ajax: true, disruptive: true}
+	links, noChange, gentle, notAsked := forms, forms, forms, forms
+	links.disruptive, noChange.noChange, gentle.gentle, notAsked.ajax = false, true, true, false
 	for _, c := range []struct {
 		name    string
-		ask     bool
+		pass    zapPass
 		mem     []byte
 		out     string
 		ajax    string
-		memMiB  int64
+		avMiB   int64
 		inPlan  bool
 		logPart string
 	}{
-		{"room for it", true, meminfo(7*gib, 5*gib), zapAjaxFoundOut, api.ZapAjaxRan, 5 << 10, true, "AJAX spider (headless Firefox) 3 minutes, depth 5, links only"},
-		{"too little available", true, meminfo(7*gib, 3*gib), zapAjaxFoundOut, api.ZapAjaxMemory, 3 << 10, false, "the AJAX spider does not run on this page: 3072 MiB of memory available"},
-		{"a small box", true, meminfo(4*gib, 3800<<10), zapAjaxFoundOut, api.ZapAjaxMemory, 3800, false, "the AJAX spider does not run"},
-		{"memory not readable", true, nil, zapAjaxFoundOut, api.ZapAjaxMemory, 0, false, "the AJAX spider does not run"},
-		{"its browser loaded nothing", true, meminfo(7*gib, 5*gib), "Job spiderAjax found 0 URLs\nJob activeScan finished, time taken: 00:01:00\n", api.ZapAjaxNoURLs, 5 << 10, true, "the AJAX spider found no URL"},
-		{"ZAP never said", true, meminfo(7*gib, 5*gib), "Job activeScan finished, time taken: 00:01:00\n", api.ZapAjaxNoURLs, 5 << 10, true, "the AJAX spider found no URL"},
-		{"not asked", false, meminfo(7*gib, 5*gib), zapAjaxFoundOut, api.ZapAjaxOff, 0, false, "active web scan of"},
+		{"room for it", forms, meminfo(7*gib, 5*gib), zapAjaxFoundOut, api.ZapAjaxRan, 5 << 10, true, "AJAX spider (headless Firefox) 3 minutes, depth 5, links, buttons and form fields"},
+		{"too little available", forms, meminfo(7*gib, 3*gib), zapAjaxFoundOut, api.ZapAjaxMemory, 3 << 10, false, "the AJAX spider does not run on this page: 3072 MiB of memory available of 7168 MiB"},
+		{"a small box", forms, meminfo(4*gib, 3800<<10), zapAjaxFoundOut, api.ZapAjaxMemory, 3800, false, "the AJAX spider does not run"},
+		{"memory not readable", forms, nil, zapAjaxFoundOut, api.ZapAjaxMemory, 0, false, "the AJAX spider does not run"},
+		{"its browser loaded nothing", forms, meminfo(7*gib, 5*gib), "Job spiderAjax found 0 URLs\nJob activeScan finished, time taken: 00:01:00\n", api.ZapAjaxNoURLs, 5 << 10, true, "the AJAX spider found no URL"},
+		{"ZAP never said", forms, meminfo(7*gib, 5*gib), "Job activeScan finished, time taken: 00:01:00\n", api.ZapAjaxNoURLs, 5 << 10, true, "the AJAX spider found no URL"},
+		{"no forms posted", links, meminfo(7*gib, 5*gib), zapAjaxFoundOut, api.ZapAjaxSettings, 0, false, "it runs only when forms are posted"},
+		{"no data-change checks", noChange, meminfo(7*gib, 5*gib), zapAjaxFoundOut, api.ZapAjaxSettings, 0, false, "it runs only when forms are posted"},
+		{"a gentle page", gentle, meminfo(7*gib, 5*gib), zapAjaxFoundOut, api.ZapAjaxSettings, 0, false, "on a page that is not gentle"},
+		{"not asked", notAsked, meminfo(7*gib, 5*gib), zapAjaxFoundOut, api.ZapAjaxOff, 0, false, "active web scan of"},
 	} {
 		w := ajaxWorld(t, c.mem, c.out)
 		var l logLines
-		got, err := w.o.zapRun(t.Context(), l.log, zapActivePage(t, api.ZapKindIP), zapPass{active: true, ajax: c.ask})
+		got, err := w.o.zapRun(t.Context(), l.log, zapActivePage(t, api.ZapKindIP), c.pass)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		res := got.(api.ZapActiveResult)
-		if res.Ajax != c.ajax || res.MemAvailableMB != c.memMiB {
-			t.Errorf("%s: ajax %q (%d MiB), want %q (%d MiB)", c.name, res.Ajax, res.MemAvailableMB, c.ajax, c.memMiB)
+		if res.Ajax != c.ajax || res.MemAvailableMB != c.avMiB {
+			t.Errorf("%s: ajax %q (%d MiB), want %q (%d MiB)", c.name, res.Ajax, res.MemAvailableMB, c.ajax, c.avMiB)
+		}
+		read := c.ajax == api.ZapAjaxRan || c.ajax == api.ZapAjaxNoURLs || c.ajax == api.ZapAjaxMemory && c.mem != nil
+		if read != (res.AjaxMinAvailableMB == 3584 && res.AjaxMinTotalMB == 6656) || read && res.MemTotalMB == 0 {
+			t.Errorf("%s: the guard's reading and thresholds: %+v", c.name, res)
 		}
 		inPlan := strings.Contains(w.plan, "spiderAjax")
 		if inPlan != c.inPlan || !slices.Equal(w.runArgv, zapActivePage(t, api.ZapKindIP).activeArgv(filepath.Join(w.o.zapDir(), "wrk"), c.inPlan)) {
@@ -347,12 +386,6 @@ func TestZapAjax_TheGuardDecidesRightBeforeTheRun(t *testing.T) {
 		if res.CutShort != (c.ajax == api.ZapAjaxRan) { // ZAP's line says 9 minutes: the cap of a run with the AJAX spider, not of one without
 			t.Errorf("%s: cut short %v", c.name, res.CutShort)
 		}
-		if mem := slices.Contains(w.runArgv, "--memory=3g"); mem != c.inPlan {
-			t.Errorf("%s: 3 GiB %v with the AJAX spider %v", c.name, mem, c.inPlan)
-		}
-		if want := "maxScanDurationInMins: 12"; !c.inPlan && !strings.Contains(w.plan, want) {
-			t.Errorf("%s: a run without the AJAX spider keeps the active scan's 12 minutes: %s", c.name, w.plan)
-		}
 		if !l.has(c.logPart) {
 			t.Errorf("%s: no log line with %q: %q", c.name, c.logPart, l.lines)
 		}
@@ -360,18 +393,46 @@ func TestZapAjax_TheGuardDecidesRightBeforeTheRun(t *testing.T) {
 	}
 }
 
-// A run with its passive pass carries what became of the AJAX spider in both reports' result, also when its active part ended without
-// a report: the passive report was written after the AJAX spider.
-func TestZapAjax_ThePassiveReportCarriesIt(t *testing.T) {
+// A run with its passive pass carries what became of the AJAX spider in its result also when its active part ended without a report,
+// and keeps the passive report written before the browser started (core tells the alerts only the AJAX spider's pages showed by
+// it); a run whose ZAP did not write it keeps none.
+func TestZapAjax_ThePassiveReportsCarryIt(t *testing.T) {
 	t.Parallel()
-	w := ajaxWorld(t, meminfo(7<<20, 5<<20), "Job spiderAjax found 138 URLs\n")
-	w.passive, w.report, w.runCode = []byte(`{"site":[]}`), nil, 137
-	got, err := w.o.zapRun(t.Context(), nolog, zapActivePage(t, api.ZapKindIP), zapPass{active: true, passive: true, ajax: true})
-	if err != nil {
-		t.Fatal(err)
+	for _, pre := range [][]byte{[]byte(`{"site":[{"pre":1}]}`), nil} {
+		w := ajaxWorld(t, meminfo(7<<20, 5<<20), "Job spiderAjax found 138 URLs\n")
+		w.passive, w.prePassive, w.report, w.runCode = []byte(`{"site":[]}`), pre, nil, 137
+		got, err := w.o.zapRun(t.Context(), nolog, zapActivePage(t, api.ZapKindIP), zapPass{active: true, passive: true, ajax: true, disruptive: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := got.(api.ZapActiveResult)
+		if res.PassiveReportID == "" || res.ActiveFailed != api.CodeZapFailed || res.Ajax != api.ZapAjaxRan || res.MemAvailableMB != 5<<10 {
+			t.Fatalf("%+v", res)
+		}
+		if (res.PassivePreReportID != "") != (pre != nil) || res.PassivePreReportID == res.PassiveReportID {
+			t.Fatalf("pre-AJAX report %q (written %v)", res.PassivePreReportID, pre != nil)
+		}
+		if pre != nil {
+			b, err := os.ReadFile(filepath.Join(w.o.zapDir(), res.PassivePreReportID+".json")) //nolint:gosec // the test's own state folder
+			if err != nil || !bytes.Equal(b, pre) {
+				t.Fatalf("the pre-AJAX report kept: %q %v", b, err)
+			}
+		}
+		w.cleanedUp(t)
 	}
-	if res := got.(api.ZapActiveResult); res.PassiveReportID == "" || res.ActiveFailed != api.CodeZapFailed || res.Ajax != api.ZapAjaxRan || res.MemAvailableMB != 5<<10 {
-		t.Fatalf("%+v", res)
+	// a full run says the same, and a run without the AJAX spider keeps no pre-AJAX report even when one is there
+	w := ajaxWorld(t, meminfo(7<<20, 5<<20), zapAjaxFoundOut)
+	w.passive, w.prePassive = []byte(`{"site":[]}`), []byte(`{"site":[]}`)
+	got, err := w.o.zapRun(t.Context(), nolog, zapActivePage(t, api.ZapKindIP), zapPass{active: true, passive: true, ajax: true, disruptive: true})
+	if res := got.(api.ZapActiveResult); err != nil || res.PassivePreReportID == "" || res.ReportID == "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	w.cleanedUp(t)
+	w = ajaxWorld(t, meminfo(7<<20, 5<<20), zapAjaxFoundOut)
+	w.passive, w.prePassive = []byte(`{"site":[]}`), []byte(`{"site":[]}`)
+	got, err = w.o.zapRun(t.Context(), nolog, zapActivePage(t, api.ZapKindIP), zapPass{active: true, passive: true, ajax: true})
+	if res := got.(api.ZapActiveResult); err != nil || res.PassivePreReportID != "" || res.Ajax != api.ZapAjaxSettings {
+		t.Fatalf("%+v %v", res, err)
 	}
 	w.cleanedUp(t)
 }

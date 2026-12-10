@@ -43,20 +43,24 @@ const (
 	passActive = "active"
 )
 
-// webActiveToolOf is the tool of a page's probe-log row, written before ZAP starts on it: the spiders (forms posted, and the AJAX
-// spider's buttons and form fields, only with the disruptive rules and the data-change checks: the host's postsForms), the rules
-// and their bounds. combined: the page's passive scan in the same run (CombinedWebScanner), one row for both. The scan module
-// keeps 300 characters of it, "exposure: " first (TestZapAjax_TheProbeLogSaysItFirst).
-func webActiveToolOf(m ScanMode, combined bool) string {
-	forms, clicks := "forms sent with GET only", "links only"
-	if m.Disruptive && m.Change {
-		forms, clicks = "forms posted", "links, buttons and form fields"
+// webActiveToolOf is the tool of a page's probe-log row of target t, written before ZAP starts on it: the spiders (forms posted, and
+// the AJAX spider with its buttons and form fields, only with the disruptive rules and the data-change checks, the AJAX spider never
+// at the gentle speed: ScanTarget.WebAjax), the rules and their bounds. combined: the page's passive scan in the same run
+// (CombinedWebScanner), one row for both. The scan module keeps 300 characters of it, "exposure: " first
+// (TestZapAjax_TheProbeLogSaysItFirst).
+func webActiveToolOf(t ScanTarget, combined bool) string {
+	m := t.Mode
+	spiders := "spider 2 min, depth 5, forms sent with GET only; no AJAX spider"
+	switch {
+	case t.WebAjax():
+		spiders = "spider 2 min, depth 5, forms posted; AJAX spider 3 min if memory allows: links, buttons, form fields, never delete/reset/logout"
+	case m.WebForms():
+		spiders = "spider 2 min, depth 5, forms posted; no AJAX spider (gentle)"
 	}
 	rules := "disruptive rules off"
 	if m.Disruptive {
 		rules = "disruptive rules on"
 	}
-	spiders := "spider 2 min, depth 5, " + forms + "; AJAX spider 3 min if memory allows, " + clicks + ", never delete/reset/logout"
 	active := "active rules 12 min (9 after AJAX), 2 threads, 100 ms apart; " + rules
 	if combined {
 		return "ZAP passive and active scan in one run: " + spiders + "; passive rules; then " + active
@@ -196,7 +200,7 @@ func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage)
 		call.narrowed = true
 		pst.Mode = pst.Mode.withoutDisruptive()
 	}
-	call.tool = webActiveToolOf(pst.Mode, false)
+	call.tool = webActiveToolOf(pst, false)
 	call.st = pst
 	return call, nil
 }
@@ -232,17 +236,18 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 		return c, nil
 	}
 	pages = slices.DeleteFunc(slices.Clone(pages), func(p WebPage) bool { return st.Skips(p.Port) }) // never a port the settings skip
-	consoles := 0                                                                                    // an admin console at the root of its port: passive only, never attacked (its passive step never ran it ahead)
+	// an admin console, or a page whose root this scan did not read: passive only, never attacked (its passive step never ran it ahead)
+	blocked := 0
 	pages = slices.DeleteFunc(pages, func(p WebPage) bool {
-		product := webConsole(c, p)
-		if product != "" {
-			consoles++
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(fmt.Sprintf(notActiveConsole, p.URL, product), maxLineText)})
+		line := activeBlock(c, p)
+		if line != "" {
+			blocked++
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: line})
 		}
-		return product != ""
+		return line != ""
 	})
-	if len(pages) == 0 && consoles > 0 {
-		rs.skip(ctx, stepKeyZAPActive, "Every web page read is an admin console, which the active web scan does not attack.")
+	if len(pages) == 0 && blocked > 0 {
+		rs.skip(ctx, stepKeyZAPActive, "No web page read is one the active web scan attacks: each is an admin console, or its root was not read in this scan.")
 		return c, nil
 	}
 	aw, _ := s.cfg.Web.(ActiveWebScanner)
@@ -504,7 +509,7 @@ func (s *Service) aheadCall(ctx context.Context, st, passive ScanTarget, page We
 	if err != nil || call.line != "" || !slices.Equal(call.st.SkipPaths, passive.SkipPaths) {
 		return activeCall{}, false, err
 	}
-	call.tool = webActiveToolOf(call.st.Mode, true)
+	call.tool = webActiveToolOf(call.st, true)
 	return call, true, nil
 }
 

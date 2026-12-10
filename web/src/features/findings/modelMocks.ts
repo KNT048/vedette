@@ -648,6 +648,7 @@ async function affectedAndHandled(request: Request, resolution: 'accepted' | 'mi
   if (note.length < 3) return mitigated ? fail(400, 'measure_required', MEASURE_REQUIRED) : fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
   if (!mitigated && !untilOk(String(b.until ?? ''))) return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
   if (mitigated && b.review !== undefined && !untilOk(String(b.review))) return fail(400, 'bad_review', BAD_REVIEW)
+  if (mitigated && !b.software && !b.question) return fail(400, 'invalid', 'Mark one software line or one CVE mitigated: a measure blocks the way into one service, not a whole device.')
   const until = mitigated ? null : b.until!
   const review = mitigated ? b.review ?? dayAfter(new Date(), MITIGATION_REVIEW_DAYS) : null
   const user = who(), at = nowIso()

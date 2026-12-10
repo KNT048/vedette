@@ -49,6 +49,7 @@ func transitionStates() map[string]Finding {
 		"mitigated":                             mitigated(dayOf(t0).AddDate(0, 0, 80), time.Time{}),
 		"mitigated, review due":                 mitigated(dayOf(t0), time.Time{}),
 		"mitigated, not seen":                   mitigated(dayOf(t0).AddDate(0, 0, 80), t0.Add(-30*time.Minute)),
+		"mitigated, network silent":             undetected(mitigated(dayOf(t0).AddDate(0, 0, 80), time.Time{})),
 		"accepted":                              accepted(dayOf(t0).AddDate(0, 0, 10), true),
 		"accepted, last day over":               accepted(dayOf(t0).AddDate(0, 0, -2), true),
 		"accepted, over, not detected":          accepted(dayOf(t0).AddDate(0, 0, -2), false),
@@ -71,7 +72,11 @@ func beforeTheGate(f Finding) Finding {
 // The triggers of the table test, all at t0.
 func transitionTriggers() map[string]Trigger {
 	det := func(basis DetectionBasis, v Verified, read time.Time) Trigger {
-		return Trigger{Kind: TrDetected, At: t0, Detection: Detection{SoftwareID: "s-1", Basis: basis, Verified: v, MatchedVersion: "1.0", ProductKey: "acme|app", ReadAt: read, Urgency: 2}}
+		d := Detection{SoftwareID: "s-1", Basis: basis, Verified: v, MatchedVersion: "1.0", ProductKey: "acme|app", ReadAt: read, Urgency: 2}
+		if basis == DetectBannerVersion { // a network scan's banner of the service
+			d.Evidence = &Evidence{Read: &Reading{Software: "App", Source: "nmap", Version: "1.0", At: read}}
+		}
+		return Trigger{Kind: TrDetected, At: t0, Detection: d}
 	}
 	gone := func(via Via, from, to string) Trigger {
 		return Trigger{Kind: TrGone, At: t0, Via: via, FromVersion: from, ToVersion: to, Actor: map[bool]string{true: "bob@example.com"}[via == ViaNotInstalled]}
@@ -99,7 +104,10 @@ func transitionTriggers() map[string]Trigger {
 		"handle mitigated":             handle(ResolutionMitigated, "SSH turned off, console only"),
 		"handle mitigated, no measure": handle(ResolutionMitigated, " "),
 		"reached, new reading": {Kind: TrReached, At: t0, Detection: Detection{SoftwareID: "s-1", Basis: DetectBannerVersion, Verified: VerifiedNo,
-			MatchedVersion: "1.0", ReadAt: t0}},
+			MatchedVersion: "1.0", ReadAt: t0, Evidence: &Evidence{Read: &Reading{Software: "App", Source: "nmap", Version: "1.0", At: t0}}}},
+		"detected, the device's own announcement": {Kind: TrDetected, At: t0, Detection: Detection{SoftwareID: "s-1", Basis: DetectBannerVersion,
+			Verified: VerifiedNo, MatchedVersion: "1.0", ProductKey: "acme|app", ReadAt: t0, Urgency: 2,
+			Evidence: &Evidence{Read: &Reading{Software: "App", Source: "passive", Version: "1.0", At: t0}}}},
 		"handle accepted":       handle(ResolutionAccepted, "until the upgrade"),
 		"handle false positive": handle(ResolutionFalsePositive, "lab box"),
 		"handle not relevant":   handle(ResolutionNotRelevant, "not exposed"),

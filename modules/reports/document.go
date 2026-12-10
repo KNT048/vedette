@@ -277,8 +277,9 @@ func buildDocument(in docInput) Document {
 	doc := Document{DefinitionID: in.def.ID, Title: clip(in.def.Name, 120), GeneratedAt: ts(in.now), Org: clip(in.org, 120),
 		Period: DocPeriod{Kind: o.Period, From: ts(from), To: ts(to), TZ: clip(in.loc.String(), 64)}, Options: o}
 
-	var open, fresh, handled []row
-	leftOut := 0 // closed as not relevant in the period, left out by the option
+	var open, fresh, handled, still []row
+	mitigated := 0 // mitigated in the period: still affected, so never counted as handled (findings M-3c)
+	leftOut := 0   // closed as not relevant in the period, left out by the option
 	before, reopened := 0, 0
 	for _, f := range in.findings {
 		if !o.IncludeNotAdded && !f.Device.Added {
@@ -307,10 +308,17 @@ func buildDocument(in docInput) Document {
 		if inPeriod(f.FirstSeen) {
 			fresh = append(fresh, r)
 		}
-		if r.h.handled != nil {
+		switch {
+		case r.h.handled != nil && r.h.handled.Resolution == "mitigated":
+			mitigated++
+		case r.h.handled != nil:
 			handled = append(handled, r)
 		}
+		if !r.h.openAtTo && r.h.handledAtTo != nil && r.h.handledAtTo.Resolution == "mitigated" && !f.FirstSeen.After(to) {
+			still = append(still, r)
+		}
 	}
+	slices.SortStableFunc(still, byUrgency)
 	slices.SortStableFunc(open, byUrgency)
 	slices.SortStableFunc(fresh, func(a, b row) int {
 		if a.h.openAtTo != b.h.openAtTo { // still open first, then what was handled since
@@ -351,6 +359,7 @@ func buildDocument(in docInput) Document {
 	if s.Summary {
 		doc.Summary = summaryOf(open, len(fresh), len(handled), before)
 		doc.Summary.Reopened = reopened
+		doc.Summary.Mitigated, doc.Summary.StillMitigated = mitigated, len(still)
 	}
 	if s.Handled {
 		doc.Handled = handledOf(handled)
@@ -358,6 +367,9 @@ func buildDocument(in docInput) Document {
 	}
 	if s.Open {
 		doc.Open = openOf(open, o.Grouping, reasons)
+		for _, r := range still[:min(len(still), MaxRows)] {
+			doc.Open.Mitigated = append(doc.Open.Mitigated, r.listed(reasons))
+		}
 	}
 	if s.New {
 		items := make([]ReportFinding, 0, min(len(fresh), MaxRows))
@@ -449,7 +461,7 @@ func handledOf(rows []row) *ReportHandled {
 			via = "person"
 		}
 		totals[key{h.Resolution, via}]++
-		if h.Resolution == "patched" || h.Resolution == "mitigated" {
+		if h.Resolution == "patched" { // time to fix: a mitigation fixes nothing (findings M-3c)
 			if at := parseTS(h.At); !at.IsZero() && !at.Before(r.f.FirstSeen) {
 				days = append(days, at.Sub(r.f.FirstSeen).Hours()/24)
 			}

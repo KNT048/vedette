@@ -11,5 +11,6 @@ ALTER TABLE fnd_finding ADD COLUMN review_told INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE fnd_finding ADD COLUMN mitigation_seen_at TEXT;
 ALTER TABLE fnd_finding ADD COLUMN mitigation_seen TEXT;
 
--- A mitigation marked before this rule is due for review 90 days after it was marked (a day already past is due at the next pass).
-UPDATE fnd_finding SET review_at = date(resolved_at, '+90 days') WHERE resolution = 'mitigated';
+-- A mitigation marked before this rule is due for review 90 days after it was marked, and at least a week after the update, so an
+-- update does not remind of every older mitigation at once.
+UPDATE fnd_finding SET review_at = max(date(resolved_at, '+90 days'), date('now', '+7 days')) WHERE resolution = 'mitigated';

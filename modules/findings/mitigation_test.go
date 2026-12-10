@@ -3,6 +3,8 @@ package findings
 import (
 	"database/sql"
 	"errors"
+	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -176,6 +178,13 @@ func TestMitigation_ALineReadingTheMatchDoesNotCompareIsChecked(t *testing.T) {
 	if f := check(agent, old); !f.MitigationSeenAt.IsZero() {
 		t.Fatalf("a scan before the mark marked it: %+v", f)
 	}
+	// what the device announces by itself (LLDP every 30 s, stored as source passive) and a sensor's OS guess say nothing of the blocked
+	// service: a switch whose SSH is off keeps announcing its system
+	lldp := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "passive", SeenAt: mark.Add(80 * time.Minute)}
+	guess := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", Guess: true, SeenAt: mark.Add(80 * time.Minute)}
+	if f := check(agent, old, lldp, guess); !f.MitigationSeenAt.IsZero() {
+		t.Fatalf("an announcement or a guess marked it: %+v", f)
+	}
 	scan := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", SeenAt: mark.Add(90 * time.Minute)}
 	other := Software{ID: "s-2", Display: "Apache", Version: "2.4", Source: "nmap", SeenAt: mark.Add(100 * time.Minute)}
 	f := check(agent, old, scan, other)
@@ -250,7 +259,8 @@ func TestMitigateQuestions(t *testing.T) {
 		"yesterday":     {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off","review":"` + day(-1) + `"}`, "bad_review", 400},
 		"too far":       {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off","review":"` + day(400) + `"}`, "bad_review", 400},
 		"operator":      {"operator", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off"}`, "", 403},
-		"unknown scope": {"admin", `{"device":"a-nope","note":"web start off"}`, "not_found", 404},
+		"unknown scope": {"admin", `{"device":"a-nope","software":"s-nope","note":"web start off"}`, "not_found", 404},
+		"whole device":  {"admin", `{"device":"a-fw","note":"web start off"}`, "invalid", 400},
 	} {
 		if status, b := post(c.user, c.body); status != c.status || c.code != "" && errCode(b) != c.code {
 			t.Errorf("%s: %d %v, want %d %s", name, status, b, c.status, c.code)
@@ -331,5 +341,53 @@ func TestHandle_MitigatedTakesAMeasureAndAReviewDay(t *testing.T) {
 	status, v := e.call("GET", "/findings/"+id+"/view", "viewer", "")
 	if h, _ := v["handled"].(map[string]any); status != 200 || h["resolution"] != "mitigated" || h["note"] != "VPN only" || h["review_at"] != day(30) {
 		t.Fatalf("view: %d %v", status, v["handled"])
+	}
+}
+
+// A mitigation the network went silent on (what the mitigation makes) stays mitigated, and a person's reopen of it never closes it on
+// that silence: it opens held, for the closing gate to decide at the next match. Any sequence of silence, reopen and sightings keeps
+// the invariants and never credits a patch the data did not prove.
+func TestTransition_ASilentMitigationReopensHeld(t *testing.T) {
+	t.Parallel()
+	f := transitionStates()["mitigated"]
+	for _, via := range []Via{ViaScanClear, ViaSoftwareRemoved} {
+		g, evs, err := Transition(f, Trigger{Kind: TrGone, At: t0, Via: via})
+		if err != nil || g.Resolution != ResolutionMitigated || g.Detected || len(evs) != 1 || evs[0].Detail.Why != WhyMitigationSilence || evs[0].Detail.Via != "" {
+			t.Fatalf("silence via %s: %+v %+v %v", via, g, evs, err)
+		}
+		// the person reopens it; the caller passes how the data last said it went away, which the silence never is
+		h, evs, err := Transition(g, Trigger{Kind: TrReopen, At: t0.Add(time.Minute), Actor: "bob@example.com", Via: via})
+		if err != nil || h.State != StateOpen || !h.Detected || h.held() != CauseNoProof {
+			t.Fatalf("reopened after silence via %s: %+v %v", via, h, err)
+		}
+		if slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHandled }) {
+			t.Fatalf("a reopen after silence closed it again: %+v", evs)
+		}
+	}
+	// any sequence from the silent state: never patched on the silence alone
+	rng := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // a seeded sequence of test cases
+	triggers := mapValues(transitionTriggers())
+	for range 5000 {
+		g := transitionStates()["mitigated, network silent"]
+		at := t0
+		for range 1 + rng.IntN(8) {
+			at = at.Add(time.Duration(1+rng.IntN(48)) * time.Hour)
+			tr := triggers[rng.IntN(len(triggers))]
+			tr.At = at
+			if tr.Kind == TrGone && (tr.Via == ViaScanClear || tr.Via == ViaSoftwareRemoved) {
+				continue
+			}
+			h, _, err := Transition(g, tr)
+			if err != nil || h.State == "" {
+				continue
+			}
+			if err := h.Validate(); err != nil {
+				t.Fatalf("after %+v: %v", tr, err)
+			}
+			if h.State == StateHandled && (h.Via == ViaScanClear || h.Via == ViaSoftwareRemoved) {
+				t.Fatalf("closed on a mitigation's silence after %+v: %+v", tr, h)
+			}
+			g = h
+		}
 	}
 }

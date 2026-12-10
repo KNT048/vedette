@@ -392,6 +392,9 @@ const (
 	WhyDetectedAgain     = "detected_again"     // it came back after Vedette closed it
 	WhyAcceptanceExpired = "acceptance_expired" // the accepted risk reached its last day
 	WhyPerson            = "person"             // a person reopened it
+	// WhyMitigationSilence (no_longer_detected): a mitigated finding the network no longer reaches (a clear safe check, a banner line gone),
+	// which is what the mitigation makes: it stays mitigated, and the event is never read as how the flaw went away (lastGone)
+	WhyMitigationSilence = "mitigation_silence"
 )
 
 // Event is one row of fnd_finding_event.

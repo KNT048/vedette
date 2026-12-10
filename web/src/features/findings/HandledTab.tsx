@@ -11,7 +11,7 @@ import { QueryState } from '@/components/common/States'
 import { FindingStatusLines, HandledLine, MitigationLine, SeverityBadge, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
-import { FINDING_RESOLUTIONS } from '@/lib/statusCodes'
+import { CLOSING_RESOLUTIONS, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { useCan } from '@/lib/session'
 import { useHandledList, useReopen } from './api'
 import { AskDialog } from './AskDialog'
@@ -55,7 +55,8 @@ export function HandledTab({ device }: { device: string }) {
   // Vedette's corrections of its own match (hundreds of rows when a kernel's package lines fold into one) are left out by default, as
   // the report leaves them out: they were never a flaw someone handled. One link shows them.
   const corrections = params.get('corrections') === 'true'
-  const q = useHandledList({ q: raw.q, resolution, device, from, corrections }, { offset: list.page * size, limit: size })
+  // "All" is what was closed: a mitigation is still affected and is listed only under its own chip
+  const q = useHandledList({ q: raw.q, resolution: resolution || CLOSING_RESOLUTIONS.join(','), device, from, corrections }, { offset: list.page * size, limit: size })
   const set = (k: string, v: string) => setParams((prev) => { const p = new URLSearchParams(prev); if (v) p.set(k, v); else p.delete(k); return p }, { replace: true, preventScrollReset: true })
   const filtered = !!(raw.q || resolution || period || device)
   const clear = () => { raw.set({ q: '', page: 0 }); setParams((prev) => { const p = new URLSearchParams(prev); for (const k of ['resolution', 'period', 'device', 'corrections']) p.delete(k); return p }, { replace: true }) }

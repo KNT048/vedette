@@ -177,6 +177,7 @@ func scanFinding(s scanner) (Finding, error) {
 		}
 	}
 	f.MitigationSeen = seen.String
+	f.healMitigation()
 	return f, nil
 }
 

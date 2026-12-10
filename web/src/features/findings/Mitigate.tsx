@@ -12,7 +12,7 @@ import { Field, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { fmtDate } from '@/lib/format'
 import { dayAfter, defaultReview, untilBounds, untilOk } from './accept'
-import { useMitigateQuestions } from './api'
+import { useDeviceCards, useMitigateQuestions } from './api'
 
 const PRESETS = ['30', '90', '180'] as const
 
@@ -42,6 +42,9 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   const { t } = useTranslation('findings')
   const id = useId()
   const mitigate = useMitigateQuestions()
+  // a line's open findings take the same measure: how many, from the box's own list of the device's open findings
+  const card = useDeviceCards({ device: device.id }, { offset: 0, limit: 1 }, !question && !!line).data?.items[0]
+  const open = !question && line && card ? card.blocks.filter((b) => b.software?.id === line.id).reduce((n, b) => n + b.findings.length, 0) : 0
   const [note, setNote] = useState('')
   const [review, setReview] = useState(defaultReview)
   const [noteError, setNoteError] = useState<string | undefined>()
@@ -64,7 +67,7 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent title={t('mitigate.title', { what, device: device.name })} description={`${t('mitigate.body', { count })}${question ? '' : ` ${t('mitigate.openToo')}`}`} info={t('mitigate.bodyInfo')}>
+      <DialogContent title={t('mitigate.title', { what, device: device.name })} description={`${t('mitigate.body', { count })}${open ? ` ${t('mitigate.openToo', { count: open })}` : ''}`} info={t('mitigate.bodyInfo')}>
         <form onSubmit={send} noValidate className="grid gap-4">
           <Field htmlFor={`${id}-note`} label={t('mitigate.measure')} hint={t('mitigate.measureHint')} error={noteError}>
             <Textarea id={`${id}-note`} value={note} maxLength={500} placeholder={t('mitigate.measurePlaceholder')}

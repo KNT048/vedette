@@ -1566,15 +1566,16 @@ type Handler interface {
 	FindingsPostFindingsQuestionsIgnore(ctx context.Context, req *FindingsPostFindingsQuestionsIgnoreReq) (*FindingsPostFindingsQuestionsIgnoreOK, error)
 	// FindingsPostFindingsQuestionsMitigate implements findings_post_findings_questions_mitigate operation.
 	//
-	// Mark one device, one software line of it, or one question mitigated, on your word, with the measure
-	// that blocks the attack ("SSH turned off, managed from the console only"): every open question there
-	// is answered "affected", the finding of each CVE it asks about is recorded and handled as mitigated,
-	// and so is every open finding of a device or line scope; one transaction, one summary audit row
+	// Mark one software line of a device, or one question, mitigated, on your word, with the measure that
+	// blocks the attack ("SSH turned off, managed from the console only"): every open question there is
+	// answered "affected", the finding of each CVE it asks about is recorded and handled as mitigated, and
+	// so is every open finding of a line scope; one transaction, one summary audit row
 	// (findings.mitigated_in_bulk) plus one history row per finding. A mitigation is not a close: the
 	// findings stay detected, a network reading newer than the mark that still reaches the flaw marks them
 	// "mitigation not seen" (notified once), and the review day reminds (notified once); nothing reopens
 	// or closes them by itself. It records "affected" on your word, so it needs an admin (an operator gets
-	// 403 forbidden). 404 not_found when nothing is open there.
+	// 403 forbidden). A whole device is refused (400 invalid: a measure blocks one service; name a line or
+	// a question). 404 not_found when nothing is open there.
 	//
 	// POST /findings/questions/mitigate
 	FindingsPostFindingsQuestionsMitigate(ctx context.Context, req *FindingsPostFindingsQuestionsMitigateReq) (*FindingsPostFindingsQuestionsMitigateOK, error)

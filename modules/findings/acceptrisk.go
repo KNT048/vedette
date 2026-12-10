@@ -16,7 +16,11 @@ import (
 // ErrNothingToAccept is an accept of a device or software line that has no open question and no open finding.
 var ErrNothingToAccept = &APIError{"not_found", 404, "Nothing is open on this device or software to accept the risk of."}
 
-// ErrNothingToMitigate is a mitigation of a device, software line or question that has no open question and no open finding.
+// ErrMitigateScope is a mitigation of a whole device: one measure blocks the attack path of one service, so a mitigation names a software
+// line or a question (a measure for a whole device, such as cutting it off the network, is a mitigation of each of its lines).
+var ErrMitigateScope = &APIError{"invalid", 400, "Mark one software line or one CVE mitigated: a measure blocks the way into one service, not a whole device."}
+
+// ErrNothingToMitigate is a mitigation of a software line or question that has no open question and no open finding.
 var ErrNothingToMitigate = &APIError{"not_found", 404, "Nothing is open on this device or software to mark mitigated."}
 
 // AcceptResult is what AcceptRiskQuestions and MitigateQuestions did.
@@ -40,7 +44,8 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 	return s.affectedAndHandled(ctx, device, software, question, ResolutionAccepted, note, until, user)
 }
 
-// MitigateQuestions marks one device (software ""), one software line of it or one question (one CVE row of a line) mitigated, on
+// MitigateQuestions marks one software line of a device or one question (one CVE row of a line) mitigated (never a whole device:
+// ErrMitigateScope), on
 // the person's word, in one transaction, the way AcceptRiskQuestions accepts the risk: every open question of the scope is answered
 // "affected", the finding of each CVE it asks about is recorded and handled as mitigated, and so is every open finding of a device or
 // line scope. The note is the measure that blocks the attack and is required. review is the day to look at the measure again (zero:
@@ -48,6 +53,9 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 // marks them "mitigation not seen", and the review day reminds; nothing reopens or closes them by itself (M-3). One summary audit row
 // (findings.mitigated_in_bulk) next to the history row of each finding.
 func (s *Service) MitigateQuestions(ctx context.Context, device, software, question, note string, review time.Time, user string) (AcceptResult, error) {
+	if software == "" && question == "" {
+		return AcceptResult{}, ErrMitigateScope
+	}
 	if review.IsZero() {
 		review = dayOf(s.now()).AddDate(0, 0, MitigationReviewDays)
 	}

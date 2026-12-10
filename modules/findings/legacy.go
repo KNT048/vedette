@@ -178,6 +178,9 @@ func historyEntry(e Event) HistoryEntry {
 		h.Note = "Risk acceptance expired (accepted by " + e.Detail.From + " until " + e.Detail.AcceptedUntil + ")."
 	case EvNoLongerDetected:
 		h.Action = "no_longer_matches"
+		if e.Detail.Why == WhyMitigationSilence {
+			h.Note = "The network no longer reaches it: that is what the mitigation makes, not a fix. It stays mitigated."
+		}
 	case EvRedetected:
 		h.Action = "matches_again"
 	case EvHeld:

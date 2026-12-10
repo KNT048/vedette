@@ -31,7 +31,8 @@ describe('Mitigated on a Maybe affected CVE (S-MIT-1)', () => {
     await onNeedsYou(s)
     await userEvent.click(await within(s).findByRole('button', { name: /^Mark the CVEs of OpenSSH.* on BN340 mitigated$/ }, T))
     const dlg = await screen.findByRole('dialog', { name: /^Mitigated: OpenSSH.* on BN340$/ }, T)
-    expect(dlg).toHaveTextContent('It stays affected, not closed. Its open findings get the same measure.')
+    const openNow = records.get().filter((r) => r.asset_id === 'a-bn340' && r.software?.id === 's-bn340-ssh' && r.state === 'open').length
+    expect(await within(dlg).findByText(new RegExp(`It stays affected, not closed\\. Its ${openNow} open findings? gets? the same measure\\.`), {}, T)).toBeInTheDocument()
     // the review day is set for the person: 90 days ahead, a preset away from 30 or 180
     expect(within(dlg).getByLabelText('Review on')).toHaveValue(fmtDate(in90()))
     // the line's open OpenSSH findings take the same measure: the CVE asked about and those
@@ -64,9 +65,11 @@ describe('Mitigated on a Maybe affected CVE (S-MIT-1)', () => {
     renderApp('/findings')
     const post = (b: unknown) => fetch(`${location.origin}/api/v1/findings/questions/mitigate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
     const code = async (r: Response) => ((await r.json()) as { error: { code: string } }).error.code
-    expect(await code(await post({ device: 'a-bn340', note: ' ' }))).toBe('measure_required')
-    expect(await code(await post({ device: 'a-bn340', note: 'SSH off', review: dayAfter(new Date(), -1) }))).toBe('bad_review')
-    expect(await code(await post({ device: 'a-nope', note: 'SSH off' }))).toBe('not_found')
+    const line = { device: 'a-bn340', software: 's-bn340-ssh' }
+    expect(await code(await post({ ...line, note: ' ' }))).toBe('measure_required')
+    expect(await code(await post({ ...line, note: 'SSH off', review: dayAfter(new Date(), -1) }))).toBe('bad_review')
+    expect(await code(await post({ device: 'a-bn340', note: 'SSH off' }))).toBe('invalid') // a whole device: one measure blocks one service
+    expect(await code(await post({ device: 'a-nope', software: 's-nope', note: 'SSH off' }))).toBe('not_found')
   })
 })
 

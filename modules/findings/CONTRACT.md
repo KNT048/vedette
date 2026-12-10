@@ -17,8 +17,8 @@ the product reads findings from.
 | `POST /findings/{id}/identity/confirm`, `POST /findings/{id}/identity/unconfirm` (Confirm product and its Undo, P-9m) | operator |
 | `GET /findings/review` (Review AI answers, P-12) | viewer |
 | `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers) | operator |
-| `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk`, `POST /findings/questions/mitigate` | operator |
-| `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage` | admin |
+| `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
+| `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage`, `POST /findings/questions/mitigate` (it records affected on a person's word) | admin |
 
 The queue of items waiting for an answer (no endpoint of its own since the Needs your input tab was removed: the number is `GET /findings/overview` `input`, and the questions are listed by `GET /findings/possible`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
 there (`device_unchecked`), urgent findings not confirmed yet (`unconfirmed`) and its questions grouped by software line (`software_group`,
@@ -33,10 +33,11 @@ software may be affected and lives with it: each open question there is answered
 recorded on the person's word and handled as accepted until a required day (one required note), and so is every open finding, confirmed or suspected, of
 a device or line scope, all in one transaction with one summary audit row (`findings.risk_accepted_in_bulk`) next to each finding's own
 history row. The findings open again after the day; a CVE that matches later is a new question.
-`POST /findings/questions/mitigate` (admin, as answering affected; a device, one line of it, or one question) is the answer "the attack
+`POST /findings/questions/mitigate` (admin, as answering affected; one software line or one question, never a whole device: 400
+`invalid`, a measure blocks one service) is the answer "the attack
 path is blocked" (M-3c): each open question there is answered affected, the finding of each CVE it asks about is recorded on the
 person's word and handled as mitigated with the measure (the note, required: `measure_required`) and a review day (`review`, tomorrow
-to 365 days ahead, `bad_review`; 90 days ahead when left out), and so is every open finding of a device or line scope, in one
+to 365 days ahead, `bad_review`; 90 days ahead when left out), and so is every open finding of a line scope, in one
 transaction with one summary audit row (`findings.mitigated_in_bulk`) next to each finding's own history row.
 
 `POST /findings/{id}/applied` and `POST /findings/{id}/ai` are served by mitigation under the same prefix. Shapes:
@@ -144,7 +145,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`POST /findings/handle` `review`) or on a question (`POST /findings/questions/mitigate`), and stays detected. Vedette checks it:
   a reading over the network newer than the mark that still reaches the flaw (a banner of the service on the finding's line, whether
   or not the match compares it: `TrDetected` with basis `banner_version` or `scan`, `TrReached` from `checkMitigations` for a line the
-  match does not compare; sources `nmap`, `scan`, `passive`) marks it "mitigation not seen" (`mitigation_seen_at`, `mitigation_seen`,
+  match does not compare; sources `nmap` and `scan` only, a sensor's guess never: what the device announces by itself, LLDP, SSDP and
+  mDNS read as `passive`, states its system whatever service is off, so it is no sighting) marks it "mitigation not seen" (`mitigation_seen_at`, `mitigation_seen`,
   event `mitigation_not_seen`, audit `findings.mitigation_not_seen`, bus `findings.finding.mitigation_check` kind `not_seen`): said
   once, a later sighting only moves the time. The device's own list (its agent, SNMP, a package release, a person's entry) is no such
   sign: a mitigation leaves the software installed. The review day reminds once (`TrTick`, `review_told`, event `review_due`, audit
@@ -152,11 +154,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   a person marks it mitigated again (another measure or day, or after a reminder or a sighting: a new `handled` event, the marks clear)
   or reopens it. Silence on the network is what a mitigation makes (a clear safe check, a banner line gone: `scan_clear`, and
   `software_removed` of a finding whose basis is `banner_version` or `scan`): it gives no patch credit, the finding stays mitigated
-  (`no_longer_detected`); a reading of the version (`version_moved`, `distro_fixed`) or the device's own list losing the software still
+  (`no_longer_detected` with why `mitigation_silence` and no way, which `lastGone` never reads as how the flaw went away), and a person's
+  reopen of a mitigation the data no longer detects opens it held (`no_proof`) for the closing gate to decide at the next match; a reading of the version (`version_moved`, `distro_fixed`) or the device's own list losing the software still
   credits the patch. Home counts mitigations apart from closes (`Overview.mitigations`: total, not seen, review due, to check), and the
   lists say both marks under the handled line (`Handled.review_at`, `review_due`, `mitigation_seen`).
-  `TestTransition_EveryStateAndTrigger` (states `mitigated`, `mitigated, review due`, `mitigated, not seen`; triggers `handle
-  mitigated, no measure`, `reached, new reading`), `TestMitigation_*`, `TestMitigateQuestions`, `TestHandle_MitigatedTakesAMeasureAndAReviewDay`.
+  A row an older build wrote after a rollback (a mitigation with no review day, another handling that kept a mitigation's marks) reads
+  as this build writes it (`healMitigation` in `scanFinding`), and `Reconcile` writes it so (`healMitigations`; a missing review day is
+  90 days after the mark and at least a week ahead, as migration 0015's backfill).
+  `TestTransition_EveryStateAndTrigger` (states `mitigated`, `mitigated, review due`, `mitigated, not seen`, `mitigated, network
+  silent`; triggers `handle mitigated, no measure`, `reached, new reading`, `detected, the device's own announcement`),
+  `TestTransition_ASilentMitigationReopensHeld`, `TestMigrationMitigationReviewBackfill`, `TestMitigation_RowsAnOlderBuildWroteHeal`, `TestMitigation_*`, `TestMitigateQuestions`, `TestHandle_MitigatedTakesAMeasureAndAReviewDay`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; mitigated exactly with a review day, and only a
   mitigation has the review's reminder or a sighting (`findings.mitigation_marks`); `version_moved` exactly with two different

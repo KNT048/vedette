@@ -1121,6 +1121,9 @@ func lastGone(ctx context.Context, q querier, f Finding) (Via, string, string, e
 		return "", "", "", err
 	}
 	for _, e := range slices.Backward(evs[f.ID]) {
+		if e.Kind == EvNoLongerDetected && e.Detail.Why == WhyMitigationSilence {
+			continue // a mitigation's own silence on the network: not how the flaw went away
+		}
 		if e.Kind == EvNoLongerDetected || e.Kind == EvHandled && e.Actor == SystemUser {
 			return e.Detail.Via, e.Detail.FromVersion, e.Detail.ToVersion, nil
 		}

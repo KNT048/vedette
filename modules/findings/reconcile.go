@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -793,6 +794,9 @@ func (s *Service) expireAcceptances(ctx context.Context) (expired, reviews int, 
 	}
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		expired, reviews = 0, 0
+		if err := healMitigations(ctx, tx, now); err != nil {
+			return err
+		}
 		today := dayOf(now).Format(time.DateOnly)
 		fs, err := queryFindings(ctx, tx, `state = 'handled' AND (resolution = 'accepted' AND accepted_until < ?1
 			OR resolution = 'mitigated' AND review_told = 0 AND review_at <= ?1)`, today)
@@ -818,6 +822,28 @@ func (s *Service) expireAcceptances(ctx context.Context) (expired, reviews int, 
 		return nil
 	})
 	return expired, reviews, err
+}
+
+// healMitigations writes Finding.healMitigation on the rows an older build wrote after a rollback: a mitigation with no review day gets
+// one (MitigationReviewDays after its mark, at least a week ahead so an upgrade does not remind of them all at once), any other handling
+// loses the review day and the marks, and a half-written sighting is dropped.
+func healMitigations(ctx context.Context, tx *sql.Tx, now time.Time) error {
+	week := dayOf(now).AddDate(0, 0, 7).Format(time.DateOnly)
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE fnd_finding SET review_at = max(date(resolved_at, '+` + strconv.Itoa(MitigationReviewDays) + ` days'), ?), review_told = 0
+			WHERE resolution = 'mitigated' AND review_at IS NULL`, []any{week}},
+		{`UPDATE fnd_finding SET review_at = NULL, review_told = 0, mitigation_seen_at = NULL, mitigation_seen = NULL
+			WHERE resolution IS NOT 'mitigated' AND (review_at IS NOT NULL OR review_told <> 0 OR mitigation_seen_at IS NOT NULL OR mitigation_seen IS NOT NULL)`, nil},
+		{`UPDATE fnd_finding SET mitigation_seen_at = NULL, mitigation_seen = NULL WHERE (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL)`, nil},
+	} {
+		if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {
+			return fmt.Errorf("findings: healing the mitigations' review days: %w", err)
+		}
+	}
+	return nil
 }
 
 // splitIdx separates the entries whose findings are announced (added to an exploited list within RecentKEV) from the backlog: an

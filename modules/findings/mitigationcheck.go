@@ -7,10 +7,12 @@ import (
 	"time"
 )
 
-// networkSources are the sources of a software reading that reach the device over the network: a scan's service banner (nmap, the
-// vulnerability scan) or traffic a sensor saw. A newer reading from one of them says the service still answers. The device's own list
-// (its agent, SNMP, the box's packages) and a person's entry are not among them: a mitigation leaves the software installed.
-var networkSources = map[string]bool{"nmap": true, "scan": true, "passive": true}
+// networkSources are the sources of a software reading that reach a service on the device over the network: a scan's service banner
+// (nmap, the vulnerability scan). A newer reading from one of them says the service still answers. Not among them: the device's own
+// list (its agent, SNMP, the box's packages), a person's entry, and what the device announces by itself on the wire (passive: LLDP,
+// SSDP, mDNS state its system every few seconds whatever service is turned off), nor a sensor's guess (an OS fingerprint): none says
+// the blocked service answers.
+var networkSources = map[string]bool{"nmap": true, "scan": true}
 
 // checkMitigations reads, for every finding of device a that a person marked mitigated, whether a network reading of its software line is
 // newer than the mark (TrReached): the service the measure should have closed still answers, whether or not the match could compare
@@ -46,7 +48,7 @@ func newestNetworkReading(a Asset, id string) (Software, bool) {
 	var out Software
 	found := false
 	for _, sw := range a.Software {
-		if sw.ID != id || !networkSources[sw.Source] || sw.SeenAt.IsZero() {
+		if sw.ID != id || !networkSources[sw.Source] || sw.Guess || sw.SeenAt.IsZero() {
 			continue
 		}
 		if !found || sw.SeenAt.After(out.SeenAt) {

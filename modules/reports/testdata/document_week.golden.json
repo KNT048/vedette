@@ -44,8 +44,10 @@
       "open_now": 4,
       "open_before": 4,
       "new": 2,
-      "handled": 3,
+      "handled": 2,
       "reopened": 1,
+      "mitigated": 1,
+      "still_mitigated": 1,
       "first": [
         {
           "status": "under_attack",
@@ -142,11 +144,6 @@
           "resolution": "patched",
           "via": "version_moved",
           "n": 2
-        },
-        {
-          "resolution": "mitigated",
-          "via": "person",
-          "n": 1
         }
       ],
       "devices": [
@@ -197,36 +194,6 @@
                 "accepted_until": null,
                 "from_version": "6.24",
                 "to_version": "7.23"
-              }
-            }
-          ]
-        },
-        {
-          "device": {
-            "id": "a-web",
-            "name": "web-01",
-            "added": true
-          },
-          "items": [
-            {
-              "finding_id": "f-log4j",
-              "cve": "CVE-2021-44228",
-              "product": "Apache Log4j",
-              "severity": {
-                "band": "critical",
-                "score": 10,
-                "version": "3.1",
-                "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
-              },
-              "handled": {
-                "resolution": "mitigated",
-                "via": "person",
-                "by": "it@acme.example",
-                "at": "2026-11-06T12:00:00.000Z",
-                "note": "JNDI lookups turned off until the vendor update.",
-                "accepted_until": null,
-                "from_version": null,
-                "to_version": null
               }
             }
           ]
@@ -430,7 +397,43 @@
           "total": 1
         }
       ],
-      "more": 0
+      "more": 0,
+      "mitigated": [
+        {
+          "finding_id": "f-log4j",
+          "cve": "CVE-2021-44228",
+          "device": {
+            "id": "a-web",
+            "name": "web-01",
+            "added": true
+          },
+          "product": "Apache Log4j",
+          "version": "2.14.1",
+          "status": "mitigated",
+          "reasons": [],
+          "severity": {
+            "band": "critical",
+            "score": 10,
+            "version": "3.1",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+          },
+          "verification": {
+            "verified": "scan",
+            "basis": "scan",
+            "by": null,
+            "at": "2026-10-01T09:00:00.000Z"
+          },
+          "fix": {
+            "key": "Apache Log4j|update|2.17.1",
+            "kind": "update",
+            "product": "Apache Log4j",
+            "version": "2.17.1",
+            "ref": null,
+            "url": null
+          },
+          "first_seen": "2026-11-01T12:00:00.000Z"
+        }
+      ]
     },
     "new": {
       "total": 2,
@@ -661,15 +664,14 @@
     "ai_summary": null
   },
   "mail": {
-    "Title": "Security report: 4 open, 3 handled (5 Nov to 11 Nov 2026)",
-    "What": "Open at the start: 4. New: 2. Handled: 3. Reopened: 1. Open now: 4.\nActive attack: 1, Exploited: 2, No known exploit: 1.\nDetections: 3 incidents.",
+    "Title": "Security report: 4 open, 2 handled (5 Nov to 11 Nov 2026)",
+    "What": "Open at the start: 4. New: 2. Handled: 2. Mitigated (still affected): 1. Reopened: 1. Open now: 4.\nActive attack: 1, Exploited: 2, No known exploit: 1.\nDetections: 3 incidents.",
     "Action": "Active attack: CVE-2021-41773 in Apache HTTP Server on web-01: update to 2.4.51",
     "Items": [
       "Then: Exploited: CVE-2023-23397 in Microsoft Outlook on ws-accounting-07: update to 16.0.2",
       "Then: Exploited: CVE-2025-0411 in 7-Zip on laptop-sales-12: update to 24.09",
       "Handled: CVE-2023-38831, WinRAR on ws-accounting-07: Patched by Vedette: version moved 6.24 → 7.23 (9 Nov 2026)",
-      "Handled: CVE-2023-40477, WinRAR on ws-accounting-07: Patched by Vedette: version moved 6.24 → 7.23 (9 Nov 2026): Checked on the machine.",
-      "Handled: CVE-2021-44228, Apache Log4j on web-01: Mitigated by it@acme.example (6 Nov 2026): JNDI lookups turned off until the vendor update."
+      "Handled: CVE-2023-40477, WinRAR on ws-accounting-07: Patched by Vedette: version moved 6.24 → 7.23 (9 Nov 2026): Checked on the machine."
     ],
     "Path": "/reports/sent/rep-1"
   }

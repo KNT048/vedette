@@ -159459,7 +159459,10 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsBasis) UnmarshalText(data []byte
 type InventoryGetInventoryDevicesIDOKAssetOsCorrection struct {
 	// The OS the sources read without the correction (the value that would win); null when none reads one.
 	Detected NilInventoryGetInventoryDevicesIDOKAssetOsCorrectionDetected `json:"detected"`
-	// The sources read another OS: show "You set X on ; the last scan reads Y".
+	// The sources read another OS and the person has not kept theirs against that reading: show "You set
+	// X; the device states Y over SNMP" with Use detected (PATCH os "") and Keep mine (POST
+	// /inventory/devices/{id}/differs/os/keep with the detected value). A kept conflict says nothing until
+	// the sources read another value.
 	Disagrees bool      `json:"disagrees"`
 	SetAt     time.Time `json:"set_at"`
 	Value     string    `json:"value"`

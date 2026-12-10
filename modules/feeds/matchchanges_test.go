@@ -1,0 +1,185 @@
+package feeds
+
+import (
+	"database/sql"
+	"slices"
+	"testing"
+
+	"github.com/knt048/vedette/core/store"
+)
+
+// matchNotRead are the tables of this package no match entry is built from, with why: a new table is classified here or in
+// matchTables before it ships (TestMatchTablesCoverTheFeedsTables).
+var matchNotRead = map[string]string{
+	"feeds_cve_copy":      "the record copies a re-read starts from; entries read the rows written from them",
+	"feeds_line_cve":      "the line sources' word, read for every set (withLines, LineCVEs), never kept",
+	"feeds_line_status":   "the line sources' word, read for every set (withLines), never kept",
+	"feeds_line_support":  "the line sources' support, read for every set (withLines), never kept",
+	"feeds_epss_baseline": "EPSS's history for the 7-day change, which match entries do not carry",
+	"feeds_epss_hist":     "EPSS's history for the 7-day change, which match entries do not carry",
+	"feeds_fetch_log":     "the pulls' log",
+	"feeds_identity":      "the identity index of package metadata (findings' identification, not the match set)",
+	"feeds_ioc":           "indicators of compromise (intrusion and blocking), not CVEs",
+	"feeds_ioc_source":    "indicators of compromise (intrusion and blocking), not CVEs",
+	"feeds_nvd_cursor":    "the pulls' positions",
+	"feeds_source":        "read through MatchChange.Global (on/off, rev, freshness), never by row change: last_fetch moves on every pull",
+	"feeds_weekly_answer": "the weekly feed answers shown to a person",
+	"feeds_winrel":        "Windows releases, which findings learns at the start, not from the match set",
+	"feeds_winrel_update": "Windows releases, which findings learns at the start, not from the match set",
+}
+
+// Every table of this package is either one match entries are built from (matchTables: by its CVE column, or whole) or one they never
+// read (matchNotRead, with the reason). A table missing from both would change entries the kept match data never builds again.
+func TestMatchTablesCoverTheFeedsTables(t *testing.T) {
+	t.Parallel()
+	_, db := newStore(t)
+	rows, err := db.Reader().QueryContext(t.Context(), `SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'feeds\_%' ESCAPE '\'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var tables []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		tables = append(tables, n)
+	}
+	for _, n := range tables {
+		col, watched := matchTables[n]
+		why, notRead := matchNotRead[n]
+		switch {
+		case watched && notRead:
+			t.Errorf("%s is both watched and not read", n)
+		case !watched && (!notRead || why == ""):
+			t.Errorf("%s is neither in matchTables nor in matchNotRead with a reason: say whether match entries are built from it", n)
+		case watched && col != "":
+			var has int
+			if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, n, col).Scan(&has); err != nil || has != 1 {
+				t.Errorf("%s has no column %s (%v)", n, col, err)
+			}
+		}
+	}
+	for n := range matchTables {
+		if !slices.Contains(tables, n) {
+			t.Errorf("matchTables names %s, which is no table", n)
+		}
+	}
+}
+
+// MatchChanges names the CVEs each committed write changed in the watched tables, a change of a table watched whole as every CVE, and
+// nothing for a write of other tables; a reader with no position, or further behind than the journal, starts again.
+func TestMatchChangesNameTheChangedCVEs(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	ctx := t.Context()
+	first, err := s.MatchChanges(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !first.All || first.Seq == 0 {
+		t.Fatalf("no position: %+v, want All at a position", first)
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if err := db.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q, args...); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO feeds_cve (cve, updated_at) VALUES ('CVE-2026-1001', '2026-12-01T00:00:00.000Z'), ('CVE-2026-1002', '2026-12-01T00:00:00.000Z')`)
+	exec(`UPDATE feeds_source SET last_fetch = '2026-12-02T00:00:00.000Z' WHERE id = 'cisa-kev'`) // no CVE's rows
+	got, err := s.MatchChanges(ctx, first.Seq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.All || !slices.Equal(got.CVEs, []string{"CVE-2026-1001", "CVE-2026-1002"}) || got.Global != first.Global {
+		t.Fatalf("after two CVE rows and a pull's time: %+v", got)
+	}
+	again, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.All || len(again.CVEs) != 0 || again.Seq != got.Seq {
+		t.Fatalf("nothing written since: %+v", again)
+	}
+	exec(`DELETE FROM feeds_cve WHERE cve = 'CVE-2026-1002'`)
+	if ch, err := s.MatchChanges(ctx, got.Seq); err != nil || ch.All || !slices.Equal(ch.CVEs, []string{"CVE-2026-1002"}) {
+		t.Fatalf("after a delete: %+v %v", ch, err)
+	}
+	exec(`INSERT INTO feeds_cna (source_id, short_name, organization, may_be_vendor) VALUES ('cve-cna-list', 'acme', 'Acme', 1)`)
+	if ch, err := s.MatchChanges(ctx, got.Seq); err != nil || !ch.All {
+		t.Fatalf("after a change of the CNA list: %+v %v, want All", ch, err)
+	}
+	exec(`UPDATE feeds_source SET enabled = 1 - enabled WHERE id = 'ubuntu-osv'`)
+	switched, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil || switched.Global == got.Global {
+		t.Fatalf("a feed switched leaves Global %q (%v)", switched.Global, err)
+	}
+	// the CNA list read or not (its freshness against the newest pull of any feed) is in Global too
+	exec(`UPDATE feeds_source SET last_success = '2026-12-01T00:00:00.000Z', last_fetch = '2026-12-01T00:00:00.000Z'`)
+	fresh, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`UPDATE feeds_source SET last_fetch = '2026-12-02T00:00:00.000Z' WHERE id = 'cisa-kev'`) // a pull that changes no entry
+	if same, err := s.MatchChanges(ctx, got.Seq); err != nil || same.Global != fresh.Global {
+		t.Fatalf("a pull's time alone moves Global %q -> %q (%v)", fresh.Global, same.Global, err)
+	}
+	exec(`UPDATE feeds_source SET last_fetch = '2027-02-01T00:00:00.000Z' WHERE id = 'cisa-kev'`)
+	stale, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil || stale.Global == fresh.Global {
+		t.Fatalf("the CNA list growing stale leaves Global %q (%v)", stale.Global, err)
+	}
+	// fresh again: the settings are as they were, but entries built while the list was stale read no CNA organization, so Global
+	// moves again rather than back
+	exec(`UPDATE feeds_source SET last_success = '2027-02-01T00:00:00.000Z' WHERE id = 'cve-cna-list'`)
+	back, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil || back.Global == stale.Global || back.Global == fresh.Global {
+		t.Fatalf("the CNA list fresh again: Global %q, was %q then %q (%v)", back.Global, fresh.Global, stale.Global, err)
+	}
+	// a feed without a CNA list growing stale changes no entry
+	exec(`UPDATE feeds_source SET last_success = '2026-01-01T00:00:00.000Z' WHERE id = 'cisa-kev'`)
+	if other, err := s.MatchChanges(ctx, got.Seq); err != nil || other.Global != back.Global {
+		t.Fatalf("another feed's freshness moves Global %q -> %q (%v)", back.Global, other.Global, err)
+	}
+}
+
+// The journal holds at most keep changed CVEs: a commit that changed more is All, and a reader behind the oldest commit it still holds
+// starts again; a reader within it gets every CVE changed after its position, each once.
+func TestMatchJournalKeepsItsBound(t *testing.T) {
+	t.Parallel()
+	j := &matchJournal{seq: 1, keep: 4}
+	since := func(n uint64) MatchChange {
+		t.Helper()
+		ch, err := j.since(t.Context(), n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ch
+	}
+	note := func(cves ...string) { j.note(store.RowChanges{Keys: map[string][]string{"feeds_cve_range": cves}}) }
+	note("CVE-1", "CVE-2") // seq 2
+	note("CVE-2", "CVE-3") // seq 3
+	if ch := since(1); ch.All || !slices.Equal(ch.CVEs, []string{"CVE-1", "CVE-2", "CVE-3"}) || ch.Seq != 3 {
+		t.Fatalf("since 1: %+v", ch)
+	}
+	note("CVE-4", "CVE-5") // seq 4: 6 CVEs held, the oldest commit goes
+	if ch := since(1); !ch.All {
+		t.Fatalf("a reader behind the oldest commit kept: %+v, want All", ch)
+	}
+	if ch := since(2); ch.All || !slices.Equal(ch.CVEs, []string{"CVE-2", "CVE-3", "CVE-4", "CVE-5"}) {
+		t.Fatalf("since 2: %+v", ch)
+	}
+	note("CVE-6", "CVE-7", "CVE-8", "CVE-9", "CVE-10") // more than keep: All
+	if ch := since(4); !ch.All || ch.Seq != 5 {
+		t.Fatalf("after a commit of more CVEs than kept: %+v, want All at 5", ch)
+	}
+	if ch := since(5); ch.All || len(ch.CVEs) != 0 {
+		t.Fatalf("nothing since: %+v", ch)
+	}
+	j.note(store.RowChanges{Keys: map[string][]string{"feeds_cve_copy": {"CVE-11"}}}) // not a table entries read
+	if ch := since(5); ch.Seq != 5 {
+		t.Fatalf("a write of a table entries never read moved the journal: %+v", ch)
+	}
+}

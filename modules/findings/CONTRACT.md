@@ -233,10 +233,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   a line source, a description statement, Java SE) or CISA's key reaches it: most rows an entry's vendor names are that vendor's other
   products, and such a pair decides nothing. The package's tests read every skipped pair the full way too and fail if one would have
   said anything (`main_test.go`); the `matchshadow` build tag does the same on a copy of a real database.
-  Because an entry depends on the feeds' state alone, the adapter builds each one once per state (MatchStamp and PullStamp) and puts
-  every device's set together from them; what the clock changes (the distributions' state, the reporting window, the line sources'
-  freshness) is read again for every set, so a kept entry is never older than the data. `TestWiringKeptMatchSetIsTheCataloguesSet`,
-  `TestWiringKeptMatchEntriesFollowThePulls`, `TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce`.
+  Because an entry depends on the feeds' data alone, the adapter keeps each one built and puts every device's set together from them.
+  After each committed write feeds says which CVEs' rows it changed (feeds `MatchChanges`, from the database's row hook
+  `store.WatchRows`): only those entries are built again and the exploited lists' part takes their new entries; a change of what every
+  entry reads (the CNA list, release lines, a feed switched, the CNA list's freshness, or a write the hook could not name) builds every
+  entry again. What the clock changes (the distributions' state, the reporting window, the line sources' freshness) is read again for
+  every set, so a kept entry is never older than the data. `TestWiringKeptMatchSetIsTheCataloguesSet`,
+  `TestWiringKeptMatchEntriesFollowEveryWrite`, `TestWiringKeptMatchListSpliceIsTheListReadWhole`,
+  `TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce`; on a copy of a real database `TestPerfKeptFollowsWrites` (`-tags perf`).
 - **M-8 One fix resolver.** `FixOf(device, line, CVE)` is the only reading of what fixes a finding; the match write stores it with
   `fix_key` and `range_origin`. The fix carries its channel (`fix_channel`): `ubuntu_pro` when only Ubuntu Pro's archive has the
   distribution's fixed package (a public fix of the same package wins), `esu` when the Windows build comes only with Extended Security

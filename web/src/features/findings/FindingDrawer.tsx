@@ -19,6 +19,7 @@ import { AiDecision, DecideAction } from './Decide'
 import { CheckWithAiButton } from './CheckWithAi'
 import { overdue } from './accept'
 import { isOpen } from './basis'
+import { OtherHardwareNotice } from './OtherHardware'
 import { FixLink, useFixTitle } from './parts'
 import { DeviceFacts, EvidenceFacts, ReasonsTimeline, References, WhyFacts } from './sections'
 import type { FindingDetail, View } from './types'
@@ -93,6 +94,8 @@ function Body({ id, view }: { id: string; view: ReturnType<typeof useView> }) {
   if (!v) return <div className="p-5"><SkeletonRows rows={6} /></div>
   return (
     <>
+      {/* the vendor lists the CVE only on other hardware than the device's model: first, with Not relevant for this one */}
+      {v.other_hardware ? <div className="px-5 pt-4.5"><OtherHardwareNotice className="mb-0" hw={v.other_hardware} cve={v.cve} findingId={v.id} device={v.device} /></div> : null}
       <DrawerSection title={t('drawer.fixFirst')}><FixFirst v={v} f={f} /></DrawerSection>
       <DrawerSection title={t('why.title')}>
         <ReasonsTimeline urgency={v.urgency} />

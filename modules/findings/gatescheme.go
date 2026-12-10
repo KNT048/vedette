@@ -18,7 +18,7 @@ import (
 //
 // A fix or an unaffected release is read from NVD's rows and the vendor's own record only: a third party's rows (an ADP's, another
 // CNA's) state the versions it looked at. A verdict that the product is affected only on other hardware rests on the shape of the
-// device's model name: nothing is proved (platform_unknown) unless the model is one the device stated in Vedette's own SNMP answer for
+// device's model name: nothing is proved (hardware_unproved) unless the model is one the device stated in Vedette's own SNMP answer for
 // Junos OS (schemeRead.hardware): then the vendor's record of other hardware is an other_hardware proof, which the gate refuses for an
 // exploited CVE. A version or a bound the notation
 // does not write back as the same release is no statement (version_unreadable).
@@ -32,7 +32,7 @@ func shadowScheme(v Vuln, in swInfo, sr schemeRead) *gateShadow {
 		g.producer = prodSchemeElsewhere
 		product := ownProduct(in)
 		if sr.hardware == "" || product.zero() { // a model no source the gate takes states (only the device's own SNMP answer does)
-			g.stop = CausePlatformUnknown
+			g.stop = CauseHardwareUnproved
 			return g
 		}
 		// the vendor's own record states the product affected on that hardware only, every other version unaffected: not affected on

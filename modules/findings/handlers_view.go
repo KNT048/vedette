@@ -150,15 +150,14 @@ func (h *FindingHandlers) FindingsPostFindingsHandle(ctx context.Context, req *o
 	case !until.IsZero() || !review.IsZero():
 		return nil, ToAPIError(ErrBadUntil)
 	}
-	handle := h.svc.Handle
-	if req.Confirm.Or(false) {
-		handle = h.svc.HandleConfirmed // the person saw what still shows the version (409 still_reported) and keeps "patched"
-	}
-	n, skipped, err := handle(ctx, ids, res, req.Note, until, p.Email)
+	// confirm: the person saw what still shows the version (409 still_reported) and keeps "patched"; exclude_exploited: a bulk offer
+	// leaves out what is exploited when it is written
+	n, skipped, exploited, err := h.svc.handle(ctx, ids, res, req.Note, until, p.Email,
+		handleOpts{confirm: req.Confirm.Or(false), notExploited: req.ExcludeExploited.Or(false)})
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsHandleOK{Handled: n, Skipped: skipped}, nil
+	return &oas.FindingsPostFindingsHandleOK{Handled: n, Skipped: skipped, Exploited: exploited}, nil
 }
 
 // FindingsPostFindingsIDReopen implements findings_post_findings_id_reopen (operator).

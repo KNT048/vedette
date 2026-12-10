@@ -1,7 +1,7 @@
 // 3 sample findings tied to real KEV CVEs. Fixed ids: f-1 (NAS, confirmed), f-2 (WordPress, suspected), f-3 (Windows Server 2016, suspected).
 // The findings module owns this file (it may add findings); other modules only read through findingsStore.
 import type { Finding } from '@/lib/types'
-import type { AiIdentity, Basis, CveSeverity, EventKind, FindingEvent, FixKind, Held, PossibleCheck, PossibleDeferred, Reason, Resolution, UndecidedReason, Verified, Via, QuestionKind } from '@/features/findings/types'
+import type { AiIdentity, Basis, CveSeverity, EventKind, FindingEvent, FixKind, Held, OtherHardware, PossibleCheck, PossibleDeferred, Reason, Resolution, UndecidedReason, Verified, Via, QuestionKind } from '@/features/findings/types'
 
 const D = (days: number, h = 0) => new Date(Date.now() - days * 864e5 - h * 36e5).toISOString()
 
@@ -77,6 +77,9 @@ export interface FindingRecord {
   ai_check?: PossibleCheck
   /** A finding opened through the AI's identification of its software (no standard data names it). */
   identity?: AiIdentity
+  /** Open: the vendor's own CVE record lists the CVE only on other hardware than the model the device states (the backend's
+   *  Evidence.Hardware), and why Vedette keeps it open. */
+  other_hardware?: OtherHardware | null
 }
 
 /** A question only a person can answer (not a finding). */
@@ -133,6 +136,12 @@ export const SAMPLE_SEVERITY: Record<string, CveSeverity | null> = {
   'CVE-2026-117730': { band: 'medium', score: 6.1, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N' },
   'CVE-2026-126041': { band: 'medium', score: 5.5, version: '3.1', vector: 'CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H' },
   'CVE-2026-109112': { band: 'medium', score: 4.3, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N' },
+  'CVE-2026-133790': { band: 'high', score: 7.5, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H' },
+  'CVE-2026-133791': { band: 'medium', score: 6.5, version: '3.1', vector: 'CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H' },
+  'CVE-2026-133792': { band: 'high', score: 7.5, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H' },
+  'CVE-2026-133793': { band: 'medium', score: 5.9, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H' },
+  'CVE-2026-133794': { band: 'medium', score: 6.5, version: '3.1', vector: 'CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H' },
+  'CVE-2026-133795': { band: 'medium', score: 5.3, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N' },
 }
 
 const fixOf = (productKey: string, product: string, kind: FixKind, version: string | null, ref: string | null = null, url: string | null = null) =>
@@ -159,6 +168,27 @@ const OPENSSH = 'openbsd:openssh'
 const ssh = { id: 's-fw01-ssh-agent', name: 'OpenSSH', version: '10.2p1' }
 const fortios = { id: 's-fw01', name: 'FortiGate firewall', version: '7.2' }
 const winSrv16 = { id: 's-srvad', name: 'Windows Server 2016', version: 'Server 2016 (1607)' }
+
+/** SW-FLOOR3 (a-sw03, an EX4200-48T switch, the preview only): Junos OS CVEs Juniper's own records list only on other hardware.
+ *  The switch states its model in an LLDP announcement, never in its SNMP answer, so Vedette keeps them open: two can be marked
+ *  not relevant at once; one exploited and one with a public exploit are decided one at a time; NVD lists one more on every device,
+ *  so the switch may be affected by it. One more Junos OS CVE is the switch's own. */
+function otherHardwareSample(): FindingRecord[] {
+  const junos = { id: 's-sw03', name: 'Junos OS', version: '12.3R12.4' }
+  const fix = fixOf('juniper:junos', 'Junos OS', 'unknown', null, null, 'https://supportportal.juniper.example.com/s/security-advisories')
+  const hw = (listed: string[], kept: OtherHardware['kept'] = 'unverified'): OtherHardware => ({ vendor: 'Juniper', listed, model: 'EX4200-48T', kept })
+  const row = (n: number, layer: FindingRecord['layer'], reasons: Reason[], other: OtherHardware | null, extra: Partial<FindingRecord> = {}) =>
+    open({ id: `fv-sw03-junos-${n}`, asset_id: 'a-sw03', cve: `CVE-2026-13379${n}`, software: junos, verified: 'device', basis: 'device_version', fix, layer, reasons, other_hardware: other, ...extra }, 6)
+  return [
+    row(0, 2, [kev(20, 1)], hw(['SRX Series'], 'exploited')),
+    row(1, 5, [], hw(['SRX Series', 'vSRX'])),
+    row(2, 5, [], hw(['MX Series', 'PTX Series'], 'nvd_may_cover')),
+    row(3, 5, [], hw(['QFX5000 Series', 'QFX10000 Series', 'ACX Series']), { held: { cause: 'hardware_unproved', at: D(1) } }),
+    row(4, 3, [{ layer: 3, source: 'github-poc', name: 'GitHub', date: day(4), url: 'https://github.example.com/sample/junos-poc', detail: '3 independent authors', due: null }],
+      hw(['SRX Series'], 'exploit_signal')),
+    row(5, 5, [], null),
+  ]
+}
 
 export function seedFindingRecords(): FindingRecord[] {
   return [
@@ -239,6 +269,8 @@ export function seedFindingRecords(): FindingRecord[] {
     handled({ id: 'fv-web01-wp-2', asset_id: 'a-web01', cve: 'CVE-2026-109112', software: { id: 's-web01-wp', name: 'WordPress website', version: '7.1.x' }, verified: 'no', basis: 'banner_version',
       fix: fixOf('wordpress:wordpress', 'WordPress', 'update', '7.1.5'), layer: 5, reasons: [],
       resolution: 'not_relevant', via: 'data_corrected', resolved_by: 'system' }, 9, 1),
+    // the preview only: the unit tests count the sample's findings without this switch (seed/assets.ts adds it the same way)
+    ...(import.meta.env.MODE === 'test' ? [] : otherHardwareSample()),
   ]
 }
 

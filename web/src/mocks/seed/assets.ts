@@ -49,6 +49,11 @@ export function seedAssets(): Asset[] {
       // a scan reads OpenSSH 6.9 in its SSH banner: CVE-2026-123158 (Alpine only) is asked about, "Another system" suggested
       software: [sw('s-sw02', 'Junos OS', 'Juniper Networks', 'Junos OS', '15.1R7.9', ['juniper|junos'], 'snmp', 0.9), sw('s-sw02-ssh', 'OpenSSH', 'OpenBSD', 'OpenSSH', '6.9', ['openbsd|openssh'], 'nmap', 0.8)],
       services: [svc(22, 'ssh', 'nmap', 0.9, 'OpenSSH', '6.9'), svc(443, 'https', 'nmap', 0.8)] }),
+    // The preview only (the unit tests count the sample without it): a Junos switch that states its model in an LLDP announcement,
+    // with Junos OS CVEs Juniper lists only on other hardware (seed/findings.ts otherHardwareSample)
+    ...(import.meta.env.MODE === 'test' ? [] : [a({ id: 'a-sw03', ip: '192.168.10.8', kind: 'switch', hostname: 'SW-FLOOR3', mac: '2c:6b:f5:41:08:08',
+      vendor: o('Juniper Networks', 'passive', 0.95), model: o('EX4200-48T', 'passive', 0.8), os: o('JUNOS 12.3R12.4', 'snmp', 0.9),
+      software: [sw('s-sw03', 'Junos OS', 'Juniper Networks', 'Junos OS', '12.3R12.4', ['juniper|junos'], 'snmp', 0.9)], services: [svc(22, 'ssh', 'nmap', 0.9)] })]),
     a({ id: 'a-ap01', ip: '192.168.10.4', kind: 'ap', hostname: 'AP-FLOOR1', mac: '74:ac:b9:40:44:04', vendor: o('Ubiquiti', 'passive', 0.9), model: o('U6 Lite', 'passive', 0.7), fragile: true }),
     a({ id: 'a-ap02', ip: '192.168.10.5', kind: 'ap', hostname: 'AP-FLOOR2', mac: '74:ac:b9:40:44:05', vendor: o('Ubiquiti', 'passive', 0.9), model: o('U6 Lite', 'passive', 0.7), fragile: true }),
     a({ id: 'a-srvad', ip: '192.168.10.10', kind: 'server', hostname: 'SRV-AD', mac: '00:15:5d:0a:10:10', vendor: o('Dell', 'passive', 0.8), model: o('PowerEdge T140', 'snmp', 0.8), os: o('Windows Server 2016', 'nmap', 0.75),

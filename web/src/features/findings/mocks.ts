@@ -447,7 +447,7 @@ export const handlers = [
       }
       audit('findings.status', f.id, `${f.cve} ${resolution}${note ? `: ${note}` : ''}`)
     }
-    return HttpResponse.json({ handled: found.length, skipped: 0 })
+    return HttpResponse.json({ handled: found.length, skipped: 0, exploited: 0 })
   }),
 
   http.post(`${API}/findings/:id/reopen`, async ({ params, request }) => {

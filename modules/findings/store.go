@@ -37,8 +37,17 @@ type evidenceDoc struct {
 	Held      GateCause    `json:"held,omitempty"`      // Stored only (Evidence.Held): the closing gate's cause a finding is held open by
 	Recheck   bool         `json:"recheck,omitempty"`   // Stored only (Evidence.Recheck): the closing gate's one look at an older close is still to come
 	Community bool         `json:"community,omitempty"` // Stored only (Evidence.Community): the reading the finding rests on is the shared feed's; the lists read it (CveRow.community)
+	Hardware  *hardwareDoc `json:"hardware,omitempty"`  // Stored only (Evidence.Hardware): the View and the lists read it (View.other_hardware, CveRow.other_hardware)
 	// Stored only (Evidence.MitigationSilence): the network went quiet on the finding while a person's mitigation held it
 	MitigationSilence bool `json:"mitigation_silence,omitempty"`
+}
+
+// hardwareDoc is the JSON of Evidence.Hardware.
+type hardwareDoc struct {
+	Vendor string   `json:"vendor"`
+	Listed []string `json:"listed"`
+	Model  string   `json:"model"`
+	Kept   string   `json:"kept"`
 }
 
 // identityDoc is the JSON of Evidence.Identity.
@@ -74,6 +83,9 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,
 			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt.UTC()}
 	}
+	if n := e.Hardware; n != nil {
+		d.Hardware = &hardwareDoc{Vendor: n.Vendor, Listed: slices.Clone(n.Listed), Model: n.Model, Kept: n.Kept}
+	}
 	if r := e.Read; r != nil {
 		d.Read = &readDoc{Software: r.Software, Source: r.Source, Version: r.Version, Pkg: r.Pkg, At: r.At.UTC()}
 		if r.At.IsZero() {
@@ -88,7 +100,8 @@ func apiEvidence(e *Evidence) *evidenceDoc {
 	d := newEvidenceDoc(e)
 	if d != nil {
 		// the identity is the View's (View.identity); the held cause is the View's (View.held); the community mark is the row's (CveRow.community)
-		d.Read, d.Identity, d.Held, d.Recheck, d.Community, d.MitigationSilence = nil, nil, "", false, false, false
+		// and the hardware note the View's (View.other_hardware)
+		d.Read, d.Identity, d.Held, d.Recheck, d.Community, d.MitigationSilence, d.Hardware = nil, nil, "", false, false, false, nil
 	}
 	return d
 }
@@ -102,6 +115,9 @@ func (d *evidenceDoc) evidence() *Evidence {
 	if n := d.Identity; n != nil {
 		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,
 			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt}
+	}
+	if n := d.Hardware; n != nil {
+		e.Hardware = &HardwareNote{Vendor: n.Vendor, Listed: slices.Clone(n.Listed), Model: n.Model, Kept: n.Kept}
 	}
 	if r := d.Read; r != nil {
 		e.Read = &Reading{Software: r.Software, Source: r.Source, Version: r.Version, Pkg: r.Pkg, At: r.At}

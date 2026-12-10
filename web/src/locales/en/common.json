@@ -190,6 +190,7 @@
       "no_proof": "nothing states this version is not affected",
       "identity_rule": "only a naming rule says it is another product",
       "others_named": "the CVE's list names only other products of the vendor",
+      "hardware_unproved": "the vendor lists it only on other hardware than the model this device states, which is not proof",
       "community_only": "only research other Vedette boxes shared says it is not affected"
     }
   },

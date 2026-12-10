@@ -151,7 +151,8 @@ func TestGateScheme_StatedUnaffectedOnlyFromTheVendorsRecord(t *testing.T) {
 }
 
 // The vendor's own record lists the product affected only on hardware other than the device's model, as the model's name reads: the
-// device's hardware is read from the shape of a name, not stated, so the gate proves nothing and names the platform.
+// device's hardware is read from the shape of a name the device's own SNMP answer does not state, so the gate proves nothing and
+// says so (hardware_unproved).
 func TestGateScheme_OtherHardwareByAModelNameProvesNothing(t *testing.T) {
 	t.Parallel()
 	junosKey := productid.Key("Juniper", "Junos OS")
@@ -166,8 +167,8 @@ func TestGateScheme_OtherHardwareByAModelNameProvesNothing(t *testing.T) {
 	if !ok {
 		t.Fatal("other hardware no longer ruled out by the matcher")
 	}
-	if would != "undecided" || cause != CausePlatformUnknown || producer != prodSchemeElsewhere {
-		t.Errorf("gate %s (%s) by %s, want undecided (platform_unknown) by %s", would, cause, producer, prodSchemeElsewhere)
+	if would != "undecided" || cause != CauseHardwareUnproved || producer != prodSchemeElsewhere {
+		t.Errorf("gate %s (%s) by %s, want undecided (hardware_unproved) by %s", would, cause, producer, prodSchemeElsewhere)
 	}
 }
 

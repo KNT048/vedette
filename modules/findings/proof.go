@@ -285,10 +285,13 @@ const (
 	CauseLineNotStated     GateCause = "line_not_stated"     // the proof does not state the installation's version or release line
 	CauseSchemeMismatch    GateCause = "scheme_mismatch"     // the proof's versions are in another scheme than the installation's
 	CausePlatformUnknown   GateCause = "platform_unknown"    // the proof is limited to platforms the installation does not state
-	CauseVersionUnreadable GateCause = "version_unreadable"  // the installation's version cannot be compared
-	CauseKindNotAllowed    GateCause = "kind_not_allowed"    // the source's format cannot state this kind of proof
-	CauseExploitedKind     GateCause = "exploited_kind"      // the kind is an inference not allowed for an exploited CVE
-	CauseNoProof           GateCause = "no_proof"            // no statement says not affected
+	// CauseHardwareUnproved: the vendor's own record lists the product only on other hardware than the model the device states, and
+	// the model is not one the gate takes (trustedModel), or some of that hardware has the model's letters (otherFamily)
+	CauseHardwareUnproved  GateCause = "hardware_unproved"
+	CauseVersionUnreadable GateCause = "version_unreadable" // the installation's version cannot be compared
+	CauseKindNotAllowed    GateCause = "kind_not_allowed"   // the source's format cannot state this kind of proof
+	CauseExploitedKind     GateCause = "exploited_kind"     // the kind is an inference not allowed for an exploited CVE
+	CauseNoProof           GateCause = "no_proof"           // no statement says not affected
 	// CauseCommunityOnly: only research other boxes shared (FormatCommunity) says the installation is not affected. It never closes: a
 	// person decides. Ranked first among the causes a proof leaves, being the one with something for a person to check.
 	CauseCommunityOnly GateCause = "community_only"
@@ -304,8 +307,8 @@ const (
 var gateCauseRank = map[GateCause]int{
 	CauseCommunityOnly: 1, CauseOtherInstallation: 2, CauseConflict: 3, CauseLostRow: 4, CauseRowUnread: 5, CauseDistroTriage: 6,
 	CauseRecordClash: 7, CauseProductUnproved: 8, CauseOriginOtherBuild: 9, CausePreReleaseChannel: 10, CauseLineNotStated: 11,
-	CauseSchemeMismatch: 12, CausePlatformUnknown: 13, CauseVersionUnreadable: 14, CauseKindNotAllowed: 15, CauseExploitedKind: 16,
-	CauseNoProof: 17,
+	CauseSchemeMismatch: 12, CauseHardwareUnproved: 13, CausePlatformUnknown: 14, CauseVersionUnreadable: 15, CauseKindNotAllowed: 16,
+	CauseExploitedKind: 17, CauseNoProof: 18,
 }
 
 // firstCause is the cause of cs that gateCauseRank puts first (unknown causes last, then by name): independent of their order.

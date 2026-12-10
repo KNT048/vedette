@@ -1,0 +1,331 @@
+package findings
+
+import (
+	"database/sql"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+)
+
+// nmapNAS is nas01 with its Photo Station read by a network scan at seen.
+func nmapNAS(seen time.Time) Asset {
+	a := nas("6.1.1")
+	a.Software[0].Source, a.Software[0].SeenAt = "nmap", seen
+	return a
+}
+
+func (e *env) device(a Asset) {
+	e.inv.mu.Lock()
+	defer e.inv.mu.Unlock()
+	e.inv.match[a.ID] = a
+}
+
+func (e *env) load(id string) Finding {
+	e.t.Helper()
+	f, err := loadFinding(e.t.Context(), e.db.Reader(), id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return f
+}
+
+func (e *env) eventKinds(id string, kind EventKind) int {
+	e.t.Helper()
+	var n int
+	if err := e.db.Reader().QueryRowContext(e.t.Context(), `SELECT count(*) FROM fnd_finding_event WHERE finding_id = ? AND kind = ?`, id, string(kind)).Scan(&n); err != nil {
+		e.t.Fatal(err)
+	}
+	return n
+}
+
+// mitigationChecks are the findings.finding.mitigation_check events published since the last take.
+func (e *env) mitigationChecks() []MitigationCheckEvent {
+	var out []MitigationCheckEvent
+	for _, p := range e.pub.take() {
+		if p.Name == EventMitigationCheck {
+			out = append(out, p.Payload.(MitigationCheckEvent))
+		}
+	}
+	return out
+}
+
+// A mitigation is the person's measure, with a review day, and it holds while the flaw is detected. A network scan that still reads the
+// service after the mark marks it "mitigation not seen", said once (history, audit, one bus event for notify); a later scan only moves
+// the time; nothing reopens or closes it. Marking it again clears the mark, and the next sighting is said again.
+func TestMitigation_ANetworkReadingAfterTheMarkIsNotSeen(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ctx := t.Context()
+	e.device(nmapNAS(t0.Add(-2 * time.Hour)))
+	id := e.seed()
+	e.advance(time.Minute)
+	if _, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, "  ", time.Time{}, "anna@example.com"); !errors.Is(err, ErrMeasureRequired) {
+		t.Fatalf("a mitigation without its measure: %v, want measure_required", err)
+	}
+	measure := "Photo Station turned off, LAN only"
+	if n, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, measure, time.Time{}, "anna@example.com"); err != nil || n != 1 {
+		t.Fatalf("mitigate: %d %v", n, err)
+	}
+	mark := *e.clock
+	if f := e.load(id); f.State != StateHandled || f.Resolution != ResolutionMitigated || f.Note != measure || !f.Detected ||
+		!f.ReviewAt.Equal(dayOf(mark).AddDate(0, 0, MitigationReviewDays)) {
+		t.Fatalf("after the mark: %+v", f)
+	}
+	e.pub.take()
+
+	// the scan's reading is older than the mark: nothing to say
+	e.advance(time.Hour)
+	if _, err := e.svc.OnMatchChanged(ctx, "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if f := e.load(id); !f.MitigationSeenAt.IsZero() || len(e.mitigationChecks()) != 0 {
+		t.Fatalf("an older reading marked it: %+v", f)
+	}
+
+	// a scan after the mark still reads the service: not seen, once
+	seen := mark.Add(30 * time.Minute)
+	e.device(nmapNAS(seen))
+	e.advance(time.Hour)
+	if _, err := e.svc.OnMatchChanged(ctx, "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	f := e.load(id)
+	if f.State != StateHandled || f.Resolution != ResolutionMitigated || !f.MitigationSeenAt.Equal(seen) ||
+		f.MitigationSeen != "a network scan still saw Photo Station 6.1.1 answering" {
+		t.Fatalf("after a newer scan: %+v", f)
+	}
+	checks := e.mitigationChecks()
+	if len(checks) != 1 || checks[0].Kind != MitigationNotSeen || checks[0].Measure != measure || checks[0].By != "anna@example.com" ||
+		checks[0].Seen != f.MitigationSeen || checks[0].SeenAt != seen.Format(time.RFC3339) {
+		t.Fatalf("published %+v, want one not_seen check", checks)
+	}
+	if n := e.eventKinds(id, EvMitigationNotSeen); n != 1 {
+		t.Errorf("%d mitigation_not_seen events, want 1", n)
+	}
+	if !strings.Contains(strings.Join(e.auditActions(), " "), "findings.mitigation_not_seen") {
+		t.Errorf("no audit row of the sighting: %v", e.auditActions())
+	}
+
+	// a later scan moves the time, quietly
+	later := seen.Add(3 * time.Hour)
+	e.device(nmapNAS(later))
+	e.advance(4 * time.Hour)
+	if _, err := e.svc.OnMatchChanged(ctx, "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if f := e.load(id); !f.MitigationSeenAt.Equal(later) || e.eventKinds(id, EvMitigationNotSeen) != 1 || len(e.mitigationChecks()) != 0 {
+		t.Fatalf("a second sighting: %+v", f)
+	}
+
+	// marked again (the person checked the measure): the mark clears, and the next sighting is said again
+	if n, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, measure, time.Time{}, "anna@example.com"); err != nil || n != 1 {
+		t.Fatalf("mitigate again: %d %v", n, err)
+	}
+	if f := e.load(id); !f.MitigationSeenAt.IsZero() || f.MitigationSeen != "" {
+		t.Fatalf("marked again: %+v", f)
+	}
+	e.device(nmapNAS(e.clock.Add(time.Minute)))
+	e.advance(time.Hour)
+	if _, err := e.svc.OnMatchChanged(ctx, "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.eventKinds(id, EvMitigationNotSeen); n != 2 || len(e.mitigationChecks()) != 1 {
+		t.Errorf("after marking it again, a new sighting: %d events", n)
+	}
+	if f := e.load(id); f.State != StateHandled || f.Resolution != ResolutionMitigated {
+		t.Errorf("a sighting changed the handling: %+v", f)
+	}
+}
+
+// The check also reads a line the match does not compare with the CVE (a mitigation made from a question): the newest reading of the
+// finding's line from a network source after the mark marks it. The device's own list (its agent) is no such sign.
+func TestMitigation_ALineReadingTheMatchDoesNotCompareIsChecked(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ctx := t.Context()
+	id := e.seed()
+	if _, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, "web interface off", time.Time{}, "anna@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	mark := *e.clock
+	e.advance(2 * time.Hour)
+	check := func(rows ...Software) Finding {
+		t.Helper()
+		a := Asset{ID: "a-1", Software: rows}
+		if err := e.svc.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
+			existing, err := findingsOf(ctx, tx, "a-1")
+			if err != nil {
+				return err
+			}
+			return e.svc.checkMitigations(ctx, tx, a, existing, now, emit)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return e.load(id)
+	}
+	agent := Software{ID: "s-1", Display: "Photo Station", Version: "6.1.1", Source: "agent", SeenAt: mark.Add(time.Hour)}
+	if f := check(agent); !f.MitigationSeenAt.IsZero() {
+		t.Fatalf("the agent's list marked it: %+v", f)
+	}
+	old := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", SeenAt: mark.Add(-time.Hour)}
+	if f := check(agent, old); !f.MitigationSeenAt.IsZero() {
+		t.Fatalf("a scan before the mark marked it: %+v", f)
+	}
+	scan := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", SeenAt: mark.Add(90 * time.Minute)}
+	other := Software{ID: "s-2", Display: "Apache", Version: "2.4", Source: "nmap", SeenAt: mark.Add(100 * time.Minute)}
+	f := check(agent, old, scan, other)
+	if !f.MitigationSeenAt.Equal(scan.SeenAt) || f.MitigationSeen != "a network scan still saw Photo Station 6.1 answering" || f.Resolution != ResolutionMitigated {
+		t.Fatalf("a scan of the line after the mark: %+v", f)
+	}
+	if n := e.eventKinds(id, EvMitigationNotSeen); n != 1 {
+		t.Errorf("%d events, want 1", n)
+	}
+}
+
+// The review day reminds once (history, audit, one bus event) and the finding stays mitigated; marking it again starts a new review.
+func TestMitigation_TheReviewDayRemindsOnce(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ctx := t.Context()
+	id := e.seed()
+	review := dayOf(t0).AddDate(0, 0, 10)
+	if _, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, "SSH turned off, console only", review, "anna@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, "SSH turned off, console only", dayOf(t0).AddDate(0, 0, 400), "anna@example.com"); !errors.Is(err, ErrBadReview) {
+		t.Fatalf("a review day too far: %v, want bad_review", err)
+	}
+	e.pub.take()
+	if exp, rev, err := e.svc.expireAcceptances(ctx); err != nil || exp != 0 || rev != 0 {
+		t.Fatalf("before the day: %d %d %v", exp, rev, err)
+	}
+	e.advance(10 * 24 * time.Hour)
+	if exp, rev, err := e.svc.expireAcceptances(ctx); err != nil || exp != 0 || rev != 1 {
+		t.Fatalf("on the day: %d %d %v", exp, rev, err)
+	}
+	f := e.load(id)
+	if f.State != StateHandled || f.Resolution != ResolutionMitigated || !f.ReviewTold || !f.ReviewAt.Equal(review) {
+		t.Fatalf("after the review day: %+v", f)
+	}
+	checks := e.mitigationChecks()
+	if len(checks) != 1 || checks[0].Kind != MitigationReviewDue || checks[0].Review != review.Format(time.DateOnly) {
+		t.Fatalf("published %+v", checks)
+	}
+	if !strings.Contains(strings.Join(e.auditActions(), " "), "findings.mitigation_review_due") {
+		t.Errorf("no audit row of the review: %v", e.auditActions())
+	}
+	if _, rev, err := e.svc.expireAcceptances(ctx); err != nil || rev != 0 || e.eventKinds(id, EvReviewDue) != 1 {
+		t.Fatalf("the day after: %d %v", rev, err)
+	}
+	if _, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, "SSH turned off, console only", time.Time{}, "anna@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if f := e.load(id); f.ReviewTold || !f.ReviewAt.Equal(dayOf(*e.clock).AddDate(0, 0, MitigationReviewDays)) {
+		t.Fatalf("marked again: %+v", f)
+	}
+}
+
+// Mitigated is an answer to a question too (admin, as answering affected): one question, a line or a device; the finding is recorded on
+// the person's word and handled as mitigated with its measure and review day, in one transaction with one summary audit row. The API
+// names what it did and refuses a missing measure, a bad day, an operator and a scope with nothing open.
+func TestMitigateQuestions(t *testing.T) {
+	e := modelEnv(t)
+	askTwenty(t, e)
+	day := func(d int) string { return dayOf(t0).AddDate(0, 0, d).Format(time.DateOnly) }
+	post := func(user, body string) (int, map[string]any) {
+		t.Helper()
+		return e.call("POST", "/findings/questions/mitigate", user, body)
+	}
+	for name, c := range map[string]struct {
+		user, body, code string
+		status           int
+	}{
+		"no measure":    {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":" "}`, "measure_required", 400},
+		"short measure": {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"x"}`, "measure_required", 400},
+		"yesterday":     {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off","review":"` + day(-1) + `"}`, "bad_review", 400},
+		"too far":       {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off","review":"` + day(400) + `"}`, "bad_review", 400},
+		"operator":      {"operator", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off"}`, "", 403},
+		"unknown scope": {"admin", `{"device":"a-nope","note":"web start off"}`, "not_found", 404},
+	} {
+		if status, b := post(c.user, c.body); status != c.status || c.code != "" && errCode(b) != c.code {
+			t.Errorf("%s: %d %v, want %d %s", name, status, b, c.status, c.code)
+		}
+	}
+	status, b := post("admin", `{"device":"a-fw","software":"s-j21","question":"q-s-j21-0","note":"Java web start turned off"}`)
+	if status != 200 || b["questions"] != 1.0 || b["findings"] != 1.0 || b["review"] != day(MitigationReviewDays) {
+		t.Fatalf("mitigate one question: %d %v", status, b)
+	}
+	var id string
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE asset_id = 'a-fw' AND software_id = 's-j21'
+		AND state = 'handled' AND resolution = 'mitigated' AND note = 'Java web start turned off' AND review_at = ?`, day(MitigationReviewDays)).Scan(&id); err != nil {
+		t.Fatalf("the mitigated finding: %v", err)
+	}
+	n := 0
+	for _, a := range e.auditActions() {
+		if a == "findings.mitigated_in_bulk" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d summary audit rows, want 1", n)
+	}
+	status, v := e.call("GET", "/findings/"+id+"/view", "viewer", "")
+	h, _ := v["handled"].(map[string]any)
+	if status != 200 || h["resolution"] != "mitigated" || h["review_at"] != day(MitigationReviewDays) || h["review_due"] != false || h["mitigation_seen"] != nil {
+		t.Fatalf("the finding's handling: %d %v", status, v["handled"])
+	}
+	if status, b := post("admin", `{"device":"a-fw","question":"q-s-j21-0","note":"again"}`); status != 404 {
+		t.Errorf("the question again: %d %v", status, b)
+	}
+	// Home counts it as a mitigation, never as closed; once its review day came it is one to check
+	m := func() map[string]any {
+		t.Helper()
+		if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil { // the kept answer, computed now
+			t.Fatal(err)
+		}
+		status, o := e.call("GET", "/findings/overview", "viewer", "")
+		mm, _ := o["mitigations"].(map[string]any)
+		if status != 200 || mm == nil {
+			t.Fatalf("overview: %d %v", status, o)
+		}
+		return mm
+	}
+	if mm := m(); mm["total"] != 1.0 || mm["check"] != 0.0 {
+		t.Errorf("mitigations after the mark: %v", mm)
+	}
+	e.advance(time.Duration(MitigationReviewDays) * 24 * time.Hour)
+	if _, rev, err := e.svc.expireAcceptances(t.Context()); err != nil || rev != 1 {
+		t.Fatalf("the review day: %d %v", rev, err)
+	}
+	if mm := m(); mm["total"] != 1.0 || mm["review_due"] != 1.0 || mm["not_seen"] != 0.0 || mm["check"] != 1.0 {
+		t.Errorf("mitigations on the review day: %v", mm)
+	}
+}
+
+// "Mitigated" in the Handle dialog: the note is the measure, the review day is its own field (none: 90 days ahead), and a day of the
+// other kind is refused.
+func TestHandle_MitigatedTakesAMeasureAndAReviewDay(t *testing.T) {
+	t.Parallel()
+	e := newHTTPEnv(t)
+	id := e.seed()
+	day := func(d int) string { return dayOf(t0).AddDate(0, 0, d).Format(time.DateOnly) }
+	for name, c := range map[string]struct{ body, code string }{
+		"no measure":           {`{"ids":["` + id + `"],"resolution":"mitigated","note":""}`, "measure_required"},
+		"until on mitigated":   {`{"ids":["` + id + `"],"resolution":"mitigated","note":"VPN only","until":"` + day(30) + `"}`, "bad_until"},
+		"review on patched":    {`{"ids":["` + id + `"],"resolution":"patched","note":"","review":"` + day(30) + `"}`, "bad_until"},
+		"review on accepted":   {`{"ids":["` + id + `"],"resolution":"accepted","note":"window","until":"` + day(30) + `","review":"` + day(30) + `"}`, "bad_until"},
+		"review day yesterday": {`{"ids":["` + id + `"],"resolution":"mitigated","note":"VPN only","review":"` + day(-1) + `"}`, "bad_review"},
+	} {
+		if status, b := e.call("POST", "/findings/handle", "operator", c.body); status != 400 || errCode(b) != c.code {
+			t.Errorf("%s: %d %v, want 400 %s", name, status, b, c.code)
+		}
+	}
+	if status, b := e.call("POST", "/findings/handle", "operator", `{"ids":["`+id+`"],"resolution":"mitigated","note":"VPN only","review":"`+day(30)+`"}`); status != 200 || b["handled"] != 1.0 {
+		t.Fatalf("mitigate: %d %v", status, b)
+	}
+	status, v := e.call("GET", "/findings/"+id+"/view", "viewer", "")
+	if h, _ := v["handled"].(map[string]any); status != 200 || h["resolution"] != "mitigated" || h["note"] != "VPN only" || h["review_at"] != day(30) {
+		t.Fatalf("view: %d %v", status, v["handled"])
+	}
+}

@@ -26,6 +26,14 @@ func transitionStates() map[string]Finding {
 		f.AcceptedUntil, f.Note, f.Detected = until, "maintenance window", detected
 		return f
 	}
+	mitigated := func(review time.Time, seenAt time.Time) Finding {
+		f := by(base, ResolutionMitigated, ViaPerson, "anna@example.com")
+		f.Note, f.ReviewAt = "SSH turned off, console only", review
+		if !seenAt.IsZero() {
+			f.MitigationSeenAt, f.MitigationSeen = seenAt, "a network scan still saw OpenSSH 9.6p1 answering"
+		}
+		return f
+	}
 	scan, personVerified := base, base
 	scan.Basis, scan.Verified = DetectScan, VerifiedScan
 	personVerified.Verified = VerifiedPerson
@@ -38,7 +46,9 @@ func transitionStates() map[string]Finding {
 		"open, safe check":                      scan,
 		"open, confirmed by a person":           personVerified,
 		"patched by a person":                   by(base, ResolutionPatched, ViaPerson, "anna@example.com"),
-		"mitigated":                             by(base, ResolutionMitigated, ViaPerson, "anna@example.com"),
+		"mitigated":                             mitigated(dayOf(t0).AddDate(0, 0, 80), time.Time{}),
+		"mitigated, review due":                 mitigated(dayOf(t0), time.Time{}),
+		"mitigated, not seen":                   mitigated(dayOf(t0).AddDate(0, 0, 80), t0.Add(-30*time.Minute)),
 		"accepted":                              accepted(dayOf(t0).AddDate(0, 0, 10), true),
 		"accepted, last day over":               accepted(dayOf(t0).AddDate(0, 0, -2), true),
 		"accepted, over, not detected":          accepted(dayOf(t0).AddDate(0, 0, -2), false),
@@ -74,31 +84,34 @@ func transitionTriggers() map[string]Trigger {
 		return t
 	}
 	return map[string]Trigger{
-		"detected, new reading":       det(DetectBannerVersion, VerifiedNo, t0),
-		"detected, old reading":       det(DetectBannerVersion, VerifiedNo, t0.Add(-2*time.Hour)),
-		"detected by the device":      det(DetectDeviceVersion, VerifiedDevice, t0),
-		"detected by a safe check":    det(DetectScan, VerifiedScan, t0),
-		"gone, version moved":         gone(ViaVersionMoved, "1.0", "2.0"),
-		"gone, version moved nowhere": gone(ViaVersionMoved, "1.0", "1.0"),
-		"gone, software removed":      gone(ViaSoftwareRemoved, "", ""),
-		"gone, distro fixed":          gone(ViaDistroFixed, "", ""),
-		"gone, safe check clear":      gone(ViaScanClear, "", ""),
-		"gone, data corrected":        gone(ViaDataCorrected, "", ""),
-		"gone, not installed":         gone(ViaNotInstalled, "", ""),
-		"handle patched":              handle(ResolutionPatched, ""),
-		"handle mitigated":            handle(ResolutionMitigated, ""),
-		"handle accepted":             handle(ResolutionAccepted, "until the upgrade"),
-		"handle false positive":       handle(ResolutionFalsePositive, "lab box"),
-		"handle not relevant":         handle(ResolutionNotRelevant, "not exposed"),
-		"handle without a note":       handle(ResolutionFalsePositive, " "),
-		"reopen":                      {Kind: TrReopen, At: t0, Actor: "bob@example.com"},
-		"verify":                      {Kind: TrVerify, At: t0, Actor: "bob@example.com", Note: "I tried it"},
-		"unverify":                    {Kind: TrUnverify, At: t0, Actor: "bob@example.com"},
-		"tick":                        {Kind: TrTick, At: t0},
-		"urgency 3":                   {Kind: TrUrgency, At: t0, Layer: 3},
-		"held, no proof":              {Kind: TrHeld, At: t0, Cause: CauseNoProof},
-		"recheck, held":               {Kind: TrRecheck, At: t0, Cause: CauseLineNotStated},
-		"recheck, proved":             {Kind: TrRecheck, At: t0},
+		"detected, new reading":        det(DetectBannerVersion, VerifiedNo, t0),
+		"detected, old reading":        det(DetectBannerVersion, VerifiedNo, t0.Add(-2*time.Hour)),
+		"detected by the device":       det(DetectDeviceVersion, VerifiedDevice, t0),
+		"detected by a safe check":     det(DetectScan, VerifiedScan, t0),
+		"gone, version moved":          gone(ViaVersionMoved, "1.0", "2.0"),
+		"gone, version moved nowhere":  gone(ViaVersionMoved, "1.0", "1.0"),
+		"gone, software removed":       gone(ViaSoftwareRemoved, "", ""),
+		"gone, distro fixed":           gone(ViaDistroFixed, "", ""),
+		"gone, safe check clear":       gone(ViaScanClear, "", ""),
+		"gone, data corrected":         gone(ViaDataCorrected, "", ""),
+		"gone, not installed":          gone(ViaNotInstalled, "", ""),
+		"handle patched":               handle(ResolutionPatched, ""),
+		"handle mitigated":             handle(ResolutionMitigated, "SSH turned off, console only"),
+		"handle mitigated, no measure": handle(ResolutionMitigated, " "),
+		"reached, new reading": {Kind: TrReached, At: t0, Detection: Detection{SoftwareID: "s-1", Basis: DetectBannerVersion, Verified: VerifiedNo,
+			MatchedVersion: "1.0", ReadAt: t0}},
+		"handle accepted":       handle(ResolutionAccepted, "until the upgrade"),
+		"handle false positive": handle(ResolutionFalsePositive, "lab box"),
+		"handle not relevant":   handle(ResolutionNotRelevant, "not exposed"),
+		"handle without a note": handle(ResolutionFalsePositive, " "),
+		"reopen":                {Kind: TrReopen, At: t0, Actor: "bob@example.com"},
+		"verify":                {Kind: TrVerify, At: t0, Actor: "bob@example.com", Note: "I tried it"},
+		"unverify":              {Kind: TrUnverify, At: t0, Actor: "bob@example.com"},
+		"tick":                  {Kind: TrTick, At: t0},
+		"urgency 3":             {Kind: TrUrgency, At: t0, Layer: 3},
+		"held, no proof":        {Kind: TrHeld, At: t0, Cause: CauseNoProof},
+		"recheck, held":         {Kind: TrRecheck, At: t0, Cause: CauseLineNotStated},
+		"recheck, proved":       {Kind: TrRecheck, At: t0},
 	}
 }
 

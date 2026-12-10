@@ -29358,6 +29358,155 @@ func (s *Server) handleFindingsPostFindingsQuestionsIgnoreRequest(args [0]string
 	}
 }
 
+// handleFindingsPostFindingsQuestionsMitigateRequest handles findings_post_findings_questions_mitigate operation.
+//
+// Mark one device, one software line of it, or one question mitigated, on your word, with the measure
+// that blocks the attack ("SSH turned off, managed from the console only"): every open question there
+// is answered "affected", the finding of each CVE it asks about is recorded and handled as mitigated,
+// and so is every open finding of a device or line scope; one transaction, one summary audit row
+// (findings.mitigated_in_bulk) plus one history row per finding. A mitigation is not a close: the
+// findings stay detected, a network reading newer than the mark that still reaches the flaw marks them
+// "mitigation not seen" (notified once), and the review day reminds (notified once); nothing reopens
+// or closes them by itself. It records "affected" on your word, so it needs an admin (an operator gets
+// 403 forbidden). 404 not_found when nothing is open there.
+//
+// POST /findings/questions/mitigate
+func (s *Server) handleFindingsPostFindingsQuestionsMitigateRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsQuestionsMitigateOperation,
+			ID:   "findings_post_findings_questions_mitigate",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsQuestionsMitigateOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFindingsPostFindingsQuestionsMitigateRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FindingsPostFindingsQuestionsMitigateOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsQuestionsMitigateOperation,
+			OperationSummary: "Mark one device, one software line of it, or one question mitigated, on your word, with the measure that blocks the attack (\"SSH turned off, managed from the console only\"): every open question there is answered \"affected\", the finding of each CVE it asks about is recorded and handled as mitigated, and so is every open finding of a device or line scope; one transaction, one summary audit row (findings.mitigated_in_bulk) plus one history row per finding. A mitigation is not a close: the findings stay detected, a network reading newer than the mark that still reaches the flaw marks them \"mitigation not seen\" (notified once), and the review day reminds (notified once); nothing reopens or closes them by itself. It records \"affected\" on your word, so it needs an admin (an operator gets 403 forbidden). 404 not_found when nothing is open there",
+			OperationID:      "findings_post_findings_questions_mitigate",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *FindingsPostFindingsQuestionsMitigateReq
+			Params   = struct{}
+			Response = *FindingsPostFindingsQuestionsMitigateOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsQuestionsMitigate(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsQuestionsMitigate(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsQuestionsMitigateResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsPostFindingsReviewConfirmRequest handles findings_post_findings_review_confirm operation.
 //
 // Confirm AI "not affected" answers at once, at most 500, in one transaction: each question is

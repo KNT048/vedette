@@ -2190,6 +2190,23 @@ func (UnimplementedHandler) FindingsPostFindingsQuestionsIgnore(ctx context.Cont
 	return r, ht.ErrNotImplemented
 }
 
+// FindingsPostFindingsQuestionsMitigate implements findings_post_findings_questions_mitigate operation.
+//
+// Mark one device, one software line of it, or one question mitigated, on your word, with the measure
+// that blocks the attack ("SSH turned off, managed from the console only"): every open question there
+// is answered "affected", the finding of each CVE it asks about is recorded and handled as mitigated,
+// and so is every open finding of a device or line scope; one transaction, one summary audit row
+// (findings.mitigated_in_bulk) plus one history row per finding. A mitigation is not a close: the
+// findings stay detected, a network reading newer than the mark that still reaches the flaw marks them
+// "mitigation not seen" (notified once), and the review day reminds (notified once); nothing reopens
+// or closes them by itself. It records "affected" on your word, so it needs an admin (an operator gets
+// 403 forbidden). 404 not_found when nothing is open there.
+//
+// POST /findings/questions/mitigate
+func (UnimplementedHandler) FindingsPostFindingsQuestionsMitigate(ctx context.Context, req *FindingsPostFindingsQuestionsMitigateReq) (r *FindingsPostFindingsQuestionsMitigateOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // FindingsPostFindingsReviewConfirm implements findings_post_findings_review_confirm operation.
 //
 // Confirm AI "not affected" answers at once, at most 500, in one transaction: each question is

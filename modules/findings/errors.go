@@ -26,6 +26,9 @@ var (
 	ErrNoteRequired = &APIError{"note_required", 400, "Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands."}
 	ErrBadUntil     = &APIError{"bad_until", 400, "Accept the risk until a date from tomorrow up to one year from today."}
 	ErrAlreadyOpen  = &APIError{"already_open", 409, "This finding is already open."}
+	// A mitigation says what blocks the attack and when to look at it again (TrHandle mitigated).
+	ErrMeasureRequired = &APIError{"measure_required", 400, "Write the measure that blocks the attack (at least 3 characters), for example \"SSH turned off, managed from the console only\"."}
+	ErrBadReview       = &APIError{"bad_review", 400, "Set the review date from tomorrow up to one year from today."}
 	// Confirming a finding by hand (Service.Verify, Service.Unverify).
 	ErrConfirmNoteRequired = &APIError{"confirm_note_required", 400, "Write what makes you sure (at least 3 characters) so the next person understands."}
 	ErrNotSuspected        = &APIError{"not_suspected", 409, "Only a suspected finding can be confirmed."}

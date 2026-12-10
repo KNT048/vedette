@@ -356,6 +356,9 @@ type FindingInfo struct {
 	Severity Severity
 	// Open: the finding is open now. A finding that was handled since its event is never announced.
 	Open bool
+	// Mitigated: the finding is handled as mitigated now (a person's measure blocks the attack; the flaw is still there). Only the
+	// checks of a mitigation are told about such a finding.
+	Mitigated bool
 	// Layer is the stored urgency layer of the finding (1 under attack here .. 5 update recommended). Layer 5 never alerts.
 	Layer int
 	// Exploited is findings' answer to "is it exploited" (Finding.Exploited, the one cutoff findings.ExploitedLayer): only an exploited

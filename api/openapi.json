@@ -44769,6 +44769,53 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "review_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the day the measure is due for review (UTC). null otherwise"
+                            },
+                            "review_due": {
+                              "type": "boolean",
+                              "description": "mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person marks it again or reopens it"
+                            },
+                            "mitigation_seen": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                      "description": "When the reading was taken: the newest one after the mark"
+                                    },
+                                    "what": {
+                                      "type": "string",
+                                      "maxLength": 300,
+                                      "description": "What reached the flaw, in words: \"a network scan still saw OpenSSH 9.6p1 answering\", \"a safe check still found the flaw\""
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "what"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the measure should have closed still answers). The finding stays mitigated: a person decides"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
                             }
                           },
                           "required": [
@@ -44779,10 +44826,13 @@
                             "note",
                             "accepted_until",
                             "from_version",
-                            "to_version"
+                            "to_version",
+                            "review_at",
+                            "review_due",
+                            "mitigation_seen"
                           ],
                           "additionalProperties": false,
-                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\""
+                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
                         },
                         {
                           "type": "null"
@@ -45060,9 +45110,11 @@
                               "redetected",
                               "no_longer_detected",
                               "acceptance_expired",
-                              "held"
+                              "held",
+                              "mitigation_not_seen",
+                              "review_due"
                             ],
-                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why); mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note: what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding stays mitigated"
                           },
                           "layer": {
                             "anyOf": [
@@ -46315,6 +46367,53 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "review_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the day the measure is due for review (UTC). null otherwise"
+                            },
+                            "review_due": {
+                              "type": "boolean",
+                              "description": "mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person marks it again or reopens it"
+                            },
+                            "mitigation_seen": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                      "description": "When the reading was taken: the newest one after the mark"
+                                    },
+                                    "what": {
+                                      "type": "string",
+                                      "maxLength": 300,
+                                      "description": "What reached the flaw, in words: \"a network scan still saw OpenSSH 9.6p1 answering\", \"a safe check still found the flaw\""
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "what"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the measure should have closed still answers). The finding stays mitigated: a person decides"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
                             }
                           },
                           "required": [
@@ -46325,10 +46424,13 @@
                             "note",
                             "accepted_until",
                             "from_version",
-                            "to_version"
+                            "to_version",
+                            "review_at",
+                            "review_due",
+                            "mitigation_seen"
                           ],
                           "additionalProperties": false,
-                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\""
+                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
                         },
                         {
                           "type": "null"
@@ -46606,9 +46708,11 @@
                               "redetected",
                               "no_longer_detected",
                               "acceptance_expired",
-                              "held"
+                              "held",
+                              "mitigation_not_seen",
+                              "review_due"
                             ],
-                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why); mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note: what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding stays mitigated"
                           },
                           "layer": {
                             "anyOf": [
@@ -47882,6 +47986,53 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "review_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the day the measure is due for review (UTC). null otherwise"
+                            },
+                            "review_due": {
+                              "type": "boolean",
+                              "description": "mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person marks it again or reopens it"
+                            },
+                            "mitigation_seen": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                      "description": "When the reading was taken: the newest one after the mark"
+                                    },
+                                    "what": {
+                                      "type": "string",
+                                      "maxLength": 300,
+                                      "description": "What reached the flaw, in words: \"a network scan still saw OpenSSH 9.6p1 answering\", \"a safe check still found the flaw\""
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "what"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the measure should have closed still answers). The finding stays mitigated: a person decides"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
                             }
                           },
                           "required": [
@@ -47892,10 +48043,13 @@
                             "note",
                             "accepted_until",
                             "from_version",
-                            "to_version"
+                            "to_version",
+                            "review_at",
+                            "review_due",
+                            "mitigation_seen"
                           ],
                           "additionalProperties": false,
-                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\""
+                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
                         },
                         {
                           "type": "null"
@@ -48173,9 +48327,11 @@
                               "redetected",
                               "no_longer_detected",
                               "acceptance_expired",
-                              "held"
+                              "held",
+                              "mitigation_not_seen",
+                              "review_due"
                             ],
-                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why); mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note: what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding stays mitigated"
                           },
                           "layer": {
                             "anyOf": [
@@ -49429,6 +49585,53 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "review_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the day the measure is due for review (UTC). null otherwise"
+                            },
+                            "review_due": {
+                              "type": "boolean",
+                              "description": "mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person marks it again or reopens it"
+                            },
+                            "mitigation_seen": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                      "description": "When the reading was taken: the newest one after the mark"
+                                    },
+                                    "what": {
+                                      "type": "string",
+                                      "maxLength": 300,
+                                      "description": "What reached the flaw, in words: \"a network scan still saw OpenSSH 9.6p1 answering\", \"a safe check still found the flaw\""
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "what"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the measure should have closed still answers). The finding stays mitigated: a person decides"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
                             }
                           },
                           "required": [
@@ -49439,10 +49642,13 @@
                             "note",
                             "accepted_until",
                             "from_version",
-                            "to_version"
+                            "to_version",
+                            "review_at",
+                            "review_due",
+                            "mitigation_seen"
                           ],
                           "additionalProperties": false,
-                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\""
+                          "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
                         },
                         {
                           "type": "null"
@@ -49720,9 +49926,11 @@
                               "redetected",
                               "no_longer_detected",
                               "acceptance_expired",
-                              "held"
+                              "held",
+                              "mitigation_not_seen",
+                              "review_due"
                             ],
-                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why); mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note: what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding stays mitigated"
                           },
                           "layer": {
                             "anyOf": [
@@ -53315,6 +53523,12 @@
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   },
+                  "review": {
+                    "description": "mitigated only: the day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); 90 days ahead when left out. The note is the measure and is required for mitigated (400 measure_required)",
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
                   "confirm": {
                     "description": "true: keep \"patched\" although the latest reading still shows an affected version (after 409 still_reported); the finding opens again if the next reading still shows it",
                     "type": "boolean"
@@ -53782,6 +53996,53 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "review_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "mitigated: the day the measure is due for review (UTC). null otherwise"
+                              },
+                              "review_due": {
+                                "type": "boolean",
+                                "description": "mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person marks it again or reopens it"
+                              },
+                              "mitigation_seen": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                        "description": "When the reading was taken: the newest one after the mark"
+                                      },
+                                      "what": {
+                                        "type": "string",
+                                        "maxLength": 300,
+                                        "description": "What reached the flaw, in words: \"a network scan still saw OpenSSH 9.6p1 answering\", \"a safe check still found the flaw\""
+                                      }
+                                    },
+                                    "required": [
+                                      "at",
+                                      "what"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the measure should have closed still answers). The finding stays mitigated: a person decides"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
                               }
                             },
                             "required": [
@@ -53792,10 +54053,13 @@
                               "note",
                               "accepted_until",
                               "from_version",
-                              "to_version"
+                              "to_version",
+                              "review_at",
+                              "review_due",
+                              "mitigation_seen"
                             ],
                             "additionalProperties": false,
-                            "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\""
+                            "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
                           }
                         },
                         "required": [
@@ -54679,6 +54943,43 @@
                       },
                       "description": "Of the open findings (devices not ignored), those held open because nothing proves them gone, by cause, the most first; empty when none"
                     },
+                    "mitigations": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Findings a person marked mitigated (devices not ignored): still affected, never counted as closed"
+                        },
+                        "not_seen": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of them, those a network reading after the mark still reached"
+                        },
+                        "review_due": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of them, those whose review day came"
+                        },
+                        "check": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of them, those that need a look: not seen or due for review (a finding with both counts once)"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "not_seen",
+                        "review_due",
+                        "check"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Mitigations: a measure blocks the attack, the flaw is still there; Home lists those to check"
+                    },
                     "input": {
                       "type": "integer",
                       "minimum": 0,
@@ -55469,6 +55770,7 @@
                     "possible",
                     "public",
                     "held",
+                    "mitigations",
                     "input",
                     "first",
                     "trend",
@@ -57659,6 +57961,110 @@
                   },
                   "required": [
                     "answered"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/questions/mitigate": {
+      "post": {
+        "operationId": "findings_post_findings_questions_mitigate",
+        "summary": "Mark one device, one software line of it, or one question mitigated, on your word, with the measure that blocks the attack (\"SSH turned off, managed from the console only\"): every open question there is answered \"affected\", the finding of each CVE it asks about is recorded and handled as mitigated, and so is every open finding of a device or line scope; one transaction, one summary audit row (findings.mitigated_in_bulk) plus one history row per finding. A mitigation is not a close: the findings stay detected, a network reading newer than the mark that still reaches the flaw marks them \"mitigation not seen\" (notified once), and the review day reminds (notified once); nothing reopens or closes them by itself. It records \"affected\" on your word, so it needs an admin (an operator gets 403 forbidden). 404 not_found when nothing is open there",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1"
+        ],
+        "x-min-role": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "device": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
+                  },
+                  "software": {
+                    "description": "One software line of the device; the whole device when left out",
+                    "type": "string",
+                    "maxLength": 96
+                  },
+                  "question": {
+                    "description": "One open question (one CVE row of a software line): only its CVEs are marked",
+                    "type": "string",
+                    "maxLength": 96
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "The measure that blocks the attack: at least 3 characters (else 400 measure_required)"
+                  },
+                  "review": {
+                    "description": "The day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); 90 days ahead when left out",
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "device",
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "questions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Questions answered affected"
+                    },
+                    "findings": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "Findings marked mitigated"
+                    },
+                    "review": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "The review day the findings were given"
+                    }
+                  },
+                  "required": [
+                    "questions",
+                    "findings",
+                    "review"
                   ],
                   "additionalProperties": false
                 }

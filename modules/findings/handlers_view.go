@@ -129,12 +129,22 @@ func (h *FindingHandlers) FindingsPostFindingsHandle(ctx context.Context, req *o
 		}
 	}
 	res := Resolution(req.Resolution)
-	until := req.Until.Or(time.Time{})
-	if res == ResolutionAccepted {
+	until, review := req.Until.Or(time.Time{}), req.Review.Or(time.Time{})
+	switch {
+	case res == ResolutionAccepted && !review.IsZero(), res == ResolutionMitigated && !until.IsZero():
+		return nil, ToAPIError(ErrBadUntil)
+	case res == ResolutionAccepted:
 		if err := validUntil(until, h.svc.now()); err != nil {
 			return nil, ToAPIError(err)
 		}
-	} else if !until.IsZero() {
+	case res == ResolutionMitigated: // the review day goes where Transition reads it; none: MitigationReviewDays ahead
+		if !review.IsZero() {
+			if err := validReview(review, h.svc.now()); err != nil {
+				return nil, ToAPIError(err)
+			}
+		}
+		until = review
+	case !until.IsZero() || !review.IsZero():
 		return nil, ToAPIError(ErrBadUntil)
 	}
 	handle := h.svc.Handle
@@ -256,6 +266,28 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsAcceptRisk(ctx context.Co
 		return nil, ToAPIError(err)
 	}
 	return &oas.FindingsPostFindingsQuestionsAcceptRiskOK{Questions: out.Questions, Findings: out.Findings}, nil
+}
+
+// FindingsPostFindingsQuestionsMitigate implements findings_post_findings_questions_mitigate (admin, as answering "affected"): a device,
+// one software line of it or one question is marked mitigated with the measure that blocks the attack: its open questions are answered
+// "affected" and their findings, with the open ones of a device or line, are handled as mitigated with a review day, in one transaction.
+// They stay detected and checked (M-3): a mitigation is not a close.
+func (h *FindingHandlers) FindingsPostFindingsQuestionsMitigate(ctx context.Context, req *oas.FindingsPostFindingsQuestionsMitigateReq) (*oas.FindingsPostFindingsQuestionsMitigateOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	if p.Role != routes.Admin { // it records "affected" on the person's word, which one question at a time needs an admin for
+		return nil, apierr.Forbidden()
+	}
+	if err := cleanNote(req.Note); err != nil {
+		return nil, err
+	}
+	out, err := h.svc.MitigateQuestions(ctx, req.Device, req.Software.Or(""), req.Question.Or(""), req.Note, req.Review.Or(time.Time{}), p.Email)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return &oas.FindingsPostFindingsQuestionsMitigateOK{Questions: out.Questions, Findings: out.Findings, Review: out.Review}, nil
 }
 
 // FindingsPostFindingsQuestionsIDUnanswer implements findings_post_findings_questions_id_unanswer (operator): a "not affected" answer is

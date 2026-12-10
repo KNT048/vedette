@@ -281,6 +281,15 @@ type Finding struct {
 	AcceptedUntil time.Time // the last day (00:00 UTC) of an acceptance; zero otherwise
 	FromVersion   string    // via version_moved
 	ToVersion     string    // via version_moved
+	// ReviewAt is the day (00:00 UTC) a person's mitigation is due for review: set exactly while the finding is handled as mitigated.
+	// When the day comes the finding stays mitigated and a person is reminded once (ReviewTold, EvReviewDue); nothing reopens it.
+	ReviewAt   time.Time
+	ReviewTold bool
+	// MitigationSeenAt is, on a mitigated finding, the time of the newest network reading after the mark that still reached the flaw
+	// (a scan banner or a safe check: the service the measure should have closed still answers); zero when none has.
+	// MitigationSeen says what saw it, for display. The finding stays mitigated: a person decides (EvMitigationNotSeen).
+	MitigationSeenAt time.Time
+	MitigationSeen   string
 
 	// C. urgency
 	Urgency   int // 1..5
@@ -337,6 +346,11 @@ func (f Finding) Validate() error {
 	if (f.Resolution == ResolutionAccepted) == f.AcceptedUntil.IsZero() {
 		return bad("a last day goes with accepted and only with it")
 	}
+	if mitigated := f.Resolution == ResolutionMitigated; mitigated == f.ReviewAt.IsZero() ||
+		!mitigated && (f.ReviewTold || !f.MitigationSeenAt.IsZero() || f.MitigationSeen != "") ||
+		f.MitigationSeenAt.IsZero() != (f.MitigationSeen == "") {
+		return bad("a review day and the mitigation's marks go with mitigated and only with it")
+	}
 	if moved := f.Via == ViaVersionMoved; moved != (f.FromVersion != "" && f.ToVersion != "" && f.FromVersion != f.ToVersion) ||
 		!moved && (f.FromVersion != "" || f.ToVersion != "") {
 		return bad("versions go with version_moved and only with it, and they differ")
@@ -361,11 +375,16 @@ const (
 	EvAcceptanceExpire EventKind = "acceptance_expired"
 	// EvHeld: the data no longer detects an open finding and nothing proves it gone; it stays open (Detail.Why: the gate's cause).
 	EvHeld EventKind = "held"
+	// EvMitigationNotSeen: a network reading newer than a person's mitigation still reaches the flaw (Detail.ReadingAt, Detail.Note:
+	// what saw it). The finding stays mitigated; told once until the person marks it again or reopens it.
+	EvMitigationNotSeen EventKind = "mitigation_not_seen"
+	// EvReviewDue: the review day of a person's mitigation came (Detail.AcceptedUntil: that day). The finding stays mitigated.
+	EvReviewDue EventKind = "review_due"
 )
 
 // EventKinds lists every kind.
 var EventKinds = []EventKind{EvCreated, EvConfirmed, EvUnconfirmed, EvHandled, EvReopened, EvUrgencyChanged, EvFixChanged, EvRedetected,
-	EvNoLongerDetected, EvAcceptanceExpire, EvHeld}
+	EvNoLongerDetected, EvAcceptanceExpire, EvHeld, EvMitigationNotSeen, EvReviewDue}
 
 // Why a finding is open again (EventDetail.Why of a reopened event).
 const (
@@ -390,7 +409,7 @@ type EventDetail struct {
 	Resolution    Resolution `json:"resolution,omitempty"`
 	Via           Via        `json:"via,omitempty"`
 	Note          string     `json:"note,omitempty"`
-	AcceptedUntil string     `json:"accepted_until,omitempty"` // YYYY-MM-DD
+	AcceptedUntil string     `json:"accepted_until,omitempty"` // YYYY-MM-DD; handled mitigated and review_due: the review day
 	FromVersion   string     `json:"from_version,omitempty"`
 	ToVersion     string     `json:"to_version,omitempty"`
 	Why           string     `json:"why,omitempty"`        // reopened: WhyStillDetected, WhyDetectedAgain, WhyAcceptanceExpired, WhyPerson; held: the gate's cause

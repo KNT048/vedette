@@ -86884,7 +86884,8 @@ type FindingsGetFindingsHandledOKItemsItem struct {
 	Cve    string                                      `json:"cve"`
 	Device FindingsGetFindingsHandledOKItemsItemDevice `json:"device"`
 	// Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-	// "Mitigated by (17 Nov): ".
+	// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+	// checking it and reminds on its review day.
 	Handled  FindingsGetFindingsHandledOKItemsItemHandled     `json:"handled"`
 	ID       string                                           `json:"id"`
 	Severity NilFindingsGetFindingsHandledOKItemsItemSeverity `json:"severity"`
@@ -87690,7 +87691,8 @@ func (s *FindingsGetFindingsHandledOKItemsItemDeviceKind) UnmarshalText(data []b
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -87700,11 +87702,18 @@ type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                                     `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsGetFindingsHandledOKItemsItemHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -87740,6 +87749,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetFromVersion() NilStrin
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetMitigationSeen() NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetNote() NilString {
 	return s.Note
@@ -87748,6 +87762,16 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetResolution() FindingsGetFindingsHandledOKItemsItemHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -87780,6 +87804,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetFromVersion(val NilStr
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetMitigationSeen(val NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetNote(val NilString) {
 	s.Note = val
@@ -87790,6 +87819,16 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetResolution(val Finding
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -87798,6 +87837,36 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetToVersion(val NilStrin
 // SetVia sets the value of Via.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetVia(val FindingsGetFindingsHandledOKItemsItemHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -95712,7 +95781,10 @@ func (s *FindingsGetFindingsIDViewOKDeviceKind) UnmarshalText(data []byte) error
 type FindingsGetFindingsIDViewOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsGetFindingsIDViewOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -95794,7 +95866,10 @@ func (s *FindingsGetFindingsIDViewOKEventsItem) SetVia(val NilFindingsGetFinding
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsGetFindingsIDViewOKEventsItemKind string
 
 const (
@@ -95809,6 +95884,8 @@ const (
 	FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected  FindingsGetFindingsIDViewOKEventsItemKind = "no_longer_detected"
 	FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired FindingsGetFindingsIDViewOKEventsItemKind = "acceptance_expired"
 	FindingsGetFindingsIDViewOKEventsItemKindHeld              FindingsGetFindingsIDViewOKEventsItemKind = "held"
+	FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen FindingsGetFindingsIDViewOKEventsItemKind = "mitigation_not_seen"
+	FindingsGetFindingsIDViewOKEventsItemKindReviewDue         FindingsGetFindingsIDViewOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKEventsItemKind values.
@@ -95825,6 +95902,8 @@ func (FindingsGetFindingsIDViewOKEventsItemKind) AllValues() []FindingsGetFindin
 		FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected,
 		FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired,
 		FindingsGetFindingsIDViewOKEventsItemKindHeld,
+		FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen,
+		FindingsGetFindingsIDViewOKEventsItemKindReviewDue,
 	}
 }
 
@@ -95852,6 +95931,10 @@ func (s FindingsGetFindingsIDViewOKEventsItemKind) MarshalText() ([]byte, error)
 	case FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -95893,6 +95976,12 @@ func (s *FindingsGetFindingsIDViewOKEventsItemKind) UnmarshalText(data []byte) e
 		return nil
 	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
 		*s = FindingsGetFindingsIDViewOKEventsItemKindHeld
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen:
+		*s = FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemKindReviewDue:
+		*s = FindingsGetFindingsIDViewOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -96295,7 +96384,8 @@ func (s *FindingsGetFindingsIDViewOKFixKind) UnmarshalText(data []byte) error {
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsGetFindingsIDViewOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -96305,11 +96395,18 @@ type FindingsGetFindingsIDViewOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsGetFindingsIDViewOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                           `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsGetFindingsIDViewOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -96345,6 +96442,11 @@ func (s *FindingsGetFindingsIDViewOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsGetFindingsIDViewOKHandled) GetMitigationSeen() NilFindingsGetFindingsIDViewOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsGetFindingsIDViewOKHandled) GetNote() NilString {
 	return s.Note
@@ -96353,6 +96455,16 @@ func (s *FindingsGetFindingsIDViewOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsGetFindingsIDViewOKHandled) GetResolution() FindingsGetFindingsIDViewOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsGetFindingsIDViewOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsGetFindingsIDViewOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -96385,6 +96497,11 @@ func (s *FindingsGetFindingsIDViewOKHandled) SetFromVersion(val NilString) {
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsGetFindingsIDViewOKHandled) SetMitigationSeen(val NilFindingsGetFindingsIDViewOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsGetFindingsIDViewOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -96395,6 +96512,16 @@ func (s *FindingsGetFindingsIDViewOKHandled) SetResolution(val FindingsGetFindin
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsGetFindingsIDViewOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsGetFindingsIDViewOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsGetFindingsIDViewOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -96403,6 +96530,36 @@ func (s *FindingsGetFindingsIDViewOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsGetFindingsIDViewOKHandled) SetVia(val FindingsGetFindingsIDViewOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsGetFindingsIDViewOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -99677,8 +99834,10 @@ type FindingsGetFindingsOverviewOK struct {
 	Incidents NilFindingsGetFindingsOverviewOKIncidents `json:"incidents"`
 	// Devices that wait for an answer in Needs your input: one per device card or device not added that
 	// has findings; the one card of devices not added with no finding is a review and is not counted.
-	Input int                               `json:"input"`
-	Open  FindingsGetFindingsOverviewOKOpen `json:"open"`
+	Input int `json:"input"`
+	// Mitigations: a measure blocks the attack, the flaw is still there; Home lists those to check.
+	Mitigations FindingsGetFindingsOverviewOKMitigations `json:"mitigations"`
+	Open        FindingsGetFindingsOverviewOKOpen        `json:"open"`
 	// Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings
 	// · 16 possible".
 	Possible FindingsGetFindingsOverviewOKPossible `json:"possible"`
@@ -99739,6 +99898,11 @@ func (s *FindingsGetFindingsOverviewOK) GetIncidents() NilFindingsGetFindingsOve
 // GetInput returns the value of Input.
 func (s *FindingsGetFindingsOverviewOK) GetInput() int {
 	return s.Input
+}
+
+// GetMitigations returns the value of Mitigations.
+func (s *FindingsGetFindingsOverviewOK) GetMitigations() FindingsGetFindingsOverviewOKMitigations {
+	return s.Mitigations
 }
 
 // GetOpen returns the value of Open.
@@ -99814,6 +99978,11 @@ func (s *FindingsGetFindingsOverviewOK) SetIncidents(val NilFindingsGetFindingsO
 // SetInput sets the value of Input.
 func (s *FindingsGetFindingsOverviewOK) SetInput(val int) {
 	s.Input = val
+}
+
+// SetMitigations sets the value of Mitigations.
+func (s *FindingsGetFindingsOverviewOK) SetMitigations(val FindingsGetFindingsOverviewOKMitigations) {
+	s.Mitigations = val
 }
 
 // SetOpen sets the value of Open.
@@ -103474,6 +103643,58 @@ func (s *FindingsGetFindingsOverviewOKIncidents) SetOpen(val int) {
 // SetUrgent sets the value of Urgent.
 func (s *FindingsGetFindingsOverviewOKIncidents) SetUrgent(val int) {
 	s.Urgent = val
+}
+
+// Mitigations: a measure blocks the attack, the flaw is still there; Home lists those to check.
+type FindingsGetFindingsOverviewOKMitigations struct {
+	// Of them, those that need a look: not seen or due for review (a finding with both counts once).
+	Check int `json:"check"`
+	// Of them, those a network reading after the mark still reached.
+	NotSeen int `json:"not_seen"`
+	// Of them, those whose review day came.
+	ReviewDue int `json:"review_due"`
+	// Findings a person marked mitigated (devices not ignored): still affected, never counted as closed.
+	Total int `json:"total"`
+}
+
+// GetCheck returns the value of Check.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetCheck() int {
+	return s.Check
+}
+
+// GetNotSeen returns the value of NotSeen.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetNotSeen() int {
+	return s.NotSeen
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetReviewDue() int {
+	return s.ReviewDue
+}
+
+// GetTotal returns the value of Total.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetTotal() int {
+	return s.Total
+}
+
+// SetCheck sets the value of Check.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetCheck(val int) {
+	s.Check = val
+}
+
+// SetNotSeen sets the value of NotSeen.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetNotSeen(val int) {
+	s.NotSeen = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetReviewDue(val int) {
+	s.ReviewDue = val
+}
+
+// SetTotal sets the value of Total.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetTotal(val int) {
+	s.Total = val
 }
 
 type FindingsGetFindingsOverviewOKOpen struct {
@@ -112457,6 +112678,10 @@ type FindingsPostFindingsHandleReq struct {
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsHandleReqResolution `json:"resolution"`
+	// Mitigated only: the day to review the measure, from tomorrow to 365 days ahead (else 400
+	// bad_review); 90 days ahead when left out. The note is the measure and is required for mitigated (400
+	// measure_required).
+	Review OptDate `json:"review"`
 	// With device and fix: the software line of the block (FixBlock.software.id, FixDevice.software.id);
 	// absent: the block on no software line. Two lines of one product never share a handle.
 	Software OptString `json:"software"`
@@ -112492,6 +112717,11 @@ func (s *FindingsPostFindingsHandleReq) GetNote() string {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsHandleReq) GetResolution() FindingsPostFindingsHandleReqResolution {
 	return s.Resolution
+}
+
+// GetReview returns the value of Review.
+func (s *FindingsPostFindingsHandleReq) GetReview() OptDate {
+	return s.Review
 }
 
 // GetSoftware returns the value of Software.
@@ -112532,6 +112762,11 @@ func (s *FindingsPostFindingsHandleReq) SetNote(val string) {
 // SetResolution sets the value of Resolution.
 func (s *FindingsPostFindingsHandleReq) SetResolution(val FindingsPostFindingsHandleReqResolution) {
 	s.Resolution = val
+}
+
+// SetReview sets the value of Review.
+func (s *FindingsPostFindingsHandleReq) SetReview(val OptDate) {
+	s.Review = val
 }
 
 // SetSoftware sets the value of Software.
@@ -125255,7 +125490,10 @@ func (s *FindingsPostFindingsIDReopenOKDeviceKind) UnmarshalText(data []byte) er
 type FindingsPostFindingsIDReopenOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsPostFindingsIDReopenOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -125337,7 +125575,10 @@ func (s *FindingsPostFindingsIDReopenOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsPostFindingsIDReopenOKEventsItemKind string
 
 const (
@@ -125352,6 +125593,8 @@ const (
 	FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDReopenOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDReopenOKEventsItemKind = "acceptance_expired"
 	FindingsPostFindingsIDReopenOKEventsItemKindHeld              FindingsPostFindingsIDReopenOKEventsItemKind = "held"
+	FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen FindingsPostFindingsIDReopenOKEventsItemKind = "mitigation_not_seen"
+	FindingsPostFindingsIDReopenOKEventsItemKindReviewDue         FindingsPostFindingsIDReopenOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKEventsItemKind values.
@@ -125368,6 +125611,8 @@ func (FindingsPostFindingsIDReopenOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired,
 		FindingsPostFindingsIDReopenOKEventsItemKindHeld,
+		FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen,
+		FindingsPostFindingsIDReopenOKEventsItemKindReviewDue,
 	}
 }
 
@@ -125395,6 +125640,10 @@ func (s FindingsPostFindingsIDReopenOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -125436,6 +125685,12 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
 		*s = FindingsPostFindingsIDReopenOKEventsItemKindHeld
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen:
+		*s = FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindReviewDue:
+		*s = FindingsPostFindingsIDReopenOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -125838,7 +126093,8 @@ func (s *FindingsPostFindingsIDReopenOKFixKind) UnmarshalText(data []byte) error
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsPostFindingsIDReopenOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -125848,11 +126104,18 @@ type FindingsPostFindingsIDReopenOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsPostFindingsIDReopenOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                              `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsIDReopenOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -125888,6 +126151,11 @@ func (s *FindingsPostFindingsIDReopenOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsPostFindingsIDReopenOKHandled) GetMitigationSeen() NilFindingsPostFindingsIDReopenOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsIDReopenOKHandled) GetNote() NilString {
 	return s.Note
@@ -125896,6 +126164,16 @@ func (s *FindingsPostFindingsIDReopenOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsIDReopenOKHandled) GetResolution() FindingsPostFindingsIDReopenOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsPostFindingsIDReopenOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsPostFindingsIDReopenOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -125928,6 +126206,11 @@ func (s *FindingsPostFindingsIDReopenOKHandled) SetFromVersion(val NilString) {
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsPostFindingsIDReopenOKHandled) SetMitigationSeen(val NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -125938,6 +126221,16 @@ func (s *FindingsPostFindingsIDReopenOKHandled) SetResolution(val FindingsPostFi
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsPostFindingsIDReopenOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsPostFindingsIDReopenOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -125946,6 +126239,36 @@ func (s *FindingsPostFindingsIDReopenOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetVia(val FindingsPostFindingsIDReopenOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsPostFindingsIDReopenOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -129921,7 +130244,10 @@ func (s *FindingsPostFindingsIDUnverifyOKDeviceKind) UnmarshalText(data []byte) 
 type FindingsPostFindingsIDUnverifyOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsPostFindingsIDUnverifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -130003,7 +130329,10 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItem) SetVia(val NilFindingsPostF
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsPostFindingsIDUnverifyOKEventsItemKind string
 
 const (
@@ -130018,6 +130347,8 @@ const (
 	FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDUnverifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDUnverifyOKEventsItemKind = "acceptance_expired"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindHeld              FindingsPostFindingsIDUnverifyOKEventsItemKind = "held"
+	FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen FindingsPostFindingsIDUnverifyOKEventsItemKind = "mitigation_not_seen"
+	FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue         FindingsPostFindingsIDUnverifyOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKEventsItemKind values.
@@ -130034,6 +130365,8 @@ func (FindingsPostFindingsIDUnverifyOKEventsItemKind) AllValues() []FindingsPost
 		FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindHeld,
+		FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen,
+		FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue,
 	}
 }
 
@@ -130061,6 +130394,10 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemKind) MarshalText() ([]byte, e
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -130102,6 +130439,12 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemKind) UnmarshalText(data []by
 		return nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindHeld
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -130504,7 +130847,8 @@ func (s *FindingsPostFindingsIDUnverifyOKFixKind) UnmarshalText(data []byte) err
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsPostFindingsIDUnverifyOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -130514,11 +130858,18 @@ type FindingsPostFindingsIDUnverifyOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                                `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsIDUnverifyOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -130554,6 +130905,11 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) GetMitigationSeen() NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) GetNote() NilString {
 	return s.Note
@@ -130562,6 +130918,16 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) GetResolution() FindingsPostFindingsIDUnverifyOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -130594,6 +130960,11 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) SetFromVersion(val NilString) 
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) SetMitigationSeen(val NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -130604,6 +130975,16 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) SetResolution(val FindingsPost
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -130612,6 +130993,36 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetVia(val FindingsPostFindingsIDUnverifyOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsPostFindingsIDUnverifyOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -134573,7 +134984,10 @@ func (s *FindingsPostFindingsIDVerifyOKDeviceKind) UnmarshalText(data []byte) er
 type FindingsPostFindingsIDVerifyOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsPostFindingsIDVerifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -134655,7 +135069,10 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsPostFindingsIDVerifyOKEventsItemKind string
 
 const (
@@ -134670,6 +135087,8 @@ const (
 	FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDVerifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDVerifyOKEventsItemKind = "acceptance_expired"
 	FindingsPostFindingsIDVerifyOKEventsItemKindHeld              FindingsPostFindingsIDVerifyOKEventsItemKind = "held"
+	FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen FindingsPostFindingsIDVerifyOKEventsItemKind = "mitigation_not_seen"
+	FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue         FindingsPostFindingsIDVerifyOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKEventsItemKind values.
@@ -134686,6 +135105,8 @@ func (FindingsPostFindingsIDVerifyOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired,
 		FindingsPostFindingsIDVerifyOKEventsItemKindHeld,
+		FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen,
+		FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue,
 	}
 }
 
@@ -134713,6 +135134,10 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -134754,6 +135179,12 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemKindHeld
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -135156,7 +135587,8 @@ func (s *FindingsPostFindingsIDVerifyOKFixKind) UnmarshalText(data []byte) error
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsPostFindingsIDVerifyOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -135166,11 +135598,18 @@ type FindingsPostFindingsIDVerifyOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                              `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsIDVerifyOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -135206,6 +135645,11 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsPostFindingsIDVerifyOKHandled) GetMitigationSeen() NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsIDVerifyOKHandled) GetNote() NilString {
 	return s.Note
@@ -135214,6 +135658,16 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsIDVerifyOKHandled) GetResolution() FindingsPostFindingsIDVerifyOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsPostFindingsIDVerifyOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsPostFindingsIDVerifyOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -135246,6 +135700,11 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) SetFromVersion(val NilString) {
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsPostFindingsIDVerifyOKHandled) SetMitigationSeen(val NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -135256,6 +135715,16 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) SetResolution(val FindingsPostFi
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsPostFindingsIDVerifyOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsPostFindingsIDVerifyOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -135264,6 +135733,36 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetVia(val FindingsPostFindingsIDVerifyOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsPostFindingsIDVerifyOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -137201,6 +137700,108 @@ func (s *FindingsPostFindingsQuestionsIgnoreReq) SetNote(val string) {
 
 // SetSoftware sets the value of Software.
 func (s *FindingsPostFindingsQuestionsIgnoreReq) SetSoftware(val OptString) {
+	s.Software = val
+}
+
+type FindingsPostFindingsQuestionsMitigateOK struct {
+	// Findings marked mitigated.
+	Findings int `json:"findings"`
+	// Questions answered affected.
+	Questions int `json:"questions"`
+	// The review day the findings were given.
+	Review time.Time `json:"review"`
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsPostFindingsQuestionsMitigateOK) GetFindings() int {
+	return s.Findings
+}
+
+// GetQuestions returns the value of Questions.
+func (s *FindingsPostFindingsQuestionsMitigateOK) GetQuestions() int {
+	return s.Questions
+}
+
+// GetReview returns the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateOK) GetReview() time.Time {
+	return s.Review
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsPostFindingsQuestionsMitigateOK) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *FindingsPostFindingsQuestionsMitigateOK) SetQuestions(val int) {
+	s.Questions = val
+}
+
+// SetReview sets the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateOK) SetReview(val time.Time) {
+	s.Review = val
+}
+
+type FindingsPostFindingsQuestionsMitigateReq struct {
+	Device string `json:"device"`
+	// The measure that blocks the attack: at least 3 characters (else 400 measure_required).
+	Note string `json:"note"`
+	// One open question (one CVE row of a software line): only its CVEs are marked.
+	Question OptString `json:"question"`
+	// The day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); 90 days ahead
+	// when left out.
+	Review OptDate `json:"review"`
+	// One software line of the device; the whole device when left out.
+	Software OptString `json:"software"`
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetDevice() string {
+	return s.Device
+}
+
+// GetNote returns the value of Note.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetNote() string {
+	return s.Note
+}
+
+// GetQuestion returns the value of Question.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetQuestion() OptString {
+	return s.Question
+}
+
+// GetReview returns the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetReview() OptDate {
+	return s.Review
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetSoftware() OptString {
+	return s.Software
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetDevice(val string) {
+	s.Device = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetNote(val string) {
+	s.Note = val
+}
+
+// SetQuestion sets the value of Question.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetQuestion(val OptString) {
+	s.Question = val
+}
+
+// SetReview sets the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetReview(val OptDate) {
+	s.Review = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetSoftware(val OptString) {
 	s.Software = val
 }
 
@@ -187684,6 +188285,51 @@ func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware) Or(d FindingsGe
 	return d
 }
 
+// NewNilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen returns new NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen with value set to v.
+func NewNilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen(v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen {
+	return NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen is nullable FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen.
+type NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen struct {
+	Value FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetTo(v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) Get() (v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) Or(d FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsHandledOKItemsItemSeverity returns new NilFindingsGetFindingsHandledOKItemsItemSeverity with value set to v.
 func NewNilFindingsGetFindingsHandledOKItemsItemSeverity(v FindingsGetFindingsHandledOKItemsItemSeverity) NilFindingsGetFindingsHandledOKItemsItemSeverity {
 	return NilFindingsGetFindingsHandledOKItemsItemSeverity{
@@ -188623,6 +189269,51 @@ func (o NilFindingsGetFindingsIDViewOKHandled) Get() (v FindingsGetFindingsIDVie
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsIDViewOKHandled) Or(d FindingsGetFindingsIDViewOKHandled) FindingsGetFindingsIDViewOKHandled {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsIDViewOKHandledMitigationSeen returns new NilFindingsGetFindingsIDViewOKHandledMitigationSeen with value set to v.
+func NewNilFindingsGetFindingsIDViewOKHandledMitigationSeen(v FindingsGetFindingsIDViewOKHandledMitigationSeen) NilFindingsGetFindingsIDViewOKHandledMitigationSeen {
+	return NilFindingsGetFindingsIDViewOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKHandledMitigationSeen is nullable FindingsGetFindingsIDViewOKHandledMitigationSeen.
+type NilFindingsGetFindingsIDViewOKHandledMitigationSeen struct {
+	Value FindingsGetFindingsIDViewOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKHandledMitigationSeen) SetTo(v FindingsGetFindingsIDViewOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKHandledMitigationSeen) Get() (v FindingsGetFindingsIDViewOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKHandledMitigationSeen) Or(d FindingsGetFindingsIDViewOKHandledMitigationSeen) FindingsGetFindingsIDViewOKHandledMitigationSeen {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -191781,6 +192472,51 @@ func (o NilFindingsPostFindingsIDReopenOKHandled) Or(d FindingsPostFindingsIDReo
 	return d
 }
 
+// NewNilFindingsPostFindingsIDReopenOKHandledMitigationSeen returns new NilFindingsPostFindingsIDReopenOKHandledMitigationSeen with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKHandledMitigationSeen(v FindingsPostFindingsIDReopenOKHandledMitigationSeen) NilFindingsPostFindingsIDReopenOKHandledMitigationSeen {
+	return NilFindingsPostFindingsIDReopenOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKHandledMitigationSeen is nullable FindingsPostFindingsIDReopenOKHandledMitigationSeen.
+type NilFindingsPostFindingsIDReopenOKHandledMitigationSeen struct {
+	Value FindingsPostFindingsIDReopenOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) SetTo(v FindingsPostFindingsIDReopenOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) Get() (v FindingsPostFindingsIDReopenOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) Or(d FindingsPostFindingsIDReopenOKHandledMitigationSeen) FindingsPostFindingsIDReopenOKHandledMitigationSeen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDReopenOKHeld returns new NilFindingsPostFindingsIDReopenOKHeld with value set to v.
 func NewNilFindingsPostFindingsIDReopenOKHeld(v FindingsPostFindingsIDReopenOKHeld) NilFindingsPostFindingsIDReopenOKHeld {
 	return NilFindingsPostFindingsIDReopenOKHeld{
@@ -192411,6 +193147,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKHandled) Or(d FindingsPostFindingsIDU
 	return d
 }
 
+// NewNilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen returns new NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen(v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen {
+	return NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen is nullable FindingsPostFindingsIDUnverifyOKHandledMitigationSeen.
+type NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen struct {
+	Value FindingsPostFindingsIDUnverifyOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetTo(v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) Get() (v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) Or(d FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) FindingsPostFindingsIDUnverifyOKHandledMitigationSeen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDUnverifyOKHeld returns new NilFindingsPostFindingsIDUnverifyOKHeld with value set to v.
 func NewNilFindingsPostFindingsIDUnverifyOKHeld(v FindingsPostFindingsIDUnverifyOKHeld) NilFindingsPostFindingsIDUnverifyOKHeld {
 	return NilFindingsPostFindingsIDUnverifyOKHeld{
@@ -193035,6 +193816,51 @@ func (o NilFindingsPostFindingsIDVerifyOKHandled) Get() (v FindingsPostFindingsI
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDVerifyOKHandled) Or(d FindingsPostFindingsIDVerifyOKHandled) FindingsPostFindingsIDVerifyOKHandled {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDVerifyOKHandledMitigationSeen returns new NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKHandledMitigationSeen(v FindingsPostFindingsIDVerifyOKHandledMitigationSeen) NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen {
+	return NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen is nullable FindingsPostFindingsIDVerifyOKHandledMitigationSeen.
+type NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen struct {
+	Value FindingsPostFindingsIDVerifyOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetTo(v FindingsPostFindingsIDVerifyOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) Get() (v FindingsPostFindingsIDVerifyOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) Or(d FindingsPostFindingsIDVerifyOKHandledMitigationSeen) FindingsPostFindingsIDVerifyOKHandledMitigationSeen {
 	if v, ok := o.Get(); ok {
 		return v
 	}

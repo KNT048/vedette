@@ -157,6 +157,9 @@ func historyEntry(e Event) HistoryEntry {
 			h.Action = string(StatusRiskAccepted)
 			h.Note += " (until " + e.Detail.AcceptedUntil + ")"
 		}
+		if e.Detail.Resolution == ResolutionMitigated && e.Detail.AcceptedUntil != "" {
+			h.Note = strings.TrimSpace(h.Note + " (review on " + e.Detail.AcceptedUntil + ")")
+		}
 		if e.Detail.Via != ViaPerson && h.Note == "" {
 			h.Note = handledSentence(Finding{Via: e.Detail.Via, FromVersion: e.Detail.FromVersion, ToVersion: e.Detail.ToVersion, ResolvedBy: e.Actor})
 		}
@@ -179,6 +182,10 @@ func historyEntry(e Event) HistoryEntry {
 		h.Action = "matches_again"
 	case EvHeld:
 		h.Note = HeldWords(GateCause(e.Detail.Why))
+	case EvMitigationNotSeen:
+		h.Note = "Marked mitigated, but " + e.Detail.Note + " (reading of " + e.Detail.ReadingAt + "). It stays mitigated: check the measure."
+	case EvReviewDue:
+		h.Note = "The review day " + e.Detail.AcceptedUntil + " came. It stays mitigated: check the measure, then mark it mitigated again or update."
 	case EvUrgencyChanged:
 		if e.Detail.Layer >= UrgencyUnderAttack && e.Detail.Layer <= UrgencyUpdate {
 			h.Note = "Now: " + StatusName(e.Detail.Layer) + "."

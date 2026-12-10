@@ -188,6 +188,11 @@ func (s *Service) step(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, t
 			return f, nil, err
 		}
 	}
+	for _, e := range evs { // a check of a person's mitigation: told once, the finding stays mitigated
+		if e.Kind == EvMitigationNotSeen || e.Kind == EvReviewDue {
+			emit(EventMitigationCheck, mitigationCheckOf(g, e))
+		}
+	}
 	if isNew {
 		return g, evs, nil // the caller announces a new finding (CreatedEvent)
 	}
@@ -237,6 +242,10 @@ func auditAction(f Finding, e Event) (action, detail string) {
 		return "findings.status", detail
 	case EvAcceptanceExpire:
 		return "findings.status", f.CVE + ": risk acceptance by " + d.From + " until " + d.AcceptedUntil + " expired"
+	case EvMitigationNotSeen:
+		return "findings.mitigation_not_seen", f.CVE + ": marked mitigated, but " + d.Note + " (" + d.ReadingAt + "); it stays mitigated"
+	case EvReviewDue:
+		return "findings.mitigation_review_due", f.CVE + ": the mitigation by " + d.From + " is due for review (" + d.AcceptedUntil + "); it stays mitigated"
 	case EvConfirmed:
 		if e.Actor != SystemUser {
 			return "findings.confirm", f.CVE + ": confirmed by " + e.Actor + ": " + d.Note

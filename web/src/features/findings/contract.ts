@@ -14,6 +14,8 @@ export const FirewallVendor = z.enum(['fortigate', 'mikrotik', 'generic'])
 export const ApplyItem = z.enum(['patch', 'workaround', 'fortigate', 'mikrotik', 'generic'])
 /** How far ahead a risk can be accepted. */
 export const MAX_ACCEPT_DAYS = 365
+/** How far ahead a mitigation's review day is when none is given. */
+export const MITIGATION_REVIEW_DAYS = 90
 
 export const Finding = z.object({
   id: z.string(),
@@ -215,8 +217,9 @@ export const SeverityBand = z.enum(['critical', 'high', 'medium', 'low', 'none']
 export const DeviceStatusCode = z.enum(DEVICE_STATUSES)
 export const QuestionKind = z.enum(['version_needed', 'platform', 'package_release', 'not_comparable', 'no_range_data', 'older_line'])
   .describe('version_needed = the software has no version Vedette can read; platform = the CVE affects only some platforms and nothing says which this is; package_release = the distribution\'s package release decides; not_comparable = the version cannot be compared with the affected ranges; no_range_data = the CVE names the product but gives no versions that decide this one ("Possibly affected: check the version"; versions_listed says whether it lists any); older_line = the vendor names fixes for these CVEs only on newer release lines (fixes) and says nothing about the device\'s line (line): one question for all of them (cve_list)')
-export const EventKind = z.enum(['created', 'confirmed', 'unconfirmed', 'handled', 'reopened', 'urgency_changed', 'fix_changed', 'redetected', 'no_longer_detected', 'acceptance_expired', 'held'])
-  .describe('held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)')
+export const EventKind = z.enum(['created', 'confirmed', 'unconfirmed', 'handled', 'reopened', 'urgency_changed', 'fix_changed', 'redetected', 'no_longer_detected', 'acceptance_expired', 'held',
+  'mitigation_not_seen', 'review_due'])
+  .describe('held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why); mitigation_not_seen = a network reading after a person\'s mitigation still reached the flaw (note: what saw it), the finding stays mitigated; review_due = a mitigation\'s review day came, the finding stays mitigated')
 /** Most findings one handle request may touch. */
 export const MAX_HANDLE = 500
 /** Cards (By device, By fix) or rows (Needs your input, Handled) of one page: the default and the largest. */
@@ -268,6 +271,10 @@ export const Verification = z.object({
   entered: z.boolean().optional().describe('verified person: true when Vedette confirmed it because the version that person entered is affected, not a Confirm the person pressed ("Confirmed: the version <user> entered")'),
   at: iso.nullable().describe('When it was confirmed; null while not confirmed'),
 }).describe('The second line under the status: "Confirmed by a safe check", "Confirmed: the device reports this version", "Confirmed by <user>", "Confirmed: the version <user> entered", "Not confirmed yet: based on a scan banner"')
+export const MitigationSeen = z.object({
+  at: iso.describe('When the reading was taken: the newest one after the mark'),
+  what: z.string().max(300).describe('What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check still found the flaw"'),
+}).describe('Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the measure should have closed still answers). The finding stays mitigated: a person decides')
 export const Handled = z.object({
   resolution: Resolution,
   via: Via,
@@ -277,7 +284,10 @@ export const Handled = z.object({
   accepted_until: z.iso.date().nullable().describe('accepted: the last day; the finding reopens by itself after it. null otherwise'),
   from_version: z.string().nullable().describe('via version_moved: the version that was affected'),
   to_version: z.string().nullable().describe('via version_moved: the version now installed'),
-}).describe('Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)", "Mitigated by <user> (17 Nov): <note>"')
+  review_at: z.iso.date().nullable().describe('mitigated: the day the measure is due for review (UTC). null otherwise'),
+  review_due: z.boolean().describe('mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person marks it again or reopens it'),
+  mitigation_seen: MitigationSeen.nullable().describe('mitigated: a network reading after the mark still reached the flaw; null when none has'),
+}).describe('Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)", "Mitigated by <user> (17 Nov): <note>". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day')
 export const Reopened = z.object({
   why: z.enum(['still_detected', 'detected_again', 'acceptance_expired']).describe('still_detected = a person marked it patched and a newer reading still shows the affected version; detected_again = it came back after Vedette closed it; acceptance_expired = the accepted risk reached its last day'),
   at: iso.describe('still_detected, detected_again: the time of the reading; acceptance_expired: when it reopened'),
@@ -775,6 +785,12 @@ export const Overview = z.object({
     })).max(PUBLIC_TOP).describe('The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue)'),
   }).nullable().describe('null while External exposure is off (nothing of it is read)'),
   held: z.array(z.object({ cause: HeldCause, count: z.number().int().min(1) })).describe('Of the open findings (devices not ignored), those held open because nothing proves them gone, by cause, the most first; empty when none'),
+  mitigations: z.object({
+    total: z.number().int().min(0).describe('Findings a person marked mitigated (devices not ignored): still affected, never counted as closed'),
+    not_seen: z.number().int().min(0).describe('Of them, those a network reading after the mark still reached'),
+    review_due: z.number().int().min(0).describe('Of them, those whose review day came'),
+    check: z.number().int().min(0).describe('Of them, those that need a look: not seen or due for review (a finding with both counts once)'),
+  }).describe('Mitigations: a measure blocks the attack, the flaw is still there; Home lists those to check'),
   input: z.number().int().min(0).describe('Devices that wait for an answer in Needs your input: one per device card or device not added that has findings; the one card of devices not added with no finding is a review and is not counted'),
   first: z.array(FirstItem).max(FIRST_TOP).describe('Fix first: the most urgent fix blocks across devices, then the most findings'),
   trend: z.array(z.number().int().min(0)).length(TREND_DAYS).describe('Open findings at the end of each of the last 30 days of the organization time zone, oldest first; the last is now'),
@@ -848,6 +864,7 @@ export const endpoints = defineEndpoints([
       software: z.string().max(96).optional().describe('With device and fix: the software line of the block (FixBlock.software.id, FixDevice.software.id); absent: the block on no software line. Two lines of one product never share a handle'),
       resolution: Resolution, note: handleNote,
       until: z.iso.date().optional().describe('accepted only: the last day, from tomorrow to 365 days ahead (else 400 bad_until)'),
+      review: z.iso.date().optional().describe(`mitigated only: the day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); ${MITIGATION_REVIEW_DAYS} days ahead when left out. The note is the measure and is required for mitigated (400 measure_required)`),
       confirm: z.boolean().optional().describe('true: keep "patched" although the latest reading still shows an affected version (after 409 still_reported); the finding opens again if the next reading still shows it'),
     }),
     response: z.object({ handled: z.number().int().min(0), skipped: z.number().int().min(0).describe('Already handled this way') }) },
@@ -874,6 +891,13 @@ export const endpoints = defineEndpoints([
       question: z.string().max(96).optional().describe('One open question (one CVE row of a software line): only its CVEs are accepted'), note: z.string().max(500).describe('Why you accept it: at least 3 characters'),
       until: z.iso.date().describe('The last day of the acceptance, from tomorrow to 365 days ahead (else 400 bad_until)') }),
     response: z.object({ questions: z.number().int().min(0).describe('Questions answered affected'), findings: z.number().int().min(1).describe('Findings accepted until the day') }) },
+  { method: 'post', path: '/findings/questions/mitigate', summary: `Mark one device, one software line of it, or one question mitigated, on your word, with the measure that blocks the attack ("SSH turned off, managed from the console only"): every open question there is answered "affected", the finding of each CVE it asks about is recorded and handled as mitigated, and so is every open finding of a device or line scope; one transaction, one summary audit row (findings.mitigated_in_bulk) plus one history row per finding. A mitigation is not a close: the findings stay detected, a network reading newer than the mark that still reaches the flaw marks them "mitigation not seen" (notified once), and the review day reminds (notified once); nothing reopens or closes them by itself. It records "affected" on your word, so it needs an admin (an operator gets 403 forbidden). 404 not_found when nothing is open there`, stories: ['S-MIT-1'], role: 'operator',
+    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; the whole device when left out'),
+      question: z.string().max(96).optional().describe('One open question (one CVE row of a software line): only its CVEs are marked'),
+      note: z.string().max(500).describe('The measure that blocks the attack: at least 3 characters (else 400 measure_required)'),
+      review: z.iso.date().optional().describe(`The day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); ${MITIGATION_REVIEW_DAYS} days ahead when left out`) }),
+    response: z.object({ questions: z.number().int().min(0).describe('Questions answered affected'), findings: z.number().int().min(1).describe('Findings marked mitigated'),
+      review: z.iso.date().describe('The review day the findings were given') }) },
   { method: 'post', path: '/findings/questions/{id}/unanswer', summary: 'Take back a "not affected" answer: the question is asked again in Needs your input (an "affected" answer made a finding and is changed on its page: 409 not_answered); audit', stories: ['S-MIT-1'], role: 'operator',
     params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ id: z.string().describe('The question, open again') }) },
   { method: 'get', path: '/findings', summary: 'The findings of one device in every state, newest first, each with its history: what a version entry, "I updated it" or "Not installed" changed on the device', stories: ['S-MIT-1', 'S-SCAN-3'], role: 'viewer',

@@ -235,6 +235,7 @@ var operationRolesSession = map[string][]string{
 	FindingsPostFindingsQuestionsIDAnswerOperation:           []string{},
 	FindingsPostFindingsQuestionsIDUnanswerOperation:         []string{},
 	FindingsPostFindingsQuestionsIgnoreOperation:             []string{},
+	FindingsPostFindingsQuestionsMitigateOperation:           []string{},
 	FindingsPostFindingsReviewConfirmOperation:               []string{},
 	HoneypotDeleteHoneypotTokensIDOperation:                  []string{},
 	HoneypotDeleteHoneypotTrapIpsIDOperation:                 []string{},

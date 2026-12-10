@@ -219,6 +219,7 @@ const (
 	FindingsPostFindingsQuestionsIDAnswerOperation           OperationName = "FindingsPostFindingsQuestionsIDAnswer"
 	FindingsPostFindingsQuestionsIDUnanswerOperation         OperationName = "FindingsPostFindingsQuestionsIDUnanswer"
 	FindingsPostFindingsQuestionsIgnoreOperation             OperationName = "FindingsPostFindingsQuestionsIgnore"
+	FindingsPostFindingsQuestionsMitigateOperation           OperationName = "FindingsPostFindingsQuestionsMitigate"
 	FindingsPostFindingsReviewConfirmOperation               OperationName = "FindingsPostFindingsReviewConfirm"
 	HoneypotDeleteHoneypotTokensIDOperation                  OperationName = "HoneypotDeleteHoneypotTokensID"
 	HoneypotDeleteHoneypotTrapIpsIDOperation                 OperationName = "HoneypotDeleteHoneypotTrapIpsID"

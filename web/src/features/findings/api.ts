@@ -150,7 +150,7 @@ function useModelWrite<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['findings'] }); void qc.invalidateQueries({ queryKey: ['inventory'] }) } })
 }
 /** The handle request: findings of one device, by ids or by one of its fixes. */
-export type HandleInput = ({ ids: string[] } | { device: string; fix: string; software?: string }) & { resolution: Resolution; note: string; until?: string; confirm?: boolean }
+export type HandleInput = ({ ids: string[] } | { device: string; fix: string; software?: string }) & { resolution: Resolution; note: string; until?: string; review?: string; confirm?: boolean }
 export const useHandle = () => useModelWrite((v: HandleInput) => api.post<{ handled: number; skipped: number }>('/findings/handle', v))
 export const useReopen = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/reopen`, { note: v.note }))
 export const useVerify = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/verify`, { note: v.note }))
@@ -163,6 +163,10 @@ export const useIgnoreQuestions = () => useModelWrite((v: { device: string; soft
 /** Accept the risk of a device, a software line of it or one question of that line, until a day (the findings open again after it). */
 export const useAcceptRiskQuestions = () => useModelWrite((v: { device: string; software?: string; question?: string; note: string; until: string }) =>
   api.post<{ questions: number; findings: number }>('/findings/questions/accept-risk', v))
+/** Mark a device, a software line of it or one question of that line mitigated, with the measure and a review day: the CVEs are recorded
+ *  as affecting it, handled as mitigated (still affected, not closed). */
+export const useMitigateQuestions = () => useModelWrite((v: { device: string; software?: string; question?: string; note: string; review?: string }) =>
+  api.post<{ questions: number; findings: number; review: string }>('/findings/questions/mitigate', v))
 export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<{ id: string }>(`/findings/questions/${encodeURIComponent(v.id)}/unanswer`, {}))
 /** A view of one finding: its status, the reasons of its urgency and how it is known, as every list row says them. */
 export const useView = (id: string, enabled = true) =>

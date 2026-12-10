@@ -8,7 +8,7 @@ import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { ListRow, ListToolbar, RowTitle } from '@/components/common/ListParts'
 import { useListParams } from '@/components/common/listParams'
 import { QueryState } from '@/components/common/States'
-import { FindingStatusLines, HandledLine, SeverityBadge, StatusBadge } from '@/components/common/status'
+import { FindingStatusLines, HandledLine, MitigationLine, SeverityBadge, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
 import { FINDING_RESOLUTIONS } from '@/lib/statusCodes'
@@ -99,11 +99,13 @@ export function HandledTab({ device }: { device: string }) {
             </p>
           ) : null}
           <DataTable urlKey="handled" caption={t('handledTab.caption')} data={d.items} columns={columns} pageSize={PAGE_DEFAULT}
-            summary={d.total ? t('handledTab.summary', { count: d.total }) : null}
+            summary={d.total ? t(resolution === 'mitigated' ? 'handledTab.summaryMitigated' : 'handledTab.summary', { count: d.total }) : null}
             server={{ total: d.total, list, max: PAGE_MAX }} filtered={filtered} onClearFilters={clear} resetPageOn={`${resolution}|${period}|${device}|${corrections}`} empty={t('handledTab.empty')}
             mobileRow={(r) => (
               <ListRow title={r.cve} to={`/findings/${encodeURIComponent(r.id)}`} badges={<StatusBadge code={r.status} until={r.handled.accepted_until} />}
-                meta={[<DeviceLine key="device" device={r.device} badge={false} />, <HandledLine key="how" underBadge handled={r.handled} software={r.software?.name} />]}
+                meta={[<DeviceLine key="device" device={r.device} badge={false} />,
+                  // a mitigation says under who handled it what Vedette checks on it (a scan that still reached it, the review day)
+                  <span key="how" className="grid gap-0.5"><HandledLine underBadge handled={r.handled} software={r.software?.name} /><MitigationLine handled={r.handled} /></span>]}
                 actions={<Reopen r={r} />} />
             )} />
           </>

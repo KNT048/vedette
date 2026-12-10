@@ -18,7 +18,7 @@ import { exploitedIssues } from '@/features/exposure/mocks'
 import { dayAfter, untilOk } from './accept'
 import { checkOfQuestion, possibleCounts } from './possibleMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
-import { FIRST_TOP, MAX_HANDLE, PUBLIC_TOP, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
+import { FIRST_TOP, MAX_HANDLE, MITIGATION_REVIEW_DAYS, PUBLIC_TOP, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import type {
   Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow, HeldCause,
   AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
@@ -256,7 +256,9 @@ function view(r: FindingRecord & { asset: Asset }): View {
     urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
     severity: severityOf(r.cve),
     verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at },
-    handled: r.state === 'handled' ? { resolution: r.resolution!, via: r.via!, by: r.resolved_by!, at: r.resolved_at!, note: r.note, accepted_until: r.accepted_until, from_version: r.from_version, to_version: r.to_version } : null,
+    handled: r.state === 'handled' ? { resolution: r.resolution!, via: r.via!, by: r.resolved_by!, at: r.resolved_at!, note: r.note, accepted_until: r.accepted_until, from_version: r.from_version, to_version: r.to_version,
+      review_at: r.resolution === 'mitigated' ? r.review_at ?? null : null, review_due: r.resolution === 'mitigated' && !!r.review_told,
+      mitigation_seen: r.resolution === 'mitigated' ? r.mitigation_seen ?? null : null } : null,
     reopened: r.state === 'open' && r.reopened ? { by: null, ...r.reopened } : null,
     held: heldOf(r),
     fix: { channel: 'public' as const, ...r.fix },
@@ -341,6 +343,13 @@ function handledList(p: URLSearchParams): HandledList {
   return { items: slice(shown.map((r): HandledRow => ({ id: r.id, cve: r.cve, device: deviceRef(r.asset), software: r.software, status: r.resolution!, severity: severityOf(r.cve), handled: view(r).handled! }))), total: shown.length, corrections }
 }
 
+/** The mitigations of devices nobody ignored: still affected, never counted as closed; those a scan still reached or due for review. */
+function mitigationCounts(): Overview['mitigations'] {
+  const l = rows().filter((r) => r.state === 'handled' && r.resolution === 'mitigated' && !isIgnored(r.asset_id))
+  const seen = (r: (typeof l)[number]) => !!r.mitigation_seen, due = (r: (typeof l)[number]) => !!r.review_told
+  return { total: l.length, not_seen: l.filter(seen).length, review_due: l.filter(due).length, check: l.filter((r) => seen(r) || due(r)).length }
+}
+
 /** The evidence behind the exploited open findings: how many, which sources name them (once per finding), and the newest reason. */
 function exploitedEvidence(open: ReturnType<typeof openRows>): NonNullable<Overview['exploited']> {
   const hits = open.filter((r) => r.layer <= 2)
@@ -390,6 +399,7 @@ export function overview(): Overview {
     possible: possibleCounts(),
     public: publicCounts(),
     held: heldCounts(open),
+    mitigations: mitigationCounts(),
     first, trend, trend_start: dayOf(new Date(Date.now() - (TREND_DAYS - 1) * 864e5).toISOString()),
     alerts: notifyOn ? { ...sentSince(new Date(Date.now() - 7 * 864e5).toISOString()), days: 7 } : null,
     incidents: notifyOn ? openIncidents() : null,
@@ -406,7 +416,14 @@ function patch(ids: string[], fn: (r: FindingRecord) => FindingRecord) {
 }
 const one = (id: string) => rows().find((r) => r.id === id)
 
-interface HandleBody { ids: string[]; device: string; fix: string; software?: string; resolution: Resolution; note: string; until: string }
+interface HandleBody { ids: string[]; device: string; fix: string; software?: string; resolution: Resolution; note: string; until: string; review?: string }
+
+/** A mitigation's measure is required; its review day is tomorrow up to a year ahead, 90 days ahead when not given. */
+export const MEASURE_REQUIRED = 'Write the measure that blocks the attack (at least 3 characters), for example "SSH turned off, managed from the console only".'
+export const BAD_REVIEW = 'Set the review date from tomorrow up to one year from today.'
+/** The fields of a mitigation marked now (none for any other handling). */
+const mitigation = (resolution: Resolution, review: string | null) => resolution === 'mitigated'
+  ? { review_at: review, review_told: false, mitigation_seen: null } : { review_at: null, review_told: false, mitigation_seen: null }
 
 /** Handlers of the findings model; listed before the older /findings/:id routes so that /findings/devices and the rest are not read as ids. */
 export const modelHandlers = [
@@ -459,14 +476,22 @@ export const modelHandlers = [
     if (new Set(found.map((r) => r.asset_id)).size > 1) return fail(400, 'many_devices', 'Mark findings of one device at a time.')
     const note = (b.note ?? '').trim()
     const resolution = b.resolution!
+    if (resolution === 'mitigated' && note.length < 3) return fail(400, 'measure_required', MEASURE_REQUIRED)
     if (NOTE_NEEDED.includes(resolution) && note.length < 3) return fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
-    if (resolution === 'accepted' ? !untilOk(String(b.until ?? '')) : b.until !== undefined) return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
+    if (resolution === 'accepted' ? !untilOk(String(b.until ?? '')) || b.review !== undefined : b.until !== undefined || (resolution !== 'mitigated' && b.review !== undefined))
+      return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
+    if (resolution === 'mitigated' && b.review !== undefined && !untilOk(String(b.review))) return fail(400, 'bad_review', BAD_REVIEW)
     const until = resolution === 'accepted' ? b.until! : null
-    const change = found.filter((r) => !(r.state === 'handled' && r.resolution === resolution && r.accepted_until === until))
+    const review = resolution === 'mitigated' ? b.review ?? dayAfter(new Date(), MITIGATION_REVIEW_DAYS) : null
+    // marking a mitigation again (another measure or day, or after its review came or a scan still reached it) is the person's renewed word
+    const same = (r: FindingRecord) => r.state === 'handled' && r.resolution === resolution && r.accepted_until === until
+      && (resolution !== 'mitigated' || (r.review_at === review && r.note === note && !r.review_told && !r.mitigation_seen))
+    const change = found.filter((r) => !same(r))
     const user = who(), at = nowIso()
     patch(change.map((r) => r.id), (r) => ({ ...r, state: 'handled', resolution, via: 'person', resolved_by: user, resolved_at: at, note: note || null, accepted_until: until,
+      ...mitigation(resolution, review),
       from_version: null, to_version: null, reopened: null, events: [...r.events, event(user, 'handled', { resolution, via: 'person', note: note || null })] }))
-    for (const r of change) audit('findings.handle', r.id, `${r.cve} ${resolution}${until ? ` until ${until}` : ''}${note ? `: ${note}` : ''}`)
+    for (const r of change) audit('findings.handle', r.id, `${r.cve} ${resolution}${until ? ` until ${until}` : ''}${review ? ` review on ${review}` : ''}${note ? `: ${note}` : ''}`)
     return HttpResponse.json({ handled: change.length, skipped: found.length - change.length })
   }),
 
@@ -598,37 +623,8 @@ export const modelHandlers = [
     return HttpResponse.json({ answered: n })
   }),
 
-  http.post(`${API}/findings/questions/accept-risk`, async ({ request }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const b = await body<{ device: string; software?: string; question?: string; note: string; until: string }>(request)
-    if (typeof b.device !== 'string' || !b.device || typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
-    const note = b.note.trim()
-    if (note.length < 3) return fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
-    if (!untilOk(String(b.until ?? ''))) return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
-    const user = who(), at = nowIso()
-    const hit = (q: { id: string; asset_id: string; answered?: unknown; kind: string; software: { id: string } | null }) =>
-      !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software) && (!b.question || q.id === b.question)
-    const qs = questions.get().filter(hit)
-    if (!qs.length) return fail(404, 'not_found', 'Nothing is open on this device or software to accept the risk of.')
-    const made = qs.filter((q) => q.cve).map((q) => ({
-      id: newId('fv'), asset_id: q.asset_id, cve: q.cve!, software: q.software, verified: 'person' as const, basis: 'person' as const, verified_by: user, verified_at: at,
-      fix: { key: `${q.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown' as const, product: q.software?.name ?? q.cve!, version: null, ref: null, channel: 'public' as const, url: q.url },
-      ...unhandled, layer: 5 as const, urgency_at: at, reasons: [], internet: null, first_seen: at, last_seen: at, reopened: null,
-      state: 'handled' as const, resolution: 'accepted' as const, via: 'person' as const, resolved_by: user, resolved_at: at, note, accepted_until: b.until as string,
-      events: [event(user, 'created', { note }), event(user, 'confirmed', { note }), event(user, 'handled', { resolution: 'accepted', via: 'person', note })],
-    }))
-    // a device or line scope also takes the open findings already there, confirmed or suspected
-    const swept = (r: { state: string; asset_id: string; software: { id: string } | null }) =>
-      !b.question && r.state === 'open' && r.asset_id === b.device && (!b.software || r.software?.id === b.software)
-    const nSwept = records.get().filter(swept).length
-    records.update((l) => [...l.map((r) => (swept(r)
-      ? { ...r, state: 'handled' as const, resolution: 'accepted' as const, via: 'person' as const, resolved_by: user, resolved_at: at, note, accepted_until: b.until as string,
-        events: [...r.events, event(user, 'handled', { resolution: 'accepted', via: 'person', note })] } : r)), ...made])
-    questions.update((l) => l.filter((q) => !hit(q)))
-    const total = made.length + nSwept
-    audit('findings.risk_accepted_in_bulk', b.software ?? b.device, `risk accepted on ${b.device} until ${b.until}: ${qs.length} questions answered affected, ${total} findings accepted: ${note}`)
-    return HttpResponse.json({ questions: qs.length, findings: total })
-  }),
+  http.post(`${API}/findings/questions/accept-risk`, ({ request }) => affectedAndHandled(request, 'accepted')),
+  http.post(`${API}/findings/questions/mitigate`, ({ request }) => affectedAndHandled(request, 'mitigated')),
 
   http.post(`${API}/findings/questions/:id/unanswer`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied
@@ -640,3 +636,44 @@ export const modelHandlers = [
     return HttpResponse.json({ id: x.id })
   }),
 ]
+
+/** Accept the risk of, or mark mitigated, one device, a line of it or one question: each open question there is answered affected, its
+ *  findings are recorded on the person's word and handled that way, with the open findings of a device or line scope. */
+async function affectedAndHandled(request: Request, resolution: 'accepted' | 'mitigated') {
+  const denied = guard('admin'); if (denied) return denied
+  const b = await body<{ device: string; software?: string; question?: string; note: string; until?: string; review?: string }>(request)
+  if (typeof b.device !== 'string' || !b.device || typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
+  const note = b.note.trim()
+  const mitigated = resolution === 'mitigated'
+  if (note.length < 3) return mitigated ? fail(400, 'measure_required', MEASURE_REQUIRED) : fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
+  if (!mitigated && !untilOk(String(b.until ?? ''))) return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
+  if (mitigated && b.review !== undefined && !untilOk(String(b.review))) return fail(400, 'bad_review', BAD_REVIEW)
+  const until = mitigated ? null : b.until!
+  const review = mitigated ? b.review ?? dayAfter(new Date(), MITIGATION_REVIEW_DAYS) : null
+  const user = who(), at = nowIso()
+  const hit = (q: { id: string; asset_id: string; answered?: unknown; kind: string; software: { id: string } | null }) =>
+    !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software) && (!b.question || q.id === b.question)
+  const qs = questions.get().filter(hit)
+  if (!qs.length) return fail(404, 'not_found', mitigated ? 'Nothing is open on this device or software to mark mitigated.' : 'Nothing is open on this device or software to accept the risk of.')
+  const handling = { state: 'handled' as const, resolution, via: 'person' as const, resolved_by: user, resolved_at: at, note, accepted_until: until, ...mitigation(resolution, review) }
+  const made = qs.filter((q) => q.cve).map((q) => ({
+    id: newId('fv'), asset_id: q.asset_id, cve: q.cve!, software: q.software, verified: 'person' as const, basis: 'person' as const, verified_by: user, verified_at: at,
+    fix: { key: `${q.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown' as const, product: q.software?.name ?? q.cve!, version: null, ref: null, channel: 'public' as const, url: q.url },
+    ...unhandled, layer: 5 as const, urgency_at: at, reasons: [], internet: null, first_seen: at, last_seen: at, reopened: null,
+    ...handling,
+    events: [event(user, 'created', { note }), event(user, 'confirmed', { note }), event(user, 'handled', { resolution, via: 'person', note })],
+  }))
+  // a device or line scope also takes the open findings already there, confirmed or suspected
+  const swept = (r: { state: string; asset_id: string; software: { id: string } | null }) =>
+    !b.question && r.state === 'open' && r.asset_id === b.device && (!b.software || r.software?.id === b.software)
+  const nSwept = records.get().filter(swept).length
+  records.update((l) => [...l.map((r) => (swept(r) ? { ...r, ...handling, events: [...r.events, event(user, 'handled', { resolution, via: 'person', note })] } : r)), ...made])
+  questions.update((l) => l.filter((q) => !hit(q)))
+  const total = made.length + nSwept
+  if (mitigated) {
+    audit('findings.mitigated_in_bulk', b.software ?? b.device, `mitigated on ${b.device}, review on ${review}: ${qs.length} questions answered affected, ${total} findings mitigated: ${note}`)
+    return HttpResponse.json({ questions: qs.length, findings: total, review: review! })
+  }
+  audit('findings.risk_accepted_in_bulk', b.software ?? b.device, `risk accepted on ${b.device} until ${b.until}: ${qs.length} questions answered affected, ${total} findings accepted: ${note}`)
+  return HttpResponse.json({ questions: qs.length, findings: total })
+}

@@ -17,7 +17,7 @@ the product reads findings from.
 | `POST /findings/{id}/identity/confirm`, `POST /findings/{id}/identity/unconfirm` (Confirm product and its Undo, P-9m) | operator |
 | `GET /findings/review` (Review AI answers, P-12) | viewer |
 | `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers) | operator |
-| `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
+| `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk`, `POST /findings/questions/mitigate` | operator |
 | `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage` | admin |
 
 The queue of items waiting for an answer (no endpoint of its own since the Needs your input tab was removed: the number is `GET /findings/overview` `input`, and the questions are listed by `GET /findings/possible`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
@@ -33,6 +33,11 @@ software may be affected and lives with it: each open question there is answered
 recorded on the person's word and handled as accepted until a required day (one required note), and so is every open finding, confirmed or suspected, of
 a device or line scope, all in one transaction with one summary audit row (`findings.risk_accepted_in_bulk`) next to each finding's own
 history row. The findings open again after the day; a CVE that matches later is a new question.
+`POST /findings/questions/mitigate` (admin, as answering affected; a device, one line of it, or one question) is the answer "the attack
+path is blocked" (M-3c): each open question there is answered affected, the finding of each CVE it asks about is recorded on the
+person's word and handled as mitigated with the measure (the note, required: `measure_required`) and a review day (`review`, tomorrow
+to 365 days ahead, `bad_review`; 90 days ahead when left out), and so is every open finding of a device or line scope, in one
+transaction with one summary audit row (`findings.mitigated_in_bulk`) next to each finding's own history row.
 
 `POST /findings/{id}/applied` and `POST /findings/{id}/ai` are served by mitigation under the same prefix. Shapes:
 `web/src/features/findings/contract.ts`.
@@ -61,7 +66,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-3 One state machine.** `Transition(finding, trigger)` is total over every state and trigger and returns the row and the
   events to append; `TestTransition_EveryStateAndTrigger` covers the whole table. In short: a detection creates or detects again; a finding
   Vedette closed opens when detected again; a person's `patched` opens on a reading newer than their mark (`still_detected`);
-  mitigated, accepted, false positive and not relevant hold while detected; an accepted risk reopens after its last day. Open means
+  mitigated, accepted, false positive and not relevant hold while detected; an accepted risk reopens after its last day; a mitigation
+  is checked and reminded, never reopened or closed by time or a sighting (M-3c). Open means
   detected: a person's reopen of a finding the latest match no longer detects is recorded, and Vedette closes it again at once the way
   the data last said it went away (its own close, else the newest `no_longer_detected` event; `version_moved` names the release the
   device runs now), with that reason as the note; "gone" also closes an open finding that is not detected, also when the pass no
@@ -131,8 +137,29 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   module and of every module that imports it and fails on a closer anywhere else (a new one belongs in `gate.go`, never on an allow
   list). It finds a closer by its type and constant value, however it is written (a literal, a conversion, arithmetic, an alias, an
   unkeyed literal, a field set alone or through a pointer); `TestClosingGate_TheCensusFindsEachCloser` feeds it one probe of each.
+- **M-3c A mitigation is a checked state, not a close.** `mitigated` is a person's word that a measure blocks the attack while the flaw
+  stays (an old switch whose SSH is turned off and managed from the console): it needs the measure (`TrHandle` mitigated, the note,
+  `ErrMeasureRequired`) and has a review day (`review_at`, `Trigger.Until` on mitigated: tomorrow to 365 days ahead, `ErrBadReview`;
+  `MitigationReviewDays` (90) ahead when not given), set exactly while the finding is mitigated. It is answered from the Close dialog
+  (`POST /findings/handle` `review`) or on a question (`POST /findings/questions/mitigate`), and stays detected. Vedette checks it:
+  a reading over the network newer than the mark that still reaches the flaw (a banner of the service on the finding's line, whether
+  or not the match compares it: `TrDetected` with basis `banner_version` or `scan`, `TrReached` from `checkMitigations` for a line the
+  match does not compare; sources `nmap`, `scan`, `passive`) marks it "mitigation not seen" (`mitigation_seen_at`, `mitigation_seen`,
+  event `mitigation_not_seen`, audit `findings.mitigation_not_seen`, bus `findings.finding.mitigation_check` kind `not_seen`): said
+  once, a later sighting only moves the time. The device's own list (its agent, SNMP, a package release, a person's entry) is no such
+  sign: a mitigation leaves the software installed. The review day reminds once (`TrTick`, `review_told`, event `review_due`, audit
+  `findings.mitigation_review_due`, bus kind `review_due`; `Reconcile` ticks it with the accepted risks). Neither reopens or closes it:
+  a person marks it mitigated again (another measure or day, or after a reminder or a sighting: a new `handled` event, the marks clear)
+  or reopens it. Silence on the network is what a mitigation makes (a clear safe check, a banner line gone: `scan_clear`, and
+  `software_removed` of a finding whose basis is `banner_version` or `scan`): it gives no patch credit, the finding stays mitigated
+  (`no_longer_detected`); a reading of the version (`version_moved`, `distro_fixed`) or the device's own list losing the software still
+  credits the patch. Home counts mitigations apart from closes (`Overview.mitigations`: total, not seen, review due, to check), and the
+  lists say both marks under the handled line (`Handled.review_at`, `review_due`, `mitigation_seen`).
+  `TestTransition_EveryStateAndTrigger` (states `mitigated`, `mitigated, review due`, `mitigated, not seen`; triggers `handle
+  mitigated, no measure`, `reached, new reading`), `TestMitigation_*`, `TestMitigateQuestions`, `TestHandle_MitigatedTakesAMeasureAndAReviewDay`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
-  resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; `version_moved` exactly with two different
+  resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; mitigated exactly with a review day, and only a
+  mitigation has the review's reminder or a sighting (`findings.mitigation_marks`); `version_moved` exactly with two different
   versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);
   an open finding is detected (`findings.open_is_detected`).
   Open total = sum by device = sum by `fix_key`: every open row is in exactly one group of each, so the API test
@@ -1336,11 +1363,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 | `findings.finding.urgency_raised` | inventory, notify, response, logs (SIEM export) |
 | `findings.urgency.first_run` | notify (one summary per first load) |
 | `findings.finding.status_changed` (older read model) | notify, response, logs (SIEM export) |
+| `findings.finding.mitigation_check` (a mitigation not seen, or due for review: M-3c) | notify |
 
 Findings listens to `inventory.match.changed`, `inventory.software.changed` and `inventory.asset.discovered` / `updated` with
 `match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
 of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
-The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`) are JSON; their field names are the contract.
+The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`) are JSON; their field names are the contract.
 A device's match runs cut loose from its caller's deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
 the catalogue and computing the match are bounded by ten minutes only (`eventRunTimeout`; a large device on a small box takes longer
 than a minute: `TestASlowMatchIsWrittenPastTheWritersDeadline`, `TestMatchIsNotLostWhenTheWriterIsBusyPastTheBusDeadline`). A

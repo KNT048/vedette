@@ -51,7 +51,7 @@ signed releases.
 | Risk | Mitigation |
 |---|---|
 | Devices that hide their version (some NAS, firewall and router firmware) give a wrong "Do you have it?" | Confidence levels with "suspected" shown clearly, confirmation by a safe check or an agent, and a version a person can declare |
-| A free public source changes or disappears | Each feed is pulled directly from its source and can be turned off; a failing source shows its error in Settings → Feeds and the user can point it at a mirror |
+| A free public source changes or disappears | Each feed is pulled directly from its source and can be turned off; a failing source shows its error in Settings → Threat data and the user can point it at a mirror |
 | An indicator false positive | Vedette does not block traffic; it only alerts |
 | Prompt injection through logs or web pages | Feed, log and web text goes to the AI only as fenced data the model is told never to obey, and the AI has no write tools ([AI_ASSISTANT.md](AI_ASSISTANT.md) §5) |
 | Your AI provider answers wrongly about a CVE | The AI never closes anything: an affected answer opens a finding only when the box found the quoted sentence on the page, and a not affected answer waits for a person to confirm it |

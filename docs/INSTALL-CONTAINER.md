@@ -27,7 +27,7 @@ The appliance install is `install.sh` (`docs/DEPLOYMENT.md` section 8).
 - Linux, macOS or Windows (WSL2). Docker Desktop on macOS and Windows has no host network, so there you get the web page and the modules that need no real network card, not the sensors.
 - Rootless Docker or Podman: the web page and everything that is not a sensor. A rootless setup cannot publish port 514, cannot read a real network card from a container, and may show every syslog sender as one address.
 - About 4 CPU cores and 8 GB of memory for a network of up to 1,000 devices (`docs/DEPLOYMENT.md` section 4). On an appliance install core is limited to 2 GB (4 GB on a host with 6.5 GiB of RAM or more; the compose file here keeps 2 GB), the sensor to 512 MB, the scan worker to 1 GB.
-- For the sensors: a wired card on the network you want to discover. The sensor listens on the card that has this machine's address, or on the one you choose under Devices › Setup › Sensor, Configure. A switch mirror port (SPAN) is not offered in this version.
+- For the sensors: a wired card on the network you want to discover. The sensor listens on the card that has this machine's address, or on the one you choose under Devices › Sensor and agents › Sensor, Configure. A switch mirror port (SPAN) is not offered in this version.
 
 ## 1. Get the files and check them
 
@@ -49,12 +49,12 @@ KTprVWOY3EIHh6AAysr2ncwvWLztYFqP1hoFK19WWSnT+svtyjSBL+2HZA==
 EOF
 ```
 
-Then download the release into the same folder and check it. Put the version you install in place of `1.1.2` on both lines. `minisign -VQm` prints only the signed comment, which must be exactly `file:<that file> version:<version>`: a signed file of another release, or a signature of another file, prints FAILED. Every line must say `ok`; at the first FAILED or `download failed`, stop.
+Then download the release into the same folder and check it. Put the version you install in place of `1.2.0` on both lines. `minisign -VQm` prints only the signed comment, which must be exactly `file:<that file> version:<version>`: a signed file of another release, or a signature of another file, prints FAILED. Every line must say `ok`; at the first FAILED or `download failed`, stop.
 
 ```sh
-u=https://github.com/KNT048/vedette/releases/download/v1.1.2
+u=https://github.com/KNT048/vedette/releases/download/v1.2.0
 for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do curl -fsSLO "$u/$f" && curl -fsSLO "$u/$f.minisig" || { echo "download failed: $f"; break; }; done
-for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:1.1.2" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
+for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:1.2.0" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
 for s in core sensor scan; do cosign verify --key cosign.pub --insecure-ignore-tlog=true "$(sed -n "s/^VEDETTE_$(echo $s | tr a-z A-Z)_IMAGE=//p" vedette.env)" >/dev/null && echo "$s ok" || { echo "$s FAILED: stop"; break; }; done
 ```
 
@@ -206,7 +206,7 @@ docker run --rm --network none -v vedette_data:/data -v "$PWD":/backup:ro \
 docker compose --env-file vedette.env start core
 ```
 
-With Podman the commands are the same with `podman` for `docker` (`podman compose …`, `podman run …`), as the Docker / Podman switch of Settings → Data shows them. On a machine with SELinux (Fedora, RHEL), the `"$PWD":/backup` mount needs `:Z` in the backup command and `:ro,Z` in the restore command, or the container cannot write or read the file; Podman ignores it where SELinux is off. The backup with Podman:
+With Podman the commands are the same with `podman` for `docker` (`podman compose …`, `podman run …`), as the Docker / Podman switch of Settings → Data and backups shows them. On a machine with SELinux (Fedora, RHEL), the `"$PWD":/backup` mount needs `:Z` in the backup command and `:ro,Z` in the restore command, or the container cannot write or read the file; Podman ignores it where SELinux is off. The backup with Podman:
 
 ```sh
 podman compose --env-file vedette.env stop core
@@ -216,14 +216,14 @@ podman run --rm --network none -v vedette_data:/data:ro -v "$PWD":/backup:Z \
 podman compose --env-file vedette.env start core
 ```
 
-`down` stops and removes the containers and keeps the data. `down --volumes` deletes the data too. "Delete all data" in Settings → Data makes core exit; Docker restarts it as a fresh box (`restart: unless-stopped`), with a new setup code in the log.
+`down` stops and removes the containers and keeps the data. `down --volumes` deletes the data too. "Delete all data" in Settings → Data and backups makes core exit; Docker restarts it as a fresh box (`restart: unless-stopped`), with a new setup code in the log.
 
 ## What each limit looks like in the page
 
 Vedette knows it is a container-only install from `-host-socket=` in `compose.yaml`, and the pages follow it:
 
 - Settings → Updates says whether a newer release exists (version and notes) and shows the commands of section 5 for Docker or Podman, with one `cosign verify` line per image of that release; it says the operating system is yours; there is no Apply, spare slot, rollback, channel or package list.
-- Settings → Data shows the backup and restore commands of section 6 instead of Download backup and "Backups on this box". Export, log downloads and Delete all data work as on the appliance.
+- Settings → Data and backups shows the backup and restore commands of section 6 instead of Download backup and "Backups on this box". Export, log downloads and Delete all data work as on the appliance.
 - Settings → Box network says the network of the machine is yours to set up.
 - Settings → Modules shows Honeypot (and Credentialed scans) as "Not on this install"; the setup bundles leave them out. A honeypot turned on before this version shows only why it cannot run; turn it off in Settings → Modules.
 - The first-run setup names `docker logs vedette-core` for the setup code.
@@ -232,7 +232,7 @@ Vedette knows it is a container-only install from `-host-socket=` in `compose.ya
 - Settings → SIEM forwarding greys out "Honeypot touches": there is no honeypot to forward.
 
 - "This box" in the device list says its package list is not available in a container-only install.
-- Settings → Data has no Scheduled backups (the appliance keeps a daily copy on the box): back up the volume yourself, section 6.
+- Settings → Data and backups has no Scheduled backups (the appliance keeps a daily copy on the box): back up the volume yourself, section 6.
 
 ## Not tested yet (the lab does)
 

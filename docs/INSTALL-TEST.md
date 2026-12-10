@@ -165,7 +165,7 @@ test keys, 0600, never to be committed or reused for a release):
    shows `0.0.1~test.2`; vedette-host has a new MainPID; `/var/lib/vedette-host/selfupdate/packages` holds both packages; the images
    are the test.2 digests; the interface reconnects and shows `0.0.1-test.2`; the data from before is there; the honeypot, if on, came
    back.
-9. **Roll back** (Settings → Updates → History → Roll back, where offered). The test channel signs `rollback.safe=false`, so it asks
+9. **Roll back** (Settings → Updates → Vedette → Versions in use → Back to <version>, where offered). The test channel signs `rollback.safe=false`, so it asks
    you to confirm the data loss. After: the version is test.1 again, the data is there, and `podman ps` shows the test.1 digests. The
    host package has no manual rollback, only the automatic one after a failed start.
 10. **Clean up**: `systemctl stop vedette-testupdate; rm -f /etc/containers/registries.conf.d/vedette-test-mirror.conf /var/lib/vedette/test-release-base`,

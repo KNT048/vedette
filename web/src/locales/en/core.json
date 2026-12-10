@@ -1158,7 +1158,7 @@
         "title": "Release upgrade to {{to}} is available",
         "warn": "Vedette does not do this for you: upgrade by hand, with a backup.",
         "warnInfo": "A release upgrade changes the whole system and can fail halfway. Do it by hand, in a console, at a quiet time, with a snapshot or backup.",
-        "backupLink": "Download a backup in Settings, Data"
+        "backupLink": "Download a backup in Settings, Data and backups"
       },
       "checkNow": "Check for OS updates",
       "checkWaiting": "Checking for operating system updates… this can take a few minutes."
@@ -2061,13 +2061,13 @@
     "sample": {
       "title": "Just want a look?",
       "desc": "Sample data: 30 made-up devices and a few findings.",
-      "descInfo": "You are signed in at once as the sample admin. Restore or delete the sample data in Settings, Data.",
+      "descInfo": "You are signed in at once as the sample admin. Restore or delete the sample data in Settings, Data and backups.",
       "button": "Use sample data"
     },
     "restore": {
       "entryTitle": "Moving to a new box?",
       "entryDesc": "Restore the backup of your old box.",
-      "entryInfo": "Restore from a backup you downloaded in Settings, Data on your old box, instead of creating a new organization.",
+      "entryInfo": "Restore from a backup you downloaded in Settings, Data and backups on your old box, instead of creating a new organization.",
       "entryButton": "Restore from a backup",
       "title": "Restore from a backup",
       "desc": "Everything comes back as it was in the backup.",

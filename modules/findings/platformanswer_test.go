@@ -72,9 +72,12 @@ func TestPlatformAnswers_TheJunosSwitch(t *testing.T) {
 	if len(res.Asked)+len(res.Unchecked)+len(res.New)+len(res.Existing)+len(res.NotAffected)+len(res.OtherPlatform) != 0 {
 		t.Fatalf("after another system: %+v, want settled with nothing open, asked or proved", res)
 	}
-	// an Alpine answer leads to the finding the outcome said
+	// an Alpine answer leads to the finding the outcome said, and makes the device one whose Alpine data the feeds fetch
 	row.Platform = PlatformSaid{Is: "Alpine Linux 3.23"}
 	sw.Software = []Software{row}
+	if !StatesAlpine(sw) {
+		t.Error("a line a person said runs on Alpine does not fetch Alpine's data")
+	}
 	if res = MatchAsset(sw, []Vuln{sshhole()}, nil, t0); len(res.New) != 1 {
 		t.Fatalf("after Alpine Linux 3.23: %+v, want the finding", res)
 	}

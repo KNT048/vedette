@@ -645,7 +645,7 @@ func platformCheck(a Asset, s Software, in swInfo, cve string, rows []DistroFix,
 		// the distribution's feed is on but its fixed releases are not loaded yet (never filled, or every pull
 		// failed): only they can decide, so the question stays; NVD decides only once the feed is off. A device that does not state Alpine
 		// itself (only the software's own text names it) is asked its OS: the answer is what lets feeds fetch the data (StatesAlpine).
-		if !StatesAlpine(a) {
+		if !StatesAlpine(a) && !known { // a person who said the line's system is asked the package release, not the system again
 			return platformState{ask: askPlatform}
 		}
 		return platformState{ask: askPackage}

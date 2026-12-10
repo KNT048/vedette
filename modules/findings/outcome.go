@@ -254,7 +254,7 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 		}
 	}
 	if len(others) > 0 {
-		if err := s.countSince(ctx, &out, others, since); err != nil {
+		if err := s.countSince(ctx, &out, others, since, before.findings); err != nil {
 			return oc.Outcome{}, err
 		}
 		if err := s.questionsSince(ctx, &out, others, since, asked, open, before.questions); err != nil {
@@ -343,7 +343,7 @@ func (s *Service) rematch(ctx context.Context, devices []string, after string) {
 	}
 	for _, d := range devices {
 		if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
-			s.cfg.Log.WarnContext(ctx, "findings: matching a device after "+after+" failed", "device", d, "error", err)
+			s.cfg.Log.WarnContext(ctx, "findings: matching a device again after a change failed", "change", after, "device", d, "error", err)
 		}
 	}
 }
@@ -544,7 +544,7 @@ func (s *Service) OutcomeSince(ctx context.Context, device string, since time.Ti
 	if out.State == oc.Pending {
 		out.Follow = &oc.Follow{After: after}
 	}
-	if err := s.countSince(ctx, &out, []string{device}, since); err != nil {
+	if err := s.countSince(ctx, &out, []string{device}, since, nil); err != nil {
 		return oc.Outcome{}, err
 	}
 	asked, open := map[QuestionKind]int{}, map[QuestionKind]int{}
@@ -575,8 +575,9 @@ func (s *Service) deviceKnown(ctx context.Context, device string) (bool, error) 
 
 // countSince adds to out the findings of devices opened, closed and opened again since a time, from their history: a finding created
 // since then and open now is opened; one handled since then and handled now is closed; one opened again since then and open now
-// (not created since) is opened again.
-func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []string, since time.Time) error {
+// (not created since) is opened again. A finding of counted (the snapshot of the devices named: one a merge or split moved) is counted
+// there.
+func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []string, since time.Time, counted map[string]snapFinding) error {
 	ids, _ := json.Marshal(devices)
 	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT f.id, f.cve, f.state = 'open',
 			max(e.kind = 'created'), max(e.kind = 'handled'), max(e.kind = 'reopened')
@@ -592,6 +593,9 @@ func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []str
 		var open, created, handled, reopened bool
 		if err := rows.Scan(&id, &cve, &open, &created, &handled, &reopened); err != nil {
 			return fmt.Errorf("findings: reading the devices' history: %w", err)
+		}
+		if _, ok := counted[id]; ok {
+			continue
 		}
 		switch {
 		case created && open:

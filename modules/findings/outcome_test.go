@@ -185,8 +185,9 @@ func TestSettle_FindingsOwnChangeIsMatchedBySettle(t *testing.T) {
 	o, err := e.svc.Settle(t.Context(), nil, outcomeUser, func(ctx context.Context) ([]string, error) {
 		e.scanDevice("6.2.0", "agent")
 		e.svc.rematch(ctx, []string{"a-1"}, "a test")
-		if n := e.count(`SELECT count(*) FROM fnd_finding WHERE state = 'open'`); n != 1 {
-			t.Errorf("rematch under Settle matched inline: %d open", n)
+		var n int
+		if err := e.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM fnd_finding WHERE state = 'open'`).Scan(&n); err != nil || n != 1 {
+			t.Errorf("rematch under Settle matched inline: %d open (%v)", n, err)
 		}
 		return nil, nil
 	})

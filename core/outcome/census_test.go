@@ -204,7 +204,7 @@ func reaches(fn *types.Func, funcs map[*types.Func]funcInfo) bool {
 // success answer has the property outcome.
 func spec(t *testing.T, root string) (ops map[string]string, hasOutcome map[string]bool) {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(root, "api", "openapi.json"))
+	raw, err := os.ReadFile(filepath.Join(root, "api", "openapi.json")) //nolint:gosec // the repository's own API spec
 	if err != nil {
 		t.Fatal(err)
 	}

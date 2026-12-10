@@ -4,6 +4,7 @@ import { cleanup, configure } from '@testing-library/react'
 import { server } from './server'
 import { resetMockDb } from '@/mocks/db'
 import { loadAllNamespaces } from '@/lib/i18n'
+import { resetFollowed } from '@/lib/outcomeFollow'
 
 // A screen under a loaded CI runner can take more than the default second to render after a request: every findBy/waitFor waits up
 // to 5 s (it still returns as soon as the element is there), so a slow runner is not a failed test.
@@ -18,5 +19,5 @@ Element.prototype.releasePointerCapture ??= () => {}
 // Screens render synchronously in tests: every namespace is there before the first one does (the product loads them per route).
 beforeAll(loadAllNamespaces)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => { cleanup(); server.resetHandlers(); resetMockDb() })
+afterEach(() => { cleanup(); server.resetHandlers(); resetMockDb(); resetFollowed() })
 afterAll(() => server.close())

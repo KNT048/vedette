@@ -58,7 +58,7 @@ describe('Device page: Sources, three rows from the server', () => {
     expect(agent).toHaveTextContent(/last report 20 minutes ago/)
     expect(agent).toHaveTextContent(/next report in 40 minutes/)
     await user.click(within(agent).getByRole('button', { name: 'Check now' }))
-    expect(await screen.findByText('The box read its packages and open ports again.', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText(/^The box read its packages and open ports again\. /, undefined, T)).toBeInTheDocument()
     await waitFor(async () => expect(await row('agent')).toHaveTextContent(/next report in (60 minutes|1 hour)/), T)
   })
 

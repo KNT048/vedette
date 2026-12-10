@@ -196,8 +196,10 @@ describe('AI suggestions', () => {
   it('an accepted suggestion is listed under Closed, where it can be asked again', async () => {
     const s = await ready()
     await userEvent.click(within(rowOf(s, 'CVE-2026-250201')!).getByRole('button', { name: /^Accept: CVE-2026-250201/ }))
-    await userEvent.click(within(await screen.findByRole('dialog', {}, T)).getByRole('button', { name: 'Accept 1' }))
+    const dlg = await screen.findByRole('dialog', {}, T)
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Accept 1' }))
     await waitFor(() => expect(answered('CVE-2026-250201')).toBe(true), T)
+    await userEvent.click(await within(dlg).findByRole('button', { name: 'Done' }, T))
     renderApp('/findings?tab=handled')
     await userEvent.click(await screen.findByRole('button', { name: /^Marked not affected: \d+$/ }, T))
     expect(await screen.findByRole('button', { name: /^Ask again: CVE-2026-250201/ }, T)).toBeInTheDocument()

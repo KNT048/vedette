@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { GitMerge } from 'lucide-react'
 import { Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
@@ -82,6 +82,7 @@ function SplitDialog({ deviceId, name, address, all, onClose }: { deviceId: stri
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const split = useSplitAddress(deviceId)
+  const say = useOutcomeWords()
   const [error, setError] = useState('')
   const text = addressText(address)
   // the other address seen last becomes the main one (the list is the main one first, then the others seen last first)
@@ -89,7 +90,7 @@ function SplitDialog({ deviceId, name, address, all, onClose }: { deviceId: stri
   const confirm = () => {
     setError('')
     void split.mutateAsync(text).then((r) => {
-      toast.success(t('addresses.splitDone', { address: text }), { action: { label: t('addresses.openNew'), onClick: () => void navigate(`/devices/${encodeURIComponent(r.id)}`) } })
+      say.toast(r.outcome, { said: t('addresses.splitDone', { address: text }), quiet: true }, { action: { label: t('addresses.openNew'), onClick: () => void navigate(`/devices/${encodeURIComponent(r.id)}`) } })
       onClose()
     }, (e: unknown) => setError(errorText(e)))
   }

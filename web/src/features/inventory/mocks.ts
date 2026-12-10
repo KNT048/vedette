@@ -5,6 +5,8 @@ import kev from '@/mocks/fixtures/kev.json'
 import { API, audit, body, CIDR_RE, currentUser, fail, guard, IPV4_RE } from '@/mocks/http'
 import { assetsStore, boxInfo, installStore, isOn, findingsStore } from '@/mocks/stores'
 import { closeNotInstalled, matchAssetToKev, rematchOs, reopenNotInstalled } from '@/mocks/match'
+import { startOutcome } from '@/mocks/outcome'
+import type { WithOutcome } from '@/lib/outcomeFollow'
 import { collection, dataMode, daysAgo, newId, nowIso, peek } from '@/mocks/db'
 import { boxAddress, networkStore, spanStatusOf } from '@/mocks/network'
 import type { Asset, AssetKind, ObsSource, Software } from '@/lib/types'
@@ -1024,13 +1026,14 @@ function notInstalled(a: Asset, sid: string, b: { version?: string; pkg_version?
   if (a.id === BOX_ID) return fail(409, 'box_device', 'This is the Vedette box itself: it reads its own software, so a row cannot be marked not installed.')
   const orig = sw.corrects ? a.software.find((x) => x.id === sw.corrects) : sw
   const have = sw.corrects ? sw : a.software.find((c) => c.corrects === sw.id)
-  if (have?.not_installed && (!orig || have.corrects === orig.id)) return HttpResponse.json({ ok: true }) // marked already: nothing changes, no audit row
+  if (have?.not_installed && (!orig || have.corrects === orig.id)) return HttpResponse.json({ ok: true, outcome: startOutcome([a.id], false)() }) // marked already: nothing changes, no audit row
+  const done = startOutcome([a.id])
   const base = orig ?? have!
   const corr: Software = { ...base, id: have?.id ?? newId('s'), source: 'manual', confidence: 1, corrects: orig?.id ?? have!.corrects, set_at: nowIso(), not_installed: true }
   assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: have ? x.software.map((s) => (s.id === have.id ? corr : s)) : [...x.software, corr] } : x)))
   closeNotInstalled(a.id, base, currentUser()?.email ?? '')
   audit('inventory.mark_not_installed', `${nameOf(a, a.kind)}: ${base.display}`, `${[base.display, base.version].filter(Boolean).join(' ')} (${base.source}) → not installed`)
-  return HttpResponse.json({ ok: true })
+  return HttpResponse.json({ ok: true, outcome: done() })
 }
 
 /** GET /inventory/devices/{id}/sources: the three rows, as inventory DeviceSources decides them. */
@@ -1141,9 +1144,10 @@ export const handlers = [
     const denied = guard('operator'); if (denied) return denied
     const v = validateAdd(request, await body<AddDeviceInput>(request), true)
     if (v.err) return fail(v.err.status, v.err.code, v.err.message)
+    const done = startOutcome([])
     const a = createManual(v.entry!, v)
     audit('inventory.add_manual', v.entry!.display, v.ip || undefined)
-    return HttpResponse.json({ id: a.id, display: v.entry!.display, kev_cves: v.entry!.kev_count } satisfies AddDeviceResult, { status: 201 })
+    return HttpResponse.json({ id: a.id, display: v.entry!.display, kev_cves: v.entry!.kev_count, outcome: done() } satisfies WithOutcome<AddDeviceResult>, { status: 201 })
   }),
 
   http.get(`${API}/inventory/devices/:id`, ({ params, request }) => {
@@ -1203,6 +1207,7 @@ export const handlers = [
     const refused = mergeRefusal(String(params.id), b.from ?? [], request); if (refused) return refused
     const agents = twoAgents([String(params.id), ...(b.from ?? [])].map((x) => find(x)!))
     if (agents) return fail(409, 'not_same_device', agents)
+    const done = startOutcome([String(params.id), ...(b.from ?? [])])
     for (const fromId of b.from ?? []) {
       const a = find(String(params.id))!; const f = find(fromId)!
       const notes = [a.notes, f.notes].filter((n) => n?.trim()).filter((n, i, l) => l.indexOf(n) === i).join('\n\n').slice(0, 2000) || undefined
@@ -1224,7 +1229,7 @@ export const handlers = [
       })))
       if (f.os) addObs(find(String(params.id))!, 'os', f.os, 'manual', 1)
     }
-    return HttpResponse.json({ id: String(params.id) })
+    return HttpResponse.json({ id: String(params.id), outcome: done() })
   }),
 
   http.post(`${API}/inventory/devices/:id/split`, async ({ params, request }) => {
@@ -1239,6 +1244,7 @@ export const handlers = [
     if (i < 0 && a.ip !== want && a.mac !== want) return fail(404, 'address_not_found', "This address is not one of this device's addresses. Reload the device page.")
     if (i < 0 && !others.length) return fail(409, 'only_address', 'This is the only address of the device: there is nothing to split it from.')
     if (i < 0 && hasAgent(a)) return fail(409, 'agent_address', "The device's agent reports from this address, so it stays with the agent's machine. Split off the other addresses.")
+    const done = startOutcome([a.id])
     if (i < 0) {
       // the main address goes: the other address seen last becomes the main one
       const next = [...others].sort((x, y) => y.last_seen.localeCompare(x.last_seen))[0]!
@@ -1255,7 +1261,7 @@ export const handlers = [
     addrStore.update((m) => ({ ...m, [a.id]: current.filter((_, j) => j !== i) }))
     separateStore.update((l) => [...l, pairKey(a.id, n.id)])
     audit('inventory.split', nameOf(a, a.kind), `${want} split off as a device of its own: ${nameOf(n, n.kind)}`)
-    return HttpResponse.json({ id: n.id })
+    return HttpResponse.json({ id: n.id, outcome: done() })
   }),
 
   http.post(`${API}/inventory/devices/:id/keep-separate`, async ({ params, request }) => {
@@ -1276,8 +1282,9 @@ export const handlers = [
   // The box's own agent reads its packages and ports now.
   http.post(`${API}/inventory/box/check`, () => {
     const denied = guard('operator'); if (denied) return denied
+    const done = startOutcome([BOX_ID])
     boxReadAt = Date.now()
-    return HttpResponse.json(sourceRowsOf(find(BOX_ID)!))
+    return HttpResponse.json({ ...sourceRowsOf(find(BOX_ID)!), outcome: done() })
   }),
 
   http.get(`${API}/inventory/devices/:id/sources`, ({ params, request }) => {
@@ -1298,6 +1305,7 @@ export const handlers = [
     if (b.scan === undefined && b.snmp === undefined && b.agent === undefined) return fail(400, 'bad_source', 'Say which source to turn on or off: scan, snmp, agent or more than one.')
     if (a.id === BOX_ID) return fail(409, 'box_device', 'This is the Vedette box itself: Vedette never scans or reads it on its own.')
     if (metaStore.get()[a.id]?.ignored_at && (b.scan === 'on' || b.snmp === 'on')) return fail(409, 'device_ignored', 'This device is ignored, so Vedette does not scan or read it. Stop ignoring it first.')
+    const done = startOutcome([a.id], false) // the preview keeps what the agents read: no switch changes what is matched
     for (const [key, label, v] of [['scan_source', 'network scan', b.scan], ['snmp_source', 'SNMP', b.snmp]] as const) {
       if (v === undefined) continue
       const before = sourceOf(a, key)
@@ -1309,7 +1317,7 @@ export const handlers = [
       metaStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], agent_source: b.agent as 'on' | 'off' } }))
       if (before !== b.agent) audit('inventory.set_source', a.hostname ?? a.id, `agent: ${b.agent}`)
     }
-    return HttpResponse.json({ scan_source: sourceOf(a, 'scan_source'), snmp_source: sourceOf(a, 'snmp_source'), agent_source: metaStore.get()[a.id]?.agent_source ?? 'on' })
+    return HttpResponse.json({ scan_source: sourceOf(a, 'scan_source'), snmp_source: sourceOf(a, 'snmp_source'), agent_source: metaStore.get()[a.id]?.agent_source ?? 'on', outcome: done() })
   }),
 
   http.patch(`${API}/inventory/devices/:id`, async ({ params, request }) => {
@@ -1317,6 +1325,7 @@ export const handlers = [
     const a = find(String(params.id))
     if (!a) return notFound(request)
     const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string }>(request)
+    const done = startOutcome([a.id])
     const patch: Partial<Asset> = {}
     let rematch = false
     if (b.os !== undefined) { // INV-41: a person's OS wins over every source and drives matching; empty clears it
@@ -1371,7 +1380,7 @@ export const handlers = [
     }
     assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, ...patch } : x)))
     if (rematch) { matchAssetToKev(a.id); rematchOs(a.id) }
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: done(rematch) }) // only a change of the OS in use is matched again (a type alone is not)
   }),
 
   http.delete(`${API}/inventory/devices/:id`, ({ params, request }) => {
@@ -1433,13 +1442,14 @@ export const handlers = [
     const field = detectedChoice(request, a, String(params.field), detected)
     if (field instanceof Response) return field
     const d = differsFor(a, field, detected)!
+    const done = startOutcome([a.id], field !== 'hostname')
     obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === field && o.source === 'manual')) }))
     forgetKept(a.id, field)
     const read = { value: d.detected, source: d.source, confidence: 0.9, seen_at: d.seen_at }
     assetsStore.update((l) => l.map((x) => (x.id !== a.id ? x : field === 'hostname' ? { ...x, hostname: d.detected } : field === 'kind' ? { ...x, kind: d.detected as AssetKind } : { ...x, [field]: read })))
     audit('inventory.use_detected', nameOf(a, a.kind), `${field}: ${d.entered} → ${d.detected}`)
     if (field !== 'hostname') rematchOs(a.id) // the OS, model, maker and type feed matching
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: done() })
   }),
 
   http.post(`${API}/inventory/devices/:id/differs/:field/keep`, async ({ params, request }) => {
@@ -1462,7 +1472,8 @@ export const handlers = [
     const b = await body<{ ignored: boolean }>(request)
     if (typeof b.ignored !== 'boolean') return fail(400, 'invalid', 'ignored must be true or false.')
     if (a.id === BOX_ID) return fail(409, 'box_device', 'This is the Vedette box itself: it cannot be ignored.')
-    if (!!metaStore.get()[a.id]?.ignored_at === b.ignored) return HttpResponse.json({ ok: true })
+    const done = startOutcome([a.id])
+    if (!!metaStore.get()[a.id]?.ignored_at === b.ignored) return HttpResponse.json({ ok: true, outcome: done() })
     if (b.ignored) {
       metaStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], ignored_at: nowIso() } })) // sources and the unknown mark stay
       // Its open findings close with a readable reason; what a person settled keeps its status
@@ -1481,7 +1492,7 @@ export const handlers = [
       matchAssetToKev(a.id)
       audit('inventory.unignore', nameOf(a, a.kind), a.id)
     }
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: done() })
   }),
 
   http.post(`${API}/inventory/devices/:id/suspicious`, async ({ params, request }) => {
@@ -1507,11 +1518,12 @@ export const handlers = [
         ? fail(409, 'duplicate_software', `${dup.display} ${dup.version} is already on this device, read by ${readBy(dup.source)}: its findings follow that version. To correct it, edit the version on that row.`)
         : fail(409, 'duplicate_software', `${v.entry!.display} is already on this device. To change the version, remove it and add it again.`)
     }
+    const done = startOutcome([a.id])
     const sw: Software = { ...softwareOf(v.entry!, v.version), set_at: nowIso() }
     assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: [...x.software, sw] } : x)))
     matchAssetToKev(a.id)
     audit('inventory.add_software', `${nameOf(a, a.kind)}: ${sw.display}`)
-    return HttpResponse.json({ kev_cves: v.entry!.kev_count }, { status: 201 })
+    return HttpResponse.json({ kev_cves: v.entry!.kev_count, outcome: done() }, { status: 201 })
   }),
 
   // INV-41: a row a person declared changes in place; a row a sensor or agent reported is corrected (a manual row that replaces
@@ -1539,8 +1551,9 @@ export const handlers = [
     }
     const cur = sw.source === 'manual' ? sw : a.software.find((c) => c.corrects === sw.id)
     if (cur && (version === undefined || (version || null) === cur.version) && (pkg === undefined || (pkg || null) === (cur.pkg_version ?? null))) {
-      return HttpResponse.json({ ok: true, changed: false }) // nothing changes: nothing written, nothing matched again
+      return HttpResponse.json({ ok: true, changed: false, outcome: startOutcome([a.id], false)() }) // nothing changes: nothing written, nothing matched again
     }
+    const done = startOutcome([a.id])
     const next = (s: Software): Software => ({ ...s, not_installed: false, ...(version !== undefined ? { version: version || null } : {}), ...(pkg !== undefined ? { pkg_version: pkg || null } : {}) })
     if (sw.source === 'manual') {
       assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: x.software.map((s) => (s.id === sw.id ? { ...next(s), set_at: nowIso() } : s)) } : x)))
@@ -1553,7 +1566,7 @@ export const handlers = [
     reopenNotInstalled(a.id) // a person now says what is installed (INV-41 (6))
     audit(sw.source === 'manual' && !sw.corrects ? 'inventory.set_software_version' : 'inventory.correct_software', `${nameOf(a, a.kind)}: ${sw.display}`,
       [version !== undefined ? `version ${version || 'none'}` : '', pkg !== undefined ? `package ${pkg || 'none'}` : ''].filter(Boolean).join(', '))
-    return HttpResponse.json({ ok: true, changed: true })
+    return HttpResponse.json({ ok: true, changed: true, outcome: done() })
   }),
 
   http.delete(`${API}/inventory/devices/:id/software/:sid`, ({ params, request }) => {
@@ -1563,13 +1576,14 @@ export const handlers = [
     const sw = a.software.find((s) => s.id === params.sid)
     if (!sw) return fail(404, 'not_found', 'No such software on this device.')
     if (sw.source !== 'manual') return fail(400, 'not_manual', 'Only manually declared software can be removed. Software seen by a sensor or agent updates on the next scan.')
+    const done = startOutcome([a.id])
     assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: x.software.filter((s) => s.id !== sw.id) } : x)))
     if (sw.corrects) { // clearing a correction (INV-41): the reported row matches again; findings closed for "Not installed" reopen
       matchAssetToKev(a.id)
       reopenNotInstalled(a.id)
       audit('inventory.clear_software_correction', `${nameOf(a, a.kind)}: ${sw.display}`, 'back to detected')
     } else audit('inventory.remove_software', `${nameOf(a, a.kind)}: ${sw.display}`)
-    return HttpResponse.json({})
+    return HttpResponse.json({ outcome: done() })
   }),
 
   http.put(`${API}/inventory/notify-new`, async ({ request }) => {

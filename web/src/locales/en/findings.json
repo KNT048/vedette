@@ -354,14 +354,7 @@
     "bad_version": "\"{{version}}\" is not a version Vedette can store: use letters, digits, dots, hyphens and brackets, up to 40 characters, for example 7.4.5.",
     "duplicate_software": "{{software}} {{version}} is already on {{device}}. Remove the older {{software}} on the device page instead.",
     "not_manual": "Vedette reads this version from the device. Run a scan of {{device}} to check.",
-    "saved": "Version {{version}} saved.",
-    "closed_one": "1 finding on {{device}} no longer applies and was closed.",
-    "closed_other": "{{count}} findings on {{device}} no longer apply and were closed.",
-    "closedNone": "No finding on {{device}} closed.",
-    "still_one": "1 still matches this version.",
-    "still_other": "{{count}} still match this version.",
-    "stillNone": "None still match this version.",
-    "pending": "Vedette is checking the new version; this list updates in a moment."
+    "saved": "Version {{version}} saved."
   },
   "needs": {
     "column": "What it needs",
@@ -446,10 +439,6 @@
   },
   "notInstalled": {
     "done": "{{software}} is marked not installed on {{device}}.",
-    "closed_one": "{{count}} finding closed.",
-    "closed_other": "{{count}} findings closed.",
-    "none": "No open finding was on it.",
-    "unknown": "Vedette could not read the findings of {{device}} to tell which closed: see its Findings tab.",
     "keptScan_one": "{{count}} stays open: a scan confirmed it.",
     "keptScan_other": "{{count}} stay open: a scan confirmed them.",
     "keptReopened_one": "{{count}} stays open: a person reopened it.",
@@ -460,7 +449,6 @@
     "keptOther_other": "{{count}} stay open: another source still reports the software."
   },
   "entered": {
-    "checking": "Checking which CVEs this closes…",
     "none": "No exploited CVE matches this release.",
     "closed_one": "Closed {{count}} CVE as not affected:",
     "closed_other": "Closed {{count}} CVEs as not affected:",
@@ -476,8 +464,7 @@
     "field_pkg_version": "package release",
     "field_version": "version",
     "update": "Save and check",
-    "openRow": "Open {{software}} on the device",
-    "notYet": "Not matched again yet; this page updates when it is."
+    "openRow": "Open {{software}} on the device"
   },
   "page": {
     "title_one": "{{count}} open finding",
@@ -681,7 +668,7 @@
     "aiReadTopic": "What your AI read",
     "aiReadReject": "Reject what your AI read on {{host}}",
     "aiReadRejectShort": "Reject",
-    "aiReadRejected": "Rejected. The finding closes on every device of this release line, and the CVE is maybe affected again.",
+    "aiReadRejected": "Rejected: the CVE is maybe affected again.",
     "chip": {
       "advisory_affected": "Affected",
       "advisory_not_affected": "Not affected",
@@ -983,7 +970,7 @@
     "reason": "The AI: {{reason}}",
     "reject": "Not this product",
     "rejectOf": "{{title}} is not this software",
-    "rejected": "Noted: this software is not {{title}}. Its findings close on every device, and Vedette never offers that product for it again."
+    "rejected": "Noted: this software is not {{title}}. Vedette never offers that product for it again."
   },
   "handledTab": {
     "caption": "Closed findings",

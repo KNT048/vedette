@@ -39,6 +39,7 @@ const ALLOWED: { file: string; key: string; why: string }[] = [
 ]
 
 const ALLOWED_RUNS: { file: string; text: string; why: string }[] = [
+  { file: 'components/common/ActionResult.tsx', text: 'cves.slice(0, CVE_LIST)', why: 'the first CVE ids of one clause of a write\'s result, in brackets inside the sentence ("2 findings closed (CVE-…, CVE-…)"), as text in a toast or as links in a dialog: not a list of CVEs' },
 ]
 
 type Source = { file: string; text: string }

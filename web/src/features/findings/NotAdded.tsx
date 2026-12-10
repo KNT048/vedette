@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/common/StatusChip'
 import { useCan } from '@/lib/session'
@@ -30,6 +31,7 @@ export function useNotAddedActions(asset: FindingAsset | null | undefined, findi
   // the Ignore dialog says what Ignore does to this device: its real finding count and, for a private address, the warning
   const detail = useDevice(asset?.id ?? '', ign)
   const fail = (e: unknown) => toast.error(errorText(e))
+  const say = useOutcomeWords()
   const name = asset?.name ?? ''
   return {
     can,
@@ -39,7 +41,7 @@ export function useNotAddedActions(asset: FindingAsset | null | undefined, findi
     ignore: () => setIgn(true),
     dialog: notAdded(asset) ? (
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={detail.data?.asset.mac ?? null} findings={detail.data?.findings_count ?? findings} pending={act.ignore.isPending} error={act.ignore}
-        onConfirm={() => act.ignore.mutate(true, { onSuccess: () => { setIgn(false); toast.success(t('notAdded.ignored', { name })) } })} />
+        onConfirm={() => act.ignore.mutate(true, { onSuccess: (r) => { setIgn(false); say.toast(r.outcome, { said: t('notAdded.ignored', { name }), device: asset ? { id: asset.id, name } : null }) } })} />
     ) : null,
   }
 }

@@ -16,7 +16,7 @@ import { RowTitle } from '@/components/common/ListParts'
 import { AddDeviceDialog } from './AddDeviceDialog'
 import { useDeviceAction, useDevices } from './api'
 import { DeleteDialog } from './DeleteDialog'
-import { declaredSoftwareOnly } from './nameOf'
+import { declaredSoftwareOnly, nameOf } from './nameOf'
 import type { DeviceRow, ListSoftware } from './types'
 import { VersionDialog } from './VersionDialog'
 
@@ -116,7 +116,7 @@ function Body() {
         )}
       </QueryState>
       <AddDeviceDialog open={adding} onOpenChange={setAdding} declared />
-      {editing?.sw ? <VersionDialog key={editing.d.id} sw={editing.sw} assetId={editing.d.id} onClose={() => setEditing(null)} /> : null}
+      {editing?.sw ? <VersionDialog key={editing.d.id} sw={editing.sw} assetId={editing.d.id} deviceName={nameOf(editing.d, editing.sw.display)} onClose={() => setEditing(null)} /> : null}
       {removing ? <Remove key={removing.d.id} r={removing} onDone={() => setRemoving(null)} /> : null}
     </div>
   )

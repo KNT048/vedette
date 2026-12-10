@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { actsAs, kindLabel } from '@/lib/deviceTypes'
@@ -90,11 +91,13 @@ export function WallPicker({ f, w }: { f: FindingDetail; w: WallsState }) {
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const [adding, setAdding] = useState(false)
   const act = useDeviceAction(w.chosen?.id ?? '')
+  const say = useOutcomeWords()
   const device = f.asset?.name || t('removedDevice')
   if (!w.ready) return null
   const label = (x: Wall) => `${x.name}${x.ip ? ` (${x.ip})` : ''} · ${x.likely ? t('fw.likely', { kind: kindLabel(x.kind) }) : kindLabel(x.kind)}`
   const confirm = (x: Wall) => act.patch.mutate({ kind: x.kind }, {
-    onSuccess: () => toast.success(t('fw.confirmed', { name: x.name, kind: kindLabel(x.kind) })),
+    // the type is part of what findings matches on the firewall itself: the box says what changing it did there
+    onSuccess: (r) => say.toast(r.outcome, { said: t('fw.confirmed', { name: x.name, kind: kindLabel(x.kind) }), device: { id: x.id, name: x.name } }),
     onError: (e) => toast.error(errorText(e)),
   })
   return (

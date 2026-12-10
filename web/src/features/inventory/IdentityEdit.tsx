@@ -2,7 +2,7 @@
 // a person's value and what a source reads disagree, and one Edit dialog per field the API lets a person set (the OS and the type):
 // pick a value a source read, or type or choose another, or go back to what Vedette detects where the API can. A dialog stays open on
 // what its save did (DialogFooter result, then Done); a one-click action on a field says it in the status line under the field
-// (identityOutcome.ts): what the match that followed closed and opened, never a sentence written in advance.
+// (identityOutcome.ts): what the box answered the match in the request did, never a sentence written in advance.
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
@@ -15,12 +15,14 @@ import { RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, type DialogResult } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { api } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { fmtDate, fmtRelative } from '@/lib/format'
 import { kindLabel, TYPES_BY_CATEGORY } from '@/lib/deviceTypes'
 import { errorText } from '@/lib/errorText'
 import type { AssetKind } from '@/lib/types'
 import type { DeviceDetail, Observation } from './types'
-import { changedFindings, focusResult, osMoved, resultText, type IdentityOutcome } from './identityOutcome'
+import { changedFindings, focusResult, useIdentityWords, type IdentityOutcome } from './identityOutcome'
+import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 
 type Observed = NonNullable<DeviceDetail['asset']['os']>
 type OsCorrection = NonNullable<DeviceDetail['asset']['os_correction']>
@@ -56,11 +58,14 @@ export function EditButton({ field, label, onClick }: { field: string; label: st
  *  came of it; empty too while the field's dialog is open, which says it itself. */
 export function ResultLine({ out, field, hidden = false }: { out: IdentityOutcome; field: string; hidden?: boolean }) {
   const { t } = useTranslation('inventory')
+  const words = useIdentityWords(out)
   const r = out.result && out.result.field === field && !hidden ? out.result : null
+  const said = r ? words(r) : null
   return (
-    <p role="status" id={`identity-result-${field}`} tabIndex={-1} data-testid={`result-${field}`} className={r ? 'mt-1 text-meta outline-none [overflow-wrap:anywhere]' : 'sr-only'}>
-      {r ? <>
-        <span className={r.state === 'checking' || r.state === 'late' ? 'text-muted' : undefined}>{resultText(t, r)}</span>
+    <p role="status" id={`identity-result-${field}`} tabIndex={-1} data-testid={`result-${field}`} data-tone={said?.tone}
+      className={r ? cn('mt-1 text-meta outline-none [overflow-wrap:anywhere]', said?.tone === 'warn' && 'text-warn') : 'sr-only'}>
+      {r && said ? <>
+        {said.text}
         {changedFindings(r) ? <> <TextLink to="?tab=findings">{t('identity.result.see')}</TextLink></> : null}
       </> : null}
     </p>
@@ -105,11 +110,11 @@ export function OsValue({ d, out, can }: { d: DeviceDetail; out: IdentityOutcome
   const path = `/inventory/devices/${encodeURIComponent(d.asset.id)}`
   const fail = (e: unknown) => toast.error(errorText(e))
   const back = useMutation({
-    mutationFn: (detected: string) => out.run({ field: 'os', lead: t('detectedNotice.used', { field: t('detectedNotice.field.os'), value: detected }), write: () => api.patch(path, { os: '' }), rematch: true }),
+    mutationFn: (detected: string) => out.run({ field: 'os', lead: t('detectedNotice.used', { field: t('detectedNotice.field.os'), value: detected }), write: () => api.patch<WithOutcome>(path, { os: '' }).then(follow) }),
     onSuccess: () => focusResult('os'), onError: fail,
   })
   const keep = useMutation({
-    mutationFn: (detected: string) => out.run({ field: 'os', lead: t('detectedNotice.kept'), write: () => api.post(`${path}/differs/os/keep`, { detected }), rematch: false }),
+    mutationFn: (detected: string) => out.run({ field: 'os', lead: t('detectedNotice.kept'), write: () => api.post(`${path}/differs/os/keep`, { detected }) }),
     onSuccess: () => focusResult('os'), onError: fail,
   })
   const busy = back.isPending || keep.isPending
@@ -136,14 +141,16 @@ export function OsValue({ d, out, can }: { d: DeviceDetail; out: IdentityOutcome
   )
 }
 
-/** The result of this dialog's save, for its footer: the sentence while the match is read, then what it did. */
+/** The result of this dialog's save, for its footer: what the box answered the save did. */
 function useSaved(out: IdentityOutcome) {
   const { t } = useTranslation('inventory')
+  const words = useIdentityWords(out)
   const [seq, setSeq] = useState<number | null>(null)
   const r = seq !== null && out.result?.seq === seq ? out.result : null
-  const result: DialogResult | null = seq === null ? null : !r ? { text: t('identity.saved'), tone: 'ok' } : {
-    text: <>{resultText(t, r)}{changedFindings(r) ? <> <TextLink to="?tab=findings">{t('identity.result.see')}</TextLink></> : null}</>,
-    tone: r.state === 'late' ? 'warn' : 'ok',
+  const said = r ? words(r) : null
+  const result: DialogResult | null = seq === null ? null : !r || !said ? { text: t('identity.saved'), tone: 'ok' } : {
+    text: <>{said.text}{changedFindings(r) ? <> <TextLink to="?tab=findings">{t('identity.result.see')}</TextLink></> : null}</>,
+    tone: said.tone,
   }
   return { saved: seq !== null, result, onSaved: setSeq }
 }
@@ -172,7 +179,7 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
   const done = useSaved(out)
   const path = `/inventory/devices/${encodeURIComponent(d.asset.id)}`
   const save = useMutation({
-    mutationFn: (os: string) => out.run({ field: 'os', lead: t('identity.saved'), write: () => api.patch(path, { os }), rematch: true }),
+    mutationFn: (os: string) => out.run({ field: 'os', lead: t('identity.saved'), write: () => api.patch<WithOutcome>(path, { os }).then(follow) }),
     onSuccess: done.onSaved,
   })
   const typed = text.trim()
@@ -245,8 +252,8 @@ function KindForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; 
   const path = `/inventory/devices/${encodeURIComponent(a.id)}`
   const save = useMutation({
     mutationFn: (c: { use: true; detected: string } | { kind: AssetKind }) => 'use' in c
-      ? out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(c.detected) }), write: () => api.post(`${path}/differs/kind/use`, { detected: c.detected }), rematch: osMoved(d) })
-      : out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(c.kind) }), write: () => api.patch(path, { kind: c.kind }), rematch: osMoved(d) }),
+      ? out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(c.detected) }), write: () => api.post<WithOutcome>(`${path}/differs/kind/use`, { detected: c.detected }).then(follow) })
+      : out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(c.kind) }), write: () => api.patch<WithOutcome>(path, { kind: c.kind }).then(follow) }),
     onSuccess: done.onSaved,
   })
   function submit(e: FormEvent) {

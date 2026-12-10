@@ -123,6 +123,9 @@ describe('Software tab: every line can be corrected', () => {
     await user.click(within(dlg).getByRole('button', { name: 'Save version' }))
     await waitFor(() => expect(patches).toContain('/api/v1/inventory/devices/a-fw01/software/s-fw01-ssh-agent'), T)
     server.events.removeAllListeners()
+    // the dialog stays on what the box answered, until Done
+    expect(await within(dlg).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^OpenSSH is now version 10\.3p1\. /)
+    await user.click(within(dlg).getByRole('button', { name: 'Done' }))
     // the row shows the corrected version once saved, without a reload
     await waitFor(async () => expect(within(await line('OpenSSH')).getByText('10.3p1')).toBeInTheDocument(), T)
   })

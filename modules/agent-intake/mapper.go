@@ -23,13 +23,19 @@ import (
 // It is never guessed. A package the catalogue does not name keeps its own name for vendor and product (the Windows publisher when
 // there is one) and so matches nothing.
 
-// linuxProduct is the product of a package: its own name first, then its source package's.
-func linuxProduct(names ...string) (productid.Product, bool) {
-	for _, n := range names {
+// linuxProduct is the product of a package: its own name first, then its source package's. A product the catalogue marks binary_only
+// is found by the package's own name only: its sibling packages of the same source ("-openrc", "lib…") are not that product.
+func linuxProduct(name string, source ...string) (productid.Product, bool) {
+	if name != "" {
+		if p, ok := productid.Resolve(productid.Linux, name, "", ""); ok {
+			return p, true
+		}
+	}
+	for _, n := range source {
 		if n == "" {
 			continue
 		}
-		if p, ok := productid.Resolve(productid.Linux, n, "", ""); ok {
+		if p, ok := productid.ResolveSourceName(n); ok {
 			return p, true
 		}
 	}

@@ -52,6 +52,21 @@ func resolveLinux(name string) (Product, bool) {
 	return byPattern(name)
 }
 
+// ResolveSourceName is the product of a source package's name (the origin of an apk, the Source of a deb): Resolve for Linux, except
+// that a product the catalogue marks binary_only (it names the one binary package of a source, not its siblings) is not found by it.
+func ResolveSourceName(name string) (Product, bool) {
+	if cat.binaryOnly(name) {
+		return Product{}, false
+	}
+	return Resolve(Linux, name, "", "")
+}
+
+// binaryOnly is whether the catalogue names the package for a binary_only product.
+func (c *catalogue) binaryOnly(name string) bool {
+	l, ok := c.linux[strings.ToLower(strings.TrimSpace(name))]
+	return ok && l.binaryOnly
+}
+
 func resolveWindows(name string) (Product, bool) {
 	n := strings.ToLower(strings.TrimSpace(name))
 	if e, ok := cat.windows[n]; ok {

@@ -54,6 +54,15 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		byKey[lineKey(f.CVE, f.SoftwareID)] = f
 	}
 	lines := deviceLines(a)
+	srcOf := sourceLines(a) // the unnamed binaries of a distribution's source package (sourceparts.go)
+	detected := map[string]bool{}
+	for _, list := range [][]Match{m.New, m.Existing} {
+		for _, best := range list {
+			for _, x := range append([]Match{best}, best.Lines...) {
+				detected[lineKey(x.CVE, storedLine(x.SoftwareID))] = true
+			}
+		}
+	}
 	byCVE := make(map[string]Vuln, len(vulns))
 	for _, v := range vulns {
 		if _, ok := byCVE[v.CVE]; !ok { // the first, as the matcher reads it
@@ -84,6 +93,25 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 								return res, err
 							}
 							f = kept
+						}
+					}
+					// an open finding of the flaw on another binary of the line's source package that this match no longer finds there (that
+					// binary updated alone, its others not) is the same flaw on the same source: the line takes it, rather than it closing as
+					// fixed while a new one opens for what the device still has (sourceLines)
+					if src := srcOf[line]; !ok && src != "" {
+						for _, g := range existing {
+							gk := lineKey(g.CVE, g.SoftwareID)
+							if g.CVE != x.CVE || g.State != StateOpen || g.SoftwareID == line || srcOf[g.SoftwareID] != src || seen[gk] || detected[gk] {
+								continue
+							}
+							taken, err := s.takeLine(ctx, tx, g, line)
+							if err != nil {
+								return res, err
+							}
+							seen[gk] = true
+							delete(byKey, gk)
+							f, ok = taken, true
+							break
 						}
 					}
 				}

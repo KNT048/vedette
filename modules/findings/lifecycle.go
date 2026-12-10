@@ -301,8 +301,8 @@ func (s *Service) settleNoLine(ctx context.Context, tx *sql.Tx, assetID string) 
 	return n, nil
 }
 
-// absorbNoLine folds the finding on no line and the finding on a line of the same CVE into one on that line: the one that ranks
-// higher keeps its id (the line finding on a tie). It returns the finding that stays, as stored.
+// absorbNoLine folds the finding on no line (or on a source part's line, sourceParts) and the finding on a line of the same CVE into
+// one on that line: the one that ranks higher keeps its id (the line finding on a tie). It returns the finding that stays, as stored.
 func (s *Service) absorbNoLine(ctx context.Context, tx *sql.Tx, noLine, line Finding) (Finding, error) {
 	kept, err := s.foldGroup(ctx, tx, []Finding{line, noLine}, false)
 	if err != nil {
@@ -314,6 +314,14 @@ func (s *Service) absorbNoLine(ctx context.Context, tx *sql.Tx, noLine, line Fin
 		}
 	}
 	return loadFinding(ctx, tx, kept.ID)
+}
+
+// takeLine gives finding f line: a finding of another line of the same flaw (a source part's, sourceParts) that the line now carries.
+func (s *Service) takeLine(ctx context.Context, tx *sql.Tx, f Finding, line string) (Finding, error) {
+	if _, err := tx.ExecContext(ctx, `UPDATE fnd_finding SET software_id = ? WHERE id = ?`, line, f.ID); err != nil {
+		return Finding{}, fmt.Errorf("findings: giving a finding the line of its source package: %w", err)
+	}
+	return loadFinding(ctx, tx, f.ID)
 }
 
 // LinesDeleted is findings' part of the inventory deleting software lines for good (removed lines past their retention), in the

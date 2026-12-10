@@ -2372,6 +2372,25 @@ func (in swInfo) build() Origin {
 	return Origin{Kind: OriginDistro, Distro: d.id, Release: d.rel(os)}
 }
 
+// distroBuild is the distribution whose data judges an agent's packaged row s on a device whose OS is osName: nil when the feeds supply
+// none for that OS. upstream is true for a package the distribution did not build (a vendor's or PPA's .deb, a native package; or one
+// the device's package manager says another party's archive gave, whatever its version looks like): its upstream product, judged by
+// the upstream ranges like a program, never by the distribution's word on its own build of the same source (d is then nil).
+func distroBuild(osName string, s Software) (d *distroData, upstream bool) {
+	if d = distroOfOS(osName); d == nil {
+		return nil, false
+	}
+	if upstreamPackage(d, s) {
+		return nil, true
+	}
+	return d, false
+}
+
+// upstreamPackage says another party than distribution d built packaged row s (distroBuild).
+func upstreamPackage(d *distroData, s Software) bool {
+	return d.upstream != nil && s.PkgSource != "" && (s.PkgOrigin == PkgOriginVendor || d.upstream(d.source(s.PkgSource), s.PkgVersion))
+}
+
 // rowInfo is row s of device a as the match reads it (newDevMatch): swInfoOn with the OS that is evidence of its platform.
 func rowInfo(s Software, a Asset) swInfo {
 	in := swInfoOn(s, a)
@@ -2401,14 +2420,11 @@ func newSWInfo(s Software, osName string) swInfo {
 	in.packaged = s.Packaged && s.builtBy() == "agent"
 	if in.packaged {
 		in.pkgVer, in.pkgSrc, in.pkgOrigin = s.PkgVersion, s.PkgSource, s.PkgOrigin
-		if in.pkgDistro = distroOfOS(osName); in.pkgDistro != nil {
-			in.pkgRel = in.pkgDistro.rel(osName)
-		}
-		if d := in.pkgDistro; d != nil && d.upstream != nil && in.pkgSrc != "" && (in.pkgOrigin == PkgOriginVendor || d.upstream(d.source(in.pkgSrc), in.pkgVer)) {
-			// a package the distribution did not build (a vendor's or PPA's .deb, a native package; or one the device's package manager
-			// says another party's archive gave, whatever its version looks like): its upstream product, judged by the upstream ranges
-			// like a program, never by the distribution's word on its own build of the same source
-			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgDistro, in.pkgRel, in.upstreamBuild = false, "", "", "", nil, "", true
+		switch d, upstream := distroBuild(osName, s); {
+		case upstream:
+			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.upstreamBuild = false, "", "", "", true
+		case d != nil:
+			in.pkgDistro, in.pkgRel = d, d.rel(osName)
 		}
 	}
 	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() {

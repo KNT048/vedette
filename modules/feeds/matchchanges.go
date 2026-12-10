@@ -16,7 +16,8 @@ import (
 // in them (store.WatchRows): the kept entries of those CVEs are built again and every other one is still current. A change to a table
 // watched whole (the CNA list, the release lines: each can change what many CVEs read) means every CVE. What an entry reads of
 // feeds_source (a feed on or off, its rev, the CNA list's freshness) is not a row change of a CVE: MatchChange.Global carries it, and
-// a reader starts again when it moved. TestMatchTablesCoverTheFeedsTables classifies every table of this package.
+// a reader starts again when it moved. EPSS is read again for every set (EPSSOf), not kept: its daily pull writes every row.
+// TestMatchTablesCoverTheFeedsTables classifies every table of this package.
 
 // globalSQL is what entries read of feeds_source: each feed's on/off and rev, and for a feed that holds a CNA list whether its last
 // good pull is recent (cnaFreshSQL: cnaOrgSQL reads the list only then; another feed's freshness changes no entry).
@@ -33,7 +34,6 @@ var matchTables = map[string]string{
 	"feeds_cve_range":        "cve",
 	"feeds_cve_ref":          "cve",
 	"feeds_cve_metric":       "cve",
-	"feeds_epss":             "cve",
 	"feeds_kev":              "cve",
 	"feeds_signal":           "cve",
 	"feeds_distro_fix":       "cve",

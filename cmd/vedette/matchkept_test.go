@@ -166,6 +166,9 @@ func TestWiringKeptMatchEntriesFollowEveryWrite(t *testing.T) {
 	step("a catalogue CVE put on a list", func(tx *sql.Tx) error {
 		return seedKEVRow(ctx, tx, "CVE-2026-93002", "acme", "router_os", "Acme RouterOS flaw", time.Now().AddDate(0, 0, -1), false, false)
 	}, []string{"list"})
+	step("EPSS of every CVE written again", exec(`INSERT INTO feeds_epss (cve, epss, percentile, gen) VALUES ('CVE-2026-93001', 0.61, 0.9, 7),
+('CVE-2026-93002', 0.02, 0.4, 7), ('CVE-2026-93003', 0.55, 0.8, 7)
+ON CONFLICT(cve) DO UPDATE SET epss = excluded.epss, percentile = excluded.percentile, gen = excluded.gen`), []string{}) // read per set
 	step("a CVE taken off the list", exec(`DELETE FROM feeds_kev WHERE cve = 'CVE-2026-93002'`), []string{"CVE-2026-93002", "list"})
 	step("a feed switched off", exec(`UPDATE feeds_source SET enabled = 0 WHERE id = 'ubuntu-osv'`), []string{"CVE-2026-93002", "CVE-2026-93003", "list"})
 	step("the CNA list", exec(`INSERT INTO feeds_cna (source_id, short_name, organization, may_be_vendor) VALUES ('cve-cna-list', 'globex', 'Globex', 1)`),
@@ -262,7 +265,8 @@ func TestWiringKeptMatchListSpliceIsTheListReadWhole(t *testing.T) {
 // The kept entries read no feeds table but those feeds watches for them (feeds.MatchTables) and feeds_source (MatchChange.Global): with
 // every other one gone, the exploited lists' part, the products, the catalogue entries and a scope's reach (read whole, and from an
 // earlier state's after a write) are still built. A read of an unwatched table would keep an entry older than its data. Some stay all the same: feeds_epss_hist and feeds_epss_baseline (the exploited lists' query
-// reads them for the 7-day EPSS change, which match entries drop) and feeds_nvd_cursor (the distributions' state, read again for every
+// reads them for the 7-day EPSS change, which match entries drop), feeds_epss (EPSS, read again for every set: the entries' readers
+// read it too, and keptMatchSet puts the set's own on every entry) and feeds_nvd_cursor (the distributions' state, read again for every
 // set: readVulnsOf reads it too, and keptMatchSet puts the set's own on every entry).
 func TestWiringKeptMatchEntriesReadOnlyWatchedTables(t *testing.T) {
 	t.Parallel()
@@ -273,7 +277,7 @@ func TestWiringKeptMatchEntriesReadOnlyWatchedTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keep := map[string]bool{"feeds_source": true, "feeds_epss_hist": true, "feeds_epss_baseline": true, "feeds_nvd_cursor": true}
+	keep := map[string]bool{"feeds_source": true, "feeds_epss": true, "feeds_epss_hist": true, "feeds_epss_baseline": true, "feeds_nvd_cursor": true}
 	for _, n := range feeds.MatchTables() {
 		keep[n] = true
 	}

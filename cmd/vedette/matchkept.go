@@ -138,20 +138,25 @@ func (a findingsFeeds) keptMatchSet(ctx context.Context, scope findings.MatchSco
 			out = append(out, *v)
 		}
 	}
-	// what the clock changes, read for this set alone
+	// what the clock changes, and EPSS (its daily pull writes every row), read for this set alone
 	ds, err := a.distroState(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(out))
+	for i := range out {
+		ids[i] = out[i].CVE
+	}
+	scores, err := a.st.EPSSOf(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	for i := range out {
 		ds.set(&out[i])
+		out[i].EPSS = scores[out[i].CVE]
 	}
 	if more := out[listed:]; len(more) > 0 { // the reporting window: an exploited list's entry is never outside it
-		ids := make([]string, len(more))
-		for i, v := range more {
-			ids[i] = v.CVE
-		}
-		outside, err := a.st.OutsideWindow(ctx, ids, time.Now())
+		outside, err := a.st.OutsideWindow(ctx, ids[listed:], time.Now())
 		if err != nil {
 			return nil, err
 		}

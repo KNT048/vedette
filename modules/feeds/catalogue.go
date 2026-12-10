@@ -650,6 +650,42 @@ func (s *Store) RangeProductsOf(ctx context.Context, cves []string) ([]RangeProd
 	return out, nil
 }
 
+// RangeProductsLive is those of products a catalogue range still names, as RangeProducts reads them: what a reader that keeps
+// RangeProducts and adds to them (RangeProductsOf) reads of products that may have lost their last range. In the given order.
+func (s *Store) RangeProductsLive(ctx context.Context, products []RangeProduct) ([]RangeProduct, error) {
+	var out []RangeProduct
+	for chunk := range slices.Chunk(products, 400) {
+		ask := make([][3]any, len(chunk))
+		for i, p := range chunk {
+			ask[i] = [3]any{p.Vendor, p.Product, p.Record}
+		}
+		part, err := json.Marshal(ask)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: range products: %w", err)
+		}
+		// a record's range has no CPE (cpe = ''), any other one has one: each a seek of the (vendor, product, cpe) index
+		live, err := s.db.Reader().QueryContext(ctx, `SELECT j.key FROM json_each(?) j WHERE CASE WHEN json_extract(j.value, '$[2]')
+THEN EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]') AND r.cpe = '')
+ELSE EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]') AND r.cpe > '') END
+ORDER BY j.key`, string(part))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: range products: %w", err)
+		}
+		for live.Next() {
+			var i int
+			if err := live.Scan(&i); err != nil {
+				_ = live.Close()
+				return nil, fmt.Errorf("feeds: range products: %w", err)
+			}
+			out = append(out, chunk[i])
+		}
+		if err := errors.Join(live.Err(), live.Close()); err != nil {
+			return nil, fmt.Errorf("feeds: range products: %w", err)
+		}
+	}
+	return out, nil
+}
+
 // CatalogueProduct is a product the catalogue names (CatalogueProducts): a range's vendor and product (a CPE's names, or, Record set,
 // a CVE record's product key), or an exploited-list entry's own vendor and product (Kev set; Record too when no range names it), with
 // how many catalogue CVEs name it and how many of those are on an exploited list.

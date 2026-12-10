@@ -128,3 +128,54 @@ VALUES (?, ?, ?, ?, ?, ?, '', '', '', '2.0')`, r[0], r[1], r[2], r[3], r[4], cpe
 	})
 	check("a feed off")
 }
+
+// RangeProductsLive keeps of the given products those RangeProducts lists now: a record's product (no CPE) and a CPE's of the same
+// names are told apart, and one whose last range went is not live although the other kind's ranges of its names stay.
+func TestRangeProductsLive_AreTheProductsRangeProductsListsNow(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	ctx := t.Context()
+	write(t, db, func(tx *sql.Tx) error {
+		for _, cve := range []string{"CVE-2026-91101", "CVE-2026-91102"} {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve (cve, modified, record_at, assigner, updated_at) VALUES (?, '2026-10-13T08:00:00.000Z',
+'2026-10-20T00:00:00.000Z', 'acme', '2026-11-01T00:00:00.000Z')`, cve); err != nil {
+				return err
+			}
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl) VALUES
+('CVE-2026-91101', 'nvd', 'a', 'acme', 'widget', 'cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*', '', '', '', '2.0'),
+('CVE-2026-91102', 'cna', '', 'acme', 'widget', '', '', '', '', '2.0'),
+('CVE-2026-91102', 'cna', '', 'globex', 'gadget', '', '', '', '', '2.0')`)
+		return err
+	})
+	ask := []RangeProduct{{"acme", "widget", false}, {"acme", "widget", true}, {"globex", "gadget", false}, {"globex", "gadget", true}, {"umbrella", "none", true}}
+	check := func(step string) {
+		t.Helper()
+		all, err := s.RangeProducts(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var want []RangeProduct
+		for _, p := range ask {
+			if slices.Contains(all, p) {
+				want = append(want, p)
+			}
+		}
+		got, err := s.RangeProductsLive(ctx, ask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: live %v, RangeProducts lists %v of them", step, got, want)
+		}
+	}
+	check("both kinds of acme widget")
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve_range WHERE cve = 'CVE-2026-91102' AND vendor = 'acme'`)
+		return err
+	})
+	check("the record's range of acme widget gone")
+	if got, _ := s.RangeProductsLive(ctx, ask); slices.Contains(got, RangeProduct{"acme", "widget", true}) || !slices.Contains(got, RangeProduct{"acme", "widget", false}) {
+		t.Errorf("live %v: want acme widget's CPE product alone", got)
+	}
+}

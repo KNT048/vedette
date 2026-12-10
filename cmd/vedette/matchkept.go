@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -74,10 +75,15 @@ type keptList struct {
 	err    error
 }
 
-// keptProducts is feeds' RangeProducts of a state once done is closed: err, or the products.
+// keptProducts is feeds' RangeProducts of a state once done is closed: err, or the products, and both: the names (vendor and product)
+// both a record's range and a CPE's of the products name. A state that follows keeps a product whose last range went (it adds the
+// changed CVEs' products to the earlier state's): one that reaches nothing is the same as none, but a record's product of the same
+// names as a CPE's still named would reach that CPE's ranges through a scope that keeps only the record's (reachedCVEs reads again
+// whether such a product is still named).
 type keptProducts struct {
 	done chan struct{}
 	p    []feeds.RangeProduct
+	both map[feeds.ProductKey]bool
 	err  error
 }
 
@@ -368,7 +374,7 @@ const productsSplice = 20_000
 
 // keptProducts is g's RangeProducts, made once as keptList is: the previous state's with the products of the changed CVEs' ranges,
 // else read whole.
-func (a findingsFeeds) keptProducts(ctx context.Context, g *matchKept) ([]feeds.RangeProduct, error) {
+func (a findingsFeeds) keptProducts(ctx context.Context, g *matchKept) (*keptProducts, error) {
 	c := a.cache
 	for {
 		c.mu.Lock()
@@ -379,7 +385,10 @@ func (a findingsFeeds) keptProducts(ctx context.Context, g *matchKept) ([]feeds.
 			base, changed, b := g.baseProducts, g.productsChanged, c.base
 			c.mu.Unlock()
 			a.buildProducts(sharedReadCtx(ctx, b), g, k, base, changed)
-			return k.p, k.err
+			if k.err != nil {
+				return nil, k.err
+			}
+			return k, nil
 		}
 		c.mu.Unlock()
 		select {
@@ -388,7 +397,7 @@ func (a findingsFeeds) keptProducts(ctx context.Context, g *matchKept) ([]feeds.
 			return nil, ctx.Err()
 		}
 		if k.err == nil {
-			return k.p, nil
+			return k, nil
 		}
 	}
 }
@@ -415,7 +424,21 @@ func (a findingsFeeds) buildProducts(ctx context.Context, g *matchKept, k *keptP
 		}
 	}
 	if base == nil || base.err != nil || len(changed) > productsSplice {
-		k.p, k.err = a.st.RangeProducts(ctx)
+		p, err := a.st.RangeProducts(ctx)
+		if err != nil {
+			k.err = err
+			return
+		}
+		named := make(map[feeds.ProductKey]bool, len(p))
+		both := map[feeds.ProductKey]bool{}
+		for _, x := range p { // each product once: a name seen before is the other kind's
+			key := feeds.ProductKey{Vendor: x.Vendor, Product: x.Product}
+			if named[key] {
+				both[key] = true
+			}
+			named[key] = true
+		}
+		k.p, k.both, k.err = p, both, nil
 		return
 	}
 	more, err := a.st.RangeProductsOf(ctx, changed)
@@ -428,13 +451,23 @@ func (a findingsFeeds) buildProducts(ctx context.Context, g *matchKept, k *keptP
 	for _, x := range base.p {
 		seen[x] = true
 	}
+	both, own := base.both, false // base's is shared with the states that follow it: copied before a name is added
 	for _, x := range more {
 		if !seen[x] {
 			seen[x] = true
 			p = append(p, x)
+			if seen[feeds.RangeProduct{Vendor: x.Vendor, Product: x.Product, Record: !x.Record}] {
+				if !own {
+					both, own = maps.Clone(base.both), true
+					if both == nil {
+						both = map[feeds.ProductKey]bool{}
+					}
+				}
+				both[feeds.ProductKey{Vendor: x.Vendor, Product: x.Product}] = true
+			}
 		}
 	}
-	k.p, k.err = p, nil
+	k.p, k.both, k.err = p, both, nil
 }
 
 // reachOf is what products (keys, as RangeProducts names them) and distribution packages reach in the catalogue: the CVEs a generic

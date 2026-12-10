@@ -263,8 +263,9 @@ func (l *stepLog) Handle(_ context.Context, r slog.Record) error {
 // and reaches follow every kind of write: the set of every device at once (what the pass reads), and of the devices with the most
 // software one by one, put together from kept entries, equals the set read with no cache, and the reach each set was put together from
 // (reachedCVEs in the kept state) equals the reach read now, after each write of a sweep that changes what entries hold or what the
-// devices reach (ranges, a vendor's own rows, records, a CVE gone with its rows, exploited-list entries, signals, distribution fix and
-// triage rows, a line source's word, EPSS, fix history, the CNA list, release lines, a feed switched). Measurement only.
+// devices reach (ranges, a vendor's own rows, record rows of names CPE rows carry too, records, a CVE gone with its rows,
+// exploited-list entries, signals, distribution fix and triage rows, a line source's word, EPSS, fix history, the CNA list, release
+// lines, a feed switched). Measurement only.
 func TestPerfKeptFollowsWrites(t *testing.T) {
 	src := os.Getenv("VEDETTE_PERF_DB")
 	if src == "" {
@@ -425,6 +426,9 @@ GROUP BY source_id, distro, release, package ORDER BY count(*) DESC LIMIT 1)`
 SELECT c.cve, 'nvd', r.part, r.vendor, r.product, r.cpe, '', '', '', '999.0' FROM `+unreached+` c, `+product+` r`)
 	exec("a vendor's own rows of a device's product", `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
 SELECT c.cve, 'cna', '', r.vendor, r.product, '', '0', '', '', '999.0' FROM `+unreached+` c, `+product+` r`)
+	exec("record rows gone of names CPE rows carry too", `DELETE FROM feeds_cve_range WHERE cpe = '' AND (vendor, product) IN (SELECT vendor, product
+FROM feeds_cve_range WHERE vendor || '|' || product IN (SELECT vendor || '|' || product FROM feeds_cve_range WHERE cve IN `+reached(400)+`)
+GROUP BY vendor, product HAVING min(cpe = '') = 0 AND max(cpe = '') = 1 LIMIT 30)`)
 	exec("distribution fixes of a device's package", `INSERT OR IGNORE INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version)
 SELECT d.source_id, d.distro, d.release, d.package, c.cve, 'fixed', '999.0' FROM `+unreached+` c, `+pkg+` d`)
 	exec("distribution triage rows of a device's package", `INSERT OR IGNORE INTO feeds_distro_triage (source_id, distro, release, package, cve)

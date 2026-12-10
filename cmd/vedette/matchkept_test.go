@@ -553,8 +553,9 @@ func TestWiringOneVulnCachePerDatabase(t *testing.T) {
 // the newest state, made from the earlier state's with the changed CVEs read again, is the reach read from the catalogue now. The
 // writes: a CVE's record alone (the same reach, shared), a range that starts or stops naming a product of a scope, a vendor's own row,
 // a distribution's fix and triage rows (of one release and of every release), rows deleted, two writes with a set of another scope
-// between them, a CVE gone with its rows, a line source's word (read for every set), a product the catalogue names for the first time
-// (another reach) and a feed switched off (every reach read again).
+// between them, a CPE's range of the names a record's range of a device's line carries and then the record's last such range gone (the
+// kept products still list the record's product, which reaches nothing once gone), a CVE gone with its rows, a line source's word (read
+// for every set), a product the catalogue names for the first time (another reach) and a feed switched off (every reach read again).
 func TestWiringKeptReachFollowsEveryWrite(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -568,10 +569,29 @@ func TestWiringKeptReachFollowsEveryWrite(t *testing.T) {
 	plain := findingsFeeds{st: fs.Store()}
 	node := findings.Asset{ID: "a-node", Software: []findings.Software{{ID: "s-3", Display: "Node.js", Vendor: "Node.js", Product: "Node.js", Version: "22.19.0",
 		Source: "agent"}}}
+	// a line a CVE record names by its own words (the record's product key) and NVD by others: only a range of the record's names reaches it
+	gateway := findings.Asset{ID: "a-gateway", Software: []findings.Software{{ID: "s-4", Display: "Gateway Manager", Vendor: "Initrode Corporation",
+		Product: "Gateway Manager", Version: "3.1", Source: "agent"}}}
+	rk := feeds.RecordProductKey("Initrode Corporation", "Gateway Manager")
+	gw := findings.NewMatchScope([]findings.Asset{gateway}, nil)
+	if !gw.Keep(rk.Vendor, rk.Product, true) || gw.Keep(rk.Vendor, rk.Product, false) {
+		t.Fatalf("the gateway keeps %v as a record's names %v and as a CPE's %v, want the record's alone", rk, gw.Keep(rk.Vendor, rk.Product, true),
+			gw.Keep(rk.Vendor, rk.Product, false))
+	}
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedNVD(ctx, tx, "CVE-2026-93050", time.Now().AddDate(0, -1, 0), 7.2); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
+VALUES ('CVE-2026-93050', 'cna', '', ?, ?, '', '3.0', '', '', '3.2')`, rk.Vendor, rk.Product)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	pkgs := []findings.DistroPackage{{Distro: "ubuntu", Release: "24.04", Package: "acme-widget"}, {Distro: "debian", Package: "acme-widget"}}
 	withPkgs := findings.NewMatchScope([]findings.Asset{switcher}, nil)
 	withPkgs.Packages = pkgs
-	every := findings.NewMatchScope([]findings.Asset{router, switcher, node}, []string{"CVE-2026-93003"})
+	every := findings.NewMatchScope([]findings.Asset{router, switcher, node, gateway}, []string{"CVE-2026-93003"})
 	every.Packages = pkgs
 	scopes := []struct {
 		name  string
@@ -580,6 +600,7 @@ func TestWiringKeptReachFollowsEveryWrite(t *testing.T) {
 		{"the router", findings.NewMatchScope([]findings.Asset{router}, nil)},
 		{"the switch with packages", withPkgs},
 		{"the node host", findings.NewMatchScope([]findings.Asset{node}, nil)},
+		{"the gateway", gw},
 		{"every device", every},
 	}
 	type reach struct{ named, more, line []string }
@@ -601,8 +622,9 @@ func TestWiringKeptReachFollowsEveryWrite(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	// step compares every scope's kept reach with the catalogue's; follows: every reach of the state is made from an earlier one;
-	// same: no reach moved, each is the earlier state's.
+	// step compares every scope's kept reach with the catalogue's; follows: the state moved and makes the reaches from the earlier
+	// state's (else it is the same state, or a new one with none); same: no reach moved, each is the earlier state's.
+	var prev *matchKept
 	step := func(name string, follows, same bool) {
 		t.Helper()
 		g, err := kept.keptState(ctx)
@@ -618,12 +640,13 @@ func TestWiringKeptReachFollowsEveryWrite(t *testing.T) {
 			}
 		}
 		c.mu.Unlock()
-		if follows && (bases == 0 || bases != len(g.reach)) {
-			t.Errorf("%s: %d of %d reaches made from an earlier state's, want all", name, bases, len(g.reach))
+		if follows && (g == prev || bases == 0) {
+			t.Errorf("%s: %d of %d reaches made from an earlier state's, want a state that follows", name, bases, len(g.reach))
 		}
-		if !follows && bases > 0 {
-			t.Errorf("%s: %d reaches made from an earlier state's, want none", name, bases)
+		if !follows && g != prev && len(g.reach) > 0 {
+			t.Errorf("%s: a state that follows with %d reaches, want the same state or a new one", name, len(g.reach))
 		}
+		prev = g
 		for _, sc := range scopes {
 			got, more := read(kept, sc.scope, g)
 			want, _ := read(plain, sc.scope, nil)
@@ -676,6 +699,23 @@ VALUES ('CVE-2026-93003', 'cna', '', 'acme', 'router_os', '', '5.0', '', '', '5.
 	read(kept, scopes[0].scope, g)
 	exec(`INSERT INTO feeds_distro_triage (source_id, distro, release, package, cve) VALUES ('ubuntu-vex', 'ubuntu', '24.04', 'acme-widget', 'CVE-2026-93034')`)
 	step("two writes with a set of another scope between them", true, false)
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedNVD(ctx, tx, "CVE-2026-93051", time.Now().AddDate(0, -1, 0), 6.5); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
+VALUES ('CVE-2026-93051', 'nvd', 'a', ?, ?, ?, '', '', '', '4.0')`, rk.Vendor, rk.Product,
+			"cpe:2.3:a:"+strings.ReplaceAll(rk.Vendor, " ", "_")+":"+strings.ReplaceAll(rk.Product, " ", "_")+":*:*:*:*:*:*:*:*")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	step("a CPE's range of the names of a record's range", true, false)
+	if got, _ := read(plain, gw, nil); !slices.Equal(got.named, []string{"CVE-2026-93050", "CVE-2026-93051"}) {
+		t.Errorf("the gateway reaches %v, want both CVEs through the record's names", got.named)
+	}
+	exec(`DELETE FROM feeds_cve_range WHERE cve = 'CVE-2026-93050'`)
+	step("the record's last range of those names gone", true, false)
 	exec(`DELETE FROM feeds_cve WHERE cve = 'CVE-2026-93003'`)
 	step("a CVE gone with its rows", true, false)
 	exec(`INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref) VALUES ('nodejs-security-wg', 'node.js|node.js', 'CVE-2026-93040', ?, '')`,

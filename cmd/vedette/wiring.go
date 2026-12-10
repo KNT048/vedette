@@ -1095,18 +1095,35 @@ func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScop
 		return nil, nil, nil, nil
 	}
 	var products []feeds.RangeProduct
+	var both map[feeds.ProductKey]bool // the names a kept product may share with another one of the other kind (keptProducts)
 	if g != nil {
-		products, err = a.keptProducts(ctx, g)
-	} else {
-		products, err = a.st.RangeProducts(ctx)
-	}
-	if err != nil {
+		kp, err := a.keptProducts(ctx, g)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		products, both = kp.p, kp.both
+	} else if products, err = a.st.RangeProducts(ctx); err != nil {
 		return nil, nil, nil, err
 	}
 	var keys []feeds.ProductKey
+	var check []feeds.RangeProduct
 	for _, k := range products {
 		v, p := feeds.MatchName(k.Vendor, k.Product, k.Record)
 		if scope.Keep(v, p, k.Record) || k.Record && scope.Keep(k.Vendor, k.Product, true) {
+			key := feeds.ProductKey{Vendor: k.Vendor, Product: k.Product}
+			if both[key] {
+				check = append(check, k)
+				continue
+			}
+			keys = append(keys, key)
+		}
+	}
+	if len(check) > 0 { // a kept product of names the other kind's ranges also carry: its names only while its own kind's range is there
+		live, err := a.st.RangeProductsLive(ctx, check)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for _, k := range live {
 			keys = append(keys, feeds.ProductKey{Vendor: k.Vendor, Product: k.Product})
 		}
 	}

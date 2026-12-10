@@ -408,6 +408,11 @@ func (t *transition) held(cause GateCause, note string) error {
 		return fmt.Errorf("findings: held without a cause")
 	}
 	f := &t.f
+	if f.State == StateHandled && f.silenced() {
+		// a handling the gate holds on its line's absence after the network went quiet (gateGoneOf): it stands, not detected now
+		f.Detected = false
+		return nil
+	}
 	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
 		return nil
 	}
@@ -446,6 +451,11 @@ func (t *transition) gone(tr Trigger) error {
 		// finding that is not detected closes: open means detected)
 		return nil
 	}
+	if f.State == StateOpen && f.silenced() && silenceVia(via, f.Basis) {
+		// the network went quiet on it while a mitigation held it: that silence proves nothing gone, so it stays open (held), whoever
+		// says otherwise (the closing gate never does: gateGoneOf)
+		return nil
+	}
 	if via == ViaVersionMoved && (from == "" || to == "" || from == to) {
 		via = ViaDataCorrected // no version change to credit
 	}
@@ -481,15 +491,17 @@ func (t *transition) gone(tr Trigger) error {
 	switch was := t.before; {
 	case was.State == StateOpen:
 		t.close(res, via, by, note, time.Time{}, from, to)
-	case was.Via == ViaPerson && was.Resolution == ResolutionMitigated && silenceVia(via, was.Basis):
+		t.clearSilence() // closed on the data's word (the gate let it out on no silence): a later reopen reads that word
+	case was.Via == ViaPerson && (was.Resolution == ResolutionMitigated || was.silenced()) && silenceVia(via, was.Basis):
 		// silence on the network is what the mitigation itself makes (the service it closed no longer answers, a safe check no longer
-		// gets through): no proof the flaw is gone, so the mitigation stays, marked silent so that no later path reads the silence as
-		// a close (a reopen, the end of another handling, the next match: gateGoneOf)
+		// gets through): no proof the flaw is gone, so the mitigation (or a person's handling made since that silence) stays, marked
+		// silent so that no later path reads the silence as a close (a reopen, the end of another handling, the next match: gateGoneOf)
 		// (WhyMitigationSilence, no way: a later reopen never reads it as how the flaw went away)
 		t.markSilence()
 		t.emit(SystemUser, EvNoLongerDetected, EventDetail{Why: WhyMitigationSilence})
 	case was.Via == ViaPerson && (was.Resolution == ResolutionMitigated || was.Resolution == ResolutionAccepted) && via.Credit():
 		t.close(res, via, by, note, time.Time{}, from, to) // the flaw is gone: the workaround or the accepted risk no longer matters
+		t.clearSilence()
 	default:
 		t.emit(SystemUser, EvNoLongerDetected, EventDetail{Via: via, FromVersion: from, ToVersion: to})
 	}
@@ -815,5 +827,16 @@ func (t *transition) markSilence() {
 		ev = *f.Evidence
 	}
 	ev.MitigationSilence = true
+	f.Evidence = &ev
+}
+
+// clearSilence takes the silence mark off a finding Vedette closed on the data's word.
+func (t *transition) clearSilence() {
+	f := &t.f
+	if !f.silenced() {
+		return
+	}
+	ev := *f.Evidence
+	ev.MitigationSilence = false
 	f.Evidence = &ev
 }

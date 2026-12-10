@@ -26,6 +26,11 @@ func transitionStates() map[string]Finding {
 		f.Detected, f.Evidence = false, &Evidence{MitigationSilence: true}
 		return f
 	}
+	// heldSilent is f reopened (or its acceptance ended) after that silence: open, held, the silence still marked
+	heldSilent := func(f Finding) Finding {
+		f.Evidence = &Evidence{Held: CauseNoProof, MitigationSilence: true}
+		return f
+	}
 	accepted := func(until time.Time, detected bool) Finding {
 		f := by(base, ResolutionAccepted, ViaPerson, "anna@example.com")
 		f.AcceptedUntil, f.Note, f.Detected = until, "maintenance window", detected
@@ -56,6 +61,7 @@ func transitionStates() map[string]Finding {
 		"mitigated, not seen":                   mitigated(dayOf(t0).AddDate(0, 0, 80), t0.Add(-30*time.Minute)),
 		"mitigated, network silent":             silent(mitigated(dayOf(t0).AddDate(0, 0, 80), time.Time{})),
 		"accepted since, network silent, over":  silent(accepted(dayOf(t0).AddDate(0, 0, -2), false)),
+		"open, held, network silent":            heldSilent(base),
 		"accepted":                              accepted(dayOf(t0).AddDate(0, 0, 10), true),
 		"accepted, last day over":               accepted(dayOf(t0).AddDate(0, 0, -2), true),
 		"accepted, over, not detected":          accepted(dayOf(t0).AddDate(0, 0, -2), false),

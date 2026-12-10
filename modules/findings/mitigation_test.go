@@ -400,8 +400,13 @@ func TestTransition_ASilentMitigationReopensHeld(t *testing.T) {
 			switch {
 			case tr.Kind == TrDetected:
 				silent = false
+			case tr.Kind == TrGone && slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHandled }):
+				silent = false // closed on the data's word (a way that is no silence): a later reopen reads that word
 			case slices.ContainsFunc(evs, func(e Event) bool { return e.Detail.Why == WhyMitigationSilence }):
 				silent = true
+			}
+			if silent != h.silenced() && h.State != "" {
+				t.Fatalf("the silence mark is %v after %v, want %v: %+v", h.silenced(), chain, silent, h)
 			}
 			g = h
 		}
@@ -508,8 +513,115 @@ func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.match()
-			if f := notClosedOnSilence(t, e, id, "match after "+string(r)); f.Resolution != r {
-				t.Fatalf("marked %s again: %+v", r, f)
+			e.match()
+			if f := notClosedOnSilence(t, e, id, "match after "+string(r)); f.Resolution != r || f.Detected || !f.silenced() {
+				t.Fatalf("marked %s again on the gone line: %+v (want not detected, still silent)", r, f)
+			}
+		}
+	})
+}
+
+// silentRanged is nas01 with its Photo Station read only by a network scan at 6.1.1 (affected below 6.1.2), mitigated by a person, then
+// gone silent on the network: the finding mitigated, not detected, the silence marked.
+func silentRanged(t *testing.T) (*env, string) {
+	t.Helper()
+	e := newEnv(t)
+	e.feeds.vulns = []Vuln{qnapRanged}
+	e.device(nmapNAS(t0.Add(-2 * time.Hour)))
+	id := e.seed()
+	e.advance(time.Minute)
+	if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionMitigated, "port closed by firewall", time.Time{}, "anna@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	e.device(Asset{ID: "a-1", Name: "nas01"})
+	e.match()
+	if f := e.load(id); f.State != StateHandled || f.Resolution != ResolutionMitigated || f.Detected || !f.silenced() {
+		t.Fatalf("after the silence: %+v", f)
+	}
+	return e, id
+}
+
+// readsFixed puts nas01's Photo Station at the fixed 6.1.2, read now by src.
+func (e *env) readsFixed(src string) {
+	a := nas("6.1.2")
+	a.Software[0].Source, a.Software[0].SeenAt = src, *e.clock
+	e.device(a)
+}
+
+func (e *env) reopen(id string) {
+	e.t.Helper()
+	e.advance(time.Hour)
+	if _, err := e.svc.Reopen(e.t.Context(), id, "check it again please", "anna@example.com"); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// The silence of a mitigation holds a finding only until the data speaks: a reading of the fixed version (the device's agent, or the
+// scan once the port answers again) still closes it through the closing gate, after a reopen or the end of an acceptance marked since;
+// and that close ends the silence, so a later reopen reads the data's word (the version moved) and closes it again at once, also after
+// the line went quiet again.
+func TestMitigation_TheDataStillClosesASilentFinding(t *testing.T) {
+	t.Parallel()
+	for _, src := range []string{"agent", "nmap"} {
+		t.Run("reopened, then "+src+" reads the fix", func(t *testing.T) {
+			t.Parallel()
+			e, id := silentRanged(t)
+			e.reopen(id)
+			e.readsFixed(src)
+			e.match()
+			if f := e.load(id); f.State != StateHandled || f.Via != ViaVersionMoved || f.ResolvedBy != SystemUser || f.silenced() {
+				t.Fatalf("a reading of the fixed version: %+v, want closed as version_moved, the silence over", f)
+			}
+		})
+		t.Run("accepted since, expired, then "+src+" reads the fix", func(t *testing.T) {
+			t.Parallel()
+			e, id := silentRanged(t)
+			if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionAccepted, "until the upgrade", dayOf(*e.clock).AddDate(0, 0, 3), "anna@example.com"); err != nil {
+				t.Fatal(err)
+			}
+			e.advance(5 * 24 * time.Hour)
+			if _, _, err := e.svc.expireAcceptances(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			e.readsFixed(src)
+			e.match()
+			if f := e.load(id); f.State != StateHandled || f.Via != ViaVersionMoved || f.ResolvedBy != SystemUser || f.silenced() {
+				t.Fatalf("a reading of the fixed version: %+v, want closed as version_moved, the silence over", f)
+			}
+		})
+	}
+	closedOnTheFix := func(t *testing.T) (*env, string) {
+		t.Helper()
+		e, id := silentRanged(t)
+		e.reopen(id)
+		e.readsFixed("nmap")
+		e.match()
+		if f := e.load(id); f.State != StateHandled || f.Via != ViaVersionMoved || f.silenced() {
+			t.Fatalf("setup: %+v", f)
+		}
+		return e, id
+	}
+	t.Run("reopened while the fixed line is read", func(t *testing.T) {
+		t.Parallel()
+		e, id := closedOnTheFix(t)
+		e.reopen(id)
+		if f := e.load(id); f.State != StateHandled || f.Via != ViaVersionMoved || f.held() != "" {
+			t.Fatalf("a reopen of a finding the gate closed on the fixed version: %+v, want closed again as version_moved", f)
+		}
+		if n := e.eventKinds(id, EvHeld); n != 1 { // the one of the first reopen
+			t.Errorf("%d held events, want 1: the reopen of a closed finding is held on no silence", n)
+		}
+	})
+	t.Run("the line goes quiet after the close, then a reopen", func(t *testing.T) {
+		t.Parallel()
+		e, id := closedOnTheFix(t)
+		e.device(Asset{ID: "a-1", Name: "nas01"})
+		e.match()
+		e.reopen(id)
+		for i := range 2 {
+			e.match()
+			if f := e.load(id); f.State != StateHandled || f.Via == ViaPerson {
+				t.Fatalf("match %d: a finding the gate closed on the fixed version is held open on the old silence: %+v", i+1, f)
 			}
 		}
 	})

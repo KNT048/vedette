@@ -55,7 +55,10 @@ type Store struct {
 }
 
 // NewStore wraps a migrated database.
-func NewStore(db *store.DB) *Store { return &Store{db: db} }
+func NewStore(db *store.DB) *Store {
+	journalOf(db) // from now on the CVEs each write changes are known (MatchChanges)
+	return &Store{db: db}
+}
 
 // writes counts, per database, the committed writes of this package (writeDB): PullStamp carries the count, so a cache of catalogue
 // reads keyed on PullStamp drops what it holds after any write to that database, a page of a pull that pauses before its outcome

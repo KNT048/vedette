@@ -1,0 +1,212 @@
+//go:build perf
+
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/modreg"
+	"github.com/knt048/vedette/core/secrets"
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules"
+	"github.com/knt048/vedette/modules/findings"
+)
+
+// TestPerfRematchAll matches every device of a copy of a filled box database (VEDETTE_PERF_DB, copied first: the original is never
+// written) the way an inventory change does (OnMatchChanged), times each match, and writes to VEDETTE_PERF_DUMP what the matches
+// decided: each device's match set (a hash of every entry) and its findings and questions, in a stable order and without the times a
+// write stamps. Two builds that decide alike write the same file. VEDETTE_PERF_PASSES runs the pass more than once (the later passes
+// find the kept entries warm). Measurement only.
+func TestPerfRematchAll(t *testing.T) {
+	src := os.Getenv("VEDETTE_PERF_DB")
+	if src == "" {
+		t.Skip("set VEDETTE_PERF_DB to a copy of a box database")
+	}
+	path := filepath.Join(t.TempDir(), "rematch.db")
+	copyFile(t, src, path)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	db, err := store.Open(ctx, path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := migrateAll(ctx, db, wiredModules()); err != nil {
+		t.Fatal(err)
+	}
+	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	aud := audit.New(nil)
+	reg, err := modreg.New(ctx, modreg.Config{DB: db, Audit: aud, Manifests: modules.Manifests, Version: version, Log: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newTestBus(t, db, log)}
+	d.Inventory = newInventory(&d)
+	fs, err := feedsService(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv := findingsInventory{d.Inventory}
+	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	svc, err := findings.NewService(findings.ServiceConfig{DB: db, Audit: aud, Inventory: inv, Feeds: feed, Log: log, Clock: time.Now, SafeCheck: safeCheckFor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetChecker(possibleChecker{feeds: fs.Store(), reg: reg, records: &recordCache{}})
+	ids, err := inv.AssetIDs(ctx) // inventory's devices (only inventory reads its tables)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(ids)
+	passes := 1
+	if n, err := fmt.Sscan(os.Getenv("VEDETTE_PERF_PASSES"), &passes); n != 1 || err != nil || passes < 1 {
+		passes = 1
+	}
+	for p := range passes {
+		var total time.Duration
+		var slow []string
+		for _, id := range ids {
+			t0 := time.Now()
+			if _, err := svc.OnMatchChanged(ctx, id); err != nil && !strings.Contains(err.Error(), "unknown") {
+				t.Fatalf("pass %d, %s: %v", p+1, id, err)
+			}
+			took := time.Since(t0)
+			total += took
+			slow = append(slow, fmt.Sprintf("%s=%dms", id, took.Milliseconds()))
+		}
+		t.Logf("pass %d: %d devices, %v; %s", p+1, len(ids), total.Round(time.Millisecond), strings.Join(slow, " "))
+	}
+	out := os.Getenv("VEDETTE_PERF_DUMP")
+	if out == "" {
+		return
+	}
+	f, err := os.Create(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	w := bufio.NewWriter(f)
+	for _, id := range ids { // each device's match set as the next match reads it
+		a, ok, err := inv.MatchInput(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			continue
+		}
+		pinned := queryStrings(t, db, `SELECT DISTINCT cve FROM fnd_finding WHERE asset_id = ? ORDER BY cve`, id)
+		vulns, err := feed.MatchSet(ctx, findings.NewMatchScope([]findings.Asset{a}, pinned))
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.SortFunc(vulns, func(x, y findings.Vuln) int { return strings.Compare(x.CVE, y.CVE) })
+		h := sha256.New()
+		for _, v := range vulns {
+			b, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = h.Write(b)
+			_, _ = h.Write([]byte{'\n'})
+		}
+		_, _ = fmt.Fprintf(w, "set %s %d %s\n", id, len(vulns), hex.EncodeToString(h.Sum(nil)))
+	}
+	// what the matches wrote, without the times a write stamps and without the ids of the rows they created (a new row's id is new)
+	dumpRows(t, db, w, "finding", `SELECT asset_id, cve, ifnull(software_id, ''), detected, basis, verified, range_origin, ifnull(matched_version, ''),
+fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''), fix_key, fix_channel, ifnull(json_remove(evidence, '$.checked_at'), ''), state, ifnull(resolution, ''), ifnull(via, ''),
+ifnull(resolved_by, ''), ifnull(from_version, ''), ifnull(to_version, ''), urgency FROM fnd_finding ORDER BY asset_id, cve, ifnull(software_id, '')`)
+	dumpRows(t, db, w, "question", `SELECT asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail, '') FROM fnd_question
+ORDER BY asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail, '')`)
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func dumpRows(t *testing.T, db *store.DB, w io.Writer, kind, q string) {
+	t.Helper()
+	rows, err := db.Reader().QueryContext(t.Context(), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	cols, err := rows.Columns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	vals := make([]sql.NullString, len(cols))
+	ptrs := make([]any, len(cols))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	for rows.Next() {
+		if err := rows.Scan(ptrs...); err != nil {
+			t.Fatal(err)
+		}
+		parts := make([]string, len(vals))
+		for i, v := range vals {
+			parts[i] = v.String
+		}
+		_, _ = fmt.Fprintf(w, "%s %s\n", kind, strings.Join(parts, "\x1f"))
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func queryStrings(t *testing.T, db *store.DB, q string, args ...any) []string {
+	t.Helper()
+	rows, err := db.Reader().QueryContext(t.Context(), q, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func copyFile(t *testing.T, from, to string) {
+	t.Helper()
+	in, err := os.Open(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = in.Close() }()
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+}

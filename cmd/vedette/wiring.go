@@ -415,9 +415,6 @@ type vulnCache struct {
 	base context.Context
 	// testRead and testWait, in tests only: called when a read of the list starts and when a reader starts waiting for one
 	testRead, testWait func()
-	// productsStamp and products: feeds' RangeProducts as read under those stamps (feedsStamps)
-	productsStamp string
-	products      []feeds.RangeProduct
 	// pinned: the entries of a few CVEs (a reader of pinned CVEs alone: the release of a fix block, a CVE's page, the lines of possible
 	// CVEs), by CVE, as read under pinnedStamp (MatchStamp and PullStamp) at most pinnedTTL ago; a CVE read with no entry is kept as
 	// absent. The lists read the same few thousand CVEs at every call, and reading their ranges again took most of each answer.
@@ -1086,12 +1083,12 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 
 // reachedCVEs are the catalogue CVEs the scope's products reach: by a generic range (named) and by a vendor's own rows, a distribution's
 // word or a line source (reached). None for a scope of pinned CVEs alone (PinnedOnly): it reaches no product.
-func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScope) ([]string, map[string]bool, error) {
+func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScope, rangeProducts func() ([]feeds.RangeProduct, error)) ([]string, map[string]bool, error) {
 	reached := map[string]bool{}
 	if scope.PinnedOnly() {
 		return nil, reached, nil
 	}
-	products, err := a.rangeProducts(ctx)
+	products, err := rangeProducts()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1136,7 +1133,7 @@ func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScop
 
 // catalogueEntries is MatchSet's part beyond the exploited lists (listed): the catalogue CVEs the scope reaches, each once.
 func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]findings.Vuln, error) {
-	cves, keep, err := a.scopeCVEs(ctx, scope, listed)
+	cves, keep, err := a.scopeCVEs(ctx, scope, listed, func() ([]feeds.RangeProduct, error) { return a.st.RangeProducts(ctx) })
 	if err != nil || len(cves) == 0 {
 		return nil, err
 	}
@@ -1161,8 +1158,8 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 // scopeCVEs are the catalogue CVEs the scope reaches beyond the exploited lists (listed), sorted, and which of their entries the match
 // set holds (keep): an entry with rows or a distribution's word, and any entry of a pinned CVE or of one a vendor's, a distribution's
 // or a line source's word reaches.
-func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]string, func(findings.Vuln) bool, error) {
-	named, reached, err := a.reachedCVEs(ctx, scope)
+func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool, rangeProducts func() ([]feeds.RangeProduct, error)) ([]string, func(findings.Vuln) bool, error) {
+	named, reached, err := a.reachedCVEs(ctx, scope, rangeProducts)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1387,31 +1384,6 @@ func recordOrigin(rows []feeds.Range) string {
 		}
 	}
 	return origin
-}
-
-// rangeProducts is feeds' RangeProducts, read once per feeds state (feedsStamps: MatchStamp follows the exploited list alone, and a
-// pull that writes the first range of a product moves PullStamp).
-func (a findingsFeeds) rangeProducts(ctx context.Context) ([]feeds.RangeProduct, error) {
-	if a.cache == nil {
-		return a.st.RangeProducts(ctx)
-	}
-	stamp, err := feedsStamps(ctx, a.st)
-	if err != nil {
-		return nil, err
-	}
-	a.cache.mu.Lock()
-	p, ok := a.cache.products, a.cache.products != nil && a.cache.productsStamp == stamp
-	a.cache.mu.Unlock()
-	if ok {
-		return p, nil
-	}
-	p, err = a.st.RangeProducts(ctx)
-	if err == nil {
-		a.cache.mu.Lock()
-		a.cache.productsStamp, a.cache.products = stamp, p
-		a.cache.mu.Unlock()
-	}
-	return p, err
 }
 
 // rangesFrom maps the source feeds stored for a CVE's ranges to what findings may do with them: "" (NVD), a

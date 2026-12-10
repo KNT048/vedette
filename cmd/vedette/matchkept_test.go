@@ -100,61 +100,119 @@ func TestWiringKeptMatchSetIsTheCataloguesSet(t *testing.T) {
 	}
 }
 
-// A pull that changes a kept entry moves the feeds' stamps: the next set reads the entry again. A write no feeds write makes (only a
-// test makes one) moves no stamp: the kept entry is read again once pinnedTTL has passed.
-func TestWiringKeptMatchEntriesFollowThePulls(t *testing.T) {
+// Every committed write is followed at the next set: a changed CVE's entry is built again, every other kept entry is not, the exploited
+// lists' part takes the new entries of its changed CVEs (a row changed, a CVE added to or taken off a list), and a change of what every
+// entry reads (a feed switched, the CNA list) builds everything again. Each set equals the one read from the catalogue without a cache.
+func TestWiringKeptMatchEntriesFollowEveryWrite(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
-	router, _ := keptCatalogue(t, s)
+	router, switcher := keptCatalogue(t, s)
 	ctx := t.Context()
 	fs, err := feedsService(*s.d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
-	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{now: func() time.Time { return now }}}
-	scope := findings.NewMatchScope([]findings.Asset{router}, nil)
-	rows := func(cve string) int {
+	var mu sync.Mutex
+	var built []string // the CVEs whose entries were built, "list" for a build of the exploited lists' part
+	c := &vulnCache{}
+	c.testBuilt = func(cves []string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if cves == nil {
+			built = append(built, "list")
+		}
+		built = append(built, cves...)
+	}
+	kept := findingsFeeds{st: fs.Store(), cache: c}
+	plain := findingsFeeds{st: fs.Store()}
+	both := findings.NewMatchScope([]findings.Asset{router, switcher}, nil)
+	step := func(name string, write func(tx *sql.Tx) error, wantBuilt []string) {
 		t.Helper()
-		for _, v := range readSet(t, kept, scope) {
-			if v.CVE == cve {
-				return len(v.Affected)
+		if write != nil {
+			if err := s.d.DB.Write(ctx, write); err != nil {
+				t.Fatalf("%s: %v", name, err)
 			}
 		}
-		return 0
-	}
-	if n := rows("CVE-2026-93002"); n != 1 {
-		t.Fatalf("CVE-2026-93002 has %d rows, want 1", n)
-	}
-	addRow := func(end string, pull bool) {
-		t.Helper()
-		now = now.Add(time.Minute)
-		err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
-			if err := seedRange(ctx, tx, "CVE-2026-93002", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "6.0.0", "", "", end); err != nil {
-				return err
+		mu.Lock()
+		built = nil
+		mu.Unlock()
+		for _, scope := range []findings.MatchScope{findings.NewMatchScope([]findings.Asset{router}, nil), both} {
+			if got, want := readSet(t, kept, scope), readSet(t, plain, scope); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: the kept set %v differs from the catalogue's %v", name, cvesOf(got), cvesOf(want))
 			}
-			if !pull {
-				return nil
-			}
-			_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_fetch = ? WHERE id = 'chrome-releases'`, store.FormatTS(now))
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		slices.Sort(built)
+		if wantBuilt != nil && !slices.Equal(built, wantBuilt) {
+			t.Errorf("%s: built %v, want %v", name, built, wantBuilt)
 		}
 	}
-	addRow("6.2.0", true)
-	if n := rows("CVE-2026-93002"); n != 2 {
-		t.Fatalf("after a pull added a row CVE-2026-93002 has %d rows, want 2", n)
+	exec := func(q string, args ...any) func(tx *sql.Tx) error {
+		return func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q, args...); return err }
 	}
-	addRow("6.3.0", false)
-	if n := rows("CVE-2026-93002"); n != 2 {
-		t.Fatalf("a write that moved no stamp was read within pinnedTTL: %d rows", n)
+	step("the first sets", nil, []string{"CVE-2026-93002", "CVE-2026-93003", "list"})
+	step("nothing written", nil, []string{})
+	step("a write no CVE's entry reads", exec(`UPDATE feeds_source SET last_fetch = ? WHERE id = 'chrome-releases'`, store.FormatTS(time.Now())), []string{})
+	step("a row of the switch's CVE", func(tx *sql.Tx) error {
+		return seedRange(ctx, tx, "CVE-2026-93003", "cpe:2.3:a:globex:switch_manager:*:*:*:*:*:*:*:*", "3.0.0", "", "", "3.1.0")
+	}, []string{"CVE-2026-93003"})
+	step("a row of the listed CVE", func(tx *sql.Tx) error {
+		return seedRange(ctx, tx, "CVE-2026-93001", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "6.0.0", "", "", "6.1.0")
+	}, []string{"list"})
+	step("a catalogue CVE put on a list", func(tx *sql.Tx) error {
+		return seedKEVRow(ctx, tx, "CVE-2026-93002", "acme", "router_os", "Acme RouterOS flaw", time.Now().AddDate(0, 0, -1), false, false)
+	}, []string{"list"})
+	step("a CVE taken off the list", exec(`DELETE FROM feeds_kev WHERE cve = 'CVE-2026-93002'`), []string{"CVE-2026-93002", "list"})
+	step("a feed switched off", exec(`UPDATE feeds_source SET enabled = 0 WHERE id = 'ubuntu-osv'`), []string{"CVE-2026-93002", "CVE-2026-93003", "list"})
+	step("the CNA list", exec(`INSERT INTO feeds_cna (source_id, short_name, organization, may_be_vendor) VALUES ('cve-cna-list', 'globex', 'Globex', 1)`),
+		[]string{"CVE-2026-93002", "CVE-2026-93003", "list"})
+}
+
+// The exploited lists' part made from an earlier state is the part read whole: an entry spliced in after its row changed is the entry
+// the whole list's read gives, in the list's order.
+func TestWiringKeptMatchListSpliceIsTheListReadWhole(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	router, _ := keptCatalogue(t, s)
+	seedListed(t, s, "CVE-2026-93010", "CVE-2026-93011", "CVE-2026-93012")
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
 	}
-	now = now.Add(pinnedTTL - time.Minute) // pinnedTTL after the entries were read again
-	if n := rows("CVE-2026-93002"); n != 3 {
-		t.Fatalf("after pinnedTTL CVE-2026-93002 has %d rows, want 3", n)
+	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	g, err := kept.keptState(ctx)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if _, err := kept.keptList(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		return seedRange(ctx, tx, "CVE-2026-93011", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "", "", "", "5.9.0")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	g2, err := kept.keptState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g2 == g || g2.baseList == nil {
+		t.Fatal("the write did not make a state that follows the first one")
+	}
+	spliced, err := kept.keptList(ctx, g2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, err := (findingsFeeds{st: fs.Store(), cache: &vulnCache{}}).keptList(ctx, &matchKept{cves: map[string]*keptEntry{}, names: &keptNames{m: map[string]string{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(spliced.vulns, whole.vulns) {
+		t.Errorf("the spliced list %v differs from the list read whole %v", cvesOf(spliced.vulns), cvesOf(whole.vulns))
+	}
+	_ = router
 }
 
 // Matches that ask at once share one build: the exploited lists' entries are built once, each catalogue entry once, and every

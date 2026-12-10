@@ -3,35 +3,52 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 )
 
 // A device's match set is the exploited lists' entries and the catalogue entries of the CVEs its products reach (MatchSet), and each
-// entry depends on the feeds' state alone, never on the device: the rematch of every device after a pull built the same entries once
-// per device (most of a large device's match, 10 s and more on a small box). They are kept per feeds state (feedsStamps: MatchStamp,
-// and PullStamp, which every committed write of the feeds module moves), each built once however many matches ask for it at the same
-// time, and every device's set is put together from them. What the clock changes is read again for every set: the distributions'
-// state (distroState), the reporting window (OutsideWindow) and the line sources' freshness and support (withLines).
+// entry depends on the feeds' data alone, never on the device: the rematch of every device after a pull built the same entries once
+// per device (most of a large device's match, 10 s and more on a small box). They are kept, each built once however many matches ask
+// for it at the same time, and every device's set is put together from them. feeds tells after every committed write which CVEs' rows
+// it changed (feeds MatchChanges): a newer state keeps every other entry, builds those again and splices the exploited lists' part; a
+// change of what every entry reads (a table watched whole, a feed switched, the CNA list's freshness: MatchChange.All and Global) starts
+// again. What the clock changes is read again for every set: the distributions' state (distroState), the reporting window
+// (OutsideWindow) and the line sources' freshness and support (withLines).
 
-// matchKeepIdle is how long kept entries nobody asked for stay (the warm-reads job drops them): a rematch of every device and the
-// hourly pass read them, a quiet box gives the memory back.
-const matchKeepIdle = 15 * time.Minute
+// matchKeepIdle is how long kept entries nobody asked for stay (the warm-reads job drops them): longer than the hourly pass, so a box
+// with devices keeps them while it runs; a quiet box gives the memory back.
+const matchKeepIdle = 75 * time.Minute
 
 // errBuildEnded is what the waiters of a build get when it ended without an answer (a panic).
 var errBuildEnded = errors.New("feeds: the kept match entries were not built")
 
-// matchKept is the entries kept under one feeds state (stamp), read since at, last asked for at used. A write that moved no stamp (none
-// of the feeds module's does) is read once pinnedTTL has passed, as for the pinned entries.
+// matchKept is the entries kept at one position of feeds' journal (seq) under one Global, last asked for at used.
 type matchKept struct {
-	stamp    string
-	at, used time.Time
+	seq      uint64
+	global   string
+	used     time.Time
 	list     *keptList             // the exploited lists' entries; nil until a set asks for them
+	products *keptProducts         // the products the catalogue's ranges name (feeds RangeProducts); nil until a set asks
 	cves     map[string]*keptEntry // the catalogue entry of each CVE a set asked for
-	namesMu  sync.Mutex
-	names    map[string]string // one copy of each string the kept entries hold (intern)
+	names    *keptNames            // one copy of each string the kept entries hold (intern), shared with the states that follow
+	// baseList and listChanged: the list of an earlier state and the CVEs changed since it, from which this state's list is made (nil:
+	// read whole); dropped once it is made. baseProducts and productsChanged: the same for the products.
+	baseList        *keptList
+	listChanged     []string
+	baseProducts    *keptProducts
+	productsChanged []string
+}
+
+// keptNames is the strings the kept entries hold, each once.
+type keptNames struct {
+	mu sync.Mutex
+	m  map[string]string
 }
 
 // keptList is the exploited lists' entries with the readings that do not depend on the clock (withSchemed, withDescribed,
@@ -41,6 +58,13 @@ type keptList struct {
 	vulns  []findings.Vuln
 	listed map[string]bool
 	err    error
+}
+
+// keptProducts is feeds' RangeProducts of a state once done is closed: err, or the products.
+type keptProducts struct {
+	done chan struct{}
+	p    []feeds.RangeProduct
+	err  error
 }
 
 // keptEntry is a catalogue CVE's entry (entriesOf with the readings that do not depend on the clock) once done, shared by every CVE of
@@ -78,7 +102,7 @@ func (a findingsFeeds) keptMatchSet(ctx context.Context, scope findings.MatchSco
 	if err != nil {
 		return nil, err
 	}
-	cves, keep, err := a.scopeCVEs(ctx, scope, list.listed)
+	cves, keep, err := a.scopeCVEs(ctx, scope, list.listed, func() ([]feeds.RangeProduct, error) { return a.keptProducts(ctx, g) })
 	if err != nil {
 		return nil, err
 	}
@@ -121,28 +145,78 @@ func (a findingsFeeds) keptMatchSet(ctx context.Context, scope findings.MatchSco
 	return out, nil
 }
 
-// keptState is the kept entries of the current feeds state, started empty when the state moved since, or when they were read
-// pinnedTTL ago or more.
+// keptState is the kept entries as of feeds' journal now: the same state when nothing changed, a state that follows it when some CVEs
+// changed, or an empty one (no state yet, or a change of what every entry reads).
 func (a findingsFeeds) keptState(ctx context.Context) (*matchKept, error) {
-	stamp, err := feedsStamps(ctx, a.st) // read before the data: what is kept under it is at least as new as it
-	if err != nil {
-		return nil, err
-	}
 	c := a.cache
-	now := c.clock()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	g := c.match
-	if g == nil || g.stamp != stamp || now.Sub(g.at) >= pinnedTTL || now.Before(g.at) {
-		g = &matchKept{stamp: stamp, at: now, cves: map[string]*keptEntry{}, names: map[string]string{}}
+	for {
+		c.mu.Lock()
+		g := c.match
+		c.mu.Unlock()
+		var since uint64
+		if g != nil {
+			since = g.seq
+		}
+		ch, err := a.st.MatchChanges(ctx, since) // read before the data: what is kept under it is at least as new as it
+		if err != nil {
+			return nil, err
+		}
+		now := c.clock()
+		c.mu.Lock()
+		if c.match != g { // another set moved the state (or the warm-reads job dropped it) meanwhile: read the changes from that one
+			c.mu.Unlock()
+			continue
+		}
+		switch {
+		case g == nil || ch.All || ch.Global != g.global:
+			g = &matchKept{seq: ch.Seq, global: ch.Global, cves: map[string]*keptEntry{}, names: &keptNames{m: map[string]string{}}}
+		case ch.Seq != g.seq:
+			g = g.next(ch)
+		}
+		g.used = now
 		c.match = g
+		c.mu.Unlock()
+		return g, nil
 	}
-	g.used = now
-	return g, nil
 }
 
-// keptList is g's exploited lists' entries: built by the first set that asks, the others wait for that build. A waiter whose build
-// failed builds them itself (the failed build left g), as a reader of the list does (Vulns).
+// next is the state that follows g once ch.CVEs changed (under the cache's lock): g's finished entries of the other CVEs, and g's list
+// and products to make its own from. An entry still being built is built again here: a build that fails then never stays in a newer
+// state.
+func (g *matchKept) next(ch feeds.MatchChange) *matchKept {
+	changed := make(map[string]bool, len(ch.CVEs))
+	for _, cve := range ch.CVEs {
+		changed[cve] = true
+	}
+	n := &matchKept{seq: ch.Seq, global: g.global, cves: make(map[string]*keptEntry, len(g.cves)), names: g.names}
+	// n's list and products are made from g's, or, when g made none, from g's own base with every CVE changed since it
+	if g.list != nil {
+		n.baseList, n.listChanged = g.list, ch.CVEs
+	} else {
+		n.baseList, n.listChanged = g.baseList, slices.Concat(g.listChanged, ch.CVEs)
+	}
+	if g.products != nil {
+		n.baseProducts, n.productsChanged = g.products, ch.CVEs
+	} else {
+		n.baseProducts, n.productsChanged = g.baseProducts, slices.Concat(g.productsChanged, ch.CVEs)
+	}
+	for cve, e := range g.cves {
+		if changed[cve] {
+			continue
+		}
+		select {
+		case <-e.done:
+			if e.err == nil {
+				n.cves[cve] = e
+			}
+		default:
+		}
+	}
+	return n
+}
+
+// keptList is g's exploited lists' entries: made by the first set that asks, the others wait for it. A waiter whose build failed
+// builds them itself (the failed build left g), as a reader of the list does (Vulns).
 func (a findingsFeeds) keptList(ctx context.Context, g *matchKept) (*keptList, error) {
 	c := a.cache
 	for {
@@ -151,10 +225,10 @@ func (a findingsFeeds) keptList(ctx context.Context, g *matchKept) (*keptList, e
 		if k == nil {
 			k = &keptList{done: make(chan struct{}), err: errBuildEnded}
 			g.list = k
-			base := c.base
+			base, changed, b := g.baseList, g.listChanged, c.base
 			c.mu.Unlock()
 			// the others wait for it: the first caller leaving ends nothing, the service stopping does
-			a.buildList(sharedReadCtx(ctx, base), g, k)
+			a.buildList(sharedReadCtx(ctx, b), g, k, base, changed)
 			if k.err != nil {
 				return nil, k.err
 			}
@@ -176,40 +250,147 @@ func (a findingsFeeds) keptList(ctx context.Context, g *matchKept) (*keptList, e
 	}
 }
 
-// buildList builds k, g's exploited lists' entries; a build that failed leaves g, so the next set builds them again.
-func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList) {
+// buildList makes k, g's exploited lists' entries: from base (the previous state's list, when it was made) with the entries of the
+// changed CVEs read again, else read whole. A build that failed leaves g, so the next set builds them again.
+func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList, base *keptList, changed []string) {
 	defer func() { // also on a panic: nobody waits forever
+		a.cache.mu.Lock()
 		if k.err != nil {
-			a.cache.mu.Lock()
 			if g.list == k {
 				g.list = nil
 			}
-			a.cache.mu.Unlock()
+		} else {
+			g.baseList, g.listChanged = nil, nil // made: the earlier list can go
 		}
+		a.cache.mu.Unlock()
 		close(k.done)
 	}()
 	if a.cache.testBuilt != nil {
 		a.cache.testBuilt(nil)
 	}
-	kev, err := a.Vulns(ctx)
-	if err != nil {
-		k.err = err
-		return
+	if base != nil {
+		select {
+		case <-base.done:
+		case <-ctx.Done():
+			k.err = ctx.Err()
+			return
+		}
 	}
-	vulns := make([]findings.Vuln, len(kev))
-	for i, v := range kev { // the shared list is never written: each entry's readings go on a copy
-		vulns[i] = clipVuln(v)
+	var vulns []findings.Vuln
+	gone := map[string]bool{}
+	if base != nil && base.err == nil { // the previous state's entries of the CVEs that did not change, and the changed ones read again
+		fresh, err := a.readVulnsOf(ctx, changed) // the changed CVEs still on a list, each the entry the whole list's read gives
+		if err != nil {
+			k.err = err
+			return
+		}
+		for _, cve := range changed {
+			gone[cve] = true
+		}
+		vulns = fresh
+	} else {
+		all, err := a.readVulns(ctx) // read now, not the list Vulns keeps per MatchStamp: the state's seq is newer than that list may be
+		if err != nil {
+			k.err = err
+			return
+		}
+		vulns = all
+		base = nil
 	}
+	findings.ParseCPEs(vulns)
 	if err := a.withKept(ctx, vulns); err != nil {
 		k.err = err
 		return
 	}
-	listed := make(map[string]bool, len(vulns))
 	for i := range vulns {
 		exactKept(&vulns[i])
+	}
+	if base != nil {
+		kept := make([]findings.Vuln, 0, len(base.vulns)+len(vulns))
+		for _, v := range base.vulns {
+			if !gone[v.CVE] {
+				kept = append(kept, v)
+			}
+		}
+		vulns = append(kept, vulns...)
+		slices.SortStableFunc(vulns, func(x, y findings.Vuln) int { return strings.Compare(x.CVE, y.CVE) }) // KevVulns' order
+	}
+	listed := make(map[string]bool, len(vulns))
+	for i := range vulns {
 		listed[vulns[i].CVE] = true
 	}
 	k.vulns, k.listed, k.err = vulns, listed, nil
+}
+
+// keptProducts is g's RangeProducts, made once as keptList is: the previous state's with the products of the changed CVEs' ranges,
+// else read whole.
+func (a findingsFeeds) keptProducts(ctx context.Context, g *matchKept) ([]feeds.RangeProduct, error) {
+	c := a.cache
+	for {
+		c.mu.Lock()
+		k := g.products
+		if k == nil {
+			k = &keptProducts{done: make(chan struct{}), err: errBuildEnded}
+			g.products = k
+			base, changed, b := g.baseProducts, g.productsChanged, c.base
+			c.mu.Unlock()
+			a.buildProducts(sharedReadCtx(ctx, b), g, k, base, changed)
+			return k.p, k.err
+		}
+		c.mu.Unlock()
+		select {
+		case <-k.done:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		if k.err == nil {
+			return k.p, nil
+		}
+	}
+}
+
+func (a findingsFeeds) buildProducts(ctx context.Context, g *matchKept, k *keptProducts, base *keptProducts, changed []string) {
+	defer func() {
+		a.cache.mu.Lock()
+		if k.err != nil {
+			if g.products == k {
+				g.products = nil
+			}
+		} else {
+			g.baseProducts, g.productsChanged = nil, nil
+		}
+		a.cache.mu.Unlock()
+		close(k.done)
+	}()
+	if base != nil {
+		select {
+		case <-base.done:
+		case <-ctx.Done():
+			k.err = ctx.Err()
+			return
+		}
+	}
+	if base == nil || base.err != nil {
+		k.p, k.err = a.st.RangeProducts(ctx)
+		return
+	}
+	more, err := a.st.RangeProductsOf(ctx, changed)
+	if err != nil {
+		k.err = err
+		return
+	}
+	seen := make(map[feeds.RangeProduct]bool, len(base.p))
+	p := slices.Clip(base.p)
+	for _, x := range base.p {
+		seen[x] = true
+	}
+	for _, x := range more {
+		if !seen[x] {
+			seen[x] = true
+			p = append(p, x)
+		}
+	}
+	k.p, k.err = p, nil
 }
 
 // keptEntries are the catalogue entries of cves in g, by CVE (nil: the catalogue holds nothing of it): the CVEs no set asked for yet are
@@ -291,7 +472,7 @@ func (a findingsFeeds) buildEntries(ctx context.Context, g *matchKept, cves []st
 		err = rerr
 		return
 	}
-	g.namesMu.Lock()
+	g.names.mu.Lock()
 	for i := range vulns {
 		v := &vulns[i]
 		exactKept(v)
@@ -299,7 +480,7 @@ func (a findingsFeeds) buildEntries(ctx context.Context, g *matchKept, cves []st
 		g.intern(v)
 		asked[v.CVE].v = v
 	}
-	g.namesMu.Unlock()
+	g.names.mu.Unlock()
 	findings.ParseCPEs(vulns) // on the rows kept, before the entries are shared: every match reads them
 	err = nil
 }
@@ -311,14 +492,14 @@ func exactKept(v *findings.Vuln) {
 	v.Schemed, v.Described, v.Releases, v.FixBounds = exact(v.Schemed), exact(v.Described), exact(v.Releases), exact(v.FixBounds)
 }
 
-// intern has v's rows and distribution words hold the copy of each name and version g's other entries hold (g.names, under
-// g.namesMu): the same product, release and package names come back in thousands of rows.
+// intern has v's rows and distribution words hold the copy of each name and version g's other entries hold (g.names, under its
+// lock): the same product, release and package names come back in thousands of rows.
 func (g *matchKept) intern(v *findings.Vuln) {
 	in := func(s string) string {
-		if k, ok := g.names[s]; ok {
+		if k, ok := g.names.m[s]; ok {
 			return k
 		}
-		g.names[s] = s
+		g.names.m[s] = s
 		return s
 	}
 	for i := range v.Affected {

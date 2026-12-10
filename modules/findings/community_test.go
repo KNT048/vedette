@@ -44,7 +44,7 @@ func quillShared(t *testing.T) (*env, *fakeChecker) {
 
 func quillFeedItem(t *testing.T, e *env) communityfeed.FeedClaim {
 	t.Helper()
-	claims, _, _, err := e.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500)
+	claims, _, _, err := shareRun(t, e, communityfeed.Mark{}, 500)
 	if err != nil || len(claims) != 1 {
 		t.Fatalf("shared %d claims: %v", len(claims), err)
 	}
@@ -57,7 +57,7 @@ func quillFeedItem(t *testing.T, e *env) communityfeed.FeedClaim {
 func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 	t.Parallel()
 	e, _ := quillShared(t)
-	claims, _, newest, err := e.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500)
+	claims, _, newest, err := shareRun(t, e, communityfeed.Mark{}, 500)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestCommunity_AnAffectedItemOpensAFindingWithNoAICall(t *testing.T) {
 		t.Errorf("%d AI calls after the feed's reading was stored", len(fc.research))
 	}
 	// and a reading another box shared is never shared again
-	if items, _, _, err := b.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500); err != nil || len(items) != 0 {
+	if items, _, _, err := shareRun(t, b, communityfeed.Mark{}, 500); err != nil || len(items) != 0 {
 		t.Errorf("a community reading was shared again: %d %v", len(items), err)
 	}
 }

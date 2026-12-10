@@ -306,7 +306,7 @@ func softwareOf(h host) []observe.Software {
 	var out []observe.Software
 	seen := map[string]bool{}
 	add := func(s observe.Software) {
-		k := strings.ToLower(s.Vendor + "\x00" + s.Product + "\x00" + s.Version)
+		k := strings.ToLower(s.Vendor + "\x00" + s.Product + "\x00" + s.Version + "\x00" + s.Instance)
 		if !seen[k] && len(out) < maxSoftware && text(s.Display) != "" && text(s.Vendor) != "" && text(s.Product) != "" && len(s.Version) <= 100 {
 			seen[k] = true
 			out = append(out, s)
@@ -354,10 +354,17 @@ func softwareOf(h host) []observe.Software {
 	}
 	m, ok := h.sure()
 	if !ok { // no sure OS fingerprint: the OS a service names is the OS row, only with the version -sV read from that service
+		// One reading per TCP port that names it (observe.PortInstance, as the weekly follow-up writes it): the line then knows every
+		// service it was read on, so a mitigation is checked on the services it is about (findings M-3c), and a port that closes stops
+		// being read.
 		for _, p := range h.ports {
 			for _, c := range p.cpes {
 				if part, vendor, product, _, ok := cpeParts(c); ok && part == "o" && p.version != "" && !stated[productid.Key(vendor, product)] {
-					add(observe.Software{Display: strings.TrimSpace(vendor + " " + product + " " + p.version), Vendor: vendor, Product: product, Version: p.version, CPE: cpeBase(c), Confidence: serviceConf(p.conf) * 0.8})
+					s := observe.Software{Display: strings.TrimSpace(vendor + " " + product + " " + p.version), Vendor: vendor, Product: product, Version: p.version, CPE: cpeBase(c), Confidence: serviceConf(p.conf) * 0.8}
+					if p.proto == "tcp" {
+						s.Instance = observe.PortInstance(p.number)
+					}
+					add(s)
 				}
 			}
 		}

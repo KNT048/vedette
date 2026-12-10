@@ -71,7 +71,7 @@ type Trigger struct {
 	// Until is, on TrHandle accepted, the last day; on TrHandle mitigated, the review day (zero: MitigationReviewDays ahead).
 	Until time.Time
 	// Ports and PortsRead: TrHandle mitigated, the TCP ports a network scan read the finding's line on at the mark (linePorts), when
-	// the device was read (PortsRead); not read, the next match takes them (checkMitigations).
+	// the device was read (PortsRead); not read, the mark knows no port and any network reading after it counts (checkMitigations).
 	Ports     []int
 	PortsRead bool
 
@@ -367,21 +367,19 @@ func (t *transition) detected(d Detection) error {
 }
 
 // mitigationSeen marks a person's mitigation "not seen" when a network reading newer than their mark (and than the last sighting) still
-// reaches the flaw: a safe check that still finds it (on whatever port: it tries the flaw itself), or every port the line answered on
-// at the mark answering again (TrReached from checkMitigations, which reads the line's readings by port: a banner the match compares
-// is one reading of one port, so it decides nothing here). The event is said once, at the first sighting after the mark; a later one
-// only moves the time. The device's own list (its agent, SNMP, a package release) is no sign: a mitigation leaves the software installed.
+// reaches the flaw: a safe check that still finds it (on whatever port: it tries the flaw itself); when the mark knows the ports the
+// line answered on then, every one of them answering again (TrReached from checkMitigations, which reads the line's readings by port:
+// a banner the match compares is one reading of one port, so it decides nothing then); when it knows none, any scan's banner of the
+// line. The event is said once, at the first sighting after the mark; a later one only moves the time. The device's own list (its
+// agent, SNMP, a package release) is no sign: a mitigation leaves the software installed.
 func (t *transition) mitigationSeen(d Detection, read time.Time) {
 	was, f := t.before, &t.f
 	if !d.overNetwork() || !read.After(was.ResolvedAt) || !read.After(was.MitigationSeenAt) {
 		return
 	}
 	var ports []int
-	if d.Basis != DetectScan {
-		if was.MitigationPorts == nil {
-			return
-		}
-		if ports = commonPorts(d.Ports, was.MitigationPorts.Ports); len(ports) == 0 {
+	if mark := portsOfMark(was); d.Basis != DetectScan && len(mark) > 0 {
+		if ports = commonPorts(d.Ports, mark); len(ports) == 0 {
 			return
 		}
 	}
@@ -429,19 +427,38 @@ func sightingOf(d Detection, ports []int) string {
 	if e != nil && e.Read != nil && e.Read.Software != "" {
 		what = strings.TrimSpace(oneLine(e.Read.Software, 100) + " " + oneLine(e.Read.Version, 100))
 	}
-	words := make([]string, len(ports))
-	for i, p := range ports {
-		words[i] = strconv.Itoa(p)
+	if len(ports) == 0 {
+		if what == "" {
+			what = "the affected version"
+		}
+		return "a network scan still saw " + what + " answering"
 	}
-	out := "port " + words[0] + " still answers"
-	if n := len(words); n > 1 {
-		out = "ports " + strings.Join(words[:n-1], ", ") + " and " + words[n-1] + " still answer"
+	out := "port " + strconv.Itoa(ports[0]) + " still answers"
+	if n := len(ports); n > 1 {
+		shown := ports
+		if n > maxPortsSaid {
+			shown = ports[:maxPortsSaid-1]
+		}
+		words := make([]string, len(shown))
+		for i, p := range shown {
+			words[i] = strconv.Itoa(p)
+		}
+		last := strconv.Itoa(ports[n-1])
+		if n > maxPortsSaid {
+			last = strconv.Itoa(n-len(shown)) + " more"
+		} else {
+			words = words[:n-1]
+		}
+		out = "ports " + strings.Join(words, ", ") + " and " + last + " still answer"
 	}
 	if what != "" {
 		out += " with " + what
 	}
 	return out
 }
+
+// maxPortsSaid is how many ports a sighting names one by one; more are counted ("ports 22, 80 and 9 more still answer").
+const maxPortsSaid = 3
 
 func (t *transition) held(cause GateCause, note string) error {
 	if cause == "" {
@@ -834,7 +851,7 @@ func (f *Finding) healMitigation() {
 	if f.MitigationSeenAt.IsZero() != (f.MitigationSeen == "") || f.MitigationSeenAt.Before(f.ResolvedAt) {
 		f.MitigationSeenAt, f.MitigationSeen = time.Time{}, ""
 	}
-	// the ports belong to the mark they were taken at: an older build's mark again leaves them to be taken at the next match
+	// the ports belong to the mark they were taken at: an older build's mark again reads as one that knows no port (the older rule)
 	if f.MitigationPorts != nil && !f.MitigationPorts.At.Equal(f.ResolvedAt) {
 		f.MitigationPorts = nil
 	}

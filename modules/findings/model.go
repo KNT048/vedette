@@ -295,8 +295,8 @@ type Finding struct {
 	MitigationSeenAt time.Time
 	MitigationSeen   string
 	// MitigationPorts are, on a mitigated finding, the TCP ports a network scan read its line on when the person marked it: the
-	// services the measure is about, which the check reads (checkMitigations). nil when not taken yet (a mark an older build made, or
-	// the device could not be read then): the next match takes them from the line's readings at or before the mark.
+	// services the measure is about, which the check reads (checkMitigations). nil (an older build's mark, or the device could not be
+	// read then), or no port in it (the line was read on no port): any network reading of the line after the mark counts.
 	MitigationPorts *MarkPorts
 
 	// C. urgency

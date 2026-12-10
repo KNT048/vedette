@@ -15,10 +15,16 @@ import (
 // the blocked service answers.
 var networkSources = map[string]bool{"nmap": true, "scan": true}
 
+// PortRead is one open TCP port a network scan read a software line on, with its newest reading (Software.LinePorts).
+type PortRead struct {
+	Port   int
+	SeenAt time.Time
+}
+
 // MarkPorts are the TCP ports a network scan read a mitigated finding's line on when the person marked it (Finding.MitigationPorts).
 type MarkPorts struct {
 	At    time.Time // the mark they belong to (the finding's ResolvedAt): another mark takes them again
-	Ports []int     // lowest first; nil: the line was read on no port then (the device's own list, readings that name no port)
+	Ports []int     // lowest first; nil: no port known then (the line read on no port, or only by the device's own list)
 }
 
 // markPorts are ports as the mark at stores them (nil for none, so a stored and a fresh value compare equal).
@@ -29,38 +35,53 @@ func markPorts(at time.Time, ports []int) *MarkPorts {
 	return &MarkPorts{At: at, Ports: ports}
 }
 
+// portsOfMark are the ports finding f's mitigation is checked on; nil when none is known (its mark took none, or an older build made
+// it): then any network reading of its line after the mark counts, as it did before ports were known.
+func portsOfMark(f Finding) []int {
+	if f.MitigationPorts == nil {
+		return nil
+	}
+	return f.MitigationPorts.Ports
+}
+
 // checkMitigations reads, for every finding of device a that a person marked mitigated, whether the services the measure is about
-// still answer: every TCP port its line answered a network scan on at the mark (MitigationPorts) has answered one again since
-// (TrReached, naming the ports). A port of the mark gone quiet is the measure's own effect (SSH turned off while the web interface still
-// answers on the same line); a reading that names no port says the software is there, not which service answers, and like the device's
-// own list it is no sign. A line read on no port at the mark is left to its review day; a safe check that still finds the flaw is
-// told by the match itself (TrDetected). A mark whose ports are not taken yet takes them here, from the line's readings at or before
-// the mark, and nothing is said in that pass. The finding stays mitigated; the first sighting after the mark is said once.
+// still answer after the mark (TrReached): when the mark knows the TCP ports the line answered on then (MitigationPorts), every one of
+// them answering a network scan again (a port gone quiet is the measure's own effect: SSH turned off while the web interface still
+// answers on the same line), named in the words; when it knows none (the line was read on no port, only the device's own list read
+// it, or an older build marked it), any network reading of the line, whether or not the match compares it. Both read every network
+// reading of the line, also the ones inventory folds into another row (Software.LinePorts, LineReadAt). A safe check that still finds
+// the flaw is told by the match itself (TrDetected). The finding stays mitigated; the first sighting after the mark is said once.
 func (s *Service) checkMitigations(ctx context.Context, tx *sql.Tx, a Asset, existing []Finding, now time.Time, emit func(string, any)) error {
 	for _, was := range existing {
 		if !mitigatedByPerson(was) || was.SoftwareID == "" {
 			continue
 		}
-		if was.MitigationPorts == nil {
-			if err := takeMarkPorts(ctx, tx, was.ID, a); err != nil {
-				return fmt.Errorf("findings: %s on %s: %w", was.CVE, a.ID, err)
-			}
-			continue
+		ports := portsOfMark(was)
+		var r Software
+		var read time.Time
+		var ok bool
+		if len(ports) > 0 {
+			r, read, ok = stillAnswering(a, was.SoftwareID, ports, was.ResolvedAt)
+		} else {
+			r, read, ok = newestNetworkReading(a, was.SoftwareID)
 		}
-		r, read, ok := stillAnswering(a, was.SoftwareID, was.MitigationPorts.Ports, was.ResolvedAt)
-		if !ok || !read.After(was.MitigationSeenAt) {
+		if !ok || !read.After(was.ResolvedAt) || !read.After(was.MitigationSeenAt) {
 			continue
 		}
 		f, err := loadFinding(ctx, tx, was.ID) // as this pass left it: a step above may have changed it (an update credited the patch)
 		if err != nil {
 			return err
 		}
-		if !mitigatedByPerson(f) || f.MitigationPorts == nil {
+		if !mitigatedByPerson(f) || !slices.Equal(portsOfMark(f), ports) {
 			continue
 		}
-		ev := Evidence{Read: &Reading{Software: softwareName(r.Display, r.Version), Source: r.Source, Version: clean(r.Version), At: read}}
+		src := r.Source
+		if !networkSources[src] { // a scan's reading inventory folded into the line's row (an SNMP answer of the same release won)
+			src = "nmap"
+		}
+		ev := Evidence{Read: &Reading{Software: softwareName(r.Display, r.Version), Source: src, Version: clean(r.Version), At: read}}
 		d := Detection{SoftwareID: f.SoftwareID, Basis: DetectBannerVersion, Verified: VerifiedNo, MatchedVersion: clean(r.Version), ReadAt: read,
-			Evidence: &ev, Ports: slices.Clone(f.MitigationPorts.Ports)}
+			Evidence: &ev, Ports: slices.Clone(ports)}
 		if _, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrReached, At: now, Detection: d}, emit); err != nil {
 			return fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
 		}
@@ -69,7 +90,7 @@ func (s *Service) checkMitigations(ctx context.Context, tx *sql.Tx, a Asset, exi
 }
 
 // deviceForMark reads device id for a mitigation's mark: the ports its lines answer on now (linePorts). ok is false when it could not
-// be read; the mark is made all the same, and the next match takes its ports (checkMitigations).
+// be read; the mark is made all the same, with no port known.
 func (s *Service) deviceForMark(ctx context.Context, id string) (Asset, bool) {
 	a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
 	if err != nil {
@@ -83,76 +104,93 @@ func (s *Service) deviceForMark(ctx context.Context, id string) (Asset, bool) {
 // read (read).
 func markTrigger(t Trigger, f Finding, a Asset, read bool) Trigger {
 	if t.Resolution == ResolutionMitigated && read && a.ID == f.AssetID {
-		t.Ports, t.PortsRead = linePorts(a, f.SoftwareID, time.Time{}), true
+		t.Ports, t.PortsRead = linePorts(a, f.SoftwareID), true
 	}
 	return t
 }
 
-// takeMarkPorts stores, on finding id marked mitigated without its ports (an older build's mark), the ports its line was read on at or
-// before the mark: readings after it already show the measure (a closed port is no longer among them), so they are not the mark's.
-func takeMarkPorts(ctx context.Context, tx *sql.Tx, id string, a Asset) error {
-	f, err := loadFinding(ctx, tx, id)
-	if err != nil {
-		return err
-	}
-	if !mitigatedByPerson(f) || f.MitigationPorts != nil {
-		return nil
-	}
-	f.MitigationPorts = markPorts(f.ResolvedAt, linePorts(a, f.SoftwareID, f.ResolvedAt))
-	return writeFinding(ctx, tx, f, false, nil)
-}
-
-// linePorts are the TCP ports the network readings of software line id on device a were read on (Software.Ports of its rows from a
-// networkSources source, never a guess), lowest first; when by is not zero, only of the readings taken at or before it.
-func linePorts(a Asset, id string, by time.Time) []int {
-	var out []int
+// lineRow is the row of software line id on device a a sighting is told with: its newest network reading, else its first row (an
+// agent's or SNMP's reading that won over the scan's); ok is false when a has no row of it.
+func lineRow(a Asset, id string) (Software, bool) {
+	var out Software
+	found, network := false, false
 	for _, sw := range a.Software {
-		if sw.ID != id || !networkSources[sw.Source] || sw.Guess || !by.IsZero() && (sw.SeenAt.IsZero() || sw.SeenAt.After(by)) {
+		if sw.ID != id {
 			continue
 		}
-		out = append(out, sw.Ports...)
+		isNet := networkSources[sw.Source] && !sw.Guess && !sw.SeenAt.IsZero()
+		switch {
+		case !found:
+			out, found, network = sw, true, isNet
+		case isNet && (!network || sw.SeenAt.After(out.SeenAt)):
+			out, network = sw, true
+		}
+	}
+	return out, found
+}
+
+// linePorts are the open TCP ports software line id on device a was read on over the network (Software.LinePorts of its rows),
+// lowest first.
+func linePorts(a Asset, id string) []int {
+	var out []int
+	for _, sw := range a.Software {
+		if sw.ID != id {
+			continue
+		}
+		for _, p := range sw.LinePorts {
+			out = append(out, p.Port)
+		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
 }
 
-// stillAnswering says whether every port of a mark made at mark answered a network scan of software line id on device a after it: the
-// newest such reading (for its words) and the time the last port of them answered (the newest reading on each port, the oldest of
-// those: when the measure was last seen not to hold). false when ports is empty or one port has no reading after the mark.
+// stillAnswering says whether every port of a mark made at mark answered a network scan of software line id on device a after it, with
+// the row to tell it with and the time the last of them answered (the newest reading of each port, the oldest of those). false when
+// one port has no reading after the mark: it went quiet (it is no longer open, or no scan read it since).
 func stillAnswering(a Asset, id string, ports []int, mark time.Time) (Software, time.Time, bool) {
-	if len(ports) == 0 {
-		return Software{}, time.Time{}, false
-	}
-	newest := make(map[int]time.Time, len(ports))
-	var r Software
+	newest := map[int]time.Time{}
 	for _, sw := range a.Software {
-		if sw.ID != id || !networkSources[sw.Source] || sw.Guess || !sw.SeenAt.After(mark) {
+		if sw.ID != id {
 			continue
 		}
-		hit := false
-		for _, p := range sw.Ports {
-			if slices.Contains(ports, p) {
-				hit = true
-				if sw.SeenAt.After(newest[p]) {
-					newest[p] = sw.SeenAt
-				}
+		for _, p := range sw.LinePorts {
+			if p.SeenAt.After(newest[p.Port]) {
+				newest[p.Port] = p.SeenAt
 			}
-		}
-		if hit && sw.SeenAt.After(r.SeenAt) {
-			r = sw
 		}
 	}
 	var read time.Time
 	for _, p := range ports {
-		at, ok := newest[p]
-		if !ok {
+		at := newest[p]
+		if !at.After(mark) {
 			return Software{}, time.Time{}, false
 		}
 		if read.IsZero() || at.Before(read) {
 			read = at
 		}
 	}
-	return r, read, true
+	r, ok := lineRow(a, id)
+	return r, read, ok && !read.IsZero()
+}
+
+// newestNetworkReading is the newest network reading of software line id on device a: the newest of its rows from a source that reaches
+// it over the network, or a newer one inventory folded into another row (LineReadAt), told with the line's row.
+func newestNetworkReading(a Asset, id string) (Software, time.Time, bool) {
+	r, ok := lineRow(a, id)
+	if !ok {
+		return Software{}, time.Time{}, false
+	}
+	var read time.Time
+	if networkSources[r.Source] && !r.Guess {
+		read = r.SeenAt
+	}
+	for _, sw := range a.Software {
+		if sw.ID == id && sw.LineReadAt.After(read) {
+			read = sw.LineReadAt
+		}
+	}
+	return r, read, !read.IsZero()
 }
 
 // mitigatedByPerson says f is handled as mitigated (only a person marks a mitigation).

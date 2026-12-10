@@ -39,9 +39,8 @@ func transitionStates() map[string]Finding {
 	mitigated := func(review time.Time, seenAt time.Time) Finding {
 		f := by(base, ResolutionMitigated, ViaPerson, "anna@example.com")
 		f.Note, f.ReviewAt = "SSH turned off, console only", review
-		f.MitigationPorts = markPorts(f.ResolvedAt, []int{22}) // SSH answered on 22 at the mark
 		if !seenAt.IsZero() {
-			f.MitigationSeenAt, f.MitigationSeen = seenAt, "port 22 still answers with OpenSSH 9.6p1"
+			f.MitigationSeenAt, f.MitigationSeen = seenAt, "a network scan still saw OpenSSH 9.6p1 answering"
 		}
 		return f
 	}
@@ -117,7 +116,7 @@ func transitionTriggers() map[string]Trigger {
 		"handle mitigated":             handle(ResolutionMitigated, "SSH turned off, console only"),
 		"handle mitigated, no measure": handle(ResolutionMitigated, " "),
 		"reached, new reading": {Kind: TrReached, At: t0, Detection: Detection{SoftwareID: "s-1", Basis: DetectBannerVersion, Verified: VerifiedNo,
-			MatchedVersion: "1.0", ReadAt: t0, Evidence: &Evidence{Read: &Reading{Software: "App", Source: "nmap", Version: "1.0", At: t0}}, Ports: []int{22}}},
+			MatchedVersion: "1.0", ReadAt: t0, Evidence: &Evidence{Read: &Reading{Software: "App", Source: "nmap", Version: "1.0", At: t0}}}},
 		"detected, the device's own announcement": {Kind: TrDetected, At: t0, Detection: Detection{SoftwareID: "s-1", Basis: DetectBannerVersion,
 			Verified: VerifiedNo, MatchedVersion: "1.0", ProductKey: "acme|app", ReadAt: t0, Urgency: 2,
 			Evidence: &Evidence{Read: &Reading{Software: "App", Source: "passive", Version: "1.0", At: t0}}}},

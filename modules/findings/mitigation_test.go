@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-// nmapNAS is nas01 with its Photo Station read by a network scan on port 80 at seen.
+// nmapNAS is nas01 with its Photo Station read by a network scan at seen.
 func nmapNAS(seen time.Time) Asset {
 	a := nas("6.1.1")
-	a.Software[0].Source, a.Software[0].SeenAt, a.Software[0].Ports = "nmap", seen, []int{80}
+	a.Software[0].Source, a.Software[0].SeenAt = "nmap", seen
 	return a
 }
 
@@ -95,7 +95,7 @@ func TestMitigation_ANetworkReadingAfterTheMarkIsNotSeen(t *testing.T) {
 	}
 	f := e.load(id)
 	if f.State != StateHandled || f.Resolution != ResolutionMitigated || !f.MitigationSeenAt.Equal(seen) ||
-		f.MitigationSeen != "port 80 still answers with Photo Station 6.1.1" {
+		f.MitigationSeen != "a network scan still saw Photo Station 6.1.1 answering" {
 		t.Fatalf("after a newer scan: %+v", f)
 	}
 	checks := e.mitigationChecks()
@@ -142,16 +142,12 @@ func TestMitigation_ANetworkReadingAfterTheMarkIsNotSeen(t *testing.T) {
 }
 
 // The check also reads a line the match does not compare with the CVE (a mitigation made from a question): the newest reading of the
-// finding's line from a network source after the mark on the port the line answered on at the mark marks it. The device's own list
-// (its agent) is no such sign.
+// finding's line from a network source after the mark marks it. The device's own list (its agent) is no such sign.
 func TestMitigation_ALineReadingTheMatchDoesNotCompareIsChecked(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ctx := t.Context()
 	id := e.seed()
-	web := nas("6.1.1")
-	web.Software[0].Source, web.Software[0].SeenAt, web.Software[0].Ports = "nmap", e.clock.Add(-time.Hour), []int{443}
-	e.device(web) // the web interface answers on 443 when the person marks it
 	if _, _, err := e.svc.Handle(ctx, []string{id}, ResolutionMitigated, "web interface off", time.Time{}, "anna@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -179,21 +175,21 @@ func TestMitigation_ALineReadingTheMatchDoesNotCompareIsChecked(t *testing.T) {
 	if f := check(agent); !f.MitigationSeenAt.IsZero() {
 		t.Fatalf("the agent's list marked it: %+v", f)
 	}
-	old := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", SeenAt: mark.Add(-time.Hour), Ports: []int{443}}
+	old := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", SeenAt: mark.Add(-time.Hour)}
 	if f := check(agent, old); !f.MitigationSeenAt.IsZero() {
 		t.Fatalf("a scan before the mark marked it: %+v", f)
 	}
 	// what the device announces by itself (LLDP every 30 s, stored as source passive) and a sensor's OS guess say nothing of the blocked
 	// service: a switch whose SSH is off keeps announcing its system
 	lldp := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "passive", SeenAt: mark.Add(80 * time.Minute)}
-	guess := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", Guess: true, SeenAt: mark.Add(80 * time.Minute), Ports: []int{443}}
+	guess := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", Guess: true, SeenAt: mark.Add(80 * time.Minute)}
 	if f := check(agent, old, lldp, guess); !f.MitigationSeenAt.IsZero() {
 		t.Fatalf("an announcement or a guess marked it: %+v", f)
 	}
-	scan := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", SeenAt: mark.Add(90 * time.Minute), Ports: []int{443}}
-	other := Software{ID: "s-2", Display: "Apache", Version: "2.4", Source: "nmap", SeenAt: mark.Add(100 * time.Minute), Ports: []int{443}}
+	scan := Software{ID: "s-1", Display: "Photo Station", Version: "6.1", Source: "nmap", SeenAt: mark.Add(90 * time.Minute)}
+	other := Software{ID: "s-2", Display: "Apache", Version: "2.4", Source: "nmap", SeenAt: mark.Add(100 * time.Minute)}
 	f := check(agent, old, scan, other)
-	if !f.MitigationSeenAt.Equal(scan.SeenAt) || f.MitigationSeen != "port 443 still answers with Photo Station 6.1" || f.Resolution != ResolutionMitigated {
+	if !f.MitigationSeenAt.Equal(scan.SeenAt) || f.MitigationSeen != "a network scan still saw Photo Station 6.1 answering" || f.Resolution != ResolutionMitigated {
 		t.Fatalf("a scan of the line after the mark: %+v", f)
 	}
 	if n := e.eventKinds(id, EvMitigationNotSeen); n != 1 {

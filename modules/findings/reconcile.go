@@ -845,12 +845,12 @@ func healMitigations(ctx context.Context, tx *sql.Tx, now time.Time) error {
 			WHERE resolution = 'mitigated' AND (review_at IS NULL OR review_at < date(resolved_at))`, []any{week}},
 		// a sighting comes after the mark (an older build's mark again kept the last mark's sighting)
 		{`UPDATE fnd_finding SET mitigation_seen_at = NULL, mitigation_seen = NULL WHERE resolution = 'mitigated' AND mitigation_seen_at < resolved_at`, nil},
-		{`UPDATE fnd_finding SET review_at = NULL, review_told = 0, mitigation_seen_at = NULL, mitigation_seen = NULL, mitigation_ports = NULL
-			WHERE resolution IS NOT 'mitigated' AND (review_at IS NOT NULL OR review_told <> 0 OR mitigation_seen_at IS NOT NULL OR mitigation_seen IS NOT NULL
-			OR mitigation_ports IS NOT NULL)`, nil},
-		// the ports belong to the mark they were taken at (an older build's mark again kept another mark's): taken again at the next match
-		{`UPDATE fnd_finding SET mitigation_ports = NULL WHERE resolution = 'mitigated' AND mitigation_ports IS NOT NULL
-			AND json_extract(mitigation_ports, '$.at') IS NOT resolved_at`, nil},
+		{`UPDATE fnd_finding SET review_at = NULL, review_told = 0, mitigation_seen_at = NULL, mitigation_seen = NULL, mitigation_ports = NULL,
+			mitigation_ports_at = NULL WHERE resolution IS NOT 'mitigated' AND (review_at IS NOT NULL OR review_told <> 0 OR mitigation_seen_at IS NOT NULL
+			OR mitigation_seen IS NOT NULL OR mitigation_ports IS NOT NULL OR mitigation_ports_at IS NOT NULL)`, nil},
+		// the ports belong to the mark they were taken at, and go with its time (an older build's mark again kept another mark's): not taken
+		{`UPDATE fnd_finding SET mitigation_ports = NULL, mitigation_ports_at = NULL WHERE (mitigation_ports IS NOT NULL OR mitigation_ports_at IS NOT NULL)
+			AND (mitigation_ports IS NULL OR mitigation_ports_at IS NOT resolved_at)`, nil},
 		{`UPDATE fnd_finding SET mitigation_seen_at = NULL, mitigation_seen = NULL WHERE (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL)`, nil},
 	} {
 		if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {

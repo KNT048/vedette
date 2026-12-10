@@ -44,7 +44,7 @@ var invariants = []selfcheck.Invariant{
 		Name: "findings.mitigation_marks",
 		Query: `SELECT count(*) FROM fnd_finding WHERE (resolution IS 'mitigated') <> (review_at IS NOT NULL)
 			OR resolution IS NOT 'mitigated' AND (review_told <> 0 OR mitigation_seen_at IS NOT NULL OR mitigation_seen IS NOT NULL OR mitigation_ports IS NOT NULL)
-			OR (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL)`,
+			OR (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL) OR (mitigation_ports IS NULL) <> (mitigation_ports_at IS NULL)`,
 	},
 	{
 		Name:  "findings.event_vocabulary",

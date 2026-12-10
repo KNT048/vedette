@@ -151,6 +151,11 @@ type MatchSoftware struct {
 	// Ports are the TCP ports a network scan's reading (source nmap or scan) was read on, lowest first: the service a finding of it is
 	// about (readingPorts); nil for every other reading, or when no open port names it.
 	Ports []int
+	// LinePorts and LineReadAt are, on every reading of the line, what all its network readings say, also the ones the resolver folds
+	// (linePortsOf): the open TCP ports they were read on, each with its newest reading, and the newest network reading of the line
+	// ("" when none). Findings checks a mitigation on them (findings M-3c).
+	LinePorts  []PortRead
+	LineReadAt string
 	// Platform is a person's answer about the system the line runs on (INV-60), on every reading of the line, while the evidence it was
 	// given against holds (lineBasis); nil when there is none or it no longer holds. Never the device's OS.
 	Platform *PlatformSaid
@@ -303,10 +308,12 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		if said != nil && said.At != "" {
 			said.Day = correctionDay(said.At, loc)
 		}
+		linePorts, lineReadAt := linePortsOf(l.readings, svcs)
 		row := func(r Reading) MatchSoftware {
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,
-				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: r.pkgMeta, Ports: readingPorts(r, svcs), Platform: said}
+				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: r.pkgMeta, Ports: readingPorts(r, svcs), Platform: said,
+				LinePorts: slices.Clone(linePorts), LineReadAt: lineReadAt}
 		}
 		entry, det := entryOf(l.readings), detectedOf(l.readings)
 		if l.state == stateNotInstalled {

@@ -107,13 +107,13 @@ func TestFortiGateIsIdentified(t *testing.T) {
 		var out []string
 		for _, s := range softwareOf(h) {
 			if strings.HasPrefix(s.CPE, "cpe:/o:") {
-				out = append(out, fmt.Sprintf("%s|%s|%s|%s|guess=%v", s.Vendor, s.Product, s.Version, s.CPE, s.Guess))
+				out = append(out, fmt.Sprintf("%s|%s|%s|%s|guess=%v|%s", s.Vendor, s.Product, s.Version, s.CPE, s.Guess, s.Instance))
 			}
 		}
 		return out
 	}
 	// Review H1: "7.2" is the OS generation of the fingerprint, never a version; the row is a guess and gets no match keys.
-	if got := osRows(hosts[0]); !slices.Equal(got, []string{"fortinet|fortios||cpe:/o:fortinet:fortios|guess=true"}) {
+	if got := osRows(hosts[0]); !slices.Equal(got, []string{"fortinet|fortios||cpe:/o:fortinet:fortios|guess=true|"}) {
 		t.Errorf("OS software = %v", got)
 	}
 	unsure := hosts[0]
@@ -122,9 +122,15 @@ func TestFortiGateIsIdentified(t *testing.T) {
 		t.Errorf("OS software without a fingerprint = %v, want none", got)
 	}
 	unsure.ports = slices.Clone(unsure.ports)
-	unsure.ports[1].version = "7.2.5" // -sV read the version from the service: that row is real, and matched
-	if got := osRows(unsure); !slices.Equal(got, []string{"fortinet|fortios|7.2.5|cpe:/o:fortinet:fortios|guess=false"}) {
+	unsure.ports[1].version = "7.2.5" // -sV read the version from the service: that row is real, matched, and read on that service's port
+	want := fmt.Sprintf("fortinet|fortios|7.2.5|cpe:/o:fortinet:fortios|guess=false|%s", observe.PortInstance(unsure.ports[1].number))
+	if got := osRows(unsure); !slices.Equal(got, []string{want}) {
 		t.Errorf("OS software from a versioned service = %v", got)
+	}
+	// a second service names the same OS release: one reading per port, so the line knows both services
+	unsure.ports[0].cpes, unsure.ports[0].version, unsure.ports[0].proto = []string{"cpe:/o:fortinet:fortios"}, "7.2.5", "tcp"
+	if got := osRows(unsure); len(got) != 2 || got[0] == got[1] {
+		t.Errorf("one OS release named by two services = %v, want one reading per port", got)
 	}
 }
 

@@ -72,8 +72,11 @@ type Trigger struct {
 	Until time.Time
 	// Ports and PortsRead: TrHandle mitigated, the TCP ports a network scan read the finding's line on at the mark (linePorts), when
 	// the device was read (PortsRead); not read, the mark knows no port and any network reading after it counts (checkMitigations).
-	Ports     []int
-	PortsRead bool
+	// PortsChosen: the person chose the ports (handle's ports), so a choice other than the mark's is a new mark even on the same day
+	// with the same measure; not set when the request names none (a scan that changed the line's ports is no new word of theirs).
+	Ports       []int
+	PortsRead   bool
+	PortsChosen bool
 
 	Layer int // TrUrgency
 	// Tell (TrUrgency, a rise): how the rise is told, TellingNames of Tell ("news": an alert of its own); kept in the event's detail so
@@ -613,11 +616,12 @@ func (t *transition) handle(tr Trigger) error {
 	was := t.before
 	if was.State == StateHandled && was.Resolution == tr.Resolution && was.handlingDay().Equal(until) {
 		switch {
-		case was.Via == ViaPerson && (tr.Resolution != ResolutionMitigated || note == was.Note && !was.ReviewTold && was.MitigationSeenAt.IsZero()):
+		case was.Via == ViaPerson && (tr.Resolution != ResolutionMitigated || note == was.Note && !was.ReviewTold && was.MitigationSeenAt.IsZero() &&
+			(!tr.PortsChosen || slices.Equal(markPorts(t.now, tr.Ports).Ports, portsOfMark(was)))):
 			return nil // already handled this way
 		case was.Via == ViaPerson:
-			// a mitigation marked again: another measure, or after its review came or a network reading still reached it: the
-			// person's renewed word, its marks clear
+			// a mitigation marked again: another measure or other chosen ports, or after its review came or a network reading still
+			// reached it: the person's renewed word, its marks clear
 		case was.Via.Credit():
 			// Vedette already credited the patch: the credit stays, and a note the person wrote is kept in the history
 			if note != "" {

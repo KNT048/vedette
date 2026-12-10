@@ -48794,6 +48794,22 @@
                                 }
                               ],
                               "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
+                            },
+                            "watched_ports": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the TCP ports Vedette checks the measure on, lowest first (\"Watching port 443\"); [] when the mark names none: any network reading of the software after the mark counts. null for any other handling"
                             }
                           },
                           "required": [
@@ -48807,7 +48823,8 @@
                             "to_version",
                             "review_at",
                             "review_due",
-                            "mitigation_seen"
+                            "mitigation_seen",
+                            "watched_ports"
                           ],
                           "additionalProperties": false,
                           "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
@@ -50449,6 +50466,22 @@
                                 }
                               ],
                               "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
+                            },
+                            "watched_ports": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the TCP ports Vedette checks the measure on, lowest first (\"Watching port 443\"); [] when the mark names none: any network reading of the software after the mark counts. null for any other handling"
                             }
                           },
                           "required": [
@@ -50462,7 +50495,8 @@
                             "to_version",
                             "review_at",
                             "review_due",
-                            "mitigation_seen"
+                            "mitigation_seen",
+                            "watched_ports"
                           ],
                           "additionalProperties": false,
                           "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
@@ -52125,6 +52159,22 @@
                                 }
                               ],
                               "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
+                            },
+                            "watched_ports": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the TCP ports Vedette checks the measure on, lowest first (\"Watching port 443\"); [] when the mark names none: any network reading of the software after the mark counts. null for any other handling"
                             }
                           },
                           "required": [
@@ -52138,7 +52188,8 @@
                             "to_version",
                             "review_at",
                             "review_due",
-                            "mitigation_seen"
+                            "mitigation_seen",
+                            "watched_ports"
                           ],
                           "additionalProperties": false,
                           "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
@@ -53781,6 +53832,22 @@
                                 }
                               ],
                               "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
+                            },
+                            "watched_ports": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "mitigated: the TCP ports Vedette checks the measure on, lowest first (\"Watching port 443\"); [] when the mark names none: any network reading of the software after the mark counts. null for any other handling"
                             }
                           },
                           "required": [
@@ -53794,7 +53861,8 @@
                             "to_version",
                             "review_at",
                             "review_due",
-                            "mitigation_seen"
+                            "mitigation_seen",
+                            "watched_ports"
                           ],
                           "additionalProperties": false,
                           "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
@@ -57798,7 +57866,7 @@
                   },
                   "ports": {
                     "description": "mitigated only (else 400 bad_ports): the TCP ports the measure closes, each an open port of these findings' software lines as POST /findings/mitigation-ports lists them (else 400 bad_ports); each finding keeps those of its own line, and Vedette says when one of them answers a network scan again. [] = none chosen: any network reading of the software after the mark counts (noisier, never silent). Absent: every open port of each line, as read at the mark",
-                    "maxItems": 64,
+                    "maxItems": 256,
                     "type": "array",
                     "items": {
                       "type": "integer",
@@ -58336,6 +58404,22 @@
                                   }
                                 ],
                                 "description": "mitigated: a network reading after the mark still reached the flaw; null when none has"
+                              },
+                              "watched_ports": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 65535
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "mitigated: the TCP ports Vedette checks the measure on, lowest first (\"Watching port 443\"); [] when the mark names none: any network reading of the software after the mark counts. null for any other handling"
                               }
                             },
                             "required": [
@@ -58349,7 +58433,8 @@
                               "to_version",
                               "review_at",
                               "review_due",
-                              "mitigation_seen"
+                              "mitigation_seen",
+                              "watched_ports"
                             ],
                             "additionalProperties": false,
                             "description": "Who and how, from stored fields: \"Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)\", \"Mitigated by <user> (17 Nov): <note>\". A mitigation is not a close: the flaw is still there, Vedette keeps checking it and reminds on its review day"
@@ -58453,6 +58538,10 @@
                       "type": "boolean",
                       "description": "false: the device could not be read now; ports is empty and a mark takes no port (any network sighting counts)"
                     },
+                    "remark": {
+                      "type": "boolean",
+                      "description": "true: every one of the findings is already marked mitigated and its mark names the ports it watches (each port's marked): marking it again offers the same choice, and a port not marked is new since"
+                    },
                     "ports": {
                       "maxItems": 256,
                       "type": "array",
@@ -58480,13 +58569,18 @@
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
                             "description": "The newest network reading of the port"
+                          },
+                          "marked": {
+                            "type": "boolean",
+                            "description": "remark: the mark of one of the findings watches this port; false otherwise"
                           }
                         },
                         "required": [
                           "port",
                           "software",
                           "findings",
-                          "seen_at"
+                          "seen_at",
+                          "marked"
                         ],
                         "additionalProperties": false
                       },
@@ -58495,6 +58589,7 @@
                   },
                   "required": [
                     "read",
+                    "remark",
                     "ports"
                   ],
                   "additionalProperties": false

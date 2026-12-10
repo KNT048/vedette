@@ -18,7 +18,7 @@ the product reads findings from.
 | `POST /findings/{id}/identity/confirm`, `POST /findings/{id}/identity/unconfirm` (Confirm product and its Undo, P-9m) | operator |
 | `GET /findings/review` (Review AI answers, P-12) | viewer |
 | `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers) | operator |
-| `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
+| `POST /findings/handle`, `POST /findings/mitigation-ports` (the open ports a Mitigated mark offers), `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
 | `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage`, `POST /findings/questions/mitigate` (it records affected on a person's word) | admin |
 
 The queue of items waiting for an answer (no endpoint of its own since the Needs your input tab was removed: the number is `GET /findings/overview` `input`, and the questions are listed by `GET /findings/possible`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
@@ -206,11 +206,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   resolver folds into another row) into `mitigation_ports` ("22,443") and `mitigation_ports_at` (the mark's time; marked again, taken
   again). From the Close dialog the person picks the ports the measure closes: the dialog lists the lines' open ports
   (`POST /findings/mitigation-ports`, `MitigationPorts`: each with the software read on it, how many of the findings answer on it, its
-  newest reading), all ticked, and `POST /findings/handle` `ports` keeps, for each finding, the chosen ones its line answers on; a port
+  newest reading), all ticked; marking findings again that are all mitigated with a mark that names its ports (`remark`), the ports
+  their marks watch (`marked`) are ticked and one opened since is offered unticked as new. The dialog sends `ports` only when the
+  person leaves a listed port out (all ticked: not given, the same ports). `POST /findings/handle` `ports` (at most 256, the list's own
+  limit) keeps, for each finding, the chosen ones its line answers on; a port
   none of the lines answers on is refused (`bad_ports`, nothing written: the check would never see it), and so are ports with another
   resolution; none chosen (`[]`) keeps no port (the rule below for a mark that knows none); not given, every open port of the line.
   The answer names the ports the handled findings are checked on (`ports`; `[]` when none), and the dialog says so ("Vedette will tell
-  you if port 22 answers again"). A device that cannot be read takes no port whatever was chosen. When the mark knows ports, the measure is not seen when none of them went quiet and at least one answered a network scan
+  you if port 22 answers again"); the finding's `handled.watched_ports` keeps saying it ("Watching port 443"). Chosen ports other than
+  the mark's are a new mark even on the same day with the same measure (`Trigger.PortsChosen`); a request that names none never is
+  (a scan may have changed the line's ports since). A device that cannot be read takes no port whatever was chosen. When the mark knows ports, the measure is not seen when none of them went quiet and at least one answered a network scan
   again after the mark (`checkMitigations` → `TrReached` with the ports; words "port 22 still answers with OpenSSH 9.6p1", "ports 21,
   22 and 3 more still answer with …"): a port of the mark quiet is one no longer among the line's open ports (a scan that finds it
   closed removes it with its reading) and is the measure's own effect (SSH turned off while the web admin still answers on the same
@@ -242,7 +247,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the ports: `TestMitigation_ThePortsOfTheMarkAreChecked`, `TestMitigation_AMarkWithoutItsPortsKeepsTheOlderRule`, `TestTransition_AMitigationIsReachedOnItsPorts`,
   `TestMitigation_AMarkTakesTheLinesPorts`, `TestWiringAMitigationIsCheckedOnThePortsItsLineAnsweredOn` (cmd/vedette); the chosen ports:
   `TestMitigationPorts_ThePersonPicksThePortsTheMeasureCloses`, `TestMitigationPorts_TheCheckReadsTheChosenPortsOnly`,
-  `TestContract_HandleMitigationPorts`.
+  `TestMitigationPorts_MarkingAgainKeepsOrReplacesTheChoice`, `TestContract_HandleMitigationPorts`,
+  `TestContract_HandleManyPortsAndTheWatchedOnes`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; mitigated exactly with a review day, and only a
   mitigation has the review's reminder, a sighting or the ports of its mark, `mitigation_ports` and `mitigation_ports_at` both or neither (`findings.mitigation_marks`); `version_moved` exactly with two different

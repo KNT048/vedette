@@ -1118,6 +1118,7 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 			if o.portsGiven && t.PortsRead { // the person chose the ports the measure closes: this line keeps the ones it answers on
 				open = append(open, t.Ports...)
 				t.Ports = slices.DeleteFunc(slices.Clone(t.Ports), func(p int) bool { return !slices.Contains(o.ports, p) })
+				t.PortsChosen = true
 			}
 			_, evs, err := s.step(ctx, tx, f, false, t, emit)
 			if err != nil {
@@ -1159,32 +1160,43 @@ type LinePort struct {
 	Software string
 	Findings int
 	SeenAt   time.Time
+	Marked   bool // PortChoice.Remark: the mark of one of the findings watches it
+}
+
+// PortChoice is what the Close dialog's Mitigated offers (POST /findings/mitigation-ports): Read is false when the device could not
+// be read now (a mark then takes no port); Remark, every finding is already marked mitigated and its mark names its ports, so marking
+// it again offers the person's last choice (LinePort.Marked) and a port not marked is new since.
+type PortChoice struct {
+	Read, Remark bool
+	Ports        []LinePort
 }
 
 // MitigationPorts are the open TCP ports the software lines of findings ids (one device, else ErrManyDevices) were read on over the
-// network, lowest first: what the Close dialog's Mitigated offers as the ports the measure closes (handle's ports). read is false when
-// the device could not be read now (a mark then takes no port).
-func (s *Service) MitigationPorts(ctx context.Context, ids []string) (read bool, ports []LinePort, err error) {
+// network, lowest first: what the Close dialog's Mitigated offers as the ports the measure closes (handle's ports).
+func (s *Service) MitigationPorts(ctx context.Context, ids []string) (PortChoice, error) {
 	uniq := uniqueIDs(ids)
 	if len(uniq) == 0 || len(uniq) > MaxBulk {
-		return false, nil, ErrTooMany
+		return PortChoice{}, ErrTooMany
 	}
 	q := s.rd(ctx)
 	var fs []Finding
 	for _, id := range uniq {
 		f, err := loadFinding(ctx, q, id)
 		if err != nil {
-			return false, nil, err
+			return PortChoice{}, err
 		}
 		if len(fs) > 0 && f.AssetID != fs[0].AssetID {
-			return false, nil, ErrManyDevices
+			return PortChoice{}, ErrManyDevices
 		}
 		fs = append(fs, f)
 	}
 	a, ok := s.deviceForMark(ctx, fs[0].AssetID)
 	if !ok {
-		return false, []LinePort{}, nil
+		return PortChoice{Ports: []LinePort{}}, nil
 	}
+	remark := !slices.ContainsFunc(fs, func(f Finding) bool {
+		return f.State != StateHandled || f.Resolution != ResolutionMitigated || f.MitigationPorts == nil
+	})
 	byPort := map[int]*LinePort{}
 	for _, f := range fs {
 		mine := map[int]bool{}
@@ -1204,15 +1216,16 @@ func (s *Service) MitigationPorts(ctx context.Context, ids []string) (read bool,
 				if !mine[p.Port] {
 					mine[p.Port], lp.Findings = true, lp.Findings+1
 				}
+				lp.Marked = lp.Marked || remark && slices.Contains(portsOfMark(f), p.Port)
 			}
 		}
 	}
-	ports = make([]LinePort, 0, len(byPort))
+	ports := make([]LinePort, 0, len(byPort))
 	for _, lp := range byPort {
 		ports = append(ports, *lp)
 	}
 	slices.SortFunc(ports, func(x, y LinePort) int { return x.Port - y.Port })
-	return true, ports, nil
+	return PortChoice{Read: true, Remark: remark, Ports: ports}, nil
 }
 
 // Reopen opens a handled finding again on a person's word (their handling was a mistake).

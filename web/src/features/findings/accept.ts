@@ -1,5 +1,6 @@
 // Days of "Accept risk until…" (S-MIT-1), on the person's own calendar.
 import { MAX_ACCEPT_DAYS, MITIGATION_REVIEW_DAYS } from './contract'
+import { portWords } from '@/lib/portWords'
 
 /** 'YYYY-MM-DD' of the day `days` after `from`, on the person's own calendar. */
 export function dayAfter(from: Date, days: number): string {
@@ -26,5 +27,5 @@ export const defaultReview = () => dayAfter(new Date(), MITIGATION_REVIEW_DAYS)
 export function watchWords(t: (k: string, o?: Record<string, unknown>) => string, ports: readonly number[] | undefined): string {
   if (!ports) return ''
   if (!ports.length) return t('mitigate.watchAny')
-  return t('mitigate.watch', { ports: new Intl.ListFormat('en', { type: 'disjunction' }).format(ports.map(String)) })
+  return t('mitigate.watch', { ports: portWords(t, ports) })
 }

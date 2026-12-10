@@ -167,13 +167,14 @@ func (h *FindingHandlers) FindingsPostFindingsMitigationPorts(ctx context.Contex
 	if _, ok := server.PrincipalFrom(ctx); !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	read, ports, err := h.svc.MitigationPorts(ctx, req.Ids)
+	c, err := h.svc.MitigationPorts(ctx, req.Ids)
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	out := &oas.FindingsPostFindingsMitigationPortsOK{Read: read, Ports: make([]oas.FindingsPostFindingsMitigationPortsOKPortsItem, 0, len(ports))}
-	for _, lp := range ports {
-		out.Ports = append(out.Ports, oas.FindingsPostFindingsMitigationPortsOKPortsItem{Port: lp.Port, Software: clipBytes(lp.Software, 200), Findings: lp.Findings, SeenAt: lp.SeenAt.UTC()})
+	out := &oas.FindingsPostFindingsMitigationPortsOK{Read: c.Read, Remark: c.Remark, Ports: make([]oas.FindingsPostFindingsMitigationPortsOKPortsItem, 0, len(c.Ports))}
+	for _, lp := range c.Ports {
+		out.Ports = append(out.Ports, oas.FindingsPostFindingsMitigationPortsOKPortsItem{Port: lp.Port, Software: clipBytes(lp.Software, 200), Findings: lp.Findings,
+			SeenAt: lp.SeenAt.UTC(), Marked: lp.Marked})
 	}
 	return out, nil
 }

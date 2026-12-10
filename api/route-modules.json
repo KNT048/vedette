@@ -266,6 +266,7 @@
   "POST /feeds/sources/{id}/fetch": "feeds",
   "POST /feeds/weekly/{id}": "feeds",
   "POST /findings/handle": "findings",
+  "POST /findings/mitigation-ports": "findings",
   "POST /findings/possible/check": "findings",
   "POST /findings/possible/checks/{key}/reject": "findings",
   "POST /findings/possible/{id}/confirm": "findings",

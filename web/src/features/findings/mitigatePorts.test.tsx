@@ -1,7 +1,10 @@
 // Mitigated asks which ports the measure closes (S-MIT-1): the Close dialog lists the open TCP ports the software of the findings answers
-// on, all ticked; the person unticks the ones still open on purpose. The request names the ticked ones, and the result says what Vedette
-// watches: "Vedette will tell you if port 22 answers again", or any scan of the software when none is ticked or known.
+// on, all ticked; the person unticks the ones still open on purpose. The request names the ticked ones (nothing when all are ticked: the
+// box takes every open port), and the result says what Vedette watches: "Vedette will tell you if port 22 answers again", or any scan of
+// the software when none is ticked or known. Marking it again offers the last choice, a port opened since tagged New; the finding's page
+// says the ports watched ("Watching port 443").
 import { describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
@@ -77,6 +80,51 @@ describe('Mitigated: the ports the measure closes', () => {
     try {
       await userEvent.click(within(dlg).getByRole('button', { name: /^Close finding|^Mark/ }))
       expect(await screen.findByText(/Vedette will tell you if a network scan sees the software again\.$/, {}, T)).toBeInTheDocument()
+      const [b] = await sent.all()
+      expect(b).not.toHaveProperty('ports')
+    } finally { sent.stop() }
+  })
+
+  it('all ticked: no ports are sent (the box takes every open port) and the result names them', async () => {
+    records.update((l) => [...l, finding(4, 'Junos OS')])
+    const dlg = await mitigate('fv-mp-4')
+    await within(dlg).findByRole('group', { name: 'Ports the measure closes' }, T)
+    const sent = handleBodies()
+    try {
+      await userEvent.click(within(dlg).getByRole('button', { name: /^Close finding|^Mark/ }))
+      expect(await screen.findByText(/Vedette will tell you if port 22 or 443 answers again\.$/, {}, T)).toBeInTheDocument()
+      const [b] = await sent.all()
+      expect(b).not.toHaveProperty('ports')
+    } finally { sent.stop() }
+  })
+
+  it('marking it again offers the last choice, a port the mark does not watch unticked and New; the page says what is watched', async () => {
+    records.update((l) => [...l, finding(5, 'Junos OS')])
+    let dlg = await mitigate('fv-mp-5')
+    let group = await within(dlg).findByRole('group', { name: 'Ports the measure closes' }, T)
+    await userEvent.click(within(group).getByRole('checkbox', { name: /Port 22/ }))
+    await userEvent.click(within(dlg).getByRole('button', { name: /^Close finding|^Mark/ }))
+    await screen.findByText(/Vedette will tell you if port 443 answers again\.$/, {}, T)
+    expect(await screen.findByTestId('mitigation-watching', {}, T)).toHaveTextContent('Watching port 443')
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Still mitigated…' }, T))[0]!)
+    dlg = await screen.findByRole('dialog', {}, T)
+    group = await within(dlg).findByRole('group', { name: 'Ports the measure closes' }, T)
+    const p22 = within(group).getByRole('checkbox', { name: /Port 22/ })
+    expect(p22).not.toBeChecked()
+    expect(within(group).getByRole('checkbox', { name: /Port 443/ })).toBeChecked()
+    expect(p22.closest('li')).toHaveTextContent('New')
+    expect(within(group).getByRole('checkbox', { name: /Port 443/ }).closest('li')).not.toHaveTextContent('New')
+  })
+
+  it('the list cannot be read: says every open port is checked and sends none', async () => {
+    records.update((l) => [...l, finding(6, 'Junos OS')])
+    server.use(http.post('*/findings/mitigation-ports', () => HttpResponse.json({ code: 'internal', message: 'down' }, { status: 500 })))
+    const dlg = await mitigate('fv-mp-6')
+    expect(await within(dlg).findByText('The open ports could not be listed: Vedette checks every port the software answers on.', {}, T)).toBeInTheDocument()
+    const sent = handleBodies()
+    try {
+      await userEvent.click(within(dlg).getByRole('button', { name: /^Close finding|^Mark/ }))
+      await screen.findByText(/Vedette will tell you if port 22 or 443 answers again\.$/, {}, T)
       const [b] = await sent.all()
       expect(b).not.toHaveProperty('ports')
     } finally { sent.stop() }

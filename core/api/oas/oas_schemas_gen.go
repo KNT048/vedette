@@ -95256,6 +95256,10 @@ type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
 	// it is not affected, never patch credit.
 	Via FindingsGetFindingsHandledOKItemsItemHandledVia `json:"via"`
+	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
+	// the mark names none: any network reading of the software after the mark counts. null for any other
+	// handling.
+	WatchedPorts []int `json:"watched_ports"`
 }
 
 // GetAcceptedUntil returns the value of AcceptedUntil.
@@ -95313,6 +95317,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetVia() FindingsGetFindi
 	return s.Via
 }
 
+// GetWatchedPorts returns the value of WatchedPorts.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetWatchedPorts() []int {
+	return s.WatchedPorts
+}
+
 // SetAcceptedUntil sets the value of AcceptedUntil.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetAcceptedUntil(val NilDate) {
 	s.AcceptedUntil = val
@@ -95366,6 +95375,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetToVersion(val NilStrin
 // SetVia sets the value of Via.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetVia(val FindingsGetFindingsHandledOKItemsItemHandledVia) {
 	s.Via = val
+}
+
+// SetWatchedPorts sets the value of WatchedPorts.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetWatchedPorts(val []int) {
+	s.WatchedPorts = val
 }
 
 // Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
@@ -103963,6 +103977,10 @@ type FindingsGetFindingsIDViewOKHandled struct {
 	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
 	// it is not affected, never patch credit.
 	Via FindingsGetFindingsIDViewOKHandledVia `json:"via"`
+	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
+	// the mark names none: any network reading of the software after the mark counts. null for any other
+	// handling.
+	WatchedPorts []int `json:"watched_ports"`
 }
 
 // GetAcceptedUntil returns the value of AcceptedUntil.
@@ -104020,6 +104038,11 @@ func (s *FindingsGetFindingsIDViewOKHandled) GetVia() FindingsGetFindingsIDViewO
 	return s.Via
 }
 
+// GetWatchedPorts returns the value of WatchedPorts.
+func (s *FindingsGetFindingsIDViewOKHandled) GetWatchedPorts() []int {
+	return s.WatchedPorts
+}
+
 // SetAcceptedUntil sets the value of AcceptedUntil.
 func (s *FindingsGetFindingsIDViewOKHandled) SetAcceptedUntil(val NilDate) {
 	s.AcceptedUntil = val
@@ -104073,6 +104096,11 @@ func (s *FindingsGetFindingsIDViewOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsGetFindingsIDViewOKHandled) SetVia(val FindingsGetFindingsIDViewOKHandledVia) {
 	s.Via = val
+}
+
+// SetWatchedPorts sets the value of WatchedPorts.
+func (s *FindingsGetFindingsIDViewOKHandled) SetWatchedPorts(val []int) {
+	s.WatchedPorts = val
 }
 
 // Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
@@ -134690,6 +134718,10 @@ type FindingsPostFindingsIDReopenOKHandled struct {
 	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
 	// it is not affected, never patch credit.
 	Via FindingsPostFindingsIDReopenOKHandledVia `json:"via"`
+	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
+	// the mark names none: any network reading of the software after the mark counts. null for any other
+	// handling.
+	WatchedPorts []int `json:"watched_ports"`
 }
 
 // GetAcceptedUntil returns the value of AcceptedUntil.
@@ -134747,6 +134779,11 @@ func (s *FindingsPostFindingsIDReopenOKHandled) GetVia() FindingsPostFindingsIDR
 	return s.Via
 }
 
+// GetWatchedPorts returns the value of WatchedPorts.
+func (s *FindingsPostFindingsIDReopenOKHandled) GetWatchedPorts() []int {
+	return s.WatchedPorts
+}
+
 // SetAcceptedUntil sets the value of AcceptedUntil.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetAcceptedUntil(val NilDate) {
 	s.AcceptedUntil = val
@@ -134800,6 +134837,11 @@ func (s *FindingsPostFindingsIDReopenOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetVia(val FindingsPostFindingsIDReopenOKHandledVia) {
 	s.Via = val
+}
+
+// SetWatchedPorts sets the value of WatchedPorts.
+func (s *FindingsPostFindingsIDReopenOKHandled) SetWatchedPorts(val []int) {
+	s.WatchedPorts = val
 }
 
 // Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
@@ -139640,6 +139682,10 @@ type FindingsPostFindingsIDUnverifyOKHandled struct {
 	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
 	// it is not affected, never patch credit.
 	Via FindingsPostFindingsIDUnverifyOKHandledVia `json:"via"`
+	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
+	// the mark names none: any network reading of the software after the mark counts. null for any other
+	// handling.
+	WatchedPorts []int `json:"watched_ports"`
 }
 
 // GetAcceptedUntil returns the value of AcceptedUntil.
@@ -139697,6 +139743,11 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) GetVia() FindingsPostFindingsI
 	return s.Via
 }
 
+// GetWatchedPorts returns the value of WatchedPorts.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) GetWatchedPorts() []int {
+	return s.WatchedPorts
+}
+
 // SetAcceptedUntil sets the value of AcceptedUntil.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetAcceptedUntil(val NilDate) {
 	s.AcceptedUntil = val
@@ -139750,6 +139801,11 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetVia(val FindingsPostFindingsIDUnverifyOKHandledVia) {
 	s.Via = val
+}
+
+// SetWatchedPorts sets the value of WatchedPorts.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) SetWatchedPorts(val []int) {
+	s.WatchedPorts = val
 }
 
 // Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
@@ -144576,6 +144632,10 @@ type FindingsPostFindingsIDVerifyOKHandled struct {
 	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
 	// it is not affected, never patch credit.
 	Via FindingsPostFindingsIDVerifyOKHandledVia `json:"via"`
+	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
+	// the mark names none: any network reading of the software after the mark counts. null for any other
+	// handling.
+	WatchedPorts []int `json:"watched_ports"`
 }
 
 // GetAcceptedUntil returns the value of AcceptedUntil.
@@ -144633,6 +144693,11 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) GetVia() FindingsPostFindingsIDV
 	return s.Via
 }
 
+// GetWatchedPorts returns the value of WatchedPorts.
+func (s *FindingsPostFindingsIDVerifyOKHandled) GetWatchedPorts() []int {
+	return s.WatchedPorts
+}
+
 // SetAcceptedUntil sets the value of AcceptedUntil.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetAcceptedUntil(val NilDate) {
 	s.AcceptedUntil = val
@@ -144686,6 +144751,11 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetVia(val FindingsPostFindingsIDVerifyOKHandledVia) {
 	s.Via = val
+}
+
+// SetWatchedPorts sets the value of WatchedPorts.
+func (s *FindingsPostFindingsIDVerifyOKHandled) SetWatchedPorts(val []int) {
+	s.WatchedPorts = val
 }
 
 // Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
@@ -146399,6 +146469,9 @@ type FindingsPostFindingsMitigationPortsOK struct {
 	// False: the device could not be read now; ports is empty and a mark takes no port (any network
 	// sighting counts).
 	Read bool `json:"read"`
+	// True: every one of the findings is already marked mitigated and its mark names the ports it watches
+	// (each port's marked): marking it again offers the same choice, and a port not marked is new since.
+	Remark bool `json:"remark"`
 }
 
 // GetPorts returns the value of Ports.
@@ -146411,6 +146484,11 @@ func (s *FindingsPostFindingsMitigationPortsOK) GetRead() bool {
 	return s.Read
 }
 
+// GetRemark returns the value of Remark.
+func (s *FindingsPostFindingsMitigationPortsOK) GetRemark() bool {
+	return s.Remark
+}
+
 // SetPorts sets the value of Ports.
 func (s *FindingsPostFindingsMitigationPortsOK) SetPorts(val []FindingsPostFindingsMitigationPortsOKPortsItem) {
 	s.Ports = val
@@ -146421,10 +146499,17 @@ func (s *FindingsPostFindingsMitigationPortsOK) SetRead(val bool) {
 	s.Read = val
 }
 
+// SetRemark sets the value of Remark.
+func (s *FindingsPostFindingsMitigationPortsOK) SetRemark(val bool) {
+	s.Remark = val
+}
+
 type FindingsPostFindingsMitigationPortsOKPortsItem struct {
 	// How many of the findings have their line on this port.
 	Findings int `json:"findings"`
-	Port     int `json:"port"`
+	// Remark: the mark of one of the findings watches this port; false otherwise.
+	Marked bool `json:"marked"`
+	Port   int  `json:"port"`
 	// The newest network reading of the port.
 	SeenAt time.Time `json:"seen_at"`
 	// The software read on it ("OpenSSH 9.6p1"); the line of the first finding that has it.
@@ -146434,6 +146519,11 @@ type FindingsPostFindingsMitigationPortsOKPortsItem struct {
 // GetFindings returns the value of Findings.
 func (s *FindingsPostFindingsMitigationPortsOKPortsItem) GetFindings() int {
 	return s.Findings
+}
+
+// GetMarked returns the value of Marked.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) GetMarked() bool {
+	return s.Marked
 }
 
 // GetPort returns the value of Port.
@@ -146454,6 +146544,11 @@ func (s *FindingsPostFindingsMitigationPortsOKPortsItem) GetSoftware() string {
 // SetFindings sets the value of Findings.
 func (s *FindingsPostFindingsMitigationPortsOKPortsItem) SetFindings(val int) {
 	s.Findings = val
+}
+
+// SetMarked sets the value of Marked.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) SetMarked(val bool) {
+	s.Marked = val
 }
 
 // SetPort sets the value of Port.

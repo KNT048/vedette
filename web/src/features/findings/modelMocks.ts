@@ -303,7 +303,8 @@ function view(r: FindingRecord & { asset: Asset }): View {
     verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at },
     handled: r.state === 'handled' ? { resolution: r.resolution!, via: r.via!, by: r.resolved_by!, at: r.resolved_at!, note: r.note, accepted_until: r.accepted_until, from_version: r.from_version, to_version: r.to_version,
       review_at: r.resolution === 'mitigated' ? r.review_at ?? null : null, review_due: r.resolution === 'mitigated' && !!r.review_told,
-      mitigation_seen: r.resolution === 'mitigated' ? r.mitigation_seen ?? null : null } : null,
+      mitigation_seen: r.resolution === 'mitigated' ? r.mitigation_seen ?? null : null,
+      watched_ports: r.resolution === 'mitigated' ? r.mitigation_ports ?? [] : null } : null,
     reopened: r.state === 'open' && r.reopened ? { by: null, ...r.reopened } : null,
     held: heldOf(r),
     fix: { channel: 'public' as const, ...r.fix },
@@ -473,8 +474,8 @@ export const linePortsOf = (r: Pick<FindingRecord, 'software'>) => (r.software ?
 export const MEASURE_REQUIRED = 'Write the measure that blocks the attack (at least 3 characters), for example "SSH turned off, managed from the console only".'
 export const BAD_REVIEW = 'Set the review date from tomorrow up to one year from today.'
 /** The fields of a mitigation marked now (none for any other handling). */
-const mitigation = (resolution: Resolution, review: string | null) => resolution === 'mitigated'
-  ? { review_at: review, review_told: false, mitigation_seen: null } : { review_at: null, review_told: false, mitigation_seen: null }
+const mitigation = (resolution: Resolution, review: string | null, ports: number[] | null) => resolution === 'mitigated'
+  ? { review_at: review, review_told: false, mitigation_seen: null, mitigation_ports: ports } : { review_at: null, review_told: false, mitigation_seen: null, mitigation_ports: null }
 
 /** Handlers of the findings model; listed before the older /findings/:id routes so that /findings/devices and the rest are not read as ids. */
 export const modelHandlers = [
@@ -540,18 +541,22 @@ export const modelHandlers = [
     if (resolution === 'mitigated' && b.review !== undefined && !untilOk(String(b.review))) return fail(400, 'bad_review', BAD_REVIEW)
     const until = resolution === 'accepted' ? b.until! : null
     const review = resolution === 'mitigated' ? b.review ?? dayAfter(new Date(), MITIGATION_REVIEW_DAYS) : null
-    // marking a mitigation again (another measure or day, or after its review came or a scan still reached it) is the person's renewed word
+    // the ports a finding's mark keeps: those of its line the person chose, or all of them
+    const portsFor = (r: FindingRecord) => linePortsOf(r).filter((p) => !chosen || chosen.includes(p))
+    // marking a mitigation again (another measure, day or choice of ports, or after its review came or a scan still reached it) is the
+    // person's renewed word; a request that names no port is no word on them
     const same = (r: FindingRecord) => r.state === 'handled' && r.resolution === resolution && r.accepted_until === until
-      && (resolution !== 'mitigated' || (r.review_at === review && r.note === note && !r.review_told && !r.mitigation_seen))
+      && (resolution !== 'mitigated' || (r.review_at === review && r.note === note && !r.review_told && !r.mitigation_seen
+        && (!chosen || (r.mitigation_ports ?? []).join() === portsFor(r).join())))
     // a bulk offer made before a finding became exploited or under attack here (layer 1 or 2) never closes it: left out, counted
     const exploited = b.exclude_exploited ? found.filter((r) => !same(r) && r.layer <= 2) : []
     const change = found.filter((r) => !same(r) && !exploited.includes(r))
     const user = who(), at = nowIso()
     patch(change.map((r) => r.id), (r) => ({ ...r, state: 'handled', resolution, via: 'person', resolved_by: user, resolved_at: at, note: note || null, accepted_until: until,
-      ...mitigation(resolution, review),
+      ...mitigation(resolution, review, resolution === 'mitigated' ? portsFor(r) : null),
       from_version: null, to_version: null, reopened: null, events: [...r.events, event(user, 'handled', { resolution, via: 'person', note: note || null })] }))
     for (const r of change) audit('findings.handle', r.id, `${r.cve} ${resolution}${until ? ` until ${until}` : ''}${review ? ` review on ${review}` : ''}${note ? `: ${note}` : ''}`)
-    const watched = resolution === 'mitigated' ? [...new Set(change.flatMap((r) => linePortsOf(r).filter((p) => !chosen || chosen.includes(p))))].sort((x, y) => x - y) : undefined
+    const watched = resolution === 'mitigated' ? [...new Set(change.flatMap(portsFor))].sort((x, y) => x - y) : undefined
     return HttpResponse.json({ handled: change.length, skipped: found.length - change.length, exploited: exploited.length, ...(watched ? { ports: watched } : {}) })
   }),
 
@@ -562,13 +567,16 @@ export const modelHandlers = [
     if (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > MAX_HANDLE) return fail(400, 'invalid', 'The request is not valid.')
     const found = b.ids.flatMap((id) => records.get().filter((r) => r.id === id))
     if (new Set(found.map((r) => r.asset_id)).size > 1) return fail(400, 'many_devices', 'Mark findings of one device at a time.')
-    const byPort = new Map<number, { port: number; software: string; findings: number; seen_at: string }>()
+    // marking them again: each is mitigated with a mark that names its ports, and each port says whether a mark watches it
+    const remark = found.length > 0 && found.every((r) => r.state === 'handled' && r.resolution === 'mitigated' && Array.isArray(r.mitigation_ports))
+    const byPort = new Map<number, { port: number; software: string; findings: number; seen_at: string; marked: boolean }>()
     for (const r of found) for (const p of linePortsOf(r)) {
-      const cur = byPort.get(p) ?? { port: p, software: `${r.software!.name}${r.software!.version ? ` ${r.software!.version}` : ''}`, findings: 0, seen_at: r.last_seen }
+      const cur = byPort.get(p) ?? { port: p, software: `${r.software!.name}${r.software!.version ? ` ${r.software!.version}` : ''}`, findings: 0, seen_at: r.last_seen, marked: false }
       cur.findings++
+      cur.marked ||= remark && !!r.mitigation_ports?.includes(p)
       byPort.set(p, cur)
     }
-    return HttpResponse.json({ read: true, ports: [...byPort.values()].sort((x, y) => x.port - y.port) })
+    return HttpResponse.json({ read: true, remark, ports: [...byPort.values()].sort((x, y) => x.port - y.port) })
   }),
 
   // Not this product: every open finding resting on the same AI identification of the same software closes as the person's correction
@@ -756,7 +764,7 @@ async function affectedAndHandled(request: Request, resolution: 'accepted' | 'mi
   const qs = questions.get().filter(hit)
   if (!qs.length) return fail(404, 'not_found', mitigated ? 'Nothing is open on this device or software to mark mitigated.' : 'Nothing is open on this device or software to accept the risk of.')
   const done = startOutcome([b.device])
-  const handling = { state: 'handled' as const, resolution, via: 'person' as const, resolved_by: user, resolved_at: at, note, accepted_until: until, ...mitigation(resolution, review) }
+  const handling = { state: 'handled' as const, resolution, via: 'person' as const, resolved_by: user, resolved_at: at, note, accepted_until: until, ...mitigation(resolution, review, null) }
   const made = qs.filter((q) => q.cve).map((q) => ({
     id: newId('fv'), asset_id: q.asset_id, cve: q.cve!, software: q.software, verified: 'person' as const, basis: 'person' as const, verified_by: user, verified_at: at,
     fix: { key: `${q.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown' as const, product: q.software?.name ?? q.cve!, version: null, ref: null, channel: 'public' as const, url: q.url },

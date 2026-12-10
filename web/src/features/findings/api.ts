@@ -160,12 +160,13 @@ export type HandleInput = ({ ids: string[] } | { device: string; fix: string; so
 /** `ports`: on a mitigation, the ports the handled findings are checked on ([] none: any network sighting counts). */
 export const useHandle = () => useModelWrite((v: HandleInput) => api.post<{ handled: number; skipped: number; exploited: number; ports?: number[] }>('/findings/handle', v))
 /** An open TCP port the lines of some findings answer on: what Mitigated offers as a port the measure closes. */
-export type MarkPort = { port: number; software: string; findings: number; seen_at: string }
-/** The open TCP ports of the findings' lines (one device), read when Mitigated is chosen; a read sent as POST for its list of ids. */
+export type MarkPort = { port: number; software: string; findings: number; seen_at: string; marked: boolean }
+/** The open TCP ports of the findings' lines (one device), read when Mitigated is chosen; a read sent as POST for its list of ids.
+ *  `remark`: they are all marked mitigated already, and each port's `marked` says whether the mark watches it. */
 export const useMitigationPorts = (ids: readonly string[], enabled: boolean) => {
   const key = [...ids].sort()
   return useQuery({ queryKey: ['findings', 'mitigation-ports', key], enabled: enabled && key.length > 0, retry: false, staleTime: 30_000,
-    queryFn: () => api.post<{ read: boolean; ports: MarkPort[] }>('/findings/mitigation-ports', { ids: key }) })
+    queryFn: () => api.post<{ read: boolean; remark: boolean; ports: MarkPort[] }>('/findings/mitigation-ports', { ids: key }) })
 }
 export const useReopen = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/reopen`, { note: v.note }))
 export const useVerify = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/verify`, { note: v.note }))

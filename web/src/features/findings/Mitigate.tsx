@@ -12,7 +12,9 @@ import { DateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
-import { fmtDate } from '@/lib/format'
+import { InfoTip } from '@/components/common/InfoTip'
+import { Tag } from '@/components/common/Tag'
+import { fmtAgo, fmtDate, fmtDateTime } from '@/lib/format'
 import { dayAfter, defaultReview, untilBounds, untilOk } from './accept'
 import { useDeviceCards, useMitigateQuestions, type MarkPort } from './api'
 
@@ -100,13 +102,21 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   )
 }
 
-/** Mitigated's ports: the open TCP ports the findings' lines answer on, all ticked, for the person to keep the ones the measure closes.
- *  Vedette then says when one of them answers a scan again; none ticked, any scan that sees the software counts. `ports` null while
- *  they are read; `read` false when the device could not be read (the mark then takes no port). */
-export function MarkPorts({ id, ports, read, unticked, onToggle }: {
-  id: string; ports: readonly MarkPort[] | null; read: boolean; unticked: ReadonlySet<number>; onToggle: (port: number, on: boolean) => void
+/** A port's newest reading older than this is said ("read 6 days ago"): a port only the weekly full scan reads is checked as often. */
+const OLD_READ_MS = 2 * 86400e3
+
+/** Mitigated's ports: the open TCP ports the findings' lines answer on, for the person to keep the ones the measure closes: all
+ *  ticked, or, marking a mitigation again (`remark`), the ones its mark watches, a port opened since tagged New (`ticked`). Vedette then
+ *  says when one of them answers a scan again; none ticked, any scan that sees the software counts. `ports` null while they are read;
+ *  `read` false when the device could not be read (the mark then takes no port); `failed` when the list could not be read (the box
+ *  then takes every open port of each line). */
+export function MarkPorts({ id, ports, read, failed = false, remark = false, ticked, onToggle }: {
+  id: string; ports: readonly MarkPort[] | null; read: boolean; failed?: boolean; remark?: boolean; ticked: (p: MarkPort) => boolean
+  onToggle: (port: number, on: boolean) => void
 }) {
   const { t } = useTranslation('findings')
+  const [now] = useState(Date.now) // when the dialog opened: a port's reading is old against it
+  if (failed) return <p className="text-meta text-muted">{t('mitigate.portsFailed')}</p>
   if (ports === null) return <p className="text-meta text-muted" role="status">{t('mitigate.portsReading')}</p>
   if (!read || ports.length === 0) return <p className="text-meta text-muted">{t(read ? 'mitigate.portsNone' : 'mitigate.portsUnread')}</p>
   return (
@@ -115,13 +125,17 @@ export function MarkPorts({ id, ports, read, unticked, onToggle }: {
       <ul className="grid gap-1">
         {ports.map((p) => (
           <li key={p.port} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Checkbox id={`${id}-port-${p.port}`} checked={!unticked.has(p.port)} onCheckedChange={(v) => onToggle(p.port, v === true)} />
+            <Checkbox id={`${id}-port-${p.port}`} checked={ticked(p)} onCheckedChange={(v) => onToggle(p.port, v === true)} />
             <label htmlFor={`${id}-port-${p.port}`} className="text-sm"><span className="font-medium tabular-nums">{t('mitigate.port', { port: p.port })}</span>
-              <span className="text-meta text-muted"> · {p.software}</span></label>
+              <span className="text-meta text-muted"> · {p.software}</span>
+              {now - new Date(p.seen_at).getTime() > OLD_READ_MS
+                ? <span className="text-meta text-muted" title={fmtDateTime(p.seen_at)}> · {t('mitigate.portRead', { ago: fmtAgo(p.seen_at, now) })}</span> : null}
+            </label>
+            {remark && !p.marked ? <Tag tone="accent" title={t('mitigate.portNewTitle')}>{t('mitigate.portNew')}</Tag> : null}
           </li>
         ))}
       </ul>
-      <p className="text-meta text-muted">{t('mitigate.portsHint')}</p>
+      <p className="flex items-center gap-1 text-meta text-muted">{t('mitigate.portsHint')}<InfoTip topic={t('mitigate.portsLabel')}>{t('mitigate.portsInfo')}</InfoTip></p>
     </fieldset>
   )
 }

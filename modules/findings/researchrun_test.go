@@ -796,3 +796,228 @@ func TestResearch_ARecordReReadKeepsAPersonsRejection(t *testing.T) {
 		t.Errorf("%d findings from a new statement after the person's rejection of the old one, want 1", n)
 	}
 }
+
+// Three readings of one line from the same record and page: r rejected, then m and n (newer, the same verdict, other bounds, so the
+// store keeps both), both covered by r. A record re-read keeps n (the newest); r and m move with it, so r still covers m and no finding
+// opens on an answer the person rejected.
+func TestResearch_ARecordReReadKeepsTheRejectionForEveryReadingItCovers(t *testing.T) {
+	t.Parallel()
+	e, _ := lineWorld(t)
+	ctx := t.Context()
+	runCheck(t, e)
+	if aiReadFindings(t, e, "nas-01") != 1 {
+		t.Fatal("no finding from the reading")
+	}
+	sts, err := statementsOf(ctx, e.db.Reader(), []string{"CVE-2026-82002"})
+	if err != nil || len(sts) != 1 {
+		t.Fatalf("%d readings, %v", len(sts), err)
+	}
+	r := sts[0]
+	if err := e.svc.RejectProposal(ctx, r.Key, "ana@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	m := r
+	m.Key = hashHex("covered-m")
+	m.AskedAt = r.AskedAt.Add(time.Second)
+	m.RejectedBy, m.RejectedAt = "", time.Time{}
+	n := m
+	n.Key = hashHex("covered-n")
+	n.AskedAt = r.AskedAt.Add(2 * time.Second)
+	n.Status, n.FixedIn = StatementAffected, ""
+	for _, st := range []LineStatement{m, n} {
+		if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+			if err := storeStatement(ctx, tx, st); err != nil {
+				return err
+			}
+			if st.Research != nil {
+				return storeResearch(ctx, tx, st.Key, *st.Research)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = 'CVE-2026-82002'`); c != 3 {
+		t.Fatalf("%d readings stored, want 3", c)
+	}
+	match := func() {
+		e.svc.stamps.drop("nas-01")
+		if _, err := e.svc.OnMatchChanged(ctx, "nas-01"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	match()
+	if c := aiReadFindings(t, e, "nas-01"); c != 0 {
+		t.Fatalf("%d findings from readings the rejection covers", c)
+	}
+	for i := range e.feeds.vulns {
+		if e.feeds.vulns[i].CVE == "CVE-2026-82002" {
+			e.feeds.vulns[i].Stamp = "changed"
+		}
+	}
+	for range 2 {
+		if _, err := e.svc.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c := aiReadFindings(t, e, "nas-01"); c != 0 {
+		t.Fatalf("%d findings after the record changed", c)
+	}
+	runCheck(t, e)
+	hashOf := func(k string) string {
+		var h string
+		if err := e.db.Reader().QueryRowContext(ctx, `SELECT record_hash FROM fnd_line_statement WHERE statement_key = ?`, k).Scan(&h); err != nil {
+			t.Fatal(err)
+		}
+		if h == recordHash("changed") {
+			return "new"
+		}
+		return "old"
+	}
+	afterCheck := aiReadFindings(t, e, "nas-01")
+	if _, err := e.svc.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	afterPass := aiReadFindings(t, e, "nas-01")
+	match()
+	forced := aiReadFindings(t, e, "nas-01")
+	t.Logf("record of r %s, m %s, n %s; ai_read findings: after the check %d, after the hourly pass %d, after a forced match %d",
+		hashOf(r.Key), hashOf(m.Key), hashOf(n.Key), afterCheck, afterPass, forced)
+	if afterCheck != 0 || afterPass != 0 || forced != 0 {
+		t.Errorf("a record re-read lifted the person's rejection: %d / %d / %d findings, want 0", afterCheck, afterPass, forced)
+	}
+	for _, k := range []string{r.Key, m.Key, n.Key} {
+		if hashOf(k) != "new" {
+			t.Errorf("reading %s stayed on the old record", k[:8])
+		}
+	}
+}
+
+// A pass that stops (a budget, the AI unavailable) before it reaches a finding's due line leaves it due: a line leaves check.due only
+// once a check read it, and no match runs to note it again.
+func TestResearchWorker_AStoppedPassKeepsTheDueLinesItNeverReached(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const n = 4
+		e, fc, cves := manyQuill(t, n)
+		fc.verdicts = map[string]ProposeVerdict{}
+		for _, cve := range cves[:n-1] {
+			fc.verdicts[cve+"|115.9.0"] = ProposeVerdict{Status: StatementUnsure, Reason: "The record names no fixed release.", Quote: "A flaw in Quillfeather Mail."}
+		}
+		last := cves[n-1]
+		r := fc.records[last]
+		r.Description = "A flaw in Quillfeather Mail. Quillfeather Mail 115.9.0 is affected."
+		fc.records[last] = r
+		fc.verdicts[last+"|115.9.0"] = ProposeVerdict{Status: StatementAffected, Reason: "The record names the version.", Quote: "Quillfeather Mail 115.9.0 is affected."}
+		stop := startWorker(t, e)
+		synctest.Wait()
+		stop()
+		if c := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'pc-01' AND cve = '` + last + `' AND range_origin = 'ai_read' AND state = 'open'`); c != 1 {
+			t.Fatalf("%d ai_read findings on %s, want 1", c, last)
+		}
+		// a month on: the finding's reading is due (noted by the match); the other records lost their quote, so their lines are asked
+		e.advance(statementRecheck + 24*time.Hour)
+		for i, v := range e.feeds.vulns {
+			if v.CVE != last {
+				e.feeds.vulns[i].Stamp = "v2"
+				x := fc.records[v.CVE]
+				x.Description, x.Stamp = "The mail client mishandles a header.", "v2"
+				fc.records[v.CVE] = x
+			}
+		}
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		noted := func() bool {
+			e.svc.check.mu.Lock()
+			defer e.svc.check.mu.Unlock()
+			return slices.ContainsFunc(slices.Collect(maps.Values(e.svc.check.due)), func(u checkUnit) bool { return u.cve == last })
+		}
+		if !noted() {
+			t.Fatal("the finding's reading is not noted due")
+		}
+		fc.mu.Lock()
+		fc.stopAuto = &CheckStop{Reason: "The daily research budget is used up."}
+		fc.mu.Unlock()
+		reads := func() (lastReads, asked int) {
+			fc.mu.Lock()
+			defer fc.mu.Unlock()
+			for _, c := range fc.recorded {
+				if c == last {
+					lastReads++
+				}
+			}
+			return lastReads, len(fc.research)
+		}
+		l0, a0 := reads()
+		stop = startWorker(t, e)
+		synctest.Wait()
+		stop()
+		l1, a1 := reads()
+		run, _ := e.svc.CheckStatus(t.Context())
+		stopped := ""
+		if run != nil {
+			if run.Stopped != nil {
+				stopped = *run.Stopped
+			}
+		}
+		t.Logf("after a pass that stopped (%q): %d research calls, %s's record read %d times; the finding's line still noted due: %v", stopped, a1-a0, last, l1-l0, noted())
+		if !noted() {
+			t.Error("a pass that stopped before the finding's due line dropped it: only a match of the device notes it again")
+		}
+	})
+}
+
+// A person's check takes at most possibleCheckMax lines, the possible CVEs first: a finding's due line past the cut stays due for the
+// worker, as it was before the person asked.
+func TestResearch_APersonsCheckCutKeepsTheDueLinesItLeaves(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := possibleCheckMax + 1
+		e, fc, cves := manyQuill(t, n)
+		last := cves[n-1]
+		r := fc.records[last]
+		r.Description = "A flaw in Quillfeather Mail. Quillfeather Mail 115.9.0 is affected."
+		fc.records[last] = r
+		fc.verdicts = map[string]ProposeVerdict{last + "|115.9.0": {Status: StatementAffected, Reason: "The record names the version.",
+			Quote: "Quillfeather Mail 115.9.0 is affected."}}
+		stop := startWorker(t, e)
+		synctest.Wait()
+		stop()
+		if c := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'pc-01' AND cve = '` + last + `' AND range_origin = 'ai_read' AND state = 'open'`); c != 1 {
+			t.Fatalf("%d ai_read findings on %s, want 1", c, last)
+		}
+		// a month on: the finding's reading is due (noted by the match), and every other record changed, so their lines are possible again
+		e.advance(statementRecheck + 24*time.Hour)
+		for i, v := range e.feeds.vulns {
+			if v.CVE != last {
+				e.feeds.vulns[i].Stamp = "v2"
+			}
+		}
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		noted := func() bool {
+			e.svc.check.mu.Lock()
+			defer e.svc.check.mu.Unlock()
+			return slices.ContainsFunc(slices.Collect(maps.Values(e.svc.check.due)), func(u checkUnit) bool { return u.cve == last })
+		}
+		if !noted() {
+			t.Fatal("the finding's reading is not noted due")
+		}
+		run, err := e.svc.StartPossibleCheck(t.Context(), "", "ana@example.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if run.Total != possibleCheckMax {
+			t.Fatalf("the person's check took %d lines, want the cut at %d", run.Total, possibleCheckMax)
+		}
+		e.svc.check.mu.Lock()
+		pushed := slices.ContainsFunc(e.svc.check.rq.pushed, func(p pushedUnit) bool { return p.unit.cve == last })
+		e.svc.check.mu.Unlock()
+		if pushed {
+			t.Fatal("the finding's line was not past the cut")
+		}
+		if !noted() {
+			t.Error("a person's check cut at possibleCheckMax dropped the finding's due line it left")
+		}
+	})
+}

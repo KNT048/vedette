@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -491,38 +492,13 @@ func (s *Service) noteReadingDue(q Question) {
 	s.check.due[q.CheckKey] = u
 }
 
-// renote puts the noted units back among the lines the match noted due (checkState.due), their devices merged with a note made
-// meanwhile: a finding's line the research took and did not read (left waiting, cut by possibleAutoMax, or its check read nothing)
-// stays due for a later pass, with no match to note it again. Called with checkState.mu held.
-func (s *Service) renote(units []checkUnit) {
-	for _, u := range units {
-		if !u.noted {
-			continue
-		}
-		if s.check.due == nil {
-			s.check.due = map[string]checkUnit{}
-		}
-		u.devs = slices.Clone(u.devs) // the run's units keep their own
-		if n, ok := s.check.due[u.key]; ok {
-			for _, d := range n.devs {
-				if !slices.Contains(u.devs, d) {
-					u.devs = append(u.devs, d)
-				}
-			}
-		}
-		u.noted = false
-		s.check.due[u.key] = u
-	}
-}
-
 // unitsToCheck is what a check reads: the checkable possible items, and the lines of findings the AI's reading opened whose reading is
-// due again (taken: the next match notes them again if they are still due).
+// due again (left in check.due until a check reads them: runPossibleCheck).
 func (s *Service) unitsToCheck(ctx context.Context, items []PossibleItem) []checkUnit {
 	units := checkUnits(items, s.scoresOf(ctx, items))
 	s.byLineAge(ctx, units)
 	s.check.mu.Lock()
-	due := s.check.due
-	s.check.due = nil
+	due := maps.Clone(s.check.due) // a line leaves check.due only once a check read it (runPossibleCheck)
 	s.check.mu.Unlock()
 	have := map[string]bool{}
 	for _, u := range units {
@@ -531,9 +507,7 @@ func (s *Service) unitsToCheck(ctx context.Context, items []PossibleItem) []chec
 	var extra []checkUnit
 	for _, k := range slices.Sorted(mapsKeys(due)) {
 		if !have[k] {
-			u := due[k]
-			u.noted = true
-			extra = append(extra, u)
+			extra = append(extra, due[k])
 		}
 	}
 	slices.SortStableFunc(extra, func(a, b checkUnit) int { return strings.Compare(a.cve, b.cve) })
@@ -750,8 +724,6 @@ type checkUnit struct {
 	devs []string
 	// answered: the unit's line has an AI's reading that stands (byLineAge), counted in CheckRun.LinesDone from the start
 	answered bool
-	// noted: taken from the lines a match noted due (noteReadingDue), a finding's line with no question
-	noted bool
 }
 
 // StartPossibleCheck queues a person's check of the possible CVEs (of one device when device is set) in front of the research worker's
@@ -993,20 +965,18 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 				devices[d] = true
 			}
 		}
-		// a check that stored nothing and left lines unread (a failed call or read, the box stopping) keeps the finding lines it took
-		// due, as their match would note them again
-		keep := !changed && (failed > 0 || res.left > 0)
+		// a line a match noted due leaves check.due once it was read: a check that stored nothing because a call or a read failed, or the
+		// run stopped or the box is stopping, leaves it for a later pass (a pass that never reached it, or a person's queue cut or
+		// dropped, never took it out)
+		read := changed || failed == 0 && res.left == 0 && res.stop == ""
 		matchMu.Lock()
 		// a match of another CVE's devices that ran before this CVE was stored noted its lines due; they were just checked, and this
 		// CVE's own match below notes again those still due (under matchMu, so no other match reads the state before the store)
 		s.check.mu.Lock()
 		for _, u := range group {
-			if !keep || !u.noted {
+			if read {
 				delete(s.check.due, u.key)
 			}
-		}
-		if keep {
-			s.renote(group)
 		}
 		s.check.mu.Unlock()
 		s.rematch(ctx, slices.Sorted(mapsKeys(devices)), "a check") // what an advisory decided is applied by the match, the one detection writer
@@ -1125,8 +1095,21 @@ type cveCheck struct {
 	stopAfter time.Duration
 }
 
-// rehash is a reading kept across a re-read of the CVE record: its key and the record's new identity.
-type rehash struct{ key, record string }
+// rehash is a reading kept across a re-read of the CVE record: its key, the record's new identity and the versions of the line it
+// was kept for (a person's rejection covers a reading version by version: coveredBy).
+type rehash struct {
+	key, record string
+	ids         []CheckID
+}
+
+// unitIDs is the check identities of units.
+func unitIDs(units []checkUnit) []CheckID {
+	out := make([]CheckID, 0, len(units))
+	for _, u := range units {
+		out = append(out, u.id)
+	}
+	return out
+}
 
 // lineAsk is one release line of a CVE the AI is asked about, with the units (exact versions) on it.
 type lineAsk struct {
@@ -1257,7 +1240,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 					continue
 				}
 			case stillQuoted(st, okPages, recText, fetchOne): // the record was read again and the quote still stands
-				res.rehash = append(res.rehash, rehash{key: st.Key, record: cmpNonEmpty(id.Record, recordHash(""))})
+				res.rehash = append(res.rehash, rehash{key: st.Key, record: cmpNonEmpty(id.Record, recordHash("")), ids: unitIDs(l.units)})
 				continue
 			}
 		}
@@ -1895,7 +1878,7 @@ func (s *Service) storeChecks(ctx context.Context, cs []Check, readings []LineSt
 			}
 		}
 		for _, m := range moved {
-			if err := rehashStatement(ctx, tx, m.key, m.record, now); err != nil {
+			if err := rehashStatement(ctx, tx, m.key, m.record, m.ids, now); err != nil {
 				return err
 			}
 		}

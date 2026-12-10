@@ -145,20 +145,11 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	s.check.mu.Unlock()
 	units := s.unitsToCheck(ctx, items)
 	s.check.mu.Lock()
-	var left []checkUnit // a finding's due line not taken now stays due (renote): only a match would note it again
-	units = slices.DeleteFunc(units, func(u checkUnit) bool {
-		w := s.waiting(u.key, now)
-		if w {
-			left = append(left, u)
-		}
-		return w
-	})
+	units = slices.DeleteFunc(units, func(u checkUnit) bool { return s.waiting(u.key, now) })
+	s.check.mu.Unlock()
 	if len(units) > possibleAutoMax {
-		left = append(left, units[possibleAutoMax:]...)
 		units = units[:possibleAutoMax]
 	}
-	s.renote(left)
-	s.check.mu.Unlock()
 	total, done := lineCount(all, units)
 	s.check.mu.Lock()
 	s.check.lines.total, s.check.lines.done = total, done

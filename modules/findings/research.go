@@ -533,14 +533,46 @@ var quoteFold = strings.NewReplacer("‘", "'", "’", "'", "“", `"`, "”", `
 
 func normQuote(s string) string { return foldSpace(quoteFold.Replace(s)) }
 
-// rehashStatement moves a reading that survived a re-read of the record to the record's new identity. The readings a person rejected
-// of the same line, record and page move with it: a rejection that covered the reading (coveredBy: the same record and page) still
-// covers it, so a re-read that changes nothing the reading says never lifts a person's "no".
-func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, now time.Time) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_statement SET record_hash = ? WHERE rejected_by IS NOT NULL AND statement_key <> ?
-		AND (cve, product_key, line, url, record_hash) = (SELECT cve, product_key, line, url, record_hash FROM fnd_line_statement WHERE statement_key = ?)`,
-		record, key, key); err != nil {
-		return fmt.Errorf("findings: keeping a rejection across a record re-read: %w", err)
+// rehashStatement moves a reading that survived a re-read of the record (key, kept for the versions ids) to the record's new identity.
+// The readings of the same line and page on the old record that a person rejected, or that a rejection covers for one of those versions
+// (coveredBy), move with it, so every cover between them holds: a re-read that changes nothing the reading says never lifts a person's
+// "no". Any other reading stays on the record its quote was checked against.
+func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, ids []CheckID, now time.Time) error {
+	var cve string
+	switch err := tx.QueryRowContext(ctx, `SELECT cve FROM fnd_line_statement WHERE statement_key = ?`, key).Scan(&cve); {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil // gone since the check read it
+	case err != nil:
+		return fmt.Errorf("findings: reading a reading to keep across a record re-read: %w", err)
+	}
+	sts, err := statementsOf(ctx, tx, []string{cve})
+	if err != nil {
+		return err
+	}
+	k := slices.IndexFunc(sts, func(st LineStatement) bool { return st.Key == key })
+	if k < 0 {
+		return nil
+	}
+	kept := sts[k]
+	says := make([][]string, len(ids))
+	for i, id := range ids {
+		says[i] = lineSays(sts, cve, id)
+	}
+	for j := range sts {
+		st := &sts[j]
+		if j == k || st.Product != kept.Product || st.Line != kept.Line || st.URL != kept.URL || st.RecordHash != kept.RecordHash {
+			continue
+		}
+		move := st.RejectedBy != ""
+		for i := 0; i < len(says) && !move; i++ {
+			move = coveredBy(sts, says[i], j) != nil
+		}
+		if !move {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_statement SET record_hash = ? WHERE statement_key = ?`, record, st.Key); err != nil {
+			return fmt.Errorf("findings: keeping a rejection across a record re-read: %w", err)
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_statement SET record_hash = ?, seen_at = ? WHERE statement_key = ?`, record, store.FormatTS(now), key); err != nil {
 		return fmt.Errorf("findings: keeping a reading across a record re-read: %w", err)

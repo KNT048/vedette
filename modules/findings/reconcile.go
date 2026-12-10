@@ -660,6 +660,12 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	matched := make(map[string]bool, len(assets))
 	// writeDevice matches device a and adds what it changed; it says what the match left for the coverage.
 	writeDevice := func(a Asset) (passCount, error) {
+		// under the device's lock, as every match of it (outcome.go): the pass waits for a person's match of it or the reader's. It
+		// records no mark: its device and catalogue were read before the lock, so it never makes another match needless.
+		if err := s.matches.acquire(ctx, a.ID); err != nil {
+			return countNone, err
+		}
+		defer s.matches.release(a.ID)
 		s.stamps.drop(a.ID) // kept again only once both its writes are done
 		up, how, err := s.upsertSplit(ctx, a, in)
 		if err != nil {

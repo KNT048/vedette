@@ -89,43 +89,48 @@ type Config struct {
 	// Lifecycle are the other modules' parts of a device merge or delete, called inside the inventory's write (core/lifecycle). nil:
 	// none (the inventory alone).
 	Lifecycle *lifecycle.Hooks
-	Clock     func() time.Time
-	Log       *slog.Logger
+	// MatchOutcome runs a person's write that changes what findings reads of a device so that it answers what came of it (outcome.go:
+	// findings matches the devices in the request and says what changed; the binary supplies findings' Settle). nil: the writes answer
+	// no outcome, and findings matches through the event log alone.
+	MatchOutcome MatchOutcome
+	Clock        func() time.Time
+	Log          *slog.Logger
 }
 
 // Service is the only writer of the inv_* tables (INV-2). Create it with New.
 type Service struct {
 	// scopeCost is active discovery's estimate of a pass (SetScopeCost); nil: no scope is refused for its size.
-	scopeMu     sync.Mutex
-	scopeCost   func(ctx context.Context, st Settings) ScopeCost
-	zone        orgtime.Source
-	db          *store.DB
-	audit       *audit.Log
-	events      Publisher
-	kev         KEV
-	box         BoxPackages
-	boxPorts    func(ctx context.Context) ([]observe.Service, error)
-	findings    FindingCounter
-	risk        RiskSource
-	modules     ModuleGate
-	boxOwned    func(ctx context.Context) []netip.Addr
-	boxMACs     func(ctx context.Context, fresh bool) ([]string, error)
-	decoyMAC    func(ctx context.Context, fresh bool) (map[netip.Addr]string, error)
-	gateway     func(ctx context.Context) netip.Addr
-	wazuh       func(ctx context.Context) (ips, macs []string, err error)
-	declared    func(d MatchDevice, candidates []string) (id, version string, err error)
-	readVersion func(v string) string
-	snmpOf      func(ctx context.Context, id string) (SNMPFact, error)
-	agentOf     func(ctx context.Context, id string) (AgentFact, error)
-	tlsRefusals func(ip string) TLSRefusal
-	trustSince  func(ctx context.Context) time.Time
-	askAgent    func(ctx context.Context, actor, id string)
-	lifecycle   *lifecycle.Hooks
-	ownedHit    atomic.Int64 // observations ignored because their address is box-owned
-	boxRead     atomic.Int64 // when the box last read its own packages since start (Unix ms; 0: not yet), for its agent row's next report
-	clock       func() time.Time
-	log         *slog.Logger
-	cat         catalogCache
+	scopeMu      sync.Mutex
+	scopeCost    func(ctx context.Context, st Settings) ScopeCost
+	zone         orgtime.Source
+	db           *store.DB
+	audit        *audit.Log
+	events       Publisher
+	kev          KEV
+	box          BoxPackages
+	boxPorts     func(ctx context.Context) ([]observe.Service, error)
+	findings     FindingCounter
+	risk         RiskSource
+	modules      ModuleGate
+	boxOwned     func(ctx context.Context) []netip.Addr
+	boxMACs      func(ctx context.Context, fresh bool) ([]string, error)
+	decoyMAC     func(ctx context.Context, fresh bool) (map[netip.Addr]string, error)
+	gateway      func(ctx context.Context) netip.Addr
+	wazuh        func(ctx context.Context) (ips, macs []string, err error)
+	declared     func(d MatchDevice, candidates []string) (id, version string, err error)
+	readVersion  func(v string) string
+	snmpOf       func(ctx context.Context, id string) (SNMPFact, error)
+	agentOf      func(ctx context.Context, id string) (AgentFact, error)
+	tlsRefusals  func(ip string) TLSRefusal
+	trustSince   func(ctx context.Context) time.Time
+	askAgent     func(ctx context.Context, actor, id string)
+	lifecycle    *lifecycle.Hooks
+	matchOutcome MatchOutcome
+	ownedHit     atomic.Int64 // observations ignored because their address is box-owned
+	boxRead      atomic.Int64 // when the box last read its own packages since start (Unix ms; 0: not yet), for its agent row's next report
+	clock        func() time.Time
+	log          *slog.Logger
+	cat          catalogCache
 	// ident is the line of an item a source sends (identify), and catRev the revision of the product catalogue it identifies with
 	// (catalogueRevision): a test stands in an older catalogue's identification and revision (reidentify.go).
 	ident  identifier
@@ -143,7 +148,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil {
 		return nil, errors.New("inventory: New needs DB and Audit")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, agentOf: cfg.AgentOf, tlsRefusals: cfg.TLSRefusals, trustSince: cfg.TrustSince, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
+	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, agentOf: cfg.AgentOf, tlsRefusals: cfg.TLSRefusals, trustSince: cfg.TrustSince, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, matchOutcome: cfg.MatchOutcome, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
 	if s.clock == nil {
 		s.clock = time.Now
 	}
@@ -398,10 +403,18 @@ func (o *outbox) readdressedEvents() []Event {
 // write runs fn in one write transaction and writes its events to the event log in the same transaction (announceTx).
 func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, o *outbox) error) error {
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
+		var from int64
+		if _, own := ctx.Value(ownKey{}).(*ownWrite); own { // a person's request: its software history rows are its own (outcome.go)
+			var err error
+			if from, err = lastSoftwareEvent(ctx, tx); err != nil {
+				return err
+			}
+		}
 		var o outbox
 		if err := fn(tx, &o); err != nil {
 			return err
 		}
+		s.noteOwn(ctx, tx, from)
 		return s.announceTx(ctx, tx, &o)
 	})
 }
@@ -416,6 +429,7 @@ func (s *Service) announceTx(ctx context.Context, tx *sql.Tx, o *outbox) error {
 	for _, f := range o.after {
 		s.db.AfterCommit(tx, func() { f(store.Detach(ctx)) })
 	}
+	s.noteAsked(ctx, tx, o.events)
 	if s.events == nil {
 		return nil
 	}
@@ -456,6 +470,7 @@ func (s *Service) publish(ctx context.Context, events []Event) error {
 		return nil
 	}
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
+		s.noteAsked(ctx, tx, events)
 		for _, e := range events {
 			if err := s.events.AddTx(ctx, tx, e); err != nil {
 				return err

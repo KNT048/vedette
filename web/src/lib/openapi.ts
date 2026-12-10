@@ -9,10 +9,27 @@ export const allEndpoints: ModuleEndpoint[] = Object.entries(mods)
   .flatMap(([p, m]) => m.endpoints.map((e) => ({ ...e, module: p.match(/features\/([\w-]+)\//)![1]! })))
   .sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method))
 
+/** Schemas named with `.meta({ id })` (the shared Outcome of web/src/lib/outcome.ts): written once under components.schemas and
+ *  referred to from every operation, not copied into each. */
+const shared: Record<string, unknown> = {}
+
+/** refs rewrites zod's local `#/$defs/<id>` references to `#/components/schemas/<id>`. */
+function refs(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(refs)
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) =>
+      [k, k === '$ref' && typeof x === 'string' ? x.replace(/^#\/\$defs\//, '#/components/schemas/') : refs(x)]))
+  }
+  return v
+}
+
 function js(schema: z.ZodType) {
   const out = z.toJSONSchema(schema, { target: 'draft-2020-12', unrepresentable: 'any', io: 'output' }) as Record<string, unknown>
   delete out.$schema
-  return out
+  const defs = out.$defs as Record<string, unknown> | undefined
+  delete out.$defs
+  for (const [id, d] of Object.entries(defs ?? {})) shared[id] = refs(d)
+  return refs(out) as Record<string, unknown>
 }
 
 function parameters(e: Endpoint) {
@@ -61,7 +78,7 @@ export function buildOpenApi() {
     security: [{ session: [] }],
     components: {
       securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: '__Host-vedette_session' } },
-      schemas: { Error: ERROR },
+      schemas: { Error: ERROR, ...Object.fromEntries(Object.keys(shared).sort().map((id) => [id, shared[id]])) },
     },
     tags: [...new Set(allEndpoints.map((e) => e.module))].map((name) => ({ name })),
     paths,

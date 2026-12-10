@@ -7,6 +7,7 @@ import (
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/apierr"
+	oc "github.com/knt048/vedette/core/outcome"
 	"github.com/knt048/vedette/core/server"
 )
 
@@ -86,15 +87,16 @@ func (h *FindingHandlers) FindingsPostFindingsPossibleIDConfirm(ctx context.Cont
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	id, err := h.svc.ConfirmProposal(ctx, params.ID, p.Email, p.Role == routes.Admin)
+	var id string
+	o, err := h.svc.settled(ctx, p.Email, nil, []string{params.ID}, nil, func(ctx context.Context) error {
+		var err error
+		id, err = h.svc.ConfirmProposal(ctx, params.ID, p.Email, p.Role == routes.Admin)
+		return err
+	})
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	out := &oas.FindingsPostFindingsPossibleIDConfirmOK{Finding: oas.NilString{Null: true}}
-	if id != "" {
-		out.Finding = oas.NewNilString(id)
-	}
-	return out, nil
+	return Into[oas.FindingsPostFindingsPossibleIDConfirmOK](findingOutcome{nilID(id), o})
 }
 
 // FindingsPostFindingsPossibleChecksKeyReject implements findings_post_findings_possible_checks_key_reject: a person rejects a proposal.
@@ -103,10 +105,11 @@ func (h *FindingHandlers) FindingsPostFindingsPossibleChecksKeyReject(ctx contex
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	if err := h.svc.RejectProposal(ctx, params.Key, p.Email); err != nil {
+	o, err := h.svc.settled(ctx, p.Email, nil, nil, nil, func(ctx context.Context) error { return h.svc.RejectProposal(ctx, params.Key, p.Email) })
+	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsPossibleChecksKeyRejectOK{Ok: true}, nil
+	return Into[oas.FindingsPostFindingsPossibleChecksKeyRejectOK](okOutcome{true, o})
 }
 
 // FindingsPostFindingsIDIdentityReject implements findings_post_findings_id_identity_reject: a person's "Not this product" on a finding
@@ -116,10 +119,11 @@ func (h *FindingHandlers) FindingsPostFindingsIDIdentityReject(ctx context.Conte
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	if err := h.svc.RejectIdentity(ctx, params.ID, p.Email); err != nil {
+	o, err := h.svc.settled(ctx, p.Email, []string{params.ID}, nil, nil, func(ctx context.Context) error { return h.svc.RejectIdentity(ctx, params.ID, p.Email) })
+	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsIDIdentityRejectOK{Ok: true}, nil
+	return Into[oas.FindingsPostFindingsIDIdentityRejectOK](okOutcome{true, o})
 }
 
 // FindingsPostFindingsIDIdentityConfirm implements findings_post_findings_id_identity_confirm: a person's "Confirm product" on a
@@ -129,10 +133,11 @@ func (h *FindingHandlers) FindingsPostFindingsIDIdentityConfirm(ctx context.Cont
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	if err := h.svc.ConfirmIdentity(ctx, params.ID, p.Email); err != nil {
+	o, err := h.svc.settled(ctx, p.Email, []string{params.ID}, nil, nil, func(ctx context.Context) error { return h.svc.ConfirmIdentity(ctx, params.ID, p.Email) })
+	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsIDIdentityConfirmOK{Ok: true}, nil
+	return Into[oas.FindingsPostFindingsIDIdentityConfirmOK](okOutcome{true, o})
 }
 
 // FindingsPostFindingsIDIdentityUnconfirm implements findings_post_findings_id_identity_unconfirm: Undo of Confirm product.
@@ -141,10 +146,11 @@ func (h *FindingHandlers) FindingsPostFindingsIDIdentityUnconfirm(ctx context.Co
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	if err := h.svc.UnconfirmIdentity(ctx, params.ID, p.Email); err != nil {
+	o, err := h.svc.settled(ctx, p.Email, []string{params.ID}, nil, nil, func(ctx context.Context) error { return h.svc.UnconfirmIdentity(ctx, params.ID, p.Email) })
+	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsIDIdentityUnconfirmOK{Ok: true}, nil
+	return Into[oas.FindingsPostFindingsIDIdentityUnconfirmOK](okOutcome{true, o})
 }
 
 // FindingsGetFindingsReview implements findings_get_findings_review: the AI's "not affected" answers waiting for a person.
@@ -170,9 +176,17 @@ func (h *FindingHandlers) FindingsPostFindingsReviewConfirm(ctx context.Context,
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	out, err := h.svc.ConfirmReview(ctx, req.Ids, req.IncludeExploited, p.Email)
+	var out ReviewConfirmed
+	o, err := h.svc.settled(ctx, p.Email, nil, req.Ids, nil, func(ctx context.Context) error {
+		var err error
+		out, err = h.svc.ConfirmReview(ctx, req.Ids, req.IncludeExploited, p.Email)
+		return err
+	})
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return Into[oas.FindingsPostFindingsReviewConfirmOK](out)
+	return Into[oas.FindingsPostFindingsReviewConfirmOK](struct {
+		ReviewConfirmed
+		Outcome *oc.Outcome `json:"outcome,omitempty"`
+	}{out, o})
 }

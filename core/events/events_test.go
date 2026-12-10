@@ -800,3 +800,46 @@ func TestASubscriberStoppedWhileWaitingForAReadEnds(t *testing.T) {
 		}
 	})
 }
+
+// Waiting finds the work a subscriber still has for some things (events whose data names them, by a member), Past its
+// place, Head the log's end; once handled, nothing waits.
+func TestWaitingIsTheWorkASubscriberStillHasForSomeThings(t *testing.T) {
+	t.Parallel()
+	e := newUnstarted(t)
+	var got seen
+	e.bus.Subscribe(events.Subscriber{Name: "d", Events: []string{"core.module.enabled"}, Durable: true, Handle: got.handle})
+	type item struct {
+		ID   string `json:"id"`
+		Keep bool   `json:"keep"`
+	}
+	if err := e.change(events.Event{Name: "core.module.enabled", Data: item{ID: "a", Keep: false}}, events.Event{Name: "core.module.enabled", Data: item{ID: "b", Keep: true}}); err != nil {
+		t.Fatal(err)
+	}
+	kept := func(d events.Delivery) bool {
+		var it item
+		return d.Decode(&it) == nil && it.Keep
+	}
+	waiting := func(values []string, keep func(events.Delivery) bool) bool {
+		t.Helper()
+		w, err := e.bus.Waiting(t.Context(), "d", "id", values, keep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	if !waiting([]string{"a"}, nil) || waiting([]string{"a"}, kept) || !waiting([]string{"b", "c"}, kept) || waiting([]string{"c"}, nil) {
+		t.Fatal("Waiting does not find the events still to handle by thing and filter")
+	}
+	if w, err := e.bus.Waiting(t.Context(), "nobody", "id", []string{"a"}, nil); err != nil || w {
+		t.Fatalf("no such subscriber: %v %v", w, err)
+	}
+	head, err := e.bus.Head(t.Context())
+	if err != nil || head < 2 || e.bus.Past("d", head) {
+		t.Fatalf("head %d %v, past before Start", head, err)
+	}
+	e.bus.Start()
+	e.idle()
+	if waiting([]string{"a", "b"}, nil) || !e.bus.Past("d", head) {
+		t.Fatal("handled events still wait")
+	}
+}

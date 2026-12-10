@@ -202,12 +202,7 @@ func (s *Service) applyCommunity(ctx context.Context, idx *communityIndex) (int,
 			devices[d] = true
 		}
 	}
-	for _, d := range slices.Sorted(mapsKeys(devices)) {
-		s.stamps.drop(d)
-		if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
-			s.cfg.Log.WarnContext(ctx, "findings: matching a device after a shared reading failed", "device", d, "error", err)
-		}
-	}
+	s.rematch(ctx, slices.Sorted(mapsKeys(devices)), "a shared reading")
 	return read, readErr
 }
 

@@ -54,6 +54,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		byKey[lineKey(f.CVE, f.SoftwareID)] = f
 	}
 	lines := deviceLines(a)
+	parts := partsByLine(sourceParts(a)) // a line that stands for its source package's other binaries takes their findings
 	byCVE := make(map[string]Vuln, len(vulns))
 	for _, v := range vulns {
 		if _, ok := byCVE[v.CVE]; !ok { // the first, as the matcher reads it
@@ -84,6 +85,27 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 								return res, err
 							}
 							f = kept
+						}
+					}
+					// a finding an earlier match opened on one of the line's source parts (another binary of its source package at its
+					// release) is the same flaw: the line takes it, or folds it into its own, rather than it closing as if the software went
+					for _, p := range parts[line] {
+						pk := lineKey(x.CVE, p)
+						g, held := byKey[pk]
+						if !held || seen[pk] {
+							continue
+						}
+						seen[pk] = true
+						delete(byKey, pk)
+						var err error
+						if !ok {
+							f, err = s.takeLine(ctx, tx, g, line)
+							ok = err == nil
+						} else {
+							f, err = s.absorbNoLine(ctx, tx, g, f)
+						}
+						if err != nil {
+							return res, err
 						}
 					}
 				}

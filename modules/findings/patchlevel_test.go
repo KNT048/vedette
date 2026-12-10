@@ -21,15 +21,12 @@ func patchLevelRows(rows ...string) []Affected {
 	return out
 }
 
-func patchLevelMatch(t *testing.T, version, pkgVersion string, rows []Affected, exploited bool) (MatchResult, swInfo, Vuln) {
+func patchLevelMatch(t *testing.T, version, pkgVersion string, rows []Affected) (MatchResult, swInfo, Vuln) {
 	t.Helper()
 	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 	s := Software{ID: "s-1", Display: "Sudo", Vendor: "Sudo", Product: "Sudo", Version: version, Source: "agent", Packaged: true,
 		PkgVersion: pkgVersion, PkgSource: "sudo", PkgOrigin: PkgOriginDistribution}
 	v := Vuln{CVE: "CVE-2026-35535", NVDAnswered: true, Published: now.AddDate(0, -1, 0), DistroOn: map[string]bool{DistroAlpine: false}, Affected: rows}
-	if exploited {
-		v.Source, v.Vendor, v.Product = "cisa-kev", "Todd C. Miller", "Sudo"
-	}
 	a := Asset{ID: "a-1", Name: "h", OS: "Alpine Linux 3.23.8", AgentOS: "Alpine Linux 3.23.8", Software: []Software{s}}
 	return MatchAsset(a, []Vuln{v}, nil, now), rowInfo(s, a), v
 }
@@ -37,7 +34,7 @@ func patchLevelMatch(t *testing.T, version, pkgVersion string, rows []Affected, 
 func TestPatchLevel_AListedReleaseIsAFinding(t *testing.T) {
 	t.Parallel()
 	list := patchLevelRows("*:*", "1.9.17:-", "1.9.17:p1", "1.9.17:p2")
-	r, _, _ := patchLevelMatch(t, "1.9.17p2", "1.9.17_p2-r0", list, false)
+	r, _, _ := patchLevelMatch(t, "1.9.17p2", "1.9.17_p2-r0", list)
 	if len(r.New) != 1 || len(r.Unchecked) != 0 {
 		t.Fatalf("1.9.17p2 against a list that names 1.9.17:p2: %d findings, %d questions, want 1 and 0", len(r.New), len(r.Unchecked))
 	}
@@ -56,7 +53,7 @@ func TestPatchLevel_AnotherPatchLevelIsNoFinding(t *testing.T) {
 		{"only the release with no update and p1 are listed", "1.9.17p2", "1.9.17_p2-r0", patchLevelRows("*:*", "1.9.17:-", "1.9.17:p1")},
 		{"the release with no update", "1.9.17", "1.9.17-r0", patchLevelRows("*:*", "1.9.17:p1", "1.9.17:p2")},
 	} {
-		r, _, _ := patchLevelMatch(t, tc.version, tc.pkg, tc.rows, false)
+		r, _, _ := patchLevelMatch(t, tc.version, tc.pkg, tc.rows)
 		if len(r.New) != 0 {
 			t.Errorf("%s: %d findings, want none", tc.name, len(r.New))
 		}
@@ -67,7 +64,7 @@ func TestPatchLevel_AnotherPatchLevelIsNoFinding(t *testing.T) {
 func TestPatchLevel_ABareExactVersionStaysBlocked(t *testing.T) {
 	t.Parallel()
 	list := patchLevelRows("*:*", "1.9.17:*") // 1.9.17 with every update, no update pinned
-	r, _, _ := patchLevelMatch(t, "1.9.17", "1.9.17-r0", list, false)
+	r, _, _ := patchLevelMatch(t, "1.9.17", "1.9.17-r0", list)
 	if len(r.New) != 0 {
 		t.Fatalf("an exact release with no update opened %d findings, want none", len(r.New))
 	}
@@ -77,7 +74,7 @@ func TestPatchLevel_ABareExactVersionStaysBlocked(t *testing.T) {
 func TestPatchLevel_OnlyPatchLevelRowsNameTheProductToOpen(t *testing.T) {
 	t.Parallel()
 	list := patchLevelRows("1.9.17:p1", "1.9.17:p2")
-	r, in, v := patchLevelMatch(t, "1.9.17p2", "1.9.17_p2-r0", list, false)
+	r, in, v := patchLevelMatch(t, "1.9.17p2", "1.9.17_p2-r0", list)
 	if len(r.New) != 1 {
 		t.Fatalf("1.9.17p2 against a list of patch levels only: %d findings, want 1", len(r.New))
 	}
@@ -88,7 +85,7 @@ func TestPatchLevel_OnlyPatchLevelRowsNameTheProductToOpen(t *testing.T) {
 		t.Error("nvdNames(not affirming) names the product by patch-level rows: a proof of 'not affected' would rest on them")
 	}
 	bare := patchLevelRows("1.9.17:*")
-	_, in, v = patchLevelMatch(t, "1.9.17", "1.9.17-r0", bare, false)
+	_, in, v = patchLevelMatch(t, "1.9.17", "1.9.17-r0", bare)
 	if nvdNames(in, v, true) {
 		t.Error("a bare exact version names the product (#913)")
 	}
@@ -155,6 +152,24 @@ func TestPatchLevel_AVendorListThatLeavesTheVersionOutBrakes(t *testing.T) {
 		r := MatchAsset(Asset{ID: "a-1", Name: "h", Software: []Software{s}}, []Vuln{v}, nil, now)
 		if len(r.New) != tc.want {
 			t.Errorf("%s: %d findings, want %d", tc.name, len(r.New), tc.want)
+		}
+	}
+}
+
+// A service pack names a release of a Microsoft product (Windows 7 SP1, Office 2010 SP2): its fixes come by monthly update, not by patch level.
+func TestPatchLevel_AMicrosoftServicePackIsNoPatchLevel(t *testing.T) {
+	t.Parallel()
+	for cpe, want := range map[string]bool{
+		"cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*": false,
+		"cpe:2.3:a:microsoft:office:2010:sp2:*:*:*:*:*:*": false,
+		"cpe:2.3:a:acme:widget:2010:sp2:*:*:*:*:*:*":      true,
+	} {
+		c, err := ParseCPE(cpe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := namesPatchLevel(c, Affected{}); got != want {
+			t.Errorf("%s: namesPatchLevel %v, want %v", cpe, got, want)
 		}
 	}
 }

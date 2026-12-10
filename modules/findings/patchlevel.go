@@ -1,6 +1,10 @@
 package findings
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/knt048/vedette/core/productid"
+)
 
 // namesPatchLevel says row af is one patch level of a release: no range, a version and an update NVD pins that reads as a post-release
 // qualifier with nothing after it ("1.9.17:p2", "9.8:p1", "10.2.9:h1", "8.0:update_3"). "-" is the release with no update, and a word
@@ -15,6 +19,9 @@ func namesPatchLevel(c CPE, af Affected) bool {
 	u, okU := c.Update.Literal()
 	if !okV || !okU {
 		return false
+	}
+	if vn, ok := c.Vendor.Literal(); ok && productid.Norm(vn) == "microsoft" {
+		return false // a service pack names a release of Windows, Office or SQL Server, whose fixes come by monthly update, not by patch level
 	}
 	q, tail, ok := parseQual(strings.ToLower(u))
 	return ok && tail == "" && q.class > 0

@@ -1739,7 +1739,7 @@ func nvdNames(in swInfo, v Vuln, affirming bool) bool {
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA || af.AffectedOnly && !affirming ||
-			!endBound(af.Range) && !af.Range.fromZero() && af.LineFix == "" && (!af.VendorList || !versionEvidence(af)) && !(affirming && namesPatchLevel(c, af)) {
+			!endBound(af.Range) && !af.Range.fromZero() && af.LineFix == "" && (!af.VendorList || !versionEvidence(af)) && (!affirming || !namesPatchLevel(c, af)) {
 			continue
 		}
 		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); own {

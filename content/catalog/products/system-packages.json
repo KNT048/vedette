@@ -30,27 +30,7 @@
   {"id": "unzip", "display": "UnZip", "vendor": "Info-ZIP", "product": "UnZip", "cpe": ["a:unzip_project:unzip"], "linux": ["unzip"]},
   {"id": "chrony", "display": "chrony", "vendor": "chrony", "product": "chrony", "cpe": ["a:tuxfamily:chrony"], "linux": ["chrony"]},
   {"id": "e2fsprogs", "display": "e2fsprogs", "vendor": "e2fsprogs", "product": "e2fsprogs", "cpe": ["a:e2fsprogs_project:e2fsprogs"], "linux": ["e2fsprogs"]},
-  {"id": "binutils", "display": "GNU Binutils", "vendor": "GNU", "product": "binutils", "cpe": ["a:gnu:binutils"], "linux": ["binutils"]},
-  {"id": "bzip2", "display": "bzip2", "vendor": "bzip2", "product": "bzip2", "linux": ["bzip2", "bzip2-libs", "libbz2", "libbz2-1.0"]},
-  {"id": "c-ares", "display": "c-ares", "vendor": "c-ares", "product": "c-ares", "linux": ["c-ares"]},
-  {"id": "diffutils", "display": "GNU diffutils", "vendor": "GNU", "product": "diffutils", "linux": ["diffutils"]},
-  {"id": "dpkg", "display": "dpkg", "vendor": "Debian", "product": "dpkg", "cpe": ["a:debian:dpkg"], "linux": ["dpkg"]},
-  {"id": "freetype", "display": "FreeType", "vendor": "FreeType", "product": "FreeType", "cpe": ["a:freetype:freetype"], "linux": ["freetype", "libfreetype6"]},
-  {"id": "jq", "display": "jq", "vendor": "jqlang", "product": "jq", "cpe": ["a:jqlang:jq"], "linux": ["jq"]},
-  {"id": "krb5", "display": "MIT Kerberos 5", "vendor": "MIT", "product": "krb5", "also": ["MIT|Kerberos5"], "cpe": ["a:mit:kerberos_5"], "linux": ["krb5", "krb5-libs", "libgssapi-krb5-2", "libk5crypto3", "libkrb5-3", "libkrb5support0"]},
-  {"id": "libarchive", "display": "libarchive", "vendor": "libarchive", "product": "libarchive", "cpe": ["a:libarchive:libarchive"], "linux": ["libarchive", "libarchive13t64"]},
-  {"id": "libevent", "display": "libevent", "vendor": "libevent", "product": "libevent", "linux": ["libevent", "libevent-2.1-7t64"]},
-  {"id": "libfido2", "display": "libfido2", "vendor": "Yubico", "product": "libfido2", "linux": ["libfido2", "libfido2-1"]},
-  {"id": "libgcrypt", "display": "Libgcrypt", "vendor": "GnuPG", "product": "libgcrypt", "cpe": ["a:gnupg:libgcrypt"], "linux": ["libgcrypt", "libgcrypt20"]},
-  {"id": "libsolv", "display": "libsolv", "vendor": "openSUSE", "product": "libsolv", "cpe": ["a:opensuse:libsolv"], "linux": ["libsolv"]},
   {"id": "libssh", "display": "libssh", "vendor": "libssh", "product": "libssh", "cpe": ["a:libssh:libssh"], "linux": ["libssh", "libssh-4"]},
-  {"id": "libxi", "display": "libXi", "vendor": "X.Org", "product": "libXi", "linux": ["libxi", "libxi6"]},
-  {"id": "musl", "display": "musl libc", "vendor": "musl libc", "product": "musl", "linux": ["musl", "musl-utils"]},
-  {"id": "nghttp2", "display": "nghttp2", "vendor": "nghttp2", "product": "nghttp2", "cpe": ["a:nghttp2:nghttp2"], "linux": ["nghttp2", "nghttp2-libs", "libnghttp2", "libnghttp2-14"]},
-  {"id": "openldap", "display": "OpenLDAP", "vendor": "OpenLDAP", "product": "OpenLDAP", "linux": ["openldap", "libldap2"]},
-  {"id": "pcre2", "display": "PCRE2", "vendor": "PCRE", "product": "PCRE2", "cpe": ["a:pcre:pcre2"], "linux": ["pcre2", "libpcre2-8-0"]},
-  {"id": "popt", "display": "popt", "vendor": "RPM Software Management", "product": "popt", "linux": ["popt"]},
-  {"id": "sed", "display": "GNU sed", "vendor": "GNU", "product": "sed", "cpe": ["a:gnu:sed"], "linux": ["sed"]},
-  {"id": "apr-util", "display": "Apache Portable Runtime Utility", "vendor": "Apache", "product": "apr-util", "cpe": ["a:apache:apr-util"], "linux": ["apr-util", "libaprutil1t64", "libaprutil1-ldap", "libaprutil1-dbd-sqlite3"]}
+  {"id": "nghttp2", "display": "nghttp2", "vendor": "nghttp2", "product": "nghttp2", "cpe": ["a:nghttp2:nghttp2"], "linux": ["nghttp2", "nghttp2-libs", "libnghttp2", "libnghttp2-14"]}
  ]
 }

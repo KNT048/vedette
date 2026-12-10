@@ -620,7 +620,7 @@ describe('findings: "I updated <software>" (S-MIT-1, item 14)', () => {
   })
 
   it('a match still running when the box answered: the dialog says where the result will show; nothing changed says why', async () => {
-    let answer = outcome({ state: 'pending', devices: ['a-srvad'], follow: { after: 42 } })
+    let answer = outcome({ state: 'pending', devices: ['a-srvad'], follow: { after: 42, other_changes: false } })
     server.use(device('manual'), http.patch('*/api/v1/inventory/devices/:id/software/:sid', () => HttpResponse.json({ ok: true, changed: true, outcome: answer })))
     renderApp('/findings/f-3')
     await userEvent.click(await screen.findByRole('button', { name: 'I updated FortiOS' }))

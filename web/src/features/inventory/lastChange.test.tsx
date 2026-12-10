@@ -37,7 +37,7 @@ describe('Your last change', () => {
       reads++
       return HttpResponse.json(reads < 3 ? outcome({ state: 'pending', closed: ['CVE-2026-1'] }) : outcome({ closed: ['CVE-2026-1', 'CVE-2026-2'] }))
     }))
-    follow({ ok: true, outcome: outcome({ state: 'pending', follow: { after: 42 } }) })
+    follow({ ok: true, outcome: outcome({ state: 'pending', follow: { after: 42, other_changes: false } }) })
     show()
     const line = await screen.findByTestId('last-change')
     expect(line).toHaveTextContent(/^Your last change \(.+\)/)
@@ -53,9 +53,21 @@ describe('Your last change', () => {
     await waitFor(() => expect(screen.queryByTestId('last-change')).toBeNull())
   })
 
+  it('an answer that already counted other changes says so to the later read', async () => {
+    const asked: string[] = []
+    server.use(http.get('*/api/v1/findings/outcome', ({ request }) => {
+      asked.push(new URL(request.url).search)
+      return HttpResponse.json(outcome({ closed: ['CVE-2026-1'], other_changes: true }))
+    }))
+    follow({ outcome: outcome({ state: 'pending', other_changes: true, follow: { after: 5, other_changes: true } }) })
+    show()
+    await waitFor(() => expect(screen.getByTestId('last-change')).toHaveTextContent('1 finding closed (CVE-2026-1).'))
+    expect(asked[0]).toBe('?device=a-1&since=2026-12-10T09%3A21%3A00.000Z&after=5&others=true')
+  })
+
   it('a read that fails says why, and can be dismissed', async () => {
     server.use(http.get('*/api/v1/findings/outcome', () => HttpResponse.json({ error: { code: 'not_found', message: 'No such device.' } }, { status: 404 })))
-    follow({ outcome: outcome({ state: 'pending', follow: { after: 0 } }) })
+    follow({ outcome: outcome({ state: 'pending', follow: { after: 0, other_changes: false } }) })
     show()
     expect(await screen.findByText('No such device.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Dismiss the result of your last change' })).toBeInTheDocument()

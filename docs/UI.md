@@ -319,8 +319,10 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   (`useDialogResult`, `DialogFooter result=`, Done; Undo beside Done where the answer can be taken back); a one-click action says it
   in a toast. An action whose point is not the findings (a source switched, a merge) passes `quiet`, so a match that changed nothing
   is not mentioned. Every such write passes its answer through `follow` (`web/src/lib/outcomeFollow.ts`): a result still coming is
-  read on the device page as "Your last change (09:21): …" (`LastChange`, `GET /findings/outcome`) until it settled. The guard also
-  holds that every such write is typed with its outcome, passes through `follow`, and is said where it is sent.
+  read on the device page as "Your last change (09:21): …" (`LastChange`, `GET /findings/outcome`) until it settled. That later read
+  is one query per device and write (`useLaterOutcome`): any other line that says the same write's result (the status line under a
+  device's OS or type) reads it too, so two lines never say two results. The guard also holds that every such write is typed with
+  its outcome, passes through `follow`, and is said where it is sent.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 

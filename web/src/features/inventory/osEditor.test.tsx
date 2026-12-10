@@ -7,6 +7,7 @@ import { server } from '@/test/server'
 import { assetsStore, findingsStore } from '@/mocks/stores'
 import { outcome } from '@/test/outcome'
 import { ensureBox } from './mocks'
+import { FOLLOW_POLL } from '@/lib/outcomeFollow'
 
 // The device's OS on the device page (INV-41): the OS in use and where it comes from, a person's OS against what the device states,
 // and the Edit dialog that picks a value a source read, types another or goes back to what Vedette detects. A dialog stays open on
@@ -184,20 +185,40 @@ describe('the OS editor', () => {
     await waitFor(() => expect(status).toHaveTextContent('The OS is now JUNOS 15.1R7.9. 1 new finding (CVE-2015-5477).'), T)
   })
 
-  it('a match still running when the box answered: the dialog says so, and the page reads the result until it settled', async () => {
+  it('a match still running when the box answered: the dialog says so, and the line under the OS and the page say the same result once it settled', async () => {
     const user = userEvent.setup()
+    const fast = FOLLOW_POLL.fast
+    FOLLOW_POLL.fast = 20
+    let settled = false
+    let reads = 0
     server.use(
-      http.patch('*/api/v1/inventory/devices/:id', () => HttpResponse.json({ ok: true, outcome: outcome({ state: 'pending', devices: ['a-sw02'], follow: { after: 7 } }) })),
-      http.get('*/api/v1/findings/outcome', () => HttpResponse.json(outcome({ devices: ['a-sw02'], opened: ['CVE-2015-5477'] }))),
+      http.patch('*/api/v1/inventory/devices/:id', () => HttpResponse.json({ ok: true, outcome: outcome({ state: 'pending', devices: ['a-sw02'], follow: { after: 7, other_changes: false } }) })),
+      http.get('*/api/v1/findings/outcome', () => {
+        reads++
+        return HttpResponse.json(settled ? outcome({ devices: ['a-sw02'], opened: ['CVE-2015-5477'] }) : outcome({ state: 'pending', devices: ['a-sw02'] }))
+      }),
     )
-    renderApp('/devices/a-sw02')
-    const dialog = await openEditor(user)
-    await user.click(within(dialog).getByRole('radio', { name: 'What Vedette detects' }))
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent('Saved. Vedette is still matching this device with the change.')
-    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
-    const last = await screen.findByTestId('last-change', undefined, T)
-    await waitFor(() => expect(last).toHaveTextContent(/^Your last change \(.+\)1 new finding \(CVE-2015-5477\)\./), T)
+    try {
+      renderApp('/devices/a-sw02')
+      const dialog = await openEditor(user)
+      await user.click(within(dialog).getByRole('radio', { name: 'What Vedette detects' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+      expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent('Saved. Vedette is still matching this device with the change.')
+      await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+      const last = await screen.findByTestId('last-change', undefined, T)
+      const status = within(await osRow()).getByRole('status')
+      await waitFor(() => expect(last).toHaveTextContent(/^Your last change \(.+\)Vedette is still matching this device with the change\.$/), T)
+      expect(status).toHaveTextContent('Saved. Vedette is still matching this device with the change.')
+      settled = true
+      await waitFor(() => expect(last).toHaveTextContent(/^Your last change \(.+\)1 new finding \(CVE-2015-5477\)\./), T)
+      await waitFor(() => expect(status).toHaveTextContent('Saved. 1 new finding (CVE-2015-5477).'), T)
+      // one read at a time: the page's line reads it, the line under the field shows the same answer
+      const n = reads
+      await new Promise((r) => setTimeout(r, 100))
+      expect(reads).toBe(n)
+    } finally {
+      FOLLOW_POLL.fast = fast
+    }
   })
 
   it('a typed system is checked before it is sent; a refusal stays in the dialog with the box\'s words', async () => {

@@ -59,8 +59,8 @@ describe('outcome words', () => {
   })
 
   it('several answers made as one action are one outcome: counts added, the least settled state', () => {
-    const o = combineOutcomes([outcome({ closed: ['CVE-1'], questions: { removed: 1 } }), undefined, outcome({ state: 'pending', closed: ['CVE-2'], questions: { removed: 1 }, follow: { after: 9 } })])!
-    expect(o).toMatchObject({ state: 'pending', closed: { count: 2, cves: ['CVE-1', 'CVE-2'] }, questions: { removed: 2 }, follow: { after: 9 } })
+    const o = combineOutcomes([outcome({ closed: ['CVE-1'], questions: { removed: 1 } }), undefined, outcome({ state: 'pending', closed: ['CVE-2'], questions: { removed: 1 }, follow: { after: 9, other_changes: false } })])!
+    expect(o).toMatchObject({ state: 'pending', closed: { count: 2, cves: ['CVE-1', 'CVE-2'] }, questions: { removed: 2 }, follow: { after: 9, other_changes: false } })
     expect(o.unchanged_why).toBeUndefined()
     expect(combineOutcomes([undefined])).toBeUndefined()
     expect(combineOutcomes([outcome(), outcome()])!.unchanged_why).toMatch(/no finding or question changed/)

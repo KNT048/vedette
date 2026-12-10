@@ -1,6 +1,9 @@
 package findings
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // A range the vendor states for one release line in its own notation (VersionRange.VendorBranch) holds for a version written as
 // plain numbers only: any other writing is Unknown, never inside and never outside.
@@ -114,7 +117,7 @@ func branchVuln(origin, from string, rows ...Affected) Vuln {
 	return Vuln{CVE: "CVE-2026-91002", NVDAnswered: true, Published: uncNew, Origin: origin, RangesFrom: from, Affected: rows}
 }
 
-func closedBy(a Asset, v Vuln, have bool) bool {
+func matchSaysNotAffected(a Asset, v Vuln, have bool) bool {
 	var h map[string]bool
 	if have {
 		h = map[string]bool{v.CVE: true}
@@ -125,7 +128,7 @@ func closedBy(a Asset, v Vuln, have bool) bool {
 // Adding the vendor's range for one release line to a CVE never turns a pair that was not closed into a closed one, whatever the
 // version, whether or not a finding is open: the one exception is a version at or past the range's end on the range's own train, which
 // carries the vendor's fix. Checked on a grid beside no other row, beside NVD's row of another line and beside a partial list.
-func TestVendorBranch_AddingARowNeverClosesBeyondItsOwnTrain(t *testing.T) {
+func TestVendorBranch_AddingARowNeverMakesTheMatchSayNotAffectedBeyondItsOwnTrain(t *testing.T) {
 	t.Parallel()
 	nvd11 := Affected{CPE: "cpe:2.3:a:frrouting:frrouting:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "11.0.0", EndExcl: "11.0.2"}}
 	gen104 := Affected{CPE: "cpe:2.3:*:frrouting:frrouting:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "10.4.0", EndExcl: "10.4.9"}}
@@ -156,7 +159,7 @@ func TestVendorBranch_AddingARowNeverClosesBeyondItsOwnTrain(t *testing.T) {
 		for _, br := range branches {
 			for _, ver := range br.versions {
 				for _, have := range []bool{false, true} {
-					without, with := closedBy(frrAsset(ver), b.mk(), have), closedBy(frrAsset(ver), b.mk(br.row), have)
+					without, with := matchSaysNotAffected(frrAsset(ver), b.mk(), have), matchSaysNotAffected(frrAsset(ver), b.mk(br.row), have)
 					if with && !without && !br.pastFixOn(ver) {
 						t.Errorf("%s + %s, %s, finding open %v: the row closed a pair that stayed open without it", b.name, br.name, ver, have)
 					}
@@ -166,14 +169,16 @@ func TestVendorBranch_AddingARowNeverClosesBeyondItsOwnTrain(t *testing.T) {
 	}
 }
 
-// A device past the fix of the vendor's range on that range's own train is closed, so a finding the range opened does not stay open
-// after the update; a device on another train is not (the train is what the range's start and end share, not a fixed major.minor).
-func TestVendorBranch_PastItsFixOnItsOwnTrainCloses(t *testing.T) {
+// The match reads a device at or past the end of the vendor's range, on that range's own train, as carrying the fix (not affected,
+// no question); a device on another train or line, or inside the range, is not read so (the train is what the range's start and end
+// share, not a fixed major.minor). What becomes of an open finding then is the closing gate's: see
+// TestVendorBranch_UpdatePastItsFixHoldsTheFindingForAPerson.
+func TestVendorBranch_MatchReadsTheFixOfItsOwnTrain(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		row    Affected
-		ver    string
-		closed bool
+		row         Affected
+		ver         string
+		notAffected bool
 	}{
 		{frrBranch("10.5.0", "10.5.6"), "10.5.3", false},
 		{frrBranch("10.5.0", "10.5.6"), "10.5.6", true},
@@ -182,8 +187,8 @@ func TestVendorBranch_PastItsFixOnItsOwnTrainCloses(t *testing.T) {
 		{frrBranch("7.2.3.1", "7.2.3.15"), "7.2.3.20", true},
 		{frrBranch("7.2.3.1", "7.2.3.15"), "7.2.4.2", false},
 	} {
-		if got := closedBy(frrAsset(tc.ver), branchVuln(RangeCNA, RangesCVEOrgPartial, tc.row), true); got != tc.closed {
-			t.Errorf("%+v, %s: closed = %v, want %v", tc.row.Range, tc.ver, got, tc.closed)
+		if got := matchSaysNotAffected(frrAsset(tc.ver), branchVuln(RangeCNA, RangesCVEOrgPartial, tc.row), true); got != tc.notAffected {
+			t.Errorf("%+v, %s: matcher says not affected = %v, want %v", tc.row.Range, tc.ver, got, tc.notAffected)
 		}
 	}
 }
@@ -194,7 +199,58 @@ func TestVendorBranch_StartInsideALineDoesNotCloseAnotherLine(t *testing.T) {
 	t.Parallel()
 	nvd := Affected{CPE: "cpe:2.3:a:frrouting:frrouting:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "11.0.0", EndExcl: "11.0.2"}}
 	v := branchVuln(RangeNVD, "", nvd, frrBranch("10.5.2", "10.5.6"))
-	if closedBy(frrAsset("10.4.1"), v, true) {
+	if matchSaysNotAffected(frrAsset("10.4.1"), v, true) {
 		t.Error("line 10.4 was closed by a range of line 10.5")
+	}
+}
+
+func branchDevice(ver string) Asset {
+	return Asset{ID: "a-1", Name: "router-01", OS: "Alpine Linux 3.22", AgentOS: "Alpine Linux 3.22",
+		Software: []Software{{ID: "s-frr", Display: "FRRouting", Vendor: "FRRouting", Product: "FRRouting", Version: ver, Source: "agent"}}}
+}
+
+// A finding the vendor's range for one release line opened stays open when the device is updated past that range's end: the match sees
+// the fix of the range's own train, but the range is no statement the closing gate can read as the vendor's, so the gate holds the
+// finding (held, no_proof) for a person to confirm; it never closes it by itself. A device that moved to another train or line is held
+// alike: nothing proves the finding gone, whichever way the version moved.
+func TestVendorBranch_UpdatePastItsFixHoldsTheFindingForAPerson(t *testing.T) {
+	t.Parallel()
+	gen104 := Affected{CPE: "cpe:2.3:*:frrouting:frrouting:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "10.4.0", EndExcl: "10.4.9"}}
+	for _, tc := range []struct {
+		name     string
+		v        Vuln
+		from, to string
+	}{
+		{"past the end", branchVuln(RangeCNA, RangesCVEOrgPartial, frrBranch("10.5.0", "10.5.6")), "10.5.3", "10.5.7"},
+		{"at the end", branchVuln(RangeCNA, RangesCVEOrgPartial, frrBranch("10.5.0", "10.5.6")), "10.5.3", "10.5.6"},
+		{"beside a partial list of another line", branchVuln(RangeCNA, RangesCVEOrgPartial, gen104, frrBranch("10.5.0", "10.5.6")), "10.5.3", "10.5.7"},
+		{"four-part train", branchVuln(RangeCNA, RangesCVEOrgPartial, frrBranch("7.2.3.1", "7.2.3.15")), "7.2.3.5", "7.2.3.20"},
+		{"another train", branchVuln(RangeCNA, RangesCVEOrgPartial, frrBranch("7.2.3.1", "7.2.3.15")), "7.2.3.5", "7.2.4.2"},
+		{"another line", branchVuln(RangeCNA, RangesCVEOrgPartial, frrBranch("10.5.0", "10.5.6")), "10.5.3", "10.6.1"},
+	} {
+		e := newEnv(t)
+		e.inv.assets["a-1"] = AssetView{ID: "a-1", Name: "router-01", Hostname: ptr("router-01"), IP: "192.0.2.31", Kind: "router", Approved: true}
+		dev := branchDevice(tc.from)
+		pass := func() Finding {
+			t.Helper()
+			e.advance(time.Hour)
+			dev.Software[0].SeenAt = *e.clock
+			if _, err := e.svc.UpsertFromMatch(t.Context(), dev, []Vuln{tc.v}); err != nil {
+				t.Fatal(err)
+			}
+			return e.only(t)
+		}
+		if f := pass(); f.State != StateOpen || !f.Detected {
+			t.Fatalf("%s: before the update the vendor's range must open the finding: state %s detected %v", tc.name, f.State, f.Detected)
+		}
+		dev.Software[0].Version = tc.to
+		f := pass()
+		if f.State != StateOpen || f.Resolution != "" {
+			t.Errorf("%s: the finding was handled by the update: state %s resolution %q", tc.name, f.State, f.Resolution)
+		}
+		if f.held() != GateCause("no_proof") {
+			t.Errorf("%s: held %q, want held (no_proof) for a person to confirm", tc.name, f.held())
+		}
+		t.Logf("%s: held=%q events=%d summary=%q", tc.name, f.held(), e.heldEvents(t, f.ID), f.Evidence.Summary)
 	}
 }

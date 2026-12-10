@@ -1257,6 +1257,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   releases inside one kernel series (its stable kernel moves to them; a release never changes series), and a long-term-support
   series shipped as a source of its own (Debian 11's linux-6.1, signed by linux-signed-6.1-amd64) is judged by that source's rows.
   `TestDistroKernelOnceOnTheRunningKernel`, `TestCount_DistributionKernelFindings`, `TestMatchAsset_DebianKernelComparesOnlyInsideItsSeries`.
+  Only those distributions' kernels are their builds: an agent's reading whose origin is `upstream` (`PkgOriginUpstream`, not
+  packaged: agent-intake's Kernel row of an Alpine or Arch machine, the upstream stable release it runs, read from uname -r) is the
+  upstream build at that release (`swInfo.runningUpstream`): `distroBuilt` is false and its build is upstream, so NVD's ranges and
+  the upstream project's records open its finding and the closing gate proves it gone from them once the machine runs a fixed release,
+  and no distribution's data (Alpine's secdb lists fixed apk releases of the package, not the kernel that runs) speaks for it. Every
+  other Linux kernel row (a deb or rpm Kernel line, a person's entry, a scan's) is judged as before; only a reading of the Linux
+  kernel's identity is ever one. Agent-intake makes the row only when the package it names is of the same upstream release as uname -r.
+  An Alpine -r1 or Arch archN build that backports a fix under the same upstream release keeps the finding open (the safe direction),
+  and a vendor's kernel packaged for Alpine (postmarketOS and the like) is judged by NVD's ranges as well. A person's correction of
+  such a row is their own entry, without the mark: its finding is held open by the closing gate, never closed wrongly.
+  `TestReporterKernel_AlpineRunningKernelOpensAndClosesByNVD`, `TestReporterKernel_ArchRunningKernelOpensAndClosesByNVD`,
+  `TestReporterKernel_UbuntuKernelRowStaysTheDistributions` (cmd/vedette).
 - **INV-15** A Windows release line is judged by its build revision against Microsoft's fixed builds (`windows.go`).
 - **INV-15a** An entry whose NVD list names only Windows releases older than the device's (by build, or releases before Windows 10)
   states nothing about the device's release: that the list leaves it out is never a proof, however long the list has stood (CISA's or

@@ -24,6 +24,11 @@ const PkgOriginDistribution = "distribution"
 // (core/observe.OriginVendor). Such a package is its upstream product, never the distribution's build, whatever its version looks like.
 const PkgOriginVendor = "vendor"
 
+// PkgOriginUpstream is Software.PkgOrigin of an agent's reading that is the upstream release the machine runs, of a build with no fixes
+// of its distribution's own under it (core/observe.OriginUpstream): the running kernel of Alpine or Arch Linux, read from uname -r. It
+// is not a package row (Packaged false): its build is the upstream one (swInfo.build), and it is no distribution's build (distroBuilt).
+const PkgOriginUpstream = "upstream"
+
 // ReasonReleasedAfterFix is the reason of a proof that the device's release was published after the distribution fixed the CVE in every
 // release its data lists for the package: the coverage's source of such a decided pair (Coverage.Decided "by").
 const ReasonReleasedAfterFix = "released_after_fix"

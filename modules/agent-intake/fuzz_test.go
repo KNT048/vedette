@@ -1,6 +1,7 @@
 package agentintake
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -65,6 +66,8 @@ func FuzzParseEnroll(f *testing.F) {
 func FuzzParseConfig(f *testing.F) {
 	for _, s := range []string{
 		`{"node_key":"` + strings.Repeat("a", 43) + `"}`, `{"node_key":"` + strings.Repeat("A-_", 14) + `a"}`, `{"node_key":""}`, `{"node_key":5}`, `{}`, `{"node_key":"x","extra":{"a":[1,2,3]}}`, `[]`, `{`, ``,
+		`{"node_key":"` + strings.Repeat("a", 43) + `","reporter":"2"}`, `{"node_key":"` + strings.Repeat("a", 43) + `","reporter":"02"}`,
+		`{"node_key":"` + strings.Repeat("a", 43) + `","reporter":"-1"}`, `{"node_key":"` + strings.Repeat("a", 43) + `","reporter":2}`,
 	} {
 		f.Add([]byte(s))
 	}
@@ -73,8 +76,12 @@ func FuzzParseConfig(f *testing.F) {
 		if err := req.Decode(jx.DecodeBytes(b)); err != nil {
 			return
 		}
-		if k, ok := parseConfig(&req); ok && (!nodeKeyRE.MatchString(k) || len(k) != 43) {
-			t.Fatalf("accepted key %q", k)
+		in, ok := parseConfig(&req)
+		if ok && (!nodeKeyRE.MatchString(in.nodeKey) || len(in.nodeKey) != 43) {
+			t.Fatalf("accepted key %q", in.nodeKey)
+		}
+		if in.reporter != 0 && (!ok || in.reporter < 1 || in.reporter > 9999 || strconv.Itoa(in.reporter) != req.Reporter.Value) {
+			t.Fatalf("accepted reporter version %d from %q", in.reporter, req.Reporter.Value)
 		}
 	})
 }

@@ -1055,7 +1055,7 @@ CREATE TABLE intake_osquery_nodes (
     -- fetched its config twice), report_every_s the longest interval of the schedule the box last gave it without its speed-ups (it delivers results at least that often).
     call_every_s    INTEGER NOT NULL DEFAULT 300 CHECK (call_every_s BETWEEN 60 AND 86400),
     call_gap_s      INTEGER CHECK (call_gap_s IS NULL OR call_gap_s BETWEEN 1 AND 172800),
-    report_every_s  INTEGER NOT NULL DEFAULT 3600 CHECK (report_every_s BETWEEN 60 AND 86400), refresh_at TEXT,
+    report_every_s  INTEGER NOT NULL DEFAULT 3600 CHECK (report_every_s BETWEEN 60 AND 86400), refresh_at TEXT, reporter_version INTEGER, kernel_package TEXT,
     UNIQUE (token_id, host_identifier)
 );
 

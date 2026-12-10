@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/knt048/vedette/core/pkgrel"
+	"github.com/knt048/vedette/core/platformid"
 )
 
 // The one software line (INV-50, INV-54): every reader of a device's software reads inv_software, whose row is the line and whose
@@ -57,10 +58,39 @@ type SoftwareLine struct {
 	// PackageLine: the line is a distribution package (packageLine), so a person gives its package release; false on firmware and on
 	// software with only the vendor's release, where a package release is refused (Edit, not_a_package).
 	PackageLine bool `json:"package_line"`
+	// Platform is a person's answer about the system the line runs on (INV-60), as the device page shows it; nil when none.
+	Platform *LinePlatform `json:"platform,omitempty"`
 
 	kev   []string // the match keys
 	live  bool     // a present line that is a person's (personsLine; declaredIdentity reads it)
 	state string
+}
+
+// LinePlatform is a person's answer about the system a line runs on (INV-60) as the device page shows it: what they said, who and when,
+// and whether it is set aside because the line's evidence moved. Clear = PATCH /inventory/devices/{id}/software/{sid} {platform: {}}.
+type LinePlatform struct {
+	Is    string   `json:"is,omitempty"`     // the system they said the line runs on ("Alpine Linux 3.23")
+	NotOn []string `json:"not_on,omitempty"` // the systems they said it does not run on, named in a sentence ("Alpine Linux")
+	By    string   `json:"by"`
+	At    string   `json:"at"`
+	// Aside is the line's evidence the answer was set aside at, in words ("nmap, port 2222"); "" while the answer holds.
+	Aside string `json:"aside,omitempty"`
+}
+
+// linePlatform is the stored answer of a line as LinePlatform; nil when there is none.
+func linePlatform(raw string) *LinePlatform {
+	p := readPlatformSaid(raw)
+	if p == nil {
+		return nil
+	}
+	out := &LinePlatform{Is: p.Is, By: p.By, At: p.At}
+	for _, id := range p.Not {
+		out.NotOn = append(out.NotOn, cmp.Or(platformid.Name(id), id))
+	}
+	if p.Aside != "" {
+		out.Aside = basisWords(p.Aside)
+	}
+	return out
 }
 
 // CorrectedFrom is what a source reads of a line a person gave another version: its source and version.
@@ -147,7 +177,7 @@ func loadSoftware(ctx context.Context, q querier, sub string, idx map[string]int
 // softwareLines reads the shown lines of one device with their readings: the other readings, a person's entry and what the sources
 // read against it. KevCVEs is left empty (the caller asks feeds when it shows them).
 func softwareLines(ctx context.Context, q querier, assetID string) ([]SoftwareLine, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+lineCols+`, ifnull(s.not_installed_at, ''), ifnull(s.not_installed_by, '')
+	rows, err := q.QueryContext(ctx, `SELECT `+lineCols+`, ifnull(s.not_installed_at, ''), ifnull(s.not_installed_by, ''), ifnull(s.platform, '')
 		FROM inv_software s WHERE s.asset_id = ? AND `+shownLine+` ORDER BY s.display, s.id`, assetID)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read software: %w", err)
@@ -156,11 +186,14 @@ func softwareLines(ctx context.Context, q querier, assetID string) ([]SoftwareLi
 	idx := map[string]int{}
 	marked := map[string][2]string{} // line id: when and by whom it was marked not installed
 	for rows.Next() {
-		var at, by string
-		_, l, err := scanLine(scanInto{rows, []any{&at, &by}})
+		var at, by, platform string
+		_, l, err := scanLine(scanInto{rows, []any{&at, &by, &platform}})
 		if err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read software: %w", err)
+		}
+		if l.state == statePresent {
+			l.Platform = linePlatform(platform)
 		}
 		marked[l.ID] = [2]string{at, by}
 		idx[l.ID] = len(out)

@@ -23,6 +23,7 @@ import type { AssetKind } from '@/lib/types'
 import type { DeviceDetail, Observation } from './types'
 import { changedFindings, focusResult, useIdentityWords, type IdentityOutcome } from './identityOutcome'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
+import { OS_FAMILIES, otherSystem, pickOf, RELEASE_RE } from './osChoices'
 
 type Observed = NonNullable<DeviceDetail['asset']['os']>
 type OsCorrection = NonNullable<DeviceDetail['asset']['os_correction']>
@@ -155,15 +156,24 @@ function useSaved(out: IdentityOutcome) {
   return { saved: seq !== null, result, onSaved: setSeq }
 }
 
-type OsChoice = 'detected' | 'mine' | 'other' | `read:${string}`
+type OsChoice = 'detected' | 'mine' | 'list' | 'other' | `read:${string}`
 
-/** Edit the OS: what Vedette detects (the person's value goes, the sources decide again), one of the values a source read, or
- *  another one typed. The value a person sets is used on every page and to match vulnerabilities until they go back. */
+/** The release Select's option for a release the list does not hold (typed). */
+const TYPED = '\u0000typed'
+
+/** Edit the OS: what Vedette detects (the person's value goes, the sources decide again), one of the values a source read, a system
+ *  picked from the list (family, then release), or, last, one not in the list typed. The value a person sets is used on every page
+ *  and for every finding of the device until they go back; when the device itself states another system, the dialog says so before
+ *  the save. */
 export function OsDialog({ d, out, open, onOpenChange }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void }) {
   return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <OsForm d={d} out={out} onClose={() => onOpenChange(false)} /> : null}</Dialog>
 }
 
 const badOs = (v: string) => v.length > 200 || /[<>\p{Cc}\p{Cf}]/u.test(v)
+
+/** A source that is the device's own word about its OS: its agent, its SNMP answer, a statement it makes about itself (LLDP, its web
+ *  page, its SIP answer). A scan's fingerprint or a passive hint is not. */
+const ownWord = (o: Observed) => o.source === 'agent' || o.source === 'snmp' || (!!o.basis && o.basis.startsWith('stated'))
 
 function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void }) {
   const { t } = useTranslation('inventory')
@@ -174,6 +184,11 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
   const [reads] = useState(() => readingsOf(d.observations, 'os').filter((o) => !detected || !same(o.value, detected.value)))
   const mine = c ? reads.find((o) => same(o.value, c.value)) : undefined
   const [choice, setChoice] = useState<OsChoice>(!c ? 'detected' : mine ? `read:${mine.value}` : 'mine')
+  // the list starts on the system in use (a person's, else what is detected), so a new release is one pick
+  const [start] = useState(() => pickOf(c?.value ?? detected?.value ?? ''))
+  const [family, setFamily] = useState(start?.family.id ?? '')
+  const [release, setRelease] = useState(start?.family.releases ? start.release : '')
+  const [typedRelease, setTypedRelease] = useState(start && !start.family.releases ? start.release : '')
   const [text, setText] = useState('')
   const [tried, setTried] = useState(false)
   const done = useSaved(out)
@@ -182,43 +197,103 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
     mutationFn: (os: string) => out.run({ field: 'os', lead: t('identity.saved'), write: () => api.patch<WithOutcome>(path, { os }).then(follow) }),
     onSuccess: done.onSaved,
   })
+  const fam = OS_FAMILIES.find((f) => f.id === family)
+  const typing = !!fam && (!fam.releases || release === TYPED)
+  const rel = typing ? typedRelease.trim() : release
   const typed = text.trim()
   const textError = choice !== 'other' ? '' : !typed ? (tried ? t('identity.os.otherEmpty') : '') : badOs(typed) ? t('identity.os.otherBad') : ''
+  const familyError = choice === 'list' && tried && !fam ? t('identity.os.listFamilyEmpty') : ''
+  const releaseError = choice !== 'list' || !fam ? '' : !rel ? (tried ? t(typing ? 'identity.os.listReleaseType' : 'identity.os.listReleaseEmpty', { example: fam.example ?? '' }) : '')
+    : typing && !RELEASE_RE.test(rel) ? t('identity.os.listReleaseBad') : ''
+  /** The OS name the choice stands for; null while it is not complete. */
+  const chosen = (): string | null => {
+    if (choice === 'detected') return detected?.value ?? null
+    if (choice === 'mine') return c?.value ?? null
+    if (choice === 'other') return typed && !badOs(typed) ? typed : null
+    if (choice === 'list') return fam && rel && (!typing || RELEASE_RE.test(rel)) ? fam.format(rel) : null
+    return choice.slice(5)
+  }
   /** What PATCH sends for the choice: "" goes back to what Vedette detects; null changes nothing. */
   const value = (): string | null => {
     if (choice === 'detected') return c ? '' : null
     if (choice === 'mine') return null
-    const v = choice === 'other' ? typed : choice.slice(5)
-    return c && c.value === v ? null : v
+    const v = chosen()
+    if (v === null || (c && c.value === v)) return null
+    // what the sources detect, picked from the list or typed: no person's OS to pin (it would hide a later release they read)
+    if (detected && same(v, detected.value)) return c ? '' : null
+    return v
   }
   function submit(e: FormEvent) {
     e.preventDefault()
     setTried(true)
     if (save.isPending || done.saved) return
     if (choice === 'other' && (!typed || badOs(typed))) { document.getElementById(`${id}-typed`)?.focus(); return }
+    if (choice === 'list' && chosen() === null) { document.getElementById(!fam ? `${id}-family` : typing ? `${id}-release-typed` : `${id}-release`)?.focus(); return }
     const v = value()
     if (v === null) { onClose(); return }
     save.mutate(v)
   }
+  // the device's own word about its OS, when what is chosen names another system: said before the save, not after
+  const own = detected && ownWord(detected) ? detected : null
+  const next = choice === 'detected' ? null : chosen()
+  const overrides = own && next && otherSystem(next, own.value) ? statedBy(t, own) : null
+  // the choice is what the sources detect: nothing is pinned, so nothing is used "until you go back"
+  const followsSources = !!next && !!detected && same(next, detected.value)
+  const now = c ? `${c.value} · ${t('identity.setByHand', { date: fmtDate(c.set_at) })}` : d.asset.os ? `${d.asset.os.value} · ${seenText(t, d.asset.os)}` : null
   const option = (key: OsChoice, n: string, label: ReactNode, sub: string | null) => <Choice key={key} id={`${id}-${n}`} value={key} label={label} sub={sub} />
   return (
     <DialogContent title={t('identity.os.title')} description={t('identity.os.description')}>
       <form onSubmit={submit} noValidate className="grid gap-4">
+        <p className="text-sm [overflow-wrap:anywhere]" data-testid="os-now">
+          <span className="font-medium">{t('identity.os.now')}</span> {now ?? <span className="text-muted">{t('identity.os.detectedNone')}</span>}
+        </p>
         <div className="grid gap-2">
           <p id={`${id}-legend`} className="text-sm font-medium">{t('identity.os.legend')}</p>
-          <RadioGroup value={choice} aria-labelledby={`${id}-legend`} disabled={done.saved} onValueChange={(v) => setChoice(v as OsChoice)} className="gap-2.5">
+          <RadioGroup value={choice} aria-labelledby={`${id}-legend`} disabled={done.saved} onValueChange={(v) => { setChoice(v as OsChoice); setTried(false) }} className="gap-2.5">
             {option('detected', 'detected', t('identity.os.detected'), detected ? `${detected.value} · ${seenText(t, detected)}` : t('identity.os.detectedNone'))}
             {reads.map((o, i) => option(`read:${o.value}`, `read-${i}`, o.value, seenText(t, o)))}
             {c && !mine ? option('mine', 'mine', c.value, t('identity.setByHand', { date: fmtDate(c.set_at) })) : null}
+            {option('list', 'list', t('identity.os.list'), null)}
             {option('other', 'other', t('identity.os.other'), null)}
           </RadioGroup>
         </div>
+        {choice === 'list' ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label={t('identity.os.listFamily')} htmlFor={`${id}-family`} error={familyError || undefined}>
+              <Select id={`${id}-family`} className="w-full" value={family} disabled={done.saved}
+                onChange={(e) => { setFamily(e.target.value); setRelease(''); setTypedRelease(''); setTried(false) }}>
+                {!fam ? <option value="" disabled>{t('identity.os.listChoose')}</option> : null}
+                {OS_FAMILIES.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </Select>
+            </Field>
+            {fam?.releases ? (
+              <Field label={t('identity.os.listRelease')} htmlFor={`${id}-release`} error={(!typing && releaseError) || undefined}>
+                <Select id={`${id}-release`} className="w-full" value={release} disabled={done.saved} onChange={(e) => { setRelease(e.target.value); setTried(false) }}>
+                  {!release ? <option value="" disabled>{t('identity.os.listChoose')}</option> : null}
+                  {fam.releases.map((r) => <option key={r} value={r}>{r}</option>)}
+                  <option value={TYPED}>{t('identity.os.listAnother')}</option>
+                </Select>
+              </Field>
+            ) : null}
+            {typing ? (
+              <Field label={fam.releases ? t('identity.os.listReleaseTyped') : t('identity.os.listRelease')} htmlFor={`${id}-release-typed`} hint={fam.example ? t('identity.os.listReleaseHint', { example: fam.example }) : undefined} error={releaseError || undefined}>
+                <Input id={`${id}-release-typed`} value={typedRelease} maxLength={40} readOnly={done.saved} onChange={(e) => { setTypedRelease(e.target.value); setTried(false) }} />
+              </Field>
+            ) : null}
+          </div>
+        ) : null}
         {choice === 'other' ? (
           <Field label={t('identity.os.otherLabel')} htmlFor={`${id}-typed`} hint={t('identity.os.otherHint')} error={textError || undefined}>
             <Input id={`${id}-typed`} autoFocus value={text} maxLength={200} readOnly={done.saved} onChange={(e) => setText(e.target.value)} />
           </Field>
         ) : null}
-        {choice !== 'detected' && !done.saved ? <p className="text-meta text-warn">{t('identity.os.everywhere')}</p> : null}
+        {choice === 'list' && next && !done.saved ? (
+          <p className="text-meta [overflow-wrap:anywhere]" data-testid="os-will-be">
+            {detected && same(next, detected.value) ? t(c ? 'identity.os.isDetectedBack' : 'identity.os.isDetected', { os: next }) : t('identity.os.willBe', { os: next })}
+          </p>
+        ) : null}
+        {overrides && !done.saved ? <p className="text-meta text-warn [overflow-wrap:anywhere]" data-testid="os-overrides">{t('identity.os.overrides', { theirs: upperFirst(overrides) })}</p>
+          : choice !== 'detected' && !followsSources && !done.saved ? <p className="text-meta text-warn">{t('identity.os.everywhere')}</p> : null}
         <DialogFooter error={save} result={done.result}>
           {done.saved ? <Button variant="primary" autoFocus onClick={onClose}>{t('common:done')}</Button> : <>
             <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>
@@ -229,6 +304,8 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
     </DialogContent>
   )
 }
+
+const upperFirst = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s)
 
 type KindChoice = 'detected' | 'other' | `read:${string}`
 

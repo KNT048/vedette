@@ -396,7 +396,7 @@ SELECT c.cve, 'cisa', 'cisa-kev', 'microsoft', 'windows', 'test flaw', '2026-12-
 SELECT cve, 'exploited', 'msrc', '`+now+`', '`+now+`', '`+now+`', 1 FROM feeds_cve WHERE cve IN `+reached(30))
 	exec("public exploits seen again", `UPDATE feeds_signal SET last_seen = '`+now+`' WHERE source = 'exploit-db'`)
 	exec("a distribution rewritten", rewriteSQL("feeds_distro_fix", `source_id = 'ubuntu-osv'`)...)
-	exec("distribution fixes changed", `UPDATE feeds_distro_fix SET fixed = fixed || '.1' WHERE fixed <> '' AND cve IN (SELECT cve FROM feeds_distro_fix WHERE fixed <> '' ORDER BY cve LIMIT 60)`)
+	exec("distribution fixes changed", `UPDATE feeds_distro_fix SET fixed_version = fixed_version || '.1' WHERE fixed_version <> '' AND cve IN (SELECT cve FROM feeds_distro_fix WHERE fixed_version <> '' ORDER BY cve LIMIT 60)`)
 	exec("EPSS moved", `UPDATE feeds_epss SET epss = min(1, epss + 0.01) WHERE cve IN `+reached(500))
 	exec("fix history rewritten", rewriteSQL("feeds_fix_history", `cve IN (SELECT cve FROM feeds_fix_history ORDER BY cve LIMIT 40)`)...)
 	exec("the CNA list", `UPDATE feeds_cna SET may_be_vendor = 1 - may_be_vendor WHERE short_name IN (SELECT short_name FROM feeds_cna ORDER BY short_name LIMIT 20)`)

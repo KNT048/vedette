@@ -289441,12 +289441,19 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) encodeFields(e *jx.Encod
 			s.Outcome.Encode(e)
 		}
 	}
+	{
+		if s.Previous.Set {
+			e.FieldStart("previous")
+			s.Previous.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidOK = [3]string{
+var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidOK = [4]string{
 	0: "changed",
 	1: "ok",
 	2: "outcome",
+	3: "previous",
 }
 
 // Decode decodes InventoryPatchInventoryDevicesIDSoftwareSidOK from json.
@@ -289491,6 +289498,16 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) Decode(d *jx.Decoder) er
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"outcome\"")
+			}
+		case "previous":
+			if err := func() error {
+				s.Previous.Reset()
+				if err := s.Previous.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previous\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -289544,6 +289561,99 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) MarshalJSON() ([]byte, e
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) encodeFields(e *jx.Encoder) {
+	{
+		if s.Is.Set {
+			e.FieldStart("is")
+			s.Is.Encode(e)
+		}
+	}
+	{
+		if s.Not != nil {
+			e.FieldStart("not")
+			e.ArrStart()
+			for _, elem := range s.Not {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious = [2]string{
+	0: "is",
+	1: "not",
+}
+
+// Decode decodes InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious from json.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "is":
+			if err := func() error {
+				s.Is.Reset()
+				if err := s.Is.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is\"")
+			}
+		case "not":
+			if err := func() error {
+				s.Not = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Not = append(s.Not, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"not\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -289755,11 +289865,18 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) encodeFields(e 
 			e.ArrEnd()
 		}
 	}
+	{
+		if s.Replace.Set {
+			e.FieldStart("replace")
+			s.Replace.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform = [2]string{
+var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform = [3]string{
 	0: "is",
 	1: "not",
+	2: "replace",
 }
 
 // Decode decodes InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform from json.
@@ -289798,6 +289915,16 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Decode(d *jx.De
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"not\"")
+			}
+		case "replace":
+			if err := func() error {
+				s.Replace.Reset()
+				if err := s.Replace.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"replace\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -358744,6 +358871,55 @@ func (s OptNilInt) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilInt) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious as json.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious from json.
+func (o *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

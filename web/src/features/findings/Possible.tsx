@@ -560,7 +560,7 @@ export function inputOf(l: PossibleLine): LineInput {
  *  before its answers were worked out, the answer that the device runs another one. */
 export function LineInputDialog({ l, input, onClose }: { l: PossibleLine; input: Exclude<LineInput, null>; onClose: () => void }) {
   const sw = l.software!
-  if (input === 'platform') return <PlatformDialog rows={systemRowsOf(l)} onClose={onClose} />
+  if (input === 'platform') return <PlatformDialog rows={l.rows} onClose={onClose} />
   if (input === 'system') return <AnotherSystemDialog l={l} onClose={onClose} />
   return <VersionDialog sw={{ id: sw.id, display: sw.name, version: sw.version, package_line: input === 'package' }} assetId={l.device.id} deviceName={l.device.name} onClose={onClose} />
 }

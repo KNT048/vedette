@@ -413,6 +413,8 @@
       "listReleaseType": "Type the release.",
       "listReleaseBad": "Letters, digits and . _ ( ) + / - only, at most 40 characters.",
       "willBe": "Vedette stores it as {{os}}.",
+      "isDetected": "{{os}} is what Vedette detects: nothing is pinned, and it keeps following its sources.",
+      "isDetectedBack": "{{os}} is what Vedette detects: Save goes back to following its sources.",
       "other": "A system not in the list",
       "otherLabel": "System",
       "otherHint": "As the vendor names it, e.g. Junos OS 21.4R3",

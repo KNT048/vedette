@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
@@ -147,6 +147,31 @@ describe('the OS editor', () => {
     expect(sent).toEqual([{ os: 'JUNOS 21.4R3' }])
   })
 
+  it('the list starting on what Vedette detects pins nothing: Save sends nothing and the OS keeps following its sources', async () => {
+    const user = userEvent.setup()
+    const sent = patches()
+    renderApp('/devices/a-rt02')
+    const dialog = await openEditor(user)
+    await user.click(within(dialog).getByRole('radio', { name: 'Choose from the list' }))
+    expect(within(dialog).getByTestId('os-will-be')).toHaveTextContent('RouterOS 7.14 is what Vedette detects: nothing is pinned, and it keeps following its sources.')
+    expect(dialog).not.toHaveTextContent('Used on every page')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    expect(sent).toEqual([])
+    // a person's OS and the list on what the sources detect: Save goes back to them ("")
+    const user2 = userEvent.setup()
+    cleanup()
+    renderApp('/devices/a-sw02')
+    const d2 = await openEditor(user2)
+    await user2.click(within(d2).getByRole('radio', { name: 'Choose from the list' }))
+    await user2.selectOptions(within(d2).getByRole('combobox', { name: 'System' }), 'junos')
+    await user2.type(within(d2).getByRole('textbox', { name: 'Release' }), '15.1R7.9')
+    expect(within(d2).getByTestId('os-will-be')).toHaveTextContent('JUNOS 15.1R7.9 is what Vedette detects: Save goes back to following its sources.')
+    await user2.click(within(d2).getByRole('button', { name: 'Save' }))
+    await within(d2).findByTestId('dialog-result', undefined, T)
+    expect(sent).toEqual([{ os: '' }])
+  })
+
   it('a release from a list: Ubuntu writes its name as the device states it; another release is typed', async () => {
     const user = userEvent.setup()
     const sent = patches()
@@ -155,7 +180,10 @@ describe('the OS editor', () => {
     await user.click(within(dialog).getByRole('radio', { name: 'Choose from the list' }))
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'System' }), 'ubuntu')
     const release = within(dialog).getByRole('combobox', { name: 'Release' })
-    expect(release).toHaveValue('26.04 LTS')
+    expect(release).toHaveValue('') // another family: its release is the person's pick, never a default
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(within(dialog).getByText('Choose the release.')).toBeInTheDocument()
+    expect(sent).toEqual([])
     await user.selectOptions(release, '24.04 LTS')
     expect(within(dialog).getByTestId('os-will-be')).toHaveTextContent('Vedette stores it as Ubuntu 24.04 LTS.')
     expect(within(dialog).getByTestId('os-overrides')).toBeInTheDocument()

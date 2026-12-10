@@ -87,6 +87,24 @@ func TestWiringThePagesReadAPlatformQuestionAndItsAnswer(t *testing.T) {
 	}
 	if c, b := s.do("PATCH", "/inventory/devices/"+id+"/software/"+line, "operator", `{"platform":{"not":["alpine"]}}`); c != 200 || at(b, "changed") != true {
 		t.Fatalf("answer: %d %v", c, b)
+	} else if prev, ok := b["previous"]; !ok || prev != nil {
+		t.Fatalf("the line held no answer before: previous must be null, got %v (present %v)", prev, ok)
+	}
+	if c, b := s.do("PATCH", "/inventory/devices/"+id+"/software/"+line, "operator", `{"platform":{"not":["alpine"]}}`); c != 200 || at(b, "changed") != false {
+		t.Fatalf("the same answer again: %d %v", c, b)
+	} else if _, ok := b["previous"]; ok {
+		t.Fatalf("nothing changed, so nothing to undo: %v", b)
+	}
+	// another question's "Another system" on the same line, then its Undo: the first answer stays
+	c, b := s.do("PATCH", "/inventory/devices/"+id+"/software/"+line, "operator", `{"platform":{"not":["windows"]}}`)
+	if c != 200 || at(b, "previous", "not", 0) != "alpine" {
+		t.Fatalf("a second answer: %d %v", c, b)
+	}
+	if c, b := s.do("PATCH", "/inventory/devices/"+id+"/software/"+line, "operator", `{"platform":{"not":["alpine"],"replace":true}}`); c != 200 || at(b, "changed") != true {
+		t.Fatalf("undo of the second answer: %d %v", c, b)
+	}
+	if n, _ := at(softwareLine(), "platform", "not_on").([]any); len(n) != 1 || n[0] != "Alpine Linux" {
+		t.Fatalf("after the undo the line says %v", at(softwareLine(), "platform"))
 	}
 	p := at(softwareLine(), "platform")
 	if by, _ := at(p, "by").(string); at(p, "not_on", 0) != "Alpine Linux" || by == "" || at(p, "at") == nil || at(p, "aside") != nil {

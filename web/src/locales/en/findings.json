@@ -1561,7 +1561,6 @@
     "pick": "Choose the system it runs on.",
     "pickRelease": "Choose the release it runs on.",
     "or": "{{list}} or {{last}}",
-    "more": "{{list}} and {{count}} more",
     "decides_one": "Decides",
     "decides_other": "Decides {{count}} CVEs:",
     "andMore": "and {{count}} more",
@@ -1572,6 +1571,7 @@
     "same": "Nothing changed: {{software}} on {{device}} already had this answer.",
     "undo": "Undo",
     "undone": "Answer removed: Vedette asks again which system {{software}} on {{device}} runs on.",
+    "undoneBefore": "Answer taken back: {{software}} on {{device}} holds the answer it had before.",
     "drawerTitle": "Which system it runs on",
     "branches": "{{system}} ({{count}} releases)",
     "outcome": {
@@ -1580,6 +1580,22 @@
       "package": "Vedette then asks for the package release.",
       "version": "Vedette then asks for the version.",
       "unknown": "Vedette still cannot tell; the question stays."
+    },
+    "stillOpen_one": "{{count}} question still waits on {{device}}.",
+    "stillOpen_other": "{{count}} questions still wait on {{device}}.",
+    "byOutcome": {
+      "affected": "Affected (a finding opens): {{cves}}",
+      "not_affected": "Not affected (the question closes): {{cves}}",
+      "package": "Then asks the package release: {{cves}}",
+      "version": "Then asks the version: {{cves}}",
+      "unknown": "Still unknown, the question stays: {{cves}}"
+    },
+    "outcomeAll": {
+      "affected": "Affected: Vedette opens a finding for each of the {{count}} CVEs.",
+      "not_affected": "Not affected: the questions of all {{count}} CVEs close.",
+      "package": "Vedette then asks for the package release, for all {{count}} CVEs.",
+      "version": "Vedette then asks for the version, for all {{count}} CVEs.",
+      "unknown": "Vedette still cannot tell for any of the {{count}} CVEs; the questions stay."
     }
   }
 }

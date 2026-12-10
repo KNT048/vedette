@@ -73808,13 +73808,17 @@
                         "maxLength": 100
                       },
                       "not": {
-                        "description": "The systems it does not run on (\"Another system\"): added to the ones said before",
+                        "description": "The systems it does not run on (\"Another system\"): added to the ones said before, unless replace",
                         "maxItems": 16,
                         "type": "array",
                         "items": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9_]{0,19}$"
                         }
+                      },
+                      "replace": {
+                        "description": "true: the line holds exactly this answer afterwards (an Undo sending back `previous`); {} with it clears the answer",
+                        "type": "boolean"
                       }
                     },
                     "additionalProperties": false
@@ -73840,6 +73844,29 @@
                     "changed": {
                       "type": "boolean",
                       "description": "false: the line already said this; nothing was written and nothing is matched again"
+                    },
+                    "previous": {
+                      "description": "platform edits that changed the line: the answer it held before (system ids), to put back with {platform: previous, replace: true}; null when it held none ({platform: {}, replace: true} puts that back). Absent for other edits, when nothing changed, or when the answer before was set aside (no edit puts it back as it was)",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "is": {
+                              "type": "string"
+                            },
+                            "not": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "outcome": {
                       "description": "What came of the write for the findings of the devices it changed",

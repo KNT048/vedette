@@ -218,7 +218,10 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
     if (choice === 'detected') return c ? '' : null
     if (choice === 'mine') return null
     const v = chosen()
-    return v === null || (c && c.value === v) ? null : v
+    if (v === null || (c && c.value === v)) return null
+    // what the sources detect, picked from the list or typed: no person's OS to pin (it would hide a later release they read)
+    if (detected && same(v, detected.value)) return c ? '' : null
+    return v
   }
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -234,6 +237,8 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
   const own = detected && ownWord(detected) ? detected : null
   const next = choice === 'detected' ? null : chosen()
   const overrides = own && next && otherSystem(next, own.value) ? statedBy(t, own) : null
+  // the choice is what the sources detect: nothing is pinned, so nothing is used "until you go back"
+  const followsSources = !!next && !!detected && same(next, detected.value)
   const now = c ? `${c.value} · ${t('identity.setByHand', { date: fmtDate(c.set_at) })}` : d.asset.os ? `${d.asset.os.value} · ${seenText(t, d.asset.os)}` : null
   const option = (key: OsChoice, n: string, label: ReactNode, sub: string | null) => <Choice key={key} id={`${id}-${n}`} value={key} label={label} sub={sub} />
   return (
@@ -256,7 +261,7 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
           <div className="grid gap-3 md:grid-cols-2">
             <Field label={t('identity.os.listFamily')} htmlFor={`${id}-family`} error={familyError || undefined}>
               <Select id={`${id}-family`} className="w-full" value={family} disabled={done.saved}
-                onChange={(e) => { const f = OS_FAMILIES.find((x) => x.id === e.target.value); setFamily(e.target.value); setRelease(f?.releases?.[0] ?? ''); setTypedRelease(''); setTried(false) }}>
+                onChange={(e) => { setFamily(e.target.value); setRelease(''); setTypedRelease(''); setTried(false) }}>
                 {!fam ? <option value="" disabled>{t('identity.os.listChoose')}</option> : null}
                 {OS_FAMILIES.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </Select>
@@ -282,9 +287,13 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
             <Input id={`${id}-typed`} autoFocus value={text} maxLength={200} readOnly={done.saved} onChange={(e) => setText(e.target.value)} />
           </Field>
         ) : null}
-        {choice === 'list' && next && !done.saved ? <p className="text-meta [overflow-wrap:anywhere]" data-testid="os-will-be">{t('identity.os.willBe', { os: next })}</p> : null}
+        {choice === 'list' && next && !done.saved ? (
+          <p className="text-meta [overflow-wrap:anywhere]" data-testid="os-will-be">
+            {detected && same(next, detected.value) ? t(c ? 'identity.os.isDetectedBack' : 'identity.os.isDetected', { os: next }) : t('identity.os.willBe', { os: next })}
+          </p>
+        ) : null}
         {overrides && !done.saved ? <p className="text-meta text-warn [overflow-wrap:anywhere]" data-testid="os-overrides">{t('identity.os.overrides', { theirs: upperFirst(overrides) })}</p>
-          : choice !== 'detected' && !done.saved ? <p className="text-meta text-warn">{t('identity.os.everywhere')}</p> : null}
+          : choice !== 'detected' && !followsSources && !done.saved ? <p className="text-meta text-warn">{t('identity.os.everywhere')}</p> : null}
         <DialogFooter error={save} result={done.result}>
           {done.saved ? <Button variant="primary" autoFocus onClick={onClose}>{t('common:done')}</Button> : <>
             <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>

@@ -29,7 +29,7 @@ import { useAllPossible, usePossibleCheck, useRejectProposal, useReview } from '
 import { CheckWithAiButton } from './CheckWithAi'
 import { shortLine } from './parts'
 import { MitigateDialog } from './Mitigate'
-import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, systemRowsOf, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
+import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
 import { ConfirmDialog, HowItDecided, ReviewFacts } from './ReviewTab'
 import { PlatformAskHost, platformChoices, PlatformSummary, usePlatformAsk } from './PlatformQuestion'
 import { confidenceOf, evidenceUrl, researchOf } from './research'
@@ -214,7 +214,7 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
   const exploited = rows.filter((r) => r.exploited).length
   // a platform question opens in the list's host: the line leaves the list once it is answered, the dialog stays on the result
   const ask = usePlatformAsk()
-  const askFor = (n: Exclude<LineInput, null>) => (n === 'platform' && ask ? ask(systemRowsOf(l.line)) : setInput(n))
+  const askFor = (n: Exclude<LineInput, null>) => (n === 'platform' && ask ? ask.ask(l.line.rows) : setInput(n))
   return (
     <FixRow title={title} note={<span title={full}>{[full !== title ? full : '', exploited ? t('possible.line.exploited', { count: exploited }) : ''].filter(Boolean).join(' · ')}</span>}
       status={exploited ? 'exploited' : 'update_recommended'} severity={worstOf(rows)} count={l.items.length} open={open} onToggle={onToggle}>
@@ -302,7 +302,7 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
     return out.sort((a, b) => exploited(b) - exploited(a) || b.items.length - a.items.length || a.device.name.localeCompare(b.device.name))
   }, [all, picked, needle, t])
   return (
-    <PlatformAskHost>
+    <PlatformAskHost rows={q.data?.items ?? []}>
     <section id="possible" aria-label={t('tabs.review')} className="grid scroll-mt-4 gap-3">
       <QueryState query={q}>
         {(data) => (
@@ -373,7 +373,7 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   }, [all, picked, needle, t])
   if (!q.data) return null
   return (
-    <PlatformAskHost>
+    <PlatformAskHost rows={q.data?.items ?? []}>
     <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
       {all.length ? (
         <>

@@ -172873,6 +172873,11 @@ type InventoryPatchInventoryDevicesIDSoftwareSidOK struct {
 	Ok      bool `json:"ok"`
 	// What came of the write for the findings of the devices it changed.
 	Outcome OptOutcome `json:"outcome"`
+	// Platform edits that changed the line: the answer it held before (system ids), to put back with
+	// {platform: previous, replace: true}; null when it held none ({platform: {}, replace: true} puts that
+	// back). Absent for other edits, when nothing changed, or when the answer before was set aside (no
+	// edit puts it back as it was).
+	Previous OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious `json:"previous"`
 }
 
 // GetChanged returns the value of Changed.
@@ -172890,6 +172895,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) GetOutcome() OptOutcome 
 	return s.Outcome
 }
 
+// GetPrevious returns the value of Previous.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) GetPrevious() OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
+	return s.Previous
+}
+
 // SetChanged sets the value of Changed.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetChanged(val bool) {
 	s.Changed = val
@@ -172903,6 +172913,36 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetOk(val bool) {
 // SetOutcome sets the value of Outcome.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetOutcome(val OptOutcome) {
 	s.Outcome = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOK) SetPrevious(val OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) {
+	s.Previous = val
+}
+
+type InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious struct {
+	Is  OptString `json:"is"`
+	Not []string  `json:"not"`
+}
+
+// GetIs returns the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) GetIs() OptString {
+	return s.Is
+}
+
+// GetNot returns the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) GetNot() []string {
+	return s.Not
+}
+
+// SetIs sets the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetIs(val OptString) {
+	s.Is = val
+}
+
+// SetNot sets the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetNot(val []string) {
+	s.Not = val
 }
 
 type InventoryPatchInventoryDevicesIDSoftwareSidReq struct {
@@ -173018,8 +173058,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetVersion(val OptStrin
 type InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform struct {
 	// The system the line runs on, as the person chose it ("Alpine Linux 3.23").
 	Is OptString `json:"is"`
-	// The systems it does not run on ("Another system"): added to the ones said before.
+	// The systems it does not run on ("Another system"): added to the ones said before, unless replace.
 	Not []string `json:"not"`
+	// True: the line holds exactly this answer afterwards (an Undo sending back `previous`); {} with it
+	// clears the answer.
+	Replace OptBool `json:"replace"`
 }
 
 // GetIs returns the value of Is.
@@ -173032,6 +173075,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetNot() []stri
 	return s.Not
 }
 
+// GetReplace returns the value of Replace.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetReplace() OptBool {
+	return s.Replace
+}
+
 // SetIs sets the value of Is.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetIs(val OptString) {
 	s.Is = val
@@ -173040,6 +173088,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetIs(val OptSt
 // SetNot sets the value of Not.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetNot(val []string) {
 	s.Not = val
+}
+
+// SetReplace sets the value of Replace.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetReplace(val OptBool) {
+	s.Replace = val
 }
 
 type InventoryPatchInventorySensorsIDOK struct {
@@ -230489,6 +230542,74 @@ func (o OptNilInt) Get() (v int, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious returns new OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious with value set to v.
+func NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious(v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
+	return OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious is optional nullable InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious.
+type OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious struct {
+	Value InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious was set.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Reset() {
+	var v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetTo(v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Get() (v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Or(d InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
 	if v, ok := o.Get(); ok {
 		return v
 	}

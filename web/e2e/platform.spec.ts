@@ -46,17 +46,21 @@ test('the device OS from the list: the system the device states, its release typ
   await expect(dialog.getByTestId('os-now')).toContainText(/In use: FreeBSD · Set by hand on/)
   await dialog.getByRole('radio', { name: 'Choose from the list' }).click()
   await dialog.getByRole('combobox', { name: 'System' }).selectOption({ label: 'Juniper Junos OS' })
-  await dialog.getByRole('textbox', { name: 'Release' }).fill('15.1R7.9')
-  await expect(dialog.getByTestId('os-will-be')).toHaveText('Vedette stores it as JUNOS 15.1R7.9.')
-  await expect(dialog.getByTestId('os-overrides')).toHaveCount(0) // what the device itself states: no conflict
+  await dialog.getByRole('textbox', { name: 'Release' }).fill('21.4R3')
+  await expect(dialog.getByTestId('os-will-be')).toHaveText('Vedette stores it as JUNOS 21.4R3.')
+  await expect(dialog.getByTestId('os-overrides')).toHaveCount(0) // the system the device itself states: no conflict
   await dialog.getByRole('combobox', { name: 'System' }).selectOption({ label: 'FreeBSD' })
+  await expect(dialog.getByRole('combobox', { name: 'Release' })).toHaveValue('') // another family: the release is picked, never defaulted
+  await dialog.getByRole('combobox', { name: 'Release' }).selectOption('14.3')
   await expect(dialog.getByTestId('os-overrides')).toHaveText('The device states JUNOS 15.1R7.9 over SNMP; your choice overrides that on every page and for every finding of this device.')
+  // the OS the device states, from the list: no person's OS is pinned, Save goes back to the sources
   await dialog.getByRole('combobox', { name: 'System' }).selectOption({ label: 'Juniper Junos OS' })
   await dialog.getByRole('textbox', { name: 'Release' }).fill('15.1R7.9')
+  await expect(dialog.getByTestId('os-will-be')).toHaveText('JUNOS 15.1R7.9 is what Vedette detects: Save goes back to following its sources.')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog.getByTestId('dialog-result')).toHaveText(/^Saved\. 1 new finding \(CVE-2015-5477\)\./)
   await dialog.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByTestId('device-os')).toHaveText('JUNOS 15.1R7.9')
+  await expect(page.getByTestId('device-os')).toContainText('JUNOS 15.1R7.9')
   await expect(page.getByTestId('os-conflict')).toHaveCount(0)
   expect(errors).toEqual([])
 })

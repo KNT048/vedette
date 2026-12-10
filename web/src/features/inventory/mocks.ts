@@ -1028,7 +1028,7 @@ function recordSnmp(a: Asset, ans: SnmpAnswer) {
  *  (INV-6c). A row a person added is removed instead (DELETE). */
 /** INV-60: a person's answer about the system a line runs on (a platform question's choice), sent alone; {} clears it. "not" adds to
  *  what they said before. Findings matches the line again with it (applyPlatform). Never the device's OS. */
-function setPlatform(a: Asset, sid: string, b: { platform?: { is?: string; not?: string[] } } & Record<string, unknown>) {
+function setPlatform(a: Asset, sid: string, b: { platform?: { is?: string; not?: string[]; replace?: boolean } } & Record<string, unknown>) {
   const bad = () => fail(400, 'bad_platform', 'Say the system the software runs on (up to 100 characters, no < or >), or the systems it does not run on.')
   if (Object.keys(b).some((k) => k !== 'platform')) return fail(400, 'bad_edit', 'The system the software runs on is sent alone.')
   const p = b.platform ?? {}
@@ -1039,7 +1039,8 @@ function setPlatform(a: Asset, sid: string, b: { platform?: { is?: string; not?:
   if (!sw) return fail(404, 'not_found', 'No such software on this device.')
   if (a.software.some((c) => c.corrects === sw.id && c.not_installed)) return fail(400, 'bad_edit', 'This software is marked not installed: say what is installed before the system it runs on.')
   const prev = sw.platform
-  const next = is ? { is } : not.length ? { not: [...new Set([...(prev && !prev.is ? prev.not ?? [] : []), ...not])].sort() } : null
+  // "not" adds to what was said before, unless replace (an Undo putting back exactly the answer before)
+  const next = is ? { is } : not.length ? { not: [...new Set([...(prev && !prev.is && !p.replace ? prev.not ?? [] : []), ...not])].sort() } : null
   if (JSON.stringify(prev ? { is: prev.is, not: prev.not } : null) === JSON.stringify(next ? { is: next.is, not: next.not } : null)) {
     return HttpResponse.json({ ok: true, changed: false, outcome: startOutcome([a.id], false)() })
   }
@@ -1048,7 +1049,9 @@ function setPlatform(a: Asset, sid: string, b: { platform?: { is?: string; not?:
   assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: x.software.map((s) => (s.id === sw.id ? { ...s, platform: stored } : s)) } : x)))
   applyPlatform(a.id, sw.id, next)
   audit('inventory.software_platform', `${nameOf(a, a.kind)}: ${sw.display}`, `${prev?.is ?? (prev?.not ? `not ${prev.not.join(', ')}` : 'none')} → ${next?.is ?? (next?.not ? `not ${next.not.join(', ')}` : 'none')}`)
-  return HttpResponse.json({ ok: true, changed: true, outcome: done() })
+  // the answer before, for an Undo ({platform: previous, replace: true}); null when there was none
+  const previous = prev ? (prev.is ? { is: prev.is } : { not: prev.not ?? [] }) : null
+  return HttpResponse.json({ ok: true, changed: true, previous, outcome: done() })
 }
 
 function notInstalled(a: Asset, sid: string, b: { version?: string; pkg_version?: string; catalog_id?: string; vendor?: string; product?: string }) {

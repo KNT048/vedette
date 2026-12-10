@@ -544,9 +544,13 @@ export const endpoints = defineEndpoints([
       confirm: z.boolean().optional().describe('true: keep the version although the device itself states another release (after 409 contradicts_device)'),
       platform: z.object({
         is: z.string().max(100).optional().describe('The system the line runs on, as the person chose it ("Alpine Linux 3.23")'),
-        not: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,19}$/)).max(16).optional().describe('The systems it does not run on ("Another system"): added to the ones said before'),
+        not: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,19}$/)).max(16).optional().describe('The systems it does not run on ("Another system"): added to the ones said before, unless replace'),
+        replace: z.boolean().optional().describe('true: the line holds exactly this answer afterwards (an Undo sending back `previous`); {} with it clears the answer'),
       }).optional().describe('A person\'s answer about the system this software line runs on (INV-60), from a platform question\'s choice (findings UncheckedAnswer.platform); send it alone. A correction of the line, never of the device\'s OS. {} clears it. It holds while the line\'s evidence holds (its sources, the ports a scan read it on, the system its agent\'s OS names) and lapses with a history row when that changes. 400 bad_platform, bad_edit (with another field, or on a line marked not installed)'),
-    }), response: z.object({ ok: z.literal(true), changed: z.boolean().describe('false: the line already said this; nothing was written and nothing is matched again'), ...withOutcome }) },
+    }), response: z.object({ ok: z.literal(true), changed: z.boolean().describe('false: the line already said this; nothing was written and nothing is matched again'),
+      previous: z.object({ is: z.string().optional(), not: z.array(z.string()).optional() }).nullable().optional()
+        .describe('platform edits that changed the line: the answer it held before (system ids), to put back with {platform: previous, replace: true}; null when it held none ({platform: {}, replace: true} puts that back). Absent for other edits, when nothing changed, or when the answer before was set aside (no edit puts it back as it was)'),
+      ...withOutcome }) },
   { method: 'delete', path: '/inventory/devices/{id}/software/{sid}', summary: 'Remove manually declared software from a device; on a correction (INV-41) this clears it and the reported row matches again (audit inventory.clear_software_correction). Answers what came of it for the device\'s findings (200, outcome)', stories: ['S-INV-2'], role: 'operator', params: id.extend({ sid: z.string() }), response: z.object(withOutcome) },
   { method: 'get', path: '/inventory/catalog', summary: 'Suggest products by vendor or commercial name', stories: ['S-INV-2'], role: 'viewer', query: z.object({ q: z.string().max(80) }), response: CatalogResponse, example: { query: { q: 'forti' } } },
   { method: 'put', path: '/inventory/notify-new', summary: 'Turn alerts for new devices on or off', stories: ['S-INV-3'], role: 'operator', body: z.object({ enabled: z.boolean() }), response: z.object({ enabled: z.boolean() }) },

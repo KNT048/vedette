@@ -151,8 +151,9 @@ export function useDeviceAction(id: string) {
     /** INV-41: the package release (and/or version) of a row; on a row a sensor or agent reported this is a person's correction. */
     correct: useMutation({ mutationFn: ({ sid, ...b }: { sid: string; version?: string; pkg_version?: string; confirm?: boolean }) => api.patch<WithOutcome<{ ok: true; changed?: boolean }>>(`${base}/software/${encodeURIComponent(sid)}`, b).then(follow), onSuccess: inv }),
     /** INV-60: a person's answer about the system a software line runs on (a platform question's choice: `is` the system, `not` the
-     *  systems it does not run on); {} clears it. A correction of the line, never of the device's OS. */
-    platform: useMutation({ mutationFn: ({ sid, platform }: { sid: string; platform: { is?: string; not?: string[] } }) => api.patch<WithOutcome<{ ok: true; changed: boolean }>>(`${base}/software/${encodeURIComponent(sid)}`, { platform }).then(follow), onSuccess: inv }),
+     *  systems it does not run on); {} clears it; `replace` sets exactly it (an Undo sending back `previous`). A correction of the line,
+     *  never of the device's OS. */
+    platform: useMutation({ mutationFn: ({ sid, platform }: { sid: string; platform: { is?: string; not?: string[]; replace?: boolean } }) => api.patch<WithOutcome<{ ok: true; changed: boolean; previous?: { is?: string; not?: string[] } | null }>>(`${base}/software/${encodeURIComponent(sid)}`, { platform }).then(follow), onSuccess: inv }),
     /** INV-41 (6): the person says a row a scan, SNMP or an agent reported is not installed (its findings close); Clear = removeSoftware on the correction. */
     notInstalled: useMutation({ mutationFn: (sid: string) => api.patch<WithOutcome>(`${base}/software/${encodeURIComponent(sid)}`, { not_installed: true }).then(follow), onSuccess: inv }),
   }

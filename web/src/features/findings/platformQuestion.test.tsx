@@ -3,7 +3,7 @@
 // never the device's OS), and the dialog stays open on what really came of it, from the box's answer, with Undo ({} clears it).
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -16,7 +16,8 @@ import { assetsStore } from '@/mocks/stores'
 import { questions } from './modelMocks'
 import { sessionStore } from '@/mocks/stores'
 import { inputOf, LineInputDialog, linesOf } from './Possible'
-import { choicesOf, platformGroup } from './PlatformQuestion'
+import i18n from 'i18next'
+import { choicesOf, closedBy, consequence, decisionsOf, platformGroup, PlatformAskHost, PlatformSummary } from './PlatformQuestion'
 import type { PossibleRow, UncheckedAnswer } from './types'
 
 vi.mock('sonner', async (importOriginal) => ({ ...(await importOriginal<typeof import('sonner')>()), toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
@@ -51,7 +52,9 @@ function listen(...answers: Response[]) {
   }))
   return sent
 }
-const ok = (o = outcome({ devices: ['a-switch'], questions: { removed: 1 } }), changed = true) => HttpResponse.json({ ok: true, changed, outcome: o })
+/** The box's answer to a save: `previous` is what the line held before (null: none; 'none': no Undo offered, the key absent). */
+const ok = (o = outcome({ devices: ['a-switch'], questions: { removed: 1 } }), changed = true, previous: { not?: string[]; is?: string } | null | 'none' = null) =>
+  HttpResponse.json({ ok: true, changed, outcome: o, ...(changed && previous !== 'none' ? { previous } : {}) })
 
 const open = async (rows: PossibleRow[]) => {
   const onClose = vi.fn()
@@ -70,8 +73,10 @@ describe('the answers of a platform question', () => {
   })
 
   it('the branches of one system that decide alike are one choice with a release list; one that decides otherwise stays apart', () => {
-    const c = choicesOf(JUNOS)
-    expect(c.map((x) => [x.label, x.answers.length, x.says, !!x.chosen])).toEqual([['Alpine Linux', 3, AFFECTED, false], ['Another system', 1, ANOTHER, true]])
+    const t = i18n.getFixedT('en', 'findings')
+    const rows = [row('CVE-2026-123158')]
+    const c = choicesOf(JUNOS, rows)
+    expect(c.map((x) => [x.label, x.answers.length, consequence(t, x, rows), !!x.chosen])).toEqual([['Alpine Linux', 3, AFFECTED, false], ['Another system', 1, ANOTHER, true]])
     const mixed = choicesOf([{ ...JUNOS[0]!, outcome: 'not_affected', says: 'Not affected: fixed there.' }, JUNOS[1]!, JUNOS[3]!])
     expect(mixed.map((x) => x.label)).toEqual(['Alpine Linux 3.21', 'Alpine Linux 3.22', 'Another system'])
     // the rows asked with the same answers are answered together; another CVE's answers wait for its own turn
@@ -129,14 +134,14 @@ describe('the answers of a platform question', () => {
     expect(sent).toEqual([])
   })
 
-  it('Undo clears the line\'s answer ({}) and says what came of that', async () => {
+  it('Undo with no answer before clears the line\'s answer (replace with nothing) and says what came of that', async () => {
     const sent = listen(ok(), ok(outcome({ devices: ['a-switch'], questions: { asked_again: 1, open: 1, reason: 'which platform the device runs' } })))
     const { dialog } = await open([row('CVE-2026-123158')])
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save answer' }))
     await within(dialog).findByTestId('dialog-result')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Answer removed: Vedette asks again which system OpenSSH 6\.9 on core-switch runs on\.$/))
-    expect(sent.map((s) => s.body)).toEqual([{ platform: { not: ['alpine'] } }, { platform: {} }])
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Answer removed: Vedette asks again which system OpenSSH 6\.9 on core-switch runs on\. 1 question still waits on core-switch\.$/))
+    expect(sent.map((s) => s.body)).toEqual([{ platform: { not: ['alpine'] } }, { platform: { replace: true } }])
     expect(within(dialog).queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
@@ -145,6 +150,8 @@ describe('the answers of a platform question', () => {
     const { dialog } = await open([row('CVE-2026-123158')])
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save answer' }))
     expect(await within(dialog).findByTestId('dialog-result')).toHaveTextContent('Nothing changed: OpenSSH 6.9 on core-switch already had this answer.')
+    // nothing this dialog wrote, so nothing to take back (an Undo would remove an answer it did not give)
+    expect(within(dialog).queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
   it('a refusal stays in the dialog with the box\'s words, and the answer can be sent again', async () => {
@@ -183,5 +190,58 @@ describe('the answers of a platform question', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Answer removed: /), { timeout: 5000 })
     expect(questions.get().some((q) => q.id === 'fq-sw02-platform')).toBe(true)
+  })
+
+  it('two CVEs answered together whose answers decide differently: each choice says what it decides for each, never one CVE\'s words for both', async () => {
+    const unknown = (cve: string): UncheckedAnswer[] => JUNOS.map((a) => (a.platform?.is ? { ...a, outcome: 'unknown' as const, says: `Vedette has no version evidence to decide ${cve} there.` } : { ...a, says: `Not affected: ${cve} affects only Alpine Linux, and the question closes.` }))
+    const rows = [row('CVE-2026-1'), row('CVE-2026-2', { choices: unknown('CVE-2026-2') })]
+    const sent = listen(ok(outcome({ devices: ['a-switch'], opened: ['CVE-2026-1'], questions: { removed: 1, open: 1 } })))
+    const { dialog } = await open(rows)
+    const [alpine, other] = within(dialog).getAllByTestId('platform-says')
+    expect(alpine).toHaveTextContent('Affected (a finding opens): CVE-2026-1 · Still unknown, the question stays: CVE-2026-2')
+    expect(other).toHaveTextContent('Not affected: the questions of all 2 CVEs close.')
+    expect(other).not.toHaveTextContent('CVE-2026-1')
+    expect(within(dialog).getByTestId('platform-cves')).toHaveTextContent(/^Decides 2 CVEs: CVE-2026-1, CVE-2026-2 ·/)
+    // Alpine closes only CVE-2026-1 (a finding opens); CVE-2026-2 stays asked, and the result does not hide it
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Alpine Linux/ }))
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Release of Alpine Linux' }), 'Alpine Linux 3.23')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save answer' }))
+    expect(await within(dialog).findByTestId('dialog-result')).toHaveTextContent(
+      'Saved: OpenSSH 6.9 on core-switch runs on Alpine Linux 3.23. 1 new finding (CVE-2026-1). 1 question still waits on core-switch.')
+    expect(sent.map((s) => s.body)).toEqual([{ platform: { is: 'Alpine Linux 3.23' } }])
+    // the questions the answer closes are those the box said close, no more than the box says went
+    const ds = decisionsOf(rows, { is: 'Alpine Linux 3.23' })
+    expect(closedBy(ds, outcome({ questions: { removed: 1 } }))).toBe(1)
+    expect(closedBy(ds, outcome({ questions: { removed: 0 } }))).toBe(0)
+  })
+
+  it('Undo puts back exactly the answer the line held before, never clearing another question\'s answer; none when the box offers none', async () => {
+    const sent = listen(ok(undefined, true, { not: ['windows'] }), ok(outcome({ devices: ['a-switch'], questions: { asked_again: 1, open: 1, reason: 'which platform the device runs' } })))
+    const { dialog } = await open([row('CVE-2026-123158')])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save answer' }))
+    await within(dialog).findByTestId('dialog-result')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Answer taken back: OpenSSH 6\.9 on core-switch holds the answer it had before\./))
+    expect(sent.map((s) => s.body)).toEqual([{ platform: { not: ['alpine'] } }, { platform: { not: ['windows'], replace: true } }])
+    cleanup()
+    // the answer before was set aside: the box gives no `previous`, so no Undo (Clear on the device page stays)
+    listen(ok(undefined, true, 'none'))
+    const second = await open([row('CVE-2026-123158')])
+    await userEvent.click(within(second.dialog).getByRole('button', { name: 'Save answer' }))
+    await within(second.dialog).findByTestId('dialog-result')
+    expect(within(second.dialog).queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('from a CVE\'s drawer the question lists every CVE of the line the answer decides, as the line\'s button does', async () => {
+    const alpineOnly: UncheckedAnswer[] = [{ label: 'Alpine Linux', platform: { is: 'Alpine Linux' }, outcome: 'affected', says: 'Affected.' }, { ...JUNOS[3]!, chosen: false, evidence: undefined }]
+    const rows = [row('CVE-2026-1'), row('CVE-2026-2'), row('CVE-2026-3'), row('CVE-2026-4', { choices: alpineOnly }),
+      row('CVE-2026-9', { software: { id: 'sw-other', name: 'nginx', version: '1.2' } })]
+    render(wrap(<PlatformAskHost rows={rows}><PlatformSummary r={rows[1]!} can /></PlatformAskHost>))
+    await userEvent.click(screen.getByRole('button', { name: /Answer which system OpenSSH 6\.9 runs on/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Which system does OpenSSH 6.9 run on?' })
+    // "Another system" (suggested) also settles CVE-2026-4, asked with other answers; the nginx line is another line
+    expect(within(dialog).getByTestId('platform-cves')).toHaveTextContent(/^Decides 4 CVEs: CVE-2026-1, CVE-2026-2, CVE-2026-3, CVE-2026-4 ·/)
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Alpine Linux/ }))
+    expect(within(dialog).getByTestId('platform-cves')).toHaveTextContent(/^Decides 3 CVEs: CVE-2026-1, CVE-2026-2, CVE-2026-3 ·/)
   })
 })

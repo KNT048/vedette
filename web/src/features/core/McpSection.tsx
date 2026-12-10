@@ -28,12 +28,12 @@ function McpSwitch({ on }: { on: boolean }) {
   const toggle = useToggleModule()
   const container = useInstallKind() === 'container'
   async function flip(v: boolean) {
-    try { await toggle.mutateAsync({ id: 'mcp-server', enabled: v }); toast.success(v ? t('mcp.enabledToast') : t('mcp.disabledToast')) } catch (e) { toast.error(errorText(e)) }
+    try { await toggle.mutateAsync({ id: 'mcp-server', enabled: v }) } catch (e) { toast.error(errorText(e)) } // the switch says it once the box shows it
   }
   return (
     <SettingsGroup id="mcp-server" title={t('mcp.serverTitle')} description={on ? t(container ? 'mcp.onHintContainer' : 'mcp.onHint') : t('mcp.offHint')} info={on && container ? t('mcp.onHintContainerInfo') : undefined}
       aside={on ? <Tag>{t('mcp.readOnly')}</Tag> : null}>
-      <div><Switch id="mcp-switch" checked={on} disabled={gate.disabled} pending={toggle.isPending} failed={toggle.isError} title={gate.title} aria-label={on ? t('mcp.switchOff') : t('mcp.switch')} onCheckedChange={(v) => void flip(v)} /></div>
+      <div><Switch id="mcp-switch" checked={on} disabled={gate.disabled} pending={toggle.isPending} failed={toggle.isError} title={gate.title} aria-label={on ? t('mcp.switchOff') : t('mcp.switch')} saved={(v) => (v ? t('mcp.enabledToast') : t('mcp.disabledToast'))} onCheckedChange={(v) => void flip(v)} /></div>
     </SettingsGroup>
   )
 }

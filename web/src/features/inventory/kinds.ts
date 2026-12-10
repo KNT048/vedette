@@ -1,6 +1,8 @@
 import { Building2, Camera, CircleHelp, Cpu, Globe, HardDrive, Laptop, Monitor, Network, Phone, Printer, Router, Server, Shield, Smartphone, Video, Wifi, type LucideIcon } from 'lucide-react'
 import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import type { AssetKind, KindGuess } from '@/lib/types'
+import i18n from '@/lib/i18n'
+import { UserError } from '@/lib/errorText'
 
 /** One icon per category; the 13 types of before keep their own icon. */
 const CATEGORY_ICON: Record<string, LucideIcon> = {
@@ -23,7 +25,7 @@ export function readText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(String(r.result ?? ''))
-    r.onerror = () => reject(r.error ?? new Error('read failed'))
+    r.onerror = () => reject(new UserError(i18n.t('common:error.fileRead')))
     r.readAsText(file)
   })
 }

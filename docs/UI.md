@@ -306,8 +306,10 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   with Done. Guard: `web/src/test/dialogErrorGuard.test.ts`.
 - **Action result**: every action ends with what came of it, written from the server's answer: the result, "nothing changed,
   because …", or "Not saved: …". Never a sentence written before the answer that promises a later check ("Vedette checks it
-  again", "updates in a moment"). A switch that saves at once announces the change (`saved`) only once the server reports the new
-  state, and says "Not saved" when it does not, never going back silently. Guard: `web/src/test/outcomeGuard.test.ts`.
+  again", "updates in a moment"). A switch that saves at once announces the change (`saved`) only once a read shows the new state;
+  when the reads that follow the save end without it, it says "Not saved"; when no read showed it in time, "Saved; the box has not
+  shown it yet". It never goes back silently. A confirmation dialog that ends the action says it instead (`saved` returns null).
+  An app-written failure is a `UserError`; any other Error's message never shows. Guard: `web/src/test/outcomeGuard.test.ts`.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 

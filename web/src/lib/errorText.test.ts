@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
 import { api, ApiError } from './api'
-import { errorText } from './errorText'
+import { errorText, UserError } from './errorText'
 
 describe('errorText', () => {
   it('says the box\'s own sentence when it sent one', () => {
@@ -16,9 +16,10 @@ describe('errorText', () => {
     }
   })
 
-  it('never shows a program error\'s words; keeps a sentence the app wrote itself', () => {
+  it('never shows a program error\'s words; keeps a sentence the app wrote for the person', () => {
     expect(errorText(new TypeError("Cannot read properties of undefined (reading 'id')"))).toBe('Something went wrong. Try again in a few minutes.')
-    expect(errorText(new Error('Every 5 minutes is the shortest interval.'))).toBe('Every 5 minutes is the shortest interval.')
+    expect(errorText(new Error('unchecked placeholder ip'))).toBe('Something went wrong. Try again in a few minutes.')
+    expect(errorText(new UserError('Every 5 minutes is the shortest interval.'))).toBe('Every 5 minutes is the shortest interval.')
     expect(errorText('Added 2 of 5, then it stopped.')).toBe('Added 2 of 5, then it stopped.')
     expect(errorText(undefined)).toBe('Something went wrong. Try again in a few minutes.')
   })

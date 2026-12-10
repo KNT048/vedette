@@ -1,9 +1,13 @@
 // After an action the app says what came of it, not what it hopes will happen. A success sentence written before the result is
 // known ("Saved. Vedette checks the device again.", "Findings are matched again.", "this list updates in a moment") ends the action
 // with no result: the person never learns whether anything changed. This guard reads every non-test .ts/.tsx under features/ and
-// components/, finds the success copy (the text of a `toast.success(…)`, of a dialog's `done` and of a switch's `saved`), resolves
-// its t() keys in src/locales/en/*.json, and fails when such copy promises a later check instead of a result. A named exception is
-// listed in ALLOWED with its reason; each must still be used.
+// components/, finds the success copy (the text of `toast.success(…)`, `toast.info(…)`, `toast.message(…)` and `toast(…)`, of a
+// dialog's `done` as a prop, an object field or a local `done` function, and of a switch's `saved`), resolves its t() keys in
+// src/locales/en/*.json (a template key such as t(`a.${x}Done`) as a pattern), and fails when such copy promises a later check
+// instead of a result. A named exception is listed in ALLOWED with its reason; each must still be used.
+// What it does not see: copy reached through a name defined elsewhere (a helper in another file that returns the sentence, a
+// variable passed in), a key built from a variable alone (t(key)), a status line drawn in JSX rather than said after the action, and
+// toast.warning/toast.error, which carry failures and partial results.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -58,9 +62,14 @@ function closeOf(text: string, open: number): number {
 /** The success copy of a file: the text inside `toast.success(…)`, `done={…}`, `done: …` and `saved={…}`. */
 export function successSpans(text: string): string[] {
   const spans: string[] = []
-  for (const m of text.matchAll(/toast\.success\(|\b(?:done|saved)=\{/g)) {
+  for (const m of text.matchAll(/\btoast(?:\.(?:success|info|message))?\(|\b(?:done|saved)=\{/g)) {
     const open = m.index + m[0].length - 1
     spans.push(text.slice(open, closeOf(text, open) + 1))
+  }
+  // a local `done` function (what a dialog says from the server's answer), its whole body
+  for (const m of text.matchAll(/\b(?:const|function) done\b[^\n]*?(?:=>|\{)/g)) {
+    const open = text.indexOf('{', m.index + m[0].length - 2)
+    spans.push(open < 0 ? text.slice(m.index, text.indexOf('\n', m.index)) : text.slice(m.index, closeOf(text, open) + 1))
   }
   // an object's `done:` (an Undo's sentence), up to the end of its value
   for (const m of text.matchAll(/\bdone: /g)) spans.push(text.slice(m.index, text.indexOf('\n', m.index)).split(/,\s*\w+:/)[0]!)
@@ -119,9 +128,9 @@ describe('outcome guard', () => {
 
   it('finds the success copy of toasts, dialogs and switches, and leaves the rest', () => {
     const loc: Locale = new Map([['x:a.saved', 'Saved. Vedette checks {{device}} again.'], ['x:a.done_one', 'Removed {{count}}.'], ['x:a.done_other', 'Removed {{count}}.'], ['x:b.info', 'Vedette checks it again every day.']])
-    const spans = successSpans(`toast.success(t('a.saved', { device }))\n<AskDialog done={t(\`a.\${k}\`)} />\n<Switch saved={(v) => t('x:a.done')} />\nconst u = { label: 'Undo', done: t('a.saved'), run }\n<p>{t('b.info')}</p>`)
-    expect(spans).toHaveLength(4)
-    expect(spans.flatMap((s) => keysOf(s, ['x'], loc)).sort()).toEqual(['x:a.done', 'x:a.done', 'x:a.saved', 'x:a.saved', 'x:a.saved'].sort())
+    const spans = successSpans(`toast.success(t('a.saved', { device }))\n<AskDialog done={t(\`a.\${k}\`)} />\n<Switch saved={(v) => t('x:a.done')} />\nconst u = { label: 'Undo', done: t('a.saved'), run }\n<p>{t('b.info')}</p>\ntoast.info(t('a.saved'))\ntoast(t('a.done'))\nconst done = (res: R): AskDone => {\n  if (res.n) return t('a.saved')\n  return { tone: 'warn', text: t('a.done') }\n}\ntoast.error(t('b.info'))`)
+    expect(spans).toHaveLength(7)
+    expect(spans.flatMap((s) => keysOf(s, ['x'], loc)).sort()).toEqual(['x:a.done', 'x:a.done', 'x:a.done', 'x:a.done', 'x:a.saved', 'x:a.saved', 'x:a.saved', 'x:a.saved', 'x:a.saved'].sort())
     expect(PROMISE.test(loc.get('x:a.saved')!)).toBe(true)
     expect(PROMISE.test('Recorded: CVE-2026-1 doesn\'t affect OpenSSH on core-1.')).toBe(false)
     expect(PROMISE.test('Findings are matched again.')).toBe(true)

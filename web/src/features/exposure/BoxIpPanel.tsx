@@ -37,7 +37,7 @@ export function BoxIpPanel({ settings, ignored }: { settings: BoxIpSettings; ign
   const wait = settings.retry_in_min ?? null
   const waitText = wait === null ? undefined : t('boxIp.retry', { count: wait })
   const setAuto = (auto: boolean) =>
-    save.mutate({ auto, interval_min: settings.interval_min }, { onSuccess: () => toast.success(auto ? t('boxIp.toastOn') : t('boxIp.toastOff')), onError: (e) => toast.error(errorText(e)) })
+    save.mutate({ auto, interval_min: settings.interval_min }, { onError: (e) => toast.error(errorText(e)) }) // the switch says it once the box shows it
   const changeInterval = (n: number) =>
     save.mutate({ auto: settings.auto, interval_min: n }, { onSuccess: () => toast.success(t('boxIp.toastInterval', { every: every(n) })), onError: (e) => toast.error(errorText(e)) })
   const detectNow = () => detect.mutate(undefined, { onSuccess: (r) => toast.success(t('boxIp.toast', { message: r.message })), onError: (e) => toast.error(errorText(e)) })
@@ -53,7 +53,7 @@ export function BoxIpPanel({ settings, ignored }: { settings: BoxIpSettings; ign
           <div className="grid gap-2">
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <div className="flex min-h-10 items-center gap-3">
-              <Switch id="box-auto" checked={settings.auto} disabled={!can} pending={save.isPending} failed={save.isError} onCheckedChange={setAuto} title={locked} />
+              <Switch id="box-auto" checked={settings.auto} disabled={!can} pending={save.isPending} failed={save.isError} onCheckedChange={setAuto} saved={(v) => (v ? t('boxIp.toastOn') : t('boxIp.toastOff'))} title={locked} />
               <span className="flex items-center gap-1"><Label htmlFor="box-auto">{t('boxIp.switch')}</Label><InfoTip topic={t('boxIp.switch')}>{t('boxIp.switchHint')}</InfoTip></span>
             </div>
             {settings.auto ? (

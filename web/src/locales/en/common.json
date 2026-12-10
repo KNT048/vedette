@@ -33,7 +33,8 @@
   "switch": {
     "on": "on",
     "off": "off",
-    "notSaved": "Not saved: the box still reports this switch {{state}}. Try again."
+    "notSaved": "Not saved: the box still reports this switch {{state}}. Try again.",
+    "notShown": "Saved; the box has not shown it yet. Reload the page in a minute to see it."
   },
   "updatedAt": "Updated {{time}}",
   "error": {
@@ -45,6 +46,7 @@
     "server": "The box hit an error (HTTP {{status}}). Try again in a few minutes.",
     "refused": "The box refused this request (HTTP {{status}}).",
     "tooLarge": "Too large for the box to accept (HTTP {{status}}).",
+    "fileRead": "The file could not be read. Choose it again.",
     "notFound": "Not found",
     "forbidden": "You don't have access to this",
     "unauthenticated": "Your session has ended",

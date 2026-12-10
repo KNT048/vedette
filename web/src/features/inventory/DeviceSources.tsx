@@ -79,11 +79,10 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
   const set = useDeviceSources(d.asset.id)
   const which = row.source
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
-  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, {
-    onSuccess: () => toast.success(t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name })), onError: (e) => toast.error(errorText(e)),
-  })
+  // the switch says it once the box shows it
+  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, { onError: (e) => toast.error(errorText(e)) })
   return (
-    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError}
+    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={(v) => t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name })}
       title={admin ? t(`sources.meaning.${which}.${row.switch === 'on' ? 'on' : 'off'}`) : t('common:needRole', { role: t('common:role.admin') })} onCheckedChange={toggle} />
   )
 }

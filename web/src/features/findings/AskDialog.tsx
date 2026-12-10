@@ -1,6 +1,6 @@
 // A short dialog that asks for a few words or values and sends them: Confirm affected, the answer to a question, Reopen, the
 // version of a software line. Forms of the Findings screen open here, never inside a row.
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -16,13 +16,23 @@ export type Ask = { name: string; label: string; hint?: string; placeholder?: st
  *  show above its buttons (part of it done, nothing changed and why), with Done to close it. */
 export type AskDone = string | DialogResult
 
+/** Says a result as a toast of its tone (a result the dialog could not stay open to show). */
+export function toastResult(said: AskDone) {
+  if (typeof said === 'string') toast.success(said)
+  else if (said.tone === 'ok') toast.success(said.text)
+  else if (said.tone === 'warn') toast.warning(said.text)
+  else toast.error(said.text)
+}
+
 /** `done`: what to say once sent, written from what the server answered (`done(result)`), or one sentence when the answer holds
  *  nothing more to say. `undo`: the toast after sending offers to take it back (an answer that leaves the list and no finding
- *  records). `notice`: what the person should read before sending, above the fields (the evidence an answer contradicts). */
-export function AskDialog<R = unknown>({ title, description, info, notice, fields, submit, busyLabel, done, undo, onSend, onClose }: {
+ *  records); its `done` is written from what the undo answered. `notice`: what the person should read before sending, above the
+ *  fields (the evidence an answer contradicts). A result left on screen when the dialog goes away without Done (the row it was
+ *  opened from left the list) is said as a toast, so it is never lost. */
+export function AskDialog<R = unknown, U = unknown>({ title, description, info, notice, fields, submit, busyLabel, done, undo, onSend, onClose }: {
   title: string; description?: string; info?: ReactNode; notice?: ReactNode; fields: Ask[]; submit: string; busyLabel?: string
   done: string | ((result: R) => AskDone)
-  undo?: { label: string; run: () => Promise<unknown>; done: string }
+  undo?: { label: string; run: () => Promise<U>; done: string | ((result: U) => AskDone) }
   onSend: (values: Record<string, string>) => Promise<R>; onClose: () => void
 }) {
   const { t } = useTranslation('findings')
@@ -31,6 +41,10 @@ export function AskDialog<R = unknown>({ title, description, info, notice, field
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<DialogResult | null>(null)
+  // the result on screen that the person has not closed yet: said as a toast if the dialog goes away under it
+  const unread = useRef<DialogResult | null>(null)
+  useEffect(() => () => { if (unread.current) toastResult(unread.current) }, [])
+  const close = () => { unread.current = null; onClose() }
   function send(e: FormEvent) {
     e.preventDefault()
     const errs = Object.fromEntries(fields.map((f) => {
@@ -47,15 +61,16 @@ export function AskDialog<R = unknown>({ title, description, info, notice, field
       .then((res) => {
         const said = typeof done === 'function' ? done(res) : done
         // a result the person must read where they chose: the dialog stays open on it, the form done
-        if (typeof said !== 'string') { setResult(said); return }
+        if (typeof said !== 'string') { unread.current = said; setResult(said); return }
+        const undone = (r: U) => toastResult(typeof undo!.done === 'function' ? undo!.done(r) : undo!.done)
         // dialog-toast: Undo in the success toast runs after the dialog has closed
-        toast.success(said, undo ? { action: { label: undo.label, onClick: () => { undo.run().then(() => toast.success(undo.done), (er: unknown) => toast.error(errorText(er))) } } } : undefined)
-        onClose()
+        toast.success(said, undo ? { action: { label: undo.label, onClick: () => { undo.run().then(undone, (er: unknown) => toast.error(errorText(er))) } } } : undefined)
+        close()
       }, (er: unknown) => setErrors({ [fields.at(-1)!.name]: errorText(er) }))
       .finally(() => setBusy(false))
   }
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+    <Dialog open onOpenChange={(v) => { if (!v) close() }}>
       <DialogContent title={title} description={description} info={info}>
         <form onSubmit={send} noValidate className="grid gap-4">
           {notice}
@@ -71,9 +86,9 @@ export function AskDialog<R = unknown>({ title, description, info, notice, field
             </Field>
           ))}
           <DialogFooter result={result}>
-            {result ? <Button variant="primary" onClick={onClose}>{t('common:done')}</Button> : (
+            {result ? <Button variant="primary" autoFocus onClick={close}>{t('common:done')}</Button> : (
               <>
-                <Button onClick={onClose}>{t('common:cancel')}</Button>
+                <Button onClick={close}>{t('common:cancel')}</Button>
                 <Button type="submit" variant="primary" busy={busy} busyLabel={busyLabel ?? t('common:busy.saving')}>{submit}</Button>
               </>
             )}

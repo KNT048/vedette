@@ -125,6 +125,9 @@ function Answer({ ask }: { ask: WeeklyItem }) {
   const answer = useAnswerWeekly()
   const canAct = useCan('operator')
   const navigate = useNavigate()
+  // with the inventory on, the box adds the product as a device declared by hand on the first "I have this" (the only one this row
+  // offers: the question is still open); with it off it keeps the answer and adds the device once the inventory is back
+  const inventoryOn = useFeedStatus().data?.inventory_on
   const send = (e: MouseEvent, a: 'have' | 'not_relevant') => {
     e.stopPropagation()
     answer.mutate({ id: ask.id, answer: a }, {
@@ -134,8 +137,8 @@ function Answer({ ask }: { ask: WeeklyItem }) {
         const held = res.items.find((i) => i.id === ask.id)?.answer
         if (held !== a) { toast.error(t('weekly.notSaved')); return }
         if (a === 'not_relevant') { toast.success(t('weekly.hiddenToast')); return }
-        toast.success(t('weekly.addedToast', { product: askProduct(ask) }),
-          { action: { label: t('weekly.seeFinding', { cve: ask.cve }), onClick: () => void navigate(`/findings?q=${encodeURIComponent(ask.cve)}`) } })
+        toast.success(t(inventoryOn === false ? 'weekly.addedToastNoInventory' : inventoryOn ? 'weekly.addedToastDevice' : 'weekly.addedToast', { product: askProduct(ask) }),
+          { action: { label: t('weekly.seeCve', { cve: ask.cve }), onClick: () => void navigate(`/cve/${encodeURIComponent(ask.cve)}`) } })
       },
       onError: (err) => toast.error(errorText(err)),
     })

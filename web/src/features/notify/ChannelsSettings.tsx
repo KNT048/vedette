@@ -469,7 +469,8 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
     const canApprove = APPROVAL_CHANNELS.includes(c.type)
     const fields = c.type === 'slack' && !c.approvals ? Object.fromEntries(Object.entries(c.fields).filter(([k]) => k !== 'channel_id')) : c.fields
     save.mutate({ type: c.type, enabled, fields, min_severity: c.min_severity, ...(canApprove ? { approvals: c.approvals, approvers: c.approvals ? c.approvers : [] } : {}), ...(c.type === 'zalo-personal' ? { zalo_login: false } : {}) }, {
-      onSuccess: () => { setOffing(null); toast.success(t(enabled ? 'channels.nowOn' : 'channels.nowOff', { name: t(`ch.${c.type}`) })) },
+      // from the switch, the switch says it once the box shows it; after the email warning the dialog says it as it closes
+      onSuccess: () => { setOffing(null); if (confirmed) toast.success(t(enabled ? 'channels.nowOn' : 'channels.nowOff', { name: t(`ch.${c.type}`) })) },
       // dialog-toast: the row switch saves with no dialog open; after the email warning its failure stays in that dialog (DialogFooter error)
       onError: (e) => { if (!confirmed) toast.error(errorText(e)) },
     })

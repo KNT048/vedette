@@ -337,8 +337,8 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(await screen.findByText('Alerts on for this product')).toBeInTheDocument()
     expect(manual()).toBe(before + 1)
     // what the box holds now, and the way to the finding, never a claim that the CVE became one before the match says so
-    expect(await screen.findByText(/^Saved: you run .+\. Vedette alerts you on new exploited vulnerabilities in it\./)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^See CVE-\d{4}-\d+ in Findings$/ })).toBeInTheDocument()
+    expect(await screen.findByText(/^Saved: you run .+\. Vedette added it as a device declared by you and alerts you on new exploited vulnerabilities in it\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Open CVE-\d{4}-\d+$/ })).toBeInTheDocument()
     expect(screen.queryByText(/is now a finding/)).toBeNull()
   })
 

@@ -1,26 +1,36 @@
-import { useEffect, useState, type ComponentProps } from 'react'
+import { useCallback, useContext, useEffect, useState, useSyncExternalStore, type ComponentProps } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 import { Switch as SwitchPrimitive } from 'radix-ui'
 import { LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
-/** How long a saved switch waits for the new state to come back from the server (a refetch after the save) before it shows the
- *  state it is given again and says the change was not kept. */
-const SETTLE_MS = 4000
+/** How long a switch whose save ended waits for a read that shows the new state before it lets go and says it cannot tell yet. */
+const SETTLE_MS = 8000
+
+/** How many reads of the box are running: a save's caller reads the state again (invalidation) right as the save ends, so the
+ *  switch judges what the box kept only once those reads are over. 0 outside a query client (a component test). */
+function useReading(): number {
+  const client = useContext(QueryClientContext)
+  const subscribe = useCallback((cb: () => void) => (client ? client.getQueryCache().subscribe(cb) : () => {}), [client])
+  return useSyncExternalStore(subscribe, () => (client ? client.isFetching() : 0))
+}
 
 export type SwitchProps = ComponentProps<typeof SwitchPrimitive.Root> & {
   /**
    * A save is running (the mutation's `isPending`; in a list of switches that share one mutation, the shared one). A switch that saves at once on a click passes it in
    * place of `disabled`: the switch that was clicked moves its thumb to the asked position at once with a spinner in it, holds there
-   * until `checked` arrives with that value, and goes back if the save fails (`failed`) or the value does not come within a few
-   * seconds; the others take no click meanwhile, without fading. The caller shows the error of a failed save (a toast); a save the
-   * server answered without the state then changing is said by the switch itself ("Not saved: …"), never a silent flip back.
+   * until `checked` arrives with that value, and goes back if the save fails (`failed`) or the value does not come; the others take
+   * no click meanwhile, without fading. The caller shows the error of a failed save (a toast). What the box kept is judged once the
+   * reads that follow the save are over: the new state came back (`saved` is said), the reads ended without it ("Not saved: …"),
+   * or no read showed it within a few seconds ("Saved; the box has not shown it yet."). Never a silent flip back.
    */
   pending?: boolean
   /** The sentence for a change the server confirmed (the new state came back), by the state it moved to: said then, not when the
-   *  request returned, so a change the box did not keep is never announced as done. */
-  saved?: (on: boolean) => string
+   *  request returned, so a change the box did not keep is never announced as done. null: a confirmation dialog that ended the
+   *  action already said it. */
+  saved?: (on: boolean) => string | null
   /** The save failed (the mutation's `isError`): the thumb goes back to `checked` at once. */
   failed?: boolean
   /** The server reports the change is still under way (an engine whose container is starting): the spinner shows at `checked`,
@@ -34,26 +44,43 @@ export function Switch({ className, checked, onCheckedChange, onClick, pending =
   const { t } = useTranslation()
   // `asked`: the position this switch was moved to, until the state the server reports reaches it (or the wait ends); `sawPending`:
   // its request was seen running (a quick answer can come before any render shows it), so a failure seen later is this save's;
-  // `said`: what came of the save, told once (a toast) after this render
+  // `sawRead`: a read of the box ran since the request started; `said`: what came of the save, told once (a toast) after this render
+  const reading = useReading()
   const [asked, setAsked] = useState<boolean | null>(null)
   const [sawPending, setSawPending] = useState(false)
-  const [said, setSaid] = useState<{ kept: boolean; on: boolean } | null>(null)
+  const [sawRead, setSawRead] = useState(false)
+  const [said, setSaid] = useState<{ kept: 'yes' | 'no' | 'unknown'; on: boolean } | null>(null)
+  const settle = (kept: 'yes' | 'no' | 'unknown', on: boolean) => { setAsked(null); setSawPending(false); setSawRead(false); setSaid({ kept, on }) }
   if (asked !== null && pending && !sawPending) setSawPending(true)
+  // a read during the save counts too: a caller that awaits its re-read keeps the request pending until the read is over
+  if (asked !== null && (pending || sawPending) && reading > 0 && !sawRead) setSawRead(true)
   if (asked !== null && !pending) {
-    if (failed && sawPending) { setAsked(null); setSawPending(false) } // the caller says why
-    else if (checked === asked) { setAsked(null); setSawPending(false); setSaid({ kept: true, on: asked }) }
+    if (failed && sawPending) { setAsked(null); setSawPending(false); setSawRead(false) } // the caller says why
+    else if (checked === asked) settle('yes', asked)
   }
+  const readOver = asked !== null && !pending && sawPending && sawRead && reading === 0 && checked !== asked
+  useEffect(() => {
+    if (!readOver) return
+    // the reads after the save are over and the state did not move: the box did not keep it (judged a moment later, so the new
+    // state the same reads bring reaches this switch through its caller first)
+    const timer = window.setTimeout(() => settle('no', checked ?? false), 300)
+    return () => window.clearTimeout(timer)
+  }, [readOver]) // eslint-disable-line react-hooks/exhaustive-deps -- judged once the reads are over
   useEffect(() => {
     if (asked === null || pending) return
-    // the request is over, yet the state the server reports has not moved: the change was not kept, and the switch says so as it
-    // goes back, never silently. No request seen (a confirmation the caller asked first and the person cancelled): it lets go quietly.
-    const timer = window.setTimeout(() => { setAsked(null); setSawPending(false); if (sawPending) setSaid({ kept: false, on: checked ?? false }) }, SETTLE_MS)
+    // No read showed the new state in time: the box answered the save, so it is not a failure, but the switch cannot say it took
+    // effect. No request seen at all (a confirmation the caller asked first and the person cancelled): it lets go quietly.
+    const timer = window.setTimeout(() => {
+      if (sawPending) settle('unknown', asked)
+      else { setAsked(null); setSawRead(false) }
+    }, SETTLE_MS)
     return () => window.clearTimeout(timer)
-  }, [asked, pending, checked, sawPending])
+  }, [asked, pending, sawPending]) // eslint-disable-line react-hooks/exhaustive-deps -- one wait per save
   useEffect(() => {
     if (!said) return
-    if (!said.kept) toast.error(t('switch.notSaved', { state: t(said.on ? 'switch.on' : 'switch.off') }))
-    else if (saved) toast.success(saved(said.on))
+    if (said.kept === 'no') toast.error(t('switch.notSaved', { state: t(said.on ? 'switch.on' : 'switch.off') }))
+    else if (said.kept === 'unknown') toast.info(t('switch.notShown'))
+    else { const text = saved?.(said.on); if (text) toast.success(text) }
     setSaid(null)
   }, [said]) // eslint-disable-line react-hooks/exhaustive-deps -- told once per save, with the words of that moment
   const waiting = asked !== null && (pending || sawPending)
@@ -65,7 +92,7 @@ export function Switch({ className, checked, onCheckedChange, onClick, pending =
   const root = (
     <SwitchPrimitive.Root
       checked={shown}
-      onCheckedChange={(v) => { setAsked(v); setSawPending(false); onCheckedChange?.(v) }}
+      onCheckedChange={(v) => { setAsked(v); setSawPending(false); setSawRead(false); onCheckedChange?.(v) }}
       // Busy, it takes no click but keeps focus (a disabled button would drop it): the click is cancelled before Radix toggles
       onClick={(e) => { onClick?.(e); if (blocked) e.preventDefault() }}
       disabled={disabled}

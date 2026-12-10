@@ -153,7 +153,8 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
   const leaving = useLeaving() // No new action; execution can be turned off, Emergency stop stays (frozen.ts)
   const [askOff, setAskOff] = useState(false) // N-H1: on a frozen box turning execution off is one-way for device changes
   // The switch turns execution off at once (a refusal toasts); on a frozen box it asks first, and that dialog shows a refusal and stays open.
-  const off = (onError?: (e: Error) => void) => set.mutate({ enabled: false }, { onSuccess: () => { setAskOff(false); toast.success(t('enable.off')) }, onError })
+  // from the switch (`onError` given), the switch says it once the box shows it; the confirmation says it as it closes
+  const off = (onError?: (e: Error) => void) => set.mutate({ enabled: false }, { onSuccess: () => { setAskOff(false); if (!onError) toast.success(t('enable.off')) }, onError })
   if (q.isPending) return <Loading />
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
   const s = q.data
@@ -167,7 +168,7 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Switch id="resp-exec" checked={s.execution} disabled={leaving && !s.execution} pending={set.isPending} failed={set.isError} title={leaving && !s.execution ? t('leaving.frozen') : undefined}
-                onCheckedChange={(v) => (v ? setOpen(true) : leaving ? setAskOff(true) : off((e) => toast.error(errorText(e))))} />
+                saved={(v) => (v || leaving ? null : t('enable.off'))} onCheckedChange={(v) => (v ? setOpen(true) : leaving ? setAskOff(true) : off((e) => toast.error(errorText(e))))} />
               <label htmlFor="resp-exec" className="grid text-sm"><span className="font-medium">{t('settings.switch')}</span>
                 <span className="text-meta text-muted">{s.execution ? t('settings.on', { who: s.accepted_by ?? '', time: fmtDateTime(s.accepted_at) }) : t('settings.off')}</span></label>
             </div>

@@ -25,6 +25,7 @@ import { fmtDate, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { Tag } from '@/components/common/Tag'
 import { useQueryClient } from '@tanstack/react-query'
+import { useDevice } from '@/features/inventory/api'
 import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, useAnswer, useAnswered, useConfirmIdentity, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useRejectIdentity, useRejectProposal, useStartPossibleCheck, useUnanswer, useUnconfirmIdentity } from './api'
@@ -35,7 +36,7 @@ import { linkLabels } from './links'
 import { DeviceLine, useDeviceRow } from './parts'
 import { communityOf, isCommunity, pagesRead, researchOf } from './research'
 import type { AiIdentity, AnsweredQuestion, DeviceRef, PossibleCheck, PossibleCheckRun, PossibleCounts, PossibleRow, SoftwareRef } from './types'
-import { errorText } from '@/lib/errorText'
+import { errorText, UserError } from '@/lib/errorText'
 
 /** At most this many evidence identities are checked per click (the server's limit). */
 export const CHECK_MAX = 40
@@ -523,11 +524,12 @@ function Rows({ rows, label, settled = false }: { rows: PossibleRow[]; label: st
 export type LineInput = 'version' | 'change_version' | 'system' | 'package' | null
 /** The one input that decides a line's CVEs, by why its first CVE is undecided; null when only a per-CVE answer does. */
 export function inputOf(l: PossibleLine): LineInput {
-  if (!l.software) return null
-  const r = l.rows[0]!
+  // the first CVE a person still answers: an AI proposal waits for Accept or Reject, not for this input
+  const r = l.rows.find((x) => x.state === 'possible')
+  if (!l.software || !r) return null
   if (r.kind === 'version_needed' || r.undecided.reason === 'no_version' || r.undecided.reason === 'version_from_network') return 'version'
   if (r.undecided.reason === 'version_scheme_mismatch') return 'change_version'
-  if (r.kind === 'platform' || r.undecided.reason === 'platform_unknown') return 'system'
+  if (isSystemRow(r)) return systemRowsOf(l).length ? 'system' : null
   if (r.kind === 'package_release' || r.undecided.reason === 'package_unknown') return 'package'
   return null
 }
@@ -540,8 +542,10 @@ export function LineInputDialog({ l, input, onClose }: { l: PossibleLine; input:
   return <VersionDialog sw={{ id: sw.id, display: sw.name, version: sw.version, package_line: input === 'package' }} assetId={l.device.id} onClose={onClose} />
 }
 
+/** A CVE that waits on the system the device runs. */
+const isSystemRow = (r: PossibleRow) => r.kind === 'platform' || r.undecided.reason === 'platform_unknown'
 /** The CVEs of a line that wait on the system the device runs, and a person may answer. */
-export const systemRowsOf = (l: PossibleLine) => l.rows.filter((r) => r.state === 'possible' && (r.kind === 'platform' || r.undecided.reason === 'platform_unknown'))
+export const systemRowsOf = (l: PossibleLine) => l.rows.filter((r) => r.state === 'possible' && isSystemRow(r))
 
 /** What answering "another system" did: the CVEs recorded not affected, and the first that was not with the box's reason. */
 export type AnotherSystemResult = { done: PossibleRow[]; failed: { r: PossibleRow; error: unknown }[] }
@@ -553,20 +557,32 @@ function cveList(t: TFunction, rows: PossibleRow[]) {
 }
 
 /** "Another system": the device runs none of the systems these CVEs affect. Each CVE of the line that waits on the system is answered
- *  not affected (POST /findings/questions/{id}/answer), with a note written from why Vedette asked, for the person to check. The
- *  device's own system is never changed here: the link leads to the device, where it says what it runs and from which source. */
+ *  not affected (POST /findings/questions/{id}/answer). The web does not know which systems a CVE affects (its page says), so the
+ *  dialog claims nothing for the person: the note starts with what the device reports of its system and where that comes from, and
+ *  the reason is the person's to write (for an exploited CVE, more than the device's own words). The device's own system is never
+ *  changed here: the link leads to the device, where it says what it runs and from which source. */
 function AnotherSystemDialog({ l, onClose }: { l: PossibleLine; onClose: () => void }) {
+  const { t } = useTranslation('findings')
+  const device = useDevice(l.device.id)
+  if (device.isPending) return null // a moment: the note starts with what the device reports
+  const os = device.data?.asset.os ?? null
+  const fact = os ? t('possible.other.reports', { os: os.value, source: t(`common:source.${os.source}`, { defaultValue: os.source }) }) : ''
+  return <AnotherSystemForm l={l} fact={fact} onClose={onClose} />
+}
+
+function AnotherSystemForm({ l, fact, onClose }: { l: PossibleLine; fact: string; onClose: () => void }) {
   const { t } = useTranslation('findings')
   const answer = useAnswer()
   const unanswer = useUnanswer()
   const reason = useReason()
-  const rows = systemRowsOf(l)
+  // the rows as the dialog opened: the list is read again after each answer, and the dialog speaks of what was asked
+  const [rows] = useState(() => systemRowsOf(l))
   const software = nameOf(l.software, t('possible.theSoftware'))
-  const words = { device: l.device.name, software, count: rows.length }
+  const words = { device: l.device.name, software, count: rows.length, cve: rows[0]?.cve ?? '' }
   const quoted = rows.find((r) => r.undecided.text)?.undecided
-  const note = [t('possible.other.note', words), rows[0] ? t('possible.other.noteWhy', { reason: reason(rows[0]) }) : '', quoted?.text ? `“${quoted.text}”` : '']
-    .filter(Boolean).join(' ').slice(0, 500)
+  const exploited = rows.some((r) => r.exploited)
   const send = async (v: Record<string, string>): Promise<AnotherSystemResult> => {
+    if (!rows.length) throw new UserError(t('possible.other.none', words))
     const out: AnotherSystemResult = { done: [], failed: [] }
     for (const r of rows) {
       try { await answer.mutateAsync({ id: r.id, answer: 'not_affected', note: v.note ?? '' }); out.done.push(r) } catch (error) { out.failed.push({ r, error }) }
@@ -581,20 +597,34 @@ function AnotherSystemDialog({ l, onClose }: { l: PossibleLine; onClose: () => v
     const first = res.failed[0]!
     return { tone: 'warn', text: t('possible.other.partial', { done: res.done.length, total: rows.length, list, failed: first.r.cve, error: errorText(first.error) }) }
   }
+  // Undo takes back each answer on its own: the toast says how many came back and why any did not
+  const undoAll = () => Promise.allSettled(rows.map((r) => unanswer.mutateAsync({ id: r.id })))
+  const undone = (res: PromiseSettledResult<unknown>[]): AskDone => {
+    const refused = res.filter((x): x is PromiseRejectedResult => x.status === 'rejected')
+    if (!refused.length) return t('possible.other.askedAgain', { ...words, count: res.length })
+    return { tone: refused.length === res.length ? 'danger' : 'warn', text: t('possible.other.undoPartial', { asked: res.length - refused.length, failed: refused.length, error: errorText(refused[0]!.reason) }) }
+  }
+  // what the person must add before sending: the device's own words are a fact, not a reason (for an exploited CVE, theirs is required)
+  const check = (v: string) => (exploited && v.replace(fact, '').trim().length < 3 ? t('possible.other.needReason') : undefined)
   const evidence = (
     <div className="grid gap-1.5 text-meta" data-testid="another-system-evidence">
       <p className="font-medium">{t('possible.other.asks')}</p>
       {rows[0] ? <p className="text-muted">{reason(rows[0])}</p> : null}
       {quoted?.text ? <blockquote className="border-l-2 border-rule pl-3 italic [overflow-wrap:anywhere]">“{quoted.text}”</blockquote> : null}
-      <p className="text-muted">{t('possible.other.cves', { count: rows.length, list: cveList(t, rows) })}</p>
+      <p className="text-muted">
+        {t('possible.other.cves', { count: rows.length })}{' '}
+        {rows.slice(0, 8).map((r, i) => <Fragment key={r.id}>{i ? ', ' : ''}<TextLink to={`/cve/${encodeURIComponent(r.cve)}`}>{r.cve}</TextLink></Fragment>)}
+        {rows.length > 8 ? ` ${t('possible.other.andMore', { count: rows.length - 8 })}` : ''}
+      </p>
+      <p className="text-muted">{t('possible.other.checkCve', { count: rows.length })}</p>
       <TextLink to={`/devices/${encodeURIComponent(l.device.id)}#overview`} className="w-fit">{t('possible.other.device', words)}</TextLink>
     </div>
   )
   return (
-    <AskDialog<AnotherSystemResult> title={t('possible.other.title', words)} description={t('possible.other.body', words)} info={t('possible.other.bodyInfo', words)}
+    <AskDialog<AnotherSystemResult, PromiseSettledResult<unknown>[]> title={t('possible.other.title', words)} description={t('possible.other.body', words)} info={t('possible.other.bodyInfo', words)}
       notice={evidence} submit={t('possible.other.submit')} onClose={onClose} done={done}
-      undo={{ label: t('possible.undo'), done: t('possible.other.askedAgain', words), run: () => Promise.all(rows.map((r) => unanswer.mutateAsync({ id: r.id }))) }}
-      fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), min: 3, max: 500, long: true, value: note }]}
+      undo={{ label: t('possible.undo'), done: undone, run: undoAll }}
+      fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), placeholder: t('possible.other.notePlaceholder'), min: 3, max: 500, long: true, value: fact, check }]}
       onSend={send} />
   )
 }
@@ -657,7 +687,7 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
           {exploited ? <span className="text-danger">{t('possible.line.exploited', { count: exploited })}</span> : null}
           {proposals ? <span className="text-accent">{t('possible.line.proposals', { count: proposals })}</span> : null}
         </Fragment>,
-        need ? t(`possible.line.${need}Why`, { software: name, count: l.rows.length }) : null,
+        need ? t(`possible.line.${need}Why`, { software: name, count: need === 'system' ? systemRowsOf(l).length : l.rows.length }) : null,
       ]}
       actions={<>
         {need ? (

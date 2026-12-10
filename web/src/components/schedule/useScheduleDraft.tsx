@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/common/States'
+import { UserError } from '@/lib/errorText'
 import { useSaveSchedule, useSchedule } from './api'
 import { intervalProblem, intervalText, toDraft, toSave, type Draft } from './rule'
 import { orgZoneOf, ScheduleFields } from './ScheduleFields'
@@ -26,7 +27,7 @@ export function useScheduleDraft(ownerKey: string, { idPrefix, enabled = true, o
   const commit = () => {
     // an interval the owner does not allow: the field already says why in plain words; the dialog's save stops with the same words
     const p = s && draft && (draft.enabled || !onOff) ? intervalProblem(draft, s.limits) : null
-    if (p && s) return Promise.reject(new Error(intervalText(p, s.limits, t)))
+    if (p && s) return Promise.reject(new UserError(intervalText(p, s.limits, t)))
     return dirty && draft ? save.mutateAsync(toSave(draft, orgZone)) : Promise.resolve(s)
   }
   return { fields, commit, pending: save.isPending }

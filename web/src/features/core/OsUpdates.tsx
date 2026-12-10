@@ -149,7 +149,8 @@ function Body({ s }: { s: CheckedOs }) {
   const [installAll, setInstallAll] = useState(false)
   const sup = support(s.os)
   const sec = s.pending.filter((p) => p.security).length
-  const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast.success(ok) } catch (e) { toast.error(errorText(e)) } }
+  // `ok` null: a switch, which says it once the box shows it
+  const act = async (fn: () => Promise<unknown>, ok: string | null) => { try { await fn(); if (ok) toast.success(ok) } catch (e) { toast.error(errorText(e)) } }
   const install = (scope: 'security' | 'all') => void m.install.mutateAsync(scope).then(() => toast.success(t('updates.os.run.started'))).catch((e) => toast.error(errorText(e)))
 
   const cols: ColumnDef<OsPackage>[] = [
@@ -203,7 +204,7 @@ function Body({ s }: { s: CheckedOs }) {
             <span className="text-meta text-muted"><Label htmlFor="os-auto" className="text-meta font-normal text-muted">{t('updates.os.auto')}</Label></span>
             <span className="flex flex-wrap items-center gap-3">
               <Switch id="os-auto" checked={s.auto_security} disabled={admin.disabled} pending={m.settings.isPending} failed={m.settings.isError} title={admin.title}
-                onCheckedChange={(v) => void act(() => m.settings.mutateAsync({ auto_security: v }), v ? t('updates.os.autoOn') : t('updates.os.autoOff'))} />
+                saved={(v) => (v ? t('updates.os.autoOn') : t('updates.os.autoOff'))} onCheckedChange={(v) => void act(() => m.settings.mutateAsync({ auto_security: v }), null)} />
               <span className="max-w-xl text-meta text-muted">{s.auto_security ? t('updates.os.autoHintOn') : t('updates.os.autoHintOff')}</span>
               {s.auto_security ? <InfoTip topic={t('updates.os.auto')}>{t('updates.os.autoInfoOn')}</InfoTip> : null}
             </span>

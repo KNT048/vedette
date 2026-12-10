@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -121,6 +121,9 @@ function SendNow({ recipients }: { recipients: string[] }) {
   const [open, setOpen] = useState(false)
   // the box made the report but the mail did not go: the dialog stays open on the box's reason (the attempt is kept in History)
   const [result, setResult] = useState<DialogResult | null>(null)
+  // the button was busy (disabled) while sending, so focus left it: it comes back to it, now Send again, beside the reason
+  const again = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (result) again.current?.focus() }, [result])
   // No Send with nobody to send to: one line says what is missing instead.
   // nobody to send to: no Send now; the header's line says sending is not set up, with the way there
   if (recipients.length === 0) return null
@@ -135,7 +138,7 @@ function SendNow({ recipients }: { recipients: string[] }) {
           <ActionError error={send.error} />
           <DialogFooter result={result}>
             <DialogClose asChild><Button>{result ? t('common:close') : t('common:cancel')}</Button></DialogClose>
-            <Button variant="primary" busy={send.isPending} busyLabel={t('common:busy.sending')} aria-describedby="report-send-wait"
+            <Button ref={again} variant="primary" busy={send.isPending} busyLabel={t('common:busy.sending')} aria-describedby="report-send-wait"
               onClick={() => { setResult(null); send.mutate(undefined, { onSuccess: (r) => {
                 if (r.status === 'failed') { setResult({ tone: 'danger', text: r.error ? t('report.send.failed', { error: r.error.replace(/[.\s]+$/, '') }) : t('report.send.failedNoReason') }); return }
                 setOpen(false)

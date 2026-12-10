@@ -239,7 +239,7 @@ describe('reports: the security report (S-REP-1)', () => {
     const sentBefore = screen.queryAllByText('Report sent. It is kept in History.').length // a toast of an earlier test may linger
     await userEvent.click(within(dlg).getByRole('button', { name: 'Send' }))
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('Not sent: The mail server refused the sign-in (535 authentication failed). The attempt is kept in History.')
-    expect(within(dlg).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Send again' })).toHaveFocus())
     expect(screen.queryAllByText('Report sent. It is kept in History.')).toHaveLength(sentBefore)
   })
 

@@ -82,7 +82,9 @@ func TestBinaryOnly_RangeNamesReachTheEntry(t *testing.T) {
 	t.Parallel()
 	for _, n := range [][4]string{{"", "aws", "amazon-ssm-agent", "amazon-ssm-agent"}, {"a", "amazon", "amazon_ssm_agent", "amazon-ssm-agent"},
 		{"a", "linuxfoundation", "rekor", "rekor"}, {"a", "crun_project", "crun", "crun"}, {"a", "digitalcorpora", "tcpflow", "tcpflow"},
-		{"", "dev", "deluge", "deluge"}} {
+		{"", "dev", "deluge", "deluge"}, {"a", "frrouting", "frrouting", "frr"}, {"", "frrouting", "frrouting", "frr"},
+		{"a", "frrouting", "frr", "frr"}, {"", "frrouting", "frr", "frr"}, {"", "meetecho", "Janus WebRTC Server", "janus-gateway"},
+		{"", "meetecho", "janus-gateway", "janus-gateway"}} {
 		if p, ok := ByRangeName(n[0], n[1], n[2]); !ok || p.ID != n[3] {
 			t.Errorf("ByRangeName(%q, %q, %q) = %q, %v; want %s", n[0], n[1], n[2], p.ID, ok, n[3])
 		}

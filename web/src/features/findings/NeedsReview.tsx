@@ -13,7 +13,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useOutcomeWords } from '@/components/common/ActionResult'
-import { CircleHelp, Inbox, Search } from 'lucide-react'
+import { Inbox, Search } from 'lucide-react'
 import { CveRow, DeviceRow, FixRow, ListActions, ListHead, ListSkeleton, ListTable, ShowMore } from '@/components/common/ListTable'
 import { ListToolbar } from '@/components/common/ListParts'
 import { FilterChips } from '@/components/common/FilterChips'
@@ -251,7 +251,7 @@ function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onS
   const key = `device:${d.device.id}`
   const exploited = d.items.filter((i) => i.r.exploited).length
   return (
-    <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=findings#possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
+    <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
       status={exploited ? 'exploited' : undefined} severity={worstOf(d.items.map((i) => i.r))} count={d.items.length}
       aside={<StateBar items={d.all} />}
       actions={<>
@@ -383,8 +383,8 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
     <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
       {all.length ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <h2 className="flex items-center gap-2 text-base font-semibold"><CircleHelp aria-hidden className="size-4 text-accent" />{t('possible.title')}</h2>
+          {/* the page's tab names the list (as Findings' Needs review tab does): no heading of its own */}
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             <CheckProgressNow />
           </div>
           <CheckRunLine />

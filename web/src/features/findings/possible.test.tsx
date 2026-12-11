@@ -151,7 +151,7 @@ describe('Possible findings under Needs review', () => {
   })
 
   it('the device page: a line asks only the input that decides it, the version, in one field; its CVEs have no answer of their own', async () => {
-    renderApp('/devices/a-srvfile?tab=findings')
+    renderApp('/devices/a-srvfile?tab=possible')
     const s = await section()
     await onState(s, /^Needs you/)
     await userEvent.click(await within(s).findByRole('button', { name: 'Add the version of Microsoft SQL Server on SRV-FILE' }, T))
@@ -160,7 +160,7 @@ describe('Possible findings under Needs review', () => {
   })
 
   it('the device page: an AI proposal is accepted or rejected in its row; the settled CVEs keep "Affected" with the vendor\'s evidence', async () => {
-    renderApp('/devices/a-rt02?tab=findings')
+    renderApp('/devices/a-rt02?tab=possible')
     const s = await section()
     await onState(s, /^Needs you/)
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240101')).toBeDefined(), T)
@@ -179,7 +179,7 @@ describe('Possible findings under Needs review', () => {
   })
 
   it('the device page: an operator may answer Not affected but not Affected or Accept the risk', async () => {
-    renderApp('/devices/a-nas01?tab=findings', { role: 'operator' })
+    renderApp('/devices/a-nas01?tab=possible', { role: 'operator' })
     const s = await section()
     // CVE-2026-118204 waits for the AI: nothing to do in its row; its drawer still offers the answers
     await onState(s, /^AI is checking/)
@@ -193,21 +193,21 @@ describe('Possible findings under Needs review', () => {
   })
 
   it('the device page: CVEs waiting for the distribution wait for data, one short line each', async () => {
-    renderApp('/devices/a-web01?tab=findings')
+    renderApp('/devices/a-web01?tab=possible')
     const s = await section()
     await onState(s, /^Waiting for data/)
     await waitFor(() => expect(saying(s, 'Waiting on distro')).toHaveLength(3), T)
   })
 
   it('the device page: CVEs of both kinds are counted on the chips; older-build ones wait for data', async () => {
-    renderApp('/devices/a-srvacc?tab=findings')
+    renderApp('/devices/a-srvacc?tab=possible')
     const s = await section()
     await onState(s, /^Waiting for data/)
     await waitFor(() => expect(saying(s, 'Older-build only')).toHaveLength(4), T)
   })
 
   it('a device whose only possible CVEs were reported for an older build keeps a badge, and the check starts from the header', async () => {
-    renderApp('/devices/a-nvr01?tab=findings')
+    renderApp('/devices/a-nvr01?tab=possible')
     const s = await section()
     // the first state with something in it is chosen by itself
     expect(await within(s).findByRole('radio', { name: /^Waiting for data \d+$/, checked: true }, T)).toBeInTheDocument()
@@ -226,12 +226,12 @@ describe('Possible findings under Needs review', () => {
     const { http, HttpResponse } = await import('msw')
     const run = { running: false, total: 3, done: 3, lines_total: 0, lines_done: 0, advisory: 0, proposals: 0, undecided: 0, failed: 0, stopped: null, by: 'admin', started_at: '2026-12-08T01:00:00Z', finished_at: '2026-12-08T01:05:00Z' }
     server.use(http.get('*/api/v1/findings/possible/check', () => HttpResponse.json({ ready: true, reason: null, run })))
-    const view = renderApp('/devices/a-rt02?tab=findings')
+    const view = renderApp('/devices/a-rt02?tab=possible')
     await section()
     expect(screen.queryByTestId('check-run-line')).toBeNull()
     view.unmount()
     server.use(http.get('*/api/v1/findings/possible/check', () => HttpResponse.json({ ready: true, reason: null, run: { ...run, advisory: 2, undecided: 1 } })))
-    renderApp('/devices/a-rt02?tab=findings')
+    renderApp('/devices/a-rt02?tab=possible')
     const line = await screen.findByTestId('check-run-line', {}, T)
     expect(line).toHaveTextContent(/2 decided from vendor advisories · 1 still maybe affected$/)
     expect(line.textContent).not.toMatch(/\b0 /)

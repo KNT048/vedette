@@ -104,8 +104,10 @@ func TestWiringKeptMatchSetIsTheCataloguesSet(t *testing.T) {
 }
 
 // Every committed write is followed at the next set: a changed CVE's entry is built again, every other kept entry is not, the exploited
-// lists' part takes the new entries of its changed CVEs (a row changed, a CVE added to or taken off a list), and a change of what every
-// entry reads (a feed switched, the CNA list) builds everything again. Each set equals the one read from the catalogue without a cache.
+// lists' part takes the new entries of its changed CVEs (a row changed, a CVE added to or taken off a list), a write of a product's
+// release lines builds again only the entries whose rows name it (by its normalised name, whatever the vendor), and a change of what
+// every entry reads (a feed switched, the CNA list, release lines of more products than feeds' journal keeps) builds everything again.
+// Each set equals the one read from the catalogue without a cache.
 func TestWiringKeptMatchEntriesFollowEveryWrite(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -176,6 +178,22 @@ VALUES ('CVE-2026-93003', 'public_exploit', 'exploit-db', ?, ?, ?, 1, 'https://e
 ('CVE-2026-93002', 0.02, 0.4, 7), ('CVE-2026-93003', 0.55, 0.8, 7)
 ON CONFLICT(cve) DO UPDATE SET epss = excluded.epss, percentile = excluded.percentile, gen = excluded.gen`), []string{}) // read per set
 	step("a CVE taken off the list", exec(`DELETE FROM feeds_kev WHERE cve = 'CVE-2026-93002'`), []string{"CVE-2026-93002", "list"})
+	line := func(vendor, product, line, day string) func(tx *sql.Tx) error {
+		return exec(`INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES (?, ?, ?, 'endoflife-date', ?)
+ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = excluded.released`, vendor, product, line, day)
+	}
+	step("a release line of the switch's product", line("globex", "switch_manager", "2", "2025-03-01"), []string{"CVE-2026-93003"})
+	step("a release line of the router's product, which the listed CVE names too", line("acme", "router_os", "5", "2025-06-01"),
+		[]string{"CVE-2026-93002", "list"})
+	step("a release line of a product no entry names", line("initech", "tps_reports", "1", "2025-01-01"), []string{})
+	step("the switch's product spelt another way", line("globex", "switch-manager", "3", "2026-01-01"), []string{"CVE-2026-93003"})
+	step("a product of the same name by another vendor", line("initech", "router_os", "9", "2026-01-01"), []string{"CVE-2026-93002", "list"})
+	step("a release line moved", exec(`UPDATE feeds_release_line SET released = '2025-05-01' WHERE product = 'router_os' AND vendor = 'acme'`),
+		[]string{"CVE-2026-93002", "list"})
+	step("a release line dropped", exec(`DELETE FROM feeds_release_line WHERE product = 'switch_manager'`), []string{"CVE-2026-93003"})
+	step("release lines of more products than the journal keeps", exec(`INSERT INTO feeds_release_line (vendor, product, line, source_id, released)
+SELECT 'bulk', 'p' || i, '1', 'endoflife-date', '2025-01-01' FROM (WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50001) SELECT i FROM n)`),
+		[]string{"CVE-2026-93002", "CVE-2026-93003", "list"})
 	step("a feed switched off", exec(`UPDATE feeds_source SET enabled = 0 WHERE id = 'ubuntu-osv'`), []string{"CVE-2026-93002", "CVE-2026-93003", "list"})
 	step("the CNA list", exec(`INSERT INTO feeds_cna (source_id, short_name, organization, may_be_vendor) VALUES ('cve-cna-list', 'globex', 'Globex', 1)`),
 		[]string{"CVE-2026-93002", "CVE-2026-93003", "list"})

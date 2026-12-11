@@ -55,6 +55,8 @@
     "title": "Findings on this device",
     "tab": "Findings",
     "tabCount": "open findings",
+    "reviewNote_one": "{{count}} needs review, not counted as open",
+    "reviewNote_other": "{{count}} need review, not counted as open",
     "open_one": "{{count}} open finding",
     "open_other": "{{count}} open findings",
     "noOpen": "No open findings",

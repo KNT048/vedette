@@ -224,7 +224,7 @@ var kevListURL = map[string]string{
 
 // ensureCVE gives a CVE its catalogue row (only its id until NVD or the CVE record answers).
 func ensureCVE(ctx context.Context, tx *sql.Tx, cve, stamp string) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve (cve, updated_at) VALUES (?, ?) ON CONFLICT(cve) DO NOTHING`, cve, stamp); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve (cve, updated_at, stored_at) VALUES (?1, ?2, ?2) ON CONFLICT(cve) DO NOTHING`, cve, stamp); err != nil {
 		return fmt.Errorf("feeds: catalogue entry: %w", err)
 	}
 	return nil

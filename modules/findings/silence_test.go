@@ -1,10 +1,14 @@
 package findings
 
 import (
+	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 // silNow is the day the cases are matched on.
@@ -39,6 +43,9 @@ func silOutcome(t *testing.T, a Asset, vulns []Vuln, have map[string]bool) map[s
 	}
 	for _, m := range res.NotAffected {
 		out[m.CVE] = "proof"
+	}
+	for _, m := range res.NameOnly {
+		out[m.CVE] = "name only"
 	}
 	return out
 }
@@ -93,10 +100,16 @@ const (
 	silWin    = "Microsoft Windows 11 Pro"
 )
 
-// silFresh is v as a box whose Ubuntu and Debian data is on and fresh, with rows of these releases, reads it.
+// silPulled is the oldest last good pull of the distributions' feeds in the cases; a CVE reached the box a day before it.
+var silPulled = silNow.Add(-2 * time.Hour)
+
+// silFresh is v as a box whose Ubuntu and Debian data is on and fresh, with rows of these releases in every feed, reads it: the CVE
+// reached the box before the feeds' last pull.
 func silFresh(v Vuln) Vuln {
 	v.DistroOn = map[string]bool{"ubuntu": true, "debian": true, DistroRHEL: true}
-	v.DistroFresh = map[string][]string{"ubuntu": {"14.04", "16.04", "18.04", "20.04", "22.04", "24.04", "26.04"}, "debian": {"11", "12", "13"}}
+	v.DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"14.04", "16.04", "18.04", "20.04", "22.04", "24.04", "26.04"}, Pulled: silPulled},
+		"debian": {Releases: []string{"11", "12", "13"}, Pulled: silPulled}}
+	v.ReachedAt = silPulled.Add(-24 * time.Hour)
 	return v
 }
 
@@ -147,8 +160,23 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 	triage.Source, triage.Vendor, triage.Product, triage.RequiredAction = "", "", "", "" // on no list
 	stale, newRelease := rds, rds
 	stale.CVE, newRelease.CVE = "CVE-2010-3905", "CVE-2010-3906"
-	stale.DistroFresh = nil                                           // ubuntu-vex's last good pull six days ago (feeds' DistroFresh)
-	newRelease.DistroFresh = map[string][]string{"ubuntu": {"24.04"}} // the feed holds no row of 26.04 yet
+	stale.DistroFresh = nil                                                                                     // ubuntu-vex's last good pull six days ago (feeds' DistroFresh)
+	newRelease.DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04"}, Pulled: silPulled}} // no feed holds a row of 26.04 yet
+	// a CVE that reached the box after the feeds' last pull: its rows were not kept yet (published since, or an old CVE a list added since)
+	published, listedSince, unknown := rds, rds, rds
+	published.CVE, listedSince.CVE, unknown.CVE = "CVE-2026-3907", "CVE-2010-3908", "CVE-2010-3909"
+	published.ReachedAt = silPulled.Add(time.Minute)
+	listedSince.ReachedAt = silPulled.Add(time.Hour)
+	unknown.ReachedAt = time.Time{}
+	// a kernel left from 24.04 without its release's mark, below 24.04's fix; another release's affected or triaged word refuses nothing
+	oldKernel := silPkg("s-k68", "Linux", "Kernel", "6.8.0", "6.8.0-49.49", "linux-signed", "linux|kernel")
+	below := silKEV("CVE-2024-3910", "Linux", "Kernel", []DistroFix{ubuntu("24.04", "linux", "fixed", "6.8.0-60.63")}, rng(kernelCPE, "5.0", "6.9"))
+	openElsewhere := silKEV("CVE-2024-3911", "Linux", "Kernel", []DistroFix{ubuntu("22.04", "linux", "open", ""), ubuntu("20.04", "linux", distroTriage, ""),
+		ubuntu("24.04", "linux", "fixed", "6.8.0-60.63")}, rng(kernelCPE, "5.0", "6.9"))
+	// Alpine's data lists fixes only: its silence never rules out, NVD's ranges decide as before
+	apk := silPkg("s-apk", "OpenSSL", "OpenSSL", "3.5.5", "3.5.5-r0", "openssl", "openssl|openssl")
+	alpineCVE := silFresh(Vuln{CVE: "CVE-2026-61007", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")}, Signalled: true,
+		Distro: []DistroFix{silRow("alpine", "3.22", "openssl", "fixed", "3.5.4-r0")}})
 	otherPkgs := silFresh(Vuln{CVE: "CVE-2026-61002", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")},
 		Distro: []DistroFix{ubuntu("26.04", "openssl-legacy", "fixed", "1.0-1ubuntu1")}})
 	inRange := silKEV("CVE-2026-61003", "OpenSSL", "OpenSSL", []DistroFix{ubuntu("24.04", "openssl", "fixed", "3.0.13-0ubuntu3.6")}, rng(sslCPE, "3.0", "3.6"))
@@ -176,6 +204,12 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 		{"Debian 13's OpenSSL, a CVE Debian lists for 11 only", silDebian, debSSL, debian, "ruled out distro_unlisted"},
 		{"Rocky Linux 9: the fixed-only data's silence asks", silRocky, rockySSL, rocky, "asked distro_not_listed"},
 		{"a build left from 24.04 on 26.04, a CVE Ubuntu lists for 24.04 only", silUbuntu, leftover, leftoverCVE, "asked distro_other_releases"},
+		{"a CVE published after the feeds' last pull", silUbuntu, kernel, published, "asked distro_other_releases"},
+		{"an old CVE the CISA list added after the feeds' last pull", silUbuntu, kernel, listedSince, "asked distro_other_releases"},
+		{"a CVE whose arrival on the box is not known", silUbuntu, kernel, unknown, "asked distro_other_releases"},
+		{"kernel 6.8.0-49 left from 24.04 (no release mark), below 24.04's fix", silUbuntu, oldKernel, below, "asked distro_other_releases"},
+		{"kernel 7.0.0 past 24.04's fix, 22.04 still affected and 20.04 triaging", silUbuntu, kernel, openElsewhere, "ruled out distro_unlisted"},
+		{"Alpine 3.23: data of fixed releases only, NVD's range decides", "Alpine Linux v3.23", apk, alpineCVE, "finding"},
 	}
 	acme := []silName{
 		{"Linux", "Kernel", "linux", "linux-signed", "cpe:2.3:o:linux:linux_kernel", "Acme", "Acme Kernel", "acme-kernel", "acme-kernel", "cpe:2.3:a:acme:acme_kernel"},
@@ -199,6 +233,9 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 	}
 }
 
+// kernelABIRE is an Ubuntu kernel's package release ("7.0.0-44.44"): its upstream release and ABI.
+var kernelABIRE = regexp.MustCompile(`^(.+)-([0-9]+)\.[0-9]+$`)
+
 // silName renames one product: its vendor, product, the distribution's source package and the installed package's source, and the
 // CPE prefix its rows name it by.
 type silName struct {
@@ -220,11 +257,11 @@ func silRename(c silCase, names []silName) silCase {
 	if s.PkgSource == n.src {
 		s.PkgSource = n.toSrc
 	}
-	if strings.HasSuffix(s.PkgVersion, "-44.44") { // a kernel's ABI revision: the made-up package carries Ubuntu's own mark instead
-		s.PkgVersion = strings.TrimSuffix(s.PkgVersion, "-44.44") + "-44ubuntu1"
+	if m := kernelABIRE.FindStringSubmatch(s.PkgVersion); m != nil { // a kernel's ABI revision: the made-up package carries Ubuntu's own mark
+		s.PkgVersion = m[1] + "-" + m[2] + "ubuntu1"
 	}
 	if len(s.KevKeys) > 0 {
-		s.KevKeys = []string{strings.ToLower(n.toVendor + "|" + n.toProduct)}
+		s.KevKeys = []string{productid.Key(n.toVendor, n.toProduct)}
 	}
 	c.sw = s
 	v := c.v
@@ -261,6 +298,15 @@ func silCVE(cve string, refs bool, aff ...Affected) Vuln {
 	return Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Affected: aff, FixRefs: refs, Published: silNow.AddDate(0, -2, 0)}
 }
 
+// silJava2010 is CVE-2010-0840 as the feeds give it: CISA's Oracle JRE entry, NVD's rows of Java 1.4.2, 5 and 6 from Oracle's record
+// with a patch reference.
+func silJava2010() Vuln {
+	v := silCVE("CVE-2010-0840", true, silExact(true, "cpe:2.3:a:oracle:jre:1.4.2_25:*:*:*:*:*:*:*", "cpe:2.3:a:oracle:jre:1.5.0:update23:*:*:*:*:*:*",
+		"cpe:2.3:a:oracle:jre:1.6.0:update18:*:*:*:*:*:*")...)
+	v.Vendor, v.Product, v.Source = "Oracle", "Java Runtime Environment (JRE)", "cisa-kev"
+	return v
+}
+
 // silProgram is a program an agent reports on Windows.
 func silProgram(id, display, vendor, product, version string, keys ...string) Software {
 	return Software{ID: id, Display: display, Vendor: vendor, Product: product, Version: version, Source: "agent", KevKeys: keys}
@@ -282,9 +328,7 @@ func TestSilence_AVersionPastEveryAffectedOneWithAFixKnown(t *testing.T) {
 	rsfx := silProgram("s-rsfx", "Microsoft SQL Server RsFx Driver", "Microsoft", "SQL Server", "16.0.1000.6", "microsoft|sql server")
 	acme := func(ver string) Software { return silProgram("s-acme", "Acme Runtime", "Acme", "Runtime", ver) }
 	const ac = "cpe:2.3:a:acme:runtime:"
-	java2010 := silCVE("CVE-2010-0840", true, silExact(true, "cpe:2.3:a:oracle:jre:1.4.2_25:*:*:*:*:*:*:*", "cpe:2.3:a:oracle:jre:1.5.0:update23:*:*:*:*:*:*",
-		"cpe:2.3:a:oracle:jre:1.6.0:update18:*:*:*:*:*:*")...)
-	java2010.Vendor, java2010.Product, java2010.Source = "Oracle", "Java Runtime Environment (JRE)", "cisa-kev"
+	java2010 := silJava2010()
 	java2016 := silCVE("CVE-2016-3427", true, silExact(true, "cpe:2.3:a:oracle:jdk:1.6.0:update113:*:*:*:*:*:*", "cpe:2.3:a:oracle:jdk:1.7.0:update99:*:*:*:*:*:*",
 		"cpe:2.3:a:oracle:jdk:1.8.0:update77:*:*:*:*:*:*", "cpe:2.3:a:oracle:jre:1.6.0:update113:*:*:*:*:*:*", "cpe:2.3:a:oracle:jre:1.7.0:update99:*:*:*:*:*:*",
 		"cpe:2.3:a:oracle:jre:1.8.0:update77:*:*:*:*:*:*")...)
@@ -348,6 +392,209 @@ func TestSilence_AVersionPastEveryAffectedOneWithAFixKnown(t *testing.T) {
 	}
 }
 
+// The rule reads the rows as the matcher reads them for the line's build (INV-14y). A vendor's .deb (no mark of the distribution) and
+// Alpine's package its data names no fix of are their upstream releases: ruled out like a program. A package with the distribution's
+// marks is the distribution's question (askRow), whoever built it, and so is the distribution's own build on a box whose feeds for it
+// are off: never ruled out by an upstream statement. A row of the other Mozilla edition alone is past only by the fix the line's
+// release carries (ESR M.k ships beside the normal release M+k). Each guard of the rule keeps a pair it cannot read as it was: a
+// Windows release row (the Windows path reads it), a row that does not read or that the record reader lost, a banner's version for a
+// CVE on no list, a pre-release channel, and a distribution's release keyed to
+// its kernel. Every case that names a real product runs on a made-up one too, except where a hand rule names the product (Windows,
+// Mozilla's editions, the platform list, the distributions).
+func TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild(t *testing.T) {
+	t.Parallel()
+	const (
+		ac     = "cpe:2.3:a:acme:runtime:"
+		noble  = "Ubuntu 24.04.3 LTS"
+		alpine = "Alpine Linux v3.23"
+	)
+	java2010 := silFresh(silJava2010())
+	acmeCVE := func(cve string, aff ...Affected) Vuln { return silFresh(silCVE(cve, true, aff...)) }
+	past := func(cve string) Vuln {
+		return acmeCVE(cve, silExact(true, ac+"1.4.2:*:*:*:*:*:*:*", ac+"1.6.0:update18:*:*:*:*:*:*")...)
+	}
+	acmeDeb := func(full string) Software {
+		s := silPkg("s-acme", "Acme", "Runtime", "9.1", full, "acme-runtime", "acme|runtime")
+		s.Version = strings.SplitN(full, "-", 2)[0]
+		return s
+	}
+	feedsOff := func(v Vuln) Vuln { v.DistroOn, v.DistroFresh = nil, nil; return v }
+	temurin := silPkg("s-tem", "Eclipse Adoptium", "Temurin", "17.0.21.1.0+2", "17.0.21.1.0+2-0", "temurin-17", "oracle|java se")
+	temurin.Display, temurin.PkgOrigin = "temurin-17-jre", PkgOriginVendor
+	temurinUnknown := temurin
+	temurinUnknown.PkgOrigin = ""
+	openjdk := silPkg("s-jdk", "OpenJDK", "OpenJDK", "17.0.17+10", "17.0.17+10-1~24.04.1", "openjdk-17", "oracle|java se")
+	openjdk.Display = "openjdk-17-jre-headless"
+	firefox := func(ver string) Software {
+		return silProgram("s-ff", "Mozilla Firefox (x64 en-US)", "Mozilla", "Firefox", ver)
+	}
+	ffRow := func(edition, end string) Affected {
+		return Affected{CPE: "cpe:2.3:a:mozilla:firefox:*:*:*:*:" + edition + ":*:*:*", Range: VersionRange{EndExcl: end}, VendorCNA: true}
+	}
+	esrOnly := silCVE("CVE-2026-80031", true, ffRow("esr", "140.9.0"), ffRow("esr", "115.33.0"))
+	esrBeside := silCVE("CVE-2026-80032", true, ffRow("esr", "140.9.0"), ffRow("*", "149.0"))
+	plainOnly := silCVE("CVE-2026-80033", true, ffRow("-", "150.0"))
+	listed := func(v Vuln) Vuln {
+		v.Source, v.RequiredAction = "cisa-kev", "Apply updates per vendor instructions."
+		return v
+	}
+	arm := winPC(22631, false, "5189", "arm64")
+	x64only := listed(nvdWindows("CVE-2099-0004", "2025-04-08", nvdRow{"windows_11_23h2", "*", "x64", "10.0.22631.5189"}))
+	x64only.FixRefs = true
+	srv := winPC(26100, true, "1742", "x64")
+	posix := listed(cve0210)
+	esxi := silProgram("s-esxi", "VMware ESXi", "VMware", "ESXi", "8.0.3")
+	slp := silCVE("CVE-2019-5544", true, silExact(true, "cpe:2.3:o:vmware:esxi:6.0:-:*:*:*:*:*:*", "cpe:2.3:o:vmware:esxi:6.5:-:*:*:*:*:*:*",
+		"cpe:2.3:o:vmware:esxi:6.7:-:*:*:*:*:*:*")...)
+	with := func(v Vuln, cve string, aff ...Affected) Vuln {
+		v.CVE, v.Affected = cve, append(slices.Clone(v.Affected), aff...)
+		return v
+	}
+	banner := func(display, vendor, product, ver, cpe string) Software {
+		return Software{ID: "s-net", Display: display, Vendor: vendor, Product: product, Version: ver, Source: "nmap", CPE: cpe}
+	}
+	sshExact := func(cve string) Vuln {
+		return silCVE(cve, true, silExact(true, "cpe:2.3:a:openbsd:openssh:7.2:p2:*:*:*:*:*:*", "cpe:2.3:a:openbsd:openssh:7.4:-:*:*:*:*:*:*")...)
+	}
+	chrome := silCVE("CVE-2026-80034", true, silExact(true, "cpe:2.3:a:google:chrome:120.0.6099.62:*:*:*:*:*:*:*", "cpe:2.3:a:google:chrome:138.0.7204.49:*:*:*:*:*:*:*")...)
+	kernelOS := Software{ID: "s-os", Display: "Ubuntu Linux", Vendor: "Canonical", Product: "Ubuntu Linux", Version: "22.04", KevKeys: []string{"linux|kernel"}}
+	overlay := silCVE("CVE-2021-3493", true,
+		Affected{CPE: "cpe:2.3:o:canonical:ubuntu_linux:*:*:*:*:lts:*:*:*", Range: VersionRange{EndExcl: "18.04"}},
+		Affected{CPE: "cpe:2.3:o:canonical:ubuntu_linux:*:*:*:*:-:*:*:*", Range: VersionRange{EndExcl: "20.10"}})
+	overlay.Vendor, overlay.Product = "Linux", "Kernel"
+	overlay = listed(overlay)
+	for _, tc := range []struct {
+		name, os string
+		sw       Software
+		v        Vuln
+		want     string
+	}{
+		// the build
+		{"temurin-17-jre 17.0.21.1.0+2-0 from Adoptium's repository on Ubuntu 26.04, CVE-2010-0840", silUbuntu, temurin, java2010, "ruled out line_after_fix"},
+		{"made-up: a vendor's .deb with no mark of the distribution", silUbuntu, acmeDeb("9.1.0-1acme1"), past("CVE-2026-80020"), "ruled out line_after_fix"},
+		{"temurin-17-jre with no origin known (its revision 0 reads as one synced from Debian)", silUbuntu, temurinUnknown, java2010, "asked distro_not_listed"},
+		{"made-up: a revision of Debian's form, no origin known", silUbuntu, acmeDeb("9.1.0-1"), past("CVE-2026-80024"), "asked distro_not_listed"},
+		{"made-up: Alpine's package its data names no fix of", alpine, silPkg("s-acme", "Acme", "Runtime", "9.1.0", "9.1.0-r0", "acme-runtime", "acme|runtime"), past("CVE-2026-80021"), "ruled out line_after_fix"},
+		{"openjdk-17 17.0.17+10-1~24.04.1 on Ubuntu 24.04 (a backport mark: the builder is not known)", noble, openjdk, java2010, "asked distro_not_listed"},
+		{"made-up: a build with the distribution's backport mark", noble, acmeDeb("9.1.0-1~24.04.1"), past("CVE-2026-80022"), "asked distro_not_listed"},
+		{"made-up: the distribution's own build, its feeds off", silUbuntu, acmeDeb("9.1.0-1ubuntu1"), feedsOff(past("CVE-2026-80023")), "asked distro_not_listed"},
+		// the edition
+		{"Firefox 160.0, a CVE listed for ESR 140 and 115 only", silWin, firefox("160.0"), esrOnly, "ruled out line_after_fix"},
+		{"Firefox 145.0, the same rows (ESR 140.9.0 shipped beside 149.0)", silWin, firefox("145.0"), esrOnly, "asked attribute_unknown"},
+		{"Firefox 160.0, an ESR row beside a row of every edition", silWin, firefox("160.0"), esrBeside, "-"},
+		{"Firefox 160.0, rows of 100.0 and of ESR 140.9.0 (another edition's)", silWin, firefox("160.0"),
+			silCVE("CVE-2026-80035", true, silExact(true, "cpe:2.3:a:mozilla:firefox:100.0:*:*:*:-:*:*:*", "cpe:2.3:a:mozilla:firefox:140.9.0:*:*:*:esr:*:*:*")...), "ruled out line_after_fix"},
+		{"made-up: past every row beside a row of 10.0 for Android only", silWin, silProgram("s-acme", "Acme Runtime", "Acme", "Runtime", "9.1"),
+			with(past("CVE-2026-80036"), "CVE-2026-80036", Affected{CPE: ac + "10.0:*:*:*:*:android:*:*", VendorCNA: true}), "ruled out line_after_fix"},
+		{"Firefox 145.0, an ESR row beside a row of every edition it is inside", silWin, firefox("145.0"), esrBeside, "finding"},
+		{"Firefox ESR 140.9.0, rows of the normal release only (a fix on a later major)", silWin, firefox("140.9.0"), plainOnly, "asked attribute_unknown"},
+		// each guard
+		{"ESXi 8.0.3, CVE-2019-5544 beside a row whose product does not read", "", esxi, with(slp, "CVE-2026-80040", Affected{CPE: "cpe:2.3:o:vmware:*:*:*:*:*:*:*:*:*"}), "asked exact_releases_only"},
+		{"made-up: past every row beside one whose CPE does not parse", silWin, silProgram("s-acme", "Acme Runtime", "Acme", "Runtime", "9.1"), with(past("CVE-2026-80041"), "CVE-2026-80041", Affected{CPE: "cpe:2.3:a:acme"}), "asked exact_releases_only"},
+		{"temurin-17-jre on Ubuntu, CVE-2010-0840 beside a row the record reader lost", silUbuntu, temurin, with(java2010, "CVE-2026-80042", Affected{CPE: "cpe:2.3:a:oracle:jre:1.7.0:update10:*:*:*:*:*:*", Lost: true}), "asked third_party_tested_build"},
+		{"made-up: a vendor's .deb, a row the record reader lost", silUbuntu, acmeDeb("9.1.0-1acme1"), with(past("CVE-2026-80043"), "CVE-2026-80043", Affected{CPE: ac + "2.0:*:*:*:*:*:*:*", Lost: true}), "asked third_party_tested_build"},
+		{"OpenSSH 9.6 read from a banner, a CVE on no list", "", banner("OpenSSH", "OpenBSD", "OpenSSH", "9.6", "cpe:2.3:a:openbsd:openssh:9.6:*:*:*:*:*:*:*"), sshExact("CVE-2026-80044"), "asked version_from_network"},
+		{"made-up: a banner's version, a CVE on no list", "", banner("Acme Runtime", "Acme", "Runtime", "9.1", ac+"9.1:*:*:*:*:*:*:*"), past("CVE-2026-80045"), "asked version_from_network"},
+		{"Google Chrome Beta 150.0.7000.10, a record of two older builds", silWin, silProgram("s-chrome", "Google Chrome Beta", "Google", "Chrome", "150.0.7000.10"), chrome, "asked exact_releases_only"},
+		{"made-up: a Beta channel past every row", silWin, silProgram("s-acme", "Acme Runtime Beta", "Acme", "Runtime", "9.1"), past("CVE-2026-80046"), "asked exact_releases_only"},
+		{"Ubuntu Linux 22.04 keyed to the kernel, CVE-2021-3493 (Ubuntu releases before 20.10)", "Ubuntu 22.04.4 LTS", kernelOS, overlay, "name only"},
+	} {
+		a := Asset{ID: "d-1", Name: "host-01", OS: tc.os, AgentOS: tc.os, Software: []Software{tc.sw}}
+		got := silOutcome(t, a, []Vuln{tc.v}, nil)[tc.v.CVE]
+		t.Logf("%s: %s", tc.name, got)
+		if got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// a Windows release row: the Windows path reads its build (no made-up product reaches it)
+	for _, tc := range []struct {
+		name string
+		a    Asset
+		v    Vuln
+	}{
+		{"Windows 11 on arm64, a row for x64 only at its build, the list says apply updates", arm, x64only},
+		{"Windows Server 2025, CVE-2004-0210 (Windows 2000, NT 4.0, Interix), the list says apply updates", srv, posix},
+	} {
+		got := silOutcome(t, tc.a, []Vuln{tc.v}, nil)[tc.v.CVE]
+		t.Logf("%s: %s", tc.name, got)
+		if got != "name only" {
+			t.Errorf("%s: %q, want name only", tc.name, got)
+		}
+	}
+}
+
+// The question of a platform-limited CVE is never ruled out (only a person's answer settles it): the matcher asks it only for a version
+// some reading places inside (a vendor's scheme, a release line, NVD's description), so the rule is asked directly here, with rows of
+// NVD the version is past and a fix known.
+func TestSilence_APlatformQuestionIsNeverRuledOut(t *testing.T) {
+	t.Parallel()
+	for _, sw := range []Software{
+		{ID: "ssh", Display: "OpenSSH", Vendor: "OpenBSD", Product: "OpenSSH", Version: "10.7", Source: "agent", KevKeys: []string{"openbsd|openssh"}},
+		silProgram("s-acme", "Acme Runtime", "Acme", "Runtime", "9.1", "acme|runtime"),
+	} {
+		v := silCVE("CVE-2026-123158", true, silExact(true, "cpe:2.3:a:openbsd:openssh:7.2:p2:*:*:*:*:*:*", "cpe:2.3:a:openbsd:openssh:7.4:-:*:*:*:*:*:*",
+			"cpe:2.3:a:acme:runtime:1.4.2:*:*:*:*:*:*:*")...)
+		v.Vendor, v.Product, v.Source = sw.Vendor, sw.Product, "cisa-kev"
+		a := Asset{ID: "d-1", Name: "host-01", Software: []Software{sw}}
+		in := rowInfo(sw, a)
+		if _, ok := pastAffected(a, sw, in, v, true, Match{}, outNone); !ok {
+			t.Fatalf("%s: the rule does not apply to the pair itself", sw.Display)
+		}
+		if note, ok := pastAffected(a, sw, in, v, true, Match{ask: askPlatform}, outQuestion); ok {
+			t.Errorf("%s: a platform question was ruled out: %s", sw.Display, note)
+		}
+	}
+}
+
+// One line read twice (an older install beside the newer one): the reading inside the range matched, and its CVE's latest evidence of
+// exploitation turns eleven years old, while the other reading's version is past the range. No rule of what the match no longer opens
+// closes a finding, and another reading's proof does not either: the finding stays open, held with the rule's cause (M-3a).
+func TestSilence_AnotherReadingsProofDoesNotCloseARuledOutLine(t *testing.T) {
+	t.Parallel()
+	row := func(ver string) Software {
+		return silProgram("s-1", "Acme Widget", "Acme", "Widget", ver, "acme|widget")
+	}
+	cve := func(years int) Vuln {
+		return Vuln{CVE: "CVE-2015-62004", Vendor: "Acme", Product: "Widget", Source: "cisa-kev", NVDAnswered: true,
+			Affected:   []Affected{{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "2.0", EndExcl: "2.5"}}},
+			EvidenceAt: silNow.AddDate(-years, 0, 0), Published: silNow.AddDate(-12, 0, 0)}
+	}
+	w := newSilWorld(t, "", row("2.0"))
+	w.dev.Software = append(w.dev.Software, row("3.1"))
+	if fs, _ := w.pass(t, cve(9)); len(fs) != 1 || fs[0].State != StateOpen {
+		t.Fatalf("setup: want one open finding, got %+v", fs)
+	}
+	fs, _ := w.pass(t, cve(11))
+	if len(fs) != 1 || fs[0].State != StateOpen || fs[0].held() != CauseEvidenceAged {
+		t.Fatalf("one reading ruled out, the other past the range: want open, held by %s; got %+v (held %q)", CauseEvidenceAged, fs, fs[0].held())
+	}
+}
+
+// A network OS whose releases do not order (classic IOS): an exploited CVE whose evidence is more than ten years old opens nothing on
+// it either: listed apart (Silenced, so a person's answer to an earlier question holds), never as a CVE the version could not be
+// compared with.
+func TestSilence_ANetworkOSOpensNothingForAnAgedCVE(t *testing.T) {
+	t.Parallel()
+	a := snmpDevice("ios", "Cisco IOS 15.2(4)M3")
+	vulns := loadGolden(t, "testdata/kev-nvd-snmp-os.json")
+	res := MatchAsset(a, vulns, nil, silNow)
+	if len(res.NotComparable) == 0 {
+		t.Fatal("setup: no CVE the version could not be compared with")
+	}
+	cve := res.NotComparable[0].CVE
+	for i := range vulns {
+		if vulns[i].CVE == cve {
+			vulns[i].EvidenceAt, vulns[i].Published = silNow.AddDate(-11, 0, 0), silNow.AddDate(-12, 0, 0)
+		}
+	}
+	res = MatchAsset(a, vulns, nil, silNow)
+	if !slices.ContainsFunc(res.Silenced, func(u Unchecked) bool { return u.CVE == cve }) ||
+		slices.ContainsFunc(res.NotComparable, func(n NotComparable) bool { return n.CVE == cve }) ||
+		slices.ContainsFunc(res.Unchecked, func(u Unchecked) bool { return u.CVE == cve }) {
+		t.Errorf("%s aged: silenced %+v, not comparable %+v", cve, res.Silenced, res.NotComparable)
+	}
+}
+
 // silWorld is one device of a service under test, matched pass after pass.
 type silWorld struct {
 	e   *env
@@ -365,7 +612,9 @@ func newSilWorld(t *testing.T, os string, sw Software) *silWorld {
 func (w *silWorld) pass(t *testing.T, v Vuln) ([]Finding, []Question) {
 	t.Helper()
 	w.e.advance(time.Hour)
-	w.dev.Software[0].SeenAt = *w.e.clock
+	for i := range w.dev.Software {
+		w.dev.Software[i].SeenAt = *w.e.clock
+	}
 	if _, err := w.e.svc.UpsertFromMatch(t.Context(), w.dev, []Vuln{v}); err != nil {
 		t.Fatal(err)
 	}
@@ -416,8 +665,10 @@ func TestSilence_AnOpenFindingOfARuledOutPairIsHeldNeverClosed(t *testing.T) {
 			}(),
 			CauseLineAfterFix},
 		{"the latest evidence of exploitation turns eleven years old", "", silProgram("s-1", "Acme Widget", "Acme", "Widget", "2.0", "acme|widget"),
-			listed(Vuln{CVE: "CVE-2015-62003", NVDAnswered: true, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "2.5"}}}, EvidenceAt: silNow.AddDate(-9, 0, 0)}),
-			listed(Vuln{CVE: "CVE-2015-62003", NVDAnswered: true, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "2.5"}}}, EvidenceAt: silNow.AddDate(-11, 0, 0)}),
+			listed(Vuln{CVE: "CVE-2015-62003", NVDAnswered: true, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "2.5"}}}, EvidenceAt: silNow.AddDate(-9, 0, 0),
+				Published: silNow.AddDate(-12, 0, 0)}),
+			listed(Vuln{CVE: "CVE-2015-62003", NVDAnswered: true, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "2.5"}}}, EvidenceAt: silNow.AddDate(-11, 0, 0),
+				Published: silNow.AddDate(-12, 0, 0)}),
 			CauseEvidenceAged},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -438,7 +689,9 @@ func TestSilence_AnOpenFindingOfARuledOutPairIsHeldNeverClosed(t *testing.T) {
 			if fs, _ := w.pass(t, tc.after); fs[0].State != StateOpen || fs[0].held() != tc.cause || w.e.heldEvents(t, fs[0].ID) != 1 {
 				t.Errorf("the next pass: %+v, want still held, no new event", fs[0])
 			}
-			if h := HeldWords(tc.cause); strings.Contains(h, "until the data decides") || !strings.Contains(h, "until you handle it") {
+			// a distribution's later statement is read by the gate and may close it; the other rules wait for a person
+			h := HeldWords(tc.cause)
+			if person := tc.cause != CauseDistroUnlisted; person == strings.Contains(h, "until the data decides") || !strings.Contains(h, "you handle it") {
 				t.Errorf("held words %q", h)
 			}
 		})
@@ -454,8 +707,15 @@ func TestSilence_APersonsAnswerHolds(t *testing.T) {
 	before := silCVE("CVE-2020-1147", false, silExact(true, "cpe:2.3:a:microsoft:.net_core:2.1:*:*:*:*:*:*:*", "cpe:2.3:a:microsoft:.net_core:3.1:*:*:*:*:*:*:*")...)
 	after := before
 	after.FixRefs = true
-	for _, answered := range []bool{true, false} {
+	for _, tc := range []struct{ answered, scoped bool }{{true, false}, {false, false}, {true, true}} {
+		answered := tc.answered
 		w := newSilWorld(t, silWin, dotnet)
+		if tc.scoped { // "I have this" on Home declared the device for a product it has without a version (haveScope rebuilds its match)
+			w.dev.Software = append(w.dev.Software, silProgram("s-2", "Acme Photo", "Acme", "Photo", "", "acme|photo"))
+			w.e.svc.cfg.HaveSince = func(context.Context) (map[string]Have, error) {
+				return map[string]Have{"a-1": {Key: "Acme|Photo", Since: silNow.AddDate(-1, 0, 0)}}, nil
+			}
+		}
 		_, qs := w.pass(t, before)
 		i := slices.IndexFunc(qs, func(q Question) bool { return q.CVE == before.CVE })
 		if i < 0 {
@@ -475,7 +735,7 @@ func TestSilence_APersonsAnswerHolds(t *testing.T) {
 			continue
 		}
 		if j < 0 || qs[j].ID != qs[i].ID || qs[j].Answer != AnswerNotAffected || qs[j].AnsweredBy != "ana@example.com" {
-			t.Fatalf("the answered question after the rule: %+v", qs)
+			t.Fatalf("the answered question after the rule (scoped %v): %+v", tc.scoped, qs)
 		}
 		list, err := w.e.svc.Answered(t.Context(), "", Page{Limit: PageMax})
 		if err != nil || len(list.Items) != 1 || list.Items[0].By != "ana@example.com" {
@@ -538,7 +798,7 @@ func TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld(t *testing.T) {
 	for _, p := range []struct{ vendor, product, cpe string }{
 		{"Microsoft", "SQL Server", "cpe:2.3:a:microsoft:sql_server:*:*:*:*:*:*:*:*"}, {"Acme", "Widget", "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*"},
 	} {
-		key := strings.ToLower(p.vendor + "|" + p.product)
+		key := productid.Key(p.vendor, p.product)
 		v := func(cve string, at time.Time, aff ...Affected) Vuln {
 			return Vuln{CVE: cve, Vendor: p.vendor, Product: p.product, Source: "cisa-kev", NVDAnswered: true, Origin: RangeNVD, Affected: aff, EvidenceAt: at,
 				DateAdded: time.Date(2022, 3, 3, 0, 0, 0, 0, time.UTC), Published: time.Date(2012, 8, 14, 0, 0, 0, 0, time.UTC)}
@@ -550,19 +810,27 @@ func TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld(t *testing.T) {
 			v("CVE-2012-0003", time.Time{}, inRange),                                                                      // no dated evidence
 			v("CVE-2012-0004", silNow.AddDate(-11, 0, 0), Affected{CPE: p.cpe}),                                           // every version: a finding on the name
 			v("CVE-2012-0005", silNow.AddDate(-11, 0, 0), silExact(false, p.cpe[:len(p.cpe)-15]+"2008:*:*:*:*:*:*:*")...), // a question
+			v("CVE-2016-0006", silNow.AddDate(-10, -6, 0), inRange),                                                       // published this year (below)
 		}
+		vulns[len(vulns)-1].Published = silNow.AddDate(0, -6, 0) // an old exploit named under a new CVE: the publication is the floor
 		a := Asset{ID: "w-1", Name: "db-01", OS: silWin, AgentOS: silWin, Software: []Software{silProgram("s-1", p.product, p.vendor, p.product, "16.0.1000.6", key)}}
 		got := silOutcome(t, a, vulns, nil)
 		want := map[string]string{"CVE-2012-0001": "ruled out evidence_aged", "CVE-2012-0002": "finding", "CVE-2012-0003": "finding",
-			"CVE-2012-0004": "ruled out evidence_aged", "CVE-2012-0005": "ruled out evidence_aged"}
+			"CVE-2012-0004": "ruled out evidence_aged", "CVE-2012-0005": "ruled out evidence_aged", "CVE-2016-0006": "finding"}
 		for cve, w := range want {
 			if got[cve] != w {
 				t.Errorf("%s %s: %q, want %q", p.product, cve, got[cve], w)
 			}
 		}
 	}
-	if evidenceAged(Vuln{EvidenceAt: silNow.AddDate(-EvidenceAge, 0, 1)}, silNow) || !evidenceAged(Vuln{EvidenceAt: silNow.AddDate(-EvidenceAge, 0, -1)}, silNow) {
+	old := silNow.AddDate(-EvidenceAge, 0, -1)
+	if evidenceAged(Vuln{EvidenceAt: silNow.AddDate(-EvidenceAge, 0, 1), Published: old}, silNow) || !evidenceAged(Vuln{EvidenceAt: old, Published: old}, silNow) {
 		t.Error("ten years to the day")
+	}
+	// the publication is the floor: VulnCheck names a 2016 Exploit-DB entry under a CVE published in 2026 (AnyDesk 9.7.6, CVE-2016-20094)
+	if evidenceAged(Vuln{EvidenceAt: time.Date(2016, 5, 3, 0, 0, 0, 0, time.UTC), Published: time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC)}, silNow) ||
+		evidenceAged(Vuln{EvidenceAt: old}, silNow) {
+		t.Error("a recent or unknown publication is never aged")
 	}
 }
 
@@ -578,7 +846,8 @@ func TestSilence_TheCoverageNamesTheRule(t *testing.T) {
 	j := silCVE("CVE-2010-0840", true, silExact(true, "cpe:2.3:a:oracle:jre:1.5.0:update23:*:*:*:*:*:*", "cpe:2.3:a:oracle:jre:1.6.0:update18:*:*:*:*:*:*")...)
 	j.Vendor, j.Product, j.Source = "Oracle", "Java Runtime Environment (JRE)", "cisa-kev"
 	aged := Vuln{CVE: "CVE-2012-0001", Vendor: "Acme", Product: "Widget", Source: "cisa-kev", NVDAnswered: true, Origin: RangeNVD, EvidenceAt: silNow.AddDate(-11, 0, 0),
-		Affected: []Affected{{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.5"}}}}
+		Published: silNow.AddDate(-14, 0, 0),
+		Affected:  []Affected{{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.5"}}}}
 	vulns := []Vuln{rds, j, aged}
 	e.inv.assets, e.inv.match = map[string]AssetView{}, map[string]Asset{}
 	for _, a := range []Asset{{ID: "u-1", Name: "web-01", OS: silUbuntu, AgentOS: silUbuntu, Software: []Software{kernel}},

@@ -62,9 +62,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   redhat-osv or alma-osv; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). Its silence decides only
   while its data is fresh (`DistroFresh`, findings INV-14): every feed of the distribution that states rows (ubuntu-osv and ubuntu-vex
   for Ubuntu, debian-tracker for Debian) is on, has failed fewer than `DistroGiveUpFailures` pulls in a row and had a good pull less than
-  `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now; its entry then lists the releases its stored
-  rows name (fixed, affected, not affected or triaged, either table: one index seek per release), and a distribution with a stale feed
-  has none, read again for every match set (it changes with the clock). `TestDistroFresh_EveryFeedOfTheDistributionWithinFiveDays`.
+  `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now; its entry then lists the releases every such
+  feed's stored rows name (fixed, affected, not affected or triaged, either table: one index seek per release; a release one feed has
+  no row of is left out) and the oldest of those feeds' last good pulls (`FreshDistro.Pulled`: a CVE that reached the box after it may
+  not be in the data yet), and a distribution with a stale feed has none. It changes with the clock: the wiring reads it once per pass
+  (`distroFresh`, a minute's cache). `TestDistroFresh_EveryFeedOfTheDistributionWithinFiveDays`. `ReachedAt` is, for given CVEs, the day
+  each reached the box: the latest of its publication, the day the box first stored it (`feeds_cve.stored_at`, written by every first
+  insert of a CVE: the catalogue, a CVE record, an exploited list; rows stored before the column existed take the day of the upgrade)
+  and an exploited list's entry date (`announced_at`, any list), so an old CVE added to the CISA list after the last pull counts as new;
+  a CVE never stored has none. `TestReachedAt_TheLatestOfPublicationCatalogueAndList`, `TestReachedAt_EveryFirstWriteStoresTheTime`.
   redhat-osv and alma-osv
   read OSV.dev's archives of advisories (one record per RHSA/RHBA/RHEA or ALSA/ALBA/ALEA, its CVEs in `upstream` and `related`) and
   keep, under distro `rhel` and the major release ("8", "9"), each binary package's fixed epoch:version-release as written

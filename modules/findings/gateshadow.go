@@ -1465,6 +1465,13 @@ func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []
 	dm.shadowGate()
 	var gs []*gateShadow
 	e := dm.read(0)
+	for _, o := range e.outs {
+		if o.fromMatch && storedLine(dm.sws[o.row].ID) == line {
+			// a reading of the line matched and a rule of what the match no longer opens ruled it out: no rule closes a finding, so
+			// another reading's proof does not either (held with the rule's cause)
+			return []*gateShadow{o.gate}
+		}
+	}
 	for _, x := range e.provedEach {
 		if storedLine(x.SoftwareID) == line && x.gate != nil {
 			gs = append(gs, x.gate)

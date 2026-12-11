@@ -17,7 +17,8 @@ import (
 
 // The status a CVE JSON 5 record gives a version, end to end on the binary's wiring (record parsed by feeds, stored, read by the match
 // pass): https://github.com/CVEProject/cve-schema/blob/main/schema/docs/versions.md . A version takes the status of the entry or range
-// that matches it, else the product's defaultStatus; without either it is unknown (a question, never "not affected"). A CNA that is not
+// that matches it, else the product's defaultStatus; without either it is unknown (a question, never "not affected"; a version later
+// than every version the record states affected, its fix stated, is ruled out: no question, still never "not affected"). A CNA that is not
 // the product's vendor states what it tested: its "unaffected" for the versions it does not list decides nothing. When the record and
 // NVD disagree, "affected" wins. Each case is the shape of a real record, cut to the fields that decide it.
 func TestCVE5Status_EndToEnd(t *testing.T) {
@@ -80,9 +81,14 @@ func TestCVE5Status_EndToEnd(t *testing.T) {
 			vendor:   "Node.js", product: "Node.js", offList: true, version: "22.19.0", want: "question",
 		},
 		{
-			name: "no defaultStatus and outside the listed range: unknown, never not affected", assigner: "VulnCheck",
+			name: "no defaultStatus and past the listed range's fix: ruled out, never not affected", assigner: "VulnCheck",
 			affected: `{"vendor":"Acme","product":"Router","defaultStatus":"unknown","versions":[{"status":"affected","version":"7.0.0","versionType":"semver","lessThan":"7.23.4"}]}`,
-			vendor:   "Acme", product: "Router", version: "7.25.2", want: "question",
+			vendor:   "Acme", product: "Router", version: "7.25.2", want: "ruled out",
+		},
+		{
+			name: "no defaultStatus and below the listed range: unknown, never not affected", assigner: "VulnCheck",
+			affected: `{"vendor":"Acme","product":"Router","defaultStatus":"unknown","versions":[{"status":"affected","version":"7.0.0","versionType":"semver","lessThan":"7.23.4"}]}`,
+			vendor:   "Acme", product: "Router", version: "6.4.1", want: "question",
 		},
 	}
 	for i, c := range cases {
@@ -137,6 +143,8 @@ func TestCVE5Status_EndToEnd(t *testing.T) {
 					got = "open"
 				case s.count(`SELECT count(*) FROM fnd_question WHERE asset_id = ? AND cve = ?`, r.ID, cve) > 0:
 					got = "question"
+				case ruledOutPastEveryAffected(t, s):
+					got = "ruled out"
 				}
 				if got != c.want {
 					t.Errorf("%s %s: %s, want %s (rows %s)", c.product, c.version, got, c.want, rowsText(rec.Ranges))

@@ -780,6 +780,9 @@ type rowOut struct {
 	row  int
 	out  outcome
 	gate *gateShadow
+	// fromMatch: a rule of what the match no longer opens ruled out a reading that matched (quieted): another reading's proof of the
+	// line does not close it (gateStepsOf)
+	fromMatch bool
 }
 
 // causeInputsOf is what the possible CVEs of questions qs are read from in the coverage of a pass, as the lists read them.

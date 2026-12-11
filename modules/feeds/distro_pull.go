@@ -705,12 +705,20 @@ const DistroFreshAge = 5 * 24 * time.Hour
 // (ubuntu-vex: without it every needs-triage row would read as no row at all).
 var distroRowFeeds = map[string][]string{DistroUbuntu: {ubuntuOSVFeedID, ubuntuVEXFeedID}, DistroDebian: {debianTrackerFeedID}}
 
+// FreshDistro is a distribution's data DistroFresh reads as fresh: the releases every feed of it holds rows of, sorted, and the oldest
+// last good pull of those feeds (its rows are those of the CVEs wanted then: DistroWant).
+type FreshDistro struct {
+	Releases []string
+	Pulled   time.Time
+}
+
 // DistroFresh is, per distribution of distroRowFeeds every feed of which is on, not given up (fewer than DistroGiveUpFailures
-// failures in a row) and had a good pull less than DistroFreshAge before now, the releases its stored rows name (fixed, affected,
-// not affected or being triaged, of any feed of it), sorted; a distribution with a feed that is not fresh has no entry. findings
-// reads the silence of only such a distribution's data, and only about a release its rows name (a release too new for the data says
-// nothing). Each release is one index seek of feeds_distro_fix_uq and the triage table's primary key.
-func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string][]string, error) {
+// failures in a row) and had a good pull less than DistroFreshAge before now, the releases every one of those feeds holds rows of
+// (fixed, affected, not affected or being triaged, either table: Ubuntu's 24.10 that only ubuntu-osv lists is not held), and the
+// oldest of their last good pulls; a distribution with a feed that is not fresh has no entry. findings reads the silence of only such
+// a distribution's data, about a release it holds, for a CVE that reached the box before that pull (a later one's rows are not kept
+// yet). Each release is one index seek of feeds_distro_fix_uq and the triage table's primary key.
+func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string]FreshDistro, error) {
 	type feedState struct {
 		enabled  bool
 		failures int
@@ -734,32 +742,51 @@ func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string][]st
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
 	}
-	fresh := func(id string) bool {
+	pulled := func(id string) (time.Time, bool) {
 		f, ok := state[id]
 		if !ok || !f.enabled || f.failures >= DistroGiveUpFailures || !f.success.Valid {
-			return false
+			return time.Time{}, false
 		}
 		t, err := parseTS(f.success.String)
-		return err == nil && now.Sub(t) < DistroFreshAge
+		return t, err == nil && now.Sub(t) < DistroFreshAge
 	}
-	out := map[string][]string{}
+	out := map[string]FreshDistro{}
+next:
 	for _, d := range []string{DistroUbuntu, DistroDebian} {
-		feeds := distroRowFeeds[d]
-		if slices.ContainsFunc(feeds, func(id string) bool { return !fresh(id) }) {
-			continue
-		}
-		releases := []string{}
-		for _, id := range feeds {
+		var fd FreshDistro
+		var held map[string]int
+		for _, id := range distroRowFeeds[d] {
+			t, ok := pulled(id)
+			if !ok {
+				continue next
+			}
+			if fd.Pulled.IsZero() || t.Before(fd.Pulled) {
+				fd.Pulled = t
+			}
+			own := map[string]bool{}
 			for _, table := range []string{"feeds_distro_fix", "feeds_distro_triage"} {
 				got, err := distinctReleases(ctx, s.db.Reader(), table, id, d)
 				if err != nil {
 					return nil, err
 				}
-				releases = append(releases, got...)
+				for _, r := range got {
+					own[r] = true
+				}
+			}
+			if held == nil {
+				held = map[string]int{}
+			}
+			for r := range own {
+				held[r]++
 			}
 		}
-		slices.Sort(releases)
-		out[d] = slices.Compact(releases)
+		for r, n := range held {
+			if n == len(distroRowFeeds[d]) {
+				fd.Releases = append(fd.Releases, r)
+			}
+		}
+		slices.Sort(fd.Releases)
+		out[d] = fd
 	}
 	return out, nil
 }

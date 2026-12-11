@@ -439,7 +439,10 @@ type vulnCache struct {
 	// match: the entries every device's match set is put together from, under the current feeds state (matchkept.go); testBuilt and
 	// testAwait, in tests only (set before any read): called when a build of them starts and when a set waits for another's (the CVEs
 	// built or asked for; nil: the exploited lists' entries)
-	match     *matchKept
+	match *matchKept
+	// fresh: the distributions' freshness as last read (distroFresh), at freshAt; nil before the first read
+	fresh     map[string]findings.DistroFresh
+	freshAt   time.Time
 	testBuilt func(cves []string)
 	testAwait func(cves []string)
 }
@@ -736,7 +739,13 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 	if err != nil {
 		return nil, nil, err
 	}
-	facts, err := a.matchFacts(ctx, ids)
+	var vendorRows []string
+	for _, v := range rows {
+		if slices.ContainsFunc(affected[v.CVE], func(r feeds.AffectedRow) bool { return r.VendorCNA }) {
+			vendorRows = append(vendorRows, v.CVE)
+		}
+	}
+	facts, err := a.matchFacts(ctx, ids, vendorRows)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1231,35 +1240,77 @@ func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope,
 	return slices.Sorted(maps.Keys(want)), keep, nil // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
 }
 
+// distroFreshTTL is how long the distributions' freshness (feeds' DistroFresh) is kept for the match sets that follow (a pass, the
+// devices an inventory change rematches one by one): it changes only with a distribution feed's pull and with the five days' clock, and
+// an older reading only holds a silence back (an older pull time, fewer releases).
+const distroFreshTTL = time.Minute
+
+// distroFresh is feeds' DistroFresh as findings reads it, read at most once per distroFreshTTL while the kept data is shared (a.cache).
+func (a findingsFeeds) distroFresh(ctx context.Context) (map[string]findings.DistroFresh, error) {
+	now := time.Now()
+	if c := a.cache; c != nil {
+		if c.now != nil {
+			now = c.now()
+		}
+		c.mu.Lock()
+		if c.fresh != nil && now.Sub(c.freshAt) < distroFreshTTL && !now.Before(c.freshAt) {
+			out := c.fresh
+			c.mu.Unlock()
+			return out, nil
+		}
+		c.mu.Unlock()
+	}
+	got, err := a.st.DistroFresh(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]findings.DistroFresh, len(got))
+	for d, f := range got {
+		out[d] = findings.DistroFresh{Releases: f.Releases, Pulled: f.Pulled}
+	}
+	if c := a.cache; c != nil {
+		c.mu.Lock()
+		c.fresh, c.freshAt = out, now
+		c.mu.Unlock()
+	}
+	return out, nil
+}
+
 // matchFacts is what an entry carries for the matcher's rules of what it no longer opens (findings INV-14y, INV-14z), read per chunk
 // of CVEs like its other data: whether a reference is tagged as the vendor's fix (feeds FixReferenced) and the latest date of its
 // evidence of exploitation (feeds EvidenceAt). Neither depends on the clock: the entries keep them, and a change of a reference, a list
 // entry or a signal names its CVE in feeds' journal (feeds MatchChanges).
 type matchFacts struct {
-	fixRefs  map[string]bool
-	evidence map[string]time.Time
+	fixRefs           map[string]bool
+	evidence, reached map[string]time.Time
 }
 
-func (a findingsFeeds) matchFacts(ctx context.Context, cves []string) (matchFacts, error) {
+// matchFacts reads the facts of cves; vendorRows are those of them with a row of a record the product's own vendor assigned, the only
+// ones whose fix references the matcher reads (findings fixKnown).
+func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows []string) (matchFacts, error) {
 	var f matchFacts
 	var err error
-	if f.fixRefs, err = a.st.FixReferenced(ctx, cves); err != nil {
+	if f.fixRefs, err = a.st.FixReferenced(ctx, vendorRows); err != nil {
 		return f, err
 	}
-	f.evidence, err = a.st.EvidenceAt(ctx, cves)
+	if f.evidence, err = a.st.EvidenceAt(ctx, cves); err != nil {
+		return f, err
+	}
+	f.reached, err = a.st.ReachedAt(ctx, cves)
 	return f, err
 }
 
 // set puts f's facts of v's CVE on v.
 func (f matchFacts) set(v *findings.Vuln) {
-	v.FixRefs, v.EvidenceAt = f.fixRefs[v.CVE], f.evidence[v.CVE]
+	v.FixRefs, v.EvidenceAt, v.ReachedAt = f.fixRefs[v.CVE], f.evidence[v.CVE], f.reached[v.CVE]
 }
 
 // distroState is the distributions' state every entry carries, read at one time (feeds' DistroLoading, DistroOn, DistroKept and
 // DistroFirstLoad): what the distribution rows were kept for and which first downloads are due depend on the clock.
 type distroState struct {
 	loading, on map[string]bool
-	kept, fresh map[string][]string
+	kept        map[string][]string
+	fresh       map[string]findings.DistroFresh
 	first       map[string]findings.DistroLoad
 }
 
@@ -1275,7 +1326,7 @@ func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
 	if d.kept, err = a.st.DistroKept(ctx, time.Now()); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
 		return d, err
 	}
-	if d.fresh, err = a.st.DistroFresh(ctx, time.Now()); err != nil { // a distribution whose data is fresh: its silence about a release it holds decides
+	if d.fresh, err = a.distroFresh(ctx); err != nil { // a distribution whose data is fresh: its silence about a release it holds decides
 		return d, err
 	}
 	d.first, err = distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
@@ -1312,7 +1363,13 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 	if err != nil {
 		return nil, nil, err
 	}
-	facts, err := a.matchFacts(ctx, cves)
+	var vendorRows []string
+	for _, cve := range cves {
+		if slices.ContainsFunc(reads[cve].Ranges, func(r feeds.Range) bool { return r.VendorCNA }) {
+			vendorRows = append(vendorRows, cve)
+		}
+	}
+	facts, err := a.matchFacts(ctx, cves, vendorRows)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -218,7 +218,7 @@ func TestUnchecked_NewerThanListed_Class(t *testing.T) {
 		"inside the range": {[]Affected{ranged}, "1.9", false}, "no version": {exact("1.0", "1.1"), "", false}, "older": {exact("1.0", "1.1"), "0.9", false},
 		"older only": {exact("1.0", "1.1"), "2.0", true},
 	} {
-		if _, got := pastEveryAffected(tc.own, tc.ver); got != tc.want {
+		if _, got := pastEveryAffected(swInfo{}, nil, tc.own, tc.ver); got != tc.want {
 			t.Errorf("%s: past every affected %v, want %v", name, got, tc.want)
 		}
 	}

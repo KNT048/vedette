@@ -360,9 +360,14 @@ type Vuln struct {
 	// package such a distribution built is judged by its data alone (distroDecides); with its feeds off, NVD's ranges decide as before.
 	DistroOn map[string]bool
 	// DistroFresh: per distribution ("ubuntu", "debian") whose every feed that states rows is on, not given up and pulled well within
-	// feeds' DistroFreshAge, the releases its stored rows name, sorted (feeds' DistroFresh); no entry for any other distribution. Only
-	// such a distribution's silence about a release its rows name decides its own build (distroUnlisted, INV-14).
-	DistroFresh map[string][]string
+	// feeds' DistroFreshAge, the releases every one of those feeds holds rows of and their oldest last good pull (feeds' DistroFresh);
+	// no entry for any other distribution. Only such a distribution's silence about a release it holds, for a CVE that reached the box
+	// before that pull (ReachedAt), decides its own build (distroUnlisted, INV-14).
+	DistroFresh map[string]DistroFresh
+	// ReachedAt is when the CVE reached the box (feeds' ReachedAt: the latest of its publication, the first time the catalogue stored it
+	// and the first time an exploited list's entry of it was stored as new); zero when not known. A distribution's feeds keep the rows
+	// of the CVEs wanted at their pull: a CVE that reached the box after it has no rows yet.
+	ReachedAt time.Time
 	// FixRefs: a reference of the CVE is tagged patch, vendor advisory or release notes (feeds' FixReferenced); read with the rows of a
 	// record the product's own vendor assigned (Affected.VendorCNA), it states that the vendor shipped a fix (fixKnown).
 	FixRefs bool
@@ -384,6 +389,13 @@ type Vuln struct {
 	// (lineAfterFix): a release line first released after the fix is not affected.
 	FixBounds []FixBound
 	Releases  []ProductReleases
+}
+
+// DistroFresh is a distribution's data read as fresh (Vuln.DistroFresh): the releases every feed of it that states rows holds rows of,
+// sorted, and the oldest last good pull of those feeds.
+type DistroFresh struct {
+	Releases []string
+	Pulled   time.Time
 }
 
 // FixBound is, for Product, every fix the CVE's sources state (Fixes) and an upper bound on when the last of those statements was made
@@ -1139,9 +1151,11 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		e.apart = append(e.apart, i)
 		return
 	}
+	fromMatch := false
 	if q, ok := quieted(a, s, info, v, keyed, nm, held, m, out, now); ok {
 		// a rule of what the match no longer opens: ruled out with its sentence, no question, no finding, no proof (silence.go); the
 		// pair is listed for a person's answer to an earlier question of it
+		fromMatch = out == outMatch
 		m, out, held = q, outRuledOut, false
 		e.silenced = append(e.silenced, uncheckedOf(s, v, ""))
 	}
@@ -1155,7 +1169,7 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		return
 	}
 	if out != outNone {
-		e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate})
+		e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate, fromMatch: fromMatch})
 	}
 	if out == outMatch && m.Basis == BasisProduct && m.others != "" && s.ID == osSoftwareID(a.ID) {
 		// #919: the device's own OS, with a version its scheme orders, that CISA's key names but NVD's list does
@@ -1476,8 +1490,15 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 				byCVE[v.CVE] = v
 			}
 		}
-		// an exploited CVE whose evidence is too old opens nothing on the network OS either (evidenceAged, INV-14z)
-		scheme := slices.DeleteFunc(notComparable(os, vulns), func(n NotComparable) bool { return evidenceAged(byCVE[n.CVE], now) })
+		// an exploited CVE whose evidence is too old opens nothing on the network OS either (evidenceAged, INV-14z): listed apart, so a
+		// person's answer to an earlier question of it holds
+		scheme := slices.DeleteFunc(notComparable(os, vulns), func(n NotComparable) bool {
+			if !evidenceAged(byCVE[n.CVE], now) {
+				return false
+			}
+			res.Silenced = append(res.Silenced, uncheckedOf(os, byCVE[n.CVE], ""))
+			return true
+		})
 		res.NotComparable = append(res.NotComparable, scheme...)
 		in := newSWInfo(os, "")
 		for _, n := range scheme { // the OS row is not in sws here: its entries are listed only from this

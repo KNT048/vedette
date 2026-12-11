@@ -134,11 +134,12 @@ func feedsOff(vs []Vuln) []Vuln {
 	return out
 }
 
-// freshUbuntu is the pass's catalogue while Ubuntu's data is fresh and holds rows of 24.04 and 26.04 (feeds' DistroFresh).
+// freshUbuntu is the pass's catalogue while Ubuntu's data is fresh and every feed holds rows of 24.04 and 26.04 (feeds' DistroFresh).
 func freshUbuntu(vs []Vuln) []Vuln {
 	out := slices.Clone(vs)
 	for i := range out {
-		out[i].DistroFresh = map[string][]string{"ubuntu": {"24.04", "26.04"}}
+		out[i].DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04", "26.04"}, Pulled: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}}
+		out[i].ReachedAt = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) // the CVE reached the box before the feeds' pull
 	}
 	return out
 }

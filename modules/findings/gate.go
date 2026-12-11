@@ -302,7 +302,7 @@ func heldCause(c GateCause) GateCause {
 // HeldWords says why a finding the match no longer detects is held open (TrHeld): nothing in the data proves it gone, and what the
 // closing gate found instead, as the finding's history says it.
 func HeldWords(c GateCause) string {
-	if silenceCause(c) {
+	if personCause(c) {
 		// a rule of what the match no longer opens: no data will decide it later, a person does
 		return "Vedette no longer matches this, and nothing proves it gone: " + heldReason(c) + ". It stays open until you handle it."
 	}
@@ -375,7 +375,7 @@ func movedWhy(display string, how goneHow, v Vuln, c GateCause) string {
 			"finding open until you confirm it is patched.%s", display, clean(how.to), at, clean(train), clean(how.from), also)
 	}
 	until := "until you confirm it is patched, or the data decides"
-	if silenceCause(c) { // no later data decides it (silence.go)
+	if personCause(c) { // no later data decides it (silence.go)
 		until = "until you confirm it is patched"
 	}
 	return fmt.Sprintf("The device now runs %s %s (Vedette found %s affected), and nothing proves %s not affected: %s. "+

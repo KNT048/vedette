@@ -37,14 +37,10 @@ const (
 var silenceCauses = map[string]GateCause{prodDistroUnlisted: CauseDistroUnlisted, prodPastAffected: CauseLineAfterFix,
 	prodEvidenceAged: CauseEvidenceAged}
 
-// silenceCause says c is the cause of one of the rules: a finding held by it waits for a person, never for later data.
-func silenceCause(c GateCause) bool {
-	for _, x := range silenceCauses {
-		if x == c {
-			return true
-		}
-	}
-	return false
+// personCause says c is the cause of a rule no later data lifts (INV-14y, INV-14z): a finding held by it waits for a person. A
+// distribution's later statement is read by the gate and may close what INV-14's rule holds, so its words are those of any hold.
+func personCause(c GateCause) bool {
+	return c == CauseLineAfterFix || c == CauseEvidenceAged
 }
 
 // silenceStep says g is the gate step of one of the rules: it states nothing, and an open finding of its pair is held with its cause.
@@ -52,15 +48,18 @@ func silenceStep(g *gateShadow) bool {
 	return g != nil && silenceCauses[g.producer] != ""
 }
 
-// EvidenceAge is how old the latest evidence of exploitation of a CVE may be for the matcher to compare it (INV-14z): ten years from
-// the evidence's own date (Vuln.EvidenceAt). A CVE on no exploited list and with no public exploit keeps the reporting window's 12
-// months (feeds INV-34, M-15).
+// EvidenceAge is how old an exploited CVE may be for the matcher to compare it (INV-14z): ten years from the later of its publication
+// and its latest evidence's own date (Vuln.Published, Vuln.EvidenceAt). A CVE on no exploited list and with no public exploit keeps the
+// reporting window's 12 months (feeds INV-34, M-15).
 const EvidenceAge = 10
 
-// evidenceAged says the latest evidence that v is exploited (or exploitable: a public exploit), by its own date, is older than
-// EvidenceAge years at now. A CVE with no dated evidence is never aged.
+// evidenceAged says v is exploited or has a public exploit, and both its publication and its latest evidence of that, by the evidence's
+// own date, are older than EvidenceAge years at now: the publication is the floor, since a list may name an old exploit under a new CVE
+// (AnyDesk 9.7.6's CVE-2016-20094, published in 2026 from an Exploit-DB entry of 2016). A CVE with no dated evidence, or no known
+// publication day, is never aged.
 func evidenceAged(v Vuln, now time.Time) bool {
-	return !v.EvidenceAt.IsZero() && v.EvidenceAt.Before(now.AddDate(-EvidenceAge, 0, 0))
+	cut := now.AddDate(-EvidenceAge, 0, 0)
+	return !v.EvidenceAt.IsZero() && v.EvidenceAt.Before(cut) && !v.Published.IsZero() && v.Published.Before(cut)
 }
 
 // quieted is m, out ruled out by the first rule that applies to the reading (s, in) of v on device a, when that reading would open
@@ -74,8 +73,9 @@ func quieted(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m 
 	var producer, note string
 	if evidenceAged(v, now) {
 		producer = prodEvidenceAged
-		note = fmt.Sprintf("The latest evidence that %s is exploited dates from %s, more than %d years ago, so Vedette no longer opens a "+
-			"finding or a question for it on %s.", v.CVE, orgtime.CalendarDay(v.EvidenceAt), EvidenceAge, withVersion(s.Display, in.ver))
+		note = fmt.Sprintf("%s was published on %s, and the latest evidence that it is exploited or has a public exploit dates from %s, "+
+			"both more than %d years ago, so Vedette no longer opens a finding or a question for it on %s.", v.CVE, orgtime.CalendarDay(v.Published),
+			orgtime.CalendarDay(v.EvidenceAt), EvidenceAge, withVersion(s.Display, in.ver))
 	} else if n, ok := distroUnlisted(a, s, in, v); ok {
 		producer, note = prodDistroUnlisted, n
 	} else if n, ok := pastAffected(a, s, in, v, keyed, m, out); ok {
@@ -129,19 +129,23 @@ func opens(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m Ma
 // (INV-14), ok false when the rule does not apply. Ubuntu and Debian track a CVE for every release it affects (Ubuntu closes a CVE
 // before a later release exists and never adds it), and Grype and Trivy report a distribution's package by its data alone. It applies
 // to a package Ubuntu or Debian built for the device's release (distroDecides, not a build left from another release:
-// otherReleaseBuild), whose data on the box is not waiting (distroWaits), when that
-// distribution's data is fresh and holds rows of the release (Vuln.DistroFresh), and its rows of the CVE are about no build of the
-// package in that release: none at all (distro_not_listed), the package in other releases only (distro_other_releases), or other
-// packages in the release while this package is listed in another release (OpenSSH, listed in 14.04 to 24.04, beside libssh2 only in
-// 26.04). Other packages alone (a binary or flavour named apart, a vendored copy) and a triage keep the pair asked (distroSilence).
+// otherReleaseBuild), whose data on the box is not waiting (distroWaits), when that distribution's data is fresh and every feed of it
+// holds rows of the release (Vuln.DistroFresh), the CVE reached the box before the oldest of those feeds' last good pulls (ReachedAt:
+// the feeds keep the rows of the CVEs wanted then, so a later one's rows are not on the box yet), and its rows of the CVE are about no
+// build of the package in that release: none at all (distro_not_listed), the package in other releases only (distro_other_releases),
+// or other packages in the release while this package is listed in another release (OpenSSH, listed in 14.04 to 24.04, beside libssh2
+// only in 26.04). When the package is listed in other releases, the installed build is at or above every fixed release they name (as
+// INV-14r reads them): a build left from an older release without its release's mark (kernel 6.8.0-49 of 24.04 on 26.04) is that
+// release's, below its fix. Other packages alone (a binary or flavour named apart, a vendored copy) and a triage keep the pair asked
+// (distroSilence).
 func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 	d := in.pkgDistro
 	if d == nil || d.fixedOnly || d.silenceAsks || d.anyRelease || in.pkgRel == "" || !distroDecides(in, v) ||
 		otherReleaseBuild(d.id, in.pkgRel, in.pkgVer) {
 		return "", false
 	}
-	rels, fresh := v.DistroFresh[d.id]
-	if _, held := slices.BinarySearch(rels, in.pkgRel); !fresh || !held {
+	fresh, ok := v.DistroFresh[d.id]
+	if _, held := slices.BinarySearch(fresh.Releases, in.pkgRel); !ok || !held || v.ReachedAt.IsZero() || !v.ReachedAt.Before(fresh.Pulled) {
 		return "", false
 	}
 	if _, wait := distroWaits(in, v); wait {
@@ -167,6 +171,15 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 	switch {
 	case samePkg:
 		also = fmt.Sprintf(" (it lists %s in other releases only)", pkg)
+		ver := d.release(in.pkgVer)
+		for _, f := range v.Distro {
+			if f.Distro != d.id || f.Package != pkg || f.Status != "fixed" || f.Fixed == "" {
+				continue // another release's affected or triaged word says nothing of this release's build
+			}
+			if c, ok := d.compare(ver, f.Fixed); !ok || c < 0 {
+				return "", false // below another release's fix: it may be that release's build
+			}
+		}
 	case sameRelease, listed:
 		return "", false // other packages only: this package may be listed under another name
 	}
@@ -178,16 +191,19 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 // pastAffected is the sentence that rules out an upstream product's version later than every version the CVE states affected, a fix of
 // it known to exist (INV-14y), ok false when the rule does not apply. Once a vendor has shipped a fix, a release past every affected
 // version it states is not one the CVE names (a release line first released after the fix contains it), whatever the CVE: Java 8
-// Update 491 past rows of Java 1.4.2, 5 and 6; ESXi 8.0.3 past 6.0, 6.5 and 6.7. Not for a distribution's build (distroUnlisted and
-// the distribution's data decide those), a pre-release channel's build or a version that is not a plain release (notPlainRelease), a
+// Update 491 past rows of Java 1.4.2, 5 and 6; ESXi 8.0.3 past 6.0, 6.5 and 6.7. Only where the matcher reads the line as its upstream
+// release (judgedUpstream: a program, a vendor's or a PPA's package; never a package the distribution's question is about, nor a
+// package release a person gave), never a pre-release channel's build or a version that is not a plain release (notPlainRelease), a
 // version the match does not compare with the CVE (read from the network, for a CVE on no exploited list: offListReading), a Windows
-// release (its monthly builds are Microsoft's release data's to judge: windowsDecide), a reading the vendor's rows in its notation
-// judge (schemeNames), an entry with a row that does not read, nor a match with version evidence or a question about the platform.
+// release (its monthly builds are Microsoft's release data's to judge: windowsDecide), an entry with a row that does not read or a row
+// naming the line the record reader lost (lostRow: the record's rows are not its whole word), nor a match some reading puts the version
+// inside: a finding with version evidence (a vendor's scheme, a release line, NVD's description, a range), or the question of a
+// platform-limited CVE, which the matcher asks only then. A verdict of the vendor's own rows in its scheme is such a finding or a proof.
 func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, out outcome) (string, bool) {
 	switch {
 	case out == outMatch && versionBacked(m), out == outQuestion, out == outNeedVersion:
 		return "", false
-	case in.pkgBuilt() || distroBuilt(in) || in.channel != "" || !in.given || !versionKnown(in.ver) || notPlainRelease(in.ver):
+	case in.personPkg != "" || in.channel != "" || !in.given || !versionKnown(in.ver) || notPlainRelease(in.ver) || !judgedUpstream(in, v):
 		return "", false
 	case !v.listed() && !trustedReading(s):
 		return "", false
@@ -195,16 +211,20 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	if _, win := winDevice(in); win {
 		return "", false
 	}
-	if slices.ContainsFunc(v.Affected, unreadRow) {
+	var key []identity
+	if keyed {
+		key = keyIDs(v)
+	}
+	if slices.ContainsFunc(v.Affected, unreadRow) || lostRow(in, v, key) {
 		return "", false // a row that does not read may be this product's: the matcher caps its answer at unknown too
 	}
 	own := rowEntries(s, in, v)
-	bounds, ok := pastEveryAffected(own, in.ver)
+	bounds, ok := pastEveryAffected(in, siblingsOf(&v), own, in.ver)
 	if !ok {
 		return "", false
 	}
 	how, ok := fixKnown(v, own, keyed)
-	if !ok || schemeNames(a, s, in, v) {
+	if !ok {
 		return "", false
 	}
 	return fmt.Sprintf("%s is later than every version %s lists as affected (%s), and %s, so it is not matched.",
@@ -223,25 +243,41 @@ func unreadRow(af Affected) bool {
 	return !okV || !okP
 }
 
-// pastEveryAffected says ver is later than every version own (the rows that name the line, rowEntries) states affected, in the
-// product's version scheme (laterThan: Java's "1.6.0 update 18" is line 6, a SQL Server release name its major, every other product
-// its leading release numbers, never a raw string), and the bounds it is past, as the rows write them. Every row must have an upper
-// bound: the fix a partial record states above it (LineFix: it bounds the row, since nothing says what lies between the row's end and
-// the fix), one exact version, or an end (excluded, a fix, or included). A row with
-// every version or none ("*", "-"), a range with no end, a row that does not read or one the record reader lost (Affected.Lost) decides
-// nothing, and neither does a version on or before a listed bound (between two listed lines, inside a listed train). A row limited to
-// an edition, a language, a platform or hardware (an ESR edition, x64 only) is about part of the product only: its bound says nothing of
-// the rest, so it decides nothing either.
-func pastEveryAffected(own []Affected, ver string) ([]string, bool) {
-	if len(own) == 0 {
-		return nil, false
-	}
+// pastEveryAffected says ver is later than every version own (the rows that name the line, rowEntries) states affected for the line's
+// build, in the product's version scheme (laterThan: Java's "1.6.0 update 18" is line 6, a SQL Server release name its major, every
+// other product its leading release numbers, never a raw string), and the bounds it is past, as the rows write them. Every row must have
+// an upper bound: the fix a partial record states above it (LineFix: it bounds the row, since nothing says what lies between the row's
+// end and the fix), one exact version, or an end (excluded, a fix, or included). A row with every version or none ("*", "-"), a range
+// with no end, a row that does not read or a distribution's release (distroRelease: decide reads none as the version of the package
+// the release shipped) decides nothing (a row the record reader lost keeps the whole entry asked: pastAffected's lostRow), and neither
+// does a version on or
+// before a listed bound (between two listed lines, inside a listed train). A row limited to an edition, a platform or hardware the
+// line's build is known not to have (the installation's attributes, installAttrs.judge with sib, the rows of the product) is about
+// another build and is not read; one whose limit the line may have must be past like any other (an ESR row past which the version lies
+// counts, one the version may be inside keeps the pair asked). A row of the other Mozilla edition where no row speaks for the line's
+// own (installAttrs.unspoken) is past only by the fix the line's release carries (esrFixCarried: Firefox 160 past ESR 140.9.0, not
+// 145.0). At least one row must speak for the build.
+func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string) ([]string, bool) {
 	var bounds []string
 	for _, af := range own {
 		c, err := af.cpe()
-		if err != nil || af.Lost || slices.ContainsFunc([]Attr{c.Edition, c.Language, c.SWEdition, c.TargetSW, c.TargetHW, c.Other},
-			func(x Attr) bool { _, lit := x.Literal(); return lit }) {
-			return nil, false
+		if err != nil || distroRelease(c) {
+			return nil, false // distroRelease: a distribution's release is not the version of the package it shipped (decide)
+		}
+		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
+			// a row of the other Mozilla edition alone, which says nothing of the line's own (eval reads it as unknown): past it only
+			// where the line's release carries its fix
+			bound, ok := esrFixCarried(in.install, af.Range, ver)
+			if !ok {
+				return nil, false
+			}
+			if !slices.Contains(bounds, bound) {
+				bounds = append(bounds, bound)
+			}
+			continue
+		}
+		if _, applies := in.install.judge(c, in.cpe, in.hasCPE, sib); !applies {
+			continue // about another edition, platform or hardware than the line's build
 		}
 		var bound string
 		switch r := af.Range; {
@@ -279,7 +315,36 @@ func pastEveryAffected(own []Affected, ver string) ([]string, bool) {
 			bounds = append(bounds, bound)
 		}
 	}
-	return bounds, true
+	return bounds, len(bounds) > 0
+}
+
+// esrFixCarried says a normal Mozilla release ver carries the fix a row of the ESR edition states (its excluded end M.k): Mozilla
+// ships ESR M.k beside the normal release M+k (115.9.0 beside 124.0, 140.9.0 beside 149.0), so a normal release of a later major has
+// every fix of ESR M.k.x, and a numerically later one between them (145.0 beside an ESR fix 140.9.0) may not. An ESR line read
+// against a normal-release row (installAttrs.unspoken reads the fixes its major carries), an included end or one exact build (no fix
+// named) carries nothing that is known.
+func esrFixCarried(at installAttrs, r VersionRange, ver string) (string, bool) {
+	if at.edition != mozillaPlain || r.EndExcl == "" {
+		return "", false
+	}
+	f, n := leadingNumbers(r.EndExcl, 2), leadingNumbers(ver, 1)
+	if len(f) != 2 || len(n) != 1 || n[0] <= f[0]+f[1] {
+		return "", false
+	}
+	return "ESR before " + r.EndExcl, true
+}
+
+// judgedUpstream says row in is its upstream release as far as v goes: no distribution's package (pkgBuilt: a program, a vendor's or a
+// PPA's .deb, an RPM without the family's mark; newSWInfo makes those upstream builds), or a package of a distribution whose data lists
+// fixed releases only and names no fix of it (upstreamJudges: Alpine's), its data not still to come (distroWaits). Any other package
+// is the distribution's question, as askRow asks it (distro_silent: its own build, a build of unknown origin with its marks, one of a
+// distribution whose feeds are off or whose data Vedette does not read), and no upstream statement speaks for its build (the gate's
+// origin, swInfo.build).
+func judgedUpstream(in swInfo, v Vuln) bool {
+	if _, wait := distroWaits(in, v); wait {
+		return false
+	}
+	return !in.pkgBuilt() || upstreamJudges(in, v)
 }
 
 // atFix says ver is the fixed release fix itself as both write their release numbers ("2.4.59" and "2.4.59"): at a fix is past

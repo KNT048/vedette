@@ -96,7 +96,8 @@ func TestFixReferenced_PatchAdvisoryOrReleaseNotes(t *testing.T) {
 
 // A distribution's silence decides only while its data is fresh: every feed of it that states rows (ubuntu-osv and ubuntu-vex for
 // Ubuntu, debian-tracker for Debian) is on, not given up and had a good pull less than DistroFreshAge ago, as Grype refuses a
-// database older than 120 hours. Then its entry names the releases its rows hold, from either feed and either table.
+// database older than 120 hours. Then its entry names the releases every one of its feeds holds rows of (either table), and the oldest
+// of their last good pulls.
 func TestDistroFresh_EveryFeedOfTheDistributionWithinFiveDays(t *testing.T) {
 	t.Parallel()
 	s, db := newStore(t)
@@ -131,7 +132,7 @@ func TestDistroFresh_EveryFeedOfTheDistributionWithinFiveDays(t *testing.T) {
 			ubuntuVEXFeedID, DistroUbuntu, "25.10", "linux", "CVE-2026-0002")
 		return err
 	})
-	fresh := func(ctx context.Context) map[string][]string {
+	fresh := func(ctx context.Context) map[string]FreshDistro {
 		t.Helper()
 		got, err := s.DistroFresh(ctx, now)
 		if err != nil {
@@ -143,24 +144,97 @@ func TestDistroFresh_EveryFeedOfTheDistributionWithinFiveDays(t *testing.T) {
 	good(ubuntuVEXFeedID, 4*24*time.Hour)
 	good(debianTrackerFeedID, 2*time.Hour)
 	got := fresh(t.Context())
-	if !slices.Equal(got[DistroUbuntu], []string{"20.04", "24.04", "25.10", "26.04"}) || !slices.Equal(got[DistroDebian], []string{"11"}) || len(got) != 2 {
-		t.Fatalf("every feed fresh: %v", got)
+	// a release counts only when every feed of the distribution holds rows of it: 20.04 and 24.04 are ubuntu-osv's alone, 25.10 and
+	// 26.04 ubuntu-vex's alone until ubuntu-osv holds a row of 26.04 below
+	if len(got[DistroUbuntu].Releases) != 0 || !slices.Equal(got[DistroDebian].Releases, []string{"11"}) || len(got) != 2 {
+		t.Fatalf("every feed fresh, no release in both Ubuntu feeds: %+v", got)
+	}
+	// the data holds the CVEs that reached the box before its oldest last good pull
+	if !got[DistroUbuntu].Pulled.Equal(now.Add(-4*24*time.Hour)) || !got[DistroDebian].Pulled.Equal(now.Add(-2*time.Hour)) {
+		t.Fatalf("pull times: %+v", got)
+	}
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			ubuntuOSVFeedID, DistroUbuntu, "26.04", "linux", "CVE-2026-0003", "open", nil)
+		return err
+	})
+	if got := fresh(t.Context()); !slices.Equal(got[DistroUbuntu].Releases, []string{"26.04"}) {
+		t.Fatalf("26.04 in both Ubuntu feeds: %+v", got)
 	}
 	good(ubuntuVEXFeedID, 6*24*time.Hour) // its last good pull six days ago: Ubuntu's statements may be stale
-	if got := fresh(t.Context()); got[DistroUbuntu] != nil || got[DistroDebian] == nil {
+	if got := fresh(t.Context()); got[DistroUbuntu].Releases != nil || got[DistroDebian].Releases == nil {
 		t.Fatalf("ubuntu-vex pulled six days ago: %v", got)
 	}
 	good(ubuntuVEXFeedID, time.Hour)
 	set(ubuntuVEXFeedID, `enabled = 0`) // off: every triage reads as no row
-	if got := fresh(t.Context()); got[DistroUbuntu] != nil {
-		t.Fatalf("ubuntu-vex off: %v", got)
+	if _, ok := fresh(t.Context())[DistroUbuntu]; ok {
+		t.Fatalf("ubuntu-vex off")
 	}
 	set(ubuntuVEXFeedID, `enabled = 1, failures = ?`, DistroGiveUpFailures)
-	if got := fresh(t.Context()); got[DistroUbuntu] != nil {
-		t.Fatalf("ubuntu-vex given up: %v", got)
+	if _, ok := fresh(t.Context())[DistroUbuntu]; ok {
+		t.Fatalf("ubuntu-vex given up")
 	}
 	set(debianTrackerFeedID, `last_success = NULL`)
-	if got := fresh(t.Context()); got[DistroDebian] != nil {
-		t.Fatalf("debian-tracker never pulled: %v", got)
+	if _, ok := fresh(t.Context())[DistroDebian]; ok {
+		t.Fatalf("debian-tracker never pulled")
+	}
+}
+
+// A CVE reached the box at the latest of its publication, the first time this box stored it in its catalogue and the first time it
+// stored an exploited list's entry of it (an old CVE CISA adds today reached the box today). A CVE stored before the box kept that
+// time has none.
+func TestReachedAt_TheLatestOfPublicationCatalogueAndList(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	now := epoch0
+	write(t, db, func(tx *sql.Tx) error {
+		for _, r := range []struct {
+			cve               string
+			published, stored any
+		}{
+			{"CVE-2026-0011", store.FormatTS(now.AddDate(0, 0, -3)), store.FormatTS(now.AddDate(0, 0, -2))}, // stored a day after its publication
+			{"CVE-2026-0012", store.FormatTS(now.Add(-time.Hour)), store.FormatTS(now.AddDate(0, 0, -1))},   // published after it was stored (a reserved id)
+			{"CVE-2014-0013", store.FormatTS(now.AddDate(-12, 0, 0)), store.FormatTS(now.AddDate(-1, 0, 0))},
+			{"CVE-2026-0014", nil, nil}, // stored before the box kept the time
+		} {
+			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, published, updated_at, stored_at) VALUES (?, ?, ?, ?)`, r.cve, r.published,
+				store.FormatTS(now), r.stored); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	// CISA adds the old CVE today: its entry is announced now
+	applyV(t, db, now.AddDate(0, 0, -1), "cisa-kev", []Vuln{vuln("CVE-2014-0013", "Acme", "Box", "2026-11-08")}, false)
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_kev SET announced_at = ? WHERE cve = 'CVE-2014-0013'`, store.FormatTS(now.Add(-30*time.Minute)))
+		return err
+	})
+	got, err := s.ReachedAt(t.Context(), []string{"CVE-2026-0011", "CVE-2026-0012", "CVE-2014-0013", "CVE-2026-0014", "CVE-2026-0015"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]time.Time{"CVE-2026-0011": now.AddDate(0, 0, -2), "CVE-2026-0012": now.Add(-time.Hour), "CVE-2014-0013": now.Add(-30 * time.Minute)}
+	if len(got) != len(want) {
+		t.Fatalf("reached %v, want %v", got, want)
+	}
+	for cve, w := range want {
+		if !got[cve].Equal(w) {
+			t.Errorf("%s: %v, want %v", cve, got[cve], w)
+		}
+	}
+}
+
+// Every write that first stores a CVE in the catalogue records when: an NVD record, a CVE record, an exploited list's entry.
+func TestReachedAt_EveryFirstWriteStoresTheTime(t *testing.T) {
+	t.Parallel()
+	_, db := newStore(t)
+	applyV(t, db, epoch0, "cisa-kev", []Vuln{vuln("CVE-2026-0021", "Acme", "Box", "2026-11-08")}, false)
+	if n := count(t, db, `SELECT count(*) FROM feeds_cve WHERE stored_at = ?`, store.FormatTS(epoch0)); n != 1 {
+		t.Fatalf("an exploited list's entry: %d rows with the time", n)
+	}
+	applyV(t, db, epoch0.Add(time.Hour), "cisa-kev", []Vuln{vuln("CVE-2026-0021", "Acme", "Box", "2026-11-08")}, false)
+	if n := count(t, db, `SELECT count(*) FROM feeds_cve WHERE stored_at = ?`, store.FormatTS(epoch0)); n != 1 {
+		t.Fatalf("a later write moved the first time: %d", n)
 	}
 }

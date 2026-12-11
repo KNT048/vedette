@@ -135,14 +135,18 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ZAP's comparison added to its description wherever it stands (a distribution's backport note may follow it), and its product from
   the summary's "runs <product> <version>" sentence): a version nmap read only on a service nmap printed a CPE for, and not for a CVE
   its version gap names (`VersionGaps`, by CVE), and only for a CVE the comparison decided on that port: one it looked the port up
-  for and could neither match nor prove not to apply (`Matches.Held`: about what the port runs, by the list's key or an NVD entry
-  naming its product, and undecided whatever the kind: only the product name matched, NVD lists exact releases only, the platform
+  for and could neither match nor prove not to apply (`Matches.Held`: about what the port runs, by the list's key (a vendor's
+  "Multiple Products" entry for each product of the vendor) or a row of NVD or of the CVE record naming its vendor and product, and
+  undecided whatever the kind: only the product name matched, NVD lists exact releases only, the platform
   is not known…) stays open, named in a "Not checked" line that says what was read and why it is undecided (`heldMatchLines`), so a
   person who knows the port runs a fixed release marks it patched; a port the comparison did not look up (`ComparedPorts`: no
   exploited CVE listed under its name today) closes an issue only once another product than the issue's runs there
   (`productChanged`) (`TestUnread_AnUndecidedCVEStaysOpenAndSaysWhy`, `cmd/vedette` `TestExposureMatcher_HeldPairs`); a version ZAP read in a Server or X-Powered-By header only where that header showed
-  a version of the same product that the comparison decided (`webCompared`), or nmap read that product's version, and not for a CVE
-  the comparison held there (`webHeld`, `TestUnread_AnUndecidedHeaderCVEStaysOpen`; a WordPress component's: `wpHeld`, `TestUnread_AnUndecidedWordPressCVEStaysOpen`), never because nmap
+  a version of the same product that the comparison decided (`webCompared`), or nmap read that product's version on a port the
+  comparison looked up, and not for a CVE
+  the comparison held there (`webHeld`, `TestUnread_AnUndecidedHeaderCVEStaysOpen`, `TestUnread_AHeaderCVEStaysOpenWhenThePortWasNotCompared`; a WordPress
+  component still installed: only where the comparison looked it up, `wpLooked`, and not for a CVE held there, `wpHeld`,
+  `TestUnread_AnUndecidedWordPressCVEStaysOpen`), never because nmap
   read another product on the port or the header showed another product (one whose product cannot be told stays open until its port
   closes); a JavaScript library's CVE (basis `js_library`) only where the alert of rule 10003 that showed it would go (its site's
   page read, the path it was seen under not left out, the AJAX spider run again if it found it), with the versions ZAP read compared

@@ -18,6 +18,8 @@ type wpMatcher struct {
 	asked [][]ServiceRow
 	err   error
 	held  map[string]bool // versions the comparison cannot decide: their CVEs are held (Matches.Held), never matched
+	// unlisted: the list has no entry under any component's name today (NVD's data missing): nothing is looked up or matched
+	unlisted bool
 }
 
 var wpRanges = []struct{ vendor, product, cve, fixed string }{
@@ -37,7 +39,15 @@ func (m *wpMatcher) Match(_ context.Context, rows []ServiceRow) (Matches, error)
 		if len(f) != 13 || f[10] != "wordpress" {
 			continue
 		}
+		if !m.unlisted && slices.ContainsFunc(wpRanges, func(x struct{ vendor, product, cve, fixed string }) bool {
+			return f[3] == x.vendor && f[4] == x.product
+		}) {
+			out.ComparedPorts = append(out.ComparedPorts, PortRef{IP: r.IP, Port: r.Port}) // a product the list has entries under
+		}
 		for _, x := range wpRanges {
+			if m.unlisted {
+				break
+			}
 			if m.held[f[5]] && f[3] == x.vendor && f[4] == x.product {
 				out.Held = append(out.Held, HeldRow{IP: r.IP, Port: r.Port, CVE: x.cve, Reason: "made up: version " + f[5] + " does not compare"})
 				continue
@@ -649,10 +659,16 @@ func TestUnread_AnUndecidedWordPressCVEStaysOpen(t *testing.T) {
 		t.Fatalf("a version the comparison could not decide closed the plugin's CVE: %s", state())
 	}
 	if !slices.ContainsFunc(r.NotChecked, func(l NotCheckedRow) bool {
-		return strings.HasPrefix(l.Text, "CVE-2020-25213 on plugin:wp-file-manager on "+ipA+": made up: version 6.9-beta does not compare.")
+		return l.Text == "CVE-2020-25213 on the WordPress plugin wp-file-manager of "+ipA+" stays open until it is marked patched: the comparison could not decide it. Made up: version 6.9-beta does not compare."
 	}) {
 		t.Fatalf("no line names the held CVE: %+v", r.NotChecked)
 	}
+	wm.unlisted = true // the comparison looks the plugin up no more: its read of 7.0 decides nothing
+	scan(content("7.0"))
+	if state() != IssueOpen {
+		t.Fatalf("a component the comparison did not look up closed its CVE: %s", state())
+	}
+	wm.unlisted = false
 	scan(content("7.0"))
 	if state() != IssueGone {
 		t.Fatalf("a version the comparison decided did not close the plugin's CVE: %s", state())

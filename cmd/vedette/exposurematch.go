@@ -21,8 +21,9 @@ import (
 // silent here as it does in the alerts. Nothing is stored: exposure calls it each time a snapshot is read, so a new KEV entry shows
 // without a rescan. A service counts as
 // compared only when the list has exploited CVEs under its CPE's vendor and product; otherwise it is Unlisted (nginx is
-// "igor_sysoev:nginx" to nmap and "f5:nginx" to NVD today). The services of one IP are one asset to findings, so a CVE on two of
-// its ports is one match with the second port in its Lines: each port is a row of its own (INV-20).
+// "igor_sysoev:nginx" to nmap and "f5:nginx" to NVD today). Each port is an asset of its own to findings, so a CVE on two ports of
+// one IP is a row on each (INV-20), and every outcome is that port's own: an exploited CVE about what a port runs that the comparison
+// neither matched nor proved not to apply is held there (Matches.Held, INV-53), with why.
 //
 // A service is looked up by the CPE nmap printed. Its KEV keys come from the NVD configurations of the KEV entries themselves (a
 // KEV entry whose NVD data names cpe:2.3:a:apache:http_server gives that CPE the key "apache|http server"), plus catalog when it
@@ -162,10 +163,12 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		list = slices.DeleteFunc(slices.Clone(list), func(v findings.Vuln) bool { return v.OutsideWindow })
 	}
 	byCVE := make(map[string]*findings.Vuln, len(list))
-	every := make(map[string]bool, len(list)) // MatchAsset's "have": every CVE, so that a proof of "not affected" is returned too
+	every := make(map[string]bool, len(list))     // MatchAsset's "have": every CVE, so that a proof of "not affected" is returned too
+	named := make(map[string][]string, len(list)) // CVE -> the "vendor:product" its NVD and CVE-record rows name (relatedTo)
 	for i := range list {
 		byCVE[list[i].CVE] = &list[i]
 		every[list[i].CVE] = true
+		named[list[i].CVE] = productsNamed(list[i])
 	}
 	shown := func(cve string) *findings.Vuln { // a CVE findings announces; the others of the catalogue are not this page's
 		if v := byCVE[cve]; v != nil && announced(*v) {
@@ -249,11 +252,11 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		// of "could not tell" it was, an open issue of it stays open (INV-53): only a proof or another product closes one.
 		for i := range list {
 			v := &list[i]
-			if decided[v.CVE] || shown(v.CVE) == nil || !relatedTo(*v, l, bases[id]) {
+			if decided[v.CVE] || shown(v.CVE) == nil || !relatedTo(*v, l, bases[id], named[v.CVE]) {
 				continue
 			}
 			out.Held = append(out.Held, exposure.HeldRow{IP: s.IP, Port: s.Port, CVE: v.CVE,
-				Reason: cmp.Or(why[v.CVE], fmt.Sprintf("the versions NVD lists for %s do not decide %s", v.CVE, readAs(l)))})
+				Reason: cmp.Or(why[v.CVE], "nothing in the CVE's data decides whether "+readAs(l)+" is affected")})
 		}
 	}
 	return out, func(s exposure.ServiceRow, cve string) findings.Fix {
@@ -266,13 +269,50 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 	}, nil
 }
 
-// relatedTo says CVE entry v is about what line l runs: its KEV key is one of the line's (the exploited list's NVD names of the
-// product, and the catalogue's), or one of its NVD entries names the line's product (bases). Only such a pair can be held open.
-func relatedTo(v findings.Vuln, l findings.Software, bases []string) bool {
-	if slices.Contains(l.KevKeys, productid.Key(v.Vendor, v.Product)) {
-		return true
+// relatedTo says CVE entry v is about what line l runs: its key is one of the line's (the exploited list's NVD names of the product,
+// and the catalogue's; a vendor's "Multiple Products" entry is about each product of the vendor, as findings keys it), or one of its
+// rows names the vendor and product of the line's CPE names (bases; named is productsNamed(v)). Only such a pair can be held open.
+func relatedTo(v findings.Vuln, l findings.Software, bases, named []string) bool {
+	key, multi := productid.Key(v.Vendor, v.Product), strings.EqualFold(strings.TrimSpace(v.Product), "multiple products")
+	if multi {
+		key = productid.Key(v.Vendor, "")
 	}
-	return slices.ContainsFunc(v.Affected, func(af findings.Affected) bool { return slices.Contains(bases, cpeBase(af.CPE)) })
+	for _, k := range l.KevKeys {
+		if k = productid.NormalizeKey(k); k == key || multi && strings.HasPrefix(k, key) {
+			return true
+		}
+	}
+	for _, b := range bases {
+		if _, vp, ok := strings.Cut(b, ":"); ok && slices.Contains(named, vp) {
+			return true
+		}
+	}
+	return false
+}
+
+// namesLine says row af names the vendor and product of one of a line's CPE names (bases, "part:vendor:product").
+func namesLine(af findings.Affected, bases []string) bool {
+	named := productsNamed(findings.Vuln{Affected: []findings.Affected{af}})
+	return slices.ContainsFunc(bases, func(b string) bool {
+		_, vp, _ := strings.Cut(b, ":")
+		return slices.Contains(named, vp)
+	})
+}
+
+// productsNamed is the "vendor:product" of every row of CVE entry v, NVD's and the CVE record's alike (a record's row names no part:
+// "cpe:2.3:*:apache:http_server"), in lower case.
+func productsNamed(v findings.Vuln) []string {
+	var out []string
+	for _, af := range v.Affected {
+		f := strings.SplitN(strings.ToLower(af.CPE), ":", 6)
+		if len(f) < 5 || f[0] != "cpe" || f[3] == "" || f[3] == "*" || f[4] == "" || f[4] == "*" {
+			continue
+		}
+		if vp := f[3] + ":" + f[4]; !slices.Contains(out, vp) {
+			out = append(out, vp)
+		}
+	}
+	return out
 }
 
 // readAs is how a held line names what nmap read: "Apache httpd 2.4.38", or the product alone when no version was read.
@@ -287,14 +327,14 @@ func uncheckedWhy(u findings.Unchecked, v findings.Vuln, l findings.Software, ba
 	switch u.Reason {
 	case findings.UncheckedNoNVDData:
 		if u.NVDPending {
-			return "NVD has not published its data on " + v.CVE + " yet, so " + read + " cannot be compared with it"
+			return "NVD has not published its data on it yet, so " + read + " cannot be compared with it"
 		}
-		return "NVD gives no affected products or versions for " + v.CVE + ", so " + read + " cannot be compared with it"
+		return "NVD gives no affected products or versions for it, so " + read + " cannot be compared with it"
 	case findings.UncheckedNoNVDVersions:
 		var exact []string
 		ranges := false
 		for _, af := range v.Affected {
-			if !slices.Contains(bases, cpeBase(af.CPE)) {
+			if !namesLine(af, bases) {
 				continue
 			}
 			if !af.Range.IsZero() {
@@ -306,25 +346,28 @@ func uncheckedWhy(u findings.Unchecked, v findings.Vuln, l findings.Software, ba
 			}
 		}
 		if len(exact) > 0 && !ranges {
-			if len(exact) > 8 {
-				exact = append(exact[:8], "…")
+			what := "the exact release " + exact[0]
+			if len(exact) > 1 {
+				if len(exact) > 6 {
+					exact = append(exact[:6], "…")
+				}
+				what = "the exact releases " + strings.Join(exact, ", ")
 			}
-			return "NVD lists only the exact releases " + strings.Join(exact, ", ") + " as affected by " + v.CVE +
-				" and names no release that fixes it, so " + read + " is neither listed nor proved safe"
+			return "NVD lists only " + what + " as affected and no release with the fix, so " + read + " is neither listed nor proved safe"
 		}
-		return "NVD's data on " + v.CVE + " names the product without versions that decide " + read
+		return "NVD names the product without versions that decide " + read
 	case findings.UncheckedNotNamed:
-		return "NVD's list for " + v.CVE + " names other products than " + l.Display
+		return "NVD's list for it names other products than " + l.Display
 	case findings.UncheckedNotComparable:
-		return read + " does not compare with the versions NVD lists for " + v.CVE
+		return read + " does not compare with the versions NVD lists for it"
 	case findings.UncheckedPlatformUnknown:
-		return v.CVE + " affects some platforms or builds only, and nothing read on the port says which this is"
+		return "it affects some platforms or builds only, and nothing read on the port says which this is"
 	case findings.UncheckedPackageUnknown:
-		return "the distribution's package release decides " + v.CVE + ", and the port does not show it"
+		return "the distribution's package release decides it, and the port does not show it"
 	case findings.UncheckedNoVersion:
 		return "no version of " + l.Display + " was read"
 	}
-	return "the versions NVD lists for " + v.CVE + " do not decide " + read
+	return "nothing in the CVE's data decides whether " + read + " is affected"
 }
 
 // Exploited is exposure's ExploitedLookup: the CVE ids among cves that today's list carries, with their name, date and

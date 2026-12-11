@@ -801,11 +801,11 @@ func TestUnread_AnUndecidedCVEStaysOpenAndSaysWhy(t *testing.T) {
 	}
 	line := ""
 	for _, r := range out.held {
-		if strings.HasPrefix(r.Text, cve+" on port 80: ") {
+		if strings.HasPrefix(r.Text, cve+" on port 80 ") {
 			line = r.Text
 		}
 	}
-	if !strings.Contains(line, why) || !strings.Contains(line, "mark the issue patched") {
+	if !strings.Contains(line, why) || !strings.Contains(line, " stays open until it is marked patched") {
 		t.Fatalf("held lines = %+v", out.held)
 	}
 	m.m = Matches{Listed: 1500, Unlisted: []string{"Apache httpd (apache:http_server)"}} // looked up nothing: no entry under its name today
@@ -841,5 +841,28 @@ func TestUnread_AnUndecidedHeaderCVEStaysOpen(t *testing.T) {
 	e.rescan(id, runner)
 	if php()[IssueGone] != 1 {
 		t.Fatalf("the header's version, decided, did not close the CVE: %v", php())
+	}
+}
+
+// INV-53: a CVE of a version ZAP read in a header stays open when nmap read the same product's version on the port but the comparison
+// did not look the port up (no exploited CVE listed under its name today): nmap's read decides only a port the comparison compared.
+func TestUnread_AHeaderCVEStaysOpenWhenThePortWasNotCompared(t *testing.T) {
+	t.Parallel()
+	e, w, id, runner := webMatchEnv(t)
+	const cve = "CVE-2024-4577"
+	php := func() map[string]int { return e.issueStates("match", cve) }
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.1.10", "") }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v", php())
+	}
+	// nmap now reads PHP 8.3.9 itself on :80, and the comparison looks nothing up (Unlisted); ZAP read no page
+	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Ports: 98, Services: []ServiceRow{
+		{IP: ipA, Port: 80, Name: "http", Method: "probed", Product: "PHP", Version: "8.3.9", CPE: "cpe:/a:php:php:8.3.9"}}}}
+	e.svc.cfg.Matcher = &fakeMatcher{m: Matches{Listed: 1500, Unlisted: []string{"PHP (php:php)"}}}
+	w.report = func(string) []byte { return []byte(`{"site":[]}`) }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("nmap's read of a port the comparison did not look up closed the header's CVE: %v", php())
 	}
 }

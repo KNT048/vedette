@@ -1101,18 +1101,34 @@ func heldMatchLines(ctx context.Context, tx *sql.Tx, w scanWrite) ([]NotCheckedR
 			return nil, fmt.Errorf("match issues held: %w", err)
 		}
 		cve, where := key, fmt.Sprintf("port %d", port)
-		why := w.c.wpHeld[key]
-		if c, rest, ok := strings.Cut(key, keyWPMatch); ok {
-			component, site, _ := strings.Cut(rest, "@")
-			cve, where = c, strings.TrimSuffix(component, ":")+" on "+site
+		why, ok := w.c.wpHeld[key]
+		if c, _, wp := strings.Cut(key, keyWPMatch); wp {
+			component, site, _ := wpKeyOf(EngineMatch, key)
+			kind, slug, _ := strings.Cut(component, ":")
+			cve, where = c, "the WordPress "+kind+" "+slug+" of "+site
+			if kind == "core" {
+				where = "WordPress on " + site
+			}
 		} else if ip != "" {
-			why = held[portKey(ip, port)+"|"+key]
+			why, ok = held[portKey(ip, port)+"|"+key]
 		}
-		if why == "" {
+		if !ok {
 			continue
 		}
-		out = append(out, NotCheckedRow{Kind: "cve", Text: clipText(fmt.Sprintf("%s on %s: %s. Its issue stays open; once it runs a release with the fix, mark the issue patched.",
-			cve, where, strings.TrimSuffix(why, ".")), maxLineText)})
+		// what to do first, then why: a long reason is cut, never the step
+		head := fmt.Sprintf("%s on %s stays open until it is marked patched: the comparison could not decide it. ", cve, where)
+		why = strings.TrimSuffix(strings.TrimSpace(why), ".")
+		switch room := maxLineText - len(head) - 1; {
+		case why == "":
+		case len(why) > room:
+			why = strings.TrimSpace(clipText(why, max(room-len("…"), 0))) + "…"
+		default:
+			why += "."
+		}
+		if why != "" {
+			why = strings.ToUpper(why[:1]) + why[1:]
+		}
+		out = append(out, NotCheckedRow{Kind: "cve", Text: strings.TrimSpace(head + why)})
 	}
 	return out, rows.Err()
 }
@@ -1352,7 +1368,13 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 		EngineZAP: zapCover,
 		EngineMatch: func(x issueWhere) bool { // the comparison read again what the CVE rests on, and could decide there
 			if strings.Contains(x.key, keyWPMatch) { // a WordPress component's CVE: by the reads of its site, whatever its service (INV-50)
-				return wpCovered(c, EngineMatch, x.key) && c.wpHeld[x.key] == ""
+				// Still installed: only where the comparison looked the component up and decided the CVE; removed from the site: gone.
+				component, site, _ := wpKeyOf(EngineMatch, x.key)
+				_, held := c.wpHeld[x.key]
+				installed := slices.ContainsFunc(c.WebComponents, func(r WebComponentRow) bool {
+					return wpSiteKey(r.Site) == site && r.Kind+":"+r.Slug == component && r.Outcome == "installed"
+				})
+				return wpCovered(c, EngineMatch, x.key) && (!installed || c.wpLooked[component+"@"+site]) && !held
 			}
 			if !x.service || !x.seen || w.reusedAt[ipKey(x.ip)] { // nothing closes on the services a reuse gave (INV-47)
 				return false
@@ -1373,7 +1395,7 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 				if base == "" {
 					return false
 				}
-				return headerRead[k+"|"+web.Header+"|"+base] || nmapRead(c.Services, x.ip, x.port, base) && !gap[k+"|"+x.key]
+				return headerRead[k+"|"+web.Header+"|"+base] || nmapRead(c.Services, x.ip, x.port, base) && c.matchCompared[k] && !gap[k+"|"+x.key]
 			}
 			if !c.matchCompared[k] { // a port the comparison did not look up (no exploited CVE listed under its name today): only
 				// another product than the issue's on it closes the issue, never the same one the list could not be read for
@@ -1412,7 +1434,8 @@ func matchHeldAt(c Content, names map[string][]string) map[string]string {
 }
 
 // productChanged says the port of match issue x now runs another product than the one its CVE was matched on: the product kept with
-// the issue (else the one its summary says the port runs) is not the product nmap names there now. Unknown either way: not changed.
+// the issue (else the one its summary says the port runs) is not the product nmap names there now. Unknown either way, or a kept name
+// that is only the service's (the matcher names a service without a product by it: "http"): not changed.
 func productChanged(x issueWhere, services []ServiceRow) bool {
 	was := strings.ToLower(strings.TrimSpace(cmp.Or(x.product, runsProduct(x.description))))
 	if was == "" {
@@ -1421,7 +1444,7 @@ func productChanged(x issueWhere, services []ServiceRow) bool {
 	for _, s := range services {
 		if ipKey(s.IP) == ipKey(x.ip) && s.Port == x.port {
 			now := strings.ToLower(strings.TrimSpace(s.Product))
-			return now != "" && now != was
+			return now != "" && now != was && was != strings.ToLower(strings.TrimSpace(s.Name))
 		}
 	}
 	return false

@@ -236,6 +236,12 @@ func (s *Service) withWebComponents(ctx context.Context, snap *vulnSet) {
 				failed = s.wpMatchFailed(ctx, snap, err)
 				break
 			}
+			if len(m.ComparedPorts) > 0 { // the comparison looked this component up (a product the list has entries under)
+				if snap.wpLooked == nil {
+					snap.wpLooked = map[string]bool{}
+				}
+				snap.wpLooked[c.Kind+":"+c.Slug+"@"+wpSiteKey(c.Site)] = true
+			}
 			for _, h := range m.Held { // a CVE of the component the comparison could not decide: its open issue stays open
 				if snap.wpHeld == nil {
 					snap.wpHeld = map[string]string{}

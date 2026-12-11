@@ -666,7 +666,7 @@ func TestExposureMatcher_HeldPairs(t *testing.T) {
 	}
 	// 2.4.62: NVD lists only exact releases of the two path traversals, so nothing proves it safe; the line names them.
 	for _, k := range []string{"8888|CVE-2021-41773", "8888|CVE-2021-42013"} {
-		if found[k] || !strings.Contains(held[k], "exact releases 2.4.49") || !strings.Contains(held[k], "Apache httpd 2.4.62") {
+		if found[k] || !strings.Contains(held[k], "NVD lists only the exact release") || !strings.Contains(held[k], "2.4.49") || !strings.Contains(held[k], "Apache httpd 2.4.62") {
 			t.Errorf("%s: found %v, held %q", k, found[k], held[k])
 		}
 	}
@@ -688,5 +688,37 @@ func TestExposureMatcher_HeldPairs(t *testing.T) {
 	}
 	if len(got.ComparedPorts) != 3 {
 		t.Errorf("compared ports = %+v", got.ComparedPorts)
+	}
+}
+
+// INV-53: an entry the list keys under another name than the line's (a VulnCheck-only entry, "asf|httpd") whose only rows are the CVE
+// record's ("cpe:2.3:*:apache:http_server", no part), with no NVD analysis yet: about what the port runs all the same. Inside the
+// record's range it is found; outside, a record row proves nothing (AffectedOnly), so it is held, never "not affected".
+func TestExposureMatcher_HeldByTheRecordsRows(t *testing.T) {
+	t.Parallel()
+	vulns := slices.Concat(exposureGolden(t), []findings.Vuln{{CVE: "CVE-2099-0003", Vendor: "ASF", Product: "httpd", Name: "made up: record rows only",
+		DateAdded: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+		Affected:  []findings.Affected{{CPE: "cpe:2.3:*:apache:http_server:*:*:*:*:*:*:*:*", Range: findings.VersionRange{StartIncl: "2.4.0", EndExcl: "2.4.50"}, AffectedOnly: true}}}})
+	m := exposureMatcher{vulns: func(context.Context) ([]findings.Vuln, error) { return vulns, nil }, now: func() time.Time { return time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC) }}
+	got, err := m.Match(t.Context(), []exposure.ServiceRow{
+		{IP: "203.0.113.10", Port: 8880, Name: "http", Product: "Apache httpd", Version: "2.4.49", CPE: "cpe:/a:apache:http_server:2.4.49"},
+		{IP: "203.0.113.10", Port: 8888, Name: "http", Product: "Apache httpd", Version: "2.4.62", CPE: "cpe:/a:apache:http_server:2.4.62"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, held := map[int]bool{}, map[int]bool{}
+	for _, v := range got.Vulns {
+		if v.CVE == "CVE-2099-0003" {
+			found[v.Port] = true
+		}
+	}
+	for _, h := range got.Held {
+		if h.CVE == "CVE-2099-0003" {
+			held[h.Port] = true
+		}
+	}
+	if !found[8880] || held[8880] || found[8888] || !held[8888] {
+		t.Fatalf("found %v, held %v (vulns %+v, held rows %+v)", found, held, got.Vulns, got.Held)
 	}
 }

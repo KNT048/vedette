@@ -263,7 +263,7 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
       status={exploited ? 'exploited' : 'update_recommended'} severity={worstOf(decided)} count={l.items.length} open={open} onToggle={onToggle}>
       {l.items.slice(0, shown).map((it) => (
         <CveRow key={rowKey(it.r)} cve={it.r.cve} label={t('nr.openOf', { cve: it.r.cve })} status={it.r.exploited ? 'exploited' : 'update_recommended'} severity={it.r.severity}
-          note={short(it.r, it.state)} active={openId === rowKey(it.r)} onOpen={() => onOpen(it)} action={<RowAction it={it} onConfirm={onConfirm} />} />
+          note={it.r.distro_pending && it.r.exploited ? <span className="whitespace-normal">{short(it.r, it.state)}</span> : short(it.r, it.state)} active={openId === rowKey(it.r)} onOpen={() => onOpen(it)} action={<RowAction it={it} onConfirm={onConfirm} />} />
       ))}
       {l.items.length > FIRST ? <ShowMore shown={Math.min(shown, l.items.length)} total={l.items.length} expanded={shown > FIRST} onAll={() => setShown(l.items.length)} onMore={() => setShown(l.items.length)} onFewer={() => setShown(FIRST)} /> : null}
       {need || (sw && !l.items.every((i) => i.state === 'confirm')) ? (

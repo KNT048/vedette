@@ -400,7 +400,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestDomainScanSaysWhichPagesAFirewallBlocked`, `cmd/vedette` `TestExposureRunnerPassesTheBlockedPages`.
 - **INV-19** Service identification runs before results are stored.
 - **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`). So are the versions
-  of the WordPress components the surface scan read (INV-50): a new exploited CVE shows on them at the next scan.
+  of the WordPress components the surface scan read (INV-50): a new exploited CVE shows on them at the next scan. A CVE that stands
+  on several ports of one address (two Apache versions on two ports) is a row on each port, with that port's version and evidence,
+  so each port's issue is decided by its own service (`cmd/vedette` `TestExposureMatcher_EveryPortOfAnAddress`).
 - **INV-23** nuclei templates run only for exploited CVEs matched on a service identified in this run.
   A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
   name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate

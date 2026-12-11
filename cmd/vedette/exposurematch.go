@@ -20,7 +20,8 @@ import (
 // silent here as it does in the alerts. Nothing is stored: exposure calls it each time a snapshot is read, so a new KEV entry shows
 // without a rescan. A service counts as
 // compared only when the list has exploited CVEs under its CPE's vendor and product; otherwise it is Unlisted (nginx is
-// "igor_sysoev:nginx" to nmap and "f5:nginx" to NVD today).
+// "igor_sysoev:nginx" to nmap and "f5:nginx" to NVD today). The services of one IP are one asset to findings, so a CVE on two of
+// its ports is one match with the second port in its Lines: each port is a row of its own (INV-20).
 //
 // A service is looked up by the CPE nmap printed. Its KEV keys come from the NVD configurations of the KEV entries themselves (a
 // KEV entry whose NVD data names cpe:2.3:a:apache:http_server gives that CPE the key "apache|http server"), plus catalog when it
@@ -171,19 +172,27 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		a := *assets[ip]
 		res := findings.MatchAsset(a, list, nil, now)
 		for _, x := range res.New {
-			s, v := where[x.SoftwareID], shown(x.CVE)
+			v := shown(x.CVE)
 			if v == nil {
 				continue
 			}
-			row := exposure.VulnRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Basis: string(x.Basis), Summary: x.Evidence.Summary}
-			kevRow(&row, *v)
-			if l, ok := sw[x.SoftwareID]; ok { // what Home's headline names: update <product> to <fixed_in> on <address:port>
-				row.Product, row.Version = l.Display, l.Version
-				if f := findings.FixOf(a, l, *v); f.Kind == findings.FixUpdate || f.Kind == findings.FixFeatureUpdate {
-					row.FixedIn = f.Version
+			// findings gives one match per address and CVE: the best port, with every other port the CVE stands on in its Lines (the
+			// way a device gets one finding per software line). Each port is a row of its own, with its own version and evidence.
+			for _, y := range append([]findings.Match{x}, x.Lines...) {
+				s, ok := where[y.SoftwareID]
+				if !ok {
+					continue
 				}
+				row := exposure.VulnRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Basis: string(y.Basis), Summary: y.Evidence.Summary}
+				kevRow(&row, *v)
+				if l, ok := sw[y.SoftwareID]; ok { // what Home's headline names: update <product> to <fixed_in> on <address:port>
+					row.Product, row.Version = l.Display, l.Version
+					if f := findings.FixOf(a, l, *v); f.Kind == findings.FixUpdate || f.Kind == findings.FixFeatureUpdate {
+						row.FixedIn = f.Version
+					}
+				}
+				out.Vulns = append(out.Vulns, row)
 			}
-			out.Vulns = append(out.Vulns, row)
 		}
 		for _, x := range res.OtherPlatform { // The banner names another platform than the one the CVE affects
 			s := where[x.SoftwareID]

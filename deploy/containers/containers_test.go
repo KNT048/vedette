@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec" //nolint:depguard // the test runs go and make with fixed argv, no shell; SYS-1 is about the product
 	"path/filepath"
@@ -701,12 +703,14 @@ func TestSecurityDebsLockIsWellFormed(t *testing.T) {
 // context lets the script and the lock in. No build argument carries a package of the lock: the lock file is the one place.
 func TestDebianImagesTakeThePinnedSecurityUpdates(t *testing.T) {
 	t.Parallel()
-	call := `sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/status `
+	call := `sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/base `
 	for _, f := range []string{"scan-base/Containerfile", "honeypot/Containerfile"} {
 		text := read(t, f)
 		for _, want := range []string{
 			call, "COPY deploy/containers/security-deb.sh /usr/local/bin/security-deb.sh\n",
-			"COPY deploy/containers/security-debs.lock /target/security-debs.lock\n", "COPY --from=base /var/lib/dpkg/status /target/status\n",
+			"COPY deploy/containers/security-debs.lock /target/security-debs.lock\n",
+			// the base of the target architecture, read only: the script compares what a package ships outside /usr with it
+			"RUN --mount=type=bind,from=base,target=/target/base ",
 		} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: missing %q", f, want)
@@ -729,7 +733,8 @@ func TestDebianImagesTakeThePinnedSecurityUpdates(t *testing.T) {
 		t.Error("scan-base: the security stage must write /overlay")
 	}
 	hp := read(t, "honeypot/Containerfile")
-	if !strings.Contains(hp, call+"/rootfs; \\\n    cp /rootfs/var/lib/dpkg/status /target/updated-status; \\\n") ||
+	if !strings.Contains(hp, "COPY --from=base /var/lib/dpkg/status /target/status\n") ||
+		!strings.Contains(hp, call+"/rootfs; \\\n    cp /rootfs/var/lib/dpkg/status /target/updated-status; \\\n") ||
 		!strings.Contains(hp, "-o Dir::State::status=/target/updated-status ") || !strings.Contains(hp, "assemble.py debs /dl /target/updated-status /rootfs") {
 		t.Error("honeypot: apt and assemble.py must work from the updated status, /target/status stays the base's (for the inventory)")
 	}
@@ -740,8 +745,13 @@ func TestDebianImagesTakeThePinnedSecurityUpdates(t *testing.T) {
 		}
 	}
 	for _, f := range []string{"../../scripts/dev/images-check.sh", "../../scripts/dev/honeypot-check.sh"} {
-		if !strings.Contains(read(t, f), "done <deploy/containers/security-debs.lock\n") {
+		text := read(t, f)
+		if !strings.Contains(text, "done <deploy/containers/security-debs.lock\n") {
 			t.Errorf("%s must check every package of security-debs.lock in the built image", f)
+		}
+		// no trigger runs over the overlay: every library the built image's ld.so.cache names must be where ldconfig finds it there
+		if !strings.Contains(text, `ldconfig -p -C /tmp/ld.so.cache | grep " => " | sort >/tmp/now && [ -s /tmp/shipped ] && [ -z "$(comm -23 /tmp/shipped /tmp/now)" ]`) {
+			t.Errorf("%s must compare the image's ld.so.cache with one ldconfig regenerates in it", f)
 		}
 	}
 }
@@ -769,17 +779,15 @@ func TestSecurityDebRefusesBeforeDownloading(t *testing.T) {
 	}
 	run := func(lock, status string) (string, string, error) {
 		dir := t.TempDir()
-		lf, sf, out := filepath.Join(dir, "lock"), filepath.Join(dir, "status"), filepath.Join(dir, "out")
+		lf, base, out := filepath.Join(dir, "lock"), filepath.Join(dir, "base"), filepath.Join(dir, "out")
 		if err := os.WriteFile(lf, []byte(lock), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(sf, []byte(status), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeFile(t, filepath.Join(base, "var/lib/dpkg/status"), status, 0o644)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		//nolint:gosec // fixed argv: the repository's script and paths this test made
-		b, err := exec.CommandContext(ctx, "sh", "security-deb.sh", lf, "amd64", sf, out).CombinedOutput()
+		b, err := exec.CommandContext(ctx, "sh", "security-deb.sh", lf, "amd64", base, out).CombinedOutput()
 		return string(b), out, err
 	}
 	for _, c := range []struct{ name, lock, status, want string }{
@@ -821,4 +829,220 @@ func TestSecurityDebRefusesBeforeDownloading(t *testing.T) {
 			t.Errorf("security-deb.sh's refusal must name %q", place)
 		}
 	}
+}
+
+// writeFile writes a test file, its folders first, with exactly the mode given (whatever the umask; os.ModeSetuid included).
+func writeFile(t *testing.T, path, content string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), mode.Perm()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// mkdirMode makes a test folder (and its parents) and sets exactly this mode on it.
+func mkdirMode(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func symlink(t *testing.T, target, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// security-deb.sh takes a package whose files outside /usr are what the base already has, so dpkg would leave them as they are: a
+// conffile byte-identical to the base's (not written; the status records its md5sum, as dpkg does) and a directory of the same mode,
+// with the base's own maintainer scripts. It refuses, after the download, a changed conffile, a conffile of another mode, a file
+// outside /usr that is not a conffile, a directory of another mode or that the base lacks, conffiles that are not the base's, a base
+// conffile with a flag, a changed or new maintainer script, a path the new version drops, a symlink out of /usr or outside it and a
+// setuid file. The .deb is built here with dpkg-deb and served by a local HTTP proxy (apt-helper honours http_proxy): nothing leaves
+// the machine. Needs dpkg, dpkg-deb and apt-helper, as on CI's Ubuntu.
+func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
+	t.Parallel()
+	for _, tool := range []string{"dpkg", "dpkg-deb", "/usr/lib/apt/apt-helper"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not installed (Debian/Ubuntu only)", tool)
+		}
+	}
+	const (
+		conf    = "a=1\n"
+		confMD5 = "d5e29449b9e66d5b4bb0d6ce48fbbcb1" // md5sum of conf
+		script  = "#!/bin/sh\nexit 0\n"
+		file    = "libfoo1_1.0-1+deb13u1_amd64.deb"
+	)
+	// the base: libfoo1 1.0-1 with the conffile /etc/foo.conf, the folder /var/cache/foo (0700) and a postinst
+	mkBase := func(base string) {
+		mkdirMode(t, filepath.Join(base, "etc"), 0o755)
+		writeFile(t, filepath.Join(base, "etc/foo.conf"), conf, 0o644)
+		mkdirMode(t, filepath.Join(base, "var/cache/foo"), 0o700)
+		writeFile(t, filepath.Join(base, "var/lib/dpkg/status"), "Package: libfoo1\nStatus: install ok installed\nArchitecture: amd64\nMulti-Arch: same\n"+
+			"Source: foo\nVersion: 1.0-1\nConffiles:\n /etc/foo.conf "+confMD5+"\nDescription: test\n a library\n\n", 0o644)
+		writeFile(t, filepath.Join(base, "var/lib/dpkg/info/libfoo1:amd64.list"),
+			"/.\n/etc\n/etc/foo.conf\n/usr\n/usr/lib\n/usr/lib/libfoo.so.1\n/usr/lib/libfoo.so\n/var\n/var/cache\n/var/cache/foo\n", 0o644)
+		writeFile(t, filepath.Join(base, "var/lib/dpkg/info/libfoo1:amd64.postinst"), script, 0o755)
+	}
+	// the update: the same conffile, folder and postinst, a new library, and a symlink that goes up and stays in /usr (like ld.so)
+	mkRoot := func(root string) {
+		writeFile(t, filepath.Join(root, "DEBIAN/control"), "Package: libfoo1\nSource: foo\nVersion: 1.0-1+deb13u1\nArchitecture: amd64\n"+
+			"Multi-Arch: same\nMaintainer: Test <test@example.org>\nDescription: test\n a library\n", 0o644)
+		writeFile(t, filepath.Join(root, "DEBIAN/conffiles"), "/etc/foo.conf\n", 0o644)
+		writeFile(t, filepath.Join(root, "DEBIAN/postinst"), script, 0o755)
+		mkdirMode(t, filepath.Join(root, "etc"), 0o755)
+		writeFile(t, filepath.Join(root, "etc/foo.conf"), conf, 0o644)
+		mkdirMode(t, filepath.Join(root, "usr/lib"), 0o755)
+		writeFile(t, filepath.Join(root, "usr/lib/libfoo.so.1"), "new\n", 0o644)
+		symlink(t, "libfoo.so.1", filepath.Join(root, "usr/lib/libfoo.so"))
+		symlink(t, "../lib/libfoo.so.1", filepath.Join(root, "usr/lib64/ld.so"))
+		mkdirMode(t, filepath.Join(root, "var"), 0o755)
+		mkdirMode(t, filepath.Join(root, "var/cache"), 0o755)
+		mkdirMode(t, filepath.Join(root, "var/cache/foo"), 0o700)
+	}
+	env := []string{}
+	for _, e := range os.Environ() {
+		if k, _, _ := strings.Cut(e, "="); !strings.HasSuffix(strings.ToLower(k), "_proxy") {
+			env = append(env, e)
+		}
+	}
+	run := func(change func(base, root string)) (string, string) {
+		dir := t.TempDir()
+		base, root, deb, out := filepath.Join(dir, "base"), filepath.Join(dir, "root"), filepath.Join(dir, file), filepath.Join(dir, "out")
+		mkBase(base)
+		mkRoot(root)
+		change(base, root)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		//nolint:gosec // fixed argv: dpkg-deb on folders this test made
+		if b, err := exec.CommandContext(ctx, "dpkg-deb", "--root-owner-group", "-Zgzip", "--build", root, deb).CombinedOutput(); err != nil {
+			t.Fatalf("dpkg-deb --build: %v: %s", err, b)
+		}
+		body, err := os.ReadFile(deb) //nolint:gosec // test: the file this test built
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(body)
+		lock := fmt.Sprintf("libfoo1 foo 1.0-1+deb13u1 20261208T173612Z %x %s\n", sum, strings.Repeat("0", 64))
+		if err := os.WriteFile(filepath.Join(dir, "lock"), []byte(lock), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// the proxy: the .deb for its pool path on deb.debian.org, nothing else
+		proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Host != "deb.debian.org" || r.URL.Path != "/debian-security/pool/updates/main/f/foo/"+file {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write(body)
+		}))
+		defer proxy.Close()
+		//nolint:gosec // fixed argv: the repository's script and paths this test made
+		cmd := exec.CommandContext(ctx, "sh", "security-deb.sh", filepath.Join(dir, "lock"), "amd64", base, out)
+		cmd.Env = append(env, "http_proxy="+proxy.URL)
+		b, err := cmd.CombinedOutput()
+		if err != nil {
+			var ee *exec.ExitError
+			if !errors.As(err, &ee) || ee.ExitCode() != 1 {
+				t.Fatalf("security-deb.sh: want exit 0 or 1, got %v: %s", err, b)
+			}
+			return "exit 1: " + string(b), out
+		}
+		return string(b), out
+	}
+
+	// accepted: only /usr and the dpkg database are written; the status keeps the conffile's md5sum, before Description as dpkg writes it
+	b, out := run(func(_, _ string) {})
+	if strings.HasPrefix(b, "exit 1: ") || !strings.Contains(b, "libfoo1 1.0-1 -> 1.0-1+deb13u1 (amd64)") {
+		t.Fatalf("an update whose conffile and folders are the base's: want it laid over the base, got %s", b)
+	}
+	if got, err := os.ReadFile(filepath.Join(out, "usr/lib/libfoo.so.1")); err != nil || string(got) != "new\n" { //nolint:gosec // test: the temp folder
+		t.Errorf("usr/lib/libfoo.so.1: %q, %v", got, err)
+	}
+	if got, err := os.Readlink(filepath.Join(out, "usr/lib64/ld.so")); err != nil || got != "../lib/libfoo.so.1" {
+		t.Errorf("usr/lib64/ld.so: %q, %v", got, err)
+	}
+	for _, p := range []string{"etc", "var/cache"} {
+		if _, err := os.Lstat(filepath.Join(out, p)); !os.IsNotExist(err) {
+			t.Errorf("%s is in the output (%v): nothing outside /usr but the dpkg database may be written", p, err)
+		}
+	}
+	st := string(must(os.ReadFile(filepath.Join(out, "var/lib/dpkg/status")))) //nolint:gosec // test: the temp folder
+	if want := "Package: libfoo1\nStatus: install ok installed\nSource: foo\nVersion: 1.0-1+deb13u1\n"; !strings.Contains(st, want) {
+		t.Errorf("status: want %q in %q", want, st)
+	}
+	if want := "Conffiles:\n /etc/foo.conf " + confMD5 + "\nDescription: test\n"; !strings.Contains(st, want) {
+		t.Errorf("status: want %q in %q", want, st)
+	}
+	for _, f := range []string{"postinst", "conffiles", "list"} {
+		if _, err := os.Stat(filepath.Join(out, "var/lib/dpkg/info/libfoo1:amd64."+f)); err != nil {
+			t.Errorf("info file libfoo1:amd64.%s: %v", f, err)
+		}
+	}
+
+	member := "a member is not a plain root-owned directory, file or relative symlink into /usr"
+	for _, c := range []struct {
+		name   string
+		change func(base, root string)
+		want   string
+	}{
+		{"a changed conffile", func(_, root string) { writeFile(t, filepath.Join(root, "etc/foo.conf"), "a=2\n", 0o644) },
+			"the conffile /etc/foo.conf differs from the base's"},
+		{"a conffile of another mode", func(_, root string) { writeFile(t, filepath.Join(root, "etc/foo.conf"), conf, 0o600) },
+			"the conffile /etc/foo.conf has another mode than the base's"},
+		{"a file outside /usr that is no conffile, though the base's own", func(base, root string) {
+			writeFile(t, filepath.Join(base, "etc/other"), "x\n", 0o644)
+			writeFile(t, filepath.Join(root, "etc/other"), "x\n", 0o644)
+		}, "/etc/other is a file outside /usr that is not a conffile"},
+		{"a folder of another mode", func(_, root string) { mkdirMode(t, filepath.Join(root, "var/cache/foo"), 0o755) },
+			"the directory /var/cache/foo is drwxr-xr-x, the base's is drwx------"},
+		{"a folder the base lacks", func(_, root string) { mkdirMode(t, filepath.Join(root, "opt"), 0o755) },
+			"/opt is outside /usr and not a directory of the base"},
+		{"a new conffile", func(base, root string) {
+			writeFile(t, filepath.Join(base, "etc/new.conf"), conf, 0o644)
+			writeFile(t, filepath.Join(root, "etc/new.conf"), conf, 0o644)
+			writeFile(t, filepath.Join(root, "DEBIAN/conffiles"), "/etc/foo.conf\n/etc/new.conf\n", 0o644)
+		}, "are not the base's"},
+		{"a base conffile with a flag", func(base, _ string) {
+			p := filepath.Join(base, "var/lib/dpkg/status")
+			writeFile(t, p, strings.Replace(string(must(os.ReadFile(p))), confMD5+"\n", confMD5+" obsolete\n", 1), 0o644) //nolint:gosec // test: the temp folder
+		}, "carry a flag"},
+		{"a changed maintainer script", func(_, root string) {
+			writeFile(t, filepath.Join(root, "DEBIAN/postinst"), "#!/bin/sh\nldconfig\n", 0o755)
+		}, "its postinst is not the base's"},
+		{"a maintainer script the base lacks", func(_, root string) { writeFile(t, filepath.Join(root, "DEBIAN/preinst"), script, 0o755) },
+			"its preinst is not the base's"},
+		{"a path the new version drops", func(base, _ string) {
+			p := filepath.Join(base, "var/lib/dpkg/info/libfoo1:amd64.list")
+			writeFile(t, p, string(must(os.ReadFile(p)))+"/usr/lib/libfoo.so.0\n", 0o644) //nolint:gosec // test: the temp folder
+		}, "drops what the base's has, which a COPY cannot delete: /usr/lib/libfoo.so.0"},
+		{"an absolute symlink", func(_, root string) { symlink(t, "/etc/passwd", filepath.Join(root, "usr/lib/abs")) }, member},
+		{"a relative symlink out of /usr", func(_, root string) { symlink(t, "../../etc/passwd", filepath.Join(root, "usr/lib/up")) }, member},
+		{"a symlink outside /usr", func(_, root string) { symlink(t, "../usr/lib/libfoo.so.1", filepath.Join(root, "etc/link")) },
+			"/etc/link is a symlink outside /usr"},
+		{"a setuid file", func(_, root string) { writeFile(t, filepath.Join(root, "usr/lib/suid"), "x\n", 0o755|os.ModeSetuid) }, member},
+	} {
+		if b, _ := run(c.change); !strings.HasPrefix(b, "exit 1: ") || !strings.Contains(b, c.want) {
+			t.Errorf("%s: want exit 1 and %q, got %s", c.name, c.want, b)
+		}
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }

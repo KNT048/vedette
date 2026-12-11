@@ -569,3 +569,52 @@ func TestExposureMatcher_OutsideTheWindowIsNotListed(t *testing.T) {
 		t.Fatalf("listed %v: want CVE-2021-41773 and never the CVE outside the window", cves)
 	}
 }
+
+// INV-20: one address with Apache 2.4.7 on 8880 and Apache 2.4.38 on 8888, both inside CVE-2021-40438's range, and Apache 2.2.20 on
+// 8000 inside the 2.2 line's range. findings gives one match per address and CVE, the other ports in its Lines; each port is a row
+// with its own version, evidence and fix. Only the best port was listed before, so another port's open issue went "gone" while that
+// port still ran the affected version.
+func TestExposureMatcher_EveryPortOfAnAddress(t *testing.T) {
+	t.Parallel()
+	vulns := []findings.Vuln{{CVE: "CVE-2021-40438", Vendor: "Apache", Product: "HTTP Server", Name: "Apache HTTP Server-Side Request Forgery (SSRF)",
+		DateAdded: time.Date(2021, 12, 1, 0, 0, 0, 0, time.UTC),
+		Affected: []findings.Affected{
+			{CPE: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", Range: findings.VersionRange{StartIncl: "2.2.0", EndExcl: "2.2.35"}},
+			{CPE: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", Range: findings.VersionRange{StartIncl: "2.4.0", EndExcl: "2.4.49"}},
+		}}}
+	m := exposureMatcher{vulns: func(context.Context) ([]findings.Vuln, error) { return vulns, nil }, now: func() time.Time { return time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC) }}
+	svcs := []exposure.ServiceRow{
+		{IP: "203.0.113.10", Port: 8000, Name: "http", Product: "Apache httpd", Version: "2.2.20", CPE: "cpe:/a:apache:http_server:2.2.20"},
+		{IP: "203.0.113.10", Port: 8880, Name: "http", Product: "Apache httpd", Version: "2.4.7", CPE: "cpe:/a:apache:http_server:2.4.7", Extra: "(Ubuntu)"},
+		{IP: "203.0.113.10", Port: 8888, Name: "http", Product: "Apache httpd", Version: "2.4.38", CPE: "cpe:/a:apache:http_server:2.4.38", Extra: "(Debian)"},
+		{IP: "203.0.113.10", Port: 9443, Name: "http", Product: "Apache httpd", Version: "2.4.62", CPE: "cpe:/a:apache:http_server:2.4.62"},
+	}
+	want := map[int][2]string{8000: {"2.2.20", "2.2.35"}, 8880: {"2.4.7", "2.4.49"}, 8888: {"2.4.38", "2.4.49"}} // port -> version, fixed in
+	// Whichever order nmap printed the ports in: no port's row depends on which one findings picked as the best.
+	for _, order := range []string{"as printed", "reversed"} {
+		if order == "reversed" {
+			slices.Reverse(svcs)
+		}
+		got, err := m.Match(t.Context(), svcs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ports := map[int]exposure.VulnRow{}
+		for _, v := range got.Vulns {
+			if _, dup := ports[v.Port]; dup || v.CVE != "CVE-2021-40438" {
+				t.Fatalf("%s: vulns = %+v", order, got.Vulns)
+			}
+			ports[v.Port] = v
+		}
+		if len(ports) != len(want) {
+			t.Fatalf("%s: one row per affected port, none on 2.4.62: %+v", order, got.Vulns)
+		}
+		for port, w := range want {
+			v := ports[port]
+			if v.IP != "203.0.113.10" || v.Basis != "version" || v.Product != "Apache httpd" || v.Version != w[0] || v.FixedIn != w[1] ||
+				!strings.Contains(v.Summary, "runs Apache httpd "+w[0]+".") || v.Name == "" || v.DateAdded == nil {
+				t.Errorf("%s: port %d: %+v", order, port, v)
+			}
+		}
+	}
+}

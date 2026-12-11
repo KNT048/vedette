@@ -327,7 +327,7 @@ func TestAfterForkCommonLines(t *testing.T) {
 	fnB := "func doB() error {\n\tsetupTheThing()\n\treturn nil\n}\n"
 	fnB2 := "func doB() error {\n\tsetupTheThing()\n\tvalue := computeSomething()\n\tuse(value)\n\treturn nil\n}\n"
 	fnC := "func doC() error {\n\tif err := stepThree(); err != nil {\n\t\treturn err\n\t}\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn nil\n}\n"
-	r.commit("start", map[string]string{"a.go": "package a\n\n" + fnA + "\n" + fnB, "c.go": "package a\n\n" + fnC})
+	r.commit("start", map[string]string{"a.go": "package a\n\n" + fnA + "\n" + fnB, "c.go": "package a\n\n" + fnA + "\n" + fnC})
 	r.git("checkout", "-q", "-b", "feat")
 	r.commit("own work", map[string]string{"d.go": "package a\n\nfunc ownWorkHere() {}\n"})
 	r.git("checkout", "-q", "main")
@@ -343,7 +343,8 @@ func TestAfterForkCommonLines(t *testing.T) {
 	if got := afterForkReport(t, r, other); got != nil {
 		t.Errorf("error handling on another line: got %v, want nothing", got)
 	}
-	// doA in c.go gets error handling back for a new step: lines the file still has elsewhere
+	// doA in c.go gets error handling back for a new step: the error lines the other pull request removed there, which the file
+	// still has elsewhere
 	r.git("checkout", "-q", "-b", "elsewhere", "feat")
 	fnA3 := "func doA() error {\n\terr := stepOneChecked()\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn stepTwo()\n}\n"
 	r.commit("doA checks the new step", map[string]string{"c.go": "package a\n\n" + fnA3 + "\n" + fnC})
@@ -407,6 +408,20 @@ func TestAfterForkMovedByMain(t *testing.T) {
 	r.commit("delete g again", map[string]string{"a.go": rest})
 	if got := afterForkReport(t, r, other); got != nil {
 		t.Errorf("deletes what main moved: got %v, want nothing", got)
+	}
+
+	// another pull request only re-indents lines the branch deletes
+	r.git("checkout", "-q", "main")
+	h := numbered("hfunc", 1, 4)
+	r.commit("start h", map[string]string{"h.go": h + rest})
+	r.git("checkout", "-q", "-b", "drop-h")
+	r.commit("delete h", map[string]string{"h.go": rest})
+	r.git("checkout", "-q", "main")
+	indented := r.commit("indent h (#1802)", map[string]string{"h.go": strings.ReplaceAll(h, "func ", "\tfunc ") + rest})
+	r.git("checkout", "-q", "drop-h")
+	r.git("merge", "-q", "--no-edit", "-X", "ours", indented)
+	if got := afterForkReport(t, r, indented); got != nil || strings.Contains(r.git("show", "HEAD:h.go"), "hfunc") {
+		t.Errorf("deletes what main re-indented: got %v, want nothing", got)
 	}
 }
 

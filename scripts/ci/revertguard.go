@@ -40,7 +40,7 @@ const (
 
 // revertGenerated are the generated paths: they follow their sources and are never compared.
 var revertGenerated = []string{"core/api/oas/", "api/openapi.json", "api/route-modules.json", "core/store/coredb/",
-	"web/src/lib/openapi.ts", "docs/SCHEMA.sql", "go.sum", "web/pnpm-lock.yaml"}
+	"web/src/lib/openapi.ts", "docs/SCHEMA.sql", "content/nucleipack/index.json", "go.sum", "web/pnpm-lock.yaml"}
 
 func revertSkipped(p string) bool {
 	if strings.HasPrefix(p, "core/api/routes/") && strings.HasSuffix(p, "_gen.go") {
@@ -503,6 +503,7 @@ func afterForkCheck(g gitRepo, base, head string, br forkedBranch, files []chang
 			gone := map[string]int{}
 			var seen []string
 			putBack := map[string]map[string]bool{}
+			common := map[string]map[string]bool{} // lines the commit removed that base still has elsewhere in the file
 			for i, r := range h.rem {
 				b, ok := blame[h.start+i]
 				if !ok || allowed(b.sha) {
@@ -523,7 +524,7 @@ func afterForkCheck(g gitRepo, base, head string, br forkedBranch, files []chang
 				}
 				if putBack[b.sha] == nil {
 					seen = append(seen, b.sha)
-					putBack[b.sha] = map[string]bool{}
+					putBack[b.sha], common[b.sha] = map[string]bool{}, map[string]bool{}
 				}
 				for _, x := range removedWith(b) {
 					if x = strings.TrimSpace(x); !longLine(x) {
@@ -537,7 +538,9 @@ func afterForkCheck(g gitRepo, base, head string, br forkedBranch, files []chang
 							}
 						}
 					}
-					if !inBase[x] {
+					if inBase[x] {
+						common[b.sha][x] = true
+					} else {
 						putBack[b.sha][x] = true
 					}
 				}
@@ -568,9 +571,18 @@ func afterForkCheck(g gitRepo, base, head string, br forkedBranch, files []chang
 				}
 				dropped[key{sha, name}] += gone[sha] - take
 			}
+			// a line base still has elsewhere counts as put back only when the hunk adds nothing new: then it is an old copy
+			// (`return fmt.Errorf(…)` back to `return err`), not a rewrite that happens to repeat a common line
 			for _, sha := range seen {
+				pure := true
 				for _, a := range h.adds {
-					if putBack[sha][strings.TrimSpace(a)] {
+					if a = strings.TrimSpace(a); longLine(a) && !putBack[sha][a] && !common[sha][a] && !remText[a] {
+						pure = false
+						break
+					}
+				}
+				for _, a := range h.adds {
+					if a = strings.TrimSpace(a); putBack[sha][a] || (pure && common[sha][a]) {
 						back[key{sha, name}]++
 					}
 				}

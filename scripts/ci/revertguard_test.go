@@ -146,7 +146,7 @@ func TestAllowedReverts(t *testing.T) {
 func TestRevertSkipped(t *testing.T) {
 	for p, want := range map[string]bool{
 		"core/api/oas/oas_gen.go": true, "api/openapi.json": true, "api/route-modules.json": true, "core/api/routes/routes_gen.go": true,
-		"core/store/coredb/models.go": true, "web/src/lib/openapi.ts": true, "docs/SCHEMA.sql": true, "go.sum": true, "web/pnpm-lock.yaml": true,
+		"core/store/coredb/models.go": true, "web/src/lib/openapi.ts": true, "docs/SCHEMA.sql": true, "content/nucleipack/index.json": true, "go.sum": true, "web/pnpm-lock.yaml": true,
 		"core/api/routes/routes.go": false, "api/openapi.json.bak": false, "tools/go.sum": false, "modules/ai/hooks.go": false,
 	} {
 		if got := revertSkipped(p); got != want {
@@ -461,5 +461,33 @@ func TestAfterForkStackedAndTests(t *testing.T) {
 	want := []string{"note: " + lateLines("a_test.go", tests, 5, "")}
 	if got := afterForkReport(t, r, tests); !slices.Equal(got, want) {
 		t.Errorf("stacked branch: got %v, want %v (and no block on #1801's lines)", got, want)
+	}
+}
+
+// Another pull request wraps three `return err` in context; the branch merges main and then copies the file from its old checkout:
+// the wrapping is lost whether or not the file keeps another `return err` elsewhere.
+func TestAfterForkCommonLinesPutBack(t *testing.T) {
+	load := "package cfg\n\nfunc Load(p string) error {\n\tb, err := read(p)\n\tif err != nil {\n\t\treturn err\n\t}\n\tc, err := parse(b)\n\tif err != nil {\n\t\treturn err\n\t}\n\tif err := check(c); err != nil {\n\t\treturn err\n\t}\n\treturn nil\n}\n"
+	save := "\nfunc Save(p string) error {\n\tif err := write(p); err != nil {\n\t\treturn err\n\t}\n\treturn nil\n}\n"
+	wrap := func(s string) string {
+		for _, w := range []string{"read", "parse", "check"} {
+			s = strings.Replace(s, "\t\treturn err\n", "\t\treturn fmt.Errorf(\""+w+" config: %w\", err)\n", 1)
+		}
+		return s
+	}
+	for _, c := range []struct{ name, tail string }{{"the file keeps another return err", save}, {"no other return err", ""}} {
+		r := newFixtureRepo(t)
+		r.commit("start", map[string]string{"cfg.go": load + c.tail})
+		r.git("checkout", "-q", "-b", "feat")
+		r.commit("own work", map[string]string{"d.go": "package cfg\n"})
+		r.git("checkout", "-q", "main")
+		x := r.commit("wrap config errors (#1801)", map[string]string{"cfg.go": wrap(load) + c.tail})
+		r.git("checkout", "-q", "feat")
+		r.git("merge", "-q", "--no-edit", x)
+		r.commit("cfg.go from the old checkout", map[string]string{"cfg.go": load + c.tail})
+		want := []string{fmt.Sprintf("cfg.go %.9s: drops 0 and puts back 3 lines of it, which reached main after this branch forked", x)}
+		if got := afterForkReport(t, r, x); !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, want)
+		}
 	}
 }

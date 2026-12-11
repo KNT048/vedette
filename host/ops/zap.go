@@ -73,11 +73,11 @@ const (
 
 	zapWorkDir    = "/zap/wrk" //nolint:gosec // a path inside the ZAP container, not a credential
 	zapReportName = "out.json"
-	// zapPassiveTmpfs is ZAP's home in a passive pass alone (zap.baseline): podman copies the image's /home/zap into it (tmpcopyup,
+	// zapBaselineTmpfs is ZAP's home in a passive pass alone (zap.baseline): podman copies the image's /home/zap into it (tmpcopyup,
 	// its default, keeping the zap user's own files its), and it counts against --memory. mode=1777 (sticky, like /tmp) lets the zap
 	// user write in it: podman refuses the tmpfs options uid= and gid= ("unknown mount option", podman 5.7 on a test box: ZAP never
 	// started), and the tmpfs belongs to this one container. noexec, as the active pass's home (zapActiveTmpfs).
-	zapPassiveTmpfs = "/home/zap:rw,noexec,nosuid,nodev,size=256m,mode=1777"
+	zapBaselineTmpfs = "/home/zap:rw,noexec,nosuid,nodev,size=256m,mode=1777"
 	// zapTmpTmpfs is /tmp of every ZAP run: with --read-only alone podman mounts its own /tmp, writable, exec and as large as the
 	// box's memory allows (read in a container on a test box: rw,nosuid,nodev, 3.6 GiB); this one is noexec and bounded. podman's
 	// --read-only mounts /var/tmp and /run the same way (its read-only-tmpfs default): zapVarTmpTmpfs and zapRunTmpfs replace them.
@@ -88,13 +88,13 @@ const (
 	// current directory (zap.out) lands in the work mount, outlives the container and the host logs its last lines when ZAP fails
 	// (zaptmpfs review M: on the tmpfs ZAP's own reason for a failed start was lost with the container).
 	zapCwd = zapWorkDir
-	// zapPassiveMemory, zapPassiveHeap and zapPassivePids are the caps of a passive pass alone: 1 GiB for the container (memory and
+	// zapBaselineMemory, zapBaselineHeap and zapBaselinePids are the caps of a passive pass alone: 1 GiB for the container (memory and
 	// swap), a heap of half of it (zap.sh reads -Xmx from its arguments; without it it takes a quarter of the HOST's memory on cgroup
 	// v2, 1.75 GiB on a test box) and 256 processes. The spider's bounds (one minute, one thread, no form handled or posted, gentle on
 	// a fragile site, exposure INV-24) are the plan's (zapPassivePlan).
-	zapPassiveMemory = "1g"
-	zapPassiveHeap   = "-Xmx512m"
-	zapPassivePids   = "--pids-limit=256"
+	zapBaselineMemory = "1g"
+	zapBaselineHeap   = "-Xmx512m"
+	zapBaselinePids   = "--pids-limit=256"
 
 	// zapPageLimit bounds everything of one page up to the end of podman run, from the moment the run starts: the checks, the fence,
 	// about a minute of JVM start, the spider's minute and at most five of passive rules. It stays inside exposure's 8 minutes

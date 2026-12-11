@@ -510,14 +510,14 @@ func zapActiveArgv(addHost, wrk string, ajax bool) []string {
 }
 
 // zapPassiveArgv is the one podman run of a passive pass alone (zap.baseline): the container of zap.active with the passive pass's
-// home, memory, heap and pid caps (zapPassiveTmpfs, zapPassiveMemory, zapPassiveHeap, zapPassivePids), and ZAP's own runner on the
+// home, memory, heap and pid caps (zapBaselineTmpfs, zapBaselineMemory, zapBaselineHeap, zapBaselinePids), and ZAP's own runner on the
 // passive plan (zapPassivePlan) the host wrote into the work folder.
 func zapPassiveArgv(addHost, wrk string) []string {
-	a := zapRunHead(addHost, zapPassiveTmpfs)
-	return append(a, "--volume", wrk+":"+zapWorkDir+zapMountOpts, "--user", "1000:1000", "--memory="+zapPassiveMemory, "--memory-swap="+zapPassiveMemory,
-		zapPassivePids, "--no-healthcheck",
+	a := zapRunHead(addHost, zapBaselineTmpfs)
+	return append(a, "--volume", wrk+":"+zapWorkDir+zapMountOpts, "--user", "1000:1000", "--memory="+zapBaselineMemory, "--memory-swap="+zapBaselineMemory,
+		zapBaselinePids, "--no-healthcheck",
 		"--workdir", zapCwd,
-		zapImage, "zap.sh", "-cmd", "-silent", zapPassiveHeap, "-autorun", zapWorkDir+"/"+zapPlanName)
+		zapImage, "zap.sh", "-cmd", "-silent", zapBaselineHeap, "-autorun", zapWorkDir+"/"+zapPlanName)
 }
 
 // zapRunHead is the start of every ZAP podman run: the one container on the fenced network, no DNS, the page's name pinned to its

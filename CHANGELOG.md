@@ -57,7 +57,7 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - On a CVE page, the latest news is fetched when Include latest news is ticked and Ask AI is pressed.
 - SIEM forwarding and Declared software follow the layout of the other settings pages.
 - The page's security policy allows `data:` images, which some browser extensions draw; remote images stay blocked.
-- A large device is matched again in under 5 seconds through a day of feed updates (before, up to 23 seconds), with the same results.
+- A large device is matched again in under 5 seconds through a day of feed updates (before, up to 23 seconds), with the same results. A daily pull of the public exploit lists no longer makes the next matches rebuild what they match against.
 - A research reading of the box's own AI waits 72 hours before community sharing may send it, so you have time to reject it in Review AI answers.
 - The deep web check sends the generic read-only attack checks (cross-site scripting, file inclusion, SQL injection) to every web port when the run allows data-changing checks, and still reports exposed database consoles.
 

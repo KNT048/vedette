@@ -358,10 +358,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestJuniperRecord_NVDAffectedRowBeatsUnaffectedStatement`). Only the product's own CNA's unaffected ranges are such statements (feeds
   `StatementScheme`): a third party's states what it looked at. The vendor's rows speak for a release line they start or end in, or that
   lies inside one of them (a range from an earlier line to a later one: the kernel's "2.6.12" lessThan "6.1.191" holds 5.0; `namesLine`),
-  and a range that starts at a release of the version's own train decides it with the ranges that end there (`versionscheme.Judge`: the
-  kernel's "7.2" lessThan "7.3.4" holds 7.2.1 beside a stable branch's "7.1.5" lessThan "7.2"); it only adds affected versions: where no
-  range ends in the train, release order decides over every range ("6.4.10" lessThan "6.5" beside "6.2" lessThan "6.6.160" leaves 6.4.5
-  affected). For a product without a version scheme the
+  and a range that ends at the first release of the version's own train says nothing of that train (`versionscheme.Judge`,
+  `trainFirst`: beside a stable branch's "7.1.5" lessThan "7.2", the kernel's "7.2" lessThan "7.3.4" holds 7.2.1 by release order), while
+  a train's own fix still decides it alone ("6.18" lessThan "6.18.1" beside "6.18" lessThan "6.19" leaves 6.18.63 not affected). For a
+  product without a version scheme the
   ranges the product's own CNA states unaffected (`Vuln.StatedUnaffected`, feeds INV-35) are read by the generic comparison the same
   way (`statedUnaffected`): after every other reading left the line undecided or decided it without a proof, a version inside one is not
   affected, unless a row that names the line (NVD's, the record's, by the line's names or the exploited list's key) may hold it (its

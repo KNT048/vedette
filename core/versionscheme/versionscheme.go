@@ -298,12 +298,10 @@ type Verdict struct {
 
 // Judge decides whether an installed version is inside the ranges a vendor states for one product, the way the vendor's advisory
 // reads (and Tenable's checks for ESXi do): a range whose end is a release of the installed version's train decides alone, by the
-// place inside the train (8.0 U2e is past U2d, whatever the U3d build). Beside such a range, a range that starts at a release of that
-// train speaks for it too (the kernel's "7.1.5" lessThan "7.2" ends where train 7.2 begins, and "7.2" lessThan "7.3.4" holds 7.2.1): it
-// only adds versions that are affected, never removes one. When no range ends in that train, release order decides: a
-// train older than a range's end and not before its start is affected (8.0 U1 under "8.0 lessThan U2d": its fix is in a later
-// train), a later one is not; a range that starts in the train limits nothing there ("6.4.10" lessThan "6.5" beside "6.2" lessThan
-// "6.6.160" leaves 6.4.5 affected). The fix is the end of the deciding range, the nearest when several. A train two ranges end in at
+// place inside the train (8.0 U2e is past U2d, whatever the U3d build). A range that ends at the train's first release (trainFirst: the
+// kernel's "7.1.5" lessThan "7.2", 7.2 being 7.2.0) ends before every release of the train and says nothing of it. When no range ends
+// in that train, release order decides: a train older than a range's end and not before its start is affected (8.0 U1 under "8.0
+// lessThan U2d": its fix is in a later train; the kernel's 7.2.1 under "7.2" lessThan "7.3.4"), a later one is not. The fix is the end of the deciding range, the nearest when several. A train two ranges end in at
 // different releases (Conflicts) is not comparable, and never named as a fix.
 func Judge(installed Version, spans []Span) Verdict {
 	if installed.LineStart {
@@ -345,19 +343,22 @@ func Judge(installed Version, spans []Span) Verdict {
 	if conflicts[installed.Train] {
 		return Verdict{}
 	}
-	var ends, starts []Span
+	var same []Span
 	for _, sp := range spans {
-		switch {
-		case sp.End != nil && sameTrain(*sp.End, installed):
-			ends = append(ends, sp)
-		case sp.Start != nil && sameTrain(*sp.Start, installed):
-			starts = append(starts, sp)
+		if sp.End != nil && sameTrain(*sp.End, installed) && !trainFirst(*sp.End) {
+			same = append(same, sp)
 		}
 	}
-	if len(ends) > 0 {
-		return decide(append(ends, starts...))
+	if len(same) > 0 {
+		return decide(same)
 	}
 	return decide(spans)
+}
+
+// trainFirst says v is its train's first release: no place inside the train past its start (the kernel's "7.2" is 7.2.0, Java's "17"
+// is 17.0.0).
+func trainFirst(v Version) bool {
+	return !v.LineStart && !slices.ContainsFunc(v.Build, func(n int) bool { return n != 0 })
 }
 
 // Conflicts is the trains (Version.Train) in which two ranges of one product end at two different releases while naming the same

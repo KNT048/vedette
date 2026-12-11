@@ -178,21 +178,31 @@ func TestLinuxKernel(t *testing.T) {
 	})
 }
 
-// A range that starts at a release of the installed version's train speaks for that train too: the kernel's mainline range "7.2"
-// lessThan "7.3.4" beside a stable branch's "7.1.5" lessThan "7.2" (that end is where train 7.2 begins: 7.2.0) holds 7.2.1.
-func TestLinuxKernel_ARangeThatStartsInTheTrain(t *testing.T) {
+// A range that ends at the first release of the installed version's train says nothing of the train: the kernel's stable range "7.1.5"
+// lessThan "7.2" (7.2.0) beside the mainline range "7.2" lessThan "7.3.4" leaves 7.2.1 to release order, which the mainline range holds.
+func TestLinuxKernel_ARangeEndingAtATrainsFirstRelease(t *testing.T) {
 	t.Parallel()
 	sp := spans(t, LinuxKernel, [3]string{"6.18.40", "6.18.64", ""}, [3]string{"7.1.5", "7.2", ""}, [3]string{"7.2", "7.3.4", ""})
 	runJudge(t, LinuxKernel, sp, []judgeCase{
-		{"7.2 inside the mainline range", "7.2.1", "", Affected, "7.3.4", "a range that starts in the train holds it"},
+		{"7.2 inside the mainline range", "7.2.1", "", Affected, "7.3.4", "no range ends inside train 7.2"},
+		{"7.2's own release", "7.2", "", Affected, "7.3.4", "the train's first release"},
 		{"7.1 inside the stable range", "7.1.6", "", Affected, "7.2", "the stable branch's range, fixed at the mainline release"},
 		{"7.3 fixed", "7.3.4", "", NotAffected, "", "boundary"},
 		{"6.18 backport", "6.18.63", "", Affected, "6.18.64", "same branch"},
 	})
 }
 
-// A range that starts in the installed version's train never narrows what a range across the train says: "6.4.10" lessThan "6.5"
-// beside "6.2" lessThan "6.6.160" leaves 6.4.5 affected (no range ends in train 6.4, so release order decides).
+// A train's own fix still decides it alone beside a range across trains: "6.18" lessThan "6.18.1" beside "6.18" lessThan "6.19"
+// leaves 6.18.63 not affected (the stable branch's fix, 6.18.1, is in the train).
+func TestLinuxKernel_ATrainsOwnFixDecidesIt(t *testing.T) {
+	t.Parallel()
+	sp := spans(t, LinuxKernel, [3]string{"6.18", "6.18.1", ""}, [3]string{"6.18", "6.19", ""})
+	runJudge(t, LinuxKernel, sp, []judgeCase{
+		{"past the train's fix", "6.18.63", "", NotAffected, "", "the train's own fix decides"},
+		{"6.18 before its fix", "6.18", "", Affected, "6.18.1", "same train"},
+	})
+}
+
 func TestLinuxKernel_ARangeThatStartsInTheTrainNeverNarrows(t *testing.T) {
 	t.Parallel()
 	sp := spans(t, LinuxKernel, [3]string{"6.2", "6.6.160", ""}, [3]string{"6.4.10", "6.5", ""})

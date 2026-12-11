@@ -304,6 +304,7 @@ type zapWorld struct {
 	rmCode     int    // exit code of podman rm (-1: it did not answer within its bound)
 	leaveCtr   bool   // the run's container survives podman run (the client was killed at the limit)
 	runOut     []byte // what podman run prints on stdout
+	runErr     []byte // what podman run prints on stderr
 	plan       string // the plan of the last active run, as the container would read it
 	runArgv    []string
 }
@@ -471,7 +472,7 @@ func (w *zapWorld) exec(ctx context.Context, name string, stdin io.Reader, args 
 				w.t.Error(err)
 			}
 		}
-		return vexec.Result{Stdout: w.runOut}, w.runCode, nil
+		return vexec.Result{Stdout: w.runOut, Stderr: w.runErr}, w.runCode, nil
 	}
 	w.t.Errorf("unexpected call %s", line)
 	return vexec.Result{}, -1, errors.New("unexpected")
@@ -533,12 +534,9 @@ func (w *zapWorld) cleanedUp(t *testing.T) {
 
 func TestZapBaseline_ARunIsFencedAndCleanedUp(t *testing.T) {
 	t.Parallel()
-	for _, code := range []int{0, 1, 2} { // ZAP's runner: the plan done, an error (a link the spider could not fetch), a warning; all with a report are success
+	for _, code := range []int{0, 1, 2} { // ZAP's runner: the plan done, a job error, a job warning; all with a report are success
 		w := newZapWorld(t, Deps{})
 		w.netThere, w.runCode = false, code
-		if code == 1 { // a link of the page that does not answer is not the page
-			w.runOut = []byte("Job spider failed to access URL https://www.example.com/gone.html : Connect to https://www.example.com:443 failed: Read timed out\n")
-		}
 		res, err := w.o.zapBaseline(t.Context(), nolog, zapDomainPage(t))
 		if err != nil {
 			t.Fatalf("exit %d: %v", code, err)
@@ -584,10 +582,15 @@ func TestZapBaseline_AFailureStillCleansUp(t *testing.T) {
 		"exit 3": {func(w *zapWorld) { w.runCode = 3 }, api.CodeZapFailed},
 		// The plan writes an empty report and ends with exit code 1 when its spider cannot fetch the page itself (ZAP 2.17.0 on a test
 		// box, the port closed): a page ZAP never got is a failure, never "scanned, nothing found".
-		"the page cannot be reached": {func(w *zapWorld) {
+		"the page cannot be reached": {func(w *zapWorld) { // ZAP's line on stderr, when it happens
 			w.runCode = 1
-			w.runOut = []byte("Job spider started\nJob spider requesting URL http://" + zapTestIP + ":8080/\nJob spider failed to access URL http://" + zapTestIP +
-				":8080/ : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\nJob spider found 3 URLs\nAutomation plan failures:\n")
+			w.runErr = []byte("Job spider failed to access URL http://" + zapTestIP + ":8080/ : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\n")
+			w.runOut = []byte("Job spider started\nJob spider requesting URL http://" + zapTestIP + ":8080/\nJob spider found 3 URLs\n")
+		}, api.CodeZapFailed},
+		"the page cannot be reached, said at the end": {func(w *zapWorld) { // and again on stdout, indented, under the plan's failures
+			w.runCode = 1
+			w.runOut = []byte("Job spider found 3 URLs\nAutomation plan failures:\n\tJob spider failed to access URL http://" + zapTestIP +
+				":8080/ : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\n")
 		}, api.CodeZapFailed},
 		"the work folder is taken": {func(w *zapWorld) { // the disk, not the fence: ZAP never runs, and the page's line is not "network fence"
 			if err := os.MkdirAll(filepath.Join(w.o.zapDir(), "wrk"), 0o700); err != nil {
@@ -916,24 +919,39 @@ func TestZapOnlyZapStepFeedsNft(t *testing.T) {
 	}
 }
 
-// Only the spider's failure on the page itself (the plan's URL) is a page ZAP could not reach; a link that fails is not.
+// Only the spider's failure on the page itself (the plan's URL) is a page ZAP could not reach, on either stream, at the start of a
+// line or indented under the plan's failures; another URL is not.
 func TestZapPageUnreachable_OnlyThePageItself(t *testing.T) {
 	t.Parallel()
 	page := "http://" + zapTestIP + ":8080/"
 	for name, tc := range map[string]struct {
-		out  string
-		want bool
+		stdout, stderr string
+		want           bool
 	}{
-		"refused":         {"Job spider failed to access URL " + page + " : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\n", true},
-		"CRLF":            {"Job spider failed to access URL " + page + " : Read timed out\r\n", true},
-		"a link":          {"Job spider failed to access URL " + page + "gone.html : Read timed out\n", false},
-		"another site":    {"Job spider failed to access URL http://198.51.100.9:8080/ : Connection refused\n", false},
-		"the AJAX spider": {"Job spiderAjax failed to access URL " + page + " : x\n", false},
-		"mid-line":        {"note: Job spider failed to access URL " + page + " : x\n", false},
-		"a good run":      {"Job spider requesting URL " + page + "\nJob spider found 11 URLs\nAutomation plan succeeded!\n", false},
+		"stderr":          {"", "Job spider failed to access URL " + page + " : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\n", true},
+		"stdout summary":  {"Automation plan failures:\n\tJob spider failed to access URL " + page + " : Connection refused\n", "", true},
+		"CRLF":            {"", "Job spider failed to access URL " + page + " : Read timed out\r\n", true},
+		"another path":    {"", "Job spider failed to access URL " + page + "gone.html : Read timed out\n", false},
+		"another site":    {"", "Job spider failed to access URL http://198.51.100.9:8080/ : Connection refused\n", false},
+		"the AJAX spider": {"", "Job spiderAjax failed to access URL " + page + " : x\n", false},
+		"mid-line":        {"note: Job spider failed to access URL " + page + " : x\n", "", false},
+		"a good run":      {"Job spider requesting URL " + page + "\nJob spider found 11 URLs\nAutomation plan succeeded!\n", "", false},
 	} {
-		if got := zapPageUnreachable([]byte(tc.out), page); got != tc.want {
+		if got := zapPageUnreachable(vexec.Result{Stdout: []byte(tc.stdout), Stderr: []byte(tc.stderr)}, page); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// The active pass is not judged by that line: its spider may still reach the page, and core reads its report.
+func TestZapActive_TheUnreachableLineDoesNotFailTheActivePass(t *testing.T) {
+	t.Parallel()
+	w := newZapWorld(t, Deps{})
+	w.report = cleanZapReport()
+	w.runCode = 1
+	page := zapActivePage(t, api.ZapKindIP)
+	w.runErr = []byte("Job spider failed to access URL " + page.url + " : Read timed out\n")
+	if _, err := w.o.zapRun(t.Context(), nolog, page, zapPass{active: true}); err != nil {
+		t.Fatalf("the active pass failed on the line: %v", err)
 	}
 }

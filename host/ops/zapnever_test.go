@@ -25,9 +25,9 @@ func zapEveryOpts() []zapActiveOpts {
 	return out
 }
 
-// Every plan the host writes (the active plan under every option, with its passive pass or not, and the passive plan of a page with
-// paths to skip) excludes the consoles and repositories first, then each path to skip; its spider and active scan run in that context
-// and its passive rules read only what is in scope.
+// Every plan the host writes (the active plan under every option, with its passive pass or not, and the passive plan of every
+// passive pass alone) excludes the consoles and repositories first, then each path to skip; its spider and active scan run in that
+// context, its spider's repository parsers stay off, and its passive rules read only what is in scope.
 func TestZapNever_EveryPlanExcludesConsolesAndRepositories(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{api.ZapKindIP, api.ZapKindDomain} {
@@ -39,6 +39,12 @@ func TestZapNever_EveryPlanExcludesConsolesAndRepositories(t *testing.T) {
 				plans[fmt.Sprintf("active plan %+v", o)] = zapPlanActive(p, o)
 			}
 			for name, plan := range plans {
+				// the spider's seeds that the context's excludes do not hold: the version-control and .DS_Store parsers stay off
+				for _, off := range []string{"parseGit: false", "parseSVNEntries: false", "parseDsStore: false"} {
+					if strings.Count(plan, "      "+off+"\n") != strings.Count(plan, "  - type: spider\n") {
+						t.Fatalf("%s: a spider without %q:\n%s", name, off, plan)
+					}
+				}
 				ex := planExcludes(t, plan)
 				if len(ex) != 1+len(skip) || ex[0] != zapNeverRE(p.url) {
 					t.Fatalf("%s of %s, skip %q: excludePaths %q", name, p.url, skip, ex)

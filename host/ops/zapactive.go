@@ -348,9 +348,11 @@ func (z *zapPlanWriter) env(p zapPage) {
 		"jobs:")
 }
 
-// spiderSeeds writes the spider's reading of robots.txt and sitemap.xml off when a path to skip covers the file: the spider fetches
-// them as seeds, not as URLs it found.
+// spiderSeeds writes the spider's seeds that the context's excludes do not hold: the version-control and .DS_Store parsers always
+// off (they would fetch /.git/index, /.svn/entries or wc.db as seeds; off is ZAP's default, written so a newer image cannot turn
+// them on), and its reading of robots.txt and sitemap.xml off when a path to skip covers the file.
 func (z *zapPlanWriter) spiderSeeds(p zapPage) {
+	z.w("      parseGit: false", "      parseSVNEntries: false", "      parseDsStore: false")
 	for _, f := range []struct{ path, param string }{{"/robots.txt", "parseRobotsTxt"}, {"/sitemap.xml", "parseSitemapXml"}} {
 		if slices.ContainsFunc(p.skip, func(prefix string) bool { return strings.HasPrefix(f.path, strings.ToLower(prefix)) }) {
 			z.w("      " + f.param + ": false")

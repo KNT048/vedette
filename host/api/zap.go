@@ -103,7 +103,7 @@ type ZapSettings struct {
 }
 
 // ZapBaselineResult is the result of a zap.baseline that produced a report: ZAP's exit code (0 the plan succeeded, 1 a job error,
-// such as a link the spider could not fetch, 2 a warning) and the id of the report, served by GET /v1/zap/{report_id}/content until the next run or the next start of the host.
+// 2 a job warning; a page the spider could not fetch is a failure, never a result) and the id of the report, served by GET /v1/zap/{report_id}/content until the next run or the next start of the host.
 type ZapBaselineResult struct {
 	ReportID string `json:"report_id"`
 	Size     int64  `json:"size"`

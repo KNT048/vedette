@@ -84,9 +84,9 @@ const (
 	zapTmpTmpfs    = "/tmp:rw,noexec,nosuid,nodev,size=256m"
 	zapVarTmpTmpfs = "/var/tmp:rw,noexec,nosuid,nodev,size=16m"
 	zapRunTmpfs    = "/run:rw,noexec,nosuid,nodev,size=16m"
-	// zapCwd is the container's working directory: the image's WORKDIR /zap is on the read-only root, and a file ZAP writes to its
-	// current directory (zap.out) lands in the work mount, outlives the container and the host logs its last lines when ZAP fails
-	// (zaptmpfs review M: on the tmpfs ZAP's own reason for a failed start was lost with the container).
+	// zapCwd is the container's working directory: the image's WORKDIR /zap is on the read-only root. ZAP's own runner logs to its
+	// home (gone with the container) and prints its reasons on stdout and stderr, which the host logs; a zap.out a start script
+	// writes to the current directory lands in the work mount and the host logs its last lines too (zapOutTail).
 	zapCwd = zapWorkDir
 	// zapBaselineMemory, zapBaselineHeap and zapBaselinePids are the caps of a passive pass alone: 1 GiB for the container (memory and
 	// swap), a heap of half of it (zap.sh reads -Xmx from its arguments; without it it takes a quarter of the HOST's memory on cgroup
@@ -97,7 +97,7 @@ const (
 	zapBaselinePids   = "--pids-limit=256"
 
 	// zapPageLimit bounds everything of one page up to the end of podman run, from the moment the run starts: the checks, the fence,
-	// about a minute of JVM start, the spider's minute and at most five of passive rules. It stays inside exposure's 8 minutes
+	// about a minute of JVM start, the spider's minute and at most four of passive rules. It stays inside exposure's 8 minutes
 	// (WebScanTimeout) with room for the cleanup and core's 2-second polling, so exposure never gives up on a run the host still runs.
 	zapPageLimit = 7 * time.Minute
 	zapTimeout   = 9 * time.Minute // the command: the page's 7 minutes and the cleanup after it
@@ -593,11 +593,6 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 	case err != nil:
 		o.log.ErrorContext(ctx, "zap: podman run could not run", "error", err.Error())
 		return nil, fail(api.CodeZapFailed, "The host could not start ZAP.")
-	case zapPageUnreachable(res.Stdout, p.url):
-		// The plan still writes a report, empty, and ZAP ends with exit code 1: never "scanned, nothing found" for a page it never got.
-		logf("ZAP could not reach the page (exit code " + strconv.Itoa(code) + ")")
-		o.log.ErrorContext(ctx, "zap: ZAP could not reach the page", "exit_code", code, "stdout", lastLines(res.Stdout, 10, 2000), "truncated", res.Truncated)
-		return nil, fail(api.CodeZapFailed, "ZAP could not reach the page from this box: its spider could not fetch it.")
 	case (code < 0 || code > 2) && passive != nil:
 		logf("ZAP ended with exit code " + strconv.Itoa(code) + " after the passive report: the active scan's results are not known")
 		o.log.ErrorContext(ctx, "zap: ZAP ended without the active report", "exit_code", code, "stderr", lastLines(res.Stderr, 10, 2000),
@@ -617,6 +612,14 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			msg = "Podman could not start the ZAP container (exit code " + strconv.Itoa(code) + ")."
 		}
 		return nil, fail(api.CodeZapFailed, msg)
+	}
+	if !pass.active && zapPageUnreachable(res, p.url) {
+		// The passive plan still writes a report, empty, and ZAP ends with exit code 1: a page it never got is a failure, never
+		// "scanned, nothing found". The active pass is not judged so (its spider may reach the page on a later try).
+		logf("ZAP could not reach the page (exit code " + strconv.Itoa(code) + ")")
+		o.log.ErrorContext(ctx, "zap: ZAP could not reach the page", "exit_code", code, "stderr", lastLines(res.Stderr, 10, 2000),
+			"stdout", lastLines(res.Stdout, 10, 2000), "truncated", res.Truncated)
+		return nil, fail(api.CodeZapFailed, "ZAP could not reach the page from this box: its spider could not fetch it.")
 	}
 	id, size, ferr := o.zapKeepReport(wrk)
 	if ferr != nil && passive != nil { // the active report is missing or too large: the passive one stands
@@ -1003,16 +1006,19 @@ func lastLines(out []byte, n, limit int) string {
 	return strings.ToValidUTF8(s, "")
 }
 
-// zapSpiderFailedRE is the Automation Framework's line for a URL its spider could not fetch (ZAP 2.17.0, read on a test box with
-// the page's port closed: "Job spider failed to access URL http://…/ : Connect to … failed: Connection refused").
-var zapSpiderFailedRE = regexp.MustCompile(`(?m)^Job spider failed to access URL (\S+) : `)
+// zapSpiderFailedRE is the Automation Framework's line for the URL its spider could not fetch (ZAP 2.17.0, read on a test box with
+// the page's port closed: "Job spider failed to access URL http://…/ : Connect to … failed: Connection refused"). ZAP prints it on
+// stderr when it happens, and again on stdout, indented by a tab, under "Automation plan failures:" at the end.
+var zapSpiderFailedRE = regexp.MustCompile(`(?m)^[ \t]*Job spider failed to access URL (\S+) : `)
 
-// zapPageUnreachable says whether ZAP's output says its spider could not fetch the page itself, the plan's own URL: the plan then
-// writes an empty report and ends with exit code 1, where zap-baseline.py ended with exit code 3 and no report.
-func zapPageUnreachable(stdout []byte, pageURL string) bool {
-	for _, m := range zapSpiderFailedRE.FindAllSubmatch(stdout, -1) {
-		if string(m[1]) == pageURL {
-			return true
+// zapPageUnreachable says whether ZAP's output, either stream, says its spider could not fetch the page itself, the plan's own URL:
+// the plan then writes an empty report and ends with exit code 1, where zap-baseline.py ended with exit code 3 and no report.
+func zapPageUnreachable(res vexec.Result, pageURL string) bool {
+	for _, out := range [][]byte{res.Stderr, res.Stdout} {
+		for _, m := range zapSpiderFailedRE.FindAllSubmatch(out, -1) {
+			if string(m[1]) == pageURL {
+				return true
+			}
 		}
 	}
 	return false

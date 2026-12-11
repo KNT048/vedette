@@ -235,13 +235,13 @@ ci-revert-guard:
 DAILY_TEST_TIMEOUT = 40m
 DAILY_JOB_TIMEOUT = 50m
 ci-flaky:
-	@test -n "$$GITHUB_RUN_ID" && test -n "$$GH_REPO" || { echo "ci-flaky runs in CI (GITHUB_RUN_ID, GH_REPO, GH_TOKEN)"; exit 2; }
+	@test -n "$$GITHUB_RUN_ID" && test -n "$$GH_REPO" && test -n "$$GO_TEST_RESULT" || { echo "ci-flaky runs in CI (GITHUB_RUN_ID, GH_REPO, GH_TOKEN, GO_TEST_RESULT)"; exit 2; }
 	@url="$$GITHUB_SERVER_URL/$$GH_REPO/actions/runs/$$GITHUB_RUN_ID"; \
 	gh api "repos/$$GH_REPO/actions/runs/$$GITHUB_RUN_ID/jobs?per_page=100" > jobs.tsv \
 		--jq '.jobs[] | select(.conclusion != "skipped" and (.name | startswith("go-test"))) | [.id, .name, .conclusion, .started_at, .completed_at] | @tsv' || exit 1; \
 	: > logs.txt; for j in $$(cut -f1 jobs.tsv); do curl -fsSL -H "Authorization: Bearer $$GH_TOKEN" -H "Accept: application/vnd.github+json" \
 		"$${GITHUB_API_URL:-https://api.github.com}/repos/$$GH_REPO/actions/jobs/$$j/logs" >> logs.txt || exit 1; done; \
-	go run ./scripts/ci flaky "$$url" $(DAILY_TEST_TIMEOUT) $(DAILY_JOB_TIMEOUT) jobs.tsv < logs.txt > flaky.md || exit 1; rm -f logs.txt jobs.tsv; \
+	go run ./scripts/ci flaky "$$url" "$$GO_TEST_RESULT" $(DAILY_TEST_TIMEOUT) $(DAILY_JOB_TIMEOUT) jobs.tsv < logs.txt > flaky.md || exit 1; rm -f logs.txt jobs.tsv; \
 	if [ ! -s flaky.md ]; then echo "ci-flaky: no failed test, nothing over half of its time limit"; rm -f flaky.md; exit 0; fi; \
 	if [ "$$GITHUB_EVENT_NAME" != schedule ]; then cat flaky.md >> "$$GITHUB_STEP_SUMMARY"; s=$$?; rm -f flaky.md; exit $$s; fi; \
 	gh label create flaky --color d93f0b --description "A test failed in the daily -count=2 -shuffle=on run" --force >/dev/null || exit 1; \

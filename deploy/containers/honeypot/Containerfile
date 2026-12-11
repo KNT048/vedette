@@ -33,7 +33,7 @@ RUN set -eu; \
     go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/vedette ./cmd/vedette; \
     CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly go run ./scripts/hostlicenses -goos "${TARGETOS}" -goarch "${TARGETARCH}" -pkg ./cmd/vedette -name vedette-honeypot-healthcheck -out /out/licenses/third-party-licenses
 
-# The base of the target architecture: read only for its dpkg status, passwd and group (no RUN, so no emulation).
+# The base of the target architecture: read only, for its dpkg status, passwd and group and by security-deb.sh (no RUN, so no emulation).
 FROM ${DEBIAN_IMAGE} AS base
 
 FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS rootfs
@@ -45,13 +45,14 @@ COPY deploy/containers/security-deb.sh /usr/local/bin/security-deb.sh
 COPY deploy/containers/security-debs.lock /target/security-debs.lock
 COPY --from=base /etc/passwd /target/passwd
 COPY deploy/containers/honeypot/assemble.py deploy/containers/honeypot/hpfeeds_stub.py deploy/containers/honeypot/requirements.txt deploy/containers/honeypot/requirements-sdist.txt /hp/
-RUN set -eu; \
+# the base bind-mounted read-only at /target/base: security-deb.sh compares what a package ships outside /usr with the base's own files
+RUN --mount=type=bind,from=base,target=/target/base set -eu; \
     case "${TARGETARCH}" in amd64) tag=x86_64 ;; arm64) tag=aarch64 ;; *) echo "unsupported TARGETARCH '${TARGETARCH}'" >&2; exit 1 ;; esac; \
     [ -n "${OPENCANARY_VERSION}" ] && [ -n "${SAMBA_MIN_VERSION}" ] || { echo "OPENCANARY_VERSION and SAMBA_MIN_VERSION come from pins.env" >&2; exit 1; }; \
     grep -Eq "^opencanary==${OPENCANARY_VERSION} " /hp/requirements.txt || { echo "requirements.txt does not pin opencanary==${OPENCANARY_VERSION} (run lock.py)" >&2; exit 1; }; \
     # 0. the Debian security updates the pinned base does not carry yet (scan-base does the same): into /rootfs, and the status
     # they write is the one apt resolves against and assemble.py merges into (/target/status stays the base's, for the inventory)
-    sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/status /rootfs; \
+    sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/base /rootfs; \
     cp /rootfs/var/lib/dpkg/status /target/updated-status; \
     apt-get update -qq; \
     apt-get install -y -qq --no-install-recommends ca-certificates python3 python3-pip python3-setuptools python3-wheel >/dev/null; \

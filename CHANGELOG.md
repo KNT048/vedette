@@ -92,6 +92,9 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - A platform answer's result names only what the answer decides.
 - Home's next fixes show their titles on a laptop screen.
 
+### Security
+- Built with Go 1.26.12 and golang.org/x/net 0.64.0, which fix vulnerabilities in the HTTP client and server that the feeds fetcher, the single sign-on client and the compressed responses use (GO-2026-7049, GO-2026-7051, GO-2026-7052).
+
 ## [1.1.2] - 2026-12-07
 
 Published on the stable channel. A reliability and speed release: no new screens. Boxes on 1.0.0 or 1.1.1 update in place from Settings → Updates.

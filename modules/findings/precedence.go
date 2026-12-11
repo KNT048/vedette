@@ -3,7 +3,8 @@ package findings
 import "fmt"
 
 // Source precedence (CONTRACT M-13a). For an upstream installation (a distribution's own build is decided by the distribution's
-// data alone, INV-14; a package the matcher reads as its upstream release, judgedUpstream, is an upstream installation), the sources that state whether a (product, CVE, version) is affected rank, highest first:
+// data alone, INV-14; a package the matcher reads as its upstream release, judgedUpstream, is compared like one, while no upstream
+// source's proof closes it: the gate holds its build), the sources that state whether a (product, CVE, version) is affected rank, highest first:
 //
 //	rank 1  the vendor's own statements: a vendor's line source (line-sources.json rank vendor), the CVE record of the product's own CNA, the vendor's release data
 //	rank 2  a reviewed ecosystem database: GitHub's reviewed advisories, the Go vulnerability database's REVIEWED entries (line-sources.json rank reviewed_database)

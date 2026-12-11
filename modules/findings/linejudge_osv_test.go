@@ -219,29 +219,67 @@ func caddyAlpine(ver string) (Asset, Software) {
 }
 
 // Alpine's package of Caddy, of a CVE Alpine's data names no fix of, is read as its upstream release (judgedUpstream, as NVD's ranges
-// read it): the reviewed databases' fix decides it, and the closing gate takes the proof for that build. 2.11.4-r0 is not affected,
-// 2.11.3-r0 is.
+// read it): the reviewed databases' word decides the match (2.11.4-r0 is not asked about, 2.11.3-r0 is a finding), but their proof is
+// about the upstream release, so the closing gate holds the package's pair (origin_other_build), as it holds NVD's word on it. The
+// fix to name is Alpine's update of the package, never the upstream release; so for Node.js's package by the Node.js team's line.
 func TestLineJudge_ReviewedDatabaseAlpinePackage(t *testing.T) {
 	t.Parallel()
 	for _, cve := range []string{"CVE-2026-92284", "CVE-2026-92700"} {
-		v := caddyVuln(cve, []LineRow{osvRow("2.0.0", "2.11.4")}, caddyRecordRow)
-		a, s := caddyAlpine("2.11.4")
+		for _, exploited := range []bool{false, true} {
+			v := caddyVuln(cve, []LineRow{osvRow("2.0.0", "2.11.4")}, caddyRecordRow)
+			var key []identity
+			if exploited {
+				v.Vendor, v.Product, v.Source = "caddyserver", "caddy", "cisa-kev"
+				key = keyIDs(v)
+			}
+			a, s := caddyAlpine("2.11.4")
+			in := rowInfo(s, a)
+			in.shadow = true
+			if !upstreamJudges(in, v) {
+				t.Fatalf("%s: the package is not read as its upstream release", cve)
+			}
+			m, out := matchOne(a, s, in, v, exploited, key, true, lineNow)
+			if out != outNotAffected || m.gate == nil {
+				t.Fatalf("%s exploited=%v: 2.11.4-r0 %v %q", cve, exploited, out, m.Evidence.Summary)
+			}
+			if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{m.gate}); would != "undecided" || cause != CauseOriginOtherBuild {
+				t.Errorf("%s exploited=%v: gate %s (%s), want held for the package's build", cve, exploited, would, cause)
+			}
+			a, s = caddyAlpine("2.11.3")
+			in = rowInfo(s, a)
+			m, out = matchOne(a, s, in, v, exploited, key, true, lineNow)
+			if out != outMatch || !strings.Contains(m.Evidence.Summary, "until Alpine Linux's update of its caddy package that carries the fix is installed") {
+				t.Errorf("%s exploited=%v: 2.11.3-r0 %v %q", cve, exploited, out, m.Evidence.Summary)
+			}
+			if f := FixOf(a, s, v); f.Kind != FixDistroUpdate || f.Version != "" {
+				t.Errorf("%s: fix of 2.11.3-r0 %+v, want Alpine's update", cve, f)
+			}
+		}
+	}
+	cover := LineCover{Source: "nodejs-security-wg", Product: "node.js|node.js", Name: "The Node.js security team", StatedAt: lineCVEDay, Absent: "unknown"}
+	row := LineRow{Source: cover.Source, Product: cover.Product, Line: "22", Status: "affected", Fixed: "22.23.4", Explicit: true}
+	v := Vuln{CVE: "CVE-2026-105481", Published: lineCVEDay, NVDAnswered: true, Lines: []LineRow{row}, LineCovers: []LineCover{cover},
+		Affected: []Affected{{CPE: "cpe:2.3:a:nodejs:node.js:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "22.0.0", EndExcl: "22.23.4"}}}}
+	for _, ver := range []string{"22.24.0", "22.19.0"} {
+		s := Software{ID: "node", Display: "nodejs", Vendor: "Node.js", Product: "Node.js", Version: ver, Source: "agent", Packaged: true,
+			PkgVersion: ver + "-r0", PkgSource: "nodejs"}
+		a := Asset{ID: "gw", Name: "gw.example.com", OS: "Alpine Linux v3.23", AgentOS: "Alpine Linux v3.23", Software: []Software{s}}
 		in := rowInfo(s, a)
 		in.shadow = true
-		if !upstreamJudges(in, v) {
-			t.Fatalf("%s: the package is not read as its upstream release", cve)
-		}
 		m, out := matchOne(a, s, in, v, false, nil, true, lineNow)
-		if out != outNotAffected || m.gate == nil {
-			t.Fatalf("%s: 2.11.4-r0 %v %q", cve, out, m.Evidence.Summary)
-		}
-		if would, cause, producer := gateWould(a, s, in, v, []*gateShadow{m.gate}); would != "not_affected" || producer != prodLineFixed {
-			t.Errorf("%s: gate %s (%s) by %s", cve, would, cause, producer)
-		}
-		a, s = caddyAlpine("2.11.3")
-		in = rowInfo(s, a)
-		if _, out := matchOne(a, s, in, v, false, nil, true, lineNow); out != outMatch {
-			t.Errorf("%s: 2.11.3-r0 %v", cve, out)
+		switch ver {
+		case "22.24.0":
+			if out != outNotAffected || m.gate == nil {
+				t.Fatalf("node %s-r0: %v", ver, out)
+			}
+			if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{m.gate}); would != "undecided" || cause != CauseOriginOtherBuild {
+				t.Errorf("node %s-r0: gate %s (%s)", ver, would, cause)
+			}
+		default:
+			if f := FixOf(a, s, v); out != outMatch || f.Kind != FixDistroUpdate || f.Version != "" ||
+				!strings.Contains(m.Evidence.Summary, "until Alpine Linux's update of its nodejs package that carries the fix is installed") {
+				t.Errorf("node %s-r0: %v, fix %+v, %q", ver, out, f, m.Evidence.Summary)
+			}
 		}
 	}
 }

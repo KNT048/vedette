@@ -566,6 +566,17 @@ func lineAffectedSaid(a Asset, s Software, v Vuln, r lineRead) string {
 	if u := clean(r.cover.Ref); u != "" {
 		ref = " (" + u + ")"
 	}
+	// what ends the flaw: the vendor's release, or for a distribution's package its own update (pkgBuilt: never the upstream release)
+	installs := func(release string) string {
+		return fmt.Sprintf(", so this device has the flaw until it installs %s or a later release.", release)
+	}
+	moves := ", so this device has the flaw until it moves to a later release."
+	if in := swInfoOn(s, a); in.pkgBuilt() {
+		pkg := cmp.Or(clean(in.pkgSrc), clean(s.Display))
+		upd := fmt.Sprintf(", so this device has the flaw until %s's update of its %s package that carries the fix is installed.",
+			cmp.Or(distroName(in), "the distribution"), pkg)
+		installs, moves = func(string) string { return upd }, upd
+	}
 	if r.cover.Listed == ListedOSVRanges { // a reviewed database's range of the product's versions
 		from := ""
 		if r.row.Introduced != "" {
@@ -573,11 +584,11 @@ func lineAffectedSaid(a Asset, s Software, v Vuln, r lineRead) string {
 		}
 		switch {
 		case r.row.Fixed != "":
-			return fmt.Sprintf("%s. According to %s, %s versions%s before %s are affected by %s%s, so this device has the flaw until it installs %s or a later release.",
-				runs, lowerWho(who), product, from, clean(r.row.Fixed), v.CVE, ref, clean(r.row.Fixed))
+			return fmt.Sprintf("%s. According to %s, %s versions%s before %s are affected by %s%s%s",
+				runs, lowerWho(who), product, from, clean(r.row.Fixed), v.CVE, ref, installs(clean(r.row.Fixed)))
 		case r.row.LastAffected != "":
-			return fmt.Sprintf("%s. According to %s, %s versions%s up to %s are affected by %s%s, so this device has the flaw until it moves to a later release.",
-				runs, lowerWho(who), product, from, clean(r.row.LastAffected), v.CVE, ref)
+			return fmt.Sprintf("%s. According to %s, %s versions%s up to %s are affected by %s%s%s",
+				runs, lowerWho(who), product, from, clean(r.row.LastAffected), v.CVE, ref, moves)
 		}
 		return fmt.Sprintf("%s. According to %s, %s versions%s are affected by %s, with no fixed release yet%s"+suspectedClause, runs, lowerWho(who), product, from, v.CVE, ref)
 	}
@@ -585,9 +596,13 @@ func lineAffectedSaid(a Asset, s Software, v Vuln, r lineRead) string {
 		return fmt.Sprintf("%s. %s lists release line %s as affected by %s and names no fixed release for it yet%s"+suspectedClause, runs, who, clean(r.line), v.CVE, ref)
 	}
 	if r.row.Fixed == "" {
-		return fmt.Sprintf("%s. %s lists release line %s as affected by %s up to %s%s, so this device has the flaw until it moves to a later release.", runs, who, clean(r.line), v.CVE, clean(r.row.LastAffected), ref)
+		return fmt.Sprintf("%s. %s lists release line %s as affected by %s up to %s%s%s", runs, who, clean(r.line), v.CVE, clean(r.row.LastAffected), ref, moves)
 	}
-	return fmt.Sprintf("%s. %s fixed %s in %s for release line %s%s, so this device has the flaw until it installs that release or a later one.", runs, who, v.CVE, clean(r.row.Fixed), clean(r.line), ref)
+	that := ", so this device has the flaw until it installs that release or a later one."
+	if in := swInfoOn(s, a); in.pkgBuilt() {
+		that = installs("")
+	}
+	return fmt.Sprintf("%s. %s fixed %s in %s for release line %s%s%s", runs, who, v.CVE, clean(r.row.Fixed), clean(r.line), ref, that)
 }
 
 // lineWho names the vendor source in a sentence.
@@ -649,10 +664,13 @@ func lineFixStated(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 // lineFix is FixOf from a vendor's line statement: its fixed release of the device's line. ok is false when no line source decides the
 // line affected with a fix.
 func lineFix(a Asset, s Software, v Vuln) (Fix, bool) {
-	r := lineJudge(a, s, swInfoOn(s, a), v)
+	in := swInfoOn(s, a)
+	r := lineJudge(a, s, in, v)
 	switch {
 	case r.verdict != lineAffected:
 		return Fix{}, false
+	case r.row.Fixed != "" && in.pkgBuilt(): // a distribution's package: its own update fixes it, never the upstream release (pkgBuilt)
+		return Fix{Kind: FixDistroUpdate}, true
 	case r.row.Fixed != "":
 		return Fix{Kind: FixUpdate, Version: r.row.Fixed}, true
 	case r.row.LastAffected == "":

@@ -443,8 +443,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   or an earlier build, before 8u521; a bound with no build is the whole release). A line the vendor no longer assessed, a status that is
   not public yet, and a row limited to some platforms decide nothing: the CVE record's own statement decides as before. A distribution's
   package is read here only where the matcher reads it as its upstream release (`judgedUpstream`: Alpine's package of a CVE its data
-  names no fix of, compared by its upstream version as NVD's ranges compare it), and a proof of a line source then speaks for that
-  package's build too (`lineOrigin`); any other distribution's build is never read here. `TestLineJudge_EveryVerdict`, `TestLineJudge_EvidenceFixAndOrigin`, `TestLineJudge_OracleJava`,
+  names no fix of, compared by its upstream version as NVD's ranges compare it): the match reads the line source for it as for NVD's
+  ranges (a finding, or no question), but the line source's proof speaks for the upstream build only, so the closing gate holds the
+  package's pair (`origin_other_build`), as it holds NVD's; the fix named is the distribution's update of the package
+  (`distro_update`, never the upstream release) and the evidence says so. Any other distribution's build is never read here. `TestLineJudge_EveryVerdict`, `TestLineJudge_EvidenceFixAndOrigin`, `TestLineJudge_OracleJava`,
   `TestLineJudge_OracleTexts`, `TestLineJudge_OracleOwnBuildPart`, `TestConventionClears_NeverALineOutOfSupport`.
   The line sources are read by rank (M-13a): the sources of the highest rank that state something about the version decide, the
   rules above applying within a rank. A source listing `osv_ranges` (a reviewed ecosystem database: GitHub's reviewed advisories and the
@@ -462,7 +464,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestLineJudge_ReviewedDatabaseGolden`, `TestLineJudge_ReviewedDatabaseSilence`, `TestLineJudge_ReviewedDatabaseAlpinePackage`,
   `TestLineJudge_ReviewedDatabaseLastAffectedIsNoFix`, `TestLineJudge_ReviewedDatabaseUnproved`, `TestLineJudge_ReviewedDatabaseOrigin`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
-  INV-14; a package read as its upstream release, `judgedUpstream`, is an upstream installation), the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
+  INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
+  the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
   rank `vendor`, the default; the record of the product's own CNA; the vendor's release data), (2) a reviewed ecosystem database (rank
   `reviewed_database`: GitHub's reviewed advisories, the Go vulnerability database's REVIEWED entries), (3) NVD's configurations, (4) a
   third party's CVE record (another CNA, an ADP), (5) research and community feeds (never a closer, M-3b). A source decides a (product,

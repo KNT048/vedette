@@ -321,7 +321,7 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 		g.products = []ProductRef{p}
 	}
 	base := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatLineSource, Ref: lr.cover.Ref},
-		Scope: Scope{Product: ownProduct(in), Origin: lineOrigin(in), Platform: PlatformSet{Any: true}}}
+		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}}
 	switch {
 	case lr.convention: // the source's rule for lines it does not list: no document states it about this line
 		g.producer, g.stop = prodLineConvention, CauseLineNotStated
@@ -361,7 +361,7 @@ func shadowRangeSource(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	}
 	vs := VersionSet{Scheme: SchemeGeneric}
 	p := Proof{CVE: v.CVE, Says: SaysNotAffected, Producer: prodLineFixed, Src: ProofSource{Format: FormatOSV, Publisher: lr.cover.Name, Ref: lr.cover.Ref,
-		StatedAt: lr.cover.StatedAt, DefaultUnaffected: true}, Scope: Scope{Product: ownProduct(in), Origin: lineOrigin(in), Platform: PlatformSet{Any: true}}}
+		StatedAt: lr.cover.StatedAt, DefaultUnaffected: true}, Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}}
 	switch {
 	case lr.row.Introduced != "" && (VersionRange{EndExcl: lr.row.Introduced}).Contains(lr.ver) == Yes:
 		p.Kind, vs.Ranges = ProofBeforeIntroduced, []Span{{To: lr.row.Introduced}}
@@ -1357,18 +1357,6 @@ func installedPackage(in swInfo) (Origin, VersionValue) {
 		raw = t // the release of a line `apk info -e -v` prints ("openssh-server-10.2_p1-r1")
 	}
 	return packageBuild(o, raw), VersionValue{Scheme: distroScheme(o.Distro), Raw: raw}
-}
-
-// lineOrigin is the builds a line source's statement speaks for on row in: the upstream release, and the distribution's package that
-// lineJudge reads as its upstream release (judgedUpstream: Alpine's package of a CVE its data names no fix of, compared by its upstream
-// version as NVD's ranges compare it).
-func lineOrigin(in swInfo) OriginSet {
-	o := OriginSet{Upstream: true}
-	if b := in.build(); b.Kind == OriginDistro {
-		pkg, _ := installedPackage(in)
-		o.Builds = []Origin{pkg}
-	}
-	return o
 }
 
 // gateWould is the gate's answer from the steps gs that decided one pair today ("" when none recorded one): its state (or

@@ -1101,7 +1101,7 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 	for _, c := range covers {
 		i := at[c.CVE]
 		vulns[i].LineCovers = append(vulns[i].LineCovers, findings.LineCover{Source: c.Source, Product: c.Product, Ref: c.Ref, Name: c.Name, StatedAt: c.StatedAt, Absent: c.Absent, Builds: c.Builds,
-			OnlyBuilds: c.OnlyBuilds, Stale: c.Stale})
+			OnlyBuilds: c.OnlyBuilds, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed})
 		if !slices.ContainsFunc(vulns[i].LineSupport, func(l findings.LineSupport) bool { return l.Product == c.Product }) {
 			vulns[i].LineSupport = append(vulns[i].LineSupport, sup[c.Product]...)
 		}

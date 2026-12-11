@@ -3,6 +3,7 @@ package findings
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -31,9 +32,14 @@ type LineRow struct {
 type LineCover struct {
 	Source, Product, Ref string
 	Name                 string // how the texts name the source ("The Node.js security team": line-sources.json)
-	StatedAt             time.Time
-	Absent               string   // unaffected_if_supported, unaffected_if_assessed, unknown
-	Builds               []string // the product's builds whose releases the source numbers ("Oracle"); empty: every build
+	// Rank is the source's place in the source precedence (precedence.go): LineRankVendor ("" too) or LineRankReviewedDatabase.
+	Rank string
+	// Listed is what a row of the source states (line-sources.json listed): ListedOSVRanges for the affected ranges of an OSV record,
+	// read over the product's versions rather than per release line (rangeVerdict).
+	Listed   string
+	StatedAt time.Time
+	Absent   string   // unaffected_if_supported, unaffected_if_assessed, unknown
+	Builds   []string // the product's builds whose releases the source numbers ("Oracle"); empty: every build
 	// OnlyBuilds are the builds the statement is limited to: the CVE is in a part of the product only they ship (Oracle's installer,
 	// Java plugin, JavaFX in Java 8). For another build the source says nothing about the CVE. Empty: every build.
 	OnlyBuilds []string
@@ -55,6 +61,10 @@ const AbsentUnaffectedIfSupported = "unaffected_if_supported"
 // AbsentUnaffectedIfAssessed is the convention "a line the vendor's document assessed and does not list is not affected": the source
 // states it as rows of its own (explicit false), one per line the document assessed (feeds line-sources.json).
 const AbsentUnaffectedIfAssessed = "unaffected_if_assessed"
+
+// ListedOSVRanges says a line source's rows are the affected ranges an OSV record states for the product's package (feeds
+// line-sources.json): one row per range, its Line the range's first release, never a release line of the product.
+const ListedOSVRanges = "osv_ranges"
 
 // RangeVendorLine is the range origin of a finding a vendor's release-line statement decided (fnd_finding.range_origin).
 const RangeVendorLine = "vendor_line"
@@ -79,6 +89,13 @@ type lineRead struct {
 	cover      LineCover // the cover of the deciding source
 	convention bool      // unaffected by the source's convention, no row of its own
 	support    LineSupport
+	// until is, for a range source's "not affected" past a range, the first release of the next range above the version ("" for none):
+	// the proof's span ends there.
+	until string
+	// clash is the sentence of a pair the source precedence holds (precedence.go): a higher source states the version not affected and
+	// a lower authoritative one states it affected. Set on the lower source's affected read (it decides: a finding, never a close), or
+	// on a read that decides nothing when the lower source is NVD's or the record's ranges (they decide the finding).
+	clash string
 }
 
 // decides says the verdict changes the decision: only the vendor's explicit rows and its fresh convention do.
@@ -93,12 +110,10 @@ func (r lineRead) within() VersionRange {
 
 // lineJudge is the release-line verdict of entry v for software line s of device a. A distribution's package is never read here (the
 // distribution's data decides it), nor a version that says nothing, nor one the product's version scheme does not read (after its
-// version_map): such a version could compare past a vendor's release by its notation alone. The NVD rule: an explicit "fixed" or
-// "unaffected" holds unless an NVD row that covers the version names the line itself (starts on it or lists one of its releases); a
-// convention's "unaffected" (a convention row of the source, or a line it does not list) holds only from a fresh source whose statement
-// is not older than the CVE, and only when no NVD row covers the version. A version past the vendor's affected releases of the line is
-// fixed only for the builds the source numbers (LineCover.Builds): another build numbers its releases its own way. On a disagreement the
-// affected side wins.
+// version_map): such a version could compare past a vendor's release by its notation alone. The line sources are read by rank (the
+// source precedence, precedence.go): the highest rank whose sources state something about the version decides, a silent rank leaves it
+// to the next, and a higher "not affected" that a lower source's "affected" contradicts closes nothing (the lower source's affected
+// read decides, with the clash named). Within a rank, lineJudgeRank.
 func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 	if len(v.LineCovers) == 0 || !in.given || !versionKnown(in.ver) || in.pkgBuilt() || distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
 		return lineRead{}
@@ -108,32 +123,77 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 		return lineRead{}
 	}
 	covers := map[string]LineCover{}
+	var ranks []sourceRank
 	for _, c := range v.LineCovers {
 		// a statement on a part only some builds ship says nothing about another build
 		if c.Product == p.Key && (len(c.OnlyBuilds) == 0 || slices.Contains(c.OnlyBuilds, p.Distribution)) {
 			covers[c.Source] = c
+			if !slices.Contains(ranks, c.rank()) {
+				ranks = append(ranks, c.rank())
+			}
 		}
 	}
 	if len(covers) == 0 {
 		return lineRead{}
 	}
 	ver := p.Canonical(in.ver)
-	line := p.Line(ver)
-	if line == "" {
-		return lineRead{}
-	}
 	if sc, ok := versionscheme.Lookup(p.Scheme); ok && p.Scheme != "" {
 		if _, ok := sc.Parse(ver); !ok {
 			return lineRead{} // "1.8.491.10" is not a Java release: compared as written it would pass 1.8.0_491
 		}
 	}
+	slices.Sort(ranks)
+	var silent lineRead // a line not assessed: decides nothing, said only when no rank decides
+	for i, rk := range ranks {
+		r := lineJudgeRank(in, v, p, ver, covers, rk)
+		switch {
+		case r.clash != "", r.verdict == lineHidden, r.verdict == lineAffected:
+			return r // held by NVD's or the record's ranges, not public yet, or affected: no lower rank decides
+		case r.verdict == lineFixed || r.verdict == lineUnaffected:
+			for _, lower := range ranks[i+1:] {
+				if l := lineJudgeRank(in, v, p, ver, covers, lower); l.verdict == lineAffected {
+					l.clash = clashNote(lineWho(r), lineWho(l), ver, v.CVE)
+					return l
+				}
+			}
+			return r
+		case r.verdict == lineNotAssessed && silent.verdict == lineNone:
+			silent = r
+		}
+	}
+	return silent
+}
+
+// lowerWho is a source's name inside a sentence: "The Node.js security team" -> "the Node.js security team".
+func lowerWho(name string) string {
+	if rest, ok := strings.CutPrefix(name, "The "); ok {
+		return "the " + rest
+	}
+	return name
+}
+
+// lineJudgeRank is the verdict of the line sources of rank rk (covers by source) for version ver of product p. The NVD rule: an
+// explicit "fixed" or "unaffected" of a vendor's line holds unless an NVD row that covers the version names the line itself (starts on
+// it or lists one of its releases); a reviewed database's ranges hold only when no NVD row covers the version (the record's own ranges
+// where NVD has none): either way a held one decides nothing and names the clash. A convention's "unaffected" (a convention row of the
+// source, or a line it does not list) holds only from a fresh source whose statement is not older than the CVE, and only when no NVD
+// row covers the version. A version past the vendor's affected releases of the line is fixed only for the builds the source numbers
+// (LineCover.Builds): another build numbers its releases its own way. On a disagreement within the rank the affected side wins.
+func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers map[string]LineCover, rk sourceRank) lineRead {
+	line := p.Line(ver)
 	out := lineRead{product: p, line: line, ver: ver}
 	listed := false
 	best := lineRead{}
 	rank := map[lineVerdict]int{lineAffected: 4, lineFixed: 3, lineUnaffected: 2, lineHidden: 1}
+	pick := func(got lineVerdict, r LineRow, c LineCover, conv bool, until string) {
+		if got != lineNone && (rank[got] > rank[best.verdict] || rank[got] == rank[best.verdict] && best.convention && !conv) {
+			best = out
+			best.verdict, best.row, best.cover, best.convention, best.until = got, r, c, conv, until
+		}
+	}
 	for _, r := range v.Lines {
 		c, ok := covers[r.Source]
-		if !ok || r.Product != p.Key || r.Line != line {
+		if !ok || c.rank() != rk || c.Listed == ListedOSVRanges || line == "" || r.Product != p.Key || r.Line != line {
 			continue
 		}
 		listed = true
@@ -160,10 +220,18 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 				}
 			}
 		}
-		if got != lineNone && (rank[got] > rank[best.verdict] || rank[got] == rank[best.verdict] && best.convention && !conv) {
-			best = out
-			best.verdict, best.row, best.cover, best.convention = got, r, c, conv
+		pick(got, r, c, conv, "")
+	}
+	for _, src := range slices.Sorted(maps.Keys(covers)) {
+		if c := covers[src]; c.rank() == rk && c.Listed == ListedOSVRanges {
+			got, r, until := rangeVerdict(p, ver, c, v.Lines)
+			pick(got, r, c, false, until)
 		}
+	}
+	held := func() lineRead {
+		h := lineRead{product: p, line: line, ver: ver}
+		h.clash = clashNote(lineWho(best), v.rangesBy(false), ver, v.CVE)
+		return h
 	}
 	switch {
 	case best.convention:
@@ -171,14 +239,19 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 			return lineRead{}
 		}
 		return best
+	case (best.verdict == lineFixed || best.verdict == lineUnaffected) && best.cover.Listed == ListedOSVRanges:
+		if nvdCovers(in, v) {
+			return held()
+		}
+		return best
 	case best.verdict == lineFixed || best.verdict == lineUnaffected:
 		if nvdNamesLine(in, v, p, line) {
-			return lineRead{}
+			return held()
 		}
 		return best
 	case best.verdict != lineNone:
 		return best
-	case listed:
+	case listed || line == "":
 		return lineRead{}
 	}
 	// the line is not listed: the source's convention, for a line its vendor assessed when the CVE was published
@@ -186,7 +259,11 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 		return lineRead{}
 	}
 	var assessed, notAssessed lineRead
-	for _, c := range covers {
+	for _, src := range slices.Sorted(maps.Keys(covers)) {
+		c := covers[src]
+		if c.rank() != rk || c.Listed == ListedOSVRanges {
+			continue
+		}
 		sup, ok := supportOf(v.LineSupport, p.Key, line)
 		if !ok {
 			continue
@@ -207,6 +284,83 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 		return assessed
 	}
 	return notAssessed
+}
+
+// rangeVerdict reads a reviewed database's affected ranges of the product (a source listing osv_ranges) for version ver, a plain
+// release: inside a range, affected (that row); outside every range, not affected by the record's own semantics (OSV lists every
+// affected range of a package): past a range's fix or last affected release (the highest such range, until the next range's first
+// release), or before the first range's start. The source speaks only for the major versions its ranges span (a Go module path names
+// its major version: a /v2 module's ranges say nothing of 1.x), so a version of another major version, a pre-release or one the
+// ranges cannot be compared with is not stated (lineNone).
+func rangeVerdict(p productid.Product, ver string, c LineCover, lines []LineRow) (lineVerdict, LineRow, string) {
+	if !plainNumeric(ver) {
+		return lineNone, LineRow{}, ""
+	}
+	var rows []LineRow
+	for _, r := range lines {
+		if r.Source == c.Source && r.Product == c.Product && len(r.Platforms) == 0 && r.Status == "affected" {
+			rows = append(rows, r)
+		}
+	}
+	vm, ok := leadingRelease(ver)
+	if len(rows) == 0 || !ok {
+		return lineNone, LineRow{}, ""
+	}
+	lo, hi, open := ^uint64(0), uint64(0), false
+	for _, r := range rows {
+		start, _ := leadingRelease(cmpOr(r.Introduced, "0"))
+		end, ok := leadingRelease(cmpOr(r.Fixed, r.LastAffected))
+		if len(start) == 0 {
+			return lineNone, LineRow{}, ""
+		}
+		lo = min(lo, start[0])
+		switch {
+		case r.Fixed == "" && r.LastAffected == "":
+			open = true
+		case !ok:
+			return lineNone, LineRow{}, ""
+		default:
+			hi = max(hi, end[0])
+		}
+	}
+	if vm[0] < lo || vm[0] > hi && !open {
+		return lineNone, LineRow{}, "" // another major version than the module's: the source does not speak of it
+	}
+	var past, first *LineRow
+	until := ""
+	for i := range rows {
+		r := &rows[i]
+		switch lineContains(p, *r, ver) {
+		case Yes:
+			return lineAffected, *r, ""
+		case Unknown:
+			return lineNone, LineRow{}, ""
+		}
+		if r.Introduced != "" {
+			if c, ok := compareBound(ver, r.Introduced); !ok {
+				return lineNone, LineRow{}, ""
+			} else if c < 0 { // a range above the version: the nearest one bounds the proof
+				if u, ok := compareBound(r.Introduced, until); until == "" || ok && u < 0 {
+					until, first = r.Introduced, r
+				}
+				continue
+			}
+		}
+		if e := cmpOr(r.Fixed, r.LastAffected); e != "" {
+			if past == nil {
+				past = r
+			} else if x, ok := compareBound(e, cmpOr(past.Fixed, past.LastAffected)); ok && x > 0 {
+				past = r
+			}
+		}
+	}
+	switch {
+	case past != nil:
+		return lineFixed, *past, until
+	case first != nil:
+		return lineFixed, *first, "" // before the first range: the flaw had not come in
+	}
+	return lineNone, LineRow{}, ""
 }
 
 // conventionClears reads a line source's convention for a release line it does not list for a CVE: held says the line counts as one the
@@ -331,6 +485,8 @@ func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
 	who, product := lineWho(r), cmp.Or(clean(r.product.Display), clean(s.Display))
 	var why string
 	switch {
+	case r.cover.Listed == ListedOSVRanges: // a reviewed database's ranges: no release line
+		why = rangeWhy(who, product, v.CVE, r)
 	case r.convention && r.cover.Absent == AbsentUnaffectedIfAssessed:
 		why = fmt.Sprintf("%s's advisory assesses release line %s of %s and does not list it as affected by %s; %s lists the affected releases of every line its advisory assesses",
 			who, clean(r.line), product, v.CVE, who)
@@ -352,8 +508,29 @@ func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
 	return No, VersionRange{}, "Not affected: " + why + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 }
 
-// lineAffectedNote is the evidence of a finding a vendor's line statement decided.
+// rangeWhy is why a reviewed database's ranges place version r.ver outside every affected range: before the first range's start, past
+// a range's last affected release, or at or past its fix.
+func rangeWhy(who, product, cve string, r lineRead) string {
+	switch {
+	case r.row.Introduced != "" && (VersionRange{EndExcl: r.row.Introduced}).Contains(r.ver) == Yes:
+		return fmt.Sprintf("according to %s, %s affects %s from version %s on; version %s is older", lowerWho(who), cve, product, clean(r.row.Introduced), clean(r.ver))
+	case r.row.Fixed != "":
+		return fmt.Sprintf("according to %s, %s is fixed in %s %s; version %s is at or past it", lowerWho(who), cve, product, clean(r.row.Fixed), clean(r.ver))
+	}
+	return fmt.Sprintf("according to %s, %s affects %s up to %s; version %s is later", lowerWho(who), cve, product, clean(r.row.LastAffected), clean(r.ver))
+}
+
+// lineAffectedNote is the evidence of a finding a vendor's line statement decided; a pair the source precedence holds (r.clash) says why
+// it stays open.
 func lineAffectedNote(a Asset, s Software, v Vuln, r lineRead) string {
+	if r.clash == "" {
+		return lineAffectedSaid(a, s, v, r)
+	}
+	return lineAffectedSaid(a, s, v, r) + " " + r.clash
+}
+
+// lineAffectedSaid is what a line source's affected read states, for the evidence of its finding.
+func lineAffectedSaid(a Asset, s Software, v Vuln, r lineRead) string {
 	product := cmp.Or(clean(r.product.Display), clean(s.Display))
 	runs := fmt.Sprintf("%s runs %s %s", clean(a.Name), product, clean(r.ver))
 	if s.Source == "agent" {
@@ -363,6 +540,21 @@ func lineAffectedNote(a Asset, s Software, v Vuln, r lineRead) string {
 	ref := ""
 	if u := clean(r.cover.Ref); u != "" {
 		ref = " (" + u + ")"
+	}
+	if r.cover.Listed == ListedOSVRanges { // a reviewed database's range of the product's versions
+		from := ""
+		if r.row.Introduced != "" {
+			from = " from " + clean(r.row.Introduced)
+		}
+		switch {
+		case r.row.Fixed != "":
+			return fmt.Sprintf("%s. According to %s, %s versions%s before %s are affected by %s%s, so this device has the flaw until it installs %s or a later release.",
+				runs, lowerWho(who), product, from, clean(r.row.Fixed), v.CVE, ref, clean(r.row.Fixed))
+		case r.row.LastAffected != "":
+			return fmt.Sprintf("%s. According to %s, %s versions%s up to %s are affected by %s%s, so this device has the flaw until it moves to a later release.",
+				runs, lowerWho(who), product, from, clean(r.row.LastAffected), v.CVE, ref)
+		}
+		return fmt.Sprintf("%s. According to %s, %s versions%s are affected by %s, with no fixed release yet%s"+suspectedClause, runs, lowerWho(who), product, from, v.CVE, ref)
 	}
 	if r.row.Fixed == "" && r.row.LastAffected == "" {
 		return fmt.Sprintf("%s. %s lists release line %s as affected by %s and names no fixed release for it yet%s"+suspectedClause, runs, who, clean(r.line), v.CVE, ref)
@@ -379,6 +571,37 @@ func lineWho(r lineRead) string {
 		return n
 	}
 	return "The vendor (" + strings.ReplaceAll(clean(r.cover.Source), "-", " ") + ")"
+}
+
+// lineFixStated says a line source states a release that fixes v in the line's product, none of its rows containing the version, and
+// how, for the sentence: one more source of fixKnown (a fix of the product exists, INV-14y). Read only by pastAffected, which never
+// reaches a distribution's build.
+func lineFixStated(s Software, in swInfo, v Vuln) (string, bool) {
+	if len(v.LineCovers) == 0 || !in.given {
+		return "", false
+	}
+	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
+	if !ok {
+		return "", false
+	}
+	ver := p.Canonical(in.ver)
+	for _, c := range v.LineCovers {
+		if c.Product != p.Key || len(c.OnlyBuilds) > 0 {
+			continue
+		}
+		fix, inside := false, false
+		for _, r := range v.Lines {
+			if r.Source != c.Source || r.Product != p.Key || r.Status != "affected" {
+				continue
+			}
+			fix = fix || r.Fixed != ""
+			inside = inside || lineContains(p, r, ver) != No
+		}
+		if fix && !inside {
+			return "a fixed release is stated by " + lowerWho(lineWho(lineRead{cover: c})), true
+		}
+	}
+	return "", false
 }
 
 // lineFix is FixOf from a vendor's line statement: its fixed release of the device's line. ok is false when no line source decides the

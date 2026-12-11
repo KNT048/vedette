@@ -444,6 +444,29 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   not public yet, and a row limited to some platforms decide nothing: the CVE record's own statement decides as before. A distribution's
   package is never read here. `TestLineJudge_EveryVerdict`, `TestLineJudge_EvidenceFixAndOrigin`, `TestLineJudge_OracleJava`,
   `TestLineJudge_OracleTexts`, `TestLineJudge_OracleOwnBuildPart`, `TestConventionClears_NeverALineOutOfSupport`.
+  The line sources are read by rank (M-13a): the sources of the highest rank that state something about the version decide, the
+  rules above applying within a rank. A source listing `osv_ranges` (a reviewed ecosystem database: GitHub's reviewed advisories and the
+  Go vulnerability database, feeds `osv-go`) states the affected ranges of the product's package, not release lines (`rangeVerdict`): a
+  plain release inside a range is a finding (the evidence naming the databases, `FixOf` the range's fix); one outside every range is
+  "not affected" by OSV's own semantics (past a range's fix or last affected release, up to the next range's start; or before the first
+  range's start), a proof in OSV's format (`ProofFixedAt`, or `ProofBeforeIntroduced`, which closes no exploited CVE), unless an NVD
+  row (or the record's, where NVD has none) covers the version; a version of another major version than the ranges span (a `/v2`
+  module's ranges say nothing of Caddy 1), a pre-release, or one the ranges cannot be compared with is not stated (the next rank, or
+  the record, decides). `TestLineJudge_ReviewedDatabaseGolden`, `TestLineJudge_ReviewedDatabaseSilence`.
+- **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
+  INV-14), the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
+  rank `vendor`, the default; the record of the product's own CNA; the vendor's release data), (2) a reviewed ecosystem database (rank
+  `reviewed_database`: GitHub's reviewed advisories, the Go vulnerability database's REVIEWED entries), (3) NVD's configurations, (4) a
+  third party's CVE record (another CNA, an ADP), (5) research and community feeds (never a closer, M-3b). A source decides a (product,
+  CVE, version) only when it states something about that version; a source silent about it leaves it to the next rank. Exception: when a
+  higher source states the version not affected and a lower authoritative source (ranks 1 to 4) states the same version affected, nothing
+  closes: the lower source's affected reading decides (a finding, or the finding stays open), and its evidence names both sources
+  (`lineRead.clash`, `clashNote`: "Vedette does not close a finding on its own data when a lower-ranked source disagrees"). Read by the
+  table now: `lineJudge` (the line sources against each other, then against NVD's and the record's ranges: a vendor's explicit row
+  against an NVD row that names its line, a reviewed database's range against any NVD row covering the version). The other steps keep
+  their own order for now, which the table also states (a distribution's data before NVD, INV-14; the product's own CNA above a third
+  party's record, `trustRow`; a vendor's rows in its notation before NVD, `schemeJudge`) and move onto it later.
+  `TestLineJudge_SourcePrecedence`.
 - **M-14 Decision coverage.** Each match pass counts, for every (software line, CVE) the catalogue relates on the devices it matched
   (a row of the line reached by the entry's key or rows, as the matcher reads the rows that name a line: `rowEntries`, so an entry about
   another line of the product, such as Edge Legacy's on a Chromium Edge, relates nothing; or a finding or question of the pair), what decided it: the source (the
@@ -1417,7 +1440,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   exact row; a fix below a later affected release did not hold), the vendor's own complete record states every other version
   unaffected (`VendorList` with `VendorCNA`), feeds' fix bounds name the product (`Vuln.FixBounds`), a record the product's own vendor
   assigned (`Affected.VendorCNA`) carries a reference tagged patch, vendor advisory or release notes (`Vuln.FixRefs`, feeds
-  `FixReferenced`), or the exploited list's entry whose key reaches the row tells to apply the vendor's updates (`Vuln.RequiredAction`).
+  `FixReferenced`), or the exploited list's entry whose key reaches the row tells to apply the vendor's updates (`Vuln.RequiredAction`);
+  else a line source of the product (a vendor's, a reviewed database's) states a fixed release and none of its rows holds the version
+  (`lineFixStated`, `TestPastAffected_ReviewedDatabaseFix`).
   A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
   and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
   release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it

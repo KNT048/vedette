@@ -225,6 +225,9 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	}
 	how, ok := fixKnown(v, own, keyed)
 	if !ok {
+		how, ok = lineFixStated(s, in, v) // a line source's fix of the product: a reviewed database's, a vendor's
+	}
+	if !ok {
 		return "", false
 	}
 	return fmt.Sprintf("%s is later than every version %s lists as affected (%s), and %s, so it is not matched.",

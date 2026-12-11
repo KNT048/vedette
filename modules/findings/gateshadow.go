@@ -310,8 +310,12 @@ func shadowSchemed(v Vuln, in swInfo, lr lineRead, sr schemeRead) *gateShadow {
 }
 
 // shadowLine is a vendor's release-line statement as a proof about the line it names: a fix, a last affected release or an
-// introduction on that line, or the line stated not affected. A convention for lines the source does not list states nothing.
+// introduction on that line, or the line stated not affected. A convention for lines the source does not list states nothing. A
+// reviewed database's ranges (shadowRangeSource) are an OSV record's statement about the product's versions.
 func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
+	if lr.cover.Listed == ListedOSVRanges {
+		return shadowRangeSource(v, in, lr)
+	}
 	g := &gateShadow{line: lr.line, ver: lr.ver}
 	if p := ownProduct(in); !p.zero() {
 		g.products = []ProductRef{p}
@@ -343,6 +347,31 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	}
 	base.Producer = g.producer
 	g.proofs = []Proof{base}
+	return g
+}
+
+// shadowRangeSource is a reviewed database's ranges (an OSV record of GitHub's or the Go team's reviewed advisories) as a proof: at or
+// past a range's fix, or past its last affected release, up to the next range's first release (OSV's own semantics: a version in no
+// range is not affected); or below the first range's start (an introduction, which closes no exploited CVE). Generic version order, no
+// release line.
+func shadowRangeSource(v Vuln, in swInfo, lr lineRead) *gateShadow {
+	g := &gateShadow{producer: prodLineFixed, ver: lr.ver}
+	if p := ownProduct(in); !p.zero() {
+		g.products = []ProductRef{p}
+	}
+	vs := VersionSet{Scheme: SchemeGeneric}
+	p := Proof{CVE: v.CVE, Says: SaysNotAffected, Producer: prodLineFixed, Src: ProofSource{Format: FormatOSV, Publisher: lr.cover.Name, Ref: lr.cover.Ref,
+		StatedAt: lr.cover.StatedAt, DefaultUnaffected: true}, Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}}
+	switch {
+	case lr.row.Introduced != "" && (VersionRange{EndExcl: lr.row.Introduced}).Contains(lr.ver) == Yes:
+		p.Kind, vs.Ranges = ProofBeforeIntroduced, []Span{{To: lr.row.Introduced}}
+	case lr.row.Fixed != "":
+		p.Kind, vs.Ranges = ProofFixedAt, []Span{{From: lr.row.Fixed, To: lr.until}}
+	default:
+		p.Kind, vs.Ranges = ProofFixedAt, []Span{{From: lr.row.LastAffected, FromExcl: true, To: lr.until}}
+	}
+	p.Scope.Versions = vs
+	g.proofs = []Proof{p}
 	return g
 }
 

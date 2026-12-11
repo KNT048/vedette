@@ -54,7 +54,7 @@ describe('the drawer of a public finding', () => {
     expect(facts).toHaveTextContent('Confirmed by a check')
     expect(within(facts).getByRole('link', { name: 'Open the scan result on the target\'s page' })).toHaveAttribute('href', '/exposure/xt-14?tab=issues&issue=xi-26')
     expect(within(drawer).queryByRole('link', { name: 'Open the full page' })).toBeNull()
-    expect(within(drawer).getByText('Public IP')).toBeInTheDocument() // the device facts say what it is
+    expect(within(drawer).getByTestId('public-facts')).toHaveTextContent('Public IP') // its target is named once, with what it is
   })
 
   it('Decide: closing it says the scan result names another CVE, asks no review day, and sends the id', async () => {

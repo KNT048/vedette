@@ -27,7 +27,7 @@ import { isOpen } from './basis'
 import { HandleDialog } from './HandleDialog'
 import { HeldNotice } from './HeldNotice'
 import { OtherHardwareNotice } from './OtherHardware'
-import { deviceIcon, FixLink, isGone, targetPage, useFixTitle } from './parts'
+import { deviceIcon, FixLink, isGone, targetPage, useFixTitle, usePublicKind } from './parts'
 import { DeviceFacts, EvidenceFacts, ReasonsTimeline, References, WhyFacts } from './sections'
 import type { FindingDetail, PublicFacts, View } from './types'
 
@@ -115,7 +115,8 @@ function Body({ id, view }: { id: string; view: ReturnType<typeof useView> }) {
         {detail.isPending && detail.fetchStatus !== 'idle' ? <SkeletonRows rows={3} /> : <EvidenceFacts view={v} detail={f} />}
         {f ? <div className="mt-3 empty:hidden"><AiDecision f={f} view={v} /></div> : null}
       </DrawerSection>
-      <DrawerSection title={t('affected.title')}><DeviceFacts device={v.device} view={v} /></DrawerSection>
+      {/* a public target is named once, in its own section above */}
+      {v.public ? null : <DrawerSection title={t('affected.title')}><DeviceFacts device={v.device} view={v} /></DrawerSection>}
       <DrawerSection title={t('refs.title')}><References cve={v.cve} view={v} detail={f} /></DrawerSection>
     </>
   )
@@ -150,11 +151,12 @@ export function FixFirst({ v, f }: { v: View; f: FindingDetail | undefined }) {
 function PublicFindingFacts({ v, pub }: { v: View; pub: PublicFacts }) {
   const { t } = useTranslation('findings')
   const how = useHowFound()
+  const publicKind = usePublicKind()
   const gone = isGone(v.device, v.handled)
   return (
     <div className="grid gap-3" data-testid="public-facts">
       <DrawerFacts items={[
-        { label: t('public.target'), value: <TextLink to={targetPage(pub.target_id)} className="[overflow-wrap:anywhere]">{v.device.name}</TextLink> },
+        { label: t('public.target'), value: <><TextLink to={targetPage(pub.target_id)} className="[overflow-wrap:anywhere]">{v.device.name}</TextLink> <span className="text-muted">· {publicKind(v.device)}</span></> },
         { label: t('public.where'), value: <code className="font-mono text-meta [overflow-wrap:anywhere]">{whereOf(pub)}</code> },
         { label: t('public.how'), value: how(pub) },
         ...(v.handled ? [{ label: t('public.closed'), value: <HandledLine handled={v.handled} gone={gone} /> }] : []),

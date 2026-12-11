@@ -12,7 +12,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useOutcomeWords } from '@/components/common/ActionResult'
-import { CircleHelp, Inbox, Search } from 'lucide-react'
+import { Inbox, Search } from 'lucide-react'
 import { CveRow, DeviceRow, FixRow, ListActions, ListHead, ListSkeleton, ListTable, ShowMore } from '@/components/common/ListTable'
 import { ListToolbar } from '@/components/common/ListParts'
 import { FilterChips } from '@/components/common/FilterChips'
@@ -377,8 +377,8 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
     <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
       {all.length ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <h2 className="flex items-center gap-2 text-base font-semibold"><CircleHelp aria-hidden className="size-4 text-accent" />{t('possible.title')}</h2>
+          {/* the page's tab names the list (as Findings' Needs review tab does): no heading of its own */}
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             <CheckProgressNow />
           </div>
           <CheckRunLine />

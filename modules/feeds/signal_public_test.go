@@ -658,3 +658,43 @@ VALUES (?, 'custom:cf-own', 'cf-own', 'Acme', 'Gateway', 'x', '2026-11-05', '202
 		t.Fatalf("due a day later: %v %v", due, err)
 	}
 }
+
+// A PoC that qualifies by its stars is dated by the pull that first saw it qualify, and later pulls keep that date: the index's star
+// date (the creation of an old repository that gained its stars later) must not move it back once the row qualifies.
+func TestSignalDate_StarQualifiedKeepsFirstQualifyingDate(t *testing.T) {
+	t.Parallel()
+	d := func(day int) time.Time { return time.Date(2026, 11, day, 6, 0, 0, 0, time.UTC) }
+	oldRepo := d(1) // the oldest repository with enough stars, created long before the stars came
+
+	// Pull 1: below the threshold. Pull 2 (day 11): crosses it. Pull 3 (day 12): unchanged.
+	h := heldSignal{firstSeen: oldRepo, lastSeen: d(10), qualifies: false}
+	_, second := signalDate(pocGitHubFeedID, publicSignal{Qualifies: true, Stars: oldRepo, Date: oldRepo}, h, true)
+	if !second.Equal(d(10)) {
+		t.Fatalf("the pull that crosses the threshold: %v, want the last pull below it (%v)", second, d(10))
+	}
+	h = heldSignal{firstSeen: second, lastSeen: d(11), qualifies: true}
+	_, third := signalDate(pocGitHubFeedID, publicSignal{Qualifies: true, Stars: oldRepo, Date: oldRepo}, h, true)
+	if !third.Equal(second) {
+		t.Errorf("the next pull: %v, want the second's date %v", third, second)
+	}
+
+	// A rule date, which does not depend on the stars, may still move a qualifying row earlier, and never later.
+	ruleDay := d(5)
+	h = heldSignal{firstSeen: d(10), lastSeen: d(11), qualifies: true}
+	_, got := signalDate(pocGitHubFeedID, publicSignal{Qualifies: true, Rule: ruleDay, Stars: oldRepo}, h, true)
+	if !got.Equal(ruleDay) {
+		t.Errorf("a rule date earlier than the held one: %v, want %v", got, ruleDay)
+	}
+	h = heldSignal{firstSeen: ruleDay, lastSeen: d(11), qualifies: true}
+	_, got = signalDate(pocGitHubFeedID, publicSignal{Qualifies: true, Rule: d(8), Stars: oldRepo}, h, true)
+	if !got.Equal(ruleDay) {
+		t.Errorf("a later rule date: %v, want the held %v", got, ruleDay)
+	}
+
+	// Qualified, stopped qualifying, then qualifies again: the stars came after the last pull that saw it below the threshold.
+	h = heldSignal{firstSeen: oldRepo, lastSeen: d(13), qualifies: false}
+	_, got = signalDate(pocGitHubFeedID, publicSignal{Qualifies: true, Stars: oldRepo, Date: oldRepo}, h, true)
+	if !got.Equal(d(13)) {
+		t.Errorf("qualifying again: %v, want %v", got, d(13))
+	}
+}

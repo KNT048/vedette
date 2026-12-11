@@ -157,12 +157,12 @@ func levelFor(dos, logins, change bool) gbLevel {
 
 // gbSafeChecksLine says, when the run allows the disruptive checks and the settings keep denial of service or the data-changing checks
 // off, that OpenVAS left out both: safe_checks holds them together. "" otherwise.
-func gbSafeChecksLine(m ScanMode) string {
+func gbSafeChecksLine(set ScanSet, m ScanMode) string {
 	m = m.norm()
 	if !m.Disruptive || (m.DoS && m.Change) || m.Off&(GroupDoS|GroupChange) == 0 {
 		return ""
 	}
-	return "OpenVAS's denial-of-service checks and its checks that may change data: " + NotBySettings +
+	return "OpenVAS's denial-of-service checks and its checks that may change data: " + NotBySettings(set) +
 		" One OpenVAS option (safe checks) holds both, so both stay off while either group is off."
 }
 

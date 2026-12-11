@@ -29908,6 +29908,17 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -30078,6 +30089,17 @@ func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -30936,6 +30958,17 @@ func (s *ExposureGetExposureScansRunIDReportOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.TopIssues == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -31343,6 +31376,17 @@ func (s ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) Validate() e
 	case "high":
 		return nil
 	case "medium":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposureGetExposureScansRunIDReportOKSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -32567,6 +32611,17 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -32737,6 +32792,17 @@ func (s ExposureGetExposureTreeIDOKLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposureGetExposureTreeIDOKLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -33004,6 +33070,17 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -33174,6 +33251,17 @@ func (s ExposureGetExposureTreeIDScansOKItemsItemMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposureGetExposureTreeIDScansOKItemsItemSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -34063,6 +34151,17 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -34233,6 +34332,17 @@ func (s ExposureGetExposureTreeOKItemsItemLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposureGetExposureTreeOKItemsItemLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -34915,6 +35025,17 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -35085,6 +35206,17 @@ func (s ExposurePatchExposureTreeIDOKLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposurePatchExposureTreeIDOKLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -36826,6 +36958,17 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -36996,6 +37139,17 @@ func (s ExposurePostExposureTreeCreatedLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposurePostExposureTreeCreatedLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -37223,6 +37377,17 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -37393,6 +37558,17 @@ func (s ExposurePostExposureTreeIDScanAcceptedMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposurePostExposureTreeIDScanAcceptedSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -37949,6 +38125,17 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -38119,6 +38306,17 @@ func (s ExposurePostExposureTreeIDVerifyOKNodeLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -39090,6 +39288,17 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -39260,6 +39469,17 @@ func (s ExposurePutExposureTreeIDAutoScanOKLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposurePutExposureTreeIDAutoScanOKLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -40297,6 +40517,17 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Set.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "set",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -40467,6 +40698,17 @@ func (s ExposurePutExposureTreeIDDeepSettingsOKLastScanMode) Validate() error {
 	case "surface":
 		return nil
 	case "deep":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) Validate() error {
+	switch s {
+	case "automatic":
+		return nil
+	case "manual":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

@@ -141,10 +141,10 @@ func TestZapActive_AnAutomaticScanRunsItOnlyWhenItsChecksDo(t *testing.T) {
 	if len(w.calls) != 0 || len(w.asked) != 3 {
 		t.Fatalf("automatic, active scan off: %d active calls, %d passive", len(w.calls), len(w.asked))
 	}
-	if !slices.Contains(e.notCheckedOf(runID), notActiveOff) {
+	if !slices.Contains(e.notCheckedOf(runID), notActiveOff(SetAutomatic)) {
 		t.Fatalf("not checked: %q", e.notCheckedOf(runID))
 	}
-	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Skipped || note != NotBySettings {
+	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Skipped || note != NotBySettings(SetAutomatic) {
 		t.Fatalf("the active step: %s %q", st.Status, note)
 	}
 	if st, _ := e.runStep(stepNameZAP); st.Status != corerun.Done {
@@ -477,5 +477,32 @@ func TestZapActive_ALowConfidenceCVERuleNamesNoCVE(t *testing.T) {
 	}
 	if got := log.all(); len(got) != 0 {
 		t.Fatalf("a low-confidence alert raised: %+v", got)
+	}
+}
+
+// The settings turned off while the active pass runs are a person's choice: the pages not yet attacked are left out, the step says
+// so and ends done, and the run is not partly done for it.
+func TestZapActive_TurnedOffWhileTheScanRanKeepsTheRunDone(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	w := e.wireActive(emptyReport)
+	id := e.committedIP(ipA).ID
+	e.acceptTerms(id, true)
+	e.allGroups(id)
+	w.hook = func() {
+		if len(w.calls) == 0 { // while the first page is attacked
+			e.deepRow(id, true, true, false, true, true, SpeedNormal, "[]", "[]")
+		}
+	}
+	e.advance(ScanEvery)
+	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	st, note := e.runStep(stepNameZAPAct)
+	if len(w.calls) != 1 || st.Status != corerun.Done || !strings.Contains(note, "Turned off while this scan ran: 1 of 3 pages done.") {
+		t.Fatalf("calls %d, active step %s %q", len(w.calls), st.Status, note)
+	}
+	if d := e.newestScanRun(); d.Status != corerun.Done {
+		t.Fatalf("the run ended %s, want done", d.Status)
 	}
 }

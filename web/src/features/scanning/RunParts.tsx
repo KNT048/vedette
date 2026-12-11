@@ -15,6 +15,11 @@ export function RunStateChip({ status, steps }: { status: RunStatus; steps?: Run
   return <Chip tone={gaps ? 'off' : tone[status]}>{t(`runs.status.${status}`)}</Chip>
 }
 
+/** A step the run's own settings left out, by a person's choice (an exposure scan's: the box says so in the step's note, naming the
+ *  settings: "Turned off in this target's automatic scan settings.", "Turned off for this scan.", or "Turned off while this scan ran: …"
+ *  when they changed during the run). Such a step is not a problem of the run, and the page names it instead of counting it. */
+export const leftOutBySettings = (s: RunStep): boolean => s.cause === 'not_needed' && /\bTurned off (in this target's automatic scan settings|for this scan|while this scan ran)/.test(s.note ?? '')
+
 /** The steps of a run counted by what really happened: ran (ended after it started, whatever its outcome), skipped (did not run),
  *  going now, waiting their turn, and of those that ran, how many failed, ended partly or were stopped. */
 export type StepTally = { count: number; ran: number; skipped: RunStep[]; live: number; waiting: number; failed: number; partial: number; stopped: number }

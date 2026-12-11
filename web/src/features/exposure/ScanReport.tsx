@@ -71,7 +71,7 @@ function ReportBody({ r }: { r: Report }) {
   const o = r.open_issues
   const exploited = r.new_issues.filter((i) => i.exploited).length
   return (
-    <Section id="scan-report" title={t('report.title')} description={t('report.ended', { when: fmtDateTime(r.ended_at) })}>
+    <Section id="scan-report" title={t('report.title')} description={`${t('report.ended', { when: fmtDateTime(r.ended_at) })} · ${t(`scans.set.${r.set}`)}`}>
       <Card className="mb-6 grid gap-4">
         {r.outcome !== 'done' ? (
           <Notice tone="warn" role="note" className="mb-0" title={t(`report.outcome.${r.outcome}`)}>

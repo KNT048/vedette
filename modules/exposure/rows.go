@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	corerun "github.com/knt048/vedette/core/run"
 )
 
 // The results of the scans as rows (exp_host, exp_address, exp_service, exp_issue, exp_scan): what is exposed now, with when
@@ -272,6 +274,8 @@ type ScanView struct {
 	StopReason  *string     `json:"stop_reason"`
 	Error       *string     `json:"error"`
 	Counts      *ScanCounts `json:"counts"`
+	// Set is the settings the run used: "automatic" (the target's automatic scan settings) or "manual" (the scan settings of a person's scan).
+	Set string `json:"set"`
 }
 
 // The modes of a scan (exp_scan.mode).
@@ -460,7 +464,7 @@ func (s *Service) Scans(ctx context.Context, id string) ([]ScanView, error) {
 		return nil, fmt.Errorf("exposure: listing scans: %w", err)
 	}
 	rows, err := db.QueryContext(ctx, `SELECT r.id, x.target_id, r.status, r.trigger, r.requested_by, x.mode, r.queued_at, r.started_at, r.ended_at,
-		r.waiting_for, r.stop_reason, r.error, x.summary FROM exp_scan x JOIN core_run r ON r.id = x.run_id
+		r.waiting_for, r.stop_reason, r.error, x.summary, x.auto FROM exp_scan x JOIN core_run r ON r.id = x.run_id
 		WHERE x.target_id = ? ORDER BY r.queued_at DESC, r.rowid DESC LIMIT ?`, id, maxScans)
 	if err != nil {
 		return nil, fmt.Errorf("exposure: listing scans: %w", err)
@@ -477,17 +481,29 @@ func (s *Service) Scans(ctx context.Context, id string) ([]ScanView, error) {
 	return out, rows.Err()
 }
 
+// scanSetOf is the set a run used: the one exp_scan.auto kept when it was queued. A run queued before the sets kept none (auto is NULL):
+// its trigger says, a run a schedule started being automatic and every other run a person's.
+func scanSetOf(auto sql.NullInt64, trigger string) ScanSet {
+	switch {
+	case auto.Valid && auto.Int64 != 0, !auto.Valid && trigger == string(corerun.Schedule):
+		return SetAutomatic
+	}
+	return SetManual
+}
+
 func scanScanView(sc scanner) (ScanView, error) {
 	var v ScanView
 	var started, ended, waiting, stop, errText sql.NullString
 	var summary string
-	if err := sc.Scan(&v.RunID, &v.TargetID, &v.Status, &v.Trigger, &v.RequestedBy, &v.Mode, &v.QueuedAt, &started, &ended, &waiting, &stop, &errText, &summary); err != nil {
+	var auto sql.NullInt64
+	if err := sc.Scan(&v.RunID, &v.TargetID, &v.Status, &v.Trigger, &v.RequestedBy, &v.Mode, &v.QueuedAt, &started, &ended, &waiting, &stop, &errText, &summary, &auto); err != nil {
 		return ScanView{}, err
 	}
 	var sum scanSummary
 	if err := json.Unmarshal([]byte(summary), &sum); err != nil {
 		return ScanView{}, fmt.Errorf("summary of %s: %w", v.RunID, err)
 	}
+	v.Set = scanSetOf(auto, v.Trigger).String()
 	v.StartedAt, v.EndedAt, v.WaitingFor, v.StopReason, v.Error = optText(started), optText(ended), optText(waiting), optText(stop), optText(errText)
 	if v.Status == "done" || v.Status == "partial" {
 		v.Counts = sum.Counts

@@ -101,7 +101,7 @@ const scan = (run_id: string, target_id: string, s: Partial<Scan> & { queuedDays
   const { queuedDaysAgo, minutes, ...rest } = s
   const q = daysAgo(queuedDaysAgo)
   const end = new Date(Date.parse(q) + minutes * 60_000).toISOString()
-  return { run_id, target_id, status: 'done', trigger: 'schedule', requested_by: 'system', mode: 'deep', queued_at: q, started_at: q, ended_at: end, waiting_for: null, stop_reason: null, error: null,
+  return { run_id, target_id, status: 'done', trigger: 'schedule', requested_by: 'system', mode: 'deep', set: 'automatic', queued_at: q, started_at: q, ended_at: end, waiting_for: null, stop_reason: null, error: null,
     counts: { hosts: 0, services: 0, new_services: 0, closed_services: 0, issues: 0, new_issues: 0 }, ...rest }
 }
 
@@ -191,7 +191,7 @@ export function seedTreeRows(): TreeRows {
       scan('run-x11-2', 'xt-11', { queuedDaysAgo: 1, minutes: 42, counts: { hosts: 5, services: 3, new_services: 0, closed_services: 0, issues: 2, new_issues: 1 } }),
       scan('run-x11-1', 'xt-11', { queuedDaysAgo: 12, minutes: 39, counts: { hosts: 5, services: 3, new_services: 0, closed_services: 1, issues: 1, new_issues: 0 } }),
       scan('run-x12-1', 'xt-12', { queuedDaysAgo: 1, minutes: 18, mode: 'surface', counts: { hosts: 0, services: 2, new_services: 0, closed_services: 0, issues: 2, new_issues: 0 } }),
-      scan('run-x14-2', 'xt-14', { queuedDaysAgo: 0.2, minutes: 95, status: 'partial', trigger: 'manual', requested_by: ADMIN, error: 'OpenVAS did not finish within 90 minutes; the other steps are kept.', counts: { hosts: 0, services: 6, new_services: 1, closed_services: 0, issues: 2, new_issues: 0 } }),
+      scan('run-x14-2', 'xt-14', { queuedDaysAgo: 0.2, minutes: 95, status: 'partial', trigger: 'manual', set: 'manual', requested_by: ADMIN, error: 'OpenVAS did not finish within 90 minutes; the other steps are kept.', counts: { hosts: 0, services: 6, new_services: 1, closed_services: 0, issues: 2, new_issues: 0 } }),
       scan('run-x14-1', 'xt-14', { queuedDaysAgo: 8, minutes: 0, status: 'failed', error: 'The box no longer reached the Internet through this address when the scan started.', counts: null }),
     ],
   }

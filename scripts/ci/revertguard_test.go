@@ -278,9 +278,9 @@ func afterForkReport(t *testing.T, r *fixtureRepo, base string, allow ...string)
 	return out
 }
 
-// lateLines is the report of a block on lines that reached main after the branch forked.
-func lateLines(file, sha string, drop, back int, more string) string {
-	return fmt.Sprintf("%s %.9s: drops %d and puts back %d lines of it, which reached main after this branch forked%s", file, sha, drop, back, more)
+// lateLines is the report of a block that drops lines which reached main after the branch forked (none put back).
+func lateLines(file, sha string, drop int, more string) string {
+	return fmt.Sprintf("%s %.9s: drops %d and puts back 0 lines of it, which reached main after this branch forked%s", file, sha, drop, more)
 }
 
 // The branch and another pull request both add lines at the same place; the branch merges main.
@@ -299,7 +299,7 @@ func TestAfterForkConflictSides(t *testing.T) {
 	if strings.Contains(r.git("show", "HEAD:routes.go"), "theirs1") {
 		t.Fatal("fixture: the other side was kept")
 	}
-	if got, want := afterForkReport(t, r, other), []string{lateLines("routes.go", other, 4, 0, "")}; !slices.Equal(got, want) {
+	if got, want := afterForkReport(t, r, other), []string{lateLines("routes.go", other, 4, "")}; !slices.Equal(got, want) {
 		t.Errorf("keeps its own side: got %v, want %v", got, want)
 	}
 
@@ -368,7 +368,7 @@ func TestAfterForkRename(t *testing.T) {
 	r.git("mv", "a.go", "renamed.go")
 	r.commit("rename a.go from the old checkout", map[string]string{"renamed.go": aBase + "func extra() { return own_extra_line }\n"})
 	// the line written after the merge stands in for one
-	want := []string{lateLines("renamed.go", other, 7, 0, " (renamed from a.go)")}
+	want := []string{lateLines("renamed.go", other, 7, " (renamed from a.go)")}
 	if got := afterForkReport(t, r, other); !slices.Equal(got, want) {
 		t.Errorf("renamed old copy: got %v, want %v", got, want)
 	}
@@ -390,7 +390,7 @@ func TestAfterForkMergedOntoFreshMain(t *testing.T) {
 	if fork, err := forkPoint(gitRepo{r.dir}, other, "HEAD"); err != nil || fork != start {
 		t.Errorf("forkPoint = %q, %v; want %s", fork, err, start)
 	}
-	if got, want := afterForkReport(t, r, other), []string{lateLines("a.go", other, 15, 0, "")}; !slices.Equal(got, want) {
+	if got, want := afterForkReport(t, r, other), []string{lateLines("a.go", other, 15, "")}; !slices.Equal(got, want) {
 		t.Errorf("merged onto fresh main: got %v, want %v", got, want)
 	}
 }
@@ -437,7 +437,7 @@ func TestAfterForkDashLine(t *testing.T) {
 	r.git("checkout", "-q", "feat")
 	r.git("merge", "-q", "--no-edit", other)
 	r.commit("wrong resolution", map[string]string{"m.sql": numbered("base", 1, 10)})
-	if got, want := afterForkReport(t, r, other), []string{lateLines("m.sql", other, 3, 0, "")}; !slices.Equal(got, want) {
+	if got, want := afterForkReport(t, r, other), []string{lateLines("m.sql", other, 3, "")}; !slices.Equal(got, want) {
 		t.Errorf("dash line: got %v, want %v", got, want)
 	}
 }
@@ -458,7 +458,7 @@ func TestAfterForkStackedAndTests(t *testing.T) {
 	r.git("checkout", "-q", "second")
 	r.git("merge", "-q", "--no-edit", tests)
 	r.commit("drop part of the first work, and the new tests", map[string]string{"a.go": aBase + numbered("first", 5, 2), "a_test.go": aBase})
-	want := []string{"note: " + lateLines("a_test.go", tests, 5, 0, "")}
+	want := []string{"note: " + lateLines("a_test.go", tests, 5, "")}
 	if got := afterForkReport(t, r, tests); !slices.Equal(got, want) {
 		t.Errorf("stacked branch: got %v, want %v (and no block on #1801's lines)", got, want)
 	}

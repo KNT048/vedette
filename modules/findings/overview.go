@@ -119,7 +119,6 @@ type Overview struct {
 	Exploited ExploitedEvidence `json:"exploited"`
 	Input     int               `json:"input"`
 	Possible  PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
-	Public    *PublicExploited  `json:"public"`   // External exposure's exploited issues, read at every call; null while it is off
 	Held      []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
 	// Mitigations: the findings a person marked mitigated (still affected, not closed), and those that need their eyes
 	Mitigations OverviewMitigations `json:"mitigations"`
@@ -134,12 +133,16 @@ type Overview struct {
 
 type overviewCache struct {
 	val      *Overview
-	gen      uint64 // Service.gen when it was computed; staleGen: read back from fnd_overview_kept (another process's count)
+	gen      uint64 // ovGen when it was computed; staleGen: read back from fnd_overview_kept (another process's count)
 	notifyOn bool
 	at       time.Time
 }
 
 const staleGen = ^uint64(0)
+
+// ovGen is what Home's answer counts, as one number: the findings' writes (Service.gen) and the changes of the public issues
+// (PublicChanged). Both only grow, so their sum moves exactly when either does.
+func (h *FindingHandlers) ovGen() uint64 { return h.svc.gen.Load() + h.pubGen.Load() }
 
 // current says c counts what gen and notifyOn say now: no write of the findings since, notify not switched.
 func (c overviewCache) current(gen uint64, notifyOn bool) bool {
@@ -155,7 +158,7 @@ func (c overviewCache) fresh(gen uint64, notifyOn bool, now time.Time) bool {
 // due); the first answer of a box that has none is computed now. The incidents are read now.
 func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	now := h.svc.now()
-	gen := h.svc.gen.Load()
+	gen := h.ovGen()
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
 	h.watchWrites()
 	h.mu.Lock()
@@ -196,17 +199,6 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		}
 		o.Incidents = &SummaryIncidents{Open: open, Urgent: urgent}
 	}
-	o.Public = nil // never from a kept answer: exposure's issues are read now, so they follow every scan and every handling at once
-	if src.Public != nil {
-		p, err := src.Public(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("findings: overview: reading the public exploited issues: %w", err)
-		}
-		if p != nil && len(p.Items) > PublicTop {
-			p.Items = p.Items[:PublicTop]
-		}
-		o.Public = p
-	}
 	return &o, nil
 }
 
@@ -216,7 +208,7 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 	h.sumMu.Lock()
 	defer h.sumMu.Unlock()
 	now := h.svc.now()
-	gen := h.svc.gen.Load() // read before: a write during the computation leaves the answer stale
+	gen := h.ovGen() // read before: a write during the computation leaves the answer stale
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
 	h.mu.RLock()
 	c := h.ov

@@ -155,7 +155,8 @@ type keptReads struct {
 	mu      sync.Mutex
 	m       map[string]*keptEntry // the defaults, by key
 	order   []*keptEntry          // the defaults in keptDefaults' order
-	outside uint64                // FeedsMoved and DevicesChanged calls
+	outside uint64                // FeedsMoved, DevicesChanged and PublicChanged calls
+	public  PublicSource          // External exposure's public issues (SetPublic); nil: none
 	person  uint64                // changes made in a person's request
 	seq     uint64                // computations started
 
@@ -539,6 +540,37 @@ func keptRead[T any, P interface {
 	}
 	out, err := Into[T, P](json.RawMessage(body))
 	return out, stale, err
+}
+
+// setPublic registers the public issues' source: every kept answer computed without it is computed again (k.outside), without
+// starting anything (the binary calls it at start-up, before any request).
+func (k *keptReads) setPublic(src PublicSource) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.public = src
+	k.outside++
+}
+
+// publicSource is the registered source of the public issues; nil when none.
+func (k *keptReads) publicSource() PublicSource {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.public
+}
+
+// PublicChanged says External exposure's public issues changed (a scan wrote them, a person handled or reopened one, an accepted
+// risk ran out, a target was deleted, the module was switched on or off): every kept answer is computed again, as after a pull
+// (urgent: at once, else once such changes are quiet), and Home's answer is stale and counted again while Home is watched. A
+// person's change makes the next request compute its answer, as their own writes of findings do (INV-45).
+func (h *FindingHandlers) PublicChanged(ctx context.Context, urgent bool) {
+	h.pubGen.Add(1)
+	h.kept.outsideChanged(ctx, urgent)
+	h.mu.RLock()
+	watched := !h.lastAsked.IsZero() && h.svc.now().Sub(h.lastAsked) <= overviewWatched
+	h.mu.RUnlock()
+	if watched {
+		h.wakeRefresher(ctx, !urgent)
+	}
 }
 
 // FeedsMoved says a pull moved the feeds the lists read (cmd/vedette's warm-reads job, once the feeds' stamps stood still): every

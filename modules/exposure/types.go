@@ -346,6 +346,16 @@ type Content struct {
 	// that the comparison decided, or nmap read that product's version (scanCoverage).
 	webVersionsCompared bool
 	webCompared         map[string]bool
+	// matchCompared are the services (portKey) the comparison with exploited CVEs looked up this run (withServiceVulns), and
+	// matchHeld the CVEs it could not decide there (portKey|CVE -> why); webHeld those of a version ZAP read in a header
+	// ("host:port|CVE", a name for a domain's site), and wpHeld those of a WordPress component (its match issue's key), whose
+	// comparison looked up wpLooked ("<kind>:<slug>@<site key>"). A match issue closes only where the comparison decided its CVE
+	// (scanCoverage); a held one is a "Not checked" line (heldMatchLines).
+	matchCompared map[string]bool
+	matchHeld     map[string]string
+	webHeld       map[string]string
+	wpHeld        map[string]string
+	wpLooked      map[string]bool
 	// WebPages are the pages ZAP read this run (its report has the page): a ZAP alert of another page, or of a page whose report had
 	// no page at the address, that no longer comes is not "gone", since ZAP did not look there.
 	WebPages []string `json:"-"`

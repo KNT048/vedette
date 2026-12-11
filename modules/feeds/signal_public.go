@@ -3,9 +3,11 @@ package feeds
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
@@ -157,86 +159,136 @@ func (s *Service) buildPublicExploit(ctx context.Context, src sourceRow, p pullP
 	return p, nil
 }
 
-// heldSignal is a feeds_signal row of a public-exploit feed as the box holds it before a pull.
+// heldSignal is a feeds_signal row of a public-exploit feed as the box holds it before a pull. lastSeen is the effective one (see
+// signalLastSeenSQL): the later of the row's own stamp and the feed's last good pull.
 type heldSignal struct {
 	firstSeen, lastSeen time.Time
 	qualifies           bool
+	url                 string
+	detail              sql.NullString
 }
 
-// applyPublicSignals replaces the public-exploit signals of one feed with the CVEs of one index. A CVE seen before keeps its earlier
-// first_seen while it qualifies; one that starts to qualify now is dated by when its rule became true. Rows of CVEs the index no
-// longer names are deleted.
-func applyPublicSignals(ctx context.Context, tx *sql.Tx, now time.Time, source string, sigs []publicSignal) error {
+// signalRow is what one CVE of an index writes into its feeds_signal row (stored_at and last_seen are the pull's time on insert).
+type signalRow struct {
+	first     time.Time
+	qualifies bool
+	url       string
+	detail    string // "" stores NULL
+}
+
+// signalLastSeenSQL is the last_seen a reader shows for a feeds_signal row (the row's columns unqualified). An index feed's rows are
+// written only when they change, so their own stamp is the last change; the CVE was listed by every good pull since, so the feed's
+// last good pull is when it was last seen. Other rows show their own stamp.
+const signalLastSeenSQL = `(CASE WHEN kind = '` + SignalPublicExploit + `' AND source IN ('` + metasploitFeedID + `', '` + exploitDBFeedID + `', '` + pocGitHubFeedID + `', '` + nucleiFeedID + `')
+THEN max(last_seen, ifnull((SELECT f.last_success FROM feeds_source f WHERE f.id = feeds_signal.source), '')) ELSE last_seen END)`
+
+// readHeldSignals reads the public-exploit rows of one feed.
+func readHeldSignals(ctx context.Context, tx *sql.Tx, source string) (map[string]heldSignal, error) {
 	held := map[string]heldSignal{}
-	rows, err := tx.QueryContext(ctx, `SELECT cve, first_seen, last_seen, qualifies FROM feeds_signal WHERE source = ? AND kind = ?`, source, SignalPublicExploit)
+	rows, err := tx.QueryContext(ctx, `SELECT cve, first_seen, `+signalLastSeenSQL+`, qualifies, url, detail FROM feeds_signal WHERE source = ? AND kind = ?`, source, SignalPublicExploit)
 	if err != nil {
-		return fmt.Errorf("feeds: read signals: %w", err)
+		return nil, fmt.Errorf("feeds: read signals: %w", err)
 	}
 	for rows.Next() {
 		var (
 			cve, fs, ls string
 			h           heldSignal
 		)
-		if err := rows.Scan(&cve, &fs, &ls, &h.qualifies); err != nil {
+		if err := rows.Scan(&cve, &fs, &ls, &h.qualifies, &h.url, &h.detail); err != nil {
 			_ = rows.Close()
-			return fmt.Errorf("feeds: read signals: %w", err)
+			return nil, fmt.Errorf("feeds: read signals: %w", err)
 		}
 		var e1, e2 error
 		h.firstSeen, e1 = parseTS(fs)
 		h.lastSeen, e2 = parseTS(ls)
 		if err := errors.Join(e1, e2); err != nil {
 			_ = rows.Close()
-			return fmt.Errorf("feeds: read signals: %w", err)
+			return nil, fmt.Errorf("feeds: read signals: %w", err)
 		}
 		held[cve] = h
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return fmt.Errorf("feeds: read signals: %w", err)
+		return nil, fmt.Errorf("feeds: read signals: %w", err)
 	}
-	// a stamp no row of the source has, so "any other last_seen" means "not in this index" (as applyTemplates)
-	for {
-		var one int
-		err := tx.QueryRowContext(ctx, `SELECT 1 FROM feeds_signal WHERE source = ? AND kind = ? AND last_seen = ? LIMIT 1`, source, SignalPublicExploit, store.FormatTS(now)).Scan(&one)
-		if errors.Is(err, sql.ErrNoRows) {
-			break
-		}
-		if err != nil {
-			return fmt.Errorf("feeds: check stamp: %w", err)
-		}
-		now = now.Add(time.Millisecond)
-	}
+	return held, nil
+}
+
+// writeSignalDiff makes the public-exploit rows of one feed the index's rows and writes only what differs: a row is inserted for a CVE
+// the feed did not hold, updated when its first_seen, qualifies, url or detail differ, and deleted when the index no longer names the
+// CVE. An unchanged row is not written, so the match journal (which watches this table by CVE) names only the CVEs that changed.
+func writeSignalDiff(ctx context.Context, tx *sql.Tx, now time.Time, source string, want map[string]signalRow, held map[string]heldSignal) error {
 	stamp := store.FormatTS(now)
-	stmt, err := tx.PrepareContext(ctx, `INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies, url, detail)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(cve, kind, source) DO UPDATE SET first_seen = excluded.first_seen, last_seen = excluded.last_seen, qualifies = excluded.qualifies,
-url = excluded.url, detail = excluded.detail`)
+	ins, err := tx.PrepareContext(ctx, `INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies, url, detail)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("feeds: store signal: %w", err)
 	}
-	defer func() { _ = stmt.Close() }()
-	for i, g := range sigs {
-		if i%ctxEvery == 0 {
+	defer func() { _ = ins.Close() }()
+	upd, err := tx.PrepareContext(ctx, `UPDATE feeds_signal SET first_seen = ?, last_seen = ?, qualifies = ?, url = ?, detail = ? WHERE cve = ? AND kind = ? AND source = ?`)
+	if err != nil {
+		return fmt.Errorf("feeds: store signal: %w", err)
+	}
+	defer func() { _ = upd.Close() }()
+	i := 0
+	for cve, w := range want {
+		if i++; i%ctxEvery == 0 {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
 		}
+		var detail any
+		if w.detail != "" {
+			detail = w.detail
+		}
+		h, had := held[cve]
+		switch {
+		case !had:
+			_, err = ins.ExecContext(ctx, cve, SignalPublicExploit, source, store.FormatTS(w.first), stamp, stamp, boolInt(w.qualifies), w.url, detail)
+		case h.firstSeen.Equal(w.first) && h.qualifies == w.qualifies && h.url == w.url && h.detail.String == w.detail && h.detail.Valid == (w.detail != ""):
+			continue
+		default:
+			_, err = upd.ExecContext(ctx, store.FormatTS(w.first), stamp, boolInt(w.qualifies), w.url, detail, cve, SignalPublicExploit, source)
+		}
+		if err != nil {
+			return fmt.Errorf("feeds: store signal: %w", err)
+		}
+	}
+	var gone []string
+	for cve := range held {
+		if _, ok := want[cve]; !ok {
+			gone = append(gone, cve)
+		}
+	}
+	for chunk := range slices.Chunk(gone, 500) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return fmt.Errorf("feeds: drop signals: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_signal WHERE source = ? AND kind = ? AND cve IN (SELECT value FROM json_each(?))`, source, SignalPublicExploit, string(part)); err != nil {
+			return fmt.Errorf("feeds: drop signals: %w", err)
+		}
+	}
+	return nil
+}
+
+// applyPublicSignals replaces the public-exploit signals of one feed with the CVEs of one index. A CVE seen before keeps its earlier
+// first_seen while it qualifies; one that starts to qualify now is dated by when its rule became true. Rows of CVEs the index no
+// longer names are deleted. Only the rows that differ are written (writeSignalDiff).
+func applyPublicSignals(ctx context.Context, tx *sql.Tx, now time.Time, source string, sigs []publicSignal) error {
+	held, err := readHeldSignals(ctx, tx, source)
+	if err != nil {
+		return err
+	}
+	want := make(map[string]signalRow, len(sigs))
+	for _, g := range sigs {
 		h, had := held[g.CVE]
 		qualifies, first := signalDate(source, g, h, had)
 		if first.After(now) {
 			first = now // an index that dates an entry in the future
 		}
-		var detail any
-		if g.Detail != "" {
-			detail = g.Detail
-		}
-		if _, err := stmt.ExecContext(ctx, g.CVE, SignalPublicExploit, source, store.FormatTS(first), stamp, stamp, boolInt(qualifies), g.URL, detail); err != nil {
-			return fmt.Errorf("feeds: store signal: %w", err)
-		}
+		want[g.CVE] = signalRow{first: first, qualifies: qualifies, url: g.URL, detail: g.Detail}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_signal WHERE source = ? AND kind = ? AND last_seen <> ?`, source, SignalPublicExploit, stamp); err != nil {
-		return fmt.Errorf("feeds: drop signals: %w", err)
-	}
-	return nil
+	return writeSignalDiff(ctx, tx, now, source, want, held)
 }
 
 // signalDate is whether a CVE of an index qualifies now and its first_seen, given the row the box held for it (had).

@@ -128,7 +128,7 @@ FROM feeds_signal g LEFT JOIN feeds_source s ON s.id = g.source GROUP BY g.sourc
 }
 
 func readUrgencySignals(ctx context.Context, q *sql.DB, cves string, loads map[string]sourceLoad, out map[string]UrgencyFacts) error {
-	rows, err := q.QueryContext(ctx, `SELECT cve, kind, source, first_seen, stored_at, last_seen, qualifies, url, detail FROM feeds_signal
+	rows, err := q.QueryContext(ctx, `SELECT cve, kind, source, first_seen, stored_at, `+signalLastSeenSQL+`, qualifies, url, detail FROM feeds_signal
 WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, first_seen, kind, source`, cves)
 	if err != nil {
 		return fmt.Errorf("feeds: urgency facts: %w", err)

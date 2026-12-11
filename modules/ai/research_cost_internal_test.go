@@ -28,11 +28,11 @@ func webLayerTokens(prompt int, c researchCaps) int {
 }
 
 // One research layer with web tools stays within a set number of input tokens even at the largest prompt the box sends (the whole
-// digest and every excerpt it may carry): the caps of searches, pages and page size decide it. Before these caps a quick layer could
+// digest, the facts and every excerpt it may carry): the caps of searches, pages and page size decide it. Before these caps a quick layer could
 // reach about 457,000 tokens and a strong one about 1,000,000.
 func TestResearch_AWebLayerStaysWithinItsTokenEnvelope(t *testing.T) {
 	req := ResearchRequest{CVE: "CVE-2099-81001", Vendor: "acme", Product: "Widget", Line: "4", Versions: "4.1.3",
-		Digest:   strings.Repeat("d", researchDigestMax),
+		Digest: strings.Repeat("d", researchDigestMax), Facts: strings.Repeat("f", researchFactsMax),
 		Excerpts: []RefExcerpt{{Source: 1, URL: "https://acme.example/sa", Text: strings.Repeat("e", researchExcerptMax)}}}
 	data, _ := researchData(req)
 	chars := len(researchTaskWeb) + len(researchTraps) + len(researchClaimsTask) + len(researchSchemaClaims) // a sharing box's task is the largest

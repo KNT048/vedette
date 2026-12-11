@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -12,15 +13,17 @@ import (
 	"unicode"
 
 	"github.com/knt048/vedette/core/pagetext"
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 )
 
 // P-12 The customer's AI researches what the box cannot decide. Where the box's own readers (the record's rows, NVD, a vendor's CSAF
 // or plain-text ranges on a reference page) decide nothing, the check asks the research job once per (CVE, product, release line), for
 // every device and version on that line: findings hands it a digest of what the box read for free (the record's rows and who wrote
-// each, the references with their tags, the pages the box read) and the kinds of devices the line runs on, never a device's name or
-// address. The answer is kept as the line's reading (fnd_line_statement, P-6) with the research behind it (fnd_line_research: the
-// layer, where the quote was found, the tokens and every step), and applied by the match like any reading:
+// each, the references with their tags, the pages the box read), apart from it the dates Vedette's own data holds (researchFacts),
+// and the kinds of devices the line runs on, never a device's name or address. The answer is kept as the line's reading
+// (fnd_line_statement, P-6) with the research behind it (fnd_line_research: the layer, where the quote was found, the tokens and every
+// step), and applied by the match like any reading:
 //
 //   - "affected" with a quote the box found (in text the AI's tools returned, in the digest, or on a live fetch of the cited page)
 //     opens a finding, range origin ai_read; with no checked quote it decides nothing;
@@ -38,7 +41,11 @@ type ResearchRequest struct {
 	Item             ProposeItem
 	Pages            []FetchedPage
 	Digest           string
-	Platforms        []string // the kinds of devices the line runs on ("workstation, Microsoft Windows 11 Pro"), no names or addresses
+	// Facts are the dates Vedette's own data holds beside the record (researchFacts). They travel apart from the digest and are never a
+	// text a quote is looked up in: a quote found there would be credited to the CVE record (researchVerdict), and these are not its
+	// words.
+	Facts     string
+	Platforms []string // the kinds of devices the line runs on ("workstation, Microsoft Windows 11 Pro"), no names or addresses
 	// Excerpts are what the AI reads of the pages (researchExcerpts); Pages stay whole for the quote check. VendorRows: the record has
 	// rows its writer, the vendor, states; VendorPage: a page of the vendor was read.
 	Excerpts               []Excerpt
@@ -412,6 +419,186 @@ func researchDigest(cve string, rec CVERecordText, rows []string) string {
 		b.WriteString("\n")
 	}
 	return strings.TrimSpace(b.String())
+}
+
+// researchFacts is what Vedette's own data holds of the CVE beside the record, one fact a line, for the research beside the digest
+// (ResearchRequest.Facts, never the record's words): the day the CVE was published (the record's day, not the fix's); for each product
+// the line's own rows name (keyProduct), the day the release line holding an installed release was first released (endoflife.date,
+// releaseLineOf; never for a pre-release build, which ships before its line's first release, notPlainRelease, as lineAfterFix) and the
+// fixed releases NVD or the product's own CNA states (FixBounds, nearestFixes); and CISA's exploited-list entry, the day CISA added it
+// and its required action. The fixes go with no day: a bound's day is only the latest a source may have stated them (NVD's last change
+// of the CVE, or the day the box read the record), often years after the fix, and read as the fix's day it would put a later line
+// before it. Nothing of another list (VulnCheck's data stays on the box), nothing of a device. Whole facts only, at most factsBudget
+// bytes: a fact past it is left out, never cut, the release lines first, then the fixes (the publication day and CISA's entry are short
+// and always kept). "" when Vedette holds none of them.
+func researchFacts(rec CVERecordText, v Vuln, product string, versions []string) string {
+	type fact struct {
+		text string
+		rank int // 0 kept first, then 1, then 2
+	}
+	var facts []fact
+	published := rec.Published
+	if published.IsZero() {
+		published = v.Published
+	}
+	if !published.IsZero() {
+		facts = append(facts, fact{"Published: the CVE was published on " + published.UTC().Format(time.DateOnly) + " (the day of its record, not of its fix).", 0})
+	}
+	own := keyProduct(product)
+	name := func(p ProductRef) string { return oneLine(p.Vendor, 60) + " " + oneLine(p.Product, 60) }
+	seen := map[string]bool{}
+	for _, r := range v.Releases {
+		if !own(r.Product) {
+			continue
+		}
+		for _, ver := range versions {
+			if notPlainRelease(ver) {
+				continue
+			}
+			l, ok := releaseLineOf([]ProductReleases{r}, r.Product, ver)
+			if k := productid.NormKey(r.Product.Vendor, r.Product.Product) + "|" + l.Line; ok && !seen[k] {
+				seen[k] = true
+				facts = append(facts, fact{fmt.Sprintf("Release line: %s %s was first released on %s (%s).", name(r.Product), oneLine(l.Line, 40),
+					l.Released.Format(time.DateOnly), releaseDateSource), 2})
+			}
+		}
+	}
+	var refs []ProductRef // the products with fixes, in the bounds' order, each once with every fix its bounds state
+	fixes := map[string][]string{}
+	for _, f := range v.FixBounds {
+		if !own(f.Product) {
+			continue
+		}
+		k := productid.NormKey(f.Product.Vendor, f.Product.Product)
+		if !slices.ContainsFunc(refs, func(r ProductRef) bool { return productid.NormKey(r.Vendor, r.Product) == k }) {
+			refs = append(refs, f.Product)
+		}
+		for _, x := range f.Fixes {
+			if x = oneLine(x, 40); x != "" && !slices.Contains(fixes[k], x) {
+				fixes[k] = append(fixes[k], x)
+			}
+		}
+	}
+	ref := ""
+	if len(versions) > 0 {
+		ref = versions[0]
+	}
+	for _, p := range refs {
+		list, more := nearestFixes(fixes[productid.NormKey(p.Vendor, p.Product)], ref)
+		if len(list) == 0 {
+			continue
+		}
+		text := strings.Join(list, ", ")
+		if more > 0 {
+			text += fmt.Sprintf(" and %d more", more)
+		}
+		facts = append(facts, fact{fmt.Sprintf("Fixes stated: NVD's or the vendor's own rows of %s state the fixed releases %s.", name(p), text), 1})
+	}
+	if cisaListed(v) {
+		f := "Exploited: the CVE is on CISA's Known Exploited Vulnerabilities catalog"
+		if !v.DateAdded.IsZero() {
+			f += ", added on " + v.DateAdded.UTC().Format(time.DateOnly)
+		}
+		f += "."
+		if a := oneLine(v.RequiredAction, 300); a != "" {
+			f += " CISA's required action: " + a
+		}
+		facts = append(facts, fact{f, 0})
+	}
+	kept, size := make([]bool, len(facts)), 0
+	for rank := range 3 {
+		for i, f := range facts {
+			if f.rank == rank && size+len(f.text)+1 <= factsBudget+1 { // a whole fact, or none of it; one line break between two
+				kept[i], size = true, size+len(f.text)+1
+			}
+		}
+	}
+	var b strings.Builder
+	for i, f := range facts {
+		if kept[i] {
+			b.WriteString(f.text + "\n")
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// factsBudget is the most bytes of facts one research carries, the ai module's researchFactsMax, and factsFixes the most fixed releases
+// one fact lists (the rest are counted).
+const (
+	factsBudget = 1500
+	factsFixes  = 8
+)
+
+// keyProduct says a product the CVE's rows name (as a CPE names it) is the catalogue product key: one of the catalogue product's NVD
+// names, or, for a product the catalogue does not list, the key's own vendor and product, compared as productid.NormKey.
+func keyProduct(key string) func(ProductRef) bool {
+	var keys []string
+	if p, ok := productid.ByKey(key); ok && p.HasCPE() {
+		for _, c := range p.CPEs {
+			if !c.Prefix {
+				keys = append(keys, productid.NormKey(c.Vendor, c.Product))
+			}
+		}
+	} else if v, pr, _ := strings.Cut(key, "|"); productid.Norm(v) != "" && productid.Norm(pr) != "" {
+		keys = append(keys, productid.NormKey(v, pr))
+	}
+	return func(r ProductRef) bool {
+		return productid.Norm(r.Vendor) != "" && productid.Norm(r.Product) != "" && slices.Contains(keys, productid.NormKey(r.Vendor, r.Product))
+	}
+}
+
+// nearestFixes is the fixed releases a fact lists, in the version order: every one up to factsFixes, else the ones nearest the installed
+// release ref (those of its own major release first, then the nearest below or above it in the version order), and how many are left out.
+func nearestFixes(fixes []string, ref string) ([]string, int) {
+	sorted := slices.Clone(fixes)
+	slices.SortStableFunc(sorted, func(a, b string) int { c, _ := compareBound(a, b); return c })
+	if len(sorted) <= factsFixes {
+		return sorted, 0
+	}
+	pos := 0 // the fixes at or below ref
+	for i, f := range sorted {
+		if c, ok := compareBound(f, ref); ok && c <= 0 {
+			pos = i + 1
+		}
+	}
+	major := func(s string) string { m, _, _ := strings.Cut(reLeadingNums.FindString(s), "."); return m }
+	same := func(i int) bool { m := major(sorted[i]); return m != "" && m == major(ref) }
+	dist := func(i int) int {
+		if i < pos {
+			return pos - 1 - i
+		}
+		return i - pos
+	}
+	idx := make([]int, len(sorted))
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortStableFunc(idx, func(a, b int) int {
+		if same(a) != same(b) {
+			if same(a) {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Compare(dist(a), dist(b))
+	})
+	keep := idx[:factsFixes]
+	slices.Sort(keep)
+	out := make([]string, len(keep))
+	for i, k := range keep {
+		out[i] = sorted[k]
+	}
+	return out, len(sorted) - factsFixes
+}
+
+// researchEntry is the CVE's entry as the match reads it (its release lines, fix bounds and exploited-list entry), for researchFacts;
+// the CVE alone when it cannot be read: the research then goes without those facts.
+func (s *Service) researchEntry(ctx context.Context, cve string) Vuln {
+	vs, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope(nil, []string{cve}))
+	if i := slices.IndexFunc(vs, func(v Vuln) bool { return v.CVE == cve }); err == nil && i >= 0 {
+		return vs[i]
+	}
+	return Vuln{CVE: cve}
 }
 
 // platformsOf is the kinds of devices the units run on, as the research reads them: each device's kind and, when it names no device,

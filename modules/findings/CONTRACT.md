@@ -783,9 +783,27 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   once per (CVE, product, release line), every device and version on the line sharing it (`PossibleChecker.Research`, one call per
   line; `TestResearch_OneResearchPerLineSharedByDevices`), never per device. The request carries the CVE, a digest of what the box read
   for free (`researchDigest`: whether the record's writer is the vendor's own CNA or a third party, the description, solution and
-  workaround, every product's rows, each row's default status, the references with their tags), the pages the box read, the product's
-  vendor and catalogue name, its versions, line and edition, and the kinds of devices it runs on (`platformsOf`: an inventory kind and
-  a system that names no device), never a device's name, host name or address. The answer (`ResearchAnswer`: verdict, the AI's
+  workaround, every product's rows, each row's default status, the references with their tags), the dates Vedette's own data holds
+  beside the record (`researchFacts`, from the CVE's entry as the match reads it, `researchEntry`, read once per CVE and only when a
+  line is asked: the day the CVE was published, said to be the record's day and not the fix's; for each product the line's own rows
+  name (`keyProduct`: the catalogue product's NVD names, else the key's own, compared as `productid.NormKey`), the first release day
+  of the release line holding an installed release, from endoflife.date (`releaseLineOf`; none for a pre-release build,
+  `notPlainRelease`, as `lineAfterFix`), and the fixed releases NVD or the product's own CNA states (`FixBounds`), at most 8, those
+  nearest the installed release first and the rest counted (`nearestFixes`), **with no day**: a bound's day is only the latest a
+  source may have stated them (NVD's last change of the CVE, or the day the box read the record), on a test box's data later than
+  CISA's date added for 1,819 of 1,821 listed CVEs and over a year after publication for 1,501, and read as the fix's day it would put
+  a later line before the fix; CISA's exploited-list entry, its date added and required action, never anything of VulnCheck's list,
+  whose data stays on the box; feed text as one clean line (`oneLine`: names at most 60 characters, the action 300); a fact not held
+  is left out; whole facts within 1,500 bytes (`factsBudget`), a fact past it left out, never cut, the release lines first, then the
+  fixes), the pages the box read, the product's vendor and catalogue name, its versions, line and edition, and the kinds of devices it
+  runs on (`platformsOf`: an inventory kind and a system that names no device), never a device's name, host name or address. The facts travel apart from the digest
+  (`ResearchRequest.Facts`, a data block of their own): the ai module never looks a quote up in them, so a quote copied from them is
+  not found and no reading rests on Vedette's own dates as the record's word (`TestResearch_TheFactsGiveTheDatesVedetteHolds`,
+  `TestResearch_AFixBoundsLateDayIsNeverSent`, `TestResearch_AFactVedetteDoesNotHoldIsLeftOut`,
+  `TestResearch_ALongFixListKeepsTheFixesNearestTheLine`, `TestResearch_TheFactsDropAWholeFactPastTheBudget`,
+  `TestResearch_TheFactsAreCleanAndOnlyTheLinesOwn`, `TestResearch_AVulnCheckEntrySendsNothingOfVulnCheck`,
+  `TestResearch_TheFactsTravelApartFromTheDigest`, ai `TestResearch_AQuoteFromTheFactsIsNeverFound`, cmd/vedette
+  `TestPossibleChecker_TheResearchFactsReachTheProviderCleaned`). The answer (`ResearchAnswer`: verdict, the AI's
   confidence and basis, bounds, line, quote, its page, where the box found the quote, every layer's model, tokens, searches and pages)
   becomes the line's reading (P-6, `researchVerdict`: the cited page among the pages the box read, else the record, else the research's
   own page, marked the vendor's by the record's tags or the vendor's host; a "not affected" whose fix the quote or its text names is a

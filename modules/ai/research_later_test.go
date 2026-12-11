@@ -13,7 +13,8 @@ import (
 // A line the vendor's list leaves out that was first released after every fix it states: the answer says so by its ground and carries
 // one dated sentence of the line's first release, which the box looks up like the quote. With the vendor's own rows the excerpts hold
 // no such date, so an answer naming that ground goes to the web once for it; a dated sentence found nowhere the box can read (an
-// excerpt's claim missing from the page the box holds) is not checked, and the quick answer does not stand alone.
+// excerpt's claim missing from the page the box holds) is not checked, and the quick answer does not stand alone. The facts (the line's
+// first release day among them) change none of it: only a sentence of a page dates the line.
 func TestResearch_ALaterLineRestsOnACheckedReleaseDate(t *testing.T) {
 	const (
 		listed   = "Quillfeather Mail 7.0 through 7.6 is affected; the issue is fixed in Quillfeather Mail 7.7."
@@ -27,6 +28,9 @@ func TestResearch_ALaterLineRestsOnACheckedReleaseDate(t *testing.T) {
 	}
 	req := researchReq
 	req.Product, req.Line, req.Versions, req.VendorRows, req.VendorPage = "Quillfeather Mail", "9", "9.2.1", true, true
+	req.Facts = "Published: the CVE was published on 2012-08-01 (the day of its record, not of its fix).\n" +
+		"Release line: quillfeather mail 9 was first released on 2014-03-18 (endoflife.date).\n" +
+		"Fixes stated: NVD's or the vendor's own rows of quillfeather mail state the fixed releases 7.7."
 	req.Pages = []ai.RefPage{{URL: "https://quillfeather.example/qsa", Status: "ok", Text: "Advisory for CVE-2099-81001.\n" + listed}}
 	req.Excerpts = []ai.RefExcerpt{{Source: 1, URL: req.Pages[0].URL, Text: listed + "\n" + released}}
 	for _, c := range []struct {
@@ -95,6 +99,62 @@ func TestDefence_ResearchGroundIsAClosedList(t *testing.T) {
 			a, _ := researchOnce(t, string(b))
 			if _, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq); err == nil {
 				t.Fatal("the answer was accepted")
+			}
+		})
+	}
+}
+
+// The facts (the dates Vedette's own data holds) reach the model as a block of their own, and the box never finds a quote in them:
+// neither the answer's quote nor its dated sentences, so no "not affected" rests on Vedette's own dates as if the record or a page said
+// them. The same sentence in the digest is found there, and a request without facts sends no facts block.
+func TestResearch_AQuoteFromTheFactsIsNeverFound(t *testing.T) {
+	const (
+		fact  = "Release line: quillfeather mail 9 was first released on 2014-03-18 (endoflife.date)."
+		facts = "Published: the CVE was published on 2012-08-01 (the day of its record, not of its fix).\n" + fact
+		label = "facts: dates the appliance holds"
+	)
+	b, _ := json.Marshal(ai.ResearchVerdict{Verdict: "not_affected", Confidence: "high", Basis: "inferred", FixedIn: "7.7", Line: "9", Quote: fact,
+		Reason: "r", Trap: "later train", Ground: ai.GroundReleasedAfterFix, ReleaseQuote: fact, FixQuote: fact})
+	for _, c := range []struct {
+		name          string
+		facts, digest string
+		want          string
+	}{
+		{"copied from the facts", facts, "", ai.QuoteNotFound},
+		{"the same sentence in the digest", "", "\n" + fact, ai.QuoteDigest},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := researchSetup(t, ai.ResearchEconomy, false)
+			var reqs []provider.Request
+			a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+				reqs = append(reqs, r)
+				return provider.Response{Text: string(b), Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}, nil
+			}
+			req := researchReq
+			req.Product, req.Line, req.Versions, req.VendorRows = "Quillfeather Mail", "9", "9.2.1", true
+			req.Facts, req.Digest = c.facts, req.Digest+c.digest
+			ans, err := a.svc.Research(a.ctx(), "it@acme.example", req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ans.QuoteCheck != c.want || ans.ReleaseCheck != c.want || ans.FixCheck != c.want {
+				t.Errorf("quote %s, release %s, fix %s: want %s", ans.QuoteCheck, ans.ReleaseCheck, ans.FixCheck, c.want)
+			}
+			msg := reqs[0].Messages[0].Text
+			if sent := strings.Contains(msg, label); sent != (c.facts != "") || c.facts != "" && !strings.Contains(msg, fact) {
+				t.Errorf("facts block sent %v, want %v", sent, c.facts != "")
+			}
+			if !strings.Contains(reqs[0].System, `Never copy a fact into "quote"`) {
+				t.Error("the task does not say the facts are never a quote")
+			}
+			// the facts carry no fix's day, and the task says the publication day is none: the day a fix shipped is the vendor's to state
+			for _, want := range []string{"NOT the day of its fix", "by their version numbers", "only on the vendor's pages"} {
+				if !strings.Contains(reqs[0].System, want) {
+					t.Errorf("the task lacks %q", want)
+				}
+			}
+			if strings.Contains(reqs[0].System, "judge which came first") {
+				t.Error("the task still has the facts judge which came first, the fix or the line")
 			}
 		})
 	}

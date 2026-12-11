@@ -146,6 +146,7 @@ function row(it: Item): PossibleRow {
     held: heldOf(it),
     older_build: olderBuildOf(it),
     distro_pending: distroPendingOf(it),
+    distro: distroPendingOf(it) ? { distribution: 'Ubuntu', release: '26.04' } : null, // the mock devices' distribution
     deferred: deferredOf(it),
     // a platform question's answers with what each decides (the box computed them as it asked)
     ...(it.q.choices.some((c) => c.platform) && (it.q.kind === 'platform' || it.q.attribute === 'platform') ? { choices: it.q.choices } : {}),

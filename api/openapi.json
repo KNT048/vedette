@@ -59367,7 +59367,7 @@
                                   "properties": {
                                     "name": {
                                       "type": "string",
-                                      "description": "The source package, as the distribution's data names it (\"linux\", \"openssl\")"
+                                      "description": "The software, as the device pages name its lines (\"Linux kernel\", \"BusyBox\"): the name most of the questions of its source package give; source packages whose lines go by one name are one software"
                                     },
                                     "count": {
                                       "type": "integer",
@@ -59382,13 +59382,13 @@
                                   ],
                                   "additionalProperties": false
                                 },
-                                "description": "The source packages with the most of them, at most 10, the most first"
+                                "description": "The software with the most of them, at most 10, the most first"
                               },
                               "packages_total": {
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991,
-                                "description": "How many source packages have one of them"
+                                "description": "How many software names have one of them"
                               }
                             },
                             "required": [
@@ -61891,6 +61891,33 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "distro": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "distribution": {
+                                    "type": "string",
+                                    "description": "The distribution, as the lists name it (\"Ubuntu\", \"Debian\")"
+                                  },
+                                  "release": {
+                                    "type": "string",
+                                    "description": "The release of the device, as the distribution's data names it (\"26.04\", \"12\")"
+                                  }
+                                },
+                                "required": [
+                                  "distribution",
+                                  "release"
+                                ],
+                                "additionalProperties": false,
+                                "description": "The distribution a possible CVE waits for, and the device's release"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Waiting for the distribution's word on its own package (distro_pending): the distribution and the device's release it waits for (\"Ubuntu is still assessing this CVE for 26.04\"); null otherwise, and on a question asked before the distribution was recorded on it (the next match records it)"
                           }
                         },
                         "required": [
@@ -61912,7 +61939,8 @@
                           "held",
                           "older_build",
                           "distro_pending",
-                          "deferred"
+                          "deferred",
+                          "distro"
                         ],
                         "additionalProperties": false,
                         "description": "One possible CVE of one software line of one device"
@@ -61991,7 +62019,7 @@
                                   "properties": {
                                     "name": {
                                       "type": "string",
-                                      "description": "The source package, as the distribution's data names it (\"linux\", \"openssl\")"
+                                      "description": "The software, as the device pages name its lines (\"Linux kernel\", \"BusyBox\"): the name most of the questions of its source package give; source packages whose lines go by one name are one software"
                                     },
                                     "count": {
                                       "type": "integer",
@@ -62006,13 +62034,13 @@
                                   ],
                                   "additionalProperties": false
                                 },
-                                "description": "The source packages with the most of them, at most 10, the most first"
+                                "description": "The software with the most of them, at most 10, the most first"
                               },
                               "packages_total": {
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991,
-                                "description": "How many source packages have one of them"
+                                "description": "How many software names have one of them"
                               }
                             },
                             "required": [
@@ -64377,6 +64405,33 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "distro": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "distribution": {
+                                    "type": "string",
+                                    "description": "The distribution, as the lists name it (\"Ubuntu\", \"Debian\")"
+                                  },
+                                  "release": {
+                                    "type": "string",
+                                    "description": "The release of the device, as the distribution's data names it (\"26.04\", \"12\")"
+                                  }
+                                },
+                                "required": [
+                                  "distribution",
+                                  "release"
+                                ],
+                                "additionalProperties": false,
+                                "description": "The distribution a possible CVE waits for, and the device's release"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Waiting for the distribution's word on its own package (distro_pending): the distribution and the device's release it waits for (\"Ubuntu is still assessing this CVE for 26.04\"); null otherwise, and on a question asked before the distribution was recorded on it (the next match records it)"
                           }
                         },
                         "required": [
@@ -64398,7 +64453,8 @@
                           "held",
                           "older_build",
                           "distro_pending",
-                          "deferred"
+                          "deferred",
+                          "distro"
                         ],
                         "additionalProperties": false,
                         "description": "One possible CVE of one software line of one device"

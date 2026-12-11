@@ -646,6 +646,10 @@ export const PossibleDeferred = z.object({
   version: z.string().nullable().describe('The release to install, when the action names one: the anchor\'s fix, or a later release (raised); null otherwise'),
   raised: z.boolean().describe('The anchor\'s fix does not leave every grouped CVE\'s stated range: version is the lowest later release the data names that leaves them, computed by the box. A CVE whose stated range the target still holds is never grouped'),
 }).describe('An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself')
+export const PossibleDistro = z.object({
+  distribution: z.string().describe('The distribution, as the lists name it ("Ubuntu", "Debian")'),
+  release: z.string().describe('The release of the device, as the distribution\'s data names it ("26.04", "12")'),
+}).describe('The distribution a possible CVE waits for, and the device\'s release')
 export const PossibleRow = z.object({
   id: z.string().describe('The question (confirm: POST /findings/possible/{id}/confirm; answer: POST /findings/questions/{id}/answer)'),
   cve, kind: QuestionKind, device: DeviceRef, software: SoftwareRef.nullable(), severity: CveSeverity.nullable(),
@@ -661,6 +665,7 @@ export const PossibleRow = z.object({
   distro_pending: z.boolean().describe('Waiting for the distribution\'s word on its own package: listed apart in its own group, counted in counts.distro_pending, not in counts.possible, Needs your input or the device badge (the server\'s one definition of the group)'),
   deferred: PossibleDeferred.nullable().describe('Covered by an update its line already needs: grouped under that action, counted in counts.deferred, not in counts.possible, its causes or the device badge; null otherwise. Never set on an exploited CVE'),
   choices: z.array(UncheckedAnswer).optional().describe('kind platform, or not_comparable of attribute platform: the answers, each with what it decides (outcome, says) and the one the box\'s trusted evidence names (chosen, evidence), computed by the match that asked; an answer is PATCH /inventory/devices/{device.id}/software/{software.id} {platform}. Absent for every other question, and for one stored before its answers were computed'),
+  distro: PossibleDistro.nullable().describe('Waiting for the distribution\'s word on its own package (distro_pending): the distribution and the device\'s release it waits for ("Ubuntu is still assessing this CVE for 26.04"); null otherwise, and on a question asked before the distribution was recorded on it (the next match records it)'),
 }).describe('One possible CVE of one software line of one device')
 export const DistroWaiting = z.object({
   distribution: z.string().describe('The distribution, as the lists name it ("Ubuntu", "Debian")'),
@@ -668,9 +673,9 @@ export const DistroWaiting = z.object({
   count: z.number().int().min(1).describe('The CVEs the distribution states it is still triaging for its packages of this release on the devices, each once'),
   exploited: z.number().int().min(0).describe('How many of count are on an exploited list'),
   device_count: z.number().int().min(1).describe('The devices with one of them'),
-  packages: z.array(z.object({ name: z.string().describe('The source package, as the distribution\'s data names it ("linux", "openssl")'), count: z.number().int().min(1).describe('Its CVEs of count') }))
-    .max(10).describe('The source packages with the most of them, at most 10, the most first'),
-  packages_total: z.number().int().min(1).describe('How many source packages have one of them'),
+  packages: z.array(z.object({ name: z.string().describe('The software, as the device pages name its lines ("Linux kernel", "BusyBox"): the name most of the questions of its source package give; source packages whose lines go by one name are one software'), count: z.number().int().min(1).describe('Its CVEs of count') }))
+    .max(10).describe('The software with the most of them, at most 10, the most first'),
+  packages_total: z.number().int().min(1).describe('How many software names have one of them'),
 }).describe('What one distribution has not assessed yet for one release: "Ubuntu has not assessed 603 CVEs for 26.04 yet"')
 export const PossibleCounts = z.object({
   possible: z.number().int().min(0).describe('Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)'),

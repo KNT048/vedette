@@ -112364,9 +112364,9 @@ type FindingsGetFindingsOverviewOKPossibleDistroWaitingItem struct {
 	Distribution string `json:"distribution"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
-	// The source packages with the most of them, at most 10, the most first.
+	// The software with the most of them, at most 10, the most first.
 	Packages []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem `json:"packages"`
-	// How many source packages have one of them.
+	// How many software names have one of them.
 	PackagesTotal int `json:"packages_total"`
 	// The release of the devices, as the distribution's data names it ("26.04", "12").
 	Release string `json:"release"`
@@ -112445,7 +112445,8 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetRelease(val 
 type FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem struct {
 	// Its CVEs of count.
 	Count int `json:"count"`
-	// The source package, as the distribution's data names it ("linux", "openssl").
+	// The software, as the device pages name its lines ("Linux kernel", "BusyBox"): the name most of the
+	// questions of its source package give; source packages whose lines go by one name are one software.
 	Name string `json:"name"`
 }
 
@@ -113706,9 +113707,9 @@ type FindingsGetFindingsPossibleOKCountsDistroWaitingItem struct {
 	Distribution string `json:"distribution"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
-	// The source packages with the most of them, at most 10, the most first.
+	// The software with the most of them, at most 10, the most first.
 	Packages []FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem `json:"packages"`
-	// How many source packages have one of them.
+	// How many software names have one of them.
 	PackagesTotal int `json:"packages_total"`
 	// The release of the devices, as the distribution's data names it ("26.04", "12").
 	Release string `json:"release"`
@@ -113787,7 +113788,8 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetRelease(val st
 type FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem struct {
 	// Its CVEs of count.
 	Count int `json:"count"`
-	// The source package, as the distribution's data names it ("linux", "openssl").
+	// The software, as the device pages name its lines ("Linux kernel", "BusyBox"): the name most of the
+	// questions of its source package give; source packages whose lines go by one name are one software.
 	Name string `json:"name"`
 }
 
@@ -113832,6 +113834,10 @@ type FindingsGetFindingsPossibleOKItemsItem struct {
 	// CVE.
 	Deferred NilFindingsGetFindingsPossibleOKItemsItemDeferred `json:"deferred"`
 	Device   FindingsGetFindingsPossibleOKItemsItemDevice      `json:"device"`
+	// Waiting for the distribution's word on its own package (distro_pending): the distribution and the
+	// device's release it waits for ("Ubuntu is still assessing this CVE for 26.04"); null otherwise, and
+	// on a question asked before the distribution was recorded on it (the next match records it).
+	Distro NilFindingsGetFindingsPossibleOKItemsItemDistro `json:"distro"`
 	// Waiting for the distribution's word on its own package: listed apart in its own group, counted in
 	// counts.distro_pending, not in counts.possible, Needs your input or the device badge (the server's
 	// one definition of the group).
@@ -113911,6 +113917,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItem) GetDeferred() NilFindingsGetFin
 // GetDevice returns the value of Device.
 func (s *FindingsGetFindingsPossibleOKItemsItem) GetDevice() FindingsGetFindingsPossibleOKItemsItemDevice {
 	return s.Device
+}
+
+// GetDistro returns the value of Distro.
+func (s *FindingsGetFindingsPossibleOKItemsItem) GetDistro() NilFindingsGetFindingsPossibleOKItemsItemDistro {
+	return s.Distro
 }
 
 // GetDistroPending returns the value of DistroPending.
@@ -114016,6 +114027,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItem) SetDeferred(val NilFindingsGetF
 // SetDevice sets the value of Device.
 func (s *FindingsGetFindingsPossibleOKItemsItem) SetDevice(val FindingsGetFindingsPossibleOKItemsItemDevice) {
 	s.Device = val
+}
+
+// SetDistro sets the value of Distro.
+func (s *FindingsGetFindingsPossibleOKItemsItem) SetDistro(val NilFindingsGetFindingsPossibleOKItemsItemDistro) {
+	s.Distro = val
 }
 
 // SetDistroPending sets the value of DistroPending.
@@ -116890,6 +116906,34 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeviceKind) UnmarshalText(data []
 	}
 }
 
+// The distribution a possible CVE waits for, and the device's release.
+type FindingsGetFindingsPossibleOKItemsItemDistro struct {
+	// The distribution, as the lists name it ("Ubuntu", "Debian").
+	Distribution string `json:"distribution"`
+	// The release of the device, as the distribution's data names it ("26.04", "12").
+	Release string `json:"release"`
+}
+
+// GetDistribution returns the value of Distribution.
+func (s *FindingsGetFindingsPossibleOKItemsItemDistro) GetDistribution() string {
+	return s.Distribution
+}
+
+// GetRelease returns the value of Release.
+func (s *FindingsGetFindingsPossibleOKItemsItemDistro) GetRelease() string {
+	return s.Release
+}
+
+// SetDistribution sets the value of Distribution.
+func (s *FindingsGetFindingsPossibleOKItemsItemDistro) SetDistribution(val string) {
+	s.Distribution = val
+}
+
+// SetRelease sets the value of Release.
+func (s *FindingsGetFindingsPossibleOKItemsItemDistro) SetRelease(val string) {
+	s.Release = val
+}
+
 // The automatic AI reading leaves this CVE until a time, and why.
 type FindingsGetFindingsPossibleOKItemsItemHeld struct {
 	// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable
@@ -117823,6 +117867,10 @@ type FindingsGetFindingsReviewOKItemsItem struct {
 	// CVE.
 	Deferred NilFindingsGetFindingsReviewOKItemsItemDeferred `json:"deferred"`
 	Device   FindingsGetFindingsReviewOKItemsItemDevice      `json:"device"`
+	// Waiting for the distribution's word on its own package (distro_pending): the distribution and the
+	// device's release it waits for ("Ubuntu is still assessing this CVE for 26.04"); null otherwise, and
+	// on a question asked before the distribution was recorded on it (the next match records it).
+	Distro NilFindingsGetFindingsReviewOKItemsItemDistro `json:"distro"`
 	// Waiting for the distribution's word on its own package: listed apart in its own group, counted in
 	// counts.distro_pending, not in counts.possible, Needs your input or the device badge (the server's
 	// one definition of the group).
@@ -117902,6 +117950,11 @@ func (s *FindingsGetFindingsReviewOKItemsItem) GetDeferred() NilFindingsGetFindi
 // GetDevice returns the value of Device.
 func (s *FindingsGetFindingsReviewOKItemsItem) GetDevice() FindingsGetFindingsReviewOKItemsItemDevice {
 	return s.Device
+}
+
+// GetDistro returns the value of Distro.
+func (s *FindingsGetFindingsReviewOKItemsItem) GetDistro() NilFindingsGetFindingsReviewOKItemsItemDistro {
+	return s.Distro
 }
 
 // GetDistroPending returns the value of DistroPending.
@@ -118007,6 +118060,11 @@ func (s *FindingsGetFindingsReviewOKItemsItem) SetDeferred(val NilFindingsGetFin
 // SetDevice sets the value of Device.
 func (s *FindingsGetFindingsReviewOKItemsItem) SetDevice(val FindingsGetFindingsReviewOKItemsItemDevice) {
 	s.Device = val
+}
+
+// SetDistro sets the value of Distro.
+func (s *FindingsGetFindingsReviewOKItemsItem) SetDistro(val NilFindingsGetFindingsReviewOKItemsItemDistro) {
+	s.Distro = val
 }
 
 // SetDistroPending sets the value of DistroPending.
@@ -120879,6 +120937,34 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeviceKind) UnmarshalText(data []by
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// The distribution a possible CVE waits for, and the device's release.
+type FindingsGetFindingsReviewOKItemsItemDistro struct {
+	// The distribution, as the lists name it ("Ubuntu", "Debian").
+	Distribution string `json:"distribution"`
+	// The release of the device, as the distribution's data names it ("26.04", "12").
+	Release string `json:"release"`
+}
+
+// GetDistribution returns the value of Distribution.
+func (s *FindingsGetFindingsReviewOKItemsItemDistro) GetDistribution() string {
+	return s.Distribution
+}
+
+// GetRelease returns the value of Release.
+func (s *FindingsGetFindingsReviewOKItemsItemDistro) GetRelease() string {
+	return s.Release
+}
+
+// SetDistribution sets the value of Distribution.
+func (s *FindingsGetFindingsReviewOKItemsItemDistro) SetDistribution(val string) {
+	s.Distribution = val
+}
+
+// SetRelease sets the value of Release.
+func (s *FindingsGetFindingsReviewOKItemsItemDistro) SetRelease(val string) {
+	s.Release = val
 }
 
 // The automatic AI reading leaves this CVE until a time, and why.
@@ -203859,6 +203945,51 @@ func (o NilFindingsGetFindingsPossibleOKItemsItemDeferred) Or(d FindingsGetFindi
 	return d
 }
 
+// NewNilFindingsGetFindingsPossibleOKItemsItemDistro returns new NilFindingsGetFindingsPossibleOKItemsItemDistro with value set to v.
+func NewNilFindingsGetFindingsPossibleOKItemsItemDistro(v FindingsGetFindingsPossibleOKItemsItemDistro) NilFindingsGetFindingsPossibleOKItemsItemDistro {
+	return NilFindingsGetFindingsPossibleOKItemsItemDistro{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKItemsItemDistro is nullable FindingsGetFindingsPossibleOKItemsItemDistro.
+type NilFindingsGetFindingsPossibleOKItemsItemDistro struct {
+	Value FindingsGetFindingsPossibleOKItemsItemDistro
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemDistro) SetTo(v FindingsGetFindingsPossibleOKItemsItemDistro) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDistro) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemDistro) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKItemsItemDistro
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDistro) Get() (v FindingsGetFindingsPossibleOKItemsItemDistro, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDistro) Or(d FindingsGetFindingsPossibleOKItemsItemDistro) FindingsGetFindingsPossibleOKItemsItemDistro {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsPossibleOKItemsItemHeld returns new NilFindingsGetFindingsPossibleOKItemsItemHeld with value set to v.
 func NewNilFindingsGetFindingsPossibleOKItemsItemHeld(v FindingsGetFindingsPossibleOKItemsItemHeld) NilFindingsGetFindingsPossibleOKItemsItemHeld {
 	return NilFindingsGetFindingsPossibleOKItemsItemHeld{
@@ -204303,6 +204434,51 @@ func (o NilFindingsGetFindingsReviewOKItemsItemDeferred) Get() (v FindingsGetFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsReviewOKItemsItemDeferred) Or(d FindingsGetFindingsReviewOKItemsItemDeferred) FindingsGetFindingsReviewOKItemsItemDeferred {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsReviewOKItemsItemDistro returns new NilFindingsGetFindingsReviewOKItemsItemDistro with value set to v.
+func NewNilFindingsGetFindingsReviewOKItemsItemDistro(v FindingsGetFindingsReviewOKItemsItemDistro) NilFindingsGetFindingsReviewOKItemsItemDistro {
+	return NilFindingsGetFindingsReviewOKItemsItemDistro{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsReviewOKItemsItemDistro is nullable FindingsGetFindingsReviewOKItemsItemDistro.
+type NilFindingsGetFindingsReviewOKItemsItemDistro struct {
+	Value FindingsGetFindingsReviewOKItemsItemDistro
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsReviewOKItemsItemDistro) SetTo(v FindingsGetFindingsReviewOKItemsItemDistro) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsReviewOKItemsItemDistro) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsReviewOKItemsItemDistro) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsReviewOKItemsItemDistro
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsReviewOKItemsItemDistro) Get() (v FindingsGetFindingsReviewOKItemsItemDistro, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsReviewOKItemsItemDistro) Or(d FindingsGetFindingsReviewOKItemsItemDistro) FindingsGetFindingsReviewOKItemsItemDistro {
 	if v, ok := o.Get(); ok {
 		return v
 	}

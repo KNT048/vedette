@@ -768,9 +768,13 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	triage("CVE-2026-63003", "busybox", false)
 	vulns = append(vulns, silKEV("CVE-2010-3904", "Linux", "Kernel", []DistroFix{silRow("ubuntu", "10.04", "linux", "fixed", "2.6.32-25.45")}))
 	e.feeds.vulns = slices.DeleteFunc(slices.Clone(vulns), func(v Vuln) bool { return !v.listed() }) // the exploited list the possible list reads
-	for _, id := range []string{"u-1", "u-2"} {
+	for _, id := range []string{"u-1", "u-2", "u-3"} {
 		e.inv.assets[id] = AssetView{ID: id, Name: id, Hostname: ptr(id), IP: "192.0.2.40", Kind: "server", Approved: true}
-		a := Asset{ID: id, Name: id, OS: silUbuntu, AgentOS: silUbuntu, Software: []Software{kernel, busybox}}
+		k := kernel
+		if id == "u-3" {
+			k.Display = "Linux kernel" // another name of the same package's line
+		}
+		a := Asset{ID: id, Name: id, OS: silUbuntu, AgentOS: silUbuntu, Software: []Software{k, busybox}}
 		if _, err := e.svc.UpsertFromMatch(t.Context(), a, vulns); err != nil {
 			t.Fatal(err)
 		}
@@ -779,14 +783,31 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []DistroWaiting{{Distribution: "Ubuntu", Release: "26.04", Count: 3, Exploited: 1, DeviceCount: 2,
-		Packages: []DistroWaitingPackage{{Name: "linux", Count: 2}, {Name: "busybox", Count: 1}}, PackagesTotal: 2}}
+	// the software as the device pages name its lines, not the source package ("linux"): the name most questions give
+	want := []DistroWaiting{{Distribution: "Ubuntu", Release: "26.04", Count: 3, Exploited: 1, DeviceCount: 3,
+		Packages: []DistroWaitingPackage{{Name: "Kernel", Count: 2}, {Name: "BusyBox", Count: 1}}, PackagesTotal: 2}}
 	if got := list.Counts.DistroWaiting; len(got) != 1 || got[0].Distribution != want[0].Distribution || got[0].Release != want[0].Release ||
-		got[0].Count != 3 || got[0].Exploited != 1 || got[0].DeviceCount != 2 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, want[0].Packages) {
+		got[0].Count != 3 || got[0].Exploited != 1 || got[0].DeviceCount != 3 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, want[0].Packages) {
 		t.Fatalf("distro_waiting %+v, want %+v", got, want)
 	}
-	if list.Counts.DistroPending != 6 || list.Counts.DistroPendingExploited != 2 {
-		t.Errorf("distro_pending %d (%d exploited), want 6 (2): the triage rows of both devices", list.Counts.DistroPending, list.Counts.DistroPendingExploited)
+	if list.Counts.DistroPending != 9 || list.Counts.DistroPendingExploited != 3 {
+		t.Errorf("distro_pending %d (%d exploited), want 9 (3): the triage rows of every device", list.Counts.DistroPending, list.Counts.DistroPendingExploited)
+	}
+	// each row names the distribution and the release it waits for ("Ubuntu is still assessing this exploited CVE for 26.04")
+	i := slices.IndexFunc(list.Items, func(r PossibleRowJS) bool { return r.CVE == "CVE-2026-63001" })
+	if i < 0 || list.Items[i].Distro == nil || *list.Items[i].Distro != (PossibleDistroJS{Distribution: "Ubuntu", Release: "26.04"}) {
+		t.Errorf("the row's distribution: %+v", list.Items)
+	}
+	// source packages whose lines go by one name are one software
+	item := func(cve, pkg, name string) PossibleItem {
+		return PossibleItem{CVE: cve, State: PossibleOpen, Question: Question{AssetID: "u-1", Detail: QuestionDetail{Software: name,
+			Undecided: &Undecided{Reason: DistroTriaging}, Distro: &DistroWait{Distribution: "Ubuntu", Release: "24.04", Package: pkg}}}}
+	}
+	got := distroWaiting([]PossibleItem{item("CVE-2026-63011", "linux", "Linux kernel"), item("CVE-2026-63012", "linux-hwe-6.8", "Linux kernel"),
+		item("CVE-2026-63011", "linux-hwe-6.8", "Linux kernel"), item("CVE-2026-63013", "python3.12", "python3.12-minimal"),
+		item("CVE-2026-63013", "python3.12", "Python 3.12"), item("CVE-2026-63014", "python3.12", "Python 3.12")})
+	if len(got) != 1 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, []DistroWaitingPackage{{Name: "Linux kernel", Count: 2}, {Name: "Python 3.12", Count: 2}}) {
+		t.Errorf("one name, two source packages: %+v", got)
 	}
 }
 

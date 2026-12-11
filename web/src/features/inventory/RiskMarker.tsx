@@ -15,7 +15,7 @@ export type DeviceBadgeValue = { code: DeviceStatusCode; count: number; older_bu
 /** Where a device's badge leads: the device's Findings tab filtered to that status; its possible findings for "N possible". */
 export function deviceFindingsLink(device: string, code?: DeviceStatusCode): string {
   const d = encodeURIComponent(device)
-  if (code === 'possible') return `/devices/${d}?tab=findings#possible`
+  if (code === 'possible') return `/devices/${d}?tab=possible`
   return code ? `/devices/${d}?tab=findings&status=${code}` : `/devices/${d}?tab=findings`
 }
 

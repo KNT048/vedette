@@ -178,6 +178,19 @@ func TestLinuxKernel(t *testing.T) {
 	})
 }
 
+// A range that starts at a release of the installed version's train speaks for that train too: the kernel's mainline range "7.2"
+// lessThan "7.3.4" beside a stable branch's "7.1.5" lessThan "7.2" (that end is where train 7.2 begins: 7.2.0) holds 7.2.1.
+func TestLinuxKernel_ARangeThatStartsInTheTrain(t *testing.T) {
+	t.Parallel()
+	sp := spans(t, LinuxKernel, [3]string{"6.18.40", "6.18.64", ""}, [3]string{"7.1.5", "7.2", ""}, [3]string{"7.2", "7.3.4", ""})
+	runJudge(t, LinuxKernel, sp, []judgeCase{
+		{"7.2 inside the mainline range", "7.2.1", "", Affected, "7.3.4", "a range that starts in the train holds it"},
+		{"7.1 inside the stable range", "7.1.6", "", Affected, "7.2", "the stable branch's range, fixed at the mainline release"},
+		{"7.3 fixed", "7.3.4", "", NotAffected, "", "boundary"},
+		{"6.18 backport", "6.18.63", "", Affected, "6.18.64", "same branch"},
+	})
+}
+
 func TestJava(t *testing.T) {
 	t.Parallel()
 	sp := spans(t, Java, [3]string{"8", "1.8.0_441", ""}, [3]string{"17", "17.0.14", ""})

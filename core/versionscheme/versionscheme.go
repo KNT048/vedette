@@ -298,7 +298,9 @@ type Verdict struct {
 
 // Judge decides whether an installed version is inside the ranges a vendor states for one product, the way the vendor's advisory
 // reads (and Tenable's checks for ESXi do): a range whose end is a release of the installed version's train decides alone, by the
-// place inside the train (8.0 U2e is past U2d, whatever the U3d build). When no range ends in that train, release order decides: a
+// place inside the train (8.0 U2e is past U2d, whatever the U3d build), and so does a range that starts at a release of that train
+// (the kernel's "7.2" lessThan "7.3.4" beside a stable branch's "7.1.5" lessThan "7.2": the first ends where train 7.2 begins, the
+// second holds 7.2.1). When no range ends or starts in that train, release order decides: a
 // train older than a range's end and not before its start is affected (8.0 U1 under "8.0 lessThan U2d": its fix is in a later
 // train), a later one is not. The fix is the end of the deciding range, the nearest when several. A train two ranges end in at
 // different releases (Conflicts) is not comparable, and never named as a fix.
@@ -344,7 +346,7 @@ func Judge(installed Version, spans []Span) Verdict {
 	}
 	var same []Span
 	for _, sp := range spans {
-		if sp.End != nil && sameTrain(*sp.End, installed) {
+		if sp.End != nil && sameTrain(*sp.End, installed) || sp.Start != nil && sameTrain(*sp.Start, installed) {
 			same = append(same, sp)
 		}
 	}

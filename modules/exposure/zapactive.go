@@ -84,13 +84,21 @@ const (
 	// notActiveSettings is the line of the pages whose disruptive rules this target's settings removed: ZAP's disruptive rules are
 	// denial-of-service rules and rules that may change data (the host runs the class of each group allowed), so with both groups off
 	// none runs.
-	notActiveSettings = "Active web scan (ZAP) ran without its disruptive rules on %s. " + notSettings + " Its disruptive rules are denial-of-service checks and exploit checks that may change data, and both are off."
-	// notActiveOff is the line of an active web scan this target's settings turned off.
-	notActiveOff = "Active web scan (ZAP): " + notSettings
 	// notActiveHostRefused is a page the step asked the disruptive rules for and the host ran without them: its own check of the
 	// person's press or of the box's gateway (zapgrant.go), with the host's reason.
 	notActiveHostRefused = "Active web scan (ZAP) ran without its disruptive rules on %s: %s"
 )
+
+// notActiveOff is the line of an active web scan the settings of the run's set turned off.
+func notActiveOff(set ScanSet) string { return "Active web scan (ZAP): " + NotBySettings(set) }
+
+// notActiveSettings is the line of the pages whose disruptive rules the settings of the run's set removed: ZAP's disruptive rules are
+// denial-of-service rules and rules that may change data (the host runs the class of each group allowed), so with both groups off
+// none runs.
+func notActiveSettings(set ScanSet, pages string) string {
+	return fmt.Sprintf("Active web scan (ZAP) ran without its disruptive rules on %s. ", pages) + NotBySettings(set) +
+		" Its disruptive rules are denial-of-service checks and exploit checks that may change data, and both are off."
+}
 
 // activeTally is what the active pass did, for its run step's note.
 type activeTally struct {
@@ -99,6 +107,7 @@ type activeTally struct {
 	cut           []string
 	empty         []string // the pages ZAP's report had no page at: nothing was attacked there
 	note          string   // why it ended early (a reason that held for the rest)
+	byChoice      bool     // the settings were turned off while the pass ran: the pages left are a person's choice, not a problem
 	refused       []string // the host ran pages without the disruptive rules: how many, and its reason
 }
 
@@ -125,7 +134,7 @@ func activeEnd(ok, failed, left int, t activeTally) (corerun.Status, string) {
 	switch {
 	case ok == 0 && failed > 0:
 		how = corerun.Failed
-	case failed > 0 || left > 0 || t.note != "":
+	case failed > 0 || (left > 0 && !t.byChoice) || t.note != "":
 		how = corerun.Partial
 	}
 	rules := "without the disruptive rules"
@@ -142,7 +151,10 @@ func activeEnd(ok, failed, left int, t activeTally) (corerun.Status, string) {
 	if len(t.empty) > 0 {
 		note += " No page at " + strings.Join(t.empty, ", ") + " in ZAP's report: nothing was attacked there."
 	}
-	if left > 0 {
+	switch {
+	case left > 0 && t.byChoice:
+		note += fmt.Sprintf(" Turned off while this scan ran: %d of %s done.", ok, plural(t.pages, "page"))
+	case left > 0:
 		note += " " + plural(left, "page") + " not attacked."
 	}
 	for _, r := range t.refused { // the pass ran, with less than asked: said, not a partial step
@@ -162,6 +174,7 @@ type activeCall struct {
 	tool       string
 	narrowed   bool
 	line, stop string
+	byChoice   bool // stop is the settings turning the active web scan off while the run ran
 }
 
 // activeTarget decides the active scan of page in the scan of st (see activeCall). Its error is only the run's end.
@@ -175,7 +188,7 @@ func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage)
 		return activeCall{line: notActiveTerms, stop: notActiveTerms}, nil
 	}
 	if !mode.WebActive { // the settings turned the active web scan off while the run ran
-		return activeCall{line: notActiveOff, stop: notSettings}, nil
+		return activeCall{line: notActiveOff(st.Set), stop: NotBySettings(st.Set), byChoice: true}, nil
 	}
 	pst := st
 	pst.Mode = mode.And(st.Mode) // never more than the run started with
@@ -192,12 +205,12 @@ func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage)
 		}
 		switch {
 		case found && (its.Problem != nil || !its.WebActive || slices.Contains(its.SkipPorts, page.Port)):
-			return activeCall{line: clipText(page.URL+": "+notActiveOff+" (the settings of "+it.Value+")", maxLineText)}, nil
+			return activeCall{line: clipText(page.URL+": "+notActiveOff(st.Set)+" (the settings of "+it.Value+")", maxLineText)}, nil
 		case found:
 			pst = withSettings(pst, its)
 		}
 		if !s.webKeepsPaths(pst) { // that target's web paths to skip, which this box's ZAP cannot leave out
-			return activeCall{line: clipText(page.URL+": "+notWebPaths, maxLineText)}, nil
+			return activeCall{line: clipText(page.URL+": "+notWebPaths(st.Set), maxLineText)}, nil
 		}
 	}
 	call := activeCall{}
@@ -227,11 +240,11 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 	}
 	switch {
 	case !st.Mode.WebActive: // the target's settings turned the active web scan off
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: notActiveOff})
-		rs.skip(ctx, stepKeyZAPActive, notSettings)
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: notActiveOff(st.Set)})
+		rs.skip(ctx, stepKeyZAPActive, NotBySettings(st.Set))
 		return c, nil
 	case !s.webKeepsPaths(st): // its spider and rules would request the paths to skip (the passive step's line says so)
-		rs.skip(ctx, stepKeyZAPActive, notWebPaths)
+		rs.skip(ctx, stepKeyZAPActive, notWebPaths(st.Set))
 		return c, nil
 	case len(pages) == 0 && rs.causeOf(stepKeyZAP) != "": // the passive scan should have read them and could not
 		rs.skipFor(ctx, stepKeyZAPActive, corerun.CauseUpstreamNotRun, "No web page was read by the passive web scan, which did not run, so there is nothing to attack.")
@@ -333,7 +346,10 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 			}
 			if call.line != "" {
 				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: call.line})
-				if call.stop != "" {
+				switch {
+				case call.byChoice:
+					left, step.byChoice, halt = len(notYet(i)), true, true
+				case call.stop != "":
 					left, step.note, halt = len(notYet(i)), call.stop, true
 				}
 				continue
@@ -448,7 +464,7 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(fmt.Sprintf(notActiveDisrupt, strings.Join(gentle, ", ")), maxLineText)})
 	}
 	if len(narrowed) > 0 {
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(fmt.Sprintf(notActiveSettings, strings.Join(narrowed, ", ")), maxLineText)})
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(notActiveSettings(st.Set, strings.Join(narrowed, ", ")), maxLineText)})
 	}
 	for _, r := range refused {
 		line := fmt.Sprintf(notActiveHostRefused, strings.Join(r.pages, ", "), r.why)
@@ -462,6 +478,10 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 			text += " Cut short at its time limit on " + strings.Join(step.cut, ", ") + "."
 		}
 		c.Checks = append(c.Checks, CheckRow{Kind: "web", At: store.FormatTS(s.clock()), Text: clipText(text, maxLineText)})
+	}
+	if step.byChoice && ok == 0 && failed == 0 { // nothing was attacked and the settings said so: left out, as a step turned off from the start
+		rs.skip(ctx, stepKeyZAPActive, fmt.Sprintf("Turned off while this scan ran: 0 of %s done.", plural(len(pages), "page")))
+		return c, nil
 	}
 	how, note := activeEnd(ok, failed, left, step)
 	rs.end(ctx, stepKeyZAPActive, how, note)

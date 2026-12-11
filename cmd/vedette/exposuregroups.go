@@ -334,10 +334,10 @@ func pathsLine(left map[string]tplPathVerdict, port int, skip []string) string {
 }
 
 // groupsOffLine is the line of the disruptive groups this target's settings turned off for nuclei, "" when none.
-func groupsOffLine(m exposure.ScanMode) string {
+func groupsOffLine(set exposure.ScanSet, m exposure.ScanMode) string {
 	off := (m.Off & (exposure.GroupDoS | exposure.GroupLogins | exposure.GroupChange)).Names()
 	if len(off) == 0 {
 		return ""
 	}
-	return "nuclei's disruptive templates of " + strings.Join(off, ", ") + ": " + exposure.NotBySettings
+	return "nuclei's disruptive templates of " + strings.Join(off, ", ") + ": " + exposure.NotBySettings(set)
 }

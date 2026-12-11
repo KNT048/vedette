@@ -723,7 +723,7 @@ const treeHandlers = [
     if (rows.scans.some((s) => s.target_id === n.id && LIVE.includes(s.status))) return fail(409, 'busy', `A scan of ${n.value} is already queued or running.`)
     const running = rows.scans.some((s) => s.status === 'running')
     const at = nowIso()
-    const s: Scan = { run_id: newId('run'), target_id: n.id, status: running ? 'queued' : 'running', trigger: 'manual', requested_by: me.email, mode: v.deep ? 'deep' : 'surface',
+    const s: Scan = { run_id: newId('run'), target_id: n.id, status: running ? 'queued' : 'running', trigger: 'manual', requested_by: me.email, mode: v.deep ? 'deep' : 'surface', set: 'manual',
       queued_at: at, started_at: running ? null : at, ended_at: null, waiting_for: null, stop_reason: null, error: null, counts: null }
     treeRows.update((r) => ({ ...r, scans: [s, ...r.scans] }))
     audit('exposure.scan', n.value, `${s.mode} scan ${s.status}`)
@@ -864,7 +864,7 @@ function mockReport(s: Scan): ScanReport | null {
   const count = (sev: string) => issues.filter((i) => i.severity === sev).length
   const report = (nodeOf(s.target_id)?.deep_settings ?? DEFAULT_DEEP_SETTINGS).report_email
   return {
-    run_id: s.run_id, target_id: s.target_id, target: value, mode: s.mode, ended_at: s.ended_at, baseline, open_services: open.length,
+    run_id: s.run_id, target_id: s.target_id, target: value, mode: s.mode, set: s.set, ended_at: s.ended_at, baseline, open_services: open.length,
     outcome: s.status === 'partial' ? 'partial' : s.status === 'stopped' ? 'stopped' : s.status === 'failed' ? 'failed' : 'done',
     ...(s.status !== 'done' && (s.error ?? s.stop_reason) ? { outcome_reason: (s.error ?? s.stop_reason)! } : {}), not_checked: [],
     new_services: fresh.map(line), new_services_total: fresh.length, closed_services: [], closed_services_total: s.counts.closed_services,

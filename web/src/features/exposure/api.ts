@@ -24,8 +24,8 @@ export const useNode = (id: string) => useQuery({
 })
 
 /** The report kept with one scan (404 while it runs or when it saved nothing). */
-export const useScanReport = (runId: string) => useQuery({
-  queryKey: ['exposure', 'report', runId], queryFn: () => api.get<ScanReport>(`/exposure/scans/${enc(runId)}/report`), retry: false,
+export const useScanReport = (runId: string, enabled = true) => useQuery({
+  queryKey: ['exposure', 'report', runId], queryFn: () => api.get<ScanReport>(`/exposure/scans/${enc(runId)}/report`), retry: false, enabled,
 })
 
 type Rows = { hosts: Host; addresses: Address; services: Service; issues: Issue; scans: Scan }

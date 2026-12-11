@@ -569,6 +569,10 @@
       "upstream_not_run": "Earlier step did not run",
       "not_reached": "Not reached"
     },
+    "leftOut": "Left out",
+    "stepsLeftOut": "Left out by this scan's settings: {{list}}",
+    "changeAutoSettings": "Change the automatic scan settings",
+    "changeScanSettings": "Open the scan settings",
     "openEngine": "Open the scanner",
     "runRemaining": "Run the remaining steps",
     "stepsNotRunWhy_one": "{{count}} step did not run: {{why}}",

@@ -177,7 +177,8 @@ func (s *Service) views(ctx context.Context, fs []Finding) ([]View, error) {
 	out := make([]View, len(fs))
 	for i, f := range fs {
 		out[i] = ref.view(f)
-		out[i].SafeCheck = s.cfg.SafeCheck != nil && s.cfg.SafeCheck(f.CVE) && out[i].Device.HasIP()
+		// a public target is outside the network: no safe check of the box reaches it
+		out[i].SafeCheck = s.cfg.SafeCheck != nil && s.cfg.SafeCheck(f.CVE) && out[i].Device.HasIP() && out[i].Device.Public == nil
 	}
 	return out, nil
 }
@@ -192,13 +193,22 @@ type refs struct {
 func (s *Service) refs(ctx context.Context, assets, lines, cves []string) (refs, error) {
 	var r refs
 	var err error
-	if r.assets, err = s.cfg.Inventory.Assets(ctx, assets); err != nil {
+	if r.assets, err = s.assetsOf(ctx, assets); err != nil {
 		return r, fmt.Errorf("findings: reading devices: %w", err)
 	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return r, err
+	}
 	r.lines = map[string]Line{}
-	if len(lines) > 0 {
-		if r.lines, err = s.cfg.Inventory.Lines(ctx, lines); err != nil {
+	if lan := slices.DeleteFunc(slices.Clone(lines), isPublic); len(lan) > 0 {
+		if r.lines, err = s.cfg.Inventory.Lines(ctx, lan); err != nil {
 			return r, fmt.Errorf("findings: reading software lines: %w", err)
+		}
+	}
+	for _, id := range lines {
+		if l, ok := ps.lines[id]; ok {
+			r.lines[id] = l
 		}
 	}
 	r.scores = map[string]CVSS{}
@@ -208,6 +218,30 @@ func (s *Service) refs(ctx context.Context, assets, lines, cves []string) (refs,
 		}
 	}
 	return r, nil
+}
+
+// assetsOf is the devices of ids as the lists name them: inventory's, and the public targets of ctx's read (publicset.go).
+func (s *Service) assetsOf(ctx context.Context, ids []string) (map[string]AssetView, error) {
+	lan := slices.DeleteFunc(slices.Clone(ids), isPublic)
+	out, err := s.cfg.Inventory.Assets(ctx, lan)
+	if err != nil || len(lan) == len(ids) {
+		return out, err
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all := make(map[string]AssetView, len(ids))
+	for id, a := range out {
+		all[id] = a
+	}
+	out = all
+	for _, id := range ids {
+		if a, ok := ps.assets[id]; ok {
+			out[id] = a
+		}
+	}
+	return out, nil
 }
 
 func (r refs) view(f Finding) View {
@@ -352,12 +386,20 @@ func (s *Service) listViews(ctx context.Context, fs []Finding) ([]View, error) {
 // ---- the API shape of the view (contract.ts, "The findings model") ----
 
 type deviceRefJS struct {
-	ID      string  `json:"id"`
-	Name    string  `json:"name"`
-	IP      *string `json:"ip"`
-	Kind    string  `json:"kind"`
-	Added   bool    `json:"added"`
-	Ignored bool    `json:"ignored"`
+	ID      string       `json:"id"`
+	Name    string       `json:"name"`
+	IP      *string      `json:"ip"`
+	Kind    string       `json:"kind"`
+	Added   bool         `json:"added"`
+	Ignored bool         `json:"ignored"`
+	Public  *publicRefJS `json:"public"`
+}
+
+// publicRefJS is contract.ts DeviceRef.public: the External exposure target a device row is.
+type publicRefJS struct {
+	TargetID string  `json:"target_id"`
+	Kind     string  `json:"kind"`
+	Parent   *string `json:"parent"`
 }
 
 func deviceRef(a AssetView) deviceRefJS {
@@ -366,6 +408,9 @@ func deviceRef(a AssetView) deviceRefJS {
 	if a.HasIP() {
 		ip := a.IP
 		d.IP = &ip
+	}
+	if t := a.Public; t != nil {
+		d.Public = &publicRefJS{TargetID: t.ID, Kind: t.Kind, Parent: optional(t.ParentValue)}
 	}
 	return d
 }

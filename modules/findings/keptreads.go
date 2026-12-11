@@ -226,7 +226,7 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	}
 	e := k.m[keptKey(op, raw)]
 	if k.inline || e == nil {
-		v, err := op.compute(ctx, k.svc, raw)
+		v, err := op.compute(withPublic(ctx, k.publicSource()), k.svc, raw)
 		if err != nil {
 			return nil, false, err
 		}
@@ -312,7 +312,7 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 	go func() {
 		cctx, cancel := context.WithTimeout(k.life(ctx), keptTimeout)
 		defer cancel()
-		v, err := e.op.compute(cctx, k.svc, e.args)
+		v, err := e.op.compute(withPublic(cctx, k.publicSource()), k.svc, e.args) // one read of the public issues per answer
 		var body []byte
 		if err == nil {
 			body, err = json.Marshal(v)

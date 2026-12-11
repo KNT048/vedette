@@ -29,12 +29,12 @@ func TestApplyPublicSignals_WritesOnlyTheRowsThatChanged(t *testing.T) {
 	}
 	apply := func(at time.Time, sigs []publicSignal) []string {
 		t.Helper()
-		before, err := s.MatchChanges(ctx, 0)
+		before, err := s.MatchChanges(t.Context(), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(t, db, func(tx *sql.Tx) error { return applyPublicSignals(ctx, tx, at, pocGitHubFeedID, sigs) })
-		ch, err := s.MatchChanges(ctx, before.Seq)
+		write(t, db, func(tx *sql.Tx) error { return applyPublicSignals(t.Context(), tx, at, pocGitHubFeedID, sigs) })
+		ch, err := s.MatchChanges(t.Context(), before.Seq)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,12 +136,12 @@ func TestApplyTemplates_WritesOnlyTheRowsThatChanged(t *testing.T) {
 	ctx := t.Context()
 	apply := func(at time.Time, tmpls []Template) []string {
 		t.Helper()
-		before, err := s.MatchChanges(ctx, 0)
+		before, err := s.MatchChanges(t.Context(), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(t, db, func(tx *sql.Tx) error { _, err := applyTemplates(ctx, tx, at, tmpls); return err })
-		ch, err := s.MatchChanges(ctx, before.Seq)
+		write(t, db, func(tx *sql.Tx) error { _, err := applyTemplates(t.Context(), tx, at, tmpls); return err })
+		ch, err := s.MatchChanges(t.Context(), before.Seq)
 		if err != nil || ch.All {
 			t.Fatalf("%+v %v", ch, err)
 		}

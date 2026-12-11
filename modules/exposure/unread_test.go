@@ -521,8 +521,8 @@ func TestUnread_AJavaScriptLibraryCVEClosesOnlyOnAPageZAPRead(t *testing.T) {
 
 // webMatchEnv is a scan of ipA whose port 80 nmap read as Apache httpd 2.4.58 (a CPE, no exploited CVE) and whose page there ZAP
 // reads with report: a JavaScript library, a PHP version in X-Powered-By and an OpenSSL version in Server each name a CVE the list
-// carries when it is the vulnerable one. It returns the fake ZAP, the matcher, the target and the runner's content.
-func webMatchEnv(t *testing.T) (*env, *fakeWeb, *fakeLookupMatcher, string, Content) {
+// carries when it is the vulnerable one. It returns the fake ZAP, the target and the runner's content.
+func webMatchEnv(t *testing.T) (*env, *fakeWeb, string, Content) {
 	t.Helper()
 	e := newEnv(t)
 	added := "2025-01-23"
@@ -535,7 +535,7 @@ func webMatchEnv(t *testing.T) (*env, *fakeWeb, *fakeLookupMatcher, string, Cont
 		{IP: ipA, Port: 80, Name: "http", Method: "probed", Product: "Apache httpd", Version: "2.4.58", CPE: "cpe:/a:apache:http_server:2.4.58"}}}}
 	w := &fakeWeb{}
 	e.wire(w)
-	return e, w, m, e.committedIP(ipA).ID, Content{Ports: []PortRow{{IP: ipA, Port: 80, Service: "http", HTTP: true}}}
+	return e, w, e.committedIP(ipA).ID, Content{Ports: []PortRow{{IP: ipA, Port: 80, Service: "http", HTTP: true}}}
 }
 
 // zapPageWith is ZAP's report of page with the JavaScript library jquery 3.4.1 (lib), and the response headers given.
@@ -560,7 +560,7 @@ func zapPageWith(t *testing.T, page string, lib bool, poweredBy, server string) 
 // only that header showing a version of the same product the comparison decided closes it.
 func TestUnread_AHeaderVersionCVEClosesOnlyByThatHeader(t *testing.T) {
 	t.Parallel()
-	e, w, _, id, runner := webMatchEnv(t)
+	e, w, id, runner := webMatchEnv(t)
 	const cve = "CVE-2024-4577"
 	php := func() map[string]int { return e.issueStates("match", cve) }
 	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.1.10", "") }
@@ -593,7 +593,7 @@ func TestUnread_AHeaderVersionCVEClosesOnlyByThatHeader(t *testing.T) {
 // read again what it rests on.
 func TestUnread_StoredMatchIssuesWithoutHowTheyMatched(t *testing.T) {
 	t.Parallel()
-	e, w, _, id, runner := webMatchEnv(t)
+	e, w, id, runner := webMatchEnv(t)
 	const lib, php = "CVE-2020-11023", "CVE-2024-4577"
 	w.report = func(p string) []byte { return zapPageWith(t, p, true, "PHP/8.1.10", "") }
 	e.rescan(id, runner)

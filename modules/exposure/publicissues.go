@@ -10,8 +10,8 @@ import (
 )
 
 // PublicIssueRow is one issue of a public target that names a CVE, as the findings read model takes it (the binary hands it to
-// findings' PublicSource; this module imports no findings). Unlike ExploitedIssueView it carries every state and no list decides
-// which are shown: findings applies its own exploited rule to the CVEs.
+// findings' PublicSource; this module imports no findings). It carries every state and no list decides which are
+// shown: findings applies its own exploited rule to the CVEs.
 type PublicIssueRow struct {
 	ID            string
 	Target        PublicTargetRow
@@ -49,8 +49,8 @@ type PublicTargetRow struct {
 }
 
 // PublicIssues returns every issue that names a CVE, of every target, in every state, in one read with no limit: findings counts
-// the public targets' findings from them at every computation. Its fields are the ones ExploitedIssues states (the basis, its strong
-// rule, a WordPress component's site as the host), and what findings needs to key the fix of an issue as a LAN line of the same
+// the public targets' findings from them at every computation. Its fields are the basis, its strong
+// rule and a WordPress component's site as the host,, and what findings needs to key the fix of an issue as a LAN line of the same
 // product is keyed. A row that cannot be read is left out with a warning: one bad row never takes the lists down.
 func (s *Service) PublicIssues(ctx context.Context) ([]PublicIssueRow, error) {
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT i.id, i.target_id, t.value, t.kind, coalesce(t.parent_id, ''), coalesce(p.value, ''),

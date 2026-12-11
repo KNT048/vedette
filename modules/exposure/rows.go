@@ -159,8 +159,8 @@ type IssueDetail struct {
 	ZAP *IssueZAP `json:"zap,omitempty"`
 }
 
-// storedDetail is an issue's detail as exp_issue.detail stores it: IssueDetail (what the issue lists show) and what only the exploited
-// band reads (ExploitedIssues): Match, on an issue of the match engine, how the CVE was matched; OpenVAS, on an issue of the openvas
+// storedDetail is an issue's detail as exp_issue.detail stores it: IssueDetail (what the issue lists show) and what only public issues
+// read (PublicIssues): Match, on an issue of the match engine, how the CVE was matched; OpenVAS, on an issue of the openvas
 // engine, the result's quality of detection. Both nil on the other engines and on an issue stored before they were kept.
 type storedDetail struct {
 	IssueDetail

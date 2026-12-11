@@ -648,20 +648,16 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestContract_INV50_WordPressHTTPAndHTTPSAreOneSite`), `TestDeepSettings_WordPressReadsTakeTheIPTargetsWebSettings`,
   `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`, `TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads`,
   `TestExposureMatcher_CPE23Strings`, `TestExposureMatcher_WordPressComponents`.
-- **INV-51** (S-EXP-2; `exploited.go`, `writer.go`, `reuse.go`; `publicissues.go`; `cmd/vedette` `exposurepublic.go`, `exposurematch.go`) **The open issues
-  that name a CVE an exploited list names now are one list for Home and Findings, each with how it was found.** `ExploitedIssues` (`GET
-  /exposure/issues/exploited`) reads every open issue with a CVE, keeps
-  the CVEs exploited now by the rule the exposure alerts use (`Config.Exploited`), with the exploited list's ransomware flag (the Matcher's `ExploitedLookup`; Feeds off leaves it false), an unreadable row skipped and logged, and states its
+- **INV-51** (S-EXP-2; `exploited.go`, `writer.go`, `reuse.go`; `publicissues.go`; `cmd/vedette` `exposurepublic.go`, `exposurematch.go`) **The issues that
+  name a CVE of a public target are read by findings, each with how it was found.** An issue states its
   basis: a match issue's own (`version`, `product`, `js_library`, `template`), `template` for nuclei, an nmap script or a ZAP active rule that
-  confirmed the finding, `openvas` with the result's QoD. Strong: a version without a distribution's possible backport, a template, or
-  OpenVAS at QoD 95 or more (an active check; a banner's version is 80). The order is strong, severity, ransomware, then the last seen
-  first; at most 500 with the total. A match issue stores how it was matched and an OpenVAS one its QoD in its detail
+  confirmed the finding, `openvas` with the result's QoD (`issueBasis`). Strong (`strongBasis`): a version without a distribution's possible backport, a template, or
+  OpenVAS at QoD 95 or more (an active check; a banner's version is 80). A match issue stores how it was matched and an OpenVAS one its QoD in its detail
   (`storedDetail`: `match` with the product, version and first fixed release the matcher read, `openvas`), written at every scan and
   kept by a reuse; `match` also keeps `cpe` (the CPE base the matcher compared, "a:php:php") and `fix` (`IssueFix`: findings' `FixOf` kind, version, channel), which an issue written before has only after its next scan (no migration); the issue lists do not show them (their contract has no such field). An issue stored before reads its basis from
   its evidence line and its backport from its severity (high on a version basis), with no product, version, fix or QoD. A WordPress
   component's issue, bound to no service, takes its site's address and port from its key (`wpSiteOf`)
-  (`TestExploitedIssues_StrongFirstWithHowEachWasFound`, `TestExploitedIssues_StopsAtTheMaxAndCountsEvery`,
-  `TestExploitedIssues_TheEndpoint`, `TestIssues_MatchAndOpenVASKeepHowTheyFound`). **Public issues reach findings, not Home alone:** `PublicIssues`
+  (`TestIssues_MatchAndOpenVASKeepHowTheyFound`). **Public issues reach findings:** `PublicIssues`
   returns every issue with a CVE of every target, in every state (open, handled, gone), with no cap and no exploited filter, with the
   fields above plus the target (and its parent), service, host and port, the CPE, product, version, fix, and how it was handled; the
   binary hands it to findings through `findings.PublicSource` (`cmd/vedette/exposurepublic.go`), and findings counts them in its open

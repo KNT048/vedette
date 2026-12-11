@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { scheduleQueryKey } from '@/components/schedule/api'
-import type { Address, AutoScanEdit, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, ExploitedIssues, Greenbone, Host, Issue, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
+import type { Address, AutoScanEdit, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, Greenbone, Host, Issue, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
 
 const enc = encodeURIComponent
 
@@ -37,11 +37,6 @@ export function useRows<K extends keyof Rows>(id: string, kind: K, o: { enabled?
   })
 }
 
-/** The open issues of every public target that carry an exploited CVE (Findings' External groups): read only while they are shown, and never
- *  while External exposure is off (the caller passes `enabled`). */
-export const useExploitedIssues = (enabled: boolean) => useQuery({
-  queryKey: ['exposure', 'exploited'], queryFn: () => api.get<ExploitedIssues>('/exposure/issues/exploited'), enabled, retry: false,
-})
 
 function useInvalidate() {
   const qc = useQueryClient()

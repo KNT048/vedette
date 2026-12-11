@@ -67,13 +67,13 @@ func TestPublicIssues_EveryStateWithItsFields(t *testing.T) {
 	}
 }
 
-// There is no cap: findings counts every public issue, so a list longer than the band's 500 is read whole.
+// There is no cap: findings counts every public issue, so a long list is read whole.
 func TestPublicIssues_NoCap(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	d := e.addVerifiedDomain()
 	at := store.FormatTS(e.clock.Now())
-	const n = ExploitedMax + 25
+	const n = 525
 	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
 		for i := range n {
 			if _, err := tx.ExecContext(e.ctx(), `INSERT INTO exp_issue (id, target_id, engine, key, title, severity, cves, detail, state, first_seen, last_seen, last_run_id)

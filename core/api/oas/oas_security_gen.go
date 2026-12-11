@@ -170,7 +170,6 @@ var operationRolesSession = map[string][]string{
 	ExposureDeleteExposureTreeIDOperation:                    []string{},
 	ExposureDeleteExposureTreeIDAutoScanOperation:            []string{},
 	ExposureGetExposureGreenboneOperation:                    []string{},
-	ExposureGetExposureIssuesExploitedOperation:              []string{},
 	ExposureGetExposureScansRunIDReportOperation:             []string{},
 	ExposureGetExposureTreeOperation:                         []string{},
 	ExposureGetExposureTreeIDOperation:                       []string{},

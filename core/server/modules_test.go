@@ -192,7 +192,6 @@ var contractRoutes = map[string][]string{
 		"DELETE /exposure/tree/{id}",
 		"DELETE /exposure/tree/{id}/auto-scan",
 		"GET /exposure/greenbone",
-		"GET /exposure/issues/exploited",
 		"GET /exposure/scans/{run_id}/report",
 		"GET /exposure/tree",
 		"GET /exposure/tree/{id}",

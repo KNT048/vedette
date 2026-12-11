@@ -1038,14 +1038,6 @@ type Handler interface {
 	//
 	// GET /exposure/greenbone
 	ExposureGetExposureGreenbone(ctx context.Context) (*ExposureGetExposureGreenboneOK, error)
-	// ExposureGetExposureIssuesExploited implements exposure_get_exposure_issues_exploited operation.
-	//
-	// Open issues of the public targets that name a CVE an exploited list names now (the band of Findings
-	// and the public candidates of Home): strong first, then the most severe, then ransomware, then the
-	// last seen first, at most 500. 404 while External exposure is off, as every route of the module.
-	//
-	// GET /exposure/issues/exploited
-	ExposureGetExposureIssuesExploited(ctx context.Context) (*ExposureGetExposureIssuesExploitedOK, error)
 	// ExposureGetExposureScansRunIDReport implements exposure_get_exposure_scans_run_id_report operation.
 	//
 	// The report of one external scan, kept with it when it ended: what opened and closed since the

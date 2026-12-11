@@ -461,6 +461,23 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`feeds_line_cve.only_builds`, `LineCover.OnlyBuilds`); one of any other component, or none named, for every build.
   `TestParseNodeLines_Count`, `TestParseNodeLines_FailsClosed`, `TestParseEOL_Count`, `TestLineSourcesPull`, `TestOracleLines_Count`,
   `TestOracleLines_FailsClosed`, `TestOracleLinesPull`, `TestOracleLines_OwnBuildParts`.
+  Each source has a rank in findings' source precedence (line-sources.json `rank`: `vendor`, the default, or `reviewed_database`),
+  given with its covers (`LineCover.Rank`, `LineCover.Listed`). The reviewed Go databases (`osv-go`, on by default, every 24 hours, rank
+  `reviewed_database`, listed `osv_ranges`, absent `unknown`) are OSV.dev's Go all.zip (`lines_osv.go`): one conditional GET (the last
+  archive's `ETag`/`Last-Modified` after a good pull; a 304 keeps the stored statements, and a CVE that entered the catalogue since is
+  read when the archive next changes), independent of the devices, read whole under its own `zipLimits` (64 MiB, 60,000 files, 1 MiB a
+  file, 400 MiB unpacked; a cut, damaged or oversized archive, or one with no GHSA or GO file, fails the pull and keeps what is stored).
+  Only GitHub's reviewed advisories (`database_specific.github_reviewed` true) and the Go database's REVIEWED entries count; a withdrawn
+  record, a malicious-package record (MAL, never read) and one with no CVE alias state nothing. Of each package line-sources.json names
+  for a catalogue product (`osv`: "Go:<module path>"), every SEMVER range is one `feeds_line_status` row (`line` is the range's first
+  release, "0" from the first release; `introduced`, `fixed` or `last_affected`), releases without "v" or "+incompatible", "introduced 0"
+  of a `/vN` module path that major's first release ("2.0.0"). A record whose ranges of a named package do not read (another range type,
+  an event Vedette does not read, a pre-release or other build suffix, a bound of another major than the path's, ranges out of order or
+  overlapping) drops its CVEs for that product, as do two records stating one package's ranges of a CVE differently (GitHub and Go
+  disagreeing: fail closed); a product several packages name takes the ranges of each, which must not overlap. The statement links
+  GitHub's advisory page of its first GHSA record, else the Go database's page, and is dated by its earliest record's publication.
+  A distribution's own build of the product is never read by it (findings M-13). `TestParseOSVGo_Caddy`,
+  `TestParseOSVGo_ReviewedAndWhole`, `TestParseOSVGo_ArchiveFailsClosed`, `TestOSVGoPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

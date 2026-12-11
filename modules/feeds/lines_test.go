@@ -220,6 +220,12 @@ func TestLineSources_Data(t *testing.T) {
 		`{"sources":[{"source":"nodejs-security-wg","name":"X","products":["nodejs"],"listed":"semver_range","absent":"maybe"}]}`,
 		`{"sources":[{"source":"nodejs-security-wg","name":"X","products":["no-such-product"],"listed":"semver_range","absent":"unknown"}]}`,
 		`{"sources":[],"support":[{"source":"endoflife-date","products":{"no-such-product":"x"}}]}`,
+		`{"sources":[{"source":"nodejs-security-wg","name":"X","products":["nodejs"],"listed":"semver_range","absent":"unknown","rank":"best"}]}`,
+		`{"sources":[{"source":"osv-go","name":"X","products":["caddy"],"listed":"osv_ranges","absent":"unknown"}]}`,
+		`{"sources":[{"source":"osv-go","name":"X","products":["caddy"],"listed":"osv_ranges","absent":"unaffected_if_supported","osv":{"caddy":["Go:github.com/caddyserver/caddy/v2"]}}]}`,
+		`{"sources":[{"source":"osv-go","name":"X","products":["caddy"],"listed":"semver_range","absent":"unknown","osv":{"caddy":["Go:github.com/caddyserver/caddy/v2"]}}]}`,
+		`{"sources":[{"source":"osv-go","name":"X","products":["caddy"],"listed":"osv_ranges","absent":"unknown","osv":{"caddy":["npm:caddy"]}}]}`,
+		`{"sources":[{"source":"osv-go","name":"X","products":["caddy","nodejs"],"listed":"osv_ranges","absent":"unknown","osv":{"caddy":["Go:github.com/caddyserver/caddy/v2"]}}]}`,
 		`{"sources":[],"extra":1}`} {
 		if _, err := parseLineSources([]byte(bad)); err == nil {
 			t.Errorf("%s was read", bad)

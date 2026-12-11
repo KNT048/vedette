@@ -789,6 +789,7 @@ func (a findingsFeeds) buildEntries(ctx context.Context, g *matchKept, cves []st
 		v := &vulns[i]
 		exactKept(v)
 		v.Affected, v.Distro, v.UnlistedUnaffected, v.VendorLists = exact(v.Affected), exact(v.Distro), exact(v.UnlistedUnaffected), exact(v.VendorLists)
+		v.StatedUnaffected = exact(v.StatedUnaffected)
 		g.intern(v)
 		asked[v.CVE].v = v
 	}

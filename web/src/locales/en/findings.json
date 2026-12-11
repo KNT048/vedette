@@ -1575,6 +1575,18 @@
       "coveredTo": "Covered by the update to {{version}}",
       "coveredMove": "Needs a supported release"
     },
+    "distro": {
+      "cves_one": "{{n}} CVE",
+      "cves_other": "{{n}} CVEs",
+      "devices_one": "{{count}} device",
+      "devices_other": "{{count}} devices",
+      "line": "{{distro}} has not assessed {{cves}} for {{release}} yet. Vedette checks {{distro}}'s data daily.",
+      "across": "{{distro}} {{release}}: {{cves}} not assessed on {{devices}}",
+      "daily": "Vedette checks {{distro}}'s data daily.",
+      "more": "and {{n}} more",
+      "exploited": "{{distro}} is still assessing this exploited CVE for {{release}}",
+      "exploitedAny": "The distribution is still assessing this exploited CVE for this release"
+    },
     "ai": {
       "running": "Your AI is checking {{done}} of {{total}}",
       "last": "Last check {{date}}",

@@ -103180,6 +103180,10 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) encodeFields(e *jx.Enco
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -103205,7 +103209,7 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) encodeFields(e *jx.Enco
 	}
 }
 
-var jsonFieldsNameOfExposureDeleteExposureTreeIDAutoScanOKLastScan = [13]string{
+var jsonFieldsNameOfExposureDeleteExposureTreeIDAutoScanOKLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -103213,12 +103217,13 @@ var jsonFieldsNameOfExposureDeleteExposureTreeIDAutoScanOKLastScan = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposureDeleteExposureTreeIDAutoScanOKLastScan from json.
@@ -103306,8 +103311,18 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) e
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -103317,7 +103332,7 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -103327,7 +103342,7 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -103337,7 +103352,7 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -103349,7 +103364,7 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -103359,7 +103374,7 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -103379,7 +103394,7 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) e
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -103642,6 +103657,46 @@ func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) MarshalJSON() ([]byt
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposureDeleteExposureTreeIDAutoScanOKLastScanSet as json.
+func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposureDeleteExposureTreeIDAutoScanOKLastScanSet from json.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposureDeleteExposureTreeIDAutoScanOKLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposureDeleteExposureTreeIDAutoScanOKLastScanSet(v) {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanSetAutomatic:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanSetAutomatic
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanSetManual:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanSetManual
+	default:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -105816,6 +105871,10 @@ func (s *ExposureGetExposureScansRunIDReportOK) encodeFields(e *jx.Encoder) {
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("target")
 		e.Str(s.Target)
 	}
@@ -105833,7 +105892,7 @@ func (s *ExposureGetExposureScansRunIDReportOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfExposureGetExposureScansRunIDReportOK = [20]string{
+var jsonFieldsNameOfExposureGetExposureScansRunIDReportOK = [21]string{
 	0:  "baseline",
 	1:  "closed_services",
 	2:  "closed_services_total",
@@ -105851,9 +105910,10 @@ var jsonFieldsNameOfExposureGetExposureScansRunIDReportOK = [20]string{
 	14: "outcome_reason",
 	15: "risky_services",
 	16: "run_id",
-	17: "target",
-	18: "target_id",
-	19: "top_issues",
+	17: "set",
+	18: "target",
+	19: "target_id",
+	20: "top_issues",
 }
 
 // Decode decodes ExposureGetExposureScansRunIDReportOK from json.
@@ -106089,8 +106149,18 @@ func (s *ExposureGetExposureScansRunIDReportOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "target":
+		case "set":
 			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "target":
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Target = string(v)
@@ -106102,7 +106172,7 @@ func (s *ExposureGetExposureScansRunIDReportOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target\"")
 			}
 		case "target_id":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -106114,7 +106184,7 @@ func (s *ExposureGetExposureScansRunIDReportOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "top_issues":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				s.TopIssues = make([]ExposureGetExposureScansRunIDReportOKTopIssuesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -106143,7 +106213,7 @@ func (s *ExposureGetExposureScansRunIDReportOK) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b10111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -107576,6 +107646,46 @@ func (s ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) MarshalJSON(
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposureGetExposureScansRunIDReportOKSet as json.
+func (s ExposureGetExposureScansRunIDReportOKSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposureGetExposureScansRunIDReportOKSet from json.
+func (s *ExposureGetExposureScansRunIDReportOKSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposureGetExposureScansRunIDReportOKSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposureGetExposureScansRunIDReportOKSet(v) {
+	case ExposureGetExposureScansRunIDReportOKSetAutomatic:
+		*s = ExposureGetExposureScansRunIDReportOKSetAutomatic
+	case ExposureGetExposureScansRunIDReportOKSetManual:
+		*s = ExposureGetExposureScansRunIDReportOKSetManual
+	default:
+		*s = ExposureGetExposureScansRunIDReportOKSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposureGetExposureScansRunIDReportOKSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -112229,6 +112339,10 @@ func (s *ExposureGetExposureTreeIDOKLastScan) encodeFields(e *jx.Encoder) {
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -112254,7 +112368,7 @@ func (s *ExposureGetExposureTreeIDOKLastScan) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfExposureGetExposureTreeIDOKLastScan = [13]string{
+var jsonFieldsNameOfExposureGetExposureTreeIDOKLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -112262,12 +112376,13 @@ var jsonFieldsNameOfExposureGetExposureTreeIDOKLastScan = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposureGetExposureTreeIDOKLastScan from json.
@@ -112355,8 +112470,18 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -112366,7 +112491,7 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -112376,7 +112501,7 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -112386,7 +112511,7 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -112398,7 +112523,7 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -112408,7 +112533,7 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -112428,7 +112553,7 @@ func (s *ExposureGetExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -112691,6 +112816,46 @@ func (s ExposureGetExposureTreeIDOKLastScanMode) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposureGetExposureTreeIDOKLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposureGetExposureTreeIDOKLastScanSet as json.
+func (s ExposureGetExposureTreeIDOKLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposureGetExposureTreeIDOKLastScanSet from json.
+func (s *ExposureGetExposureTreeIDOKLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposureGetExposureTreeIDOKLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposureGetExposureTreeIDOKLastScanSet(v) {
+	case ExposureGetExposureTreeIDOKLastScanSetAutomatic:
+		*s = ExposureGetExposureTreeIDOKLastScanSetAutomatic
+	case ExposureGetExposureTreeIDOKLastScanSetManual:
+		*s = ExposureGetExposureTreeIDOKLastScanSetManual
+	default:
+		*s = ExposureGetExposureTreeIDOKLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposureGetExposureTreeIDOKLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposureGetExposureTreeIDOKLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -114252,6 +114417,10 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) encodeFields(e *jx.Encoder) 
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -114277,7 +114446,7 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) encodeFields(e *jx.Encoder) 
 	}
 }
 
-var jsonFieldsNameOfExposureGetExposureTreeIDScansOKItemsItem = [13]string{
+var jsonFieldsNameOfExposureGetExposureTreeIDScansOKItemsItem = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -114285,12 +114454,13 @@ var jsonFieldsNameOfExposureGetExposureTreeIDScansOKItemsItem = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposureGetExposureTreeIDScansOKItemsItem from json.
@@ -114378,8 +114548,18 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -114389,7 +114569,7 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -114399,7 +114579,7 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -114409,7 +114589,7 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -114421,7 +114601,7 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -114431,7 +114611,7 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -114451,7 +114631,7 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) Decode(d *jx.Decoder) error 
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -114714,6 +114894,46 @@ func (s ExposureGetExposureTreeIDScansOKItemsItemMode) MarshalJSON() ([]byte, er
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposureGetExposureTreeIDScansOKItemsItemMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposureGetExposureTreeIDScansOKItemsItemSet as json.
+func (s ExposureGetExposureTreeIDScansOKItemsItemSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposureGetExposureTreeIDScansOKItemsItemSet from json.
+func (s *ExposureGetExposureTreeIDScansOKItemsItemSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposureGetExposureTreeIDScansOKItemsItemSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposureGetExposureTreeIDScansOKItemsItemSet(v) {
+	case ExposureGetExposureTreeIDScansOKItemsItemSetAutomatic:
+		*s = ExposureGetExposureTreeIDScansOKItemsItemSetAutomatic
+	case ExposureGetExposureTreeIDScansOKItemsItemSetManual:
+		*s = ExposureGetExposureTreeIDScansOKItemsItemSetManual
+	default:
+		*s = ExposureGetExposureTreeIDScansOKItemsItemSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposureGetExposureTreeIDScansOKItemsItemSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposureGetExposureTreeIDScansOKItemsItemSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -118369,6 +118589,10 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) encodeFields(e *jx.Encoder)
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -118394,7 +118618,7 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) encodeFields(e *jx.Encoder)
 	}
 }
 
-var jsonFieldsNameOfExposureGetExposureTreeOKItemsItemLastScan = [13]string{
+var jsonFieldsNameOfExposureGetExposureTreeOKItemsItemLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -118402,12 +118626,13 @@ var jsonFieldsNameOfExposureGetExposureTreeOKItemsItemLastScan = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposureGetExposureTreeOKItemsItemLastScan from json.
@@ -118495,8 +118720,18 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Decode(d *jx.Decoder) error
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -118506,7 +118741,7 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Decode(d *jx.Decoder) error
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -118516,7 +118751,7 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Decode(d *jx.Decoder) error
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -118526,7 +118761,7 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Decode(d *jx.Decoder) error
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -118538,7 +118773,7 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Decode(d *jx.Decoder) error
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -118548,7 +118783,7 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Decode(d *jx.Decoder) error
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -118568,7 +118803,7 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) Decode(d *jx.Decoder) error
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -118831,6 +119066,46 @@ func (s ExposureGetExposureTreeOKItemsItemLastScanMode) MarshalJSON() ([]byte, e
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposureGetExposureTreeOKItemsItemLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposureGetExposureTreeOKItemsItemLastScanSet as json.
+func (s ExposureGetExposureTreeOKItemsItemLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposureGetExposureTreeOKItemsItemLastScanSet from json.
+func (s *ExposureGetExposureTreeOKItemsItemLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposureGetExposureTreeOKItemsItemLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposureGetExposureTreeOKItemsItemLastScanSet(v) {
+	case ExposureGetExposureTreeOKItemsItemLastScanSetAutomatic:
+		*s = ExposureGetExposureTreeOKItemsItemLastScanSetAutomatic
+	case ExposureGetExposureTreeOKItemsItemLastScanSetManual:
+		*s = ExposureGetExposureTreeOKItemsItemLastScanSetManual
+	default:
+		*s = ExposureGetExposureTreeOKItemsItemLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposureGetExposureTreeOKItemsItemLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposureGetExposureTreeOKItemsItemLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -122386,6 +122661,10 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) encodeFields(e *jx.Encoder) {
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -122411,7 +122690,7 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfExposurePatchExposureTreeIDOKLastScan = [13]string{
+var jsonFieldsNameOfExposurePatchExposureTreeIDOKLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -122419,12 +122698,13 @@ var jsonFieldsNameOfExposurePatchExposureTreeIDOKLastScan = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposurePatchExposureTreeIDOKLastScan from json.
@@ -122512,8 +122792,18 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -122523,7 +122813,7 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -122533,7 +122823,7 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -122543,7 +122833,7 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -122555,7 +122845,7 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -122565,7 +122855,7 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -122585,7 +122875,7 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -122848,6 +123138,46 @@ func (s ExposurePatchExposureTreeIDOKLastScanMode) MarshalJSON() ([]byte, error)
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposurePatchExposureTreeIDOKLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposurePatchExposureTreeIDOKLastScanSet as json.
+func (s ExposurePatchExposureTreeIDOKLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposurePatchExposureTreeIDOKLastScanSet from json.
+func (s *ExposurePatchExposureTreeIDOKLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposurePatchExposureTreeIDOKLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposurePatchExposureTreeIDOKLastScanSet(v) {
+	case ExposurePatchExposureTreeIDOKLastScanSetAutomatic:
+		*s = ExposurePatchExposureTreeIDOKLastScanSetAutomatic
+	case ExposurePatchExposureTreeIDOKLastScanSetManual:
+		*s = ExposurePatchExposureTreeIDOKLastScanSetManual
+	default:
+		*s = ExposurePatchExposureTreeIDOKLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposurePatchExposureTreeIDOKLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposurePatchExposureTreeIDOKLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -129992,6 +130322,10 @@ func (s *ExposurePostExposureTreeCreatedLastScan) encodeFields(e *jx.Encoder) {
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -130017,7 +130351,7 @@ func (s *ExposurePostExposureTreeCreatedLastScan) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfExposurePostExposureTreeCreatedLastScan = [13]string{
+var jsonFieldsNameOfExposurePostExposureTreeCreatedLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -130025,12 +130359,13 @@ var jsonFieldsNameOfExposurePostExposureTreeCreatedLastScan = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposurePostExposureTreeCreatedLastScan from json.
@@ -130118,8 +130453,18 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -130129,7 +130474,7 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -130139,7 +130484,7 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -130149,7 +130494,7 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -130161,7 +130506,7 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -130171,7 +130516,7 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -130191,7 +130536,7 @@ func (s *ExposurePostExposureTreeCreatedLastScan) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -130454,6 +130799,46 @@ func (s ExposurePostExposureTreeCreatedLastScanMode) MarshalJSON() ([]byte, erro
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposurePostExposureTreeCreatedLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposurePostExposureTreeCreatedLastScanSet as json.
+func (s ExposurePostExposureTreeCreatedLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposurePostExposureTreeCreatedLastScanSet from json.
+func (s *ExposurePostExposureTreeCreatedLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposurePostExposureTreeCreatedLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposurePostExposureTreeCreatedLastScanSet(v) {
+	case ExposurePostExposureTreeCreatedLastScanSetAutomatic:
+		*s = ExposurePostExposureTreeCreatedLastScanSetAutomatic
+	case ExposurePostExposureTreeCreatedLastScanSetManual:
+		*s = ExposurePostExposureTreeCreatedLastScanSetManual
+	default:
+		*s = ExposurePostExposureTreeCreatedLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposurePostExposureTreeCreatedLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposurePostExposureTreeCreatedLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -131909,6 +132294,10 @@ func (s *ExposurePostExposureTreeIDScanAccepted) encodeFields(e *jx.Encoder) {
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -131934,7 +132323,7 @@ func (s *ExposurePostExposureTreeIDScanAccepted) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfExposurePostExposureTreeIDScanAccepted = [13]string{
+var jsonFieldsNameOfExposurePostExposureTreeIDScanAccepted = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -131942,12 +132331,13 @@ var jsonFieldsNameOfExposurePostExposureTreeIDScanAccepted = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposurePostExposureTreeIDScanAccepted from json.
@@ -132035,8 +132425,18 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -132046,7 +132446,7 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -132056,7 +132456,7 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -132066,7 +132466,7 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -132078,7 +132478,7 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -132088,7 +132488,7 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -132108,7 +132508,7 @@ func (s *ExposurePostExposureTreeIDScanAccepted) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -132371,6 +132771,46 @@ func (s ExposurePostExposureTreeIDScanAcceptedMode) MarshalJSON() ([]byte, error
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposurePostExposureTreeIDScanAcceptedMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposurePostExposureTreeIDScanAcceptedSet as json.
+func (s ExposurePostExposureTreeIDScanAcceptedSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposurePostExposureTreeIDScanAcceptedSet from json.
+func (s *ExposurePostExposureTreeIDScanAcceptedSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposurePostExposureTreeIDScanAcceptedSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposurePostExposureTreeIDScanAcceptedSet(v) {
+	case ExposurePostExposureTreeIDScanAcceptedSetAutomatic:
+		*s = ExposurePostExposureTreeIDScanAcceptedSetAutomatic
+	case ExposurePostExposureTreeIDScanAcceptedSetManual:
+		*s = ExposurePostExposureTreeIDScanAcceptedSetManual
+	default:
+		*s = ExposurePostExposureTreeIDScanAcceptedSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposurePostExposureTreeIDScanAcceptedSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposurePostExposureTreeIDScanAcceptedSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -134798,6 +135238,10 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) encodeFields(e *jx.Enco
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -134823,7 +135267,7 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) encodeFields(e *jx.Enco
 	}
 }
 
-var jsonFieldsNameOfExposurePostExposureTreeIDVerifyOKNodeLastScan = [13]string{
+var jsonFieldsNameOfExposurePostExposureTreeIDVerifyOKNodeLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -134831,12 +135275,13 @@ var jsonFieldsNameOfExposurePostExposureTreeIDVerifyOKNodeLastScan = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposurePostExposureTreeIDVerifyOKNodeLastScan from json.
@@ -134924,8 +135369,18 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Decode(d *jx.Decoder) e
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -134935,7 +135390,7 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -134945,7 +135400,7 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -134955,7 +135410,7 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -134967,7 +135422,7 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -134977,7 +135432,7 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -134997,7 +135452,7 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) Decode(d *jx.Decoder) e
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -135260,6 +135715,46 @@ func (s ExposurePostExposureTreeIDVerifyOKNodeLastScanMode) MarshalJSON() ([]byt
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposurePostExposureTreeIDVerifyOKNodeLastScanSet as json.
+func (s ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposurePostExposureTreeIDVerifyOKNodeLastScanSet from json.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposurePostExposureTreeIDVerifyOKNodeLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposurePostExposureTreeIDVerifyOKNodeLastScanSet(v) {
+	case ExposurePostExposureTreeIDVerifyOKNodeLastScanSetAutomatic:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeLastScanSetAutomatic
+	case ExposurePostExposureTreeIDVerifyOKNodeLastScanSetManual:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeLastScanSetManual
+	default:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -140166,6 +140661,10 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) encodeFields(e *jx.Encoder
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -140191,7 +140690,7 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfExposurePutExposureTreeIDAutoScanOKLastScan = [13]string{
+var jsonFieldsNameOfExposurePutExposureTreeIDAutoScanOKLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -140199,12 +140698,13 @@ var jsonFieldsNameOfExposurePutExposureTreeIDAutoScanOKLastScan = [13]string{
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposurePutExposureTreeIDAutoScanOKLastScan from json.
@@ -140292,8 +140792,18 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -140303,7 +140813,7 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -140313,7 +140823,7 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -140323,7 +140833,7 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -140335,7 +140845,7 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -140345,7 +140855,7 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -140365,7 +140875,7 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) Decode(d *jx.Decoder) erro
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -140628,6 +141138,46 @@ func (s ExposurePutExposureTreeIDAutoScanOKLastScanMode) MarshalJSON() ([]byte, 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposurePutExposureTreeIDAutoScanOKLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposurePutExposureTreeIDAutoScanOKLastScanSet as json.
+func (s ExposurePutExposureTreeIDAutoScanOKLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposurePutExposureTreeIDAutoScanOKLastScanSet from json.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposurePutExposureTreeIDAutoScanOKLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposurePutExposureTreeIDAutoScanOKLastScanSet(v) {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanSetAutomatic:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanSetAutomatic
+	case ExposurePutExposureTreeIDAutoScanOKLastScanSetManual:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanSetManual
+	default:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -144890,6 +145440,10 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) encodeFields(e *jx.Enc
 		e.Str(s.RunID)
 	}
 	{
+		e.FieldStart("set")
+		s.Set.Encode(e)
+	}
+	{
 		e.FieldStart("started_at")
 		s.StartedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -144915,7 +145469,7 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) encodeFields(e *jx.Enc
 	}
 }
 
-var jsonFieldsNameOfExposurePutExposureTreeIDDeepSettingsOKLastScan = [13]string{
+var jsonFieldsNameOfExposurePutExposureTreeIDDeepSettingsOKLastScan = [14]string{
 	0:  "counts",
 	1:  "ended_at",
 	2:  "error",
@@ -144923,12 +145477,13 @@ var jsonFieldsNameOfExposurePutExposureTreeIDDeepSettingsOKLastScan = [13]string
 	4:  "queued_at",
 	5:  "requested_by",
 	6:  "run_id",
-	7:  "started_at",
-	8:  "status",
-	9:  "stop_reason",
-	10: "target_id",
-	11: "trigger",
-	12: "waiting_for",
+	7:  "set",
+	8:  "started_at",
+	9:  "status",
+	10: "stop_reason",
+	11: "target_id",
+	12: "trigger",
+	13: "waiting_for",
 }
 
 // Decode decodes ExposurePutExposureTreeIDDeepSettingsOKLastScan from json.
@@ -145016,8 +145571,18 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Decode(d *jx.Decoder) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"run_id\"")
 			}
-		case "started_at":
+		case "set":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Set.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"set\"")
+			}
+		case "started_at":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -145027,7 +145592,7 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -145037,7 +145602,7 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "stop_reason":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -145047,7 +145612,7 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "target_id":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TargetID = string(v)
@@ -145059,7 +145624,7 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
 		case "trigger":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -145069,7 +145634,7 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "waiting_for":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -145089,7 +145654,7 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) Decode(d *jx.Decoder) 
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -145352,6 +145917,46 @@ func (s ExposurePutExposureTreeIDDeepSettingsOKLastScanMode) MarshalJSON() ([]by
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScanMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ExposurePutExposureTreeIDDeepSettingsOKLastScanSet as json.
+func (s ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ExposurePutExposureTreeIDDeepSettingsOKLastScanSet from json.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ExposurePutExposureTreeIDDeepSettingsOKLastScanSet to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ExposurePutExposureTreeIDDeepSettingsOKLastScanSet(v) {
+	case ExposurePutExposureTreeIDDeepSettingsOKLastScanSetAutomatic:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKLastScanSetAutomatic
+	case ExposurePutExposureTreeIDDeepSettingsOKLastScanSetManual:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKLastScanSetManual
+	default:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKLastScanSet(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

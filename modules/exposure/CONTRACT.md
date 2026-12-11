@@ -330,7 +330,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `max_hosts` 1, and its port list leaves out the ports to skip. A skipped port is not observed (INV-45): it is dropped
   from what the runner and the sweep report, gets no engine, liveness check or re-check, and its stored row keeps its state and
   issues (`dropSkipped`, `observation`). The check step names the settings a run used (an automatic run says "This target's automatic scan settings") and
-  `exp_scan.summary` (`settings`) keeps them, with the set (`manual`, `automatic`) and the groups the run allowed; every group or step the settings removed says "Turned off in this target's settings." A value the box cannot read narrows: a
+  `exp_scan.summary` (`settings`) keeps them, with the set (`manual`, `automatic`) and the groups the run allowed; every group or step the settings removed says which settings did (`NotBySettings(set)`, the one source): "Turned off in this target's automatic scan settings." on the automatic set, "Turned off for this scan." on the manual set (`TestDeepSettings_LeftOutStepNamesTheSet`). A step the settings left out, from the start or while the run goes, is `not_needed` and never makes the run partly done; settings turned off while the active web scan goes end its step done with "Turned off while this scan ran: N of M pages done." (`TestZapActive_TurnedOffWhileTheScanRanKeepsTheRunDone`). The set a run used is `set` (`automatic`, `manual`) on the scan (`ScanView`) and its report (`ScanReport`), from `exp_scan.auto`, and from the run's trigger when that is NULL (runs before the two sets: a schedule's run is automatic, any other manual; `TestScanSetOf`). A value the box cannot read narrows: a
   toggle counts as off, the speed as gentle, and an exclusion list it cannot parse makes the scan refuse at its check step
   (`settings_unreadable`), so nothing is sent without the person's exclusions. `PUT /exposure/tree/{id}/deep-settings` is an
   administrator's, needs two-step sign-in to turn `dos` on (the one change that adds risk), refuses ports outside 1-65535, more than
@@ -444,7 +444,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   baseline read in this run, of a proven target, when the settings of the run's set leave `web_active` on (a person's scan its
   deep-scan settings; an automatic scan its automatic checks, off unless an administrator turned it on there, INV-52), with the mode
   and settings read again right before each page (`ModeNow`). A run whose settings turn it off keeps the passive baseline only and
-  says so in one line ("Active web scan (ZAP): Turned off in this target's settings.") on the scan and as the note of its run step
+  says so in one line ("Active web scan (ZAP): " and the set's sentence, INV-52's settings above) on the scan and as the note of its run step
   "Active web scan (ZAP)", skipped. The disruptive rules of the host's rule split (denial of service, data-changing checks, SQL injection's boolean
   and UNION payloads, the hosting provider's metadata service, remote file inclusion's third-party URLs) and form posting run on
   every page of the scan when the run's mode allows the disruptive checks (`runMode`: a disruptive group left on in the settings of the

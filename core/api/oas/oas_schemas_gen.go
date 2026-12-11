@@ -51784,7 +51784,10 @@ type ExposureDeleteExposureTreeIDAutoScanOKLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                                `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposureDeleteExposureTreeIDAutoScanOKLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                           `json:"started_at"`
 	Status     ExposureDeleteExposureTreeIDAutoScanOKLastScanStatus  `json:"status"`
 	StopReason NilString                                             `json:"stop_reason"`
@@ -51827,6 +51830,11 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetRequestedBy() string
 // GetRunID returns the value of RunID.
 func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) GetSet() ExposureDeleteExposureTreeIDAutoScanOKLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -51892,6 +51900,11 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetRequestedBy(val stri
 // SetRunID sets the value of RunID.
 func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScan) SetSet(val ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -52031,6 +52044,49 @@ func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanMode) UnmarshalText(data 
 		return nil
 	case ExposureDeleteExposureTreeIDAutoScanOKLastScanModeDeep:
 		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposureDeleteExposureTreeIDAutoScanOKLastScanSet string
+
+const (
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanSetAutomatic ExposureDeleteExposureTreeIDAutoScanOKLastScanSet = "automatic"
+	ExposureDeleteExposureTreeIDAutoScanOKLastScanSetManual    ExposureDeleteExposureTreeIDAutoScanOKLastScanSet = "manual"
+)
+
+// AllValues returns all ExposureDeleteExposureTreeIDAutoScanOKLastScanSet values.
+func (ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) AllValues() []ExposureDeleteExposureTreeIDAutoScanOKLastScanSet {
+	return []ExposureDeleteExposureTreeIDAutoScanOKLastScanSet{
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanSetAutomatic,
+		ExposureDeleteExposureTreeIDAutoScanOKLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureDeleteExposureTreeIDAutoScanOKLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposureDeleteExposureTreeIDAutoScanOKLastScanSet(data) {
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanSetAutomatic:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanSetAutomatic
+		return nil
+	case ExposureDeleteExposureTreeIDAutoScanOKLastScanSetManual:
+		*s = ExposureDeleteExposureTreeIDAutoScanOKLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -53163,8 +53219,11 @@ type ExposureGetExposureScansRunIDReportOK struct {
 	// databases, container control, clear-text protocols (at most 50), most risky first.
 	RiskyServices []ExposureGetExposureScansRunIDReportOKRiskyServicesItem `json:"risky_services"`
 	RunID         string                                                   `json:"run_id"`
-	Target        string                                                   `json:"target"`
-	TargetID      string                                                   `json:"target_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set      ExposureGetExposureScansRunIDReportOKSet `json:"set"`
+	Target   string                                   `json:"target"`
+	TargetID string                                   `json:"target_id"`
 	// The most severe open issues this scan saw (at most 50).
 	TopIssues []ExposureGetExposureScansRunIDReportOKTopIssuesItem `json:"top_issues"`
 }
@@ -53252,6 +53311,11 @@ func (s *ExposureGetExposureScansRunIDReportOK) GetRiskyServices() []ExposureGet
 // GetRunID returns the value of RunID.
 func (s *ExposureGetExposureScansRunIDReportOK) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposureGetExposureScansRunIDReportOK) GetSet() ExposureGetExposureScansRunIDReportOKSet {
+	return s.Set
 }
 
 // GetTarget returns the value of Target.
@@ -53352,6 +53416,11 @@ func (s *ExposureGetExposureScansRunIDReportOK) SetRiskyServices(val []ExposureG
 // SetRunID sets the value of RunID.
 func (s *ExposureGetExposureScansRunIDReportOK) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposureGetExposureScansRunIDReportOK) SetSet(val ExposureGetExposureScansRunIDReportOKSet) {
+	s.Set = val
 }
 
 // SetTarget sets the value of Target.
@@ -54062,6 +54131,49 @@ func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) UnmarshalTe
 		return nil
 	case ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskMedium:
 		*s = ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskMedium
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposureGetExposureScansRunIDReportOKSet string
+
+const (
+	ExposureGetExposureScansRunIDReportOKSetAutomatic ExposureGetExposureScansRunIDReportOKSet = "automatic"
+	ExposureGetExposureScansRunIDReportOKSetManual    ExposureGetExposureScansRunIDReportOKSet = "manual"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKSet values.
+func (ExposureGetExposureScansRunIDReportOKSet) AllValues() []ExposureGetExposureScansRunIDReportOKSet {
+	return []ExposureGetExposureScansRunIDReportOKSet{
+		ExposureGetExposureScansRunIDReportOKSetAutomatic,
+		ExposureGetExposureScansRunIDReportOKSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKSetAutomatic:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKSet) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKSet(data) {
+	case ExposureGetExposureScansRunIDReportOKSetAutomatic:
+		*s = ExposureGetExposureScansRunIDReportOKSetAutomatic
+		return nil
+	case ExposureGetExposureScansRunIDReportOKSetManual:
+		*s = ExposureGetExposureScansRunIDReportOKSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -56655,7 +56767,10 @@ type ExposureGetExposureTreeIDOKLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                     `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposureGetExposureTreeIDOKLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                `json:"started_at"`
 	Status     ExposureGetExposureTreeIDOKLastScanStatus  `json:"status"`
 	StopReason NilString                                  `json:"stop_reason"`
@@ -56698,6 +56813,11 @@ func (s *ExposureGetExposureTreeIDOKLastScan) GetRequestedBy() string {
 // GetRunID returns the value of RunID.
 func (s *ExposureGetExposureTreeIDOKLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposureGetExposureTreeIDOKLastScan) GetSet() ExposureGetExposureTreeIDOKLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -56763,6 +56883,11 @@ func (s *ExposureGetExposureTreeIDOKLastScan) SetRequestedBy(val string) {
 // SetRunID sets the value of RunID.
 func (s *ExposureGetExposureTreeIDOKLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposureGetExposureTreeIDOKLastScan) SetSet(val ExposureGetExposureTreeIDOKLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -56902,6 +57027,49 @@ func (s *ExposureGetExposureTreeIDOKLastScanMode) UnmarshalText(data []byte) err
 		return nil
 	case ExposureGetExposureTreeIDOKLastScanModeDeep:
 		*s = ExposureGetExposureTreeIDOKLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposureGetExposureTreeIDOKLastScanSet string
+
+const (
+	ExposureGetExposureTreeIDOKLastScanSetAutomatic ExposureGetExposureTreeIDOKLastScanSet = "automatic"
+	ExposureGetExposureTreeIDOKLastScanSetManual    ExposureGetExposureTreeIDOKLastScanSet = "manual"
+)
+
+// AllValues returns all ExposureGetExposureTreeIDOKLastScanSet values.
+func (ExposureGetExposureTreeIDOKLastScanSet) AllValues() []ExposureGetExposureTreeIDOKLastScanSet {
+	return []ExposureGetExposureTreeIDOKLastScanSet{
+		ExposureGetExposureTreeIDOKLastScanSetAutomatic,
+		ExposureGetExposureTreeIDOKLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureTreeIDOKLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureTreeIDOKLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposureGetExposureTreeIDOKLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureTreeIDOKLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureTreeIDOKLastScanSet(data) {
+	case ExposureGetExposureTreeIDOKLastScanSetAutomatic:
+		*s = ExposureGetExposureTreeIDOKLastScanSetAutomatic
+		return nil
+	case ExposureGetExposureTreeIDOKLastScanSetManual:
+		*s = ExposureGetExposureTreeIDOKLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -57657,7 +57825,10 @@ type ExposureGetExposureTreeIDScansOKItemsItem struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                           `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposureGetExposureTreeIDScansOKItemsItemSet     `json:"set"`
 	StartedAt  NilDateTime                                      `json:"started_at"`
 	Status     ExposureGetExposureTreeIDScansOKItemsItemStatus  `json:"status"`
 	StopReason NilString                                        `json:"stop_reason"`
@@ -57700,6 +57871,11 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) GetRequestedBy() string {
 // GetRunID returns the value of RunID.
 func (s *ExposureGetExposureTreeIDScansOKItemsItem) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposureGetExposureTreeIDScansOKItemsItem) GetSet() ExposureGetExposureTreeIDScansOKItemsItemSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -57765,6 +57941,11 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItem) SetRequestedBy(val string) {
 // SetRunID sets the value of RunID.
 func (s *ExposureGetExposureTreeIDScansOKItemsItem) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposureGetExposureTreeIDScansOKItemsItem) SetSet(val ExposureGetExposureTreeIDScansOKItemsItemSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -57904,6 +58085,49 @@ func (s *ExposureGetExposureTreeIDScansOKItemsItemMode) UnmarshalText(data []byt
 		return nil
 	case ExposureGetExposureTreeIDScansOKItemsItemModeDeep:
 		*s = ExposureGetExposureTreeIDScansOKItemsItemModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposureGetExposureTreeIDScansOKItemsItemSet string
+
+const (
+	ExposureGetExposureTreeIDScansOKItemsItemSetAutomatic ExposureGetExposureTreeIDScansOKItemsItemSet = "automatic"
+	ExposureGetExposureTreeIDScansOKItemsItemSetManual    ExposureGetExposureTreeIDScansOKItemsItemSet = "manual"
+)
+
+// AllValues returns all ExposureGetExposureTreeIDScansOKItemsItemSet values.
+func (ExposureGetExposureTreeIDScansOKItemsItemSet) AllValues() []ExposureGetExposureTreeIDScansOKItemsItemSet {
+	return []ExposureGetExposureTreeIDScansOKItemsItemSet{
+		ExposureGetExposureTreeIDScansOKItemsItemSetAutomatic,
+		ExposureGetExposureTreeIDScansOKItemsItemSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureTreeIDScansOKItemsItemSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureTreeIDScansOKItemsItemSetAutomatic:
+		return []byte(s), nil
+	case ExposureGetExposureTreeIDScansOKItemsItemSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureTreeIDScansOKItemsItemSet) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureTreeIDScansOKItemsItemSet(data) {
+	case ExposureGetExposureTreeIDScansOKItemsItemSetAutomatic:
+		*s = ExposureGetExposureTreeIDScansOKItemsItemSetAutomatic
+		return nil
+	case ExposureGetExposureTreeIDScansOKItemsItemSetManual:
+		*s = ExposureGetExposureTreeIDScansOKItemsItemSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -59812,7 +60036,10 @@ type ExposureGetExposureTreeOKItemsItemLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                            `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposureGetExposureTreeOKItemsItemLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                       `json:"started_at"`
 	Status     ExposureGetExposureTreeOKItemsItemLastScanStatus  `json:"status"`
 	StopReason NilString                                         `json:"stop_reason"`
@@ -59855,6 +60082,11 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) GetRequestedBy() string {
 // GetRunID returns the value of RunID.
 func (s *ExposureGetExposureTreeOKItemsItemLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposureGetExposureTreeOKItemsItemLastScan) GetSet() ExposureGetExposureTreeOKItemsItemLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -59920,6 +60152,11 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScan) SetRequestedBy(val string) 
 // SetRunID sets the value of RunID.
 func (s *ExposureGetExposureTreeOKItemsItemLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposureGetExposureTreeOKItemsItemLastScan) SetSet(val ExposureGetExposureTreeOKItemsItemLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -60059,6 +60296,49 @@ func (s *ExposureGetExposureTreeOKItemsItemLastScanMode) UnmarshalText(data []by
 		return nil
 	case ExposureGetExposureTreeOKItemsItemLastScanModeDeep:
 		*s = ExposureGetExposureTreeOKItemsItemLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposureGetExposureTreeOKItemsItemLastScanSet string
+
+const (
+	ExposureGetExposureTreeOKItemsItemLastScanSetAutomatic ExposureGetExposureTreeOKItemsItemLastScanSet = "automatic"
+	ExposureGetExposureTreeOKItemsItemLastScanSetManual    ExposureGetExposureTreeOKItemsItemLastScanSet = "manual"
+)
+
+// AllValues returns all ExposureGetExposureTreeOKItemsItemLastScanSet values.
+func (ExposureGetExposureTreeOKItemsItemLastScanSet) AllValues() []ExposureGetExposureTreeOKItemsItemLastScanSet {
+	return []ExposureGetExposureTreeOKItemsItemLastScanSet{
+		ExposureGetExposureTreeOKItemsItemLastScanSetAutomatic,
+		ExposureGetExposureTreeOKItemsItemLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureTreeOKItemsItemLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureTreeOKItemsItemLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposureGetExposureTreeOKItemsItemLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureTreeOKItemsItemLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureTreeOKItemsItemLastScanSet(data) {
+	case ExposureGetExposureTreeOKItemsItemLastScanSetAutomatic:
+		*s = ExposureGetExposureTreeOKItemsItemLastScanSetAutomatic
+		return nil
+	case ExposureGetExposureTreeOKItemsItemLastScanSetManual:
+		*s = ExposureGetExposureTreeOKItemsItemLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -61956,7 +62236,10 @@ type ExposurePatchExposureTreeIDOKLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                       `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposurePatchExposureTreeIDOKLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                  `json:"started_at"`
 	Status     ExposurePatchExposureTreeIDOKLastScanStatus  `json:"status"`
 	StopReason NilString                                    `json:"stop_reason"`
@@ -61999,6 +62282,11 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) GetRequestedBy() string {
 // GetRunID returns the value of RunID.
 func (s *ExposurePatchExposureTreeIDOKLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposurePatchExposureTreeIDOKLastScan) GetSet() ExposurePatchExposureTreeIDOKLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -62064,6 +62352,11 @@ func (s *ExposurePatchExposureTreeIDOKLastScan) SetRequestedBy(val string) {
 // SetRunID sets the value of RunID.
 func (s *ExposurePatchExposureTreeIDOKLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposurePatchExposureTreeIDOKLastScan) SetSet(val ExposurePatchExposureTreeIDOKLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -62203,6 +62496,49 @@ func (s *ExposurePatchExposureTreeIDOKLastScanMode) UnmarshalText(data []byte) e
 		return nil
 	case ExposurePatchExposureTreeIDOKLastScanModeDeep:
 		*s = ExposurePatchExposureTreeIDOKLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposurePatchExposureTreeIDOKLastScanSet string
+
+const (
+	ExposurePatchExposureTreeIDOKLastScanSetAutomatic ExposurePatchExposureTreeIDOKLastScanSet = "automatic"
+	ExposurePatchExposureTreeIDOKLastScanSetManual    ExposurePatchExposureTreeIDOKLastScanSet = "manual"
+)
+
+// AllValues returns all ExposurePatchExposureTreeIDOKLastScanSet values.
+func (ExposurePatchExposureTreeIDOKLastScanSet) AllValues() []ExposurePatchExposureTreeIDOKLastScanSet {
+	return []ExposurePatchExposureTreeIDOKLastScanSet{
+		ExposurePatchExposureTreeIDOKLastScanSetAutomatic,
+		ExposurePatchExposureTreeIDOKLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePatchExposureTreeIDOKLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePatchExposureTreeIDOKLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposurePatchExposureTreeIDOKLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePatchExposureTreeIDOKLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposurePatchExposureTreeIDOKLastScanSet(data) {
+	case ExposurePatchExposureTreeIDOKLastScanSetAutomatic:
+		*s = ExposurePatchExposureTreeIDOKLastScanSetAutomatic
+		return nil
+	case ExposurePatchExposureTreeIDOKLastScanSetManual:
+		*s = ExposurePatchExposureTreeIDOKLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -65952,7 +66288,10 @@ type ExposurePostExposureTreeCreatedLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                         `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposurePostExposureTreeCreatedLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                    `json:"started_at"`
 	Status     ExposurePostExposureTreeCreatedLastScanStatus  `json:"status"`
 	StopReason NilString                                      `json:"stop_reason"`
@@ -65995,6 +66334,11 @@ func (s *ExposurePostExposureTreeCreatedLastScan) GetRequestedBy() string {
 // GetRunID returns the value of RunID.
 func (s *ExposurePostExposureTreeCreatedLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposurePostExposureTreeCreatedLastScan) GetSet() ExposurePostExposureTreeCreatedLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -66060,6 +66404,11 @@ func (s *ExposurePostExposureTreeCreatedLastScan) SetRequestedBy(val string) {
 // SetRunID sets the value of RunID.
 func (s *ExposurePostExposureTreeCreatedLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposurePostExposureTreeCreatedLastScan) SetSet(val ExposurePostExposureTreeCreatedLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -66199,6 +66548,49 @@ func (s *ExposurePostExposureTreeCreatedLastScanMode) UnmarshalText(data []byte)
 		return nil
 	case ExposurePostExposureTreeCreatedLastScanModeDeep:
 		*s = ExposurePostExposureTreeCreatedLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposurePostExposureTreeCreatedLastScanSet string
+
+const (
+	ExposurePostExposureTreeCreatedLastScanSetAutomatic ExposurePostExposureTreeCreatedLastScanSet = "automatic"
+	ExposurePostExposureTreeCreatedLastScanSetManual    ExposurePostExposureTreeCreatedLastScanSet = "manual"
+)
+
+// AllValues returns all ExposurePostExposureTreeCreatedLastScanSet values.
+func (ExposurePostExposureTreeCreatedLastScanSet) AllValues() []ExposurePostExposureTreeCreatedLastScanSet {
+	return []ExposurePostExposureTreeCreatedLastScanSet{
+		ExposurePostExposureTreeCreatedLastScanSetAutomatic,
+		ExposurePostExposureTreeCreatedLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePostExposureTreeCreatedLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePostExposureTreeCreatedLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposurePostExposureTreeCreatedLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePostExposureTreeCreatedLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposurePostExposureTreeCreatedLastScanSet(data) {
+	case ExposurePostExposureTreeCreatedLastScanSetAutomatic:
+		*s = ExposurePostExposureTreeCreatedLastScanSetAutomatic
+		return nil
+	case ExposurePostExposureTreeCreatedLastScanSetManual:
+		*s = ExposurePostExposureTreeCreatedLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -66940,7 +67332,10 @@ type ExposurePostExposureTreeIDScanAccepted struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                        `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposurePostExposureTreeIDScanAcceptedSet     `json:"set"`
 	StartedAt  NilDateTime                                   `json:"started_at"`
 	Status     ExposurePostExposureTreeIDScanAcceptedStatus  `json:"status"`
 	StopReason NilString                                     `json:"stop_reason"`
@@ -66983,6 +67378,11 @@ func (s *ExposurePostExposureTreeIDScanAccepted) GetRequestedBy() string {
 // GetRunID returns the value of RunID.
 func (s *ExposurePostExposureTreeIDScanAccepted) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposurePostExposureTreeIDScanAccepted) GetSet() ExposurePostExposureTreeIDScanAcceptedSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -67048,6 +67448,11 @@ func (s *ExposurePostExposureTreeIDScanAccepted) SetRequestedBy(val string) {
 // SetRunID sets the value of RunID.
 func (s *ExposurePostExposureTreeIDScanAccepted) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposurePostExposureTreeIDScanAccepted) SetSet(val ExposurePostExposureTreeIDScanAcceptedSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -67187,6 +67592,49 @@ func (s *ExposurePostExposureTreeIDScanAcceptedMode) UnmarshalText(data []byte) 
 		return nil
 	case ExposurePostExposureTreeIDScanAcceptedModeDeep:
 		*s = ExposurePostExposureTreeIDScanAcceptedModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposurePostExposureTreeIDScanAcceptedSet string
+
+const (
+	ExposurePostExposureTreeIDScanAcceptedSetAutomatic ExposurePostExposureTreeIDScanAcceptedSet = "automatic"
+	ExposurePostExposureTreeIDScanAcceptedSetManual    ExposurePostExposureTreeIDScanAcceptedSet = "manual"
+)
+
+// AllValues returns all ExposurePostExposureTreeIDScanAcceptedSet values.
+func (ExposurePostExposureTreeIDScanAcceptedSet) AllValues() []ExposurePostExposureTreeIDScanAcceptedSet {
+	return []ExposurePostExposureTreeIDScanAcceptedSet{
+		ExposurePostExposureTreeIDScanAcceptedSetAutomatic,
+		ExposurePostExposureTreeIDScanAcceptedSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePostExposureTreeIDScanAcceptedSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePostExposureTreeIDScanAcceptedSetAutomatic:
+		return []byte(s), nil
+	case ExposurePostExposureTreeIDScanAcceptedSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePostExposureTreeIDScanAcceptedSet) UnmarshalText(data []byte) error {
+	switch ExposurePostExposureTreeIDScanAcceptedSet(data) {
+	case ExposurePostExposureTreeIDScanAcceptedSetAutomatic:
+		*s = ExposurePostExposureTreeIDScanAcceptedSetAutomatic
+		return nil
+	case ExposurePostExposureTreeIDScanAcceptedSetManual:
+		*s = ExposurePostExposureTreeIDScanAcceptedSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -68541,7 +68989,10 @@ type ExposurePostExposureTreeIDVerifyOKNodeLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                                `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposurePostExposureTreeIDVerifyOKNodeLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                           `json:"started_at"`
 	Status     ExposurePostExposureTreeIDVerifyOKNodeLastScanStatus  `json:"status"`
 	StopReason NilString                                             `json:"stop_reason"`
@@ -68584,6 +69035,11 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) GetRequestedBy() string
 // GetRunID returns the value of RunID.
 func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) GetSet() ExposurePostExposureTreeIDVerifyOKNodeLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -68649,6 +69105,11 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) SetRequestedBy(val stri
 // SetRunID sets the value of RunID.
 func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScan) SetSet(val ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -68788,6 +69249,49 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScanMode) UnmarshalText(data 
 		return nil
 	case ExposurePostExposureTreeIDVerifyOKNodeLastScanModeDeep:
 		*s = ExposurePostExposureTreeIDVerifyOKNodeLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposurePostExposureTreeIDVerifyOKNodeLastScanSet string
+
+const (
+	ExposurePostExposureTreeIDVerifyOKNodeLastScanSetAutomatic ExposurePostExposureTreeIDVerifyOKNodeLastScanSet = "automatic"
+	ExposurePostExposureTreeIDVerifyOKNodeLastScanSetManual    ExposurePostExposureTreeIDVerifyOKNodeLastScanSet = "manual"
+)
+
+// AllValues returns all ExposurePostExposureTreeIDVerifyOKNodeLastScanSet values.
+func (ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) AllValues() []ExposurePostExposureTreeIDVerifyOKNodeLastScanSet {
+	return []ExposurePostExposureTreeIDVerifyOKNodeLastScanSet{
+		ExposurePostExposureTreeIDVerifyOKNodeLastScanSetAutomatic,
+		ExposurePostExposureTreeIDVerifyOKNodeLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePostExposureTreeIDVerifyOKNodeLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposurePostExposureTreeIDVerifyOKNodeLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposurePostExposureTreeIDVerifyOKNodeLastScanSet(data) {
+	case ExposurePostExposureTreeIDVerifyOKNodeLastScanSetAutomatic:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeLastScanSetAutomatic
+		return nil
+	case ExposurePostExposureTreeIDVerifyOKNodeLastScanSetManual:
+		*s = ExposurePostExposureTreeIDVerifyOKNodeLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -71270,7 +71774,10 @@ type ExposurePutExposureTreeIDAutoScanOKLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                             `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposurePutExposureTreeIDAutoScanOKLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                        `json:"started_at"`
 	Status     ExposurePutExposureTreeIDAutoScanOKLastScanStatus  `json:"status"`
 	StopReason NilString                                          `json:"stop_reason"`
@@ -71313,6 +71820,11 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetRequestedBy() string {
 // GetRunID returns the value of RunID.
 func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) GetSet() ExposurePutExposureTreeIDAutoScanOKLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -71378,6 +71890,11 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetRequestedBy(val string)
 // SetRunID sets the value of RunID.
 func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScan) SetSet(val ExposurePutExposureTreeIDAutoScanOKLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -71517,6 +72034,49 @@ func (s *ExposurePutExposureTreeIDAutoScanOKLastScanMode) UnmarshalText(data []b
 		return nil
 	case ExposurePutExposureTreeIDAutoScanOKLastScanModeDeep:
 		*s = ExposurePutExposureTreeIDAutoScanOKLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposurePutExposureTreeIDAutoScanOKLastScanSet string
+
+const (
+	ExposurePutExposureTreeIDAutoScanOKLastScanSetAutomatic ExposurePutExposureTreeIDAutoScanOKLastScanSet = "automatic"
+	ExposurePutExposureTreeIDAutoScanOKLastScanSetManual    ExposurePutExposureTreeIDAutoScanOKLastScanSet = "manual"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDAutoScanOKLastScanSet values.
+func (ExposurePutExposureTreeIDAutoScanOKLastScanSet) AllValues() []ExposurePutExposureTreeIDAutoScanOKLastScanSet {
+	return []ExposurePutExposureTreeIDAutoScanOKLastScanSet{
+		ExposurePutExposureTreeIDAutoScanOKLastScanSetAutomatic,
+		ExposurePutExposureTreeIDAutoScanOKLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDAutoScanOKLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDAutoScanOKLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDAutoScanOKLastScanSet(data) {
+	case ExposurePutExposureTreeIDAutoScanOKLastScanSetAutomatic:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanSetAutomatic
+		return nil
+	case ExposurePutExposureTreeIDAutoScanOKLastScanSetManual:
+		*s = ExposurePutExposureTreeIDAutoScanOKLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -73799,7 +74359,10 @@ type ExposurePutExposureTreeIDDeepSettingsOKLastScan struct {
 	// Who asked (an e-mail), or system for a scheduled scan.
 	RequestedBy string `json:"requested_by"`
 	// The shared run: its steps, items and log are read there, and it is stopped there.
-	RunID      string                                                 `json:"run_id"`
+	RunID string `json:"run_id"`
+	// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+	// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+	Set        ExposurePutExposureTreeIDDeepSettingsOKLastScanSet     `json:"set"`
 	StartedAt  NilDateTime                                            `json:"started_at"`
 	Status     ExposurePutExposureTreeIDDeepSettingsOKLastScanStatus  `json:"status"`
 	StopReason NilString                                              `json:"stop_reason"`
@@ -73842,6 +74405,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) GetRequestedBy() strin
 // GetRunID returns the value of RunID.
 func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) GetRunID() string {
 	return s.RunID
+}
+
+// GetSet returns the value of Set.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) GetSet() ExposurePutExposureTreeIDDeepSettingsOKLastScanSet {
+	return s.Set
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -73907,6 +74475,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) SetRequestedBy(val str
 // SetRunID sets the value of RunID.
 func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) SetRunID(val string) {
 	s.RunID = val
+}
+
+// SetSet sets the value of Set.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScan) SetSet(val ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) {
+	s.Set = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -74046,6 +74619,49 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScanMode) UnmarshalText(data
 		return nil
 	case ExposurePutExposureTreeIDDeepSettingsOKLastScanModeDeep:
 		*s = ExposurePutExposureTreeIDDeepSettingsOKLastScanModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings the scan used: automatic = the target's automatic scan settings (a run its schedule
+// started, or Run once now of the schedule); manual = the scan settings of a person's scan.
+type ExposurePutExposureTreeIDDeepSettingsOKLastScanSet string
+
+const (
+	ExposurePutExposureTreeIDDeepSettingsOKLastScanSetAutomatic ExposurePutExposureTreeIDDeepSettingsOKLastScanSet = "automatic"
+	ExposurePutExposureTreeIDDeepSettingsOKLastScanSetManual    ExposurePutExposureTreeIDDeepSettingsOKLastScanSet = "manual"
+)
+
+// AllValues returns all ExposurePutExposureTreeIDDeepSettingsOKLastScanSet values.
+func (ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) AllValues() []ExposurePutExposureTreeIDDeepSettingsOKLastScanSet {
+	return []ExposurePutExposureTreeIDDeepSettingsOKLastScanSet{
+		ExposurePutExposureTreeIDDeepSettingsOKLastScanSetAutomatic,
+		ExposurePutExposureTreeIDDeepSettingsOKLastScanSetManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposurePutExposureTreeIDDeepSettingsOKLastScanSetAutomatic:
+		return []byte(s), nil
+	case ExposurePutExposureTreeIDDeepSettingsOKLastScanSetManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKLastScanSet) UnmarshalText(data []byte) error {
+	switch ExposurePutExposureTreeIDDeepSettingsOKLastScanSet(data) {
+	case ExposurePutExposureTreeIDDeepSettingsOKLastScanSetAutomatic:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKLastScanSetAutomatic
+		return nil
+	case ExposurePutExposureTreeIDDeepSettingsOKLastScanSetManual:
+		*s = ExposurePutExposureTreeIDDeepSettingsOKLastScanSetManual
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

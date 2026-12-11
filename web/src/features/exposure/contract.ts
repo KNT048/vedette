@@ -344,6 +344,7 @@ export const Consent = z.object({
 export const RunStatus = z.enum(['queued', 'waiting', 'running', 'stopping', 'done', 'partial', 'failed', 'stopped'])
 export const RunTrigger = z.enum(['manual', 'schedule', 'event'])
 export const ScanMode = z.enum(['surface', 'deep'])
+export const ScanSet = z.enum(['automatic', 'manual']).describe("The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan")
 export const ScanCounts = z.object({
   hosts: z.number().int(), services: z.number().int().describe('Open services after the scan'),
   new_services: z.number().int(), closed_services: z.number().int(),
@@ -355,6 +356,7 @@ export const Scan = z.object({
   status: RunStatus, trigger: RunTrigger,
   requested_by: z.string().describe('Who asked (an e-mail), or system for a scheduled scan'),
   mode: ScanMode.describe('deep when the current testing terms of the target are accepted; surface otherwise'),
+  set: ScanSet,
   queued_at: z.iso.datetime(), started_at: z.iso.datetime().nullable(), ended_at: z.iso.datetime().nullable(),
   waiting_for: z.string().nullable().describe('Set only while status is waiting, e.g. "the scan window (opens 23:00)"'),
   stop_reason: z.string().nullable(), error: z.string().nullable(),
@@ -371,7 +373,7 @@ export const ReportService = z.object({
 })
 export const ReportIssue = z.object({ id: z.string(), where: z.string(), title: z.string(), severity: Severity, cves: z.array(z.string()), exploited: z.boolean().describe('It carries a CVE exploited in the wild') })
 export const ScanReport = z.object({
-  run_id: z.string(), target_id: z.string(), target: z.string(), mode: ScanMode, ended_at: z.iso.datetime(),
+  run_id: z.string(), target_id: z.string(), target: z.string(), mode: ScanMode, set: ScanSet, ended_at: z.iso.datetime(),
   outcome: z.enum(['done', 'partial', 'stopped', 'failed']).describe('How the scan ended: partial = it did not check everything, so the report is not a clean result'),
   outcome_reason: z.string().optional().describe('Why it is not done'),
   not_checked: z.array(NotCheckedRow).describe('What the scan did not check and why (at most 50)'),

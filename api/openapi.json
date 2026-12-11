@@ -26173,6 +26173,14 @@
                         "deep"
                       ]
                     },
+                    "set": {
+                      "type": "string",
+                      "enum": [
+                        "automatic",
+                        "manual"
+                      ],
+                      "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                    },
                     "ended_at": {
                       "type": "string",
                       "format": "date-time",
@@ -26536,6 +26544,7 @@
                     "target_id",
                     "target",
                     "mode",
+                    "set",
                     "ended_at",
                     "outcome",
                     "not_checked",
@@ -27155,6 +27164,14 @@
                                     ],
                                     "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                                   },
+                                  "set": {
+                                    "type": "string",
+                                    "enum": [
+                                      "automatic",
+                                      "manual"
+                                    ],
+                                    "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                                  },
                                   "queued_at": {
                                     "type": "string",
                                     "format": "date-time",
@@ -27265,6 +27282,7 @@
                                   "trigger",
                                   "requested_by",
                                   "mode",
+                                  "set",
                                   "queued_at",
                                   "started_at",
                                   "ended_at",
@@ -28376,6 +28394,14 @@
                               ],
                               "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                             },
+                            "set": {
+                              "type": "string",
+                              "enum": [
+                                "automatic",
+                                "manual"
+                              ],
+                              "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                            },
                             "queued_at": {
                               "type": "string",
                               "format": "date-time",
@@ -28486,6 +28512,7 @@
                             "trigger",
                             "requested_by",
                             "mode",
+                            "set",
                             "queued_at",
                             "started_at",
                             "ended_at",
@@ -29472,6 +29499,14 @@
                               ],
                               "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                             },
+                            "set": {
+                              "type": "string",
+                              "enum": [
+                                "automatic",
+                                "manual"
+                              ],
+                              "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                            },
                             "queued_at": {
                               "type": "string",
                               "format": "date-time",
@@ -29582,6 +29617,7 @@
                             "trigger",
                             "requested_by",
                             "mode",
+                            "set",
                             "queued_at",
                             "started_at",
                             "ended_at",
@@ -30550,6 +30586,14 @@
                               ],
                               "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                             },
+                            "set": {
+                              "type": "string",
+                              "enum": [
+                                "automatic",
+                                "manual"
+                              ],
+                              "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                            },
                             "queued_at": {
                               "type": "string",
                               "format": "date-time",
@@ -30660,6 +30704,7 @@
                             "trigger",
                             "requested_by",
                             "mode",
+                            "set",
                             "queued_at",
                             "started_at",
                             "ended_at",
@@ -31702,6 +31747,14 @@
                               ],
                               "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                             },
+                            "set": {
+                              "type": "string",
+                              "enum": [
+                                "automatic",
+                                "manual"
+                              ],
+                              "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                            },
                             "queued_at": {
                               "type": "string",
                               "format": "date-time",
@@ -31812,6 +31865,7 @@
                             "trigger",
                             "requested_by",
                             "mode",
+                            "set",
                             "queued_at",
                             "started_at",
                             "ended_at",
@@ -32979,6 +33033,14 @@
                               ],
                               "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                             },
+                            "set": {
+                              "type": "string",
+                              "enum": [
+                                "automatic",
+                                "manual"
+                              ],
+                              "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                            },
                             "queued_at": {
                               "type": "string",
                               "format": "date-time",
@@ -33089,6 +33151,7 @@
                             "trigger",
                             "requested_by",
                             "mode",
+                            "set",
                             "queued_at",
                             "started_at",
                             "ended_at",
@@ -34101,6 +34164,14 @@
                               ],
                               "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                             },
+                            "set": {
+                              "type": "string",
+                              "enum": [
+                                "automatic",
+                                "manual"
+                              ],
+                              "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                            },
                             "queued_at": {
                               "type": "string",
                               "format": "date-time",
@@ -34211,6 +34282,7 @@
                             "trigger",
                             "requested_by",
                             "mode",
+                            "set",
                             "queued_at",
                             "started_at",
                             "ended_at",
@@ -35109,6 +35181,14 @@
                       ],
                       "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                     },
+                    "set": {
+                      "type": "string",
+                      "enum": [
+                        "automatic",
+                        "manual"
+                      ],
+                      "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                    },
                     "queued_at": {
                       "type": "string",
                       "format": "date-time",
@@ -35219,6 +35299,7 @@
                     "trigger",
                     "requested_by",
                     "mode",
+                    "set",
                     "queued_at",
                     "started_at",
                     "ended_at",
@@ -35318,6 +35399,14 @@
                               "deep"
                             ],
                             "description": "deep when the current testing terms of the target are accepted; surface otherwise"
+                          },
+                          "set": {
+                            "type": "string",
+                            "enum": [
+                              "automatic",
+                              "manual"
+                            ],
+                            "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
                           },
                           "queued_at": {
                             "type": "string",
@@ -35429,6 +35518,7 @@
                           "trigger",
                           "requested_by",
                           "mode",
+                          "set",
                           "queued_at",
                           "started_at",
                           "ended_at",
@@ -36253,6 +36343,14 @@
                                   ],
                                   "description": "deep when the current testing terms of the target are accepted; surface otherwise"
                                 },
+                                "set": {
+                                  "type": "string",
+                                  "enum": [
+                                    "automatic",
+                                    "manual"
+                                  ],
+                                  "description": "The settings the scan used: automatic = the target's automatic scan settings (a run its schedule started, or Run once now of the schedule); manual = the scan settings of a person's scan"
+                                },
                                 "queued_at": {
                                   "type": "string",
                                   "format": "date-time",
@@ -36363,6 +36461,7 @@
                                 "trigger",
                                 "requested_by",
                                 "mode",
+                                "set",
                                 "queued_at",
                                 "started_at",
                                 "ended_at",

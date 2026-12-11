@@ -72,7 +72,7 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 		rs.skip(ctx, stepKeyDisruptive, notDisruptiveOff)
 		return
 	case !mode.Disruptive: // the rules allow them, this target's settings turned every group off
-		rs.skip(ctx, stepKeyDisruptive, notSettings)
+		rs.skip(ctx, stepKeyDisruptive, NotBySettings(ex.set))
 		return
 	case ds == nil:
 		rs.skip(ctx, stepKeyDisruptive, notDisruptiveNoScanner)

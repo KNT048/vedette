@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
 	"github.com/knt048/vedette/modules/core"
@@ -343,7 +344,7 @@ func (m *matrixEnv) SetRunner(r Runner) { m.env.svc.SetRunner(r) }
 // For each group off, no engine runs it: nuclei is told the group is off (its adapter leaves the group's templates out, see
 // cmd/vedette), nmap's disruptive scripts do not run unless every disruptive group is on, ZAP's disruptive rules need both the
 // denial-of-service and the data-changing groups, ZAP's active pass needs its own, OpenVAS's disruptive config needs every disruptive
-// group. The step says "Turned off in this target's settings."
+// group. The step names the set that turned it off (NotBySettings).
 func TestDeepSettings_EachGroupOffNoEngineRunsIt(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -365,9 +366,9 @@ func TestDeepSettings_EachGroupOffNoEngineRunsIt(t *testing.T) {
 		{name: "data change off", dos: true, logins: true, web: true, openvas: true,
 			want: want{nmapDis: true, zapDis: true, zapActive: true, dos: true, logins: true}, check: "exploit checks that may change data"},
 		{name: "active web scan off", dos: true, logins: true, change: true, openvas: true,
-			want: want{nmapDis: true, gbDisruptive: true, dos: true, logins: true, change: true}, activeStep: NotBySettings, check: "the active web scan"},
+			want: want{nmapDis: true, gbDisruptive: true, dos: true, logins: true, change: true}, activeStep: NotBySettings(SetManual), check: "the active web scan"},
 		{name: "every disruptive group off", web: true, openvas: true,
-			want: want{zapActive: true}, nmapStep: NotBySettings},
+			want: want{zapActive: true}, nmapStep: NotBySettings(SetManual)},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -447,7 +448,7 @@ func TestDeepSettings_OpenVASOffForTheTarget(t *testing.T) {
 	m := newMatrixEnv(t)
 	m.deepRow(m.id, true, true, true, true, false, SpeedNormal, "[]", "[]")
 	got := m.scan()
-	if got.gbConfig != "" || !strings.HasPrefix(got.steps[stepNameOpenVAS], "skipped") || !strings.Contains(got.steps[stepNameOpenVAS], NotBySettings) {
+	if got.gbConfig != "" || !strings.HasPrefix(got.steps[stepNameOpenVAS], "skipped") || !strings.Contains(got.steps[stepNameOpenVAS], NotBySettings(SetManual)) {
 		t.Fatalf("OpenVAS: config %q, step %q", got.gbConfig, got.steps[stepNameOpenVAS])
 	}
 }
@@ -562,7 +563,7 @@ func TestDeepSettings_WebPathsNeedAZAPThatKeepsThemOut(t *testing.T) {
 	if len(got.zapPassive) != 0 || len(got.zapActive) != 0 {
 		t.Fatalf("ZAP ran with paths to skip it cannot keep out: passive %v, active %d", got.zapPassive, len(got.zapActive))
 	}
-	if !lineWith(notChecked(got.r), notWebPaths) || !strings.Contains(got.steps[stepNameZAPAct], NotBySettings) {
+	if !lineWith(notChecked(got.r), notWebPaths(SetManual)) || !strings.Contains(got.steps[stepNameZAPAct], NotBySettings(SetManual)) {
 		t.Fatalf("lines %q, active step %q", notChecked(got.r), got.steps[stepNameZAPAct])
 	}
 	m.env.svc.cfg.Web = pathWeb{m.web}
@@ -780,7 +781,7 @@ func TestDeepSettings_ADomainPageOnAnIPTargetWithPathsToSkipGetsNoActiveScan(t *
 	if len(w.calls) != 0 {
 		t.Fatalf("ZAP attacked %q although the address's IP target has paths to skip it cannot keep out", w.urls)
 	}
-	if !lineWith(notChecked(s), notWebPaths) {
+	if !lineWith(notChecked(s), notWebPaths(SetManual)) {
 		t.Fatalf("not checked: %q", notChecked(s))
 	}
 }
@@ -838,6 +839,45 @@ func TestDeepSettings_ADomainPassivePageOnAnIPTargetSkipsThatTargetsPathsToo(t *
 	for i, st := range w.targets {
 		if !slices.Contains(st.SkipPaths, "/admin") || !slices.Contains(st.SkipPaths, "/private") {
 			t.Errorf("passive call %d (%s %s) got the paths %v, want both targets' paths", i, st.Kind, st.Value, st.SkipPaths)
+		}
+	}
+}
+
+// A step left out by the settings is skipped as not needed (a person's choice, never a problem of the run), and its note names the
+// set that applied: the target's automatic scan settings for a run its schedule started, this scan's own settings for a person's.
+// The run still ends done.
+func TestDeepSettings_LeftOutStepNamesTheSet(t *testing.T) {
+	t.Parallel()
+	for _, set := range []ScanSet{SetManual, SetAutomatic} {
+		for _, row := range []struct {
+			name        string
+			web, risky  bool
+			stepName    string
+			wantWebStep bool
+		}{
+			{name: "the active web scan off", web: false, risky: true, stepName: stepNameZAPAct},
+			{name: "every disruptive group off", web: true, risky: false, stepName: stepNameDisruptive},
+		} {
+			t.Run(set.String()+" "+row.name, func(t *testing.T) {
+				t.Parallel()
+				m := newMatrixEnv(t)
+				var got matrixRun
+				if set == SetAutomatic {
+					m.autoRow(m.id, row.risky, row.risky, row.web, row.risky, RiskAckVersion)
+					got = m.scanAuto()
+				} else {
+					m.deepRow(m.id, row.risky, row.risky, row.web, row.risky, true, SpeedNormal, "[]", "[]")
+					got = m.scan()
+				}
+				d := m.runDetail(m.ctx(), got.r.RunID)
+				st := stepOf(t, d, row.stepName)
+				if st.Status != corerun.Skipped || st.Cause == nil || *st.Cause != corerun.CauseNotNeeded || noteOf(st) != NotBySettings(set) {
+					t.Errorf("%s: status %s, cause %v, note %q; want skipped, not_needed, %q", row.stepName, st.Status, st.Cause, noteOf(st), NotBySettings(set))
+				}
+				if d.Status != corerun.Done {
+					t.Errorf("the run ended %s, want done", d.Status)
+				}
+			})
 		}
 	}
 }

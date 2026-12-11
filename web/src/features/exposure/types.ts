@@ -79,8 +79,8 @@ export type Resolution = z.infer<typeof C.Resolution>
 export type Issue = z.infer<typeof C.Issue>
 export type IssueCve = z.infer<typeof C.IssueCve>
 export type CveSeverity = z.infer<typeof C.CveSeverity>
-export type ExploitedIssue = z.infer<typeof C.ExploitedIssue>
-export type ExploitedIssues = z.infer<typeof C.ExploitedIssues>
+/** What a public target's finding needs to say where it was seen and how it was found. */
+export type PublicHow = { host: string; port: number | null; basis: z.infer<typeof C.ExploitedBasis>; backport: boolean; qod: number | null }
 export type AutoChecks = z.infer<typeof C.AutoChecks>
 export type AutoLight = z.infer<typeof C.AutoLight>
 export type AutoScan = z.infer<typeof C.AutoScan>

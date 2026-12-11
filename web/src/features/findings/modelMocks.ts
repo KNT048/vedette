@@ -2,7 +2,8 @@
 // (possibleMocks.ts), the older Needs your input queue,
 // Handled, a finding's View, handling and Home. Rows live in fnd_finding_model and fnd_question, apart from findingsStore, which the
 // finding page's detail (GET /findings/{id}) and the per-device list (GET /findings?asset=) read; a write on an id of findingsStore
-// passes through to mocks.ts. Every string shown is English.
+// passes through to mocks.ts. The public targets of External exposure are devices of the lists while that module is on, their findings
+// rows here too (publicMocks.ts). Every string shown is English.
 import { http, HttpResponse, type JsonBodyType } from 'msw'
 import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, newId, nowIso } from '@/mocks/db'
@@ -16,17 +17,17 @@ import type { Asset, Finding } from '@/lib/types'
 import { displayName } from '@/features/inventory/nameOf'
 import { BOX_ID, isQuiet, metaStore, stateOf } from '@/features/inventory/mocks'
 import { openIncidents, sentSince } from '@/features/notify/mocks'
-import { exploitedIssues } from '@/features/exposure/mocks'
 import { dayAfter, untilOk } from './accept'
 import { checkOfQuestion, possibleCounts } from './possibleMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
-import { FIRST_TOP, MAX_HANDLE, MITIGATION_REVIEW_DAYS, PUBLIC_TOP, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
+import { FIRST_TOP, MAX_HANDLE, MITIGATION_REVIEW_DAYS, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
+import { isPublicId, isWeak, PUBLIC_SEVERITY, publicAssets, publicFacts, publicRef, seedPublicRecords } from './publicMocks'
 import type {
   Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow, Held, HeldCause,
-  AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
+  AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, PublicReview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
 } from './types'
 
-export const records = collection<FindingRecord[]>('fnd_finding_model', seedFindingRecords, () => [])
+export const records = collection<FindingRecord[]>('fnd_finding_model', () => [...seedFindingRecords(), ...seedPublicRecords()], () => [])
 export const questions = collection<QuestionRecord[]>('fnd_question', seedQuestions, () => [])
 
 /** What a line's answer about its system (inventory INV-60) settled, by line id: the questions it closed and the findings it opened, so
@@ -92,9 +93,9 @@ const NOTE_NEEDED: Resolution[] = ['false_positive', 'not_relevant', 'accepted']
 export const assetOf = (id: string): Asset | undefined => assetsStore.get().find((a) => a.id === id)
 export const isIgnored = (id: string) => !!metaStore.get()[id]?.ignored_at
 export function deviceRef(a: Asset): DeviceRef {
-  return { id: a.id, name: displayName(a) || a.software[0]?.display || a.ip || a.kind, ip: a.ip || null, kind: a.kind, added: a.approved, ignored: isIgnored(a.id) }
+  return publicRef(a.id) ?? { id: a.id, name: displayName(a) || a.software[0]?.display || a.ip || a.kind, ip: a.ip || null, kind: a.kind, added: a.approved, ignored: isIgnored(a.id), public: null }
 }
-export const severityOf = (cve: string): CveSeverity | null => SAMPLE_SEVERITY[cve] ?? null
+export const severityOf = (cve: string): CveSeverity | null => SAMPLE_SEVERITY[cve] ?? PUBLIC_SEVERITY[cve] ?? null
 const statusOf = (r: FindingRecord): StatusCode => (r.state === 'open' ? OPEN_STATUSES[r.layer - 1]! : r.resolution!)
 const layerOf = (s: OpenStatus) => OPEN_STATUSES.indexOf(s) + 1
 const SEV_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, none: 4 }
@@ -134,10 +135,11 @@ export function addMatched(found: Finding[]) {
   if (rows.length) records.update((l) => [...rows, ...l])
 }
 
-/** The rows on devices that still exist (a removed device takes its findings with it). */
+/** The rows on devices that still exist (a removed device takes its findings with it), and on the public targets while External
+ *  exposure is on. */
 function rows(): (FindingRecord & { asset: Asset })[] {
   expireAccepted()
-  const byId = new Map(assetsStore.get().map((a) => [a.id, a]))
+  const byId = new Map([...assetsStore.get(), ...(isOn('exposure') ? publicAssets() : [])].map((a) => [a.id, a]))
   const out = records.get().flatMap((r) => { const asset = byId.get(r.asset_id); return asset ? [{ ...r, asset }] : [] })
   return bigMode() ? [...out, ...bigRows(out)] : out
 }
@@ -169,7 +171,8 @@ function bigRows(base: (FindingRecord & { asset: Asset })[]): (FindingRecord & {
   }
   return (big = out)
 }
-const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' && isIgnored(r.asset_id) === ignored)
+// a public CVE whose evidence does not prove the flaw is no open finding: Needs review lists it (GET /findings/public-review)
+const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' && !isWeak(r.id) && isIgnored(r.asset_id) === ignored)
 
 const cveRow = (r: FindingRecord): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
@@ -215,7 +218,7 @@ const byUrgency = (a: { layer: number; n: number; name: string }, b: { layer: nu
 /** The device badge: the most urgent open status with its open findings at it (one CVE on two software lines is two), else possible with its
  *  possible CVEs. */
 export function deviceStatus(assetId: string): DeviceStatus {
-  const open = rows().filter((r) => r.asset_id === assetId && r.state === 'open')
+  const open = rows().filter((r) => r.asset_id === assetId && r.state === 'open' && !isWeak(r.id))
   if (open.length) {
     const layer = Math.min(...open.map((r) => r.layer))
     return { code: OPEN_STATUSES[layer - 1]!, count: open.filter((r) => r.layer === layer).length }
@@ -311,6 +314,7 @@ function view(r: FindingRecord & { asset: Asset }): View {
     same_cve: same.map((x) => ({ id: x.id, software: x.software, status: statusOf(x) })),
     first_seen: r.first_seen, last_seen: r.last_seen, events: r.events, ai_check: r.ai_check ?? null, identity: r.identity ?? null,
     other_hardware: otherHardwareOf(r),
+    public: publicFacts(r),
   }
 }
 
@@ -380,7 +384,8 @@ function handledList(p: URLSearchParams): HandledList {
   const utc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
   if (from !== null && !utc.test(from)) throw new Bad(fail(400, 'bad_from', 'Give the start as a time in UTC, like 2026-11-20T00:00:00Z.'))
   if (to !== null && !utc.test(to)) throw new Bad(fail(400, 'bad_to', 'Give the end as a time in UTC, like 2026-11-20T23:59:59Z.'))
-  const l = rows().filter((r) => r.state === 'handled' && !isIgnored(r.asset_id) && matches(r, q) && (!res || res.includes(r.resolution!)) && (!device || r.asset_id === device)
+  // a public CVE a scan no longer found is closed only when its evidence proved it (a weak one simply leaves Needs review)
+  const l = rows().filter((r) => r.state === 'handled' && !(isWeak(r.id) && r.via === 'scan_clear') && !isIgnored(r.asset_id) && matches(r, q) && (!res || res.includes(r.resolution!)) && (!device || r.asset_id === device)
     && (!from || r.resolved_at! >= from) && (!to || r.resolved_at! <= to))
     .sort((a, b) => b.resolved_at!.localeCompare(a.resolved_at!) || a.id.localeCompare(b.id))
   // Vedette's corrections of its own match are left out unless asked for, and counted either way (the backend's HandledFilter.Corrections)
@@ -410,11 +415,12 @@ function exploitedEvidence(open: ReturnType<typeof openRows>): NonNullable<Overv
   return { findings: hits.length, by_source: [...counts].map(([name, findings]) => ({ name, findings })).sort((a, b) => b.findings - a.findings || a.name.localeCompare(b.name)), newest }
 }
 
-/** The exploited issues of the public targets, counted apart from the open findings; null while External exposure is off. */
-function publicCounts(): Overview['public'] {
-  if (!isOn('exposure')) return null
-  const { items, total } = exploitedIssues()
-  return { exploited: total, strong: items.filter((i) => i.strong).length, items: items.slice(0, PUBLIC_TOP) }
+/** Needs review's public group: the public CVEs whose evidence does not prove the flaw, open, the most urgent first. */
+function publicReview(): PublicReview {
+  const items = rows().filter((r) => r.state === 'open' && isWeak(r.id) && !isIgnored(r.asset_id))
+    .sort((a, b) => a.layer - b.layer || bySeverity(a, b) || deviceRef(a.asset).name.localeCompare(deviceRef(b.asset).name))
+    .map((r) => ({ id: r.id, cve: r.cve, device: deviceRef(r.asset), software: r.software, status: statusOf(r), severity: severityOf(r.cve), public: publicFacts(r)!, first_seen: r.first_seen }))
+  return { items, total: items.length }
 }
 
 export function overview(): Overview {
@@ -444,7 +450,7 @@ export function overview(): Overview {
     devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
     possible: possibleCounts(),
-    public: publicCounts(),
+    public_review: publicReview().total,
     held: heldCounts(open),
     mitigations: mitigationCounts(),
     first, trend, trend_start: dayOf(new Date(Date.now() - (TREND_DAYS - 1) * 864e5).toISOString()),
@@ -470,6 +476,8 @@ const LINE_PORTS: Record<string, number[]> = { OpenSSH: [22], 'Junos OS': [22, 4
 /** The open ports of a finding's line, lowest first; none for a line no scan read. */
 export const linePortsOf = (r: Pick<FindingRecord, 'software'>) => (r.software ? LINE_PORTS[r.software.name] ?? [] : [])
 
+/** What a public target's finding refuses (the box's ErrPublicOnly). */
+const PUBLIC_ONLY = 'This finding is on a public target of External exposure: it can be closed or reopened here, nothing more.'
 /** A mitigation's measure is required; its review day is tomorrow up to a year ahead, 90 days ahead when not given. */
 export const MEASURE_REQUIRED = 'Write the measure that blocks the attack (at least 3 characters), for example "SSH turned off, managed from the console only".'
 export const BAD_REVIEW = 'Set the review date from tomorrow up to one year from today.'
@@ -483,6 +491,7 @@ export const modelHandlers = [
   http.get(`${API}/findings/fixes`, ({ request }) => read(() => fixCards(query(request)))),
   http.get(`${API}/findings/handled`, ({ request }) => read(() => handledList(query(request)))),
   http.get(`${API}/findings/overview`, () => read(overview)),
+  http.get(`${API}/findings/public-review`, () => read(publicReview)),
   // possible findings: the sample box has none yet, and no AI model to check them with
   http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
   http.get(`${API}/findings/possible/audit`, () => read(() => ({ groups: [] }))),
@@ -527,6 +536,8 @@ export const modelHandlers = [
     if (!target.length || target.some((r) => !r)) return fail(404, 'not_found', byIds ? 'A finding in the list does not exist.' : 'This device has no open finding for this fix.')
     const found = target as (FindingRecord & { asset: Asset })[]
     if (new Set(found.map((r) => r.asset_id)).size > 1) return fail(400, 'many_devices', 'Mark findings of one device at a time.')
+    // a public target's findings are External exposure's: it keeps no ports to watch and no review day
+    if (isPublicId(found[0]!.asset_id) && (b.ports !== undefined || b.review !== undefined)) return fail(400, 'public_finding', PUBLIC_ONLY)
     const note = (b.note ?? '').trim()
     const resolution = b.resolution!
     // ports: on a mitigation, the ones the measure closes, each an open port of the lines; [] none; absent, every open port of each line
@@ -540,7 +551,7 @@ export const modelHandlers = [
       return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
     if (resolution === 'mitigated' && b.review !== undefined && !untilOk(String(b.review))) return fail(400, 'bad_review', BAD_REVIEW)
     const until = resolution === 'accepted' ? b.until! : null
-    const review = resolution === 'mitigated' ? b.review ?? dayAfter(new Date(), MITIGATION_REVIEW_DAYS) : null
+    const review = resolution === 'mitigated' && !isPublicId(found[0]!.asset_id) ? b.review ?? dayAfter(new Date(), MITIGATION_REVIEW_DAYS) : null
     // the ports a finding's mark keeps: those of its line the person chose, or all of them
     const portsFor = (r: FindingRecord) => linePortsOf(r).filter((p) => !chosen || chosen.includes(p))
     // marking a mitigation again (another measure, day or choice of ports, or after its review came or a scan still reached it) is the
@@ -567,6 +578,7 @@ export const modelHandlers = [
     if (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > MAX_HANDLE) return fail(400, 'invalid', 'The request is not valid.')
     const found = b.ids.flatMap((id) => records.get().filter((r) => r.id === id))
     if (new Set(found.map((r) => r.asset_id)).size > 1) return fail(400, 'many_devices', 'Mark findings of one device at a time.')
+    if (found.some((r) => isPublicId(r.asset_id))) return fail(400, 'public_finding', PUBLIC_ONLY)
     // marking them again: each is mitigated with a mark that names its ports, and each port says whether a mark watches it
     const remark = found.length > 0 && found.every((r) => r.state === 'handled' && r.resolution === 'mitigated' && Array.isArray(r.mitigation_ports))
     const byPort = new Map<number, { port: number; software: string; findings: number; seen_at: string; marked: boolean }>()
@@ -623,6 +635,7 @@ export const modelHandlers = [
     const b = await body<{ note: string }>(request)
     if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 500)) return fail(400, 'invalid', 'The request is not valid.')
     if (r.state === 'open') return fail(409, 'already_open', 'This finding is already open.')
+    if (isPublicId(r.asset_id) && r.via === 'scan_clear') return fail(409, 'no_longer_found', 'A later scan no longer found this on the public target: the next scan that finds it opens it again.')
     const note = (b.note ?? '').trim() || null
     patch([r.id], (x) => ({ ...x, ...unhandled, reopened: null, events: [...x.events, event(who(), 'reopened', { note })] }))
     audit('findings.reopen', r.id, `${r.cve}${note ? `: ${note}` : ''}`)
@@ -633,6 +646,7 @@ export const modelHandlers = [
     const denied = guard('admin'); if (denied) return denied
     const r = one(String(params.id))
     if (!r) return undefined // not a row of this store: mocks.ts answers (the finding page's older ids, or 404)
+    if (isPublicId(r.asset_id)) return fail(400, 'public_finding', PUBLIC_ONLY)
     const b = await body<{ note: string }>(request)
     if (typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
     const note = b.note.trim()

@@ -13,15 +13,15 @@
 // (default: the two sample IPs, i.e. a load balancer), "offline" when no public IP service answers, or "disagree" when they never agree.
 import { http, HttpResponse } from 'msw'
 import { API, audit, body, currentUser, DOMAIN_RE, fail, guard, IPV4_RE } from '@/mocks/http'
-import { auditStore, isOn } from '@/mocks/stores'
+import { auditStore } from '@/mocks/stores'
 import { canonHash, GENESIS } from '@/lib/chain'
 import { collection, newId, nowIso, type Collection } from '@/mocks/db'
 import { BOX_EGRESS_IP, BOX_EGRESS_IP_2, DEFAULT_INTERVAL, EXPIRING_DAYS, MAX_INTERVAL, MIN_INTERVAL, randomToken, seedBoxIp, seedIgnored, seedSnapshots, seedTargets, VERIFY_DAYS, type StoredTarget } from './data'
-import { EXPLOITED_FACTS, RISK_ACK_VERSION, riskAckText, seedTree, seedTreeRows, type StoredAuto, type StoredNode, type TreeRows } from './treeSeed'
-import { EXPLOITED_MAX, MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION } from './contract'
+import { RISK_ACK_VERSION, riskAckText, seedTree, seedTreeRows, type StoredAuto, type StoredNode, type TreeRows } from './treeSeed'
+import { MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION } from './contract'
 import { mockDeviceProgress } from '@/lib/progress'
 import { checkScheduleRule, dropSchedule, putSchedule, savedSchedule, scheduleSubjects } from '@/features/core/schedulesMock'
-import type { AutoChecks, AutoScan, DeepSettings, ExploitedIssue, ExploitedIssues, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
+import type { AutoChecks, AutoScan, DeepSettings, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
 import type { BoxIpSettings, Commitment, Greenbone, IgnoredIp, ScanRun, Snapshot, Target } from './types'
 import { fmtDate } from '@/lib/format'
 
@@ -773,12 +773,6 @@ const treeHandlers = [
     return HttpResponse.json({ items })
   }),
 
-  http.get(`${API}/exposure/issues/exploited`, () => {
-    const denied = guard('viewer'); if (denied) return denied
-    if (!isOn('exposure')) return fail(404, 'not_found', 'External exposure is turned off.')
-    return HttpResponse.json(exploitedIssues())
-  }),
-
   http.post(`${API}/exposure/issues/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
     const b = await body<{ ids: string[]; resolution: Resolution; note: string; accepted_until?: string }>(request)
@@ -877,24 +871,6 @@ function mockReport(s: Scan): ScanReport | null {
 function issueIdsOf(v: unknown): Set<string> | null {
   if (!Array.isArray(v) || v.length < 1 || v.length > MAX_ISSUE_IDS || v.some((x) => typeof x !== 'string')) return null
   return new Set(v as string[])
-}
-
-/** Proved enough to lead Home: a version that is not a distribution's, a check that confirmed it, or OpenVAS sure of it (QoD 95+). */
-const isStrong = (f: { basis: ExploitedIssue['basis']; backport: boolean; qod: number | null }) =>
-  (f.basis === 'version' && !f.backport) || f.basis === 'template' || (f.basis === 'openvas' && (f.qod ?? 0) >= 95)
-
-/** The open issues of the public targets that carry an exploited CVE, as the box orders them: strong first, then the most severe,
- *  then ransomware, then the last seen first. Every CVE of the sample's exploited issues is on the exploited list. */
-export function exploitedIssues(): ExploitedIssues {
-  const nodes = new Map(tree.get().map((n) => [n.id, n]))
-  const all = treeRows.get().issues.flatMap((i): ExploitedIssue[] => {
-    const f = EXPLOITED_FACTS[i.id]
-    const n = nodes.get(i.target_id)
-    if (!f || !n || i.state !== 'open' || !i.cves.length) return []
-    return [{ issue_id: i.id, target: { id: n.id, value: n.value, kind: n.kind }, cves: i.cves.map((c) => c.cve), title: i.title, severity: i.severity,
-      ...f, strong: isStrong(f), first_seen: i.first_seen, last_seen: i.last_seen }]
-  }).sort((a, b) => Number(b.strong) - Number(a.strong) || SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || Number(b.ransomware) - Number(a.ransomware) || b.last_seen.localeCompare(a.last_seen) || a.issue_id.localeCompare(b.issue_id))
-  return { items: all.slice(0, EXPLOITED_MAX), total: all.length }
 }
 
 export const handlers = [

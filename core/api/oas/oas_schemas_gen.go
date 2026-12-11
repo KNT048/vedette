@@ -53191,449 +53191,6 @@ func (s *ExposureGetExposureGreenboneOKState) UnmarshalText(data []byte) error {
 	}
 }
 
-type ExposureGetExposureIssuesExploitedOK struct {
-	// Strong first, then the most severe, then ransomware, then the last seen first.
-	Items []ExposureGetExposureIssuesExploitedOKItemsItem `json:"items"`
-	// Every such issue: more than items when the list stops at 500.
-	Total int `json:"total"`
-}
-
-// GetItems returns the value of Items.
-func (s *ExposureGetExposureIssuesExploitedOK) GetItems() []ExposureGetExposureIssuesExploitedOKItemsItem {
-	return s.Items
-}
-
-// GetTotal returns the value of Total.
-func (s *ExposureGetExposureIssuesExploitedOK) GetTotal() int {
-	return s.Total
-}
-
-// SetItems sets the value of Items.
-func (s *ExposureGetExposureIssuesExploitedOK) SetItems(val []ExposureGetExposureIssuesExploitedOKItemsItem) {
-	s.Items = val
-}
-
-// SetTotal sets the value of Total.
-func (s *ExposureGetExposureIssuesExploitedOK) SetTotal(val int) {
-	s.Total = val
-}
-
-type ExposureGetExposureIssuesExploitedOKItemsItem struct {
-	// Basis version only: the version is a distribution's, which may carry the fix under the same number;
-	// false otherwise.
-	Backport bool `json:"backport"`
-	// How it was found: version (a version the service or a file of the site states is inside the CVE's
-	// range), product (only the product name matched), js_library (a JavaScript library the page loads),
-	// template (a check confirmed it by the answer: a nuclei template, an nmap script, a ZAP active rule),
-	// openvas (an OpenVAS result).
-	Basis ExposureGetExposureIssuesExploitedOKItemsItemBasis `json:"basis"`
-	// The issue's CVEs exploited now (the rule of the exploited alerts), as read when asked.
-	Cves      []string  `json:"cves"`
-	FirstSeen time.Time `json:"first_seen"`
-	// The first release that carries the fix, when the CVE's range has an excluded end ("before 6.9":
-	// 6.9); null when the range states none ("up to 2.4.48") or the engine gives none.
-	FixedIn NilString `json:"fixed_in"`
-	// Where it was seen: the address, or a name under a domain target, of the service; the target itself
-	// for an issue about it as a whole.
-	Host     string    `json:"host"`
-	IssueID  string    `json:"issue_id"`
-	LastSeen time.Time `json:"last_seen"`
-	// The port of the service it was seen on; null when it is about the host as a whole.
-	Port NilInt `json:"port"`
-	// The product as the service or the site's component names it ("wp-file-manager", "Apache httpd");
-	// null when the engine names none (template, openvas) and on an issue stored before it was kept.
-	Product NilString `json:"product"`
-	// Basis openvas only: OpenVAS's quality of detection; null otherwise, and on an issue stored before it
-	// was kept.
-	Qod NilInt `json:"qod"`
-	// One of its CVEs is one the exploited list marks as used in ransomware campaigns.
-	Ransomware bool                                                  `json:"ransomware"`
-	Severity   ExposureGetExposureIssuesExploitedOKItemsItemSeverity `json:"severity"`
-	// Proved enough to lead Home: basis version without backport, template, or openvas with qod 95 or more
-	// (a check that confirmed the flaw); the others may be a false alarm.
-	Strong bool                                                `json:"strong"`
-	Target ExposureGetExposureIssuesExploitedOKItemsItemTarget `json:"target"`
-	Title  string                                              `json:"title"`
-	// The version read; null as product.
-	Version NilString `json:"version"`
-}
-
-// GetBackport returns the value of Backport.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetBackport() bool {
-	return s.Backport
-}
-
-// GetBasis returns the value of Basis.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetBasis() ExposureGetExposureIssuesExploitedOKItemsItemBasis {
-	return s.Basis
-}
-
-// GetCves returns the value of Cves.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetCves() []string {
-	return s.Cves
-}
-
-// GetFirstSeen returns the value of FirstSeen.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetFirstSeen() time.Time {
-	return s.FirstSeen
-}
-
-// GetFixedIn returns the value of FixedIn.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetFixedIn() NilString {
-	return s.FixedIn
-}
-
-// GetHost returns the value of Host.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetHost() string {
-	return s.Host
-}
-
-// GetIssueID returns the value of IssueID.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetIssueID() string {
-	return s.IssueID
-}
-
-// GetLastSeen returns the value of LastSeen.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetLastSeen() time.Time {
-	return s.LastSeen
-}
-
-// GetPort returns the value of Port.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetPort() NilInt {
-	return s.Port
-}
-
-// GetProduct returns the value of Product.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetProduct() NilString {
-	return s.Product
-}
-
-// GetQod returns the value of Qod.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetQod() NilInt {
-	return s.Qod
-}
-
-// GetRansomware returns the value of Ransomware.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetRansomware() bool {
-	return s.Ransomware
-}
-
-// GetSeverity returns the value of Severity.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetSeverity() ExposureGetExposureIssuesExploitedOKItemsItemSeverity {
-	return s.Severity
-}
-
-// GetStrong returns the value of Strong.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetStrong() bool {
-	return s.Strong
-}
-
-// GetTarget returns the value of Target.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetTarget() ExposureGetExposureIssuesExploitedOKItemsItemTarget {
-	return s.Target
-}
-
-// GetTitle returns the value of Title.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetTitle() string {
-	return s.Title
-}
-
-// GetVersion returns the value of Version.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetVersion() NilString {
-	return s.Version
-}
-
-// SetBackport sets the value of Backport.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetBackport(val bool) {
-	s.Backport = val
-}
-
-// SetBasis sets the value of Basis.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetBasis(val ExposureGetExposureIssuesExploitedOKItemsItemBasis) {
-	s.Basis = val
-}
-
-// SetCves sets the value of Cves.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetCves(val []string) {
-	s.Cves = val
-}
-
-// SetFirstSeen sets the value of FirstSeen.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetFirstSeen(val time.Time) {
-	s.FirstSeen = val
-}
-
-// SetFixedIn sets the value of FixedIn.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetFixedIn(val NilString) {
-	s.FixedIn = val
-}
-
-// SetHost sets the value of Host.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetHost(val string) {
-	s.Host = val
-}
-
-// SetIssueID sets the value of IssueID.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetIssueID(val string) {
-	s.IssueID = val
-}
-
-// SetLastSeen sets the value of LastSeen.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetLastSeen(val time.Time) {
-	s.LastSeen = val
-}
-
-// SetPort sets the value of Port.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetPort(val NilInt) {
-	s.Port = val
-}
-
-// SetProduct sets the value of Product.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetProduct(val NilString) {
-	s.Product = val
-}
-
-// SetQod sets the value of Qod.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetQod(val NilInt) {
-	s.Qod = val
-}
-
-// SetRansomware sets the value of Ransomware.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetRansomware(val bool) {
-	s.Ransomware = val
-}
-
-// SetSeverity sets the value of Severity.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetSeverity(val ExposureGetExposureIssuesExploitedOKItemsItemSeverity) {
-	s.Severity = val
-}
-
-// SetStrong sets the value of Strong.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetStrong(val bool) {
-	s.Strong = val
-}
-
-// SetTarget sets the value of Target.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetTarget(val ExposureGetExposureIssuesExploitedOKItemsItemTarget) {
-	s.Target = val
-}
-
-// SetTitle sets the value of Title.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetVersion sets the value of Version.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetVersion(val NilString) {
-	s.Version = val
-}
-
-// How it was found: version (a version the service or a file of the site states is inside the CVE's
-// range), product (only the product name matched), js_library (a JavaScript library the page loads),
-// template (a check confirmed it by the answer: a nuclei template, an nmap script, a ZAP active rule),
-// openvas (an OpenVAS result).
-type ExposureGetExposureIssuesExploitedOKItemsItemBasis string
-
-const (
-	ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion   ExposureGetExposureIssuesExploitedOKItemsItemBasis = "version"
-	ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct   ExposureGetExposureIssuesExploitedOKItemsItemBasis = "product"
-	ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary ExposureGetExposureIssuesExploitedOKItemsItemBasis = "js_library"
-	ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate  ExposureGetExposureIssuesExploitedOKItemsItemBasis = "template"
-	ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas   ExposureGetExposureIssuesExploitedOKItemsItemBasis = "openvas"
-)
-
-// AllValues returns all ExposureGetExposureIssuesExploitedOKItemsItemBasis values.
-func (ExposureGetExposureIssuesExploitedOKItemsItemBasis) AllValues() []ExposureGetExposureIssuesExploitedOKItemsItemBasis {
-	return []ExposureGetExposureIssuesExploitedOKItemsItemBasis{
-		ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion,
-		ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct,
-		ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary,
-		ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate,
-		ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExposureGetExposureIssuesExploitedOKItemsItemBasis) MarshalText() ([]byte, error) {
-	switch s {
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemBasis) UnmarshalText(data []byte) error {
-	switch ExposureGetExposureIssuesExploitedOKItemsItemBasis(data) {
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ExposureGetExposureIssuesExploitedOKItemsItemSeverity string
-
-const (
-	ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "critical"
-	ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh     ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "high"
-	ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium   ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "medium"
-	ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow      ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "low"
-	ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo     ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "info"
-)
-
-// AllValues returns all ExposureGetExposureIssuesExploitedOKItemsItemSeverity values.
-func (ExposureGetExposureIssuesExploitedOKItemsItemSeverity) AllValues() []ExposureGetExposureIssuesExploitedOKItemsItemSeverity {
-	return []ExposureGetExposureIssuesExploitedOKItemsItemSeverity{
-		ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical,
-		ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh,
-		ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium,
-		ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow,
-		ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExposureGetExposureIssuesExploitedOKItemsItemSeverity) MarshalText() ([]byte, error) {
-	switch s {
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemSeverity) UnmarshalText(data []byte) error {
-	switch ExposureGetExposureIssuesExploitedOKItemsItemSeverity(data) {
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ExposureGetExposureIssuesExploitedOKItemsItemTarget struct {
-	ID   string                                                  `json:"id"`
-	Kind ExposureGetExposureIssuesExploitedOKItemsItemTargetKind `json:"kind"`
-	// The domain or IP address as it was added.
-	Value string `json:"value"`
-}
-
-// GetID returns the value of ID.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) GetID() string {
-	return s.ID
-}
-
-// GetKind returns the value of Kind.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) GetKind() ExposureGetExposureIssuesExploitedOKItemsItemTargetKind {
-	return s.Kind
-}
-
-// GetValue returns the value of Value.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) GetValue() string {
-	return s.Value
-}
-
-// SetID sets the value of ID.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) SetID(val string) {
-	s.ID = val
-}
-
-// SetKind sets the value of Kind.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) SetKind(val ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) {
-	s.Kind = val
-}
-
-// SetValue sets the value of Value.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) SetValue(val string) {
-	s.Value = val
-}
-
-type ExposureGetExposureIssuesExploitedOKItemsItemTargetKind string
-
-const (
-	ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain ExposureGetExposureIssuesExploitedOKItemsItemTargetKind = "domain"
-	ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP     ExposureGetExposureIssuesExploitedOKItemsItemTargetKind = "ip"
-)
-
-// AllValues returns all ExposureGetExposureIssuesExploitedOKItemsItemTargetKind values.
-func (ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) AllValues() []ExposureGetExposureIssuesExploitedOKItemsItemTargetKind {
-	return []ExposureGetExposureIssuesExploitedOKItemsItemTargetKind{
-		ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain,
-		ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) MarshalText() ([]byte, error) {
-	switch s {
-	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain:
-		return []byte(s), nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) UnmarshalText(data []byte) error {
-	switch ExposureGetExposureIssuesExploitedOKItemsItemTargetKind(data) {
-	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain
-		return nil
-	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP:
-		*s = ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type ExposureGetExposureScansRunIDReportOK struct {
 	// The target's first scan: nothing is new or closed since a previous one.
 	Baseline bool `json:"baseline"`
@@ -88789,6 +88346,11 @@ type FindingsGetFindingsAnsweredOKItemsItemDevice struct {
 	Kind FindingsGetFindingsAnsweredOKItemsItemDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -88821,6 +88383,11 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) GetPublic() NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) SetAdded(val bool) {
 	s.Added = val
@@ -88849,6 +88416,11 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) SetKind(val FindingsGetFi
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsAnsweredOKItemsItemDeviceKind string
@@ -89495,6 +89067,85 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemDeviceKind) UnmarshalText(data []
 		return nil
 	case FindingsGetFindingsAnsweredOKItemsItemDeviceKindUnknown:
 		*s = FindingsGetFindingsAnsweredOKItemsItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsAnsweredOKItemsItemDevicePublic struct {
+	Kind FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevicePublic) GetKind() FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetKind(val FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindIP     FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind = "ip"
+	FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindDomain FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind values.
+func (FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind) AllValues() []FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind {
+	return []FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind{
+		FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindIP,
+		FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind(data) {
+	case FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindIP:
+		*s = FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsAnsweredOKItemsItemDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -92424,6 +92075,11 @@ type FindingsGetFindingsDevicesOKItemsItemDevice struct {
 	Kind FindingsGetFindingsDevicesOKItemsItemDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsDevicesOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -92456,6 +92112,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevice) GetPublic() NilFindingsGetFindingsDevicesOKItemsItemDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsDevicesOKItemsItemDevice) SetAdded(val bool) {
 	s.Added = val
@@ -92484,6 +92145,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemDevice) SetKind(val FindingsGetFin
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsDevicesOKItemsItemDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsDevicesOKItemsItemDeviceKind string
@@ -93136,6 +92802,85 @@ func (s *FindingsGetFindingsDevicesOKItemsItemDeviceKind) UnmarshalText(data []b
 	}
 }
 
+type FindingsGetFindingsDevicesOKItemsItemDevicePublic struct {
+	Kind FindingsGetFindingsDevicesOKItemsItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublic) GetKind() FindingsGetFindingsDevicesOKItemsItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublic) SetKind(val FindingsGetFindingsDevicesOKItemsItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsDevicesOKItemsItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsDevicesOKItemsItemDevicePublicKindIP     FindingsGetFindingsDevicesOKItemsItemDevicePublicKind = "ip"
+	FindingsGetFindingsDevicesOKItemsItemDevicePublicKindDomain FindingsGetFindingsDevicesOKItemsItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesOKItemsItemDevicePublicKind values.
+func (FindingsGetFindingsDevicesOKItemsItemDevicePublicKind) AllValues() []FindingsGetFindingsDevicesOKItemsItemDevicePublicKind {
+	return []FindingsGetFindingsDevicesOKItemsItemDevicePublicKind{
+		FindingsGetFindingsDevicesOKItemsItemDevicePublicKindIP,
+		FindingsGetFindingsDevicesOKItemsItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesOKItemsItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesOKItemsItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesOKItemsItemDevicePublicKind(data) {
+	case FindingsGetFindingsDevicesOKItemsItemDevicePublicKindIP:
+		*s = FindingsGetFindingsDevicesOKItemsItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsDevicesOKItemsItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type FindingsGetFindingsDevicesOKItemsItemStatus struct {
 	Code FindingsGetFindingsDevicesOKItemsItemStatusCode `json:"code"`
 	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
@@ -93722,6 +93467,11 @@ type FindingsGetFindingsFixesOKItemsItemItemsItemDevice struct {
 	Kind FindingsGetFindingsFixesOKItemsItemItemsItemDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -93754,6 +93504,11 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) GetPublic() NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) SetAdded(val bool) {
 	s.Added = val
@@ -93782,6 +93537,11 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) SetKind(val Finding
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) SetPublic(val NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsFixesOKItemsItemItemsItemDeviceKind string
@@ -94428,6 +94188,85 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDeviceKind) UnmarshalText(d
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemDeviceKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic struct {
+	Kind FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) GetKind() FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetKind(val FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindIP     FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind = "ip"
+	FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindDomain FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind values.
+func (FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind) AllValues() []FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind {
+	return []FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind{
+		FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindIP,
+		FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind(data) {
+	case FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindIP:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -95152,6 +94991,11 @@ type FindingsGetFindingsHandledOKItemsItemDevice struct {
 	Kind FindingsGetFindingsHandledOKItemsItemDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsHandledOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -95184,6 +95028,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsHandledOKItemsItemDevice) GetPublic() NilFindingsGetFindingsHandledOKItemsItemDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsHandledOKItemsItemDevice) SetAdded(val bool) {
 	s.Added = val
@@ -95212,6 +95061,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemDevice) SetKind(val FindingsGetFin
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsHandledOKItemsItemDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsHandledOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsHandledOKItemsItemDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsHandledOKItemsItemDeviceKind string
@@ -95858,6 +95712,85 @@ func (s *FindingsGetFindingsHandledOKItemsItemDeviceKind) UnmarshalText(data []b
 		return nil
 	case FindingsGetFindingsHandledOKItemsItemDeviceKindUnknown:
 		*s = FindingsGetFindingsHandledOKItemsItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsHandledOKItemsItemDevicePublic struct {
+	Kind FindingsGetFindingsHandledOKItemsItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsHandledOKItemsItemDevicePublic) GetKind() FindingsGetFindingsHandledOKItemsItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsHandledOKItemsItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsHandledOKItemsItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsHandledOKItemsItemDevicePublic) SetKind(val FindingsGetFindingsHandledOKItemsItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsHandledOKItemsItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsHandledOKItemsItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsHandledOKItemsItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsHandledOKItemsItemDevicePublicKindIP     FindingsGetFindingsHandledOKItemsItemDevicePublicKind = "ip"
+	FindingsGetFindingsHandledOKItemsItemDevicePublicKindDomain FindingsGetFindingsHandledOKItemsItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsHandledOKItemsItemDevicePublicKind values.
+func (FindingsGetFindingsHandledOKItemsItemDevicePublicKind) AllValues() []FindingsGetFindingsHandledOKItemsItemDevicePublicKind {
+	return []FindingsGetFindingsHandledOKItemsItemDevicePublicKind{
+		FindingsGetFindingsHandledOKItemsItemDevicePublicKindIP,
+		FindingsGetFindingsHandledOKItemsItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsHandledOKItemsItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsHandledOKItemsItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsHandledOKItemsItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsHandledOKItemsItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsHandledOKItemsItemDevicePublicKind(data) {
+	case FindingsGetFindingsHandledOKItemsItemDevicePublicKindIP:
+		*s = FindingsGetFindingsHandledOKItemsItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsHandledOKItemsItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsHandledOKItemsItemDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -101516,6 +101449,8 @@ type FindingsGetFindingsIDViewOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsGetFindingsIDViewOKOtherHardware `json:"other_hardware"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsGetFindingsIDViewOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsGetFindingsIDViewOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -101595,6 +101530,11 @@ func (s *FindingsGetFindingsIDViewOK) GetLastSeen() time.Time {
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsGetFindingsIDViewOK) GetOtherHardware() NilFindingsGetFindingsIDViewOKOtherHardware {
 	return s.OtherHardware
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsIDViewOK) GetPublic() NilFindingsGetFindingsIDViewOKPublic {
+	return s.Public
 }
 
 // GetReopened returns the value of Reopened.
@@ -101690,6 +101630,11 @@ func (s *FindingsGetFindingsIDViewOK) SetLastSeen(val time.Time) {
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsGetFindingsIDViewOK) SetOtherHardware(val NilFindingsGetFindingsIDViewOKOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsIDViewOK) SetPublic(val NilFindingsGetFindingsIDViewOKPublic) {
+	s.Public = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -103268,6 +103213,11 @@ type FindingsGetFindingsIDViewOKDevice struct {
 	Kind FindingsGetFindingsIDViewOKDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsIDViewOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -103300,6 +103250,11 @@ func (s *FindingsGetFindingsIDViewOKDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsIDViewOKDevice) GetPublic() NilFindingsGetFindingsIDViewOKDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsIDViewOKDevice) SetAdded(val bool) {
 	s.Added = val
@@ -103328,6 +103283,11 @@ func (s *FindingsGetFindingsIDViewOKDevice) SetKind(val FindingsGetFindingsIDVie
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsIDViewOKDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsIDViewOKDevice) SetPublic(val NilFindingsGetFindingsIDViewOKDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsIDViewOKDeviceKind string
@@ -103974,6 +103934,85 @@ func (s *FindingsGetFindingsIDViewOKDeviceKind) UnmarshalText(data []byte) error
 		return nil
 	case FindingsGetFindingsIDViewOKDeviceKindUnknown:
 		*s = FindingsGetFindingsIDViewOKDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsIDViewOKDevicePublic struct {
+	Kind FindingsGetFindingsIDViewOKDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsIDViewOKDevicePublic) GetKind() FindingsGetFindingsIDViewOKDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsIDViewOKDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsIDViewOKDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsIDViewOKDevicePublic) SetKind(val FindingsGetFindingsIDViewOKDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsIDViewOKDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsIDViewOKDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsIDViewOKDevicePublicKind string
+
+const (
+	FindingsGetFindingsIDViewOKDevicePublicKindIP     FindingsGetFindingsIDViewOKDevicePublicKind = "ip"
+	FindingsGetFindingsIDViewOKDevicePublicKindDomain FindingsGetFindingsIDViewOKDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsIDViewOKDevicePublicKind values.
+func (FindingsGetFindingsIDViewOKDevicePublicKind) AllValues() []FindingsGetFindingsIDViewOKDevicePublicKind {
+	return []FindingsGetFindingsIDViewOKDevicePublicKind{
+		FindingsGetFindingsIDViewOKDevicePublicKindIP,
+		FindingsGetFindingsIDViewOKDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsIDViewOKDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsIDViewOKDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsIDViewOKDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsIDViewOKDevicePublicKind(data) {
+	case FindingsGetFindingsIDViewOKDevicePublicKindIP:
+		*s = FindingsGetFindingsIDViewOKDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsIDViewOKDevicePublicKindDomain:
+		*s = FindingsGetFindingsIDViewOKDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -105535,6 +105574,195 @@ func (s *FindingsGetFindingsIDViewOKOtherHardwareKept) UnmarshalText(data []byte
 		return nil
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdUnread:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptNvdUnread
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What External exposure states of a public target's finding.
+type FindingsGetFindingsIDViewOKPublic struct {
+	// Basis version: the distribution may have backported the fix, so the version alone does not prove it.
+	Backport bool `json:"backport"`
+	// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+	// the flaw answer, an OpenVAS result.
+	Basis FindingsGetFindingsIDViewOKPublicBasis `json:"basis"`
+	// Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it
+	// opens it again.
+	Gone bool `json:"gone"`
+	// The address the issue was found on (the service's IP, else the target's name).
+	Host string `json:"host"`
+	// The External exposure issues that name the CVE at this place: closing the finding closes them.
+	Issues []string `json:"issues"`
+	// The other CVEs those issues name: closing this finding closes their findings at this place too
+	// ("this also closes the scan result that names CVE-…").
+	Others []string `json:"others"`
+	Port   NilInt   `json:"port"`
+	// Basis openvas: its quality of detection.
+	Qod NilInt `json:"qod"`
+	// The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open.
+	Strong   bool   `json:"strong"`
+	TargetID string `json:"target_id"`
+}
+
+// GetBackport returns the value of Backport.
+func (s *FindingsGetFindingsIDViewOKPublic) GetBackport() bool {
+	return s.Backport
+}
+
+// GetBasis returns the value of Basis.
+func (s *FindingsGetFindingsIDViewOKPublic) GetBasis() FindingsGetFindingsIDViewOKPublicBasis {
+	return s.Basis
+}
+
+// GetGone returns the value of Gone.
+func (s *FindingsGetFindingsIDViewOKPublic) GetGone() bool {
+	return s.Gone
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsGetFindingsIDViewOKPublic) GetHost() string {
+	return s.Host
+}
+
+// GetIssues returns the value of Issues.
+func (s *FindingsGetFindingsIDViewOKPublic) GetIssues() []string {
+	return s.Issues
+}
+
+// GetOthers returns the value of Others.
+func (s *FindingsGetFindingsIDViewOKPublic) GetOthers() []string {
+	return s.Others
+}
+
+// GetPort returns the value of Port.
+func (s *FindingsGetFindingsIDViewOKPublic) GetPort() NilInt {
+	return s.Port
+}
+
+// GetQod returns the value of Qod.
+func (s *FindingsGetFindingsIDViewOKPublic) GetQod() NilInt {
+	return s.Qod
+}
+
+// GetStrong returns the value of Strong.
+func (s *FindingsGetFindingsIDViewOKPublic) GetStrong() bool {
+	return s.Strong
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsIDViewOKPublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetBackport sets the value of Backport.
+func (s *FindingsGetFindingsIDViewOKPublic) SetBackport(val bool) {
+	s.Backport = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *FindingsGetFindingsIDViewOKPublic) SetBasis(val FindingsGetFindingsIDViewOKPublicBasis) {
+	s.Basis = val
+}
+
+// SetGone sets the value of Gone.
+func (s *FindingsGetFindingsIDViewOKPublic) SetGone(val bool) {
+	s.Gone = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsGetFindingsIDViewOKPublic) SetHost(val string) {
+	s.Host = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *FindingsGetFindingsIDViewOKPublic) SetIssues(val []string) {
+	s.Issues = val
+}
+
+// SetOthers sets the value of Others.
+func (s *FindingsGetFindingsIDViewOKPublic) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetPort sets the value of Port.
+func (s *FindingsGetFindingsIDViewOKPublic) SetPort(val NilInt) {
+	s.Port = val
+}
+
+// SetQod sets the value of Qod.
+func (s *FindingsGetFindingsIDViewOKPublic) SetQod(val NilInt) {
+	s.Qod = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *FindingsGetFindingsIDViewOKPublic) SetStrong(val bool) {
+	s.Strong = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsIDViewOKPublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+// the flaw answer, an OpenVAS result.
+type FindingsGetFindingsIDViewOKPublicBasis string
+
+const (
+	FindingsGetFindingsIDViewOKPublicBasisVersion   FindingsGetFindingsIDViewOKPublicBasis = "version"
+	FindingsGetFindingsIDViewOKPublicBasisProduct   FindingsGetFindingsIDViewOKPublicBasis = "product"
+	FindingsGetFindingsIDViewOKPublicBasisJsLibrary FindingsGetFindingsIDViewOKPublicBasis = "js_library"
+	FindingsGetFindingsIDViewOKPublicBasisTemplate  FindingsGetFindingsIDViewOKPublicBasis = "template"
+	FindingsGetFindingsIDViewOKPublicBasisOpenvas   FindingsGetFindingsIDViewOKPublicBasis = "openvas"
+)
+
+// AllValues returns all FindingsGetFindingsIDViewOKPublicBasis values.
+func (FindingsGetFindingsIDViewOKPublicBasis) AllValues() []FindingsGetFindingsIDViewOKPublicBasis {
+	return []FindingsGetFindingsIDViewOKPublicBasis{
+		FindingsGetFindingsIDViewOKPublicBasisVersion,
+		FindingsGetFindingsIDViewOKPublicBasisProduct,
+		FindingsGetFindingsIDViewOKPublicBasisJsLibrary,
+		FindingsGetFindingsIDViewOKPublicBasisTemplate,
+		FindingsGetFindingsIDViewOKPublicBasisOpenvas,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsIDViewOKPublicBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsIDViewOKPublicBasisVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKPublicBasisProduct:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKPublicBasisJsLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKPublicBasisTemplate:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKPublicBasisOpenvas:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsIDViewOKPublicBasis) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsIDViewOKPublicBasis(data) {
+	case FindingsGetFindingsIDViewOKPublicBasisVersion:
+		*s = FindingsGetFindingsIDViewOKPublicBasisVersion
+		return nil
+	case FindingsGetFindingsIDViewOKPublicBasisProduct:
+		*s = FindingsGetFindingsIDViewOKPublicBasisProduct
+		return nil
+	case FindingsGetFindingsIDViewOKPublicBasisJsLibrary:
+		*s = FindingsGetFindingsIDViewOKPublicBasisJsLibrary
+		return nil
+	case FindingsGetFindingsIDViewOKPublicBasisTemplate:
+		*s = FindingsGetFindingsIDViewOKPublicBasisTemplate
+		return nil
+	case FindingsGetFindingsIDViewOKPublicBasisOpenvas:
+		*s = FindingsGetFindingsIDViewOKPublicBasisOpenvas
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -108311,8 +108539,10 @@ type FindingsGetFindingsOverviewOK struct {
 	// Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings
 	// · 16 possible".
 	Possible FindingsGetFindingsOverviewOKPossible `json:"possible"`
-	// Null while External exposure is off (nothing of it is read).
-	Public NilFindingsGetFindingsOverviewOKPublic `json:"public"`
+	// The public targets' exploited CVEs whose evidence does not prove the flaw (a version that does not
+	// compare, a possible backport, a library's version): Needs review lists them (GET
+	// /findings/public-review), counted apart from the open findings, like possible.
+	PublicReview int `json:"public_review"`
 	// A newer answer is being counted (the findings or notify changed, or nobody looked at Home for a
 	// while): these counts are those of generated_at; ask again in a few seconds.
 	Stale bool `json:"stale"`
@@ -108385,9 +108615,9 @@ func (s *FindingsGetFindingsOverviewOK) GetPossible() FindingsGetFindingsOvervie
 	return s.Possible
 }
 
-// GetPublic returns the value of Public.
-func (s *FindingsGetFindingsOverviewOK) GetPublic() NilFindingsGetFindingsOverviewOKPublic {
-	return s.Public
+// GetPublicReview returns the value of PublicReview.
+func (s *FindingsGetFindingsOverviewOK) GetPublicReview() int {
+	return s.PublicReview
 }
 
 // GetStale returns the value of Stale.
@@ -108465,9 +108695,9 @@ func (s *FindingsGetFindingsOverviewOK) SetPossible(val FindingsGetFindingsOverv
 	s.Possible = val
 }
 
-// SetPublic sets the value of Public.
-func (s *FindingsGetFindingsOverviewOK) SetPublic(val NilFindingsGetFindingsOverviewOKPublic) {
-	s.Public = val
+// SetPublicReview sets the value of PublicReview.
+func (s *FindingsGetFindingsOverviewOK) SetPublicReview(val int) {
+	s.PublicReview = val
 }
 
 // SetStale sets the value of Stale.
@@ -108529,7 +108759,8 @@ type FindingsGetFindingsOverviewOKDevices struct {
 	ByStatus FindingsGetFindingsOverviewOKDevicesByStatus `json:"by_status"`
 	// Devices nobody added yet.
 	NotAdded int `json:"not_added"`
-	// Devices on the Devices page.
+	// Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one
+	// device of By device), so affected never exceeds it.
 	Total int `json:"total"`
 }
 
@@ -108774,9 +109005,10 @@ func (s *FindingsGetFindingsOverviewOKExploitedBySourceItem) SetName(val string)
 type FindingsGetFindingsOverviewOKExploitedNewest struct {
 	Cve string `json:"cve"`
 	// The reason's date, as the reasons line gives it.
-	Date      time.Time                                          `json:"date"`
-	Device    FindingsGetFindingsOverviewOKExploitedNewestDevice `json:"device"`
-	FindingID string                                             `json:"finding_id"`
+	Date   time.Time                                          `json:"date"`
+	Device FindingsGetFindingsOverviewOKExploitedNewestDevice `json:"device"`
+	// A finding: an id of the box, or ext::: for a public target's finding (External exposure keeps it).
+	FindingID string `json:"finding_id"`
 	// The reason's name, as by_source names it.
 	Source string `json:"source"`
 }
@@ -108843,6 +109075,11 @@ type FindingsGetFindingsOverviewOKExploitedNewestDevice struct {
 	Kind FindingsGetFindingsOverviewOKExploitedNewestDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -108875,6 +109112,11 @@ func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetPublic() NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetAdded(val bool) {
 	s.Added = val
@@ -108903,6 +109145,11 @@ func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetKind(val Finding
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetPublic(val NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsOverviewOKExploitedNewestDeviceKind string
@@ -109549,6 +109796,85 @@ func (s *FindingsGetFindingsOverviewOKExploitedNewestDeviceKind) UnmarshalText(d
 		return nil
 	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUnknown:
 		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKExploitedNewestDevicePublic struct {
+	Kind FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) GetKind() FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetKind(val FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind string
+
+const (
+	FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindIP     FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind = "ip"
+	FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindDomain FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind values.
+func (FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind) AllValues() []FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind {
+	return []FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind{
+		FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindIP,
+		FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind(data) {
+	case FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindIP:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindDomain:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -111356,6 +111682,11 @@ type FindingsGetFindingsOverviewOKFirstItemDevice struct {
 	Kind FindingsGetFindingsOverviewOKFirstItemDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsOverviewOKFirstItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -111388,6 +111719,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevice) GetPublic() NilFindingsGetFindingsOverviewOKFirstItemDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsOverviewOKFirstItemDevice) SetAdded(val bool) {
 	s.Added = val
@@ -111416,6 +111752,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemDevice) SetKind(val FindingsGetFi
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsOverviewOKFirstItemDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevice) SetPublic(val NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsOverviewOKFirstItemDeviceKind string
@@ -112068,6 +112409,85 @@ func (s *FindingsGetFindingsOverviewOKFirstItemDeviceKind) UnmarshalText(data []
 	}
 }
 
+type FindingsGetFindingsOverviewOKFirstItemDevicePublic struct {
+	Kind FindingsGetFindingsOverviewOKFirstItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevicePublic) GetKind() FindingsGetFindingsOverviewOKFirstItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevicePublic) SetKind(val FindingsGetFindingsOverviewOKFirstItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsOverviewOKFirstItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsOverviewOKFirstItemDevicePublicKindIP     FindingsGetFindingsOverviewOKFirstItemDevicePublicKind = "ip"
+	FindingsGetFindingsOverviewOKFirstItemDevicePublicKindDomain FindingsGetFindingsOverviewOKFirstItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKFirstItemDevicePublicKind values.
+func (FindingsGetFindingsOverviewOKFirstItemDevicePublicKind) AllValues() []FindingsGetFindingsOverviewOKFirstItemDevicePublicKind {
+	return []FindingsGetFindingsOverviewOKFirstItemDevicePublicKind{
+		FindingsGetFindingsOverviewOKFirstItemDevicePublicKindIP,
+		FindingsGetFindingsOverviewOKFirstItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKFirstItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKFirstItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKFirstItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKFirstItemDevicePublicKind(data) {
+	case FindingsGetFindingsOverviewOKFirstItemDevicePublicKindIP:
+		*s = FindingsGetFindingsOverviewOKFirstItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsOverviewOKFirstItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The fixes that clear the open findings.
 type FindingsGetFindingsOverviewOKFixes struct {
 	// Of them, the cards whose status is under_attack or exploited.
@@ -112409,7 +112829,7 @@ type FindingsGetFindingsOverviewOKOpen struct {
 	BySeverity OptFindingsGetFindingsOverviewOKOpenBySeverity `json:"by_severity"`
 	// Open findings by status.
 	ByStatus FindingsGetFindingsOverviewOKOpenByStatus `json:"by_status"`
-	// Open findings on devices that are not ignored.
+	// Open findings on devices that are not ignored, the public targets' included (DeviceRef.public).
 	Findings int `json:"findings"`
 }
 
@@ -112820,438 +113240,6 @@ func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVendorSilent(val int) {
 // SetVersionNeeded sets the value of VersionNeeded.
 func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVersionNeeded(val int) {
 	s.VersionNeeded = val
-}
-
-type FindingsGetFindingsOverviewOKPublic struct {
-	// Open issues of the public targets (External exposure) that name a CVE an exploited list names now,
-	// one per issue (a CVE on a port): counted apart from the open findings, like possible.
-	Exploited int `json:"exploited"`
-	// The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue).
-	Items []FindingsGetFindingsOverviewOKPublicItemsItem `json:"items"`
-	// Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or
-	// OpenVAS with QoD 95 or more).
-	Strong int `json:"strong"`
-}
-
-// GetExploited returns the value of Exploited.
-func (s *FindingsGetFindingsOverviewOKPublic) GetExploited() int {
-	return s.Exploited
-}
-
-// GetItems returns the value of Items.
-func (s *FindingsGetFindingsOverviewOKPublic) GetItems() []FindingsGetFindingsOverviewOKPublicItemsItem {
-	return s.Items
-}
-
-// GetStrong returns the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublic) GetStrong() int {
-	return s.Strong
-}
-
-// SetExploited sets the value of Exploited.
-func (s *FindingsGetFindingsOverviewOKPublic) SetExploited(val int) {
-	s.Exploited = val
-}
-
-// SetItems sets the value of Items.
-func (s *FindingsGetFindingsOverviewOKPublic) SetItems(val []FindingsGetFindingsOverviewOKPublicItemsItem) {
-	s.Items = val
-}
-
-// SetStrong sets the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublic) SetStrong(val int) {
-	s.Strong = val
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItem struct {
-	Backport   bool                                                 `json:"backport"`
-	Basis      FindingsGetFindingsOverviewOKPublicItemsItemBasis    `json:"basis"`
-	Cves       []string                                             `json:"cves"`
-	FirstSeen  time.Time                                            `json:"first_seen"`
-	FixedIn    NilString                                            `json:"fixed_in"`
-	Host       string                                               `json:"host"`
-	IssueID    string                                               `json:"issue_id"`
-	LastSeen   time.Time                                            `json:"last_seen"`
-	Port       NilInt                                               `json:"port"`
-	Product    NilString                                            `json:"product"`
-	Qod        NilInt                                               `json:"qod"`
-	Ransomware bool                                                 `json:"ransomware"`
-	Severity   FindingsGetFindingsOverviewOKPublicItemsItemSeverity `json:"severity"`
-	Strong     bool                                                 `json:"strong"`
-	Target     FindingsGetFindingsOverviewOKPublicItemsItemTarget   `json:"target"`
-	Title      string                                               `json:"title"`
-	Version    NilString                                            `json:"version"`
-}
-
-// GetBackport returns the value of Backport.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetBackport() bool {
-	return s.Backport
-}
-
-// GetBasis returns the value of Basis.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetBasis() FindingsGetFindingsOverviewOKPublicItemsItemBasis {
-	return s.Basis
-}
-
-// GetCves returns the value of Cves.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetCves() []string {
-	return s.Cves
-}
-
-// GetFirstSeen returns the value of FirstSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetFirstSeen() time.Time {
-	return s.FirstSeen
-}
-
-// GetFixedIn returns the value of FixedIn.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetFixedIn() NilString {
-	return s.FixedIn
-}
-
-// GetHost returns the value of Host.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetHost() string {
-	return s.Host
-}
-
-// GetIssueID returns the value of IssueID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetIssueID() string {
-	return s.IssueID
-}
-
-// GetLastSeen returns the value of LastSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetLastSeen() time.Time {
-	return s.LastSeen
-}
-
-// GetPort returns the value of Port.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetPort() NilInt {
-	return s.Port
-}
-
-// GetProduct returns the value of Product.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetProduct() NilString {
-	return s.Product
-}
-
-// GetQod returns the value of Qod.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetQod() NilInt {
-	return s.Qod
-}
-
-// GetRansomware returns the value of Ransomware.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetRansomware() bool {
-	return s.Ransomware
-}
-
-// GetSeverity returns the value of Severity.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetSeverity() FindingsGetFindingsOverviewOKPublicItemsItemSeverity {
-	return s.Severity
-}
-
-// GetStrong returns the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetStrong() bool {
-	return s.Strong
-}
-
-// GetTarget returns the value of Target.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetTarget() FindingsGetFindingsOverviewOKPublicItemsItemTarget {
-	return s.Target
-}
-
-// GetTitle returns the value of Title.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetTitle() string {
-	return s.Title
-}
-
-// GetVersion returns the value of Version.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetVersion() NilString {
-	return s.Version
-}
-
-// SetBackport sets the value of Backport.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetBackport(val bool) {
-	s.Backport = val
-}
-
-// SetBasis sets the value of Basis.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetBasis(val FindingsGetFindingsOverviewOKPublicItemsItemBasis) {
-	s.Basis = val
-}
-
-// SetCves sets the value of Cves.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetCves(val []string) {
-	s.Cves = val
-}
-
-// SetFirstSeen sets the value of FirstSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetFirstSeen(val time.Time) {
-	s.FirstSeen = val
-}
-
-// SetFixedIn sets the value of FixedIn.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetFixedIn(val NilString) {
-	s.FixedIn = val
-}
-
-// SetHost sets the value of Host.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetHost(val string) {
-	s.Host = val
-}
-
-// SetIssueID sets the value of IssueID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetIssueID(val string) {
-	s.IssueID = val
-}
-
-// SetLastSeen sets the value of LastSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetLastSeen(val time.Time) {
-	s.LastSeen = val
-}
-
-// SetPort sets the value of Port.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetPort(val NilInt) {
-	s.Port = val
-}
-
-// SetProduct sets the value of Product.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetProduct(val NilString) {
-	s.Product = val
-}
-
-// SetQod sets the value of Qod.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetQod(val NilInt) {
-	s.Qod = val
-}
-
-// SetRansomware sets the value of Ransomware.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetRansomware(val bool) {
-	s.Ransomware = val
-}
-
-// SetSeverity sets the value of Severity.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetSeverity(val FindingsGetFindingsOverviewOKPublicItemsItemSeverity) {
-	s.Severity = val
-}
-
-// SetStrong sets the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetStrong(val bool) {
-	s.Strong = val
-}
-
-// SetTarget sets the value of Target.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetTarget(val FindingsGetFindingsOverviewOKPublicItemsItemTarget) {
-	s.Target = val
-}
-
-// SetTitle sets the value of Title.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetVersion sets the value of Version.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetVersion(val NilString) {
-	s.Version = val
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemBasis string
-
-const (
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "version"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "product"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary FindingsGetFindingsOverviewOKPublicItemsItemBasis = "js_library"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate  FindingsGetFindingsOverviewOKPublicItemsItemBasis = "template"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "openvas"
-)
-
-// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemBasis values.
-func (FindingsGetFindingsOverviewOKPublicItemsItemBasis) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemBasis {
-	return []FindingsGetFindingsOverviewOKPublicItemsItemBasis{
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsOverviewOKPublicItemsItemBasis) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemBasis) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsOverviewOKPublicItemsItemBasis(data) {
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemSeverity string
-
-const (
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "critical"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh     FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "high"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium   FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "medium"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow      FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "low"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo     FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "info"
-)
-
-// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemSeverity values.
-func (FindingsGetFindingsOverviewOKPublicItemsItemSeverity) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemSeverity {
-	return []FindingsGetFindingsOverviewOKPublicItemsItemSeverity{
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsOverviewOKPublicItemsItemSeverity) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemSeverity) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsOverviewOKPublicItemsItemSeverity(data) {
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemTarget struct {
-	ID    string                                                 `json:"id"`
-	Kind  FindingsGetFindingsOverviewOKPublicItemsItemTargetKind `json:"kind"`
-	Value string                                                 `json:"value"`
-}
-
-// GetID returns the value of ID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetID() string {
-	return s.ID
-}
-
-// GetKind returns the value of Kind.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetKind() FindingsGetFindingsOverviewOKPublicItemsItemTargetKind {
-	return s.Kind
-}
-
-// GetValue returns the value of Value.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetValue() string {
-	return s.Value
-}
-
-// SetID sets the value of ID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetID(val string) {
-	s.ID = val
-}
-
-// SetKind sets the value of Kind.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetKind(val FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) {
-	s.Kind = val
-}
-
-// SetValue sets the value of Value.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetValue(val string) {
-	s.Value = val
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemTargetKind string
-
-const (
-	FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain FindingsGetFindingsOverviewOKPublicItemsItemTargetKind = "domain"
-	FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP     FindingsGetFindingsOverviewOKPublicItemsItemTargetKind = "ip"
-)
-
-// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemTargetKind values.
-func (FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemTargetKind {
-	return []FindingsGetFindingsOverviewOKPublicItemsItemTargetKind{
-		FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain,
-		FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsOverviewOKPublicItemsItemTargetKind(data) {
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 type FindingsGetFindingsPossibleAuditOK struct {
@@ -116400,6 +116388,11 @@ type FindingsGetFindingsPossibleOKItemsItemDevice struct {
 	Kind FindingsGetFindingsPossibleOKItemsItemDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsPossibleOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -116432,6 +116425,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevice) GetPublic() NilFindingsGetFindingsPossibleOKItemsItemDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsPossibleOKItemsItemDevice) SetAdded(val bool) {
 	s.Added = val
@@ -116460,6 +116458,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDevice) SetKind(val FindingsGetFi
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsPossibleOKItemsItemDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsPossibleOKItemsItemDeviceKind string
@@ -117106,6 +117109,85 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeviceKind) UnmarshalText(data []
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemDeviceKindUnknown:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPossibleOKItemsItemDevicePublic struct {
+	Kind FindingsGetFindingsPossibleOKItemsItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevicePublic) GetKind() FindingsGetFindingsPossibleOKItemsItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevicePublic) SetKind(val FindingsGetFindingsPossibleOKItemsItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsPossibleOKItemsItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsPossibleOKItemsItemDevicePublicKindIP     FindingsGetFindingsPossibleOKItemsItemDevicePublicKind = "ip"
+	FindingsGetFindingsPossibleOKItemsItemDevicePublicKindDomain FindingsGetFindingsPossibleOKItemsItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKItemsItemDevicePublicKind values.
+func (FindingsGetFindingsPossibleOKItemsItemDevicePublicKind) AllValues() []FindingsGetFindingsPossibleOKItemsItemDevicePublicKind {
+	return []FindingsGetFindingsPossibleOKItemsItemDevicePublicKind{
+		FindingsGetFindingsPossibleOKItemsItemDevicePublicKindIP,
+		FindingsGetFindingsPossibleOKItemsItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKItemsItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKItemsItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKItemsItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKItemsItemDevicePublicKind(data) {
+	case FindingsGetFindingsPossibleOKItemsItemDevicePublicKindIP:
+		*s = FindingsGetFindingsPossibleOKItemsItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsPossibleOKItemsItemDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -117874,6 +117956,1446 @@ func (s *FindingsGetFindingsPossibleState) UnmarshalText(data []byte) error {
 		return nil
 	case FindingsGetFindingsPossibleStateSettled:
 		*s = FindingsGetFindingsPossibleStateSettled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPublicReviewOK struct {
+	// The most urgent first, then the most severe, then the target and the CVE.
+	Items []FindingsGetFindingsPublicReviewOKItemsItem `json:"items"`
+	Total int                                          `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *FindingsGetFindingsPublicReviewOK) GetItems() []FindingsGetFindingsPublicReviewOKItemsItem {
+	return s.Items
+}
+
+// GetTotal returns the value of Total.
+func (s *FindingsGetFindingsPublicReviewOK) GetTotal() int {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *FindingsGetFindingsPublicReviewOK) SetItems(val []FindingsGetFindingsPublicReviewOKItemsItem) {
+	s.Items = val
+}
+
+// SetTotal sets the value of Total.
+func (s *FindingsGetFindingsPublicReviewOK) SetTotal(val int) {
+	s.Total = val
+}
+
+// A public target's exploited CVE whose evidence does not prove the flaw: its finding's View says why
+// (public.basis, public.backport); closed from there like any public finding.
+type FindingsGetFindingsPublicReviewOKItemsItem struct {
+	Cve       string                                           `json:"cve"`
+	Device    FindingsGetFindingsPublicReviewOKItemsItemDevice `json:"device"`
+	FirstSeen time.Time                                        `json:"first_seen"`
+	// A finding: an id of the box, or ext::: for a public target's finding (External exposure keeps it).
+	ID string `json:"id"`
+	// What External exposure states of a public target's finding.
+	Public   FindingsGetFindingsPublicReviewOKItemsItemPublic      `json:"public"`
+	Severity NilFindingsGetFindingsPublicReviewOKItemsItemSeverity `json:"severity"`
+	Software NilFindingsGetFindingsPublicReviewOKItemsItemSoftware `json:"software"`
+	// Under_attack = someone on your network sent this exploit and this device is affected (layer 1);
+	// exploited = attackers use it in real attacks (layer 2); public_exploit = working exploit code is
+	// public (layer 3); critical_edge = critical, no login needed, on a device class attackers target
+	// first (layer 4); update_recommended = a known flaw, no sign of exploitation yet (layer 5); patched,
+	// mitigated, accepted, not_relevant, false_positive = handled, as the handling resolution says.
+	Status FindingsGetFindingsPublicReviewOKItemsItemStatus `json:"status"`
+}
+
+// GetCve returns the value of Cve.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetCve() string {
+	return s.Cve
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetDevice() FindingsGetFindingsPublicReviewOKItemsItemDevice {
+	return s.Device
+}
+
+// GetFirstSeen returns the value of FirstSeen.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetFirstSeen() time.Time {
+	return s.FirstSeen
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetPublic() FindingsGetFindingsPublicReviewOKItemsItemPublic {
+	return s.Public
+}
+
+// GetSeverity returns the value of Severity.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetSeverity() NilFindingsGetFindingsPublicReviewOKItemsItemSeverity {
+	return s.Severity
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetSoftware() NilFindingsGetFindingsPublicReviewOKItemsItemSoftware {
+	return s.Software
+}
+
+// GetStatus returns the value of Status.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) GetStatus() FindingsGetFindingsPublicReviewOKItemsItemStatus {
+	return s.Status
+}
+
+// SetCve sets the value of Cve.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetCve(val string) {
+	s.Cve = val
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetDevice(val FindingsGetFindingsPublicReviewOKItemsItemDevice) {
+	s.Device = val
+}
+
+// SetFirstSeen sets the value of FirstSeen.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetFirstSeen(val time.Time) {
+	s.FirstSeen = val
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetPublic(val FindingsGetFindingsPublicReviewOKItemsItemPublic) {
+	s.Public = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetSeverity(val NilFindingsGetFindingsPublicReviewOKItemsItemSeverity) {
+	s.Severity = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetSoftware(val NilFindingsGetFindingsPublicReviewOKItemsItemSoftware) {
+	s.Software = val
+}
+
+// SetStatus sets the value of Status.
+func (s *FindingsGetFindingsPublicReviewOKItemsItem) SetStatus(val FindingsGetFindingsPublicReviewOKItemsItemStatus) {
+	s.Status = val
+}
+
+type FindingsGetFindingsPublicReviewOKItemsItemDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                            `json:"ip"`
+	Kind FindingsGetFindingsPublicReviewOKItemsItemDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
+	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic `json:"public"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetKind() FindingsGetFindingsPublicReviewOKItemsItemDeviceKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetName() string {
+	return s.Name
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetPublic() NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
+	return s.Public
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetKind(val FindingsGetFindingsPublicReviewOKItemsItemDeviceKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) {
+	s.Public = val
+}
+
+type FindingsGetFindingsPublicReviewOKItemsItemDeviceKind string
+
+const (
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRouter              FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "router"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSwitch              FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "switch"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindModem               FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "modem"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSdWan               FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "sd_wan"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLoadBalancer        FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "load_balancer"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNetworkController   FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "network_controller"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindFirewall            FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "firewall"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVpnGateway          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "vpn_gateway"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIdsSensor           FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "ids_sensor"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProxy               FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "proxy"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAp                  FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "ap"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessController  FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "wireless_controller"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWifiExtender        FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "wifi_extender"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMeshNode            FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "mesh_node"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindServer              FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "server"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVirtualMachine      FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "virtual_machine"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHypervisor          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "hypervisor"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBmc                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "bmc"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDomainController    FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "domain_controller"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMailServer          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "mail_server"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDatabaseServer      FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "database_server"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupServer        FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "backup_server"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPc                  FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "pc"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLaptop              FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "laptop"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWorkstation         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "workstation"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThinClient          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "thin_client"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPosTerminal         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "pos_terminal"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindKiosk               FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "kiosk"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartphone          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smartphone"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTablet              FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "tablet"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartwatch          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smartwatch"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPrinter             FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "printer"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMfp                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "mfp"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScanner             FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "scanner"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLabelPrinter        FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "label_printer"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindReceiptPrinter      FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "receipt_printer"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlotter             FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "plotter"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKind3dPrinter           FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "3d_printer"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCamera              FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "camera"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNvr                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "nvr"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDvr                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "dvr"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoEncoder        FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "video_encoder"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDoorbell            FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "doorbell"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoConferencing   FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "video_conferencing"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIPPhone             FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "ip_phone"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPbx                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "pbx"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipAdapter         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "voip_adapter"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipGateway         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "voip_gateway"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindConferencePhone     FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "conference_phone"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIntercom            FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "intercom"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNas                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "nas"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSan                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "san"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupAppliance     FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "backup_appliance"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTapeLibrary         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "tape_library"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIot                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "iot"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartTv             FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smart_tv"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMediaPlayer         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "media_player"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartSpeaker        FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smart_speaker"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindGameConsole         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "game_console"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartPlug           FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smart_plug"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartLight          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smart_light"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartHub            FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smart_hub"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThermostat          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "thermostat"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProjector           FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "projector"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDigitalSignage      FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "digital_signage"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSingleBoardComputer FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "single_board_computer"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartAppliance      FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "smart_appliance"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRobotVacuum         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "robot_vacuum"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessBridge      FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "wireless_bridge"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlc                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "plc"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHmi                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "hmi"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRtu                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "rtu"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScadaServer         FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "scada_server"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIndustrialSwitch    FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "industrial_switch"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUps                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "ups"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPdu                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "pdu"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAccessControl       FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "access_control"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTimeClock           FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "time_clock"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAlarmPanel          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "alarm_panel"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHvacController      FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "hvac_controller"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBuildingController  FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "building_controller"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPowerMeter          FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "power_meter"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEnvironmentMonitor  FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "environment_monitor"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEvCharger           FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "ev_charger"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSolarInverter       FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "solar_inverter"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMedicalDevice       FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "medical_device"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWeb                 FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "web"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCloudService        FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "cloud_service"
+	FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUnknown             FindingsGetFindingsPublicReviewOKItemsItemDeviceKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsPublicReviewOKItemsItemDeviceKind values.
+func (FindingsGetFindingsPublicReviewOKItemsItemDeviceKind) AllValues() []FindingsGetFindingsPublicReviewOKItemsItemDeviceKind {
+	return []FindingsGetFindingsPublicReviewOKItemsItemDeviceKind{
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRouter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSwitch,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindModem,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSdWan,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLoadBalancer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNetworkController,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindFirewall,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVpnGateway,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIdsSensor,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProxy,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAp,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessController,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWifiExtender,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMeshNode,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindServer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVirtualMachine,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHypervisor,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBmc,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDomainController,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMailServer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDatabaseServer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupServer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPc,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLaptop,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWorkstation,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThinClient,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPosTerminal,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindKiosk,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartphone,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTablet,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartwatch,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPrinter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMfp,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScanner,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLabelPrinter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindReceiptPrinter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlotter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKind3dPrinter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCamera,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNvr,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDvr,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoEncoder,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDoorbell,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoConferencing,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIPPhone,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPbx,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipAdapter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipGateway,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindConferencePhone,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIntercom,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNas,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSan,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupAppliance,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTapeLibrary,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIot,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartTv,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMediaPlayer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartSpeaker,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindGameConsole,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartPlug,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartLight,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartHub,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThermostat,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProjector,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDigitalSignage,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSingleBoardComputer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartAppliance,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRobotVacuum,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessBridge,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlc,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHmi,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRtu,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScadaServer,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIndustrialSwitch,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUps,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPdu,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAccessControl,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTimeClock,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAlarmPanel,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHvacController,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBuildingController,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPowerMeter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEvCharger,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSolarInverter,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMedicalDevice,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWeb,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCloudService,
+		FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPublicReviewOKItemsItemDeviceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRouter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPublicReviewOKItemsItemDeviceKind(data) {
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRouter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRouter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSwitch:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindModem:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindModem
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSdWan:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindFirewall:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProxy:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProxy
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAp:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAp
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindServer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindServer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBmc:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBmc
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDomainController:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMailServer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPc:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPc
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLaptop:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThinClient:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindKiosk:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTablet:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTablet
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPrinter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMfp:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMfp
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScanner:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScanner
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlotter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCamera:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCamera
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNvr:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNvr
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDvr:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDvr
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPbx:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPbx
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIntercom:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNas:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindNas
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSan:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSan
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIot:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIot
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThermostat:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProjector:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindProjector
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlc:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPlc
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHmi:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHmi
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRtu:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindRtu
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUps:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUps
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPdu:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPdu
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHvacController:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWeb:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindWeb
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCloudService:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUnknown:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPublicReviewOKItemsItemDevicePublic struct {
+	Kind FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) GetKind() FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetKind(val FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindIP     FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind = "ip"
+	FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindDomain FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind values.
+func (FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind) AllValues() []FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind {
+	return []FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind{
+		FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindIP,
+		FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind(data) {
+	case FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindIP:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What External exposure states of a public target's finding.
+type FindingsGetFindingsPublicReviewOKItemsItemPublic struct {
+	// Basis version: the distribution may have backported the fix, so the version alone does not prove it.
+	Backport bool `json:"backport"`
+	// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+	// the flaw answer, an OpenVAS result.
+	Basis FindingsGetFindingsPublicReviewOKItemsItemPublicBasis `json:"basis"`
+	// Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it
+	// opens it again.
+	Gone bool `json:"gone"`
+	// The address the issue was found on (the service's IP, else the target's name).
+	Host string `json:"host"`
+	// The External exposure issues that name the CVE at this place: closing the finding closes them.
+	Issues []string `json:"issues"`
+	// The other CVEs those issues name: closing this finding closes their findings at this place too
+	// ("this also closes the scan result that names CVE-…").
+	Others []string `json:"others"`
+	Port   NilInt   `json:"port"`
+	// Basis openvas: its quality of detection.
+	Qod NilInt `json:"qod"`
+	// The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open.
+	Strong   bool   `json:"strong"`
+	TargetID string `json:"target_id"`
+}
+
+// GetBackport returns the value of Backport.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetBackport() bool {
+	return s.Backport
+}
+
+// GetBasis returns the value of Basis.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetBasis() FindingsGetFindingsPublicReviewOKItemsItemPublicBasis {
+	return s.Basis
+}
+
+// GetGone returns the value of Gone.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetGone() bool {
+	return s.Gone
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetHost() string {
+	return s.Host
+}
+
+// GetIssues returns the value of Issues.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetIssues() []string {
+	return s.Issues
+}
+
+// GetOthers returns the value of Others.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetOthers() []string {
+	return s.Others
+}
+
+// GetPort returns the value of Port.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetPort() NilInt {
+	return s.Port
+}
+
+// GetQod returns the value of Qod.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetQod() NilInt {
+	return s.Qod
+}
+
+// GetStrong returns the value of Strong.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetStrong() bool {
+	return s.Strong
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetBackport sets the value of Backport.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetBackport(val bool) {
+	s.Backport = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetBasis(val FindingsGetFindingsPublicReviewOKItemsItemPublicBasis) {
+	s.Basis = val
+}
+
+// SetGone sets the value of Gone.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetGone(val bool) {
+	s.Gone = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetHost(val string) {
+	s.Host = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetIssues(val []string) {
+	s.Issues = val
+}
+
+// SetOthers sets the value of Others.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetPort sets the value of Port.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetPort(val NilInt) {
+	s.Port = val
+}
+
+// SetQod sets the value of Qod.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetQod(val NilInt) {
+	s.Qod = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetStrong(val bool) {
+	s.Strong = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+// the flaw answer, an OpenVAS result.
+type FindingsGetFindingsPublicReviewOKItemsItemPublicBasis string
+
+const (
+	FindingsGetFindingsPublicReviewOKItemsItemPublicBasisVersion   FindingsGetFindingsPublicReviewOKItemsItemPublicBasis = "version"
+	FindingsGetFindingsPublicReviewOKItemsItemPublicBasisProduct   FindingsGetFindingsPublicReviewOKItemsItemPublicBasis = "product"
+	FindingsGetFindingsPublicReviewOKItemsItemPublicBasisJsLibrary FindingsGetFindingsPublicReviewOKItemsItemPublicBasis = "js_library"
+	FindingsGetFindingsPublicReviewOKItemsItemPublicBasisTemplate  FindingsGetFindingsPublicReviewOKItemsItemPublicBasis = "template"
+	FindingsGetFindingsPublicReviewOKItemsItemPublicBasisOpenvas   FindingsGetFindingsPublicReviewOKItemsItemPublicBasis = "openvas"
+)
+
+// AllValues returns all FindingsGetFindingsPublicReviewOKItemsItemPublicBasis values.
+func (FindingsGetFindingsPublicReviewOKItemsItemPublicBasis) AllValues() []FindingsGetFindingsPublicReviewOKItemsItemPublicBasis {
+	return []FindingsGetFindingsPublicReviewOKItemsItemPublicBasis{
+		FindingsGetFindingsPublicReviewOKItemsItemPublicBasisVersion,
+		FindingsGetFindingsPublicReviewOKItemsItemPublicBasisProduct,
+		FindingsGetFindingsPublicReviewOKItemsItemPublicBasisJsLibrary,
+		FindingsGetFindingsPublicReviewOKItemsItemPublicBasisTemplate,
+		FindingsGetFindingsPublicReviewOKItemsItemPublicBasisOpenvas,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPublicReviewOKItemsItemPublicBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisProduct:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisJsLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisTemplate:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisOpenvas:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemPublicBasis) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPublicReviewOKItemsItemPublicBasis(data) {
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisVersion:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemPublicBasisVersion
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisProduct:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemPublicBasisProduct
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisJsLibrary:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemPublicBasisJsLibrary
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisTemplate:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemPublicBasisTemplate
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemPublicBasisOpenvas:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemPublicBasisOpenvas
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The CVSS base score of the CVE and its band (the score the catalogue picks for it). Never changes
+// the status. null = "Not scored yet", never 0.
+type FindingsGetFindingsPublicReviewOKItemsItemSeverity struct {
+	Band    FindingsGetFindingsPublicReviewOKItemsItemSeverityBand    `json:"band"`
+	Score   float64                                                   `json:"score"`
+	Vector  string                                                    `json:"vector"`
+	Version FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion `json:"version"`
+}
+
+// GetBand returns the value of Band.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) GetBand() FindingsGetFindingsPublicReviewOKItemsItemSeverityBand {
+	return s.Band
+}
+
+// GetScore returns the value of Score.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) GetScore() float64 {
+	return s.Score
+}
+
+// GetVector returns the value of Vector.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) GetVector() string {
+	return s.Vector
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) GetVersion() FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion {
+	return s.Version
+}
+
+// SetBand sets the value of Band.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) SetBand(val FindingsGetFindingsPublicReviewOKItemsItemSeverityBand) {
+	s.Band = val
+}
+
+// SetScore sets the value of Score.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) SetScore(val float64) {
+	s.Score = val
+}
+
+// SetVector sets the value of Vector.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) SetVector(val string) {
+	s.Vector = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverity) SetVersion(val FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion) {
+	s.Version = val
+}
+
+type FindingsGetFindingsPublicReviewOKItemsItemSeverityBand string
+
+const (
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityBandCritical FindingsGetFindingsPublicReviewOKItemsItemSeverityBand = "critical"
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityBandHigh     FindingsGetFindingsPublicReviewOKItemsItemSeverityBand = "high"
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityBandMedium   FindingsGetFindingsPublicReviewOKItemsItemSeverityBand = "medium"
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityBandLow      FindingsGetFindingsPublicReviewOKItemsItemSeverityBand = "low"
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityBandNone     FindingsGetFindingsPublicReviewOKItemsItemSeverityBand = "none"
+)
+
+// AllValues returns all FindingsGetFindingsPublicReviewOKItemsItemSeverityBand values.
+func (FindingsGetFindingsPublicReviewOKItemsItemSeverityBand) AllValues() []FindingsGetFindingsPublicReviewOKItemsItemSeverityBand {
+	return []FindingsGetFindingsPublicReviewOKItemsItemSeverityBand{
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityBandCritical,
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityBandHigh,
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityBandMedium,
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityBandLow,
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityBandNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPublicReviewOKItemsItemSeverityBand) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandCritical:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandHigh:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandMedium:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandLow:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverityBand) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPublicReviewOKItemsItemSeverityBand(data) {
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandCritical:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityBandCritical
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandHigh:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityBandHigh
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandMedium:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityBandMedium
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandLow:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityBandLow
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityBandNone:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityBandNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion string
+
+const (
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion40 FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion = "4.0"
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion31 FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion = "3.1"
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion30 FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion = "3.0"
+	FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion20 FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion = "2.0"
+)
+
+// AllValues returns all FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion values.
+func (FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion) AllValues() []FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion {
+	return []FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion{
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion40,
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion31,
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion30,
+		FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion20,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion40:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion31:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion30:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion20:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion(data) {
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion40:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion40
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion31:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion31
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion30:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion30
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion20:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemSeverityVersion20
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPublicReviewOKItemsItemSoftware struct {
+	// The software line of the device (inventory).
+	ID string `json:"id"`
+	// Display name, as on the device page.
+	Name string `json:"name"`
+	// The version the match compared.
+	Version NilString `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSoftware) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSoftware) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSoftware) GetVersion() NilString {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSoftware) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSoftware) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemSoftware) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Under_attack = someone on your network sent this exploit and this device is affected (layer 1);
+// exploited = attackers use it in real attacks (layer 2); public_exploit = working exploit code is
+// public (layer 3); critical_edge = critical, no login needed, on a device class attackers target
+// first (layer 4); update_recommended = a known flaw, no sign of exploitation yet (layer 5); patched,
+// mitigated, accepted, not_relevant, false_positive = handled, as the handling resolution says.
+type FindingsGetFindingsPublicReviewOKItemsItemStatus string
+
+const (
+	FindingsGetFindingsPublicReviewOKItemsItemStatusUnderAttack       FindingsGetFindingsPublicReviewOKItemsItemStatus = "under_attack"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusExploited         FindingsGetFindingsPublicReviewOKItemsItemStatus = "exploited"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusPublicExploit     FindingsGetFindingsPublicReviewOKItemsItemStatus = "public_exploit"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusCriticalEdge      FindingsGetFindingsPublicReviewOKItemsItemStatus = "critical_edge"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusUpdateRecommended FindingsGetFindingsPublicReviewOKItemsItemStatus = "update_recommended"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusPatched           FindingsGetFindingsPublicReviewOKItemsItemStatus = "patched"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusMitigated         FindingsGetFindingsPublicReviewOKItemsItemStatus = "mitigated"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusAccepted          FindingsGetFindingsPublicReviewOKItemsItemStatus = "accepted"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusNotRelevant       FindingsGetFindingsPublicReviewOKItemsItemStatus = "not_relevant"
+	FindingsGetFindingsPublicReviewOKItemsItemStatusFalsePositive     FindingsGetFindingsPublicReviewOKItemsItemStatus = "false_positive"
+)
+
+// AllValues returns all FindingsGetFindingsPublicReviewOKItemsItemStatus values.
+func (FindingsGetFindingsPublicReviewOKItemsItemStatus) AllValues() []FindingsGetFindingsPublicReviewOKItemsItemStatus {
+	return []FindingsGetFindingsPublicReviewOKItemsItemStatus{
+		FindingsGetFindingsPublicReviewOKItemsItemStatusUnderAttack,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusExploited,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusPublicExploit,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusCriticalEdge,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusUpdateRecommended,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusPatched,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusMitigated,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusAccepted,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusNotRelevant,
+		FindingsGetFindingsPublicReviewOKItemsItemStatusFalsePositive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPublicReviewOKItemsItemStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusUnderAttack:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusExploited:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusPublicExploit:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusCriticalEdge:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusUpdateRecommended:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusPatched:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusMitigated:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusAccepted:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusNotRelevant:
+		return []byte(s), nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusFalsePositive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPublicReviewOKItemsItemStatus) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPublicReviewOKItemsItemStatus(data) {
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusUnderAttack:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusUnderAttack
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusExploited:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusExploited
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusPublicExploit:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusPublicExploit
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusCriticalEdge:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusCriticalEdge
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusUpdateRecommended:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusUpdateRecommended
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusPatched:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusPatched
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusMitigated:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusMitigated
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusAccepted:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusAccepted
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusNotRelevant:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusNotRelevant
+		return nil
+	case FindingsGetFindingsPublicReviewOKItemsItemStatusFalsePositive:
+		*s = FindingsGetFindingsPublicReviewOKItemsItemStatusFalsePositive
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -120391,6 +121913,11 @@ type FindingsGetFindingsReviewOKItemsItemDevice struct {
 	Kind FindingsGetFindingsReviewOKItemsItemDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsReviewOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -120423,6 +121950,11 @@ func (s *FindingsGetFindingsReviewOKItemsItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsReviewOKItemsItemDevice) GetPublic() NilFindingsGetFindingsReviewOKItemsItemDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsGetFindingsReviewOKItemsItemDevice) SetAdded(val bool) {
 	s.Added = val
@@ -120451,6 +121983,11 @@ func (s *FindingsGetFindingsReviewOKItemsItemDevice) SetKind(val FindingsGetFind
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsReviewOKItemsItemDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsReviewOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsReviewOKItemsItemDevicePublic) {
+	s.Public = val
 }
 
 type FindingsGetFindingsReviewOKItemsItemDeviceKind string
@@ -121097,6 +122634,85 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeviceKind) UnmarshalText(data []by
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemDeviceKindUnknown:
 		*s = FindingsGetFindingsReviewOKItemsItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsReviewOKItemsItemDevicePublic struct {
+	Kind FindingsGetFindingsReviewOKItemsItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsReviewOKItemsItemDevicePublic) GetKind() FindingsGetFindingsReviewOKItemsItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsReviewOKItemsItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsReviewOKItemsItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsReviewOKItemsItemDevicePublic) SetKind(val FindingsGetFindingsReviewOKItemsItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsReviewOKItemsItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsReviewOKItemsItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsReviewOKItemsItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsReviewOKItemsItemDevicePublicKindIP     FindingsGetFindingsReviewOKItemsItemDevicePublicKind = "ip"
+	FindingsGetFindingsReviewOKItemsItemDevicePublicKindDomain FindingsGetFindingsReviewOKItemsItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsReviewOKItemsItemDevicePublicKind values.
+func (FindingsGetFindingsReviewOKItemsItemDevicePublicKind) AllValues() []FindingsGetFindingsReviewOKItemsItemDevicePublicKind {
+	return []FindingsGetFindingsReviewOKItemsItemDevicePublicKind{
+		FindingsGetFindingsReviewOKItemsItemDevicePublicKindIP,
+		FindingsGetFindingsReviewOKItemsItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsReviewOKItemsItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsReviewOKItemsItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsReviewOKItemsItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsReviewOKItemsItemDevicePublicKind(data) {
+	case FindingsGetFindingsReviewOKItemsItemDevicePublicKindIP:
+		*s = FindingsGetFindingsReviewOKItemsItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsReviewOKItemsItemDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -132315,6 +133931,8 @@ type FindingsPostFindingsIDReopenOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsPostFindingsIDReopenOKOtherHardware `json:"other_hardware"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsPostFindingsIDReopenOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDReopenOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -132394,6 +134012,11 @@ func (s *FindingsPostFindingsIDReopenOK) GetLastSeen() time.Time {
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsPostFindingsIDReopenOK) GetOtherHardware() NilFindingsPostFindingsIDReopenOKOtherHardware {
 	return s.OtherHardware
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsPostFindingsIDReopenOK) GetPublic() NilFindingsPostFindingsIDReopenOKPublic {
+	return s.Public
 }
 
 // GetReopened returns the value of Reopened.
@@ -132489,6 +134112,11 @@ func (s *FindingsPostFindingsIDReopenOK) SetLastSeen(val time.Time) {
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsPostFindingsIDReopenOK) SetOtherHardware(val NilFindingsPostFindingsIDReopenOKOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsPostFindingsIDReopenOK) SetPublic(val NilFindingsPostFindingsIDReopenOKPublic) {
+	s.Public = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -134067,6 +135695,11 @@ type FindingsPostFindingsIDReopenOKDevice struct {
 	Kind FindingsPostFindingsIDReopenOKDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsPostFindingsIDReopenOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -134099,6 +135732,11 @@ func (s *FindingsPostFindingsIDReopenOKDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsPostFindingsIDReopenOKDevice) GetPublic() NilFindingsPostFindingsIDReopenOKDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsPostFindingsIDReopenOKDevice) SetAdded(val bool) {
 	s.Added = val
@@ -134127,6 +135765,11 @@ func (s *FindingsPostFindingsIDReopenOKDevice) SetKind(val FindingsPostFindingsI
 // SetName sets the value of Name.
 func (s *FindingsPostFindingsIDReopenOKDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsPostFindingsIDReopenOKDevice) SetPublic(val NilFindingsPostFindingsIDReopenOKDevicePublic) {
+	s.Public = val
 }
 
 type FindingsPostFindingsIDReopenOKDeviceKind string
@@ -134773,6 +136416,85 @@ func (s *FindingsPostFindingsIDReopenOKDeviceKind) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDReopenOKDeviceKindUnknown:
 		*s = FindingsPostFindingsIDReopenOKDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsPostFindingsIDReopenOKDevicePublic struct {
+	Kind FindingsPostFindingsIDReopenOKDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsPostFindingsIDReopenOKDevicePublic) GetKind() FindingsPostFindingsIDReopenOKDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsPostFindingsIDReopenOKDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsPostFindingsIDReopenOKDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsPostFindingsIDReopenOKDevicePublic) SetKind(val FindingsPostFindingsIDReopenOKDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsPostFindingsIDReopenOKDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsPostFindingsIDReopenOKDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsPostFindingsIDReopenOKDevicePublicKind string
+
+const (
+	FindingsPostFindingsIDReopenOKDevicePublicKindIP     FindingsPostFindingsIDReopenOKDevicePublicKind = "ip"
+	FindingsPostFindingsIDReopenOKDevicePublicKindDomain FindingsPostFindingsIDReopenOKDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsPostFindingsIDReopenOKDevicePublicKind values.
+func (FindingsPostFindingsIDReopenOKDevicePublicKind) AllValues() []FindingsPostFindingsIDReopenOKDevicePublicKind {
+	return []FindingsPostFindingsIDReopenOKDevicePublicKind{
+		FindingsPostFindingsIDReopenOKDevicePublicKindIP,
+		FindingsPostFindingsIDReopenOKDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDReopenOKDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDReopenOKDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDReopenOKDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDReopenOKDevicePublicKind(data) {
+	case FindingsPostFindingsIDReopenOKDevicePublicKindIP:
+		*s = FindingsPostFindingsIDReopenOKDevicePublicKindIP
+		return nil
+	case FindingsPostFindingsIDReopenOKDevicePublicKindDomain:
+		*s = FindingsPostFindingsIDReopenOKDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -136340,6 +138062,195 @@ func (s *FindingsPostFindingsIDReopenOKOtherHardwareKept) UnmarshalText(data []b
 	}
 }
 
+// What External exposure states of a public target's finding.
+type FindingsPostFindingsIDReopenOKPublic struct {
+	// Basis version: the distribution may have backported the fix, so the version alone does not prove it.
+	Backport bool `json:"backport"`
+	// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+	// the flaw answer, an OpenVAS result.
+	Basis FindingsPostFindingsIDReopenOKPublicBasis `json:"basis"`
+	// Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it
+	// opens it again.
+	Gone bool `json:"gone"`
+	// The address the issue was found on (the service's IP, else the target's name).
+	Host string `json:"host"`
+	// The External exposure issues that name the CVE at this place: closing the finding closes them.
+	Issues []string `json:"issues"`
+	// The other CVEs those issues name: closing this finding closes their findings at this place too
+	// ("this also closes the scan result that names CVE-…").
+	Others []string `json:"others"`
+	Port   NilInt   `json:"port"`
+	// Basis openvas: its quality of detection.
+	Qod NilInt `json:"qod"`
+	// The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open.
+	Strong   bool   `json:"strong"`
+	TargetID string `json:"target_id"`
+}
+
+// GetBackport returns the value of Backport.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetBackport() bool {
+	return s.Backport
+}
+
+// GetBasis returns the value of Basis.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetBasis() FindingsPostFindingsIDReopenOKPublicBasis {
+	return s.Basis
+}
+
+// GetGone returns the value of Gone.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetGone() bool {
+	return s.Gone
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetHost() string {
+	return s.Host
+}
+
+// GetIssues returns the value of Issues.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetIssues() []string {
+	return s.Issues
+}
+
+// GetOthers returns the value of Others.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetOthers() []string {
+	return s.Others
+}
+
+// GetPort returns the value of Port.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetPort() NilInt {
+	return s.Port
+}
+
+// GetQod returns the value of Qod.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetQod() NilInt {
+	return s.Qod
+}
+
+// GetStrong returns the value of Strong.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetStrong() bool {
+	return s.Strong
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsPostFindingsIDReopenOKPublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetBackport sets the value of Backport.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetBackport(val bool) {
+	s.Backport = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetBasis(val FindingsPostFindingsIDReopenOKPublicBasis) {
+	s.Basis = val
+}
+
+// SetGone sets the value of Gone.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetGone(val bool) {
+	s.Gone = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetHost(val string) {
+	s.Host = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetIssues(val []string) {
+	s.Issues = val
+}
+
+// SetOthers sets the value of Others.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetPort sets the value of Port.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetPort(val NilInt) {
+	s.Port = val
+}
+
+// SetQod sets the value of Qod.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetQod(val NilInt) {
+	s.Qod = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetStrong(val bool) {
+	s.Strong = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsPostFindingsIDReopenOKPublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+// the flaw answer, an OpenVAS result.
+type FindingsPostFindingsIDReopenOKPublicBasis string
+
+const (
+	FindingsPostFindingsIDReopenOKPublicBasisVersion   FindingsPostFindingsIDReopenOKPublicBasis = "version"
+	FindingsPostFindingsIDReopenOKPublicBasisProduct   FindingsPostFindingsIDReopenOKPublicBasis = "product"
+	FindingsPostFindingsIDReopenOKPublicBasisJsLibrary FindingsPostFindingsIDReopenOKPublicBasis = "js_library"
+	FindingsPostFindingsIDReopenOKPublicBasisTemplate  FindingsPostFindingsIDReopenOKPublicBasis = "template"
+	FindingsPostFindingsIDReopenOKPublicBasisOpenvas   FindingsPostFindingsIDReopenOKPublicBasis = "openvas"
+)
+
+// AllValues returns all FindingsPostFindingsIDReopenOKPublicBasis values.
+func (FindingsPostFindingsIDReopenOKPublicBasis) AllValues() []FindingsPostFindingsIDReopenOKPublicBasis {
+	return []FindingsPostFindingsIDReopenOKPublicBasis{
+		FindingsPostFindingsIDReopenOKPublicBasisVersion,
+		FindingsPostFindingsIDReopenOKPublicBasisProduct,
+		FindingsPostFindingsIDReopenOKPublicBasisJsLibrary,
+		FindingsPostFindingsIDReopenOKPublicBasisTemplate,
+		FindingsPostFindingsIDReopenOKPublicBasisOpenvas,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDReopenOKPublicBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDReopenOKPublicBasisVersion:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKPublicBasisProduct:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKPublicBasisJsLibrary:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKPublicBasisTemplate:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKPublicBasisOpenvas:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDReopenOKPublicBasis) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDReopenOKPublicBasis(data) {
+	case FindingsPostFindingsIDReopenOKPublicBasisVersion:
+		*s = FindingsPostFindingsIDReopenOKPublicBasisVersion
+		return nil
+	case FindingsPostFindingsIDReopenOKPublicBasisProduct:
+		*s = FindingsPostFindingsIDReopenOKPublicBasisProduct
+		return nil
+	case FindingsPostFindingsIDReopenOKPublicBasisJsLibrary:
+		*s = FindingsPostFindingsIDReopenOKPublicBasisJsLibrary
+		return nil
+	case FindingsPostFindingsIDReopenOKPublicBasisTemplate:
+		*s = FindingsPostFindingsIDReopenOKPublicBasisTemplate
+		return nil
+	case FindingsPostFindingsIDReopenOKPublicBasisOpenvas:
+		*s = FindingsPostFindingsIDReopenOKPublicBasisOpenvas
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // An open finding that was handled before: the line that says why it is open again.
 type FindingsPostFindingsIDReopenOKReopened struct {
 	// Still_detected, detected_again: the time of the reading; acceptance_expired: when it reopened.
@@ -137308,6 +139219,8 @@ type FindingsPostFindingsIDUnverifyOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsPostFindingsIDUnverifyOKOtherHardware `json:"other_hardware"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsPostFindingsIDUnverifyOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDUnverifyOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -137387,6 +139300,11 @@ func (s *FindingsPostFindingsIDUnverifyOK) GetLastSeen() time.Time {
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsPostFindingsIDUnverifyOK) GetOtherHardware() NilFindingsPostFindingsIDUnverifyOKOtherHardware {
 	return s.OtherHardware
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsPostFindingsIDUnverifyOK) GetPublic() NilFindingsPostFindingsIDUnverifyOKPublic {
+	return s.Public
 }
 
 // GetReopened returns the value of Reopened.
@@ -137482,6 +139400,11 @@ func (s *FindingsPostFindingsIDUnverifyOK) SetLastSeen(val time.Time) {
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsPostFindingsIDUnverifyOK) SetOtherHardware(val NilFindingsPostFindingsIDUnverifyOKOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsPostFindingsIDUnverifyOK) SetPublic(val NilFindingsPostFindingsIDUnverifyOKPublic) {
+	s.Public = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -139060,6 +140983,11 @@ type FindingsPostFindingsIDUnverifyOKDevice struct {
 	Kind FindingsPostFindingsIDUnverifyOKDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsPostFindingsIDUnverifyOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -139092,6 +141020,11 @@ func (s *FindingsPostFindingsIDUnverifyOKDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsPostFindingsIDUnverifyOKDevice) GetPublic() NilFindingsPostFindingsIDUnverifyOKDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsPostFindingsIDUnverifyOKDevice) SetAdded(val bool) {
 	s.Added = val
@@ -139120,6 +141053,11 @@ func (s *FindingsPostFindingsIDUnverifyOKDevice) SetKind(val FindingsPostFinding
 // SetName sets the value of Name.
 func (s *FindingsPostFindingsIDUnverifyOKDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsPostFindingsIDUnverifyOKDevice) SetPublic(val NilFindingsPostFindingsIDUnverifyOKDevicePublic) {
+	s.Public = val
 }
 
 type FindingsPostFindingsIDUnverifyOKDeviceKind string
@@ -139766,6 +141704,85 @@ func (s *FindingsPostFindingsIDUnverifyOKDeviceKind) UnmarshalText(data []byte) 
 		return nil
 	case FindingsPostFindingsIDUnverifyOKDeviceKindUnknown:
 		*s = FindingsPostFindingsIDUnverifyOKDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsPostFindingsIDUnverifyOKDevicePublic struct {
+	Kind FindingsPostFindingsIDUnverifyOKDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsPostFindingsIDUnverifyOKDevicePublic) GetKind() FindingsPostFindingsIDUnverifyOKDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsPostFindingsIDUnverifyOKDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsPostFindingsIDUnverifyOKDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsPostFindingsIDUnverifyOKDevicePublic) SetKind(val FindingsPostFindingsIDUnverifyOKDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsPostFindingsIDUnverifyOKDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsPostFindingsIDUnverifyOKDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsPostFindingsIDUnverifyOKDevicePublicKind string
+
+const (
+	FindingsPostFindingsIDUnverifyOKDevicePublicKindIP     FindingsPostFindingsIDUnverifyOKDevicePublicKind = "ip"
+	FindingsPostFindingsIDUnverifyOKDevicePublicKindDomain FindingsPostFindingsIDUnverifyOKDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsPostFindingsIDUnverifyOKDevicePublicKind values.
+func (FindingsPostFindingsIDUnverifyOKDevicePublicKind) AllValues() []FindingsPostFindingsIDUnverifyOKDevicePublicKind {
+	return []FindingsPostFindingsIDUnverifyOKDevicePublicKind{
+		FindingsPostFindingsIDUnverifyOKDevicePublicKindIP,
+		FindingsPostFindingsIDUnverifyOKDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDUnverifyOKDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDUnverifyOKDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDUnverifyOKDevicePublicKind(data) {
+	case FindingsPostFindingsIDUnverifyOKDevicePublicKindIP:
+		*s = FindingsPostFindingsIDUnverifyOKDevicePublicKindIP
+		return nil
+	case FindingsPostFindingsIDUnverifyOKDevicePublicKindDomain:
+		*s = FindingsPostFindingsIDUnverifyOKDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -141333,6 +143350,195 @@ func (s *FindingsPostFindingsIDUnverifyOKOtherHardwareKept) UnmarshalText(data [
 	}
 }
 
+// What External exposure states of a public target's finding.
+type FindingsPostFindingsIDUnverifyOKPublic struct {
+	// Basis version: the distribution may have backported the fix, so the version alone does not prove it.
+	Backport bool `json:"backport"`
+	// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+	// the flaw answer, an OpenVAS result.
+	Basis FindingsPostFindingsIDUnverifyOKPublicBasis `json:"basis"`
+	// Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it
+	// opens it again.
+	Gone bool `json:"gone"`
+	// The address the issue was found on (the service's IP, else the target's name).
+	Host string `json:"host"`
+	// The External exposure issues that name the CVE at this place: closing the finding closes them.
+	Issues []string `json:"issues"`
+	// The other CVEs those issues name: closing this finding closes their findings at this place too
+	// ("this also closes the scan result that names CVE-…").
+	Others []string `json:"others"`
+	Port   NilInt   `json:"port"`
+	// Basis openvas: its quality of detection.
+	Qod NilInt `json:"qod"`
+	// The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open.
+	Strong   bool   `json:"strong"`
+	TargetID string `json:"target_id"`
+}
+
+// GetBackport returns the value of Backport.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetBackport() bool {
+	return s.Backport
+}
+
+// GetBasis returns the value of Basis.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetBasis() FindingsPostFindingsIDUnverifyOKPublicBasis {
+	return s.Basis
+}
+
+// GetGone returns the value of Gone.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetGone() bool {
+	return s.Gone
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetHost() string {
+	return s.Host
+}
+
+// GetIssues returns the value of Issues.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetIssues() []string {
+	return s.Issues
+}
+
+// GetOthers returns the value of Others.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetOthers() []string {
+	return s.Others
+}
+
+// GetPort returns the value of Port.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetPort() NilInt {
+	return s.Port
+}
+
+// GetQod returns the value of Qod.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetQod() NilInt {
+	return s.Qod
+}
+
+// GetStrong returns the value of Strong.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetStrong() bool {
+	return s.Strong
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetBackport sets the value of Backport.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetBackport(val bool) {
+	s.Backport = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetBasis(val FindingsPostFindingsIDUnverifyOKPublicBasis) {
+	s.Basis = val
+}
+
+// SetGone sets the value of Gone.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetGone(val bool) {
+	s.Gone = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetHost(val string) {
+	s.Host = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetIssues(val []string) {
+	s.Issues = val
+}
+
+// SetOthers sets the value of Others.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetPort sets the value of Port.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetPort(val NilInt) {
+	s.Port = val
+}
+
+// SetQod sets the value of Qod.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetQod(val NilInt) {
+	s.Qod = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetStrong(val bool) {
+	s.Strong = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsPostFindingsIDUnverifyOKPublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+// the flaw answer, an OpenVAS result.
+type FindingsPostFindingsIDUnverifyOKPublicBasis string
+
+const (
+	FindingsPostFindingsIDUnverifyOKPublicBasisVersion   FindingsPostFindingsIDUnverifyOKPublicBasis = "version"
+	FindingsPostFindingsIDUnverifyOKPublicBasisProduct   FindingsPostFindingsIDUnverifyOKPublicBasis = "product"
+	FindingsPostFindingsIDUnverifyOKPublicBasisJsLibrary FindingsPostFindingsIDUnverifyOKPublicBasis = "js_library"
+	FindingsPostFindingsIDUnverifyOKPublicBasisTemplate  FindingsPostFindingsIDUnverifyOKPublicBasis = "template"
+	FindingsPostFindingsIDUnverifyOKPublicBasisOpenvas   FindingsPostFindingsIDUnverifyOKPublicBasis = "openvas"
+)
+
+// AllValues returns all FindingsPostFindingsIDUnverifyOKPublicBasis values.
+func (FindingsPostFindingsIDUnverifyOKPublicBasis) AllValues() []FindingsPostFindingsIDUnverifyOKPublicBasis {
+	return []FindingsPostFindingsIDUnverifyOKPublicBasis{
+		FindingsPostFindingsIDUnverifyOKPublicBasisVersion,
+		FindingsPostFindingsIDUnverifyOKPublicBasisProduct,
+		FindingsPostFindingsIDUnverifyOKPublicBasisJsLibrary,
+		FindingsPostFindingsIDUnverifyOKPublicBasisTemplate,
+		FindingsPostFindingsIDUnverifyOKPublicBasisOpenvas,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDUnverifyOKPublicBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDUnverifyOKPublicBasisVersion:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisProduct:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisJsLibrary:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisTemplate:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisOpenvas:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKPublicBasis) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDUnverifyOKPublicBasis(data) {
+	case FindingsPostFindingsIDUnverifyOKPublicBasisVersion:
+		*s = FindingsPostFindingsIDUnverifyOKPublicBasisVersion
+		return nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisProduct:
+		*s = FindingsPostFindingsIDUnverifyOKPublicBasisProduct
+		return nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisJsLibrary:
+		*s = FindingsPostFindingsIDUnverifyOKPublicBasisJsLibrary
+		return nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisTemplate:
+		*s = FindingsPostFindingsIDUnverifyOKPublicBasisTemplate
+		return nil
+	case FindingsPostFindingsIDUnverifyOKPublicBasisOpenvas:
+		*s = FindingsPostFindingsIDUnverifyOKPublicBasisOpenvas
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // An open finding that was handled before: the line that says why it is open again.
 type FindingsPostFindingsIDUnverifyOKReopened struct {
 	// Still_detected, detected_again: the time of the reading; acceptance_expired: when it reopened.
@@ -142287,6 +144493,8 @@ type FindingsPostFindingsIDVerifyOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsPostFindingsIDVerifyOKOtherHardware `json:"other_hardware"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsPostFindingsIDVerifyOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDVerifyOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -142366,6 +144574,11 @@ func (s *FindingsPostFindingsIDVerifyOK) GetLastSeen() time.Time {
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsPostFindingsIDVerifyOK) GetOtherHardware() NilFindingsPostFindingsIDVerifyOKOtherHardware {
 	return s.OtherHardware
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsPostFindingsIDVerifyOK) GetPublic() NilFindingsPostFindingsIDVerifyOKPublic {
+	return s.Public
 }
 
 // GetReopened returns the value of Reopened.
@@ -142461,6 +144674,11 @@ func (s *FindingsPostFindingsIDVerifyOK) SetLastSeen(val time.Time) {
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsPostFindingsIDVerifyOK) SetOtherHardware(val NilFindingsPostFindingsIDVerifyOKOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsPostFindingsIDVerifyOK) SetPublic(val NilFindingsPostFindingsIDVerifyOKPublic) {
+	s.Public = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -144039,6 +146257,11 @@ type FindingsPostFindingsIDVerifyOKDevice struct {
 	Kind FindingsPostFindingsIDVerifyOKDeviceKind `json:"kind"`
 	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsPostFindingsIDVerifyOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -144071,6 +146294,11 @@ func (s *FindingsPostFindingsIDVerifyOKDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsPostFindingsIDVerifyOKDevice) GetPublic() NilFindingsPostFindingsIDVerifyOKDevicePublic {
+	return s.Public
+}
+
 // SetAdded sets the value of Added.
 func (s *FindingsPostFindingsIDVerifyOKDevice) SetAdded(val bool) {
 	s.Added = val
@@ -144099,6 +146327,11 @@ func (s *FindingsPostFindingsIDVerifyOKDevice) SetKind(val FindingsPostFindingsI
 // SetName sets the value of Name.
 func (s *FindingsPostFindingsIDVerifyOKDevice) SetName(val string) {
 	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsPostFindingsIDVerifyOKDevice) SetPublic(val NilFindingsPostFindingsIDVerifyOKDevicePublic) {
+	s.Public = val
 }
 
 type FindingsPostFindingsIDVerifyOKDeviceKind string
@@ -144745,6 +146978,85 @@ func (s *FindingsPostFindingsIDVerifyOKDeviceKind) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDVerifyOKDeviceKindUnknown:
 		*s = FindingsPostFindingsIDVerifyOKDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsPostFindingsIDVerifyOKDevicePublic struct {
+	Kind FindingsPostFindingsIDVerifyOKDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsPostFindingsIDVerifyOKDevicePublic) GetKind() FindingsPostFindingsIDVerifyOKDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsPostFindingsIDVerifyOKDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsPostFindingsIDVerifyOKDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsPostFindingsIDVerifyOKDevicePublic) SetKind(val FindingsPostFindingsIDVerifyOKDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsPostFindingsIDVerifyOKDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsPostFindingsIDVerifyOKDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsPostFindingsIDVerifyOKDevicePublicKind string
+
+const (
+	FindingsPostFindingsIDVerifyOKDevicePublicKindIP     FindingsPostFindingsIDVerifyOKDevicePublicKind = "ip"
+	FindingsPostFindingsIDVerifyOKDevicePublicKindDomain FindingsPostFindingsIDVerifyOKDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsPostFindingsIDVerifyOKDevicePublicKind values.
+func (FindingsPostFindingsIDVerifyOKDevicePublicKind) AllValues() []FindingsPostFindingsIDVerifyOKDevicePublicKind {
+	return []FindingsPostFindingsIDVerifyOKDevicePublicKind{
+		FindingsPostFindingsIDVerifyOKDevicePublicKindIP,
+		FindingsPostFindingsIDVerifyOKDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDVerifyOKDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDVerifyOKDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDVerifyOKDevicePublicKind(data) {
+	case FindingsPostFindingsIDVerifyOKDevicePublicKindIP:
+		*s = FindingsPostFindingsIDVerifyOKDevicePublicKindIP
+		return nil
+	case FindingsPostFindingsIDVerifyOKDevicePublicKindDomain:
+		*s = FindingsPostFindingsIDVerifyOKDevicePublicKindDomain
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -146306,6 +148618,195 @@ func (s *FindingsPostFindingsIDVerifyOKOtherHardwareKept) UnmarshalText(data []b
 		return nil
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdUnread:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdUnread
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What External exposure states of a public target's finding.
+type FindingsPostFindingsIDVerifyOKPublic struct {
+	// Basis version: the distribution may have backported the fix, so the version alone does not prove it.
+	Backport bool `json:"backport"`
+	// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+	// the flaw answer, an OpenVAS result.
+	Basis FindingsPostFindingsIDVerifyOKPublicBasis `json:"basis"`
+	// Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it
+	// opens it again.
+	Gone bool `json:"gone"`
+	// The address the issue was found on (the service's IP, else the target's name).
+	Host string `json:"host"`
+	// The External exposure issues that name the CVE at this place: closing the finding closes them.
+	Issues []string `json:"issues"`
+	// The other CVEs those issues name: closing this finding closes their findings at this place too
+	// ("this also closes the scan result that names CVE-…").
+	Others []string `json:"others"`
+	Port   NilInt   `json:"port"`
+	// Basis openvas: its quality of detection.
+	Qod NilInt `json:"qod"`
+	// The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open.
+	Strong   bool   `json:"strong"`
+	TargetID string `json:"target_id"`
+}
+
+// GetBackport returns the value of Backport.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetBackport() bool {
+	return s.Backport
+}
+
+// GetBasis returns the value of Basis.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetBasis() FindingsPostFindingsIDVerifyOKPublicBasis {
+	return s.Basis
+}
+
+// GetGone returns the value of Gone.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetGone() bool {
+	return s.Gone
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetHost() string {
+	return s.Host
+}
+
+// GetIssues returns the value of Issues.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetIssues() []string {
+	return s.Issues
+}
+
+// GetOthers returns the value of Others.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetOthers() []string {
+	return s.Others
+}
+
+// GetPort returns the value of Port.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetPort() NilInt {
+	return s.Port
+}
+
+// GetQod returns the value of Qod.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetQod() NilInt {
+	return s.Qod
+}
+
+// GetStrong returns the value of Strong.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetStrong() bool {
+	return s.Strong
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsPostFindingsIDVerifyOKPublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetBackport sets the value of Backport.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetBackport(val bool) {
+	s.Backport = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetBasis(val FindingsPostFindingsIDVerifyOKPublicBasis) {
+	s.Basis = val
+}
+
+// SetGone sets the value of Gone.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetGone(val bool) {
+	s.Gone = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetHost(val string) {
+	s.Host = val
+}
+
+// SetIssues sets the value of Issues.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetIssues(val []string) {
+	s.Issues = val
+}
+
+// SetOthers sets the value of Others.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetPort sets the value of Port.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetPort(val NilInt) {
+	s.Port = val
+}
+
+// SetQod sets the value of Qod.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetQod(val NilInt) {
+	s.Qod = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetStrong(val bool) {
+	s.Strong = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsPostFindingsIDVerifyOKPublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// How the scan found it: a version compared, the product alone, a library's version, a check that saw
+// the flaw answer, an OpenVAS result.
+type FindingsPostFindingsIDVerifyOKPublicBasis string
+
+const (
+	FindingsPostFindingsIDVerifyOKPublicBasisVersion   FindingsPostFindingsIDVerifyOKPublicBasis = "version"
+	FindingsPostFindingsIDVerifyOKPublicBasisProduct   FindingsPostFindingsIDVerifyOKPublicBasis = "product"
+	FindingsPostFindingsIDVerifyOKPublicBasisJsLibrary FindingsPostFindingsIDVerifyOKPublicBasis = "js_library"
+	FindingsPostFindingsIDVerifyOKPublicBasisTemplate  FindingsPostFindingsIDVerifyOKPublicBasis = "template"
+	FindingsPostFindingsIDVerifyOKPublicBasisOpenvas   FindingsPostFindingsIDVerifyOKPublicBasis = "openvas"
+)
+
+// AllValues returns all FindingsPostFindingsIDVerifyOKPublicBasis values.
+func (FindingsPostFindingsIDVerifyOKPublicBasis) AllValues() []FindingsPostFindingsIDVerifyOKPublicBasis {
+	return []FindingsPostFindingsIDVerifyOKPublicBasis{
+		FindingsPostFindingsIDVerifyOKPublicBasisVersion,
+		FindingsPostFindingsIDVerifyOKPublicBasisProduct,
+		FindingsPostFindingsIDVerifyOKPublicBasisJsLibrary,
+		FindingsPostFindingsIDVerifyOKPublicBasisTemplate,
+		FindingsPostFindingsIDVerifyOKPublicBasisOpenvas,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDVerifyOKPublicBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDVerifyOKPublicBasisVersion:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisProduct:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisJsLibrary:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisTemplate:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisOpenvas:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKPublicBasis) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDVerifyOKPublicBasis(data) {
+	case FindingsPostFindingsIDVerifyOKPublicBasisVersion:
+		*s = FindingsPostFindingsIDVerifyOKPublicBasisVersion
+		return nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisProduct:
+		*s = FindingsPostFindingsIDVerifyOKPublicBasisProduct
+		return nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisJsLibrary:
+		*s = FindingsPostFindingsIDVerifyOKPublicBasisJsLibrary
+		return nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisTemplate:
+		*s = FindingsPostFindingsIDVerifyOKPublicBasisTemplate
+		return nil
+	case FindingsPostFindingsIDVerifyOKPublicBasisOpenvas:
+		*s = FindingsPostFindingsIDVerifyOKPublicBasisOpenvas
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -201317,6 +203818,51 @@ func (o NilFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearch) Or(d Find
 	return d
 }
 
+// NewNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic returns new NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic(v FindingsGetFindingsAnsweredOKItemsItemDevicePublic) NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic is nullable FindingsGetFindingsAnsweredOKItemsItemDevicePublic.
+type NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsAnsweredOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsAnsweredOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsAnsweredOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) Get() (v FindingsGetFindingsAnsweredOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) Or(d FindingsGetFindingsAnsweredOKItemsItemDevicePublic) FindingsGetFindingsAnsweredOKItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsAnsweredOKItemsItemSoftware returns new NilFindingsGetFindingsAnsweredOKItemsItemSoftware with value set to v.
 func NewNilFindingsGetFindingsAnsweredOKItemsItemSoftware(v FindingsGetFindingsAnsweredOKItemsItemSoftware) NilFindingsGetFindingsAnsweredOKItemsItemSoftware {
 	return NilFindingsGetFindingsAnsweredOKItemsItemSoftware{
@@ -201638,6 +204184,51 @@ func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemSoftware) Or(d Finding
 	return d
 }
 
+// NewNilFindingsGetFindingsDevicesOKItemsItemDevicePublic returns new NilFindingsGetFindingsDevicesOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsDevicesOKItemsItemDevicePublic(v FindingsGetFindingsDevicesOKItemsItemDevicePublic) NilFindingsGetFindingsDevicesOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsDevicesOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsDevicesOKItemsItemDevicePublic is nullable FindingsGetFindingsDevicesOKItemsItemDevicePublic.
+type NilFindingsGetFindingsDevicesOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsDevicesOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsDevicesOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsDevicesOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) Get() (v FindingsGetFindingsDevicesOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) Or(d FindingsGetFindingsDevicesOKItemsItemDevicePublic) FindingsGetFindingsDevicesOKItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsDevicesOKItemsItemStatus returns new NilFindingsGetFindingsDevicesOKItemsItemStatus with value set to v.
 func NewNilFindingsGetFindingsDevicesOKItemsItemStatus(v FindingsGetFindingsDevicesOKItemsItemStatus) NilFindingsGetFindingsDevicesOKItemsItemStatus {
 	return NilFindingsGetFindingsDevicesOKItemsItemStatus{
@@ -201683,6 +204274,51 @@ func (o NilFindingsGetFindingsDevicesOKItemsItemStatus) Or(d FindingsGetFindings
 	return d
 }
 
+// NewNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic returns new NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic(v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
+	return NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic is nullable FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic.
+type NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic struct {
+	Value FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetTo(v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) Get() (v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) Or(d FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware returns new NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware with value set to v.
 func NewNilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware(v FindingsGetFindingsFixesOKItemsItemItemsItemSoftware) NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware {
 	return NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware{
@@ -201722,6 +204358,51 @@ func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware) Get() (v Findin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware) Or(d FindingsGetFindingsFixesOKItemsItemItemsItemSoftware) FindingsGetFindingsFixesOKItemsItemItemsItemSoftware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsHandledOKItemsItemDevicePublic returns new NilFindingsGetFindingsHandledOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsHandledOKItemsItemDevicePublic(v FindingsGetFindingsHandledOKItemsItemDevicePublic) NilFindingsGetFindingsHandledOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsHandledOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsHandledOKItemsItemDevicePublic is nullable FindingsGetFindingsHandledOKItemsItemDevicePublic.
+type NilFindingsGetFindingsHandledOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsHandledOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsHandledOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsHandledOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsHandledOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsHandledOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsHandledOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsHandledOKItemsItemDevicePublic) Get() (v FindingsGetFindingsHandledOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsHandledOKItemsItemDevicePublic) Or(d FindingsGetFindingsHandledOKItemsItemDevicePublic) FindingsGetFindingsHandledOKItemsItemDevicePublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -202583,6 +205264,51 @@ func (o NilFindingsGetFindingsIDViewOKAiCheckReadingResearch) Or(d FindingsGetFi
 	return d
 }
 
+// NewNilFindingsGetFindingsIDViewOKDevicePublic returns new NilFindingsGetFindingsIDViewOKDevicePublic with value set to v.
+func NewNilFindingsGetFindingsIDViewOKDevicePublic(v FindingsGetFindingsIDViewOKDevicePublic) NilFindingsGetFindingsIDViewOKDevicePublic {
+	return NilFindingsGetFindingsIDViewOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKDevicePublic is nullable FindingsGetFindingsIDViewOKDevicePublic.
+type NilFindingsGetFindingsIDViewOKDevicePublic struct {
+	Value FindingsGetFindingsIDViewOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKDevicePublic) SetTo(v FindingsGetFindingsIDViewOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKDevicePublic) Get() (v FindingsGetFindingsIDViewOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKDevicePublic) Or(d FindingsGetFindingsIDViewOKDevicePublic) FindingsGetFindingsIDViewOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsIDViewOKEventsItemResolution returns new NilFindingsGetFindingsIDViewOKEventsItemResolution with value set to v.
 func NewNilFindingsGetFindingsIDViewOKEventsItemResolution(v FindingsGetFindingsIDViewOKEventsItemResolution) NilFindingsGetFindingsIDViewOKEventsItemResolution {
 	return NilFindingsGetFindingsIDViewOKEventsItemResolution{
@@ -202937,6 +205663,51 @@ func (o NilFindingsGetFindingsIDViewOKOtherHardware) Get() (v FindingsGetFinding
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsIDViewOKOtherHardware) Or(d FindingsGetFindingsIDViewOKOtherHardware) FindingsGetFindingsIDViewOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsIDViewOKPublic returns new NilFindingsGetFindingsIDViewOKPublic with value set to v.
+func NewNilFindingsGetFindingsIDViewOKPublic(v FindingsGetFindingsIDViewOKPublic) NilFindingsGetFindingsIDViewOKPublic {
+	return NilFindingsGetFindingsIDViewOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKPublic is nullable FindingsGetFindingsIDViewOKPublic.
+type NilFindingsGetFindingsIDViewOKPublic struct {
+	Value FindingsGetFindingsIDViewOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKPublic) SetTo(v FindingsGetFindingsIDViewOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKPublic) Get() (v FindingsGetFindingsIDViewOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKPublic) Or(d FindingsGetFindingsIDViewOKPublic) FindingsGetFindingsIDViewOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -203393,6 +206164,51 @@ func (o NilFindingsGetFindingsOverviewOKExploitedNewest) Or(d FindingsGetFinding
 	return d
 }
 
+// NewNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic returns new NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic(v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
+	return NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic is nullable FindingsGetFindingsOverviewOKExploitedNewestDevicePublic.
+type NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic struct {
+	Value FindingsGetFindingsOverviewOKExploitedNewestDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetTo(v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) Get() (v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) Or(d FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) FindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld returns new NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld with value set to v.
 func NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
 	return NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld{
@@ -203577,6 +206393,51 @@ func (o NilFindingsGetFindingsOverviewOKFirstItemBlockSoftware) Or(d FindingsGet
 	return d
 }
 
+// NewNilFindingsGetFindingsOverviewOKFirstItemDevicePublic returns new NilFindingsGetFindingsOverviewOKFirstItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKFirstItemDevicePublic(v FindingsGetFindingsOverviewOKFirstItemDevicePublic) NilFindingsGetFindingsOverviewOKFirstItemDevicePublic {
+	return NilFindingsGetFindingsOverviewOKFirstItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKFirstItemDevicePublic is nullable FindingsGetFindingsOverviewOKFirstItemDevicePublic.
+type NilFindingsGetFindingsOverviewOKFirstItemDevicePublic struct {
+	Value FindingsGetFindingsOverviewOKFirstItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) SetTo(v FindingsGetFindingsOverviewOKFirstItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKFirstItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) Get() (v FindingsGetFindingsOverviewOKFirstItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) Or(d FindingsGetFindingsOverviewOKFirstItemDevicePublic) FindingsGetFindingsOverviewOKFirstItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsOverviewOKIncidents returns new NilFindingsGetFindingsOverviewOKIncidents with value set to v.
 func NewNilFindingsGetFindingsOverviewOKIncidents(v FindingsGetFindingsOverviewOKIncidents) NilFindingsGetFindingsOverviewOKIncidents {
 	return NilFindingsGetFindingsOverviewOKIncidents{
@@ -203616,51 +206477,6 @@ func (o NilFindingsGetFindingsOverviewOKIncidents) Get() (v FindingsGetFindingsO
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsOverviewOKIncidents) Or(d FindingsGetFindingsOverviewOKIncidents) FindingsGetFindingsOverviewOKIncidents {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewNilFindingsGetFindingsOverviewOKPublic returns new NilFindingsGetFindingsOverviewOKPublic with value set to v.
-func NewNilFindingsGetFindingsOverviewOKPublic(v FindingsGetFindingsOverviewOKPublic) NilFindingsGetFindingsOverviewOKPublic {
-	return NilFindingsGetFindingsOverviewOKPublic{
-		Value: v,
-	}
-}
-
-// NilFindingsGetFindingsOverviewOKPublic is nullable FindingsGetFindingsOverviewOKPublic.
-type NilFindingsGetFindingsOverviewOKPublic struct {
-	Value FindingsGetFindingsOverviewOKPublic
-	Null  bool
-}
-
-// SetTo sets value to v.
-func (o *NilFindingsGetFindingsOverviewOKPublic) SetTo(v FindingsGetFindingsOverviewOKPublic) {
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o NilFindingsGetFindingsOverviewOKPublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *NilFindingsGetFindingsOverviewOKPublic) SetToNull() {
-	o.Null = true
-	var v FindingsGetFindingsOverviewOKPublic
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o NilFindingsGetFindingsOverviewOKPublic) Get() (v FindingsGetFindingsOverviewOKPublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o NilFindingsGetFindingsOverviewOKPublic) Or(d FindingsGetFindingsOverviewOKPublic) FindingsGetFindingsOverviewOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -203982,6 +206798,51 @@ func (o NilFindingsGetFindingsPossibleOKItemsItemDeferred) Or(d FindingsGetFindi
 	return d
 }
 
+// NewNilFindingsGetFindingsPossibleOKItemsItemDevicePublic returns new NilFindingsGetFindingsPossibleOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsPossibleOKItemsItemDevicePublic(v FindingsGetFindingsPossibleOKItemsItemDevicePublic) NilFindingsGetFindingsPossibleOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsPossibleOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKItemsItemDevicePublic is nullable FindingsGetFindingsPossibleOKItemsItemDevicePublic.
+type NilFindingsGetFindingsPossibleOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsPossibleOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsPossibleOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) Get() (v FindingsGetFindingsPossibleOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) Or(d FindingsGetFindingsPossibleOKItemsItemDevicePublic) FindingsGetFindingsPossibleOKItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsPossibleOKItemsItemHeld returns new NilFindingsGetFindingsPossibleOKItemsItemHeld with value set to v.
 func NewNilFindingsGetFindingsPossibleOKItemsItemHeld(v FindingsGetFindingsPossibleOKItemsItemHeld) NilFindingsGetFindingsPossibleOKItemsItemHeld {
 	return NilFindingsGetFindingsPossibleOKItemsItemHeld{
@@ -204156,6 +207017,141 @@ func (o NilFindingsGetFindingsPossibleOKItemsItemSoftware) Get() (v FindingsGetF
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsPossibleOKItemsItemSoftware) Or(d FindingsGetFindingsPossibleOKItemsItemSoftware) FindingsGetFindingsPossibleOKItemsItemSoftware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic returns new NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic(v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic is nullable FindingsGetFindingsPublicReviewOKItemsItemDevicePublic.
+type NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsPublicReviewOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) Get() (v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) Or(d FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) FindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPublicReviewOKItemsItemSeverity returns new NilFindingsGetFindingsPublicReviewOKItemsItemSeverity with value set to v.
+func NewNilFindingsGetFindingsPublicReviewOKItemsItemSeverity(v FindingsGetFindingsPublicReviewOKItemsItemSeverity) NilFindingsGetFindingsPublicReviewOKItemsItemSeverity {
+	return NilFindingsGetFindingsPublicReviewOKItemsItemSeverity{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPublicReviewOKItemsItemSeverity is nullable FindingsGetFindingsPublicReviewOKItemsItemSeverity.
+type NilFindingsGetFindingsPublicReviewOKItemsItemSeverity struct {
+	Value FindingsGetFindingsPublicReviewOKItemsItemSeverity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemSeverity) SetTo(v FindingsGetFindingsPublicReviewOKItemsItemSeverity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemSeverity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemSeverity) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPublicReviewOKItemsItemSeverity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemSeverity) Get() (v FindingsGetFindingsPublicReviewOKItemsItemSeverity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemSeverity) Or(d FindingsGetFindingsPublicReviewOKItemsItemSeverity) FindingsGetFindingsPublicReviewOKItemsItemSeverity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPublicReviewOKItemsItemSoftware returns new NilFindingsGetFindingsPublicReviewOKItemsItemSoftware with value set to v.
+func NewNilFindingsGetFindingsPublicReviewOKItemsItemSoftware(v FindingsGetFindingsPublicReviewOKItemsItemSoftware) NilFindingsGetFindingsPublicReviewOKItemsItemSoftware {
+	return NilFindingsGetFindingsPublicReviewOKItemsItemSoftware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPublicReviewOKItemsItemSoftware is nullable FindingsGetFindingsPublicReviewOKItemsItemSoftware.
+type NilFindingsGetFindingsPublicReviewOKItemsItemSoftware struct {
+	Value FindingsGetFindingsPublicReviewOKItemsItemSoftware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemSoftware) SetTo(v FindingsGetFindingsPublicReviewOKItemsItemSoftware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemSoftware) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemSoftware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPublicReviewOKItemsItemSoftware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemSoftware) Get() (v FindingsGetFindingsPublicReviewOKItemsItemSoftware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemSoftware) Or(d FindingsGetFindingsPublicReviewOKItemsItemSoftware) FindingsGetFindingsPublicReviewOKItemsItemSoftware {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -204426,6 +207422,51 @@ func (o NilFindingsGetFindingsReviewOKItemsItemDeferred) Get() (v FindingsGetFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsReviewOKItemsItemDeferred) Or(d FindingsGetFindingsReviewOKItemsItemDeferred) FindingsGetFindingsReviewOKItemsItemDeferred {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsReviewOKItemsItemDevicePublic returns new NilFindingsGetFindingsReviewOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsReviewOKItemsItemDevicePublic(v FindingsGetFindingsReviewOKItemsItemDevicePublic) NilFindingsGetFindingsReviewOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsReviewOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsReviewOKItemsItemDevicePublic is nullable FindingsGetFindingsReviewOKItemsItemDevicePublic.
+type NilFindingsGetFindingsReviewOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsReviewOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsReviewOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsReviewOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsReviewOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsReviewOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsReviewOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsReviewOKItemsItemDevicePublic) Get() (v FindingsGetFindingsReviewOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsReviewOKItemsItemDevicePublic) Or(d FindingsGetFindingsReviewOKItemsItemDevicePublic) FindingsGetFindingsReviewOKItemsItemDevicePublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -205872,6 +208913,51 @@ func (o NilFindingsPostFindingsIDReopenOKAiCheckReadingResearch) Or(d FindingsPo
 	return d
 }
 
+// NewNilFindingsPostFindingsIDReopenOKDevicePublic returns new NilFindingsPostFindingsIDReopenOKDevicePublic with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKDevicePublic(v FindingsPostFindingsIDReopenOKDevicePublic) NilFindingsPostFindingsIDReopenOKDevicePublic {
+	return NilFindingsPostFindingsIDReopenOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKDevicePublic is nullable FindingsPostFindingsIDReopenOKDevicePublic.
+type NilFindingsPostFindingsIDReopenOKDevicePublic struct {
+	Value FindingsPostFindingsIDReopenOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKDevicePublic) SetTo(v FindingsPostFindingsIDReopenOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKDevicePublic) Get() (v FindingsPostFindingsIDReopenOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKDevicePublic) Or(d FindingsPostFindingsIDReopenOKDevicePublic) FindingsPostFindingsIDReopenOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDReopenOKEventsItemResolution returns new NilFindingsPostFindingsIDReopenOKEventsItemResolution with value set to v.
 func NewNilFindingsPostFindingsIDReopenOKEventsItemResolution(v FindingsPostFindingsIDReopenOKEventsItemResolution) NilFindingsPostFindingsIDReopenOKEventsItemResolution {
 	return NilFindingsPostFindingsIDReopenOKEventsItemResolution{
@@ -206226,6 +209312,51 @@ func (o NilFindingsPostFindingsIDReopenOKOtherHardware) Get() (v FindingsPostFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDReopenOKOtherHardware) Or(d FindingsPostFindingsIDReopenOKOtherHardware) FindingsPostFindingsIDReopenOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDReopenOKPublic returns new NilFindingsPostFindingsIDReopenOKPublic with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKPublic(v FindingsPostFindingsIDReopenOKPublic) NilFindingsPostFindingsIDReopenOKPublic {
+	return NilFindingsPostFindingsIDReopenOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKPublic is nullable FindingsPostFindingsIDReopenOKPublic.
+type NilFindingsPostFindingsIDReopenOKPublic struct {
+	Value FindingsPostFindingsIDReopenOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKPublic) SetTo(v FindingsPostFindingsIDReopenOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKPublic) Get() (v FindingsPostFindingsIDReopenOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKPublic) Or(d FindingsPostFindingsIDReopenOKPublic) FindingsPostFindingsIDReopenOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -206592,6 +209723,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKAiCheckReadingResearch) Or(d Findings
 	return d
 }
 
+// NewNilFindingsPostFindingsIDUnverifyOKDevicePublic returns new NilFindingsPostFindingsIDUnverifyOKDevicePublic with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKDevicePublic(v FindingsPostFindingsIDUnverifyOKDevicePublic) NilFindingsPostFindingsIDUnverifyOKDevicePublic {
+	return NilFindingsPostFindingsIDUnverifyOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKDevicePublic is nullable FindingsPostFindingsIDUnverifyOKDevicePublic.
+type NilFindingsPostFindingsIDUnverifyOKDevicePublic struct {
+	Value FindingsPostFindingsIDUnverifyOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKDevicePublic) SetTo(v FindingsPostFindingsIDUnverifyOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKDevicePublic) Get() (v FindingsPostFindingsIDUnverifyOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKDevicePublic) Or(d FindingsPostFindingsIDUnverifyOKDevicePublic) FindingsPostFindingsIDUnverifyOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDUnverifyOKEventsItemResolution returns new NilFindingsPostFindingsIDUnverifyOKEventsItemResolution with value set to v.
 func NewNilFindingsPostFindingsIDUnverifyOKEventsItemResolution(v FindingsPostFindingsIDUnverifyOKEventsItemResolution) NilFindingsPostFindingsIDUnverifyOKEventsItemResolution {
 	return NilFindingsPostFindingsIDUnverifyOKEventsItemResolution{
@@ -206946,6 +210122,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKOtherHardware) Get() (v FindingsPostF
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDUnverifyOKOtherHardware) Or(d FindingsPostFindingsIDUnverifyOKOtherHardware) FindingsPostFindingsIDUnverifyOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDUnverifyOKPublic returns new NilFindingsPostFindingsIDUnverifyOKPublic with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKPublic(v FindingsPostFindingsIDUnverifyOKPublic) NilFindingsPostFindingsIDUnverifyOKPublic {
+	return NilFindingsPostFindingsIDUnverifyOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKPublic is nullable FindingsPostFindingsIDUnverifyOKPublic.
+type NilFindingsPostFindingsIDUnverifyOKPublic struct {
+	Value FindingsPostFindingsIDUnverifyOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKPublic) SetTo(v FindingsPostFindingsIDUnverifyOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKPublic) Get() (v FindingsPostFindingsIDUnverifyOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKPublic) Or(d FindingsPostFindingsIDUnverifyOKPublic) FindingsPostFindingsIDUnverifyOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -207312,6 +210533,51 @@ func (o NilFindingsPostFindingsIDVerifyOKAiCheckReadingResearch) Or(d FindingsPo
 	return d
 }
 
+// NewNilFindingsPostFindingsIDVerifyOKDevicePublic returns new NilFindingsPostFindingsIDVerifyOKDevicePublic with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKDevicePublic(v FindingsPostFindingsIDVerifyOKDevicePublic) NilFindingsPostFindingsIDVerifyOKDevicePublic {
+	return NilFindingsPostFindingsIDVerifyOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKDevicePublic is nullable FindingsPostFindingsIDVerifyOKDevicePublic.
+type NilFindingsPostFindingsIDVerifyOKDevicePublic struct {
+	Value FindingsPostFindingsIDVerifyOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKDevicePublic) SetTo(v FindingsPostFindingsIDVerifyOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKDevicePublic) Get() (v FindingsPostFindingsIDVerifyOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKDevicePublic) Or(d FindingsPostFindingsIDVerifyOKDevicePublic) FindingsPostFindingsIDVerifyOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDVerifyOKEventsItemResolution returns new NilFindingsPostFindingsIDVerifyOKEventsItemResolution with value set to v.
 func NewNilFindingsPostFindingsIDVerifyOKEventsItemResolution(v FindingsPostFindingsIDVerifyOKEventsItemResolution) NilFindingsPostFindingsIDVerifyOKEventsItemResolution {
 	return NilFindingsPostFindingsIDVerifyOKEventsItemResolution{
@@ -207666,6 +210932,51 @@ func (o NilFindingsPostFindingsIDVerifyOKOtherHardware) Get() (v FindingsPostFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDVerifyOKOtherHardware) Or(d FindingsPostFindingsIDVerifyOKOtherHardware) FindingsPostFindingsIDVerifyOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDVerifyOKPublic returns new NilFindingsPostFindingsIDVerifyOKPublic with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKPublic(v FindingsPostFindingsIDVerifyOKPublic) NilFindingsPostFindingsIDVerifyOKPublic {
+	return NilFindingsPostFindingsIDVerifyOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKPublic is nullable FindingsPostFindingsIDVerifyOKPublic.
+type NilFindingsPostFindingsIDVerifyOKPublic struct {
+	Value FindingsPostFindingsIDVerifyOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKPublic) SetTo(v FindingsPostFindingsIDVerifyOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKPublic) Get() (v FindingsPostFindingsIDVerifyOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKPublic) Or(d FindingsPostFindingsIDVerifyOKPublic) FindingsPostFindingsIDVerifyOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -532,31 +532,8 @@ export const Issue = z.object({
   accepted_until: z.iso.date().nullable().describe('resolution accepted only: the last day; the issue reopens after it'),
   first_seen: z.iso.datetime(), last_seen: z.iso.datetime(),
 })
-// An open issue of a public target that names a CVE an exploited list names, as Home and Findings show it. The
-// findings overview carries the first ones (findings contract Overview.public) with the same fields.
+// How External exposure found a CVE on a public target (Findings words it with the how-found text of its drawer).
 export const ExploitedBasis = z.enum(['version', 'product', 'js_library', 'template', 'openvas'])
-export const ExploitedIssue = z.object({
-  issue_id: z.string(),
-  target: z.object({ id: z.string(), value: z.string().describe('The domain or IP address as it was added'), kind: TargetKind }),
-  host: z.string().describe('Where it was seen: the address, or a name under a domain target, of the service; the target itself for an issue about it as a whole'),
-  port: z.number().int().min(1).max(65535).nullable().describe('The port of the service it was seen on; null when it is about the host as a whole'),
-  cves: z.array(z.string().regex(/^CVE-\d{4}-\d{4,}$/)).min(1).describe('The issue\'s CVEs exploited now (the rule of the exploited alerts), as read when asked'),
-  title: z.string(), severity: Severity,
-  basis: ExploitedBasis.describe('How it was found: version (a version the service or a file of the site states is inside the CVE\'s range), product (only the product name matched), js_library (a JavaScript library the page loads), template (a check confirmed it by the answer: a nuclei template, an nmap script, a ZAP active rule), openvas (an OpenVAS result)'),
-  backport: z.boolean().describe('basis version only: the version is a distribution\'s, which may carry the fix under the same number; false otherwise'),
-  qod: z.number().int().min(0).max(100).nullable().describe('basis openvas only: OpenVAS\'s quality of detection; null otherwise, and on an issue stored before it was kept'),
-  strong: z.boolean().describe('Proved enough to lead Home: basis version without backport, template, or openvas with qod 95 or more (a check that confirmed the flaw); the others may be a false alarm'),
-  ransomware: z.boolean().describe('One of its CVEs is one the exploited list marks as used in ransomware campaigns'),
-  product: z.string().nullable().describe('The product as the service or the site\'s component names it ("wp-file-manager", "Apache httpd"); null when the engine names none (template, openvas) and on an issue stored before it was kept'),
-  version: z.string().nullable().describe('The version read; null as product'),
-  fixed_in: z.string().nullable().describe('The first release that carries the fix, when the CVE\'s range has an excluded end ("before 6.9": 6.9); null when the range states none ("up to 2.4.48") or the engine gives none'),
-  first_seen: z.iso.datetime(), last_seen: z.iso.datetime(),
-})
-export const EXPLOITED_MAX = 500
-export const ExploitedIssues = z.object({
-  items: z.array(ExploitedIssue).max(EXPLOITED_MAX).describe('Strong first, then the most severe, then ransomware, then the last seen first'),
-  total: z.number().int().min(0).describe('Every such issue: more than items when the list stops at 500'),
-})
 export const MAX_ISSUE_IDS = 500
 // One scan reads at most 300 names, the target's own included, so a target with scope selected chooses at most 299 of its names.
 // More are refused before any handler runs (400 invalid) with this sentence; the box and the mock say the same.
@@ -591,7 +568,6 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/exposure/tree/{id}/addresses', summary: 'Addresses of this node and of its names, with kind and first and last seen', stories: ['S-EXP-1'], role: 'viewer', params: id, response: z.object({ items: z.array(Address) }), example: nodeEx },
   { method: 'get', path: '/exposure/tree/{id}/services', summary: 'Services found on this node\'s public addresses, open and closed, with first and last seen and whether they answered HTTP', stories: ['S-EXP-1', 'S-EXP-2'], role: 'viewer', params: id, response: z.object({ items: z.array(Service) }), example: nodeEx },
   { method: 'get', path: '/exposure/tree/{id}/issues', summary: 'Issues every engine reported on this node, open, gone and handled, most severe first', stories: ['S-EXP-2'], role: 'viewer', params: id, response: z.object({ items: z.array(Issue) }), example: nodeEx },
-  { method: 'get', path: '/exposure/issues/exploited', summary: 'Open issues of the public targets that name a CVE an exploited list names now (the band of Findings and the public candidates of Home): strong first, then the most severe, then ransomware, then the last seen first, at most 500. 404 while External exposure is off, as every route of the module', stories: ['S-EXP-2'], role: 'viewer', response: ExploitedIssues },
   { method: 'post', path: '/exposure/issues/handle', summary: 'Handle open issues (at most 500) with one resolution and note: patched, mitigated, accepted (with accepted_until, from tomorrow to 365 days ahead, else 400 bad_until), false_positive or not_relevant. The note is required (at least 3 characters, else 400 note_required) for false_positive, not_relevant and accepted. One audit row per issue; issues not open are skipped', stories: ['S-EXP-2'], role: 'operator', body: z.object({ ids: issueIds, resolution: Resolution, note: z.string().max(500).describe('Required (at least 3 characters) for false_positive, not_relevant and accepted'), accepted_until: z.iso.date().optional().describe('accepted only: the last day, from tomorrow to 365 days ahead (else 400 bad_until)') }), response: HandleResult },
   { method: 'post', path: '/exposure/issues/reopen', summary: 'Reopen handled issues (at most 500); the others are skipped. Audited', stories: ['S-EXP-2'], role: 'operator', body: z.object({ ids: issueIds }), response: ReopenResult },
 ])

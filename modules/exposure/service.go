@@ -548,7 +548,7 @@ func (s *Service) addDomain(ctx context.Context, user, raw string, scope ScopeMo
 	}
 	token := newToken()
 	var id string
-	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+	err = s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		if err := addChecks(ctx, tx, value); err != nil {
 			return err
 		}
@@ -556,8 +556,12 @@ func (s *Service) addDomain(ctx context.Context, user, raw string, scope ScopeMo
 		if err := insertTarget(ctx, tx, Target{ID: id, Kind: KindDomain, Value: value, Token: token, ScopeMode: scope, CreatedAt: s.clock()}); err != nil {
 			return err
 		}
-		if _, err := settleTree(ctx, tx, ""); err != nil { // under its nearest parent; the targets under it move under it
+		hl, err := settleTree(ctx, tx, "") // under its nearest parent; the targets under it move under it
+		if err != nil {
 			return err
+		}
+		if hl.moved { // targets moved under it, or the names it scans now came with their issues
+			emit(EventIssuesChanged, IssuesChangedEvent{Reason: ChangedTreeMoved})
 		}
 		return s.audit(ctx, tx, user, "exposure.target_add", value, "scope "+string(cmp.Or(scope, ScopeAll)))
 	})
@@ -603,7 +607,7 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 			s.cfg.Log.WarnContext(ctx, "exposure: stopping the scan of a deleted target", "error", err)
 		}
 	}
-	err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+	err := s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		t, err := loadTarget(ctx, tx, id)
 		if err != nil {
 			return err
@@ -634,6 +638,7 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 		if err := s.audit(ctx, tx, user, "exposure.target_delete", t.Value, ""); err != nil {
 			return err
 		}
+		emit(EventIssuesChanged, IssuesChangedEvent{Reason: ChangedTargetDeleted}) // its issues went, and its children's now sit under its parent
 		if !ignore {
 			return nil
 		}

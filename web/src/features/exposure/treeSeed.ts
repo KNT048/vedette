@@ -4,7 +4,7 @@
 import { daysAgo } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
 import { NOTICE_TEMPLATE, NOTICE_VERSION } from './contract'
-import type { Address, AutoChecks, Consent, DeepSettings, ExploitedIssue, Host, Issue, NodeOrigin, ProofCheck, Scan, ScopeMode, Service, TargetKind, VerifyMethod } from './types'
+import type { Address, AutoChecks, Consent, DeepSettings, Host, Issue, NodeOrigin, ProofCheck, Scan, ScopeMode, Service, TargetKind, VerifyMethod } from './types'
 
 /** A node as the mock stores it; proof state, blocked, counts and the newest scan are worked out on read. */
 export interface StoredNode {
@@ -167,7 +167,7 @@ export function seedTreeRows(): TreeRows {
         detail: { description: 'The host answers with TCP timestamps, from which its uptime can be estimated.', solution: 'Turn off TCP timestamps.', evidence: [`${TREE_BOX_IP} general/tcp`] } }),
       issue('xi-9', 'xt-14', 'xs-14-6', { engine: 'surface', key: 'admin_page', title: 'FortiGate sign-in page reachable from the Internet', severity: 'high', first: 60, last: 0,
         detail: { description: 'The administration page of a FortiGate answered on the box\'s public address.', solution: 'Allow administration only from the internal network or a VPN.', evidence: [`https://${TREE_BOX_IP}:11443/`] } }),
-      // Exploited CVEs of the public targets: the facts of how each was found are in EXPLOITED_FACTS below.
+      // Exploited CVEs of the public targets.
       issue('xi-20', 'xt-11', 'xs-11-2', { engine: 'match', key: 'CVE-2020-25213', title: 'WordPress File Manager plugin remote code execution', severity: 'critical', first: 6, last: 1,
         cves: [cveOf('CVE-2020-25213', 'critical', 9.8, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')],
         detail: { description: 'The File Manager plugin of the WordPress site lets anyone upload and run a PHP file without signing in (elFinder connector). Attackers use it in real attacks.', solution: 'Update the File Manager plugin (wp-file-manager) to 6.9 or later, or remove it.', evidence: ['https://www.example.com/wp-content/plugins/wp-file-manager/readme.txt: Stable tag: 6.8'] } }),
@@ -195,16 +195,4 @@ export function seedTreeRows(): TreeRows {
       scan('run-x14-1', 'xt-14', { queuedDaysAgo: 8, minutes: 0, status: 'failed', error: 'The box no longer reached the Internet through this address when the scan started.', counts: null }),
     ],
   }
-}
-
-/** How each exploited issue of the sample was found, as the box keeps it beside the issue (its CVEs, title, severity and dates are
- *  the issue's own). Every CVE here is on CISA's exploited list. */
-export type ExploitedFacts = Pick<ExploitedIssue, 'host' | 'port' | 'basis' | 'backport' | 'qod' | 'ransomware' | 'product' | 'version' | 'fixed_in'>
-export const EXPLOITED_FACTS: Record<string, ExploitedFacts> = {
-  'xi-20': { host: 'www.example.com', port: 443, basis: 'version', backport: false, qod: null, ransomware: false, product: 'wp-file-manager', version: '6.8', fixed_in: '6.9' },
-  'xi-21': { host: '198.51.100.20', port: 8443, basis: 'template', backport: false, qod: null, ransomware: false, product: null, version: null, fixed_in: null },
-  'xi-22': { host: TREE_BOX_IP, port: 11443, basis: 'openvas', backport: false, qod: 80, ransomware: true, product: null, version: null, fixed_in: null },
-  'xi-23': { host: TREE_BOX_IP, port: 10443, basis: 'product', backport: false, qod: null, ransomware: false, product: 'GitLab', version: null, fixed_in: null },
-  'xi-24': { host: 'mail.example.com', port: 443, basis: 'version', backport: true, qod: null, ransomware: false, product: 'Apache httpd', version: '2.4.41', fixed_in: null },
-  'xi-25': { host: 'www.example.com', port: 443, basis: 'js_library', backport: false, qod: null, ransomware: false, product: 'jQuery', version: '3.4.1', fixed_in: '3.5.0' },
 }

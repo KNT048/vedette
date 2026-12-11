@@ -238,7 +238,11 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 		return nil, err
 	}
 	combine(out, j)
-	return out, nil
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, ps.lineGroups(f)...), nil // the public targets' groups, combined apart (each is its own device)
 }
 
 // combine sets the block of each group: the groups of one device, line, product and fix kind with a version combine, except a group
@@ -432,7 +436,22 @@ func (s *Service) listRows(ctx context.Context, f ListFilter, assets []string) (
 		w += ` AND ` + status
 		args = append(args, sargs...)
 	}
-	return selectFindings(ctx, s.rd(ctx), w+` ORDER BY urgency, cve, id`, args...)
+	fs, err := selectFindings(ctx, s.rd(ctx), w+` ORDER BY urgency, cve, id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(assets, isPublic) {
+		return fs, nil
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pub := ps.rows(f, assets)
+	slices.SortFunc(pub, func(a, b Finding) int { // as the LAN's rows: urgency, CVE, id
+		return cmp.Or(cmp.Compare(a.Urgency, b.Urgency), strings.Compare(a.CVE, b.CVE), strings.Compare(a.ID, b.ID))
+	})
+	return append(fs, pub...), nil
 }
 
 // SeverityCounts is contract.ts SeverityCounts.
@@ -572,6 +591,10 @@ type deviceAgg struct {
 	n, urgency int
 }
 
+// Inside one layer a device reachable from the Internet comes first (contract.ts Urgency.internet): a public target always is. The
+// LAN's devices carry no such signal yet (UrgencySources.Devices is not wired), so they keep their order among themselves.
+func reachable(asset string) bool { return isPublic(asset) }
+
 // ByDevice is the By device list: one card per device with open findings that f selects, the most urgent first, then the most
 // findings, then the name; inside, one block per fix.
 func (s *Service) ByDevice(ctx context.Context, f ListFilter, p Page) (DeviceCards, error) {
@@ -612,13 +635,14 @@ func (s *Service) byDevice(ctx context.Context, f ListFilter, p Page) (DeviceCar
 	if len(devs) == 0 {
 		return out, nil
 	}
-	names, err := s.cfg.Inventory.Assets(ctx, keysOf(byAsset))
+	names, err := s.assetsOf(ctx, keysOf(byAsset))
 	if err != nil {
 		return DeviceCards{}, fmt.Errorf("findings: reading devices: %w", err)
 	}
 	slices.SortFunc(devs, func(a, b *deviceAgg) int {
 		na, nb := shownName(names, a.asset), shownName(names, b.asset)
-		return cmp.Or(cmp.Compare(a.urgency, b.urgency), cmp.Compare(b.n, a.n), cmp.Compare(strings.ToLower(na), strings.ToLower(nb)), cmp.Compare(a.asset, b.asset))
+		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(reachable(a.asset), reachable(b.asset)), cmp.Compare(b.n, a.n),
+			cmp.Compare(strings.ToLower(na), strings.ToLower(nb)), cmp.Compare(a.asset, b.asset))
 	})
 	lo, hi := p.cut(len(devs))
 	page := make([]string, 0, hi-lo)
@@ -812,6 +836,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		key        string
 		n, urgency int
 		assets     map[string]bool
+		internet   bool // one of its devices with a finding at the card's layer is reachable from the Internet
 	}
 	byKey := map[string]*agg{}
 	out := FixCards{Items: []FixCardJS{}}
@@ -824,6 +849,12 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			a = &agg{key: g.Block, urgency: g.Urgency, assets: map[string]bool{}}
 			byKey[g.Block] = a
 		}
+		if g.Urgency < a.urgency {
+			a.internet = false
+		}
+		if g.Urgency <= a.urgency && reachable(g.Asset) {
+			a.internet = true
+		}
 		a.n += g.N
 		a.urgency = min(a.urgency, g.Urgency)
 		a.assets[g.Asset] = true
@@ -835,7 +866,8 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	}
 	out.Total = len(aggs)
 	slices.SortFunc(aggs, func(a, b *agg) int {
-		return cmp.Or(cmp.Compare(a.urgency, b.urgency), cmp.Compare(b.n, a.n), cmp.Compare(len(b.assets), len(a.assets)), cmp.Compare(a.key, b.key))
+		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(a.internet, b.internet), cmp.Compare(b.n, a.n), cmp.Compare(len(b.assets), len(a.assets)),
+			cmp.Compare(a.key, b.key))
 	})
 	lo, hi := p.cut(len(aggs))
 	if lo == hi {
@@ -912,8 +944,8 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			card.Items = append(card.Items, d)
 		}
 		slices.SortFunc(card.Items, func(x, y FixDeviceJS) int {
-			return cmp.Or(cmp.Compare(x.urgency, y.urgency), cmp.Compare(y.Findings, x.Findings), cmp.Compare(strings.ToLower(x.Device.Name), strings.ToLower(y.Device.Name)),
-				cmp.Compare(x.Device.ID, y.Device.ID))
+			return cmp.Or(cmp.Compare(x.urgency, y.urgency), boolFirst(reachable(x.Device.ID), reachable(y.Device.ID)), cmp.Compare(y.Findings, x.Findings),
+				cmp.Compare(strings.ToLower(x.Device.Name), strings.ToLower(y.Device.Name)), cmp.Compare(x.Device.ID, y.Device.ID))
 		})
 		out.Items = append(out.Items, card)
 	}
@@ -974,6 +1006,25 @@ func (s *Service) fixFindings(ctx context.Context, device, software, key string)
 		return nil, err
 	}
 	gs = append(gs, ig...)
+	if isPublic(device) { // a public target's findings are exposure's: their ids, read from the same groups
+		ps, err := s.public(ctx)
+		if err != nil {
+			return nil, err
+		}
+		keys := map[string]bool{}
+		for _, g := range gs {
+			if g.Block == key && g.Software == software {
+				keys[g.Key] = true
+			}
+		}
+		var ids []string
+		for _, u := range ps.open() {
+			if u.f.AssetID == device && u.f.SoftwareID == software && keys[u.f.FixKey] {
+				ids = append(ids, u.f.ID)
+			}
+		}
+		return ids, nil
+	}
 	var conds []string
 	var args []any
 	for _, g := range gs {
@@ -1047,6 +1098,17 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 	}
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
 		return nil, fmt.Errorf("findings: counting device findings: %w", err)
+	}
+	if assets == nil || slices.ContainsFunc(assets, isPublic) { // a public target's open findings, as a device's
+		ps, err := s.public(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, u := range ps.open() {
+			if assets == nil || slices.Contains(assets, u.f.AssetID) {
+				get(u.f.AssetID).Findings[u.f.Urgency]++
+			}
+		}
 	}
 	// the possible CVEs (open questions about a CVE that no finding of the same line has, less the ones an advisory settled): the badge
 	// counts them when nothing open is more urgent

@@ -25951,218 +25951,6 @@
         }
       }
     },
-    "/exposure/issues/exploited": {
-      "get": {
-        "operationId": "exposure_get_exposure_issues_exploited",
-        "summary": "Open issues of the public targets that name a CVE an exploited list names now (the band of Findings and the public candidates of Home): strong first, then the most severe, then ransomware, then the last seen first, at most 500. 404 while External exposure is off, as every route of the module",
-        "tags": [
-          "exposure"
-        ],
-        "x-stories": [
-          "S-EXP-2"
-        ],
-        "x-min-role": "viewer",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "maxItems": 500,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "issue_id": {
-                            "type": "string"
-                          },
-                          "target": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "type": "string",
-                                "description": "The domain or IP address as it was added"
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "domain",
-                                  "ip"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "value",
-                              "kind"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "host": {
-                            "type": "string",
-                            "description": "Where it was seen: the address, or a name under a domain target, of the service; the target itself for an issue about it as a whole"
-                          },
-                          "port": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 65535
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "The port of the service it was seen on; null when it is about the host as a whole"
-                          },
-                          "cves": {
-                            "minItems": 1,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "pattern": "^CVE-\\d{4}-\\d{4,}$"
-                            },
-                            "description": "The issue's CVEs exploited now (the rule of the exploited alerts), as read when asked"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "severity": {
-                            "type": "string",
-                            "enum": [
-                              "critical",
-                              "high",
-                              "medium",
-                              "low",
-                              "info"
-                            ]
-                          },
-                          "basis": {
-                            "type": "string",
-                            "enum": [
-                              "version",
-                              "product",
-                              "js_library",
-                              "template",
-                              "openvas"
-                            ],
-                            "description": "How it was found: version (a version the service or a file of the site states is inside the CVE's range), product (only the product name matched), js_library (a JavaScript library the page loads), template (a check confirmed it by the answer: a nuclei template, an nmap script, a ZAP active rule), openvas (an OpenVAS result)"
-                          },
-                          "backport": {
-                            "type": "boolean",
-                            "description": "basis version only: the version is a distribution's, which may carry the fix under the same number; false otherwise"
-                          },
-                          "qod": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 100
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "basis openvas only: OpenVAS's quality of detection; null otherwise, and on an issue stored before it was kept"
-                          },
-                          "strong": {
-                            "type": "boolean",
-                            "description": "Proved enough to lead Home: basis version without backport, template, or openvas with qod 95 or more (a check that confirmed the flaw); the others may be a false alarm"
-                          },
-                          "ransomware": {
-                            "type": "boolean",
-                            "description": "One of its CVEs is one the exploited list marks as used in ransomware campaigns"
-                          },
-                          "product": {
-                            "description": "The product as the service or the site's component names it (\"wp-file-manager\", \"Apache httpd\"); null when the engine names none (template, openvas) and on an issue stored before it was kept",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "version": {
-                            "description": "The version read; null as product",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "fixed_in": {
-                            "description": "The first release that carries the fix, when the CVE's range has an excluded end (\"before 6.9\": 6.9); null when the range states none (\"up to 2.4.48\") or the engine gives none",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "first_seen": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          },
-                          "last_seen": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          }
-                        },
-                        "required": [
-                          "issue_id",
-                          "target",
-                          "host",
-                          "port",
-                          "cves",
-                          "title",
-                          "severity",
-                          "basis",
-                          "backport",
-                          "qod",
-                          "strong",
-                          "ransomware",
-                          "product",
-                          "version",
-                          "fixed_in",
-                          "first_seen",
-                          "last_seen"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "description": "Strong first, then the most severe, then ransomware, then the last seen first"
-                    },
-                    "total": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "Every such issue: more than items when the list stops at 500"
-                    }
-                  },
-                  "required": [
-                    "items",
-                    "total"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/exposure/issues/handle": {
       "post": {
         "operationId": "exposure_post_exposure_issues_handle",
@@ -42476,7 +42264,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -44352,7 +44141,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -46250,7 +46040,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -48151,7 +47942,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -48212,7 +48004,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -48273,7 +48066,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -48334,7 +48128,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -48491,6 +48286,43 @@
                         "ignored": {
                           "type": "boolean",
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                        },
+                        "public": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "target_id": {
+                                  "type": "string",
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ip",
+                                    "domain"
+                                  ]
+                                },
+                                "parent": {
+                                  "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "target_id",
+                                "kind",
+                                "parent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -48499,7 +48331,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -49991,6 +49824,104 @@
                         }
                       ],
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
+                    },
+                    "public": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string",
+                              "description": "The address the issue was found on (the service's IP, else the target's name)"
+                            },
+                            "port": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "issues": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The External exposure issues that name the CVE at this place: closing the finding closes them"
+                            },
+                            "others": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                              },
+                              "description": "The other CVEs those issues name: closing this finding closes their findings at this place too (\"this also closes the scan result that names CVE-…\")"
+                            },
+                            "basis": {
+                              "type": "string",
+                              "enum": [
+                                "version",
+                                "product",
+                                "js_library",
+                                "template",
+                                "openvas"
+                              ],
+                              "description": "How the scan found it: a version compared, the product alone, a library's version, a check that saw the flaw answer, an OpenVAS result"
+                            },
+                            "backport": {
+                              "type": "boolean",
+                              "description": "basis version: the distribution may have backported the fix, so the version alone does not prove it"
+                            },
+                            "qod": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "basis openvas: its quality of detection"
+                            },
+                            "strong": {
+                              "type": "boolean",
+                              "description": "The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open"
+                            },
+                            "gone": {
+                              "type": "boolean",
+                              "description": "Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it opens it again"
+                            }
+                          },
+                          "required": [
+                            "target_id",
+                            "host",
+                            "port",
+                            "issues",
+                            "others",
+                            "basis",
+                            "backport",
+                            "qod",
+                            "strong",
+                            "gone"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What External exposure states of a public target's finding"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -50012,7 +49943,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -50052,7 +49984,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -50189,6 +50122,43 @@
                         "ignored": {
                           "type": "boolean",
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                        },
+                        "public": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "target_id": {
+                                  "type": "string",
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ip",
+                                    "domain"
+                                  ]
+                                },
+                                "parent": {
+                                  "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "target_id",
+                                "kind",
+                                "parent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -50197,7 +50167,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -51689,6 +51660,104 @@
                         }
                       ],
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
+                    },
+                    "public": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string",
+                              "description": "The address the issue was found on (the service's IP, else the target's name)"
+                            },
+                            "port": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "issues": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The External exposure issues that name the CVE at this place: closing the finding closes them"
+                            },
+                            "others": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                              },
+                              "description": "The other CVEs those issues name: closing this finding closes their findings at this place too (\"this also closes the scan result that names CVE-…\")"
+                            },
+                            "basis": {
+                              "type": "string",
+                              "enum": [
+                                "version",
+                                "product",
+                                "js_library",
+                                "template",
+                                "openvas"
+                              ],
+                              "description": "How the scan found it: a version compared, the product alone, a library's version, a check that saw the flaw answer, an OpenVAS result"
+                            },
+                            "backport": {
+                              "type": "boolean",
+                              "description": "basis version: the distribution may have backported the fix, so the version alone does not prove it"
+                            },
+                            "qod": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "basis openvas: its quality of detection"
+                            },
+                            "strong": {
+                              "type": "boolean",
+                              "description": "The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open"
+                            },
+                            "gone": {
+                              "type": "boolean",
+                              "description": "Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it opens it again"
+                            }
+                          },
+                          "required": [
+                            "target_id",
+                            "host",
+                            "port",
+                            "issues",
+                            "others",
+                            "basis",
+                            "backport",
+                            "qod",
+                            "strong",
+                            "gone"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What External exposure states of a public target's finding"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -51710,7 +51779,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -51750,7 +51820,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -51908,6 +51979,43 @@
                         "ignored": {
                           "type": "boolean",
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                        },
+                        "public": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "target_id": {
+                                  "type": "string",
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ip",
+                                    "domain"
+                                  ]
+                                },
+                                "parent": {
+                                  "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "target_id",
+                                "kind",
+                                "parent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -51916,7 +52024,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -53408,6 +53517,104 @@
                         }
                       ],
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
+                    },
+                    "public": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string",
+                              "description": "The address the issue was found on (the service's IP, else the target's name)"
+                            },
+                            "port": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "issues": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The External exposure issues that name the CVE at this place: closing the finding closes them"
+                            },
+                            "others": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                              },
+                              "description": "The other CVEs those issues name: closing this finding closes their findings at this place too (\"this also closes the scan result that names CVE-…\")"
+                            },
+                            "basis": {
+                              "type": "string",
+                              "enum": [
+                                "version",
+                                "product",
+                                "js_library",
+                                "template",
+                                "openvas"
+                              ],
+                              "description": "How the scan found it: a version compared, the product alone, a library's version, a check that saw the flaw answer, an OpenVAS result"
+                            },
+                            "backport": {
+                              "type": "boolean",
+                              "description": "basis version: the distribution may have backported the fix, so the version alone does not prove it"
+                            },
+                            "qod": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "basis openvas: its quality of detection"
+                            },
+                            "strong": {
+                              "type": "boolean",
+                              "description": "The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open"
+                            },
+                            "gone": {
+                              "type": "boolean",
+                              "description": "Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it opens it again"
+                            }
+                          },
+                          "required": [
+                            "target_id",
+                            "host",
+                            "port",
+                            "issues",
+                            "others",
+                            "basis",
+                            "backport",
+                            "qod",
+                            "strong",
+                            "gone"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What External exposure states of a public target's finding"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -53429,7 +53636,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -53470,7 +53678,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 200,
+              "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
             }
           }
         ],
@@ -53607,6 +53816,43 @@
                         "ignored": {
                           "type": "boolean",
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                        },
+                        "public": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "target_id": {
+                                  "type": "string",
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ip",
+                                    "domain"
+                                  ]
+                                },
+                                "parent": {
+                                  "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "target_id",
+                                "kind",
+                                "parent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -53615,7 +53861,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -55107,6 +55354,104 @@
                         }
                       ],
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
+                    },
+                    "public": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string",
+                              "description": "The address the issue was found on (the service's IP, else the target's name)"
+                            },
+                            "port": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "issues": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The External exposure issues that name the CVE at this place: closing the finding closes them"
+                            },
+                            "others": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                              },
+                              "description": "The other CVEs those issues name: closing this finding closes their findings at this place too (\"this also closes the scan result that names CVE-…\")"
+                            },
+                            "basis": {
+                              "type": "string",
+                              "enum": [
+                                "version",
+                                "product",
+                                "js_library",
+                                "template",
+                                "openvas"
+                              ],
+                              "description": "How the scan found it: a version compared, the product alone, a library's version, a check that saw the flaw answer, an OpenVAS result"
+                            },
+                            "backport": {
+                              "type": "boolean",
+                              "description": "basis version: the distribution may have backported the fix, so the version alone does not prove it"
+                            },
+                            "qod": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "basis openvas: its quality of detection"
+                            },
+                            "strong": {
+                              "type": "boolean",
+                              "description": "The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open"
+                            },
+                            "gone": {
+                              "type": "boolean",
+                              "description": "Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it opens it again"
+                            }
+                          },
+                          "required": [
+                            "target_id",
+                            "host",
+                            "port",
+                            "issues",
+                            "others",
+                            "basis",
+                            "backport",
+                            "qod",
+                            "strong",
+                            "gone"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What External exposure states of a public target's finding"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -55128,7 +55473,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -55339,6 +55685,43 @@
                               "ignored": {
                                 "type": "boolean",
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                              },
+                              "public": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "target_id": {
+                                        "type": "string",
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ip",
+                                          "domain"
+                                        ]
+                                      },
+                                      "parent": {
+                                        "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "target_id",
+                                      "kind",
+                                      "parent"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -55347,7 +55730,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -56632,6 +57016,43 @@
                               "ignored": {
                                 "type": "boolean",
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                              },
+                              "public": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "target_id": {
+                                        "type": "string",
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ip",
+                                          "domain"
+                                        ]
+                                      },
+                                      "parent": {
+                                        "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "target_id",
+                                      "kind",
+                                      "parent"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -56640,7 +57061,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -57764,6 +58186,43 @@
                                     "ignored": {
                                       "type": "boolean",
                                       "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                    },
+                                    "public": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "target_id": {
+                                              "type": "string",
+                                              "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                            },
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "ip",
+                                                "domain"
+                                              ]
+                                            },
+                                            "parent": {
+                                              "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "target_id",
+                                            "kind",
+                                            "parent"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                                     }
                                   },
                                   "required": [
@@ -57772,7 +58231,8 @@
                                     "ip",
                                     "kind",
                                     "added",
-                                    "ignored"
+                                    "ignored",
+                                    "public"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -58043,7 +58503,8 @@
                     "items": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 200,
+                      "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
                     }
                   },
                   "device": {
@@ -58411,6 +58872,43 @@
                               "ignored": {
                                 "type": "boolean",
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                              },
+                              "public": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "target_id": {
+                                        "type": "string",
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ip",
+                                          "domain"
+                                        ]
+                                      },
+                                      "parent": {
+                                        "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "target_id",
+                                      "kind",
+                                      "parent"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -58419,7 +58917,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -58742,7 +59241,8 @@
                     "items": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 200,
+                      "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
                     },
                     "description": "The findings; all of one device (else 400 many_devices)"
                   }
@@ -58948,7 +59448,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Open findings on devices that are not ignored"
+                          "description": "Open findings on devices that are not ignored, the public targets' included (DeviceRef.public)"
                         },
                         "by_status": {
                           "type": "object",
@@ -59107,7 +59607,8 @@
                                 "finding_id": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 64
+                                  "maxLength": 200,
+                                  "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
                                 },
                                 "cve": {
                                   "type": "string",
@@ -59231,6 +59732,43 @@
                                     "ignored": {
                                       "type": "boolean",
                                       "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                    },
+                                    "public": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "target_id": {
+                                              "type": "string",
+                                              "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                            },
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "ip",
+                                                "domain"
+                                              ]
+                                            },
+                                            "parent": {
+                                              "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "target_id",
+                                            "kind",
+                                            "parent"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                                     }
                                   },
                                   "required": [
@@ -59239,7 +59777,8 @@
                                     "ip",
                                     "kind",
                                     "added",
-                                    "ignored"
+                                    "ignored",
+                                    "public"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -59284,7 +59823,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Devices on the Devices page"
+                          "description": "Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one device of By device), so affected never exceeds it"
                         },
                         "not_added": {
                           "type": "integer",
@@ -59527,188 +60066,11 @@
                       "additionalProperties": false,
                       "description": "Possible CVEs (Vedette cannot decide them), counted apart from the open findings: \"158 open findings · 16 possible\""
                     },
-                    "public": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "exploited": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991,
-                              "description": "Open issues of the public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible"
-                            },
-                            "strong": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991,
-                              "description": "Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or OpenVAS with QoD 95 or more)"
-                            },
-                            "items": {
-                              "maxItems": 5,
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "issue_id": {
-                                    "type": "string"
-                                  },
-                                  "target": {
-                                    "type": "object",
-                                    "properties": {
-                                      "id": {
-                                        "type": "string"
-                                      },
-                                      "value": {
-                                        "type": "string"
-                                      },
-                                      "kind": {
-                                        "type": "string",
-                                        "enum": [
-                                          "domain",
-                                          "ip"
-                                        ]
-                                      }
-                                    },
-                                    "required": [
-                                      "id",
-                                      "value",
-                                      "kind"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  "host": {
-                                    "type": "string"
-                                  },
-                                  "port": {
-                                    "anyOf": [
-                                      {
-                                        "type": "integer",
-                                        "minimum": 1,
-                                        "maximum": 65535
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "cves": {
-                                    "minItems": 1,
-                                    "type": "array",
-                                    "items": {
-                                      "type": "string",
-                                      "pattern": "^CVE-\\d{4}-\\d{4,}$"
-                                    }
-                                  },
-                                  "title": {
-                                    "type": "string"
-                                  },
-                                  "severity": {
-                                    "type": "string",
-                                    "enum": [
-                                      "critical",
-                                      "high",
-                                      "medium",
-                                      "low",
-                                      "info"
-                                    ]
-                                  },
-                                  "basis": {
-                                    "type": "string",
-                                    "enum": [
-                                      "version",
-                                      "product",
-                                      "js_library",
-                                      "template",
-                                      "openvas"
-                                    ]
-                                  },
-                                  "backport": {
-                                    "type": "boolean"
-                                  },
-                                  "qod": {
-                                    "anyOf": [
-                                      {
-                                        "type": "integer",
-                                        "minimum": 0,
-                                        "maximum": 100
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "strong": {
-                                    "type": "boolean"
-                                  },
-                                  "ransomware": {
-                                    "type": "boolean"
-                                  },
-                                  "product": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "version": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "fixed_in": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "first_seen": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                                  },
-                                  "last_seen": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                                  }
-                                },
-                                "required": [
-                                  "issue_id",
-                                  "target",
-                                  "host",
-                                  "port",
-                                  "cves",
-                                  "title",
-                                  "severity",
-                                  "basis",
-                                  "backport",
-                                  "qod",
-                                  "strong",
-                                  "ransomware",
-                                  "product",
-                                  "version",
-                                  "fixed_in",
-                                  "first_seen",
-                                  "last_seen"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "description": "The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue)"
-                            }
-                          },
-                          "required": [
-                            "exploited",
-                            "strong",
-                            "items"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "null while External exposure is off (nothing of it is read)"
+                    "public_review": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "The public targets' exploited CVEs whose evidence does not prove the flaw (a version that does not compare, a possible backport, a library's version): Needs review lists them (GET /findings/public-review), counted apart from the open findings, like possible"
                     },
                     "held": {
                       "type": "array",
@@ -59922,6 +60284,43 @@
                               "ignored": {
                                 "type": "boolean",
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                              },
+                              "public": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "target_id": {
+                                        "type": "string",
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ip",
+                                          "domain"
+                                        ]
+                                      },
+                                      "parent": {
+                                        "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "target_id",
+                                      "kind",
+                                      "parent"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -59930,7 +60329,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -60663,7 +61063,7 @@
                     "open",
                     "devices",
                     "possible",
-                    "public",
+                    "public_review",
                     "held",
                     "mitigations",
                     "input",
@@ -60912,6 +61312,43 @@
                               "ignored": {
                                 "type": "boolean",
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                              },
+                              "public": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "target_id": {
+                                        "type": "string",
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ip",
+                                          "domain"
+                                        ]
+                                      },
+                                      "parent": {
+                                        "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "target_id",
+                                      "kind",
+                                      "parent"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -60920,7 +61357,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -62633,6 +63071,446 @@
         }
       }
     },
+    "/findings/public-review": {
+      "get": {
+        "operationId": "findings_get_findings_public_review",
+        "summary": "Needs review's public group: the exploited CVEs External exposure found on the public targets with evidence that does not prove the flaw (a version that does not compare, a possible backport, a library's version, a weak OpenVAS result); never part of the open findings. Read whole; empty while External exposure is off",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-EXP-2",
+          "S-MIT-1"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "A finding: an id of the box, or ext:<target>:<place>:<CVE> for a public target's finding (External exposure keeps it)"
+                          },
+                          "cve": {
+                            "type": "string",
+                            "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                          },
+                          "device": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "The name the Devices page shows; never the internal id"
+                              },
+                              "ip": {
+                                "description": "null when the device has no IP address",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "router",
+                                  "switch",
+                                  "modem",
+                                  "sd_wan",
+                                  "load_balancer",
+                                  "network_controller",
+                                  "firewall",
+                                  "vpn_gateway",
+                                  "ids_sensor",
+                                  "proxy",
+                                  "ap",
+                                  "wireless_controller",
+                                  "wifi_extender",
+                                  "mesh_node",
+                                  "server",
+                                  "virtual_machine",
+                                  "hypervisor",
+                                  "bmc",
+                                  "domain_controller",
+                                  "mail_server",
+                                  "database_server",
+                                  "backup_server",
+                                  "pc",
+                                  "laptop",
+                                  "workstation",
+                                  "thin_client",
+                                  "pos_terminal",
+                                  "kiosk",
+                                  "smartphone",
+                                  "tablet",
+                                  "smartwatch",
+                                  "printer",
+                                  "mfp",
+                                  "scanner",
+                                  "label_printer",
+                                  "receipt_printer",
+                                  "plotter",
+                                  "3d_printer",
+                                  "camera",
+                                  "nvr",
+                                  "dvr",
+                                  "video_encoder",
+                                  "doorbell",
+                                  "video_conferencing",
+                                  "ip_phone",
+                                  "pbx",
+                                  "voip_adapter",
+                                  "voip_gateway",
+                                  "conference_phone",
+                                  "intercom",
+                                  "nas",
+                                  "san",
+                                  "backup_appliance",
+                                  "tape_library",
+                                  "iot",
+                                  "smart_tv",
+                                  "media_player",
+                                  "smart_speaker",
+                                  "game_console",
+                                  "smart_plug",
+                                  "smart_light",
+                                  "smart_hub",
+                                  "thermostat",
+                                  "projector",
+                                  "digital_signage",
+                                  "single_board_computer",
+                                  "smart_appliance",
+                                  "robot_vacuum",
+                                  "wireless_bridge",
+                                  "plc",
+                                  "hmi",
+                                  "rtu",
+                                  "scada_server",
+                                  "industrial_switch",
+                                  "ups",
+                                  "pdu",
+                                  "access_control",
+                                  "time_clock",
+                                  "alarm_panel",
+                                  "hvac_controller",
+                                  "building_controller",
+                                  "power_meter",
+                                  "environment_monitor",
+                                  "ev_charger",
+                                  "solar_inverter",
+                                  "medical_device",
+                                  "web",
+                                  "cloud_service",
+                                  "unknown"
+                                ]
+                              },
+                              "added": {
+                                "type": "boolean",
+                                "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                              },
+                              "ignored": {
+                                "type": "boolean",
+                                "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                              },
+                              "public": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "target_id": {
+                                        "type": "string",
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ip",
+                                          "domain"
+                                        ]
+                                      },
+                                      "parent": {
+                                        "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "target_id",
+                                      "kind",
+                                      "parent"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "ip",
+                              "kind",
+                              "added",
+                              "ignored",
+                              "public"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "software": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "The software line of the device (inventory)"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "Display name, as on the device page"
+                                  },
+                                  "version": {
+                                    "description": "The version the match compared",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "version"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "under_attack",
+                              "exploited",
+                              "public_exploit",
+                              "critical_edge",
+                              "update_recommended",
+                              "patched",
+                              "mitigated",
+                              "accepted",
+                              "not_relevant",
+                              "false_positive"
+                            ],
+                            "description": "under_attack = someone on your network sent this exploit and this device is affected (layer 1); exploited = attackers use it in real attacks (layer 2); public_exploit = working exploit code is public (layer 3); critical_edge = critical, no login needed, on a device class attackers target first (layer 4); update_recommended = a known flaw, no sign of exploitation yet (layer 5); patched, mitigated, accepted, not_relevant, false_positive = handled, as the handling resolution says"
+                          },
+                          "severity": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "band": {
+                                    "type": "string",
+                                    "enum": [
+                                      "critical",
+                                      "high",
+                                      "medium",
+                                      "low",
+                                      "none"
+                                    ]
+                                  },
+                                  "score": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 10
+                                  },
+                                  "version": {
+                                    "type": "string",
+                                    "enum": [
+                                      "4.0",
+                                      "3.1",
+                                      "3.0",
+                                      "2.0"
+                                    ]
+                                  },
+                                  "vector": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "band",
+                                  "score",
+                                  "version",
+                                  "vector"
+                                ],
+                                "additionalProperties": false,
+                                "description": "The CVSS base score of the CVE and its band (the score the catalogue picks for it). Never changes the status. null = \"Not scored yet\", never 0"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "public": {
+                            "type": "object",
+                            "properties": {
+                              "target_id": {
+                                "type": "string"
+                              },
+                              "host": {
+                                "type": "string",
+                                "description": "The address the issue was found on (the service's IP, else the target's name)"
+                              },
+                              "port": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 65535
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "issues": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The External exposure issues that name the CVE at this place: closing the finding closes them"
+                              },
+                              "others": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "description": "The other CVEs those issues name: closing this finding closes their findings at this place too (\"this also closes the scan result that names CVE-…\")"
+                              },
+                              "basis": {
+                                "type": "string",
+                                "enum": [
+                                  "version",
+                                  "product",
+                                  "js_library",
+                                  "template",
+                                  "openvas"
+                                ],
+                                "description": "How the scan found it: a version compared, the product alone, a library's version, a check that saw the flaw answer, an OpenVAS result"
+                              },
+                              "backport": {
+                                "type": "boolean",
+                                "description": "basis version: the distribution may have backported the fix, so the version alone does not prove it"
+                              },
+                              "qod": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "basis openvas: its quality of detection"
+                              },
+                              "strong": {
+                                "type": "boolean",
+                                "description": "The evidence proves the flaw: an open finding. false: listed in Needs review, never counted open"
+                              },
+                              "gone": {
+                                "type": "boolean",
+                                "description": "Closed because a later scan no longer found it (handled.via scan_clear); the next scan that finds it opens it again"
+                              }
+                            },
+                            "required": [
+                              "target_id",
+                              "host",
+                              "port",
+                              "issues",
+                              "others",
+                              "basis",
+                              "backport",
+                              "qod",
+                              "strong",
+                              "gone"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What External exposure states of a public target's finding"
+                          },
+                          "first_seen": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "cve",
+                          "device",
+                          "software",
+                          "status",
+                          "severity",
+                          "public",
+                          "first_seen"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A public target's exploited CVE whose evidence does not prove the flaw: its finding's View says why (public.basis, public.backport); closed from there like any public finding"
+                      },
+                      "description": "The most urgent first, then the most severe, then the target and the CVE"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/findings/questions/{id}/answer": {
       "post": {
         "operationId": "findings_post_findings_questions_id_answer",
@@ -63320,6 +64198,43 @@
                               "ignored": {
                                 "type": "boolean",
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                              },
+                              "public": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "target_id": {
+                                        "type": "string",
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ip",
+                                          "domain"
+                                        ]
+                                      },
+                                      "parent": {
+                                        "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "target_id",
+                                      "kind",
+                                      "parent"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -63328,7 +64243,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },

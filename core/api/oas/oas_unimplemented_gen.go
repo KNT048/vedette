@@ -1487,17 +1487,6 @@ func (UnimplementedHandler) ExposureGetExposureGreenbone(ctx context.Context) (r
 	return r, ht.ErrNotImplemented
 }
 
-// ExposureGetExposureIssuesExploited implements exposure_get_exposure_issues_exploited operation.
-//
-// Open issues of the public targets that name a CVE an exploited list names now (the band of Findings
-// and the public candidates of Home): strong first, then the most severe, then ransomware, then the
-// last seen first, at most 500. 404 while External exposure is off, as every route of the module.
-//
-// GET /exposure/issues/exploited
-func (UnimplementedHandler) ExposureGetExposureIssuesExploited(ctx context.Context) (r *ExposureGetExposureIssuesExploitedOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ExposureGetExposureScansRunIDReport implements exposure_get_exposure_scans_run_id_report operation.
 //
 // The report of one external scan, kept with it when it ended: what opened and closed since the
@@ -2025,6 +2014,18 @@ func (UnimplementedHandler) FindingsGetFindingsPossibleAudit(ctx context.Context
 //
 // GET /findings/possible/check
 func (UnimplementedHandler) FindingsGetFindingsPossibleCheck(ctx context.Context) (r *FindingsGetFindingsPossibleCheckOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// FindingsGetFindingsPublicReview implements findings_get_findings_public_review operation.
+//
+// Needs review's public group: the exploited CVEs External exposure found on the public targets with
+// evidence that does not prove the flaw (a version that does not compare, a possible backport, a
+// library's version, a weak OpenVAS result); never part of the open findings. Read whole; empty while
+// External exposure is off.
+//
+// GET /findings/public-review
+func (UnimplementedHandler) FindingsGetFindingsPublicReview(ctx context.Context) (r *FindingsGetFindingsPublicReviewOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

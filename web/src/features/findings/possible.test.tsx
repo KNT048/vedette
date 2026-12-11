@@ -8,6 +8,7 @@ import { renderApp } from '@/test/render'
 import { suggestions } from './reviewKit'
 import { modulesStore } from '@/mocks/stores'
 import { records } from './modelMocks'
+import { isWeak } from './publicMocks'
 import { possibleCounts, reviewCount } from './possibleMocks'
 
 const T = { timeout: 8000 }
@@ -63,9 +64,10 @@ describe('Possible findings under Needs review', () => {
       if (offset + 100 >= page.total) break
     }
     expect(chips.reduce((a, b) => a + b, 0)).toBe(listed.size + reviewCount())
-    // one count on the tab: the AI suggestions and the CVEs maybe affected together
-    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${n + reviewCount()}`) }, T)).toBeInTheDocument()
-    const open = records.get().filter((r) => r.state === 'open').length
+    // one count on the tab: the AI suggestions, the CVEs maybe affected and the public targets' CVEs not proved together
+    const unproved = records.get().filter((r) => r.state === 'open' && isWeak(r.id)).length
+    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${n + reviewCount() + unproved}`) }, T)).toBeInTheDocument()
+    const open = records.get().filter((r) => r.state === 'open').length - unproved
     await userEvent.click(screen.getByRole('tab', { name: 'Open' }))
     expect(await screen.findByRole('radio', { name: new RegExp(`^All ${open}$`) }, T)).toBeInTheDocument()
   })

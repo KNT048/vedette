@@ -640,9 +640,24 @@ func (s *Service) handled(ctx context.Context, f HandledFilter, p Page) (Handled
 		out.Total -= out.Corrections
 		w, args = w+` AND NOT `+correction, append(args, string(ViaDataCorrected), string(ViaSharedWithdrawn), SystemUser)
 	}
-	fs, err := selectFindings(ctx, s.rd(ctx), w+` ORDER BY resolved_at DESC, id LIMIT ? OFFSET ?`, append(args, p.Limit, p.Offset)...)
+	pub, err := s.publicHandled(ctx, f)
 	if err != nil {
 		return HandledList{}, err
+	}
+	out.Total += len(pub)
+	limit, offset := p.Limit, p.Offset
+	if len(pub) > 0 { // the two sources merge in Go: the LAN rows up to the page's end, then one order and one cut
+		limit, offset = p.Offset+p.Limit, 0
+	}
+	fs, err := selectFindings(ctx, s.rd(ctx), w+` ORDER BY resolved_at DESC, id LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+	if err != nil {
+		return HandledList{}, err
+	}
+	if len(pub) > 0 {
+		fs = append(fs, pub...)
+		slices.SortStableFunc(fs, func(a, b Finding) int { return cmp.Or(b.ResolvedAt.Compare(a.ResolvedAt), strings.Compare(a.ID, b.ID)) })
+		lo, hi := p.cut(len(fs))
+		fs = fs[lo:hi]
 	}
 	vs, err := s.views(ctx, fs)
 	if err != nil {
@@ -651,6 +666,24 @@ func (s *Service) handled(ctx context.Context, f HandledFilter, p Page) (Handled
 	for _, v := range vs {
 		out.Items = append(out.Items, HandledRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Device: deviceRef(v.Device), Software: softwareRef(v),
 			Status: v.Status(), Severity: severityJS(v.Severity), Handled: handledOf(v.Finding)})
+	}
+	return out, nil
+}
+
+// publicHandled is the Closed tab's public findings f selects (a public finding is never a correction of Vedette's own match).
+func (s *Service) publicHandled(ctx context.Context, f HandledFilter) ([]Finding, error) {
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []Finding
+	for _, u := range ps.closed() {
+		switch {
+		case f.Device != "" && u.f.AssetID != f.Device, len(f.Resolutions) > 0 && !slices.Contains(f.Resolutions, u.f.Resolution),
+			!f.From.IsZero() && u.f.ResolvedAt.Before(f.From), !f.To.IsZero() && u.f.ResolvedAt.After(f.To), !ps.statusSelects(ListFilter{Q: f.Q}, u):
+			continue
+		}
+		out = append(out, u.f)
 	}
 	return out, nil
 }

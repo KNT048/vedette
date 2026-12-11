@@ -9,7 +9,7 @@ import { collectErrors, expectAccessible, startWithSample } from './helpers'
 test('a platform question: the suggested answer with its evidence, one click, the result, and a way back on the software line', async ({ page }) => {
   const errors = collectErrors(page)
   await startWithSample(page)
-  await page.goto('/devices/a-sw02?tab=findings')
+  await page.goto('/devices/a-sw02?tab=possible')
   const section = page.locator('#possible')
   await section.getByRole('button', { name: /OpenSSH 6\.9/, expanded: false }).click()
   await section.getByRole('button', { name: 'Answer which system OpenSSH 6.9 runs on, on SW-ACCESS' }).click()

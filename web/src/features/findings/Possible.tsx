@@ -78,7 +78,7 @@ export function devicesOf(rows: PossibleRow[]): PossibleDevice[] {
   return [...m.values()].sort((a, b) => exploitedOf(b.rows) - exploitedOf(a.rows) || b.rows.length - a.rows.length || a.device.name.localeCompare(b.device.name))
 }
 /** The device page's possible findings: where a device named in a possible list leads. */
-const possibleOf = (device: string) => `/devices/${encodeURIComponent(device)}?tab=findings#possible`
+const possibleOf = (device: string) => `/devices/${encodeURIComponent(device)}?tab=possible`
 const exploitedOf = (rows: PossibleRow[]) => rows.filter((r) => r.exploited).length
 const proposalsOf = (rows: PossibleRow[]) => rows.filter((r) => r.state === 'proposal').length
 export const nameOf = (sw: SoftwareRef | null, fallback: string) => (sw ? (sw.version ? `${sw.name} ${sw.version}` : sw.name) : fallback)

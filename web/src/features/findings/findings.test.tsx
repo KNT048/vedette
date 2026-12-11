@@ -471,15 +471,27 @@ describe('findings: the device page\'s Findings tab', () => {
     expect(await screen.findByText('No findings match')).toBeInTheDocument()
   })
 
-  it('a device with no open finding says so', async () => {
+  it('a device with no open finding says so and points to its Needs review tab, where the possible findings are', async () => {
     sessionStore.set({ userId: 'u-admin' })
     renderApp('/devices/a-srvfile?tab=findings')
     await waitFor(() => expect(screen.getByText('No open findings on this device.')).toBeInTheDocument())
-    // only possible findings wait (the version of SQL Server decides 4 CVEs): they are on this tab, after the open findings
+    // only possible findings wait (the version of SQL Server decides 4 CVEs): a quiet line leads to them, the list is not repeated here
+    const link = await screen.findByRole('link', { name: /need review, not counted as open$/ })
+    expect(screen.queryByRole('region', { name: 'Maybe affected' })).toBeNull()
+    await userEvent.click(link)
     const section = await screen.findByRole('region', { name: 'Maybe affected' })
     expect(await within(section).findByRole('radio', { name: /^Needs you/ })).toBeInTheDocument()
     await expandAll(section)
     expect(await within(section).findByRole('button', { name: /^Add the version of Microsoft SQL Server/ })).toBeInTheDocument()
+  })
+
+  it('the Needs review tab counts the rows in its badge, and an old #possible link lands on it', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    renderApp('/devices/a-srvfile?tab=findings#possible')
+    const tab = await screen.findByRole('tab', { name: /^Needs review/ })
+    await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(tab).toHaveTextContent(/\d/))
+    expect(await screen.findByRole('region', { name: 'Maybe affected' })).toBeInTheDocument()
   })
 })
 

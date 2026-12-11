@@ -89,7 +89,7 @@ describe('Exact counts and answers that can be taken back', () => {
   })
 
   it('"Not affected" on a possible CVE can be undone from its toast', async () => {
-    renderApp('/devices/a-nas01?tab=findings')
+    renderApp('/devices/a-nas01?tab=possible')
     const section = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     // the software line opens onto its CVEs; a CVE opens its drawer, which holds the answer
     for (const b of await within(section).findAllByRole('button', { expanded: false }, T)) await userEvent.click(b)

@@ -249,7 +249,7 @@ function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onS
   const key = `device:${d.device.id}`
   const exploited = d.items.filter((i) => i.r.exploited).length
   return (
-    <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=findings#possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
+    <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
       status={exploited ? 'exploited' : undefined} severity={worstOf(d.items.map((i) => i.r))} count={d.items.length}
       aside={<StateBar items={d.all} />}
       actions={<>

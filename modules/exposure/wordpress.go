@@ -236,6 +236,12 @@ func (s *Service) withWebComponents(ctx context.Context, snap *vulnSet) {
 				failed = s.wpMatchFailed(ctx, snap, err)
 				break
 			}
+			for _, h := range m.Held { // a CVE of the component the comparison could not decide: its open issue stays open
+				if snap.wpHeld == nil {
+					snap.wpHeld = map[string]string{}
+				}
+				snap.wpHeld[wpMatchKey(h.CVE, c.Kind+":"+c.Slug, c.Site)] = clipText(h.Reason, 400)
+			}
 			for _, v := range m.Vulns {
 				k := fmt.Sprintf("%s:%d:%s", c.Host, c.Port, v.CVE)
 				if v.CVE == "" || have[k] {

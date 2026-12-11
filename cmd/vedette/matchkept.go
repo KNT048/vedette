@@ -24,8 +24,8 @@ import (
 // it changed (feeds MatchChanges): a newer state keeps every other entry, builds those again and splices the exploited lists' part. The
 // release lines an entry carries (withReleases) are read by product, not by CVE: each entry keeps the products its rows name
 // (releaseProducts), and a write of the lines of some products (MatchChange.Products, a daily endoflife.date pull) builds again the
-// entries that name one of them, in the catalogue and on the lists; a change of what every entry reads (a table watched whole, a feed switched, the CNA list's freshness: MatchChange.All and Global) starts
-// again. Each scope's reach (the CVEs its products and packages reach, reachOf) is kept the same way: a newer state reads again whether
+// entries that name one of them, in the catalogue and on the lists; a change of what every entry reads (a table watched whole, a feed
+// switched, the CNA list's freshness: MatchChange.All and Global) starts again. Each scope's reach (the CVEs its products and packages reach, reachOf) is kept the same way: a newer state reads again whether
 // the changed CVEs are reached. What the clock changes is read again for every set: the distributions' state (distroState), the
 // reporting window (OutsideWindow) and the line sources' freshness and support (withLines); the CVEs the line sources speak about
 // (LineCVEs: a table no write names by CVE) are read for every set too.

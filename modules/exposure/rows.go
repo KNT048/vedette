@@ -171,12 +171,24 @@ type storedDetail struct {
 // IssueMatch is how a match issue's CVE was matched: VulnRow's basis and backport, and the product, version and first fixed release
 // the matcher read (empty when it read none).
 type IssueMatch struct {
-	Basis    string    `json:"basis"`
-	Backport bool      `json:"backport,omitempty"`
-	Product  string    `json:"product,omitempty"`
-	Version  string    `json:"version,omitempty"`
-	FixedIn  string    `json:"fixed_in,omitempty"`
-	Web      *IssueWeb `json:"web,omitempty"`
+	Basis    string `json:"basis"`
+	Backport bool   `json:"backport,omitempty"`
+	Product  string `json:"product,omitempty"`
+	Version  string `json:"version,omitempty"`
+	FixedIn  string `json:"fixed_in,omitempty"`
+	// CPE is the CPE base the matcher compared ("a:php:php"; "" when the row names none) and Fix the fix it computed: findings builds
+	// the one fix key a LAN device's line of the same product shares from them. A row written before they were kept has neither.
+	CPE string    `json:"cpe,omitempty"`
+	Fix *IssueFix `json:"fix,omitempty"`
+	Web *IssueWeb `json:"web,omitempty"`
+}
+
+// IssueFix is the fix the matcher computed for a match issue (findings' FixOf: its Kind, Version and Channel), as text because this
+// module imports no findings.
+type IssueFix struct {
+	Kind    string `json:"kind"`
+	Version string `json:"version,omitempty"`
+	Channel string `json:"channel,omitempty"`
 }
 
 // IssueWeb is where ZAP read what a match issue's CVE rests on (VulnRow.Web): the site of the page and the sample pages of the alert

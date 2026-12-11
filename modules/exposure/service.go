@@ -603,7 +603,7 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 			s.cfg.Log.WarnContext(ctx, "exposure: stopping the scan of a deleted target", "error", err)
 		}
 	}
-	err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+	err := s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		t, err := loadTarget(ctx, tx, id)
 		if err != nil {
 			return err
@@ -634,6 +634,7 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 		if err := s.audit(ctx, tx, user, "exposure.target_delete", t.Value, ""); err != nil {
 			return err
 		}
+		emit(EventIssuesChanged, IssuesChangedEvent{Reason: ChangedTargetDeleted}) // its issues went, and its children's now sit under its parent
 		if !ignore {
 			return nil
 		}

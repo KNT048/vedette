@@ -648,20 +648,25 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestContract_INV50_WordPressHTTPAndHTTPSAreOneSite`), `TestDeepSettings_WordPressReadsTakeTheIPTargetsWebSettings`,
   `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`, `TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads`,
   `TestExposureMatcher_CPE23Strings`, `TestExposureMatcher_WordPressComponents`.
-- **INV-51** (S-EXP-2; `exploited.go`, `writer.go`, `reuse.go`; `cmd/vedette` `publicExploited`, `exposurematch.go`) **The open issues
+- **INV-51** (S-EXP-2; `exploited.go`, `writer.go`, `reuse.go`; `publicissues.go`; `cmd/vedette` `exposurepublic.go`, `exposurematch.go`) **The open issues
   that name a CVE an exploited list names now are one list for Home and Findings, each with how it was found.** `ExploitedIssues` (`GET
-  /exposure/issues/exploited`, and Home's `public` through findings' `HomeSources.Public`) reads every open issue with a CVE, keeps
+  /exposure/issues/exploited`) reads every open issue with a CVE, keeps
   the CVEs exploited now by the rule the exposure alerts use (`Config.Exploited`), with the exploited list's ransomware flag (the Matcher's `ExploitedLookup`; Feeds off leaves it false), an unreadable row skipped and logged, and states its
   basis: a match issue's own (`version`, `product`, `js_library`, `template`), `template` for nuclei, an nmap script or a ZAP active rule that
   confirmed the finding, `openvas` with the result's QoD. Strong: a version without a distribution's possible backport, a template, or
   OpenVAS at QoD 95 or more (an active check; a banner's version is 80). The order is strong, severity, ransomware, then the last seen
   first; at most 500 with the total. A match issue stores how it was matched and an OpenVAS one its QoD in its detail
   (`storedDetail`: `match` with the product, version and first fixed release the matcher read, `openvas`), written at every scan and
-  kept by a reuse; the issue lists do not show them (their contract has no such field). An issue stored before reads its basis from
+  kept by a reuse; `match` also keeps `cpe` (the CPE base the matcher compared, "a:php:php") and `fix` (`IssueFix`: findings' `FixOf` kind, version, channel), which an issue written before has only after its next scan (no migration); the issue lists do not show them (their contract has no such field). An issue stored before reads its basis from
   its evidence line and its backport from its severity (high on a version basis), with no product, version, fix or QoD. A WordPress
   component's issue, bound to no service, takes its site's address and port from its key (`wpSiteOf`)
   (`TestExploitedIssues_StrongFirstWithHowEachWasFound`, `TestExploitedIssues_StopsAtTheMaxAndCountsEvery`,
-  `TestExploitedIssues_TheEndpoint`, `TestIssues_MatchAndOpenVASKeepHowTheyFound`).
+  `TestExploitedIssues_TheEndpoint`, `TestIssues_MatchAndOpenVASKeepHowTheyFound`). **Public issues reach findings, not Home alone:** `PublicIssues`
+  returns every issue with a CVE of every target, in every state (open, handled, gone), with no cap and no exploited filter, with the
+  fields above plus the target (and its parent), service, host and port, the CPE, product, version, fix, and how it was handled; the
+  binary hands it to findings through `findings.PublicSource` (`cmd/vedette/exposurepublic.go`), and findings counts them in its open
+  findings, applies its own exploited rule to their CVEs and hands a person's handling back through `HandleIssues` and `ReopenIssues`
+  (`TestPublicIssues_EveryStateWithItsFields`, `TestPublicIssues_NoCap`).
 ## Preconditions and postconditions
 
 - **PRE-1 / POST-1** `StartScan`: operator and INV-1 (first scan of a target: INV-17); when the run ends, its rows are written and
@@ -694,7 +699,10 @@ FORBID-2 (no typed-in IPs) is retired: typed-in IPs are allowed with proof (INV-
 | Event | Subscribers |
 |---|---|
 | `exposure.scan.written` | response (new open port trigger) |
+| `exposure.issues.changed` | findings (counts the public issues again) |
 | `exposure.target.verified` | none today |
+
+`exposure.issues.changed` (`{reason, count}`) says issues changed outside a scan: a person handled or reopened some, an accepted risk ran out, or a target was deleted (`TestIssuesChanged_EventOutsideAScan`).
 
 New findings of a scan are announced through `Config.Alert`, which `cmd/vedette` sends through notify, only when a new issue carries a CVE exploited in the wild (`Config.Exploited`, wired to `exploitedCVEs` in `cmd/vedette/urgency.go`: findings' `Urgency` over feeds' facts, the rule a finding's alert follows); such an alert is critical and counts the other new rows in a line. A new open port, and an issue whose CVEs nobody is known to exploit, send no alert: `NewSince(ctx, from, to)` counts them (issues and services first seen in the span, still open) for notify's daily summary (notify INV-32). An issue whose CVE becomes exploited after the scan alerts at that moment, once: `exp_issue.exploited` is 0 for an issue checked and not exploited, 1 once told; the `exploited-check` job (every 15 minutes, `RunExploitedCheck`) alerts the 0s that are exploited now, one critical alert per target, and marks them 1 (a row written before the column, NULL, has its state read once silently; the baseline marks its already-exploited issues told silently). An issue that opens again (found again after a scan closed it, a fix that did not take, an ended risk acceptance) starts at 0 again: told again if exploited, once per re-open. `opened_at` (service and issue) is when the row last became open, so `NewSince` counts what opened again in the span too. Tests: `TestAlerts_OnlyAnIssueWithAnExploitedCVEAlerts`, `TestAlerts_AnExploitedIssueAlertsOnce`, `TestAlerts_AnIssueWhoseCVEBecomesExploitedLaterAlertsOnce`, `TestAlerts_FoundAgainIsNewsOncePerReopen`.
 

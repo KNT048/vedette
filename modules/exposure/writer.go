@@ -859,7 +859,7 @@ func matchIssues(rows []VulnRow) []issueIn {
 			title:  clipText(firstOf(r.Name, r.CVE), 300),
 			detail: IssueDetail{Description: r.Summary, Evidence: []string{fmt.Sprintf("%s:%d (%s)", r.IP, r.Port, r.Basis)}},
 			match: &IssueMatch{Basis: r.Basis, Backport: r.Backport != "", Product: clipText(r.Product, 200), Version: clipText(r.Version, 100), FixedIn: clipText(r.FixedIn, 100),
-				Web: r.Web}}
+				CPE: clipText(r.CPE, 200), Fix: r.Fix, Web: r.Web}}
 		if _, err := netip.ParseAddr(r.IP); err == nil {
 			in.ip = r.IP
 		} else {

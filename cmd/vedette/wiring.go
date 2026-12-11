@@ -1623,8 +1623,16 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Inventory != nil {
 		home.Devices = d.Inventory.DeviceCounts
 	}
-	home.Public = publicExploited(*d) // External exposure's exploited issues, counted apart from the findings
 	d.FindingHandlers.SetHome(home)
+	d.FindingHandlers.SetPublic(publicIssues{d: *d}) // External exposure's issues, assets of the findings as devices are
+	// switching the module on or off adds or removes them from every count
+	if d.Reg != nil {
+		d.Reg.OnChange(func(id string, _ bool) {
+			if id == exposure.ModuleID {
+				d.FindingHandlers.PublicChanged(ctx, true)
+			}
+		})
+	}
 	d.FindingHandlers.SetScanReach(scanReach(d))
 	// The ai service comes before mitigation: mitigation reaches the AI only through this door (mitigation.AI), and the door is
 	// unavailable while no profile is assigned, so the page offers no AI button then.
@@ -1715,6 +1723,15 @@ func subscribe(d deps) {
 		inventory.EventAssetDeleted, inventory.EventAssetApproved, inventory.EventAssetIgnored, inventory.EventAssetUnignored, inventory.EventSoftwareChanged},
 		ReconciledBy: events.AtStart, Handle: func(ctx context.Context, e events.Event) error {
 			return on("findings", func(ctx context.Context, _ any) error { d.FindingHandlers.DevicesChanged(ctx); return nil })(ctx, e.Data)
+		}})
+	// The public targets' issues are assets of the lists too: a scan that wrote them, a person's handling and an acceptance that ran
+	// out outside a scan, and a target's deletion count them again, and so does the module's being switched on or off.
+	d.Bus.Subscribe(events.Subscriber{Name: "findings.public-issues", Events: []string{exposure.EventScanWritten, exposure.EventIssuesChanged},
+		ReconciledBy: events.AtStart, Handle: func(ctx context.Context, e events.Event) error {
+			return on(exposure.ModuleID, func(ctx context.Context, _ any) error {
+				d.FindingHandlers.PublicChanged(ctx, e.Name == exposure.EventScanWritten)
+				return nil
+			})(ctx, e.Data)
 		}})
 	// An ignored device's findings stay as they are: ignoring is an attribute of the device, and every list leaves its findings out
 	// (while it is ignored nothing new is made: MatchInput says it is not there, AssetIDs leaves it out). It is silent too: the urgency

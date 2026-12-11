@@ -13,7 +13,24 @@ import (
 const (
 	EventScanWritten    = "exposure.scan.written"
 	EventTargetVerified = "exposure.target.verified"
+	EventIssuesChanged  = "exposure.issues.changed"
 )
+
+// The reasons of exposure.issues.changed.
+const (
+	ChangedHandled       = "handled"        // a person handled issues
+	ChangedReopened      = "reopened"       // a person opened handled issues again
+	ChangedAcceptExpired = "accept_expired" // accepted risks ran out and their issues opened again
+	ChangedTargetDeleted = "target_deleted" // a target went, with its issues, and its children moved up
+)
+
+// IssuesChangedEvent is the payload of exposure.issues.changed: issues changed outside a scan (a scan says its own changes with
+// exposure.scan.written). It names no issue: a reader of the public issues (findings) reads them again. Count is how many issues
+// changed (0 for a deleted target: it says only that the tree moved).
+type IssuesChangedEvent struct {
+	Reason string `json:"reason"`
+	Count  int    `json:"count"`
+}
 
 // ScanWrittenEvent is the payload of exposure.scan.written: a scan wrote its rows. It is written in the scan's own transaction, so its
 // size is bounded whatever the scan found (a firewall that answers on every port opens thousands): Opened and NewIssues hold at most

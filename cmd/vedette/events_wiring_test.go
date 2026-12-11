@@ -18,8 +18,9 @@ import (
 
 // atStartReaders are the hints whose effect lives in the process and is rebuilt when it starts (events.AtStart), each with why.
 var atStartReaders = map[string]string{
-	"findings.kept-lists": "the kept lists of the findings pages are computed again at every start",
-	"core.containers":     "the module containers' guard brings every container to its module's state at start",
+	"findings.kept-lists":    "the kept lists of the findings pages are computed again at every start",
+	"findings.public-issues": "the kept lists, with the public targets' issues, are computed again at every start",
+	"core.containers":        "the module containers' guard brings every container to its module's state at start",
 }
 
 // Every reader of the event log the binary wires says how it may miss an event: durable (handed every event until it succeeds), or a

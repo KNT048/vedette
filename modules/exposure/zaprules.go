@@ -453,7 +453,13 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 			failed = s.webVersionsFailed(ctx, snap, err)
 			break
 		}
-		if h.w.Version != "" && len(m.Gaps) == 0 { // this header's version of this product decided its port
+		for _, x := range m.Held { // a CVE of the header's product the comparison could not decide: its open issue stays open
+			if snap.webHeld == nil {
+				snap.webHeld = map[string]string{}
+			}
+			snap.webHeld[net.JoinHostPort(h.host, strconv.Itoa(h.port))+"|"+x.CVE] = clipText(x.Reason, 400)
+		}
+		if h.w.Version != "" && len(m.Gaps) == 0 && len(m.ComparedPorts) > 0 { // this header's version of this product was looked up on its port
 			if snap.webCompared == nil {
 				snap.webCompared = map[string]bool{}
 			}

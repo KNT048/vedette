@@ -91,26 +91,70 @@ func TestResearch_AFactVedetteDoesNotHoldIsLeftOut(t *testing.T) {
 }
 
 // More fixed releases than a fact lists: the ones nearest the installed release are kept (its own major release first, then the nearest
-// below or above it), in the version order, and the rest counted, so neither the fix on the installed train nor the next one above it is
-// cut while older trains fill the list.
+// below or above it), in the version order, and the rest counted with where they are, so neither the fix on the installed train nor the
+// next one above it is cut while older trains fill the list. A release too long to list is counted, never cut.
 func TestResearch_ALongFixListKeepsTheFixesNearestTheLine(t *testing.T) {
 	t.Parallel()
-	v := quillFacts()
-	var fixes []string
-	for i := range 10 {
-		fixes = append(fixes, fmt.Sprintf("7.%d.1", i))
+	seven := func() []string {
+		var fixes []string
+		for i := range 10 {
+			fixes = append(fixes, fmt.Sprintf("7.%d.1", i))
+		}
+		return fixes
 	}
-	v.FixBounds[0].Fixes = append(fixes, "8.6.3", "9.0.1", "10.1.2")
-	got := researchFacts(CVERecordText{}, v, "quillfeather|mail", []string{"9.2.1"})
-	want := "Fixes stated: NVD's or the vendor's own rows of quillfeather mail state the fixed releases 7.5.1, 7.6.1, 7.7.1, 7.8.1, 7.9.1, " +
-		"8.6.3, 9.0.1, 10.1.2 and 5 more."
-	if !strings.Contains(got, want) {
-		t.Errorf("facts %q, want %q", got, want)
+	long := "9.1." + strings.Repeat("1", 50)
+	for _, c := range []struct {
+		name  string
+		fixes []string
+		want  string
+	}{
+		{"older trains left out", append(seven(), "8.6.3", "9.0.1", "10.1.2"),
+			"the fixed releases 7.5.1, 7.6.1, 7.7.1, 7.8.1, 7.9.1, 8.6.3, 9.0.1, 10.1.2 and 5 more below 7.5.1."},
+		{"both sides left out, one too long", append(seven(), "9.0.1", "10.1.2", "11.1.2", "12.1.2", "13.1.2", "14.1.2", long),
+			"the fixed releases 7.7.1, 7.8.1, 7.9.1, 9.0.1, 10.1.2, 11.1.2, 12.1.2, 13.1.2 and 7 more below 7.7.1 and 1 more above 13.1.2 " +
+				"and 1 more too long to list."},
+		{"a short list, one too long", []string{"7.7", long}, "the fixed releases 7.7 and 1 more too long to list."},
+	} {
+		v := quillFacts()
+		v.FixBounds[0].Fixes = c.fixes
+		got := researchFacts(CVERecordText{}, v, "quillfeather|mail", []string{"9.2.1"})
+		if !strings.Contains(got, "Fixes stated: NVD's or the vendor's own rows of quillfeather mail state "+c.want) {
+			t.Errorf("%s: facts %q, want %q", c.name, got, c.want)
+		}
+		if strings.Contains(got, "9.1.111") {
+			t.Errorf("%s: a release too long to list was cut into the facts: %q", c.name, got)
+		}
+	}
+}
+
+// Past the budget the fixed releases go first and the line's first release day stays: the digest's rows state the fixes too, only the
+// facts give the day. The publication day and CISA's entry are always kept.
+func TestResearch_PastTheBudgetTheLinesDayStaysAndTheFixesGo(t *testing.T) {
+	t.Parallel()
+	facts := factsOf(CVERecordText{Published: factsDay("2012-08-01")}, quillFacts(), "quillfeather|mail", []string{"9.2.1"})
+	size, ranks := 0, map[string]int{}
+	for _, f := range facts {
+		head, _, _ := strings.Cut(f.text, ":")
+		ranks[head] = f.rank
+		if f.rank < 2 {
+			size += len(f.text) + 1
+		}
+	}
+	if ranks["Fixes stated"] <= ranks["Release line"] {
+		t.Fatalf("ranks %v: the fixes are not left out before the line's day", ranks)
+	}
+	got := wholeFacts(facts, size-1) // room for every fact but the fixes
+	if !strings.Contains(got, "Release line: quillfeather mail 9") || strings.Contains(got, "Fixes stated") ||
+		!strings.Contains(got, "Published: ") || !strings.Contains(got, "Exploited: ") {
+		t.Errorf("facts %q", got)
+	}
+	if got := wholeFacts(facts, size-2); strings.Contains(got, "Release line") || !strings.Contains(got, "Exploited: ") {
+		t.Errorf("one byte short of the line's day, facts %q", got)
 	}
 }
 
 // The facts are whole lines within the budget: past it a whole fact is left out, never cut in the middle (a release "115.12" never
-// becomes "115.1"), the release lines first, and the text stays valid UTF-8 whatever its letters.
+// becomes "115.1"), and the text stays valid UTF-8 whatever its letters.
 func TestResearch_TheFactsDropAWholeFactPastTheBudget(t *testing.T) {
 	t.Parallel()
 	v := quillFacts()
@@ -138,7 +182,7 @@ func TestResearch_TheFactsDropAWholeFactPastTheBudget(t *testing.T) {
 			}
 		}
 	}
-	if n == 0 || n == 20 || !strings.Contains(got, "Exploited: ") || !strings.Contains(got, "Published: ") || !strings.Contains(got, "Fixes stated: ") {
+	if n == 0 || n == 20 || !strings.Contains(got, "Exploited: ") || !strings.Contains(got, "Published: ") {
 		t.Errorf("%d release lines of 20, facts %q", n, got)
 	}
 }

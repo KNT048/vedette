@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/pagetext"
 	"github.com/knt048/vedette/core/productid"
@@ -429,13 +430,22 @@ func researchDigest(cve string, rec CVERecordText, rows []string) string {
 // and its required action. The fixes go with no day: a bound's day is only the latest a source may have stated them (NVD's last change
 // of the CVE, or the day the box read the record), often years after the fix, and read as the fix's day it would put a later line
 // before it. Nothing of another list (VulnCheck's data stays on the box), nothing of a device. Whole facts only, at most factsBudget
-// bytes: a fact past it is left out, never cut, the release lines first, then the fixes (the publication day and CISA's entry are short
-// and always kept). "" when Vedette holds none of them.
+// bytes: past it a whole fact is left out, never cut, the fixes before the release lines (the digest's rows state the fixes too, only
+// the facts give a line's first release day; the publication day and CISA's entry are short and always kept). A fixed release longer
+// than factsFixLen is counted, never cut. "" when Vedette holds none of them.
 func researchFacts(rec CVERecordText, v Vuln, product string, versions []string) string {
-	type fact struct {
-		text string
-		rank int // 0 kept first, then 1, then 2
-	}
+	return wholeFacts(factsOf(rec, v, product, versions), factsBudget)
+}
+
+// fact is one line of researchFacts and its rank: past the budget, rank 0 is kept first, then 1, then 2.
+type fact struct {
+	text string
+	rank int
+}
+
+// factsOf is researchFacts' facts in their order: the publication day and CISA's entry rank 0 (short, always kept), the release lines 1
+// (only the facts give a line's first release day), the fixed releases 2 (the digest's rows state them too).
+func factsOf(rec CVERecordText, v Vuln, product string, versions []string) []fact {
 	var facts []fact
 	published := rec.Published
 	if published.IsZero() {
@@ -459,12 +469,12 @@ func researchFacts(rec CVERecordText, v Vuln, product string, versions []string)
 			if k := productid.NormKey(r.Product.Vendor, r.Product.Product) + "|" + l.Line; ok && !seen[k] {
 				seen[k] = true
 				facts = append(facts, fact{fmt.Sprintf("Release line: %s %s was first released on %s (%s).", name(r.Product), oneLine(l.Line, 40),
-					l.Released.Format(time.DateOnly), releaseDateSource), 2})
+					l.Released.Format(time.DateOnly), releaseDateSource), 1})
 			}
 		}
 	}
 	var refs []ProductRef // the products with fixes, in the bounds' order, each once with every fix its bounds state
-	fixes := map[string][]string{}
+	fixes, long := map[string][]string{}, map[string][]string{}
 	for _, f := range v.FixBounds {
 		if !own(f.Product) {
 			continue
@@ -474,7 +484,11 @@ func researchFacts(rec CVERecordText, v Vuln, product string, versions []string)
 			refs = append(refs, f.Product)
 		}
 		for _, x := range f.Fixes {
-			if x = oneLine(x, 40); x != "" && !slices.Contains(fixes[k], x) {
+			switch x = oneLine(x, 200); {
+			case x == "" || slices.Contains(fixes[k], x) || slices.Contains(long[k], x):
+			case utf8.RuneCountInString(x) > factsFixLen: // never cut inside a release: counted, not listed
+				long[k] = append(long[k], x)
+			default:
 				fixes[k] = append(fixes[k], x)
 			}
 		}
@@ -484,15 +498,29 @@ func researchFacts(rec CVERecordText, v Vuln, product string, versions []string)
 		ref = versions[0]
 	}
 	for _, p := range refs {
-		list, more := nearestFixes(fixes[productid.NormKey(p.Vendor, p.Product)], ref)
+		k := productid.NormKey(p.Vendor, p.Product)
+		list, below, above, other := nearestFixes(fixes[k], ref)
 		if len(list) == 0 {
 			continue
 		}
-		text := strings.Join(list, ", ")
-		if more > 0 {
-			text += fmt.Sprintf(" and %d more", more)
+		var more []string
+		if below > 0 {
+			more = append(more, fmt.Sprintf("%d more below %s", below, list[0]))
 		}
-		facts = append(facts, fact{fmt.Sprintf("Fixes stated: NVD's or the vendor's own rows of %s state the fixed releases %s.", name(p), text), 1})
+		if above > 0 {
+			more = append(more, fmt.Sprintf("%d more above %s", above, list[len(list)-1]))
+		}
+		if other > 0 {
+			more = append(more, fmt.Sprintf("%d more", other))
+		}
+		if n := len(long[k]); n > 0 {
+			more = append(more, fmt.Sprintf("%d more too long to list", n))
+		}
+		text := strings.Join(list, ", ")
+		if len(more) > 0 {
+			text += " and " + strings.Join(more, " and ")
+		}
+		facts = append(facts, fact{fmt.Sprintf("Fixes stated: NVD's or the vendor's own rows of %s state the fixed releases %s.", name(p), text), 2})
 	}
 	if cisaListed(v) {
 		f := "Exploited: the CVE is on CISA's Known Exploited Vulnerabilities catalog"
@@ -505,10 +533,16 @@ func researchFacts(rec CVERecordText, v Vuln, product string, versions []string)
 		}
 		facts = append(facts, fact{f, 0})
 	}
+	return facts
+}
+
+// wholeFacts is the facts as lines within budget bytes, in their order: each whole or not at all, by rank (a fact that does not fit is
+// left out and the next one tried).
+func wholeFacts(facts []fact, budget int) string {
 	kept, size := make([]bool, len(facts)), 0
 	for rank := range 3 {
 		for i, f := range facts {
-			if f.rank == rank && size+len(f.text)+1 <= factsBudget+1 { // a whole fact, or none of it; one line break between two
+			if f.rank == rank && size+len(f.text)+1 <= budget+1 { // one line break between two facts
 				kept[i], size = true, size+len(f.text)+1
 			}
 		}
@@ -522,11 +556,12 @@ func researchFacts(rec CVERecordText, v Vuln, product string, versions []string)
 	return strings.TrimSpace(b.String())
 }
 
-// factsBudget is the most bytes of facts one research carries, the ai module's researchFactsMax, and factsFixes the most fixed releases
-// one fact lists (the rest are counted).
+// factsBudget is the most bytes of facts one research carries, the ai module's researchFactsMax; factsFixes is the most fixed releases
+// one fact lists (the rest are counted), and factsFixLen the most characters of one it lists (a longer one is counted, never cut).
 const (
 	factsBudget = 1500
 	factsFixes  = 8
+	factsFixLen = 40
 )
 
 // keyProduct says a product the CVE's rows name (as a CPE names it) is the catalogue product key: one of the catalogue product's NVD
@@ -548,12 +583,13 @@ func keyProduct(key string) func(ProductRef) bool {
 }
 
 // nearestFixes is the fixed releases a fact lists, in the version order: every one up to factsFixes, else the ones nearest the installed
-// release ref (those of its own major release first, then the nearest below or above it in the version order), and how many are left out.
-func nearestFixes(fixes []string, ref string) ([]string, int) {
+// release ref (those of its own major release first, then the nearest below or above it in the version order); and how many of the others
+// are below the first listed, above the last, or neither (a release the version order cannot place).
+func nearestFixes(fixes []string, ref string) (list []string, below, above, other int) {
 	sorted := slices.Clone(fixes)
 	slices.SortStableFunc(sorted, func(a, b string) int { c, _ := compareBound(a, b); return c })
 	if len(sorted) <= factsFixes {
-		return sorted, 0
+		return sorted, 0, 0, 0
 	}
 	pos := 0 // the fixes at or below ref
 	for i, f := range sorted {
@@ -584,11 +620,23 @@ func nearestFixes(fixes []string, ref string) ([]string, int) {
 	})
 	keep := idx[:factsFixes]
 	slices.Sort(keep)
-	out := make([]string, len(keep))
-	for i, k := range keep {
-		out[i] = sorted[k]
+	for _, k := range keep {
+		list = append(list, sorted[k])
 	}
-	return out, len(sorted) - factsFixes
+	for i, f := range sorted {
+		lo, okLo := compareBound(f, list[0])
+		hi, okHi := compareBound(f, list[len(list)-1])
+		switch {
+		case slices.Contains(keep, i):
+		case okLo && lo < 0:
+			below++
+		case okHi && hi > 0:
+			above++
+		default:
+			other++
+		}
+	}
+	return list, below, above, other
 }
 
 // researchEntry is the CVE's entry as the match reads it (its release lines, fix bounds and exploited-list entry), for researchFacts;

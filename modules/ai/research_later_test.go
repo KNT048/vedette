@@ -148,13 +148,17 @@ func TestResearch_AQuoteFromTheFactsIsNeverFound(t *testing.T) {
 				t.Error("the task does not say the facts are never a quote")
 			}
 			// the facts carry no fix's day, and the task says the publication day is none: the day a fix shipped is the vendor's to state
-			for _, want := range []string{"NOT the day of its fix", "by their version numbers", "only on the vendor's pages"} {
+			for _, want := range []string{"NOT the day of its fix", "Within one release train compare version numbers",
+				"only when its first release day (FACTS) is after the day the latest fix shipped",
+				"never the CVE's publication day nor another line's first release day", "a day in the FACTS is not such a sentence"} {
 				if !strings.Contains(reqs[0].System, want) {
 					t.Errorf("the task lacks %q", want)
 				}
 			}
-			if strings.Contains(reqs[0].System, "judge which came first") {
-				t.Error("the task still has the facts judge which came first, the fix or the line")
+			for _, never := range []string{"judge which came first", "by the days the lines were first released", "the FACTS may give the day"} {
+				if strings.Contains(reqs[0].System, never) {
+					t.Errorf("the task still says %q", never)
+				}
 			}
 		})
 	}

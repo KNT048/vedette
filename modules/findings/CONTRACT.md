@@ -789,18 +789,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   name (`keyProduct`: the catalogue product's NVD names, else the key's own, compared as `productid.NormKey`), the first release day
   of the release line holding an installed release, from endoflife.date (`releaseLineOf`; none for a pre-release build,
   `notPlainRelease`, as `lineAfterFix`), and the fixed releases NVD or the product's own CNA states (`FixBounds`), at most 8, those
-  nearest the installed release first and the rest counted (`nearestFixes`), **with no day**: a bound's day is only the latest a
+  nearest the installed release first and the rest counted with where they are, below the first listed or above the last
+  (`nearestFixes`), a release longer than 40 characters counted, never cut, **with no day**: a bound's day is only the latest a
   source may have stated them (NVD's last change of the CVE, or the day the box read the record), on a test box's data later than
   CISA's date added for 1,819 of 1,821 listed CVEs and over a year after publication for 1,501, and read as the fix's day it would put
   a later line before the fix; CISA's exploited-list entry, its date added and required action, never anything of VulnCheck's list,
   whose data stays on the box; feed text as one clean line (`oneLine`: names at most 60 characters, the action 300); a fact not held
-  is left out; whole facts within 1,500 bytes (`factsBudget`), a fact past it left out, never cut, the release lines first, then the
-  fixes), the pages the box read, the product's vendor and catalogue name, its versions, line and edition, and the kinds of devices it
-  runs on (`platformsOf`: an inventory kind and a system that names no device), never a device's name, host name or address. The facts travel apart from the digest
+  is left out; whole facts within 1,500 bytes (`factsBudget`, `wholeFacts`): past it a whole fact is left out, never cut, the fixes
+  before the release lines, as the digest's rows state the fixes too and only the facts give a line's first release day), the pages
+  the box read, the product's vendor and catalogue name, its versions, line and edition, and the kinds of devices it runs on
+  (`platformsOf`: an inventory kind and a system that names no device), never a device's name, host name or address. The facts travel
+  apart from the digest
   (`ResearchRequest.Facts`, a data block of their own): the ai module never looks a quote up in them, so a quote copied from them is
   not found and no reading rests on Vedette's own dates as the record's word (`TestResearch_TheFactsGiveTheDatesVedetteHolds`,
   `TestResearch_AFixBoundsLateDayIsNeverSent`, `TestResearch_AFactVedetteDoesNotHoldIsLeftOut`,
   `TestResearch_ALongFixListKeepsTheFixesNearestTheLine`, `TestResearch_TheFactsDropAWholeFactPastTheBudget`,
+  `TestResearch_PastTheBudgetTheLinesDayStaysAndTheFixesGo`,
   `TestResearch_TheFactsAreCleanAndOnlyTheLinesOwn`, `TestResearch_AVulnCheckEntrySendsNothingOfVulnCheck`,
   `TestResearch_TheFactsTravelApartFromTheDigest`, ai `TestResearch_AQuoteFromTheFactsIsNeverFound`, cmd/vedette
   `TestPossibleChecker_TheResearchFactsReachTheProviderCleaned`). The answer (`ResearchAnswer`: verdict, the AI's

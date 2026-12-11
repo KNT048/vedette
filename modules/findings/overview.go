@@ -121,8 +121,8 @@ type Overview struct {
 	Possible  PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
 	// PublicReview: the public targets' CVEs whose evidence does not prove the flaw (publicset.go), listed in Needs review and counted
 	// apart from the open findings, like Possible
-	PublicReview int `json:"public_review"`
-	Held      []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
+	PublicReview int         `json:"public_review"`
+	Held         []HeldCount `json:"held"` // of the open findings, those held open by the closing gate, by cause
 	// Mitigations: the findings a person marked mitigated (still affected, not closed), and those that need their eyes
 	Mitigations OverviewMitigations `json:"mitigations"`
 	First       []FirstItem         `json:"first"`

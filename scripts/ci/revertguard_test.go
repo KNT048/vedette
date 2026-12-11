@@ -154,3 +154,113 @@ func TestRevertSkipped(t *testing.T) {
 		}
 	}
 }
+
+// numbered are n lines "func <p>N() { return value_<p>_N }", long enough to count.
+func numbered(p string, from, n int) string {
+	var b strings.Builder
+	for i := from; i < from+n; i++ {
+		fmt.Fprintf(&b, "func %s%d() { return value_%s_%d }\n", p, i, p, i)
+	}
+	return b.String()
+}
+
+func TestRevertGuardAfterFork(t *testing.T) {
+	r := newFixtureRepo(t)
+	aBase, bBase := numbered("base", 1, 30), numbered("bb", 1, 20)
+	r.commit("start", map[string]string{"a.go": aBase, "b.go": bBase})
+	start := r.git("rev-parse", "HEAD")
+	// the branch forks here and does its own work in the middle of both files
+	own := "func featOwn() { return own_work_here_1 }\n"
+	ownB := "func featOwnB() { return own_work_here_2 }\n"
+	r.git("checkout", "-q", "-b", "feat")
+	r.commit("own work", map[string]string{"a.go": numbered("base", 1, 10) + own + numbered("base", 11, 20),
+		"b.go": numbered("bb", 1, 15) + ownB + numbered("bb", 16, 5)})
+	// main moves on: a feature adds 15 lines to a.go, a fix changes 5 lines of b.go
+	r.git("checkout", "-q", "main")
+	feature := numbered("p1feat", 1, 15)
+	p1 := r.commit("add a feature (#1801)", map[string]string{"a.go": aBase + feature})
+	fixed := strings.ReplaceAll(numbered("bb", 1, 5), "value_", "FIXED_") + numbered("bb", 6, 15)
+	p2 := r.commit("a five-line fix (#1802)", map[string]string{"b.go": fixed})
+	main := r.git("rev-parse", "HEAD")
+
+	// merge main into the branch, edit, and give back what the after-fork rule blocks
+	check := func(name string, edit func(a, b string) (string, string), allow ...string) []string {
+		t.Helper()
+		r.git("checkout", "-q", "-B", name, "feat")
+		r.git("merge", "-q", "--no-edit", main)
+		a, b := r.git("show", "HEAD:a.go")+"\n", r.git("show", "HEAD:b.go")+"\n"
+		na, nb := edit(a, b)
+		files := map[string]string{}
+		if na != a {
+			files["a.go"] = na
+		}
+		if nb != b {
+			files["b.go"] = nb
+		}
+		if len(files) == 0 {
+			files["c.go"] = "package c\n"
+		}
+		r.commit(name, files)
+		got, err := afterForkLines(gitRepo{r.dir}, "", main, "", allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, f := range got {
+			out = append(out, fmt.Sprintf("%s %.9s: %s", f.File, f.SHA, f.What))
+		}
+		return out
+	}
+	dropLines := func(s, prefix string, n int) string {
+		for i := 1; i <= n; i++ {
+			s = strings.Replace(s, fmt.Sprintf("func %s%d() { return value_%s_%d }\n", prefix, i, prefix, i), "", 1)
+		}
+		return s
+	}
+	undoFix := func(s string, n int) string {
+		for i := 1; i <= n; i++ {
+			s = strings.Replace(s, fmt.Sprintf("FIXED_bb_%d", i), fmt.Sprintf("value_bb_%d", i), 1)
+		}
+		return s
+	}
+	of := func(file, sha string, drop, back int) string {
+		return fmt.Sprintf("%s %.9s: drops %d and puts back %d lines of it, which reached main after this branch forked", file, sha, drop, back)
+	}
+	for i, c := range []struct {
+		name  string
+		edit  func(a, b string) (string, string)
+		allow []string
+		want  []string
+	}{
+		{"drops the feature", func(a, b string) (string, string) { return dropLines(a, "p1feat", 15), b }, nil, []string{of("a.go", p1, 15, 0)}},
+		{"drops three of its lines", func(a, b string) (string, string) { return dropLines(a, "p1feat", 3), b }, nil, []string{of("a.go", p1, 3, 0)}},
+		{"drops two: below the bar", func(a, b string) (string, string) { return dropLines(a, "p1feat", 2), b }, nil, nil},
+		{"puts the fix back", func(a, b string) (string, string) { return a, undoFix(b, 5) }, nil, []string{of("b.go", p2, 0, 5)}},
+		{"puts two lines of the fix back", func(a, b string) (string, string) { return a, undoFix(b, 2) }, nil, []string{of("b.go", p2, 0, 2)}},
+		{"a.go copied from the branch's old checkout", func(_, b string) (string, string) {
+			return numbered("base", 1, 10) + own + numbered("base", 11, 20), b
+		}, nil, []string{of("a.go", p1, 15, 0)}},
+		{"rewrites the feature", func(a, b string) (string, string) { return strings.ReplaceAll(a, "value_p1feat", "renamed_p1feat"), b }, nil, nil},
+		{"moves the feature to b.go", func(a, b string) (string, string) { return dropLines(a, "p1feat", 15), b + feature }, nil, nil},
+		{"own work only", func(a, b string) (string, string) { return a + "func more() { return more_own_work }\n", b }, nil, nil},
+		{"an intended revert", func(a, b string) (string, string) { return dropLines(a, "p1feat", 15), b }, []string{p1[:9]}, nil},
+	} {
+		if got := check(fmt.Sprintf("case-%d", i), c.edit, c.allow...); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+
+	// a branch that forked after the feature and removes it on purpose: its author saw those lines
+	r.git("checkout", "-q", "-B", "late", main)
+	r.commit("remove the feature", map[string]string{"a.go": aBase})
+	if got, err := afterForkLines(gitRepo{r.dir}, "", main, "", nil); err != nil || len(got) != 0 {
+		t.Errorf("forked after the feature: got %v, %v; want nothing", whats(got), err)
+	}
+	// a branch with nothing of its own has no fork point
+	if fork, err := forkPoint(gitRepo{r.dir}, main, main); err != nil || fork != "" {
+		t.Errorf("forkPoint(main, main) = %q, %v", fork, err)
+	}
+	if fork, err := forkPoint(gitRepo{r.dir}, main, "feat"); err != nil || fork != start {
+		t.Errorf("forkPoint(main, feat) = %q, %v; want %s", fork, err, start)
+	}
+}

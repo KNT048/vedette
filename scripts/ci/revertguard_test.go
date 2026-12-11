@@ -201,15 +201,7 @@ func TestRevertGuardAfterFork(t *testing.T) {
 			files["c.go"] = "package c\n"
 		}
 		r.commit(name, files)
-		got, err := afterForkLines(gitRepo{r.dir}, "", main, "", allow)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var out []string
-		for _, f := range got {
-			out = append(out, fmt.Sprintf("%s %.9s: %s", f.File, f.SHA, f.What))
-		}
-		return out
+		return afterForkReport(t, r, main, allow...)
 	}
 	dropLines := func(s, prefix string, n int) string {
 		for i := 1; i <= n; i++ {
@@ -253,14 +245,205 @@ func TestRevertGuardAfterFork(t *testing.T) {
 	// a branch that forked after the feature and removes it on purpose: its author saw those lines
 	r.git("checkout", "-q", "-B", "late", main)
 	r.commit("remove the feature", map[string]string{"a.go": aBase})
-	if got, err := afterForkLines(gitRepo{r.dir}, "", main, "", nil); err != nil || len(got) != 0 {
-		t.Errorf("forked after the feature: got %v, %v; want nothing", whats(got), err)
+	if got := afterForkReport(t, r, main); got != nil {
+		t.Errorf("forked after the feature: got %v; want nothing", got)
 	}
 	// a branch with nothing of its own has no fork point
 	if fork, err := forkPoint(gitRepo{r.dir}, main, main); err != nil || fork != "" {
 		t.Errorf("forkPoint(main, main) = %q, %v", fork, err)
 	}
-	if fork, err := forkPoint(gitRepo{r.dir}, main, "feat"); err != nil || fork != start {
-		t.Errorf("forkPoint(main, feat) = %q, %v; want %s", fork, err, start)
+	for _, tip := range []string{"feat", "case-0"} { // before and after it merged main
+		if fork, err := forkPoint(gitRepo{r.dir}, main, tip); err != nil || fork != start {
+			t.Errorf("forkPoint(main, %s) = %q, %v; want %s", tip, fork, err, start)
+		}
+	}
+}
+
+// afterForkReport is what the after-fork rule reports for HEAD against base, run by hand: "file sha: what" for a block, the same
+// after "note: " for a note.
+func afterForkReport(t *testing.T, r *fixtureRepo, base string, allow ...string) []string {
+	t.Helper()
+	blocks, notes, err := afterForkLines(gitRepo{r.dir}, "", base, "", allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, f := range blocks {
+		out = append(out, fmt.Sprintf("%s %.9s: %s", f.File, f.SHA, f.What))
+	}
+	for _, f := range notes {
+		out = append(out, fmt.Sprintf("note: %s %.9s: %s", f.File, f.SHA, f.What))
+	}
+	return out
+}
+
+// lateLines is the report of a block on lines that reached main after the branch forked.
+func lateLines(file, sha string, drop, back int, more string) string {
+	return fmt.Sprintf("%s %.9s: drops %d and puts back %d lines of it, which reached main after this branch forked%s", file, sha, drop, back, more)
+}
+
+// The branch and another pull request both add lines at the same place; the branch merges main.
+func TestAfterForkConflictSides(t *testing.T) {
+	r := newFixtureRepo(t)
+	list := func(tail string) string { return "var routes = []route{\n" + numbered("base", 1, 10) + tail + "}\n" }
+	r.commit("start", map[string]string{"routes.go": list("")})
+	r.git("checkout", "-q", "-b", "feat")
+	r.commit("own routes", map[string]string{"routes.go": list(numbered("mine", 1, 4))})
+	r.git("checkout", "-q", "main")
+	other := r.commit("other PR adds routes (#1801)", map[string]string{"routes.go": list(numbered("theirs", 1, 4))})
+
+	// the conflict resolved by keeping the branch's side: the other pull request's lines are gone, its own lines are no rewrite
+	r.git("checkout", "-q", "-b", "ours", "feat")
+	r.git("merge", "-q", "--no-edit", "-X", "ours", other)
+	if strings.Contains(r.git("show", "HEAD:routes.go"), "theirs1") {
+		t.Fatal("fixture: the other side was kept")
+	}
+	if got, want := afterForkReport(t, r, other), []string{lateLines("routes.go", other, 4, 0, "")}; !slices.Equal(got, want) {
+		t.Errorf("keeps its own side: got %v, want %v", got, want)
+	}
+
+	// the conflict resolved by new lines written in the merge itself, or rewritten after it: the author saw both sides
+	r.git("checkout", "-q", "-b", "merged", "feat")
+	if err := exec.CommandContext(context.Background(), "git", "-C", r.dir, "merge", "-q", "--no-edit", other).Run(); err == nil { //nolint:gosec // G204: fixed git argv
+		t.Fatal("fixture: no conflict")
+	}
+	r.commit("merge main, both route lists in one", map[string]string{"routes.go": list(numbered("both", 1, 8))})
+	if got := afterForkReport(t, r, other); got != nil {
+		t.Errorf("resolved by new lines in the merge: got %v, want nothing", got)
+	}
+	r.git("checkout", "-q", "-b", "later", "feat")
+	r.git("merge", "-q", "--no-edit", "-X", "theirs", other)
+	r.commit("one route list", map[string]string{"routes.go": list(numbered("both", 1, 8))})
+	if got := afterForkReport(t, r, other); got != nil {
+		t.Errorf("rewritten after the merge: got %v, want nothing", got)
+	}
+}
+
+// Rewrites that share common lines with what another pull request removed are no put back.
+func TestAfterForkCommonLines(t *testing.T) {
+	r := newFixtureRepo(t)
+	fnA := "func doA() error {\n\terr := stepOne()\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn stepTwo()\n}\n"
+	fnA2 := "func doA() error {\n\tmust(stepOne())\n\treturn stepTwo()\n}\n"
+	fnB := "func doB() error {\n\tsetupTheThing()\n\treturn nil\n}\n"
+	fnB2 := "func doB() error {\n\tsetupTheThing()\n\tvalue := computeSomething()\n\tuse(value)\n\treturn nil\n}\n"
+	fnC := "func doC() error {\n\tif err := stepThree(); err != nil {\n\t\treturn err\n\t}\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn nil\n}\n"
+	r.commit("start", map[string]string{"a.go": "package a\n\n" + fnA + "\n" + fnB, "c.go": "package a\n\n" + fnC})
+	r.git("checkout", "-q", "-b", "feat")
+	r.commit("own work", map[string]string{"d.go": "package a\n\nfunc ownWorkHere() {}\n"})
+	r.git("checkout", "-q", "main")
+	other := r.commit("refactor doA, compute in doB (#1802)", map[string]string{"a.go": "package a\n\n" + fnA2 + "\n" + fnB2,
+		"c.go": "package a\n\n" + fnA2 + "\n" + fnC})
+	r.git("checkout", "-q", "feat")
+	r.git("merge", "-q", "--no-edit", other)
+
+	// doB handles the error of a line the other pull request added: its error lines are those it removed from doA
+	r.git("checkout", "-q", "-b", "handles", "feat")
+	fnB3 := "func doB() error {\n\tsetupTheThing()\n\tvalue, err := computeSomething()\n\tif err != nil {\n\t\treturn err\n\t}\n\tuse(value)\n\treturn nil\n}\n"
+	r.commit("doB handles the error of computeSomething", map[string]string{"a.go": "package a\n\n" + fnA2 + "\n" + fnB3})
+	if got := afterForkReport(t, r, other); got != nil {
+		t.Errorf("error handling on another line: got %v, want nothing", got)
+	}
+	// doA in c.go gets error handling back for a new step: lines the file still has elsewhere
+	r.git("checkout", "-q", "-b", "elsewhere", "feat")
+	fnA3 := "func doA() error {\n\terr := stepOneChecked()\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn stepTwo()\n}\n"
+	r.commit("doA checks the new step", map[string]string{"c.go": "package a\n\n" + fnA3 + "\n" + fnC})
+	if got := afterForkReport(t, r, other); got != nil {
+		t.Errorf("common lines the file still has: got %v, want nothing", got)
+	}
+}
+
+// A renamed file is compared under its old name.
+func TestAfterForkRename(t *testing.T) {
+	r := newFixtureRepo(t)
+	aBase := numbered("base", 1, 30)
+	r.commit("start", map[string]string{"a.go": aBase})
+	r.git("checkout", "-q", "-b", "feat")
+	r.commit("own work", map[string]string{"c.go": "package c\n"})
+	r.git("checkout", "-q", "main")
+	other := r.commit("add a feature (#1801)", map[string]string{"a.go": aBase + numbered("p1feat", 1, 8)})
+	r.git("checkout", "-q", "feat")
+	r.git("merge", "-q", "--no-edit", other)
+	r.git("mv", "a.go", "renamed.go")
+	r.commit("rename a.go from the old checkout", map[string]string{"renamed.go": aBase + "func extra() { return own_extra_line }\n"})
+	// the line written after the merge stands in for one
+	want := []string{lateLines("renamed.go", other, 7, 0, " (renamed from a.go)")}
+	if got := afterForkReport(t, r, other); !slices.Equal(got, want) {
+		t.Errorf("renamed old copy: got %v, want %v", got, want)
+	}
+}
+
+// A pull request branch built from a fresh main by merging the older work branch, a.go copied from the work branch.
+func TestAfterForkMergedOntoFreshMain(t *testing.T) {
+	r := newFixtureRepo(t)
+	aBase := numbered("base", 1, 30)
+	start := r.commit("start", map[string]string{"a.go": aBase})
+	r.git("checkout", "-q", "-b", "work")
+	r.commit("own work", map[string]string{"a.go": numbered("base", 1, 10) + "func featOwn() { return own_work_here_1 }\n" + numbered("base", 11, 20)})
+	r.git("checkout", "-q", "main")
+	other := r.commit("add a feature (#1801)", map[string]string{"a.go": aBase + numbered("p1feat", 1, 15)})
+	r.git("checkout", "-q", "-b", "pr", other)
+	r.git("merge", "-q", "--no-commit", "work")
+	r.git("checkout", "work", "--", "a.go")
+	r.git("commit", "-q", "-m", "merge work")
+	if fork, err := forkPoint(gitRepo{r.dir}, other, "HEAD"); err != nil || fork != start {
+		t.Errorf("forkPoint = %q, %v; want %s", fork, err, start)
+	}
+	if got, want := afterForkReport(t, r, other), []string{lateLines("a.go", other, 15, 0, "")}; !slices.Equal(got, want) {
+		t.Errorf("merged onto fresh main: got %v, want %v", got, want)
+	}
+}
+
+// The branch deletes a function another pull request moved within the file: the move is not that pull request's lines.
+func TestAfterForkMovedByMain(t *testing.T) {
+	r := newFixtureRepo(t)
+	g, rest := numbered("gfunc", 1, 6), numbered("base", 1, 20)
+	r.commit("start", map[string]string{"a.go": g + rest})
+	r.git("checkout", "-q", "-b", "feat")
+	r.commit("delete g", map[string]string{"a.go": rest})
+	r.git("checkout", "-q", "main")
+	other := r.commit("move g to the end (#1801)", map[string]string{"a.go": rest + g})
+	r.git("checkout", "-q", "feat")
+	r.git("merge", "-q", "--no-edit", other)
+	r.commit("delete g again", map[string]string{"a.go": rest})
+	if got := afterForkReport(t, r, other); got != nil {
+		t.Errorf("deletes what main moved: got %v, want nothing", got)
+	}
+}
+
+// A removed line starting with "--" is content: the lines after it keep their commits.
+func TestAfterForkDashLine(t *testing.T) {
+	r := newFixtureRepo(t)
+	r.commit("start", map[string]string{"m.sql": "-- a pre-fork comment line here\n" + numbered("base", 1, 10)})
+	r.git("checkout", "-q", "-b", "feat")
+	r.commit("own work", map[string]string{"c.go": "package c\n"})
+	r.git("checkout", "-q", "main")
+	other := r.commit("add three statements (#1801)", map[string]string{"m.sql": "-- a pre-fork comment line here\n" + numbered("p1feat", 1, 3) + numbered("base", 1, 10)})
+	r.git("checkout", "-q", "feat")
+	r.git("merge", "-q", "--no-edit", other)
+	r.commit("wrong resolution", map[string]string{"m.sql": numbered("base", 1, 10)})
+	if got, want := afterForkReport(t, r, other), []string{lateLines("m.sql", other, 3, 0, "")}; !slices.Equal(got, want) {
+		t.Errorf("dash line: got %v, want %v", got, want)
+	}
+}
+
+// A branch stacked on another pull request's branch, after that one was squashed onto main, changes the lines it holds itself;
+// the same drop on a test file is a note.
+func TestAfterForkStackedAndTests(t *testing.T) {
+	r := newFixtureRepo(t)
+	aBase := numbered("base", 1, 20)
+	r.commit("start", map[string]string{"a.go": aBase, "a_test.go": aBase})
+	r.git("checkout", "-q", "-b", "first")
+	r.commit("first work", map[string]string{"a.go": aBase + numbered("first", 1, 6)})
+	r.git("checkout", "-q", "-b", "second")
+	r.commit("second work", map[string]string{"c.go": "package c\n"})
+	r.git("checkout", "-q", "main")
+	r.commit("first work (#1801)", map[string]string{"a.go": aBase + numbered("first", 1, 6)})
+	tests := r.commit("more tests (#1802)", map[string]string{"a_test.go": aBase + numbered("tcase", 1, 5)})
+	r.git("checkout", "-q", "second")
+	r.git("merge", "-q", "--no-edit", tests)
+	r.commit("drop part of the first work, and the new tests", map[string]string{"a.go": aBase + numbered("first", 5, 2), "a_test.go": aBase})
+	want := []string{"note: " + lateLines("a_test.go", tests, 5, 0, "")}
+	if got := afterForkReport(t, r, tests); !slices.Equal(got, want) {
+		t.Errorf("stacked branch: got %v, want %v (and no block on #1801's lines)", got, want)
 	}
 }

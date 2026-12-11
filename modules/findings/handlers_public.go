@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/api/oas"
@@ -165,13 +166,8 @@ func publicIDs(ids []string) (bool, error) {
 
 // publicDeviceOf is the device (ext:<target id>) of a public finding's id (ext:<target id>:<place>:<CVE>).
 func publicDeviceOf(id string) string {
-	rest := id[len(PublicDevicePrefix):]
-	for i := 0; i < len(rest); i++ {
-		if rest[i] == ':' {
-			return PublicDevicePrefix + rest[:i]
-		}
-	}
-	return id
+	target, _, _ := strings.Cut(strings.TrimPrefix(id, PublicDevicePrefix), ":")
+	return PublicDevicePrefix + target
 }
 
 // FindingsGetFindingsPublicReview implements findings_get_findings_public_review: Needs review's public group, read now.

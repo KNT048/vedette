@@ -736,11 +736,16 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 	if err != nil {
 		return nil, nil, err
 	}
+	facts, err := a.matchFacts(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
 	out := make([]findings.Vuln, len(rows))
 	for i, v := range rows {
 		read := rangeReads[v.CVE]
 		out[i] = findings.Vuln{CVE: v.CVE, Vendor: v.Vendor, Product: v.Product, Name: v.Name, Ransomware: v.Ransomware, Source: v.SourceID, HasTemplate: v.HasTemplate,
-			Stamp: read.Stamp, UnlistedUnaffected: read.Unlisted, VendorLists: vendorLists(read.Lists)}
+			Stamp: read.Stamp, UnlistedUnaffected: read.Unlisted, VendorLists: vendorLists(read.Lists), RequiredAction: v.RequiredAction}
+		facts.set(&out[i])
 		ds.set(&out[i])
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
@@ -1226,11 +1231,35 @@ func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope,
 	return slices.Sorted(maps.Keys(want)), keep, nil // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
 }
 
+// matchFacts is what an entry carries for the matcher's rules of what it no longer opens (findings INV-14y, INV-14z), read per chunk
+// of CVEs like its other data: whether a reference is tagged as the vendor's fix (feeds FixReferenced) and the latest date of its
+// evidence of exploitation (feeds EvidenceAt). Neither depends on the clock: the entries keep them, and a change of a reference, a list
+// entry or a signal names its CVE in feeds' journal (feeds MatchChanges).
+type matchFacts struct {
+	fixRefs  map[string]bool
+	evidence map[string]time.Time
+}
+
+func (a findingsFeeds) matchFacts(ctx context.Context, cves []string) (matchFacts, error) {
+	var f matchFacts
+	var err error
+	if f.fixRefs, err = a.st.FixReferenced(ctx, cves); err != nil {
+		return f, err
+	}
+	f.evidence, err = a.st.EvidenceAt(ctx, cves)
+	return f, err
+}
+
+// set puts f's facts of v's CVE on v.
+func (f matchFacts) set(v *findings.Vuln) {
+	v.FixRefs, v.EvidenceAt = f.fixRefs[v.CVE], f.evidence[v.CVE]
+}
+
 // distroState is the distributions' state every entry carries, read at one time (feeds' DistroLoading, DistroOn, DistroKept and
 // DistroFirstLoad): what the distribution rows were kept for and which first downloads are due depend on the clock.
 type distroState struct {
 	loading, on map[string]bool
-	kept        map[string][]string
+	kept, fresh map[string][]string
 	first       map[string]findings.DistroLoad
 }
 
@@ -1246,13 +1275,16 @@ func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
 	if d.kept, err = a.st.DistroKept(ctx, time.Now()); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
 		return d, err
 	}
+	if d.fresh, err = a.st.DistroFresh(ctx, time.Now()); err != nil { // a distribution whose data is fresh: its silence about a release it holds decides
+		return d, err
+	}
 	d.first, err = distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
 	return d, err
 }
 
 // set puts d on v.
 func (d distroState) set(v *findings.Vuln) {
-	v.DistroLoading, v.DistroOn, v.DistroKept, v.DistroFirstLoad = d.loading, d.on, d.kept, d.first
+	v.DistroLoading, v.DistroOn, v.DistroKept, v.DistroFirstLoad, v.DistroFresh = d.loading, d.on, d.kept, d.first, d.fresh
 }
 
 // entriesOf is the catalogue entry of each of cves that the catalogue holds (a range or a record), in cves' order, every range of it
@@ -1280,6 +1312,10 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 	if err != nil {
 		return nil, nil, err
 	}
+	facts, err := a.matchFacts(ctx, cves)
+	if err != nil {
+		return nil, nil, err
+	}
 	out := make([]findings.Vuln, 0, len(cves))
 	for _, cve := range cves {
 		e, inCatalogue := cat[cve]
@@ -1297,6 +1333,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 		}
 		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(base), Stamp: read.Stamp,
 			UnlistedUnaffected: read.Unlisted, Signalled: signalled[cve]}
+		facts.set(&v)
 		complete := !onlyBranch
 		for _, r := range rows {
 			// the list is complete when its author's every row says what is not listed (the CNA's, as an exploited-list entry reads

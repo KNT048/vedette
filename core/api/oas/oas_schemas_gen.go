@@ -90259,7 +90259,13 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
 	// says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+	// the distribution's fresh security data lists the CVE for no build of the device's release, so
+	// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+	// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+	// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+	// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+	// three: no later data decides it.
 	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
 	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
@@ -90329,7 +90335,13 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetVer
 // says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
 // unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+// the distribution's fresh security data lists the CVE for no build of the device's release, so
+// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+// three: no later data decides it.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause string
 
 const (
@@ -90353,6 +90365,9 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "others_named"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "community_only"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "hardware_unproved"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroUnlisted    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "distro_unlisted"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineAfterFix      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "line_after_fix"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseEvidenceAged      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "evidence_aged"
 )
 
 // AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause values.
@@ -90378,6 +90393,9 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) AllV
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroUnlisted,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineAfterFix,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseEvidenceAged,
 	}
 }
 
@@ -90423,6 +90441,12 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Ma
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroUnlisted:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineAfterFix:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseEvidenceAged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -90491,6 +90515,15 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) U
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroUnlisted:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroUnlisted
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineAfterFix:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineAfterFix
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseEvidenceAged:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseEvidenceAged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -104349,7 +104382,13 @@ type FindingsGetFindingsIDViewOKHeld struct {
 	// says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+	// the distribution's fresh security data lists the CVE for no build of the device's release, so
+	// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+	// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+	// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+	// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+	// three: no later data decides it.
 	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
 	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
@@ -104419,7 +104458,13 @@ func (s *FindingsGetFindingsIDViewOKHeld) SetVersion(val NilString) {
 // says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
 // unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+// the distribution's fresh security data lists the CVE for no build of the device's release, so
+// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+// three: no later data decides it.
 type FindingsGetFindingsIDViewOKHeldCause string
 
 const (
@@ -104443,6 +104488,9 @@ const (
 	FindingsGetFindingsIDViewOKHeldCauseOthersNamed       FindingsGetFindingsIDViewOKHeldCause = "others_named"
 	FindingsGetFindingsIDViewOKHeldCauseCommunityOnly     FindingsGetFindingsIDViewOKHeldCause = "community_only"
 	FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved  FindingsGetFindingsIDViewOKHeldCause = "hardware_unproved"
+	FindingsGetFindingsIDViewOKHeldCauseDistroUnlisted    FindingsGetFindingsIDViewOKHeldCause = "distro_unlisted"
+	FindingsGetFindingsIDViewOKHeldCauseLineAfterFix      FindingsGetFindingsIDViewOKHeldCause = "line_after_fix"
+	FindingsGetFindingsIDViewOKHeldCauseEvidenceAged      FindingsGetFindingsIDViewOKHeldCause = "evidence_aged"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKHeldCause values.
@@ -104468,6 +104516,9 @@ func (FindingsGetFindingsIDViewOKHeldCause) AllValues() []FindingsGetFindingsIDV
 		FindingsGetFindingsIDViewOKHeldCauseOthersNamed,
 		FindingsGetFindingsIDViewOKHeldCauseCommunityOnly,
 		FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved,
+		FindingsGetFindingsIDViewOKHeldCauseDistroUnlisted,
+		FindingsGetFindingsIDViewOKHeldCauseLineAfterFix,
+		FindingsGetFindingsIDViewOKHeldCauseEvidenceAged,
 	}
 }
 
@@ -104513,6 +104564,12 @@ func (s FindingsGetFindingsIDViewOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseDistroUnlisted:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseLineAfterFix:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseEvidenceAged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -104581,6 +104638,15 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) UnmarshalText(data []byte) error 
 		return nil
 	case FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved:
 		*s = FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseDistroUnlisted:
+		*s = FindingsGetFindingsIDViewOKHeldCauseDistroUnlisted
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseLineAfterFix:
+		*s = FindingsGetFindingsIDViewOKHeldCauseLineAfterFix
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseEvidenceAged:
+		*s = FindingsGetFindingsIDViewOKHeldCauseEvidenceAged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109250,7 +109316,13 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
 	// says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+	// the distribution's fresh security data lists the CVE for no build of the device's release, so
+	// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+	// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+	// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+	// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+	// three: no later data decides it.
 	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
 	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
@@ -109320,7 +109392,13 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetVersion
 // says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
 // unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+// the distribution's fresh security data lists the CVE for no build of the device's release, so
+// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+// three: no later data decides it.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause string
 
 const (
@@ -109344,6 +109422,9 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "others_named"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "community_only"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "hardware_unproved"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroUnlisted    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "distro_unlisted"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineAfterFix      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "line_after_fix"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseEvidenceAged      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "evidence_aged"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause values.
@@ -109369,6 +109450,9 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) AllValue
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroUnlisted,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineAfterFix,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseEvidenceAged,
 	}
 }
 
@@ -109414,6 +109498,12 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Marsha
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroUnlisted:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineAfterFix:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseEvidenceAged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -109482,6 +109572,15 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Unmar
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroUnlisted:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroUnlisted
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineAfterFix:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineAfterFix
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseEvidenceAged:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseEvidenceAged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -111498,7 +111597,13 @@ type FindingsGetFindingsOverviewOKHeldItem struct {
 	// says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+	// the distribution's fresh security data lists the CVE for no build of the device's release, so
+	// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+	// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+	// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+	// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+	// three: no later data decides it.
 	Cause FindingsGetFindingsOverviewOKHeldItemCause `json:"cause"`
 	Count int                                        `json:"count"`
 }
@@ -111540,7 +111645,13 @@ func (s *FindingsGetFindingsOverviewOKHeldItem) SetCount(val int) {
 // says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
 // unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+// the distribution's fresh security data lists the CVE for no build of the device's release, so
+// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+// three: no later data decides it.
 type FindingsGetFindingsOverviewOKHeldItemCause string
 
 const (
@@ -111564,6 +111675,9 @@ const (
 	FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed       FindingsGetFindingsOverviewOKHeldItemCause = "others_named"
 	FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly     FindingsGetFindingsOverviewOKHeldItemCause = "community_only"
 	FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved  FindingsGetFindingsOverviewOKHeldItemCause = "hardware_unproved"
+	FindingsGetFindingsOverviewOKHeldItemCauseDistroUnlisted    FindingsGetFindingsOverviewOKHeldItemCause = "distro_unlisted"
+	FindingsGetFindingsOverviewOKHeldItemCauseLineAfterFix      FindingsGetFindingsOverviewOKHeldItemCause = "line_after_fix"
+	FindingsGetFindingsOverviewOKHeldItemCauseEvidenceAged      FindingsGetFindingsOverviewOKHeldItemCause = "evidence_aged"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKHeldItemCause values.
@@ -111589,6 +111703,9 @@ func (FindingsGetFindingsOverviewOKHeldItemCause) AllValues() []FindingsGetFindi
 		FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed,
 		FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly,
 		FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved,
+		FindingsGetFindingsOverviewOKHeldItemCauseDistroUnlisted,
+		FindingsGetFindingsOverviewOKHeldItemCauseLineAfterFix,
+		FindingsGetFindingsOverviewOKHeldItemCauseEvidenceAged,
 	}
 }
 
@@ -111634,6 +111751,12 @@ func (s FindingsGetFindingsOverviewOKHeldItemCause) MarshalText() ([]byte, error
 	case FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseDistroUnlisted:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseLineAfterFix:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseEvidenceAged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -111702,6 +111825,15 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) 
 		return nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseDistroUnlisted:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseDistroUnlisted
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseLineAfterFix:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseLineAfterFix
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseEvidenceAged:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseEvidenceAged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -111971,6 +112103,10 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	DistroPending int `json:"distro_pending"`
 	// How many of distro_pending are on an exploited list.
 	DistroPendingExploited int `json:"distro_pending_exploited"`
+	// Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one
+	// entry per (distribution, release), the most CVEs first; empty when none. A question asked before the
+	// distribution was recorded on it waits for the next match to be counted here.
+	DistroWaiting []FindingsGetFindingsOverviewOKPossibleDistroWaitingItem `json:"distro_waiting"`
 	// Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from
 	// possible.
 	OlderBuild int `json:"older_build"`
@@ -112010,6 +112146,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) GetDistroPending() int {
 // GetDistroPendingExploited returns the value of DistroPendingExploited.
 func (s *FindingsGetFindingsOverviewOKPossible) GetDistroPendingExploited() int {
 	return s.DistroPendingExploited
+}
+
+// GetDistroWaiting returns the value of DistroWaiting.
+func (s *FindingsGetFindingsOverviewOKPossible) GetDistroWaiting() []FindingsGetFindingsOverviewOKPossibleDistroWaitingItem {
+	return s.DistroWaiting
 }
 
 // GetOlderBuild returns the value of OlderBuild.
@@ -112060,6 +112201,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) SetDistroPending(val int) {
 // SetDistroPendingExploited sets the value of DistroPendingExploited.
 func (s *FindingsGetFindingsOverviewOKPossible) SetDistroPendingExploited(val int) {
 	s.DistroPendingExploited = val
+}
+
+// SetDistroWaiting sets the value of DistroWaiting.
+func (s *FindingsGetFindingsOverviewOKPossible) SetDistroWaiting(val []FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) {
+	s.DistroWaiting = val
 }
 
 // SetOlderBuild sets the value of OlderBuild.
@@ -112204,6 +112350,123 @@ func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVendorSilent(val int) {
 // SetVersionNeeded sets the value of VersionNeeded.
 func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVersionNeeded(val int) {
 	s.VersionNeeded = val
+}
+
+// What one distribution has not assessed yet for one release: "Ubuntu has not assessed 603 CVEs for
+// 26.04 yet".
+type FindingsGetFindingsOverviewOKPossibleDistroWaitingItem struct {
+	// The CVEs the distribution states it is still triaging for its packages of this release on the
+	// devices, each once.
+	Count int `json:"count"`
+	// The devices with one of them.
+	DeviceCount int `json:"device_count"`
+	// The distribution, as the lists name it ("Ubuntu", "Debian").
+	Distribution string `json:"distribution"`
+	// How many of count are on an exploited list.
+	Exploited int `json:"exploited"`
+	// The source packages with the most of them, at most 10, the most first.
+	Packages []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem `json:"packages"`
+	// How many source packages have one of them.
+	PackagesTotal int `json:"packages_total"`
+	// The release of the devices, as the distribution's data names it ("26.04", "12").
+	Release string `json:"release"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetCount() int {
+	return s.Count
+}
+
+// GetDeviceCount returns the value of DeviceCount.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetDeviceCount() int {
+	return s.DeviceCount
+}
+
+// GetDistribution returns the value of Distribution.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetDistribution() string {
+	return s.Distribution
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetPackages returns the value of Packages.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetPackages() []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem {
+	return s.Packages
+}
+
+// GetPackagesTotal returns the value of PackagesTotal.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetPackagesTotal() int {
+	return s.PackagesTotal
+}
+
+// GetRelease returns the value of Release.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetRelease() string {
+	return s.Release
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDeviceCount sets the value of DeviceCount.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetDeviceCount(val int) {
+	s.DeviceCount = val
+}
+
+// SetDistribution sets the value of Distribution.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetDistribution(val string) {
+	s.Distribution = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetPackages sets the value of Packages.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetPackages(val []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) {
+	s.Packages = val
+}
+
+// SetPackagesTotal sets the value of PackagesTotal.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetPackagesTotal(val int) {
+	s.PackagesTotal = val
+}
+
+// SetRelease sets the value of Release.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetRelease(val string) {
+	s.Release = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem struct {
+	// Its CVEs of count.
+	Count int `json:"count"`
+	// The source package, as the distribution's data names it ("linux", "openssl").
+	Name string `json:"name"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) GetCount() int {
+	return s.Count
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) GetName() string {
+	return s.Name
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) SetName(val string) {
+	s.Name = val
 }
 
 type FindingsGetFindingsOverviewOKPublic struct {
@@ -113182,6 +113445,10 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	DistroPending int `json:"distro_pending"`
 	// How many of distro_pending are on an exploited list.
 	DistroPendingExploited int `json:"distro_pending_exploited"`
+	// Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one
+	// entry per (distribution, release), the most CVEs first; empty when none. A question asked before the
+	// distribution was recorded on it waits for the next match to be counted here.
+	DistroWaiting []FindingsGetFindingsPossibleOKCountsDistroWaitingItem `json:"distro_waiting"`
 	// Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from
 	// possible.
 	OlderBuild int `json:"older_build"`
@@ -113221,6 +113488,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) GetDistroPending() int {
 // GetDistroPendingExploited returns the value of DistroPendingExploited.
 func (s *FindingsGetFindingsPossibleOKCounts) GetDistroPendingExploited() int {
 	return s.DistroPendingExploited
+}
+
+// GetDistroWaiting returns the value of DistroWaiting.
+func (s *FindingsGetFindingsPossibleOKCounts) GetDistroWaiting() []FindingsGetFindingsPossibleOKCountsDistroWaitingItem {
+	return s.DistroWaiting
 }
 
 // GetOlderBuild returns the value of OlderBuild.
@@ -113271,6 +113543,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) SetDistroPending(val int) {
 // SetDistroPendingExploited sets the value of DistroPendingExploited.
 func (s *FindingsGetFindingsPossibleOKCounts) SetDistroPendingExploited(val int) {
 	s.DistroPendingExploited = val
+}
+
+// SetDistroWaiting sets the value of DistroWaiting.
+func (s *FindingsGetFindingsPossibleOKCounts) SetDistroWaiting(val []FindingsGetFindingsPossibleOKCountsDistroWaitingItem) {
+	s.DistroWaiting = val
 }
 
 // SetOlderBuild sets the value of OlderBuild.
@@ -113415,6 +113692,123 @@ func (s *FindingsGetFindingsPossibleOKCountsCauses) SetVendorSilent(val int) {
 // SetVersionNeeded sets the value of VersionNeeded.
 func (s *FindingsGetFindingsPossibleOKCountsCauses) SetVersionNeeded(val int) {
 	s.VersionNeeded = val
+}
+
+// What one distribution has not assessed yet for one release: "Ubuntu has not assessed 603 CVEs for
+// 26.04 yet".
+type FindingsGetFindingsPossibleOKCountsDistroWaitingItem struct {
+	// The CVEs the distribution states it is still triaging for its packages of this release on the
+	// devices, each once.
+	Count int `json:"count"`
+	// The devices with one of them.
+	DeviceCount int `json:"device_count"`
+	// The distribution, as the lists name it ("Ubuntu", "Debian").
+	Distribution string `json:"distribution"`
+	// How many of count are on an exploited list.
+	Exploited int `json:"exploited"`
+	// The source packages with the most of them, at most 10, the most first.
+	Packages []FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem `json:"packages"`
+	// How many source packages have one of them.
+	PackagesTotal int `json:"packages_total"`
+	// The release of the devices, as the distribution's data names it ("26.04", "12").
+	Release string `json:"release"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetCount() int {
+	return s.Count
+}
+
+// GetDeviceCount returns the value of DeviceCount.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetDeviceCount() int {
+	return s.DeviceCount
+}
+
+// GetDistribution returns the value of Distribution.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetDistribution() string {
+	return s.Distribution
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetPackages returns the value of Packages.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetPackages() []FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem {
+	return s.Packages
+}
+
+// GetPackagesTotal returns the value of PackagesTotal.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetPackagesTotal() int {
+	return s.PackagesTotal
+}
+
+// GetRelease returns the value of Release.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetRelease() string {
+	return s.Release
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDeviceCount sets the value of DeviceCount.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetDeviceCount(val int) {
+	s.DeviceCount = val
+}
+
+// SetDistribution sets the value of Distribution.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetDistribution(val string) {
+	s.Distribution = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetPackages sets the value of Packages.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetPackages(val []FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) {
+	s.Packages = val
+}
+
+// SetPackagesTotal sets the value of PackagesTotal.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetPackagesTotal(val int) {
+	s.PackagesTotal = val
+}
+
+// SetRelease sets the value of Release.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetRelease(val string) {
+	s.Release = val
+}
+
+type FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem struct {
+	// Its CVEs of count.
+	Count int `json:"count"`
+	// The source package, as the distribution's data names it ("linux", "openssl").
+	Name string `json:"name"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) GetCount() int {
+	return s.Count
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) GetName() string {
+	return s.Name
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetName(val string) {
+	s.Name = val
 }
 
 // One possible CVE of one software line of one device.
@@ -135148,7 +135542,13 @@ type FindingsPostFindingsIDReopenOKHeld struct {
 	// says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+	// the distribution's fresh security data lists the CVE for no build of the device's release, so
+	// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+	// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+	// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+	// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+	// three: no later data decides it.
 	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
 	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
@@ -135218,7 +135618,13 @@ func (s *FindingsPostFindingsIDReopenOKHeld) SetVersion(val NilString) {
 // says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
 // unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+// the distribution's fresh security data lists the CVE for no build of the device's release, so
+// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+// three: no later data decides it.
 type FindingsPostFindingsIDReopenOKHeldCause string
 
 const (
@@ -135242,6 +135648,9 @@ const (
 	FindingsPostFindingsIDReopenOKHeldCauseOthersNamed       FindingsPostFindingsIDReopenOKHeldCause = "others_named"
 	FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly     FindingsPostFindingsIDReopenOKHeldCause = "community_only"
 	FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved  FindingsPostFindingsIDReopenOKHeldCause = "hardware_unproved"
+	FindingsPostFindingsIDReopenOKHeldCauseDistroUnlisted    FindingsPostFindingsIDReopenOKHeldCause = "distro_unlisted"
+	FindingsPostFindingsIDReopenOKHeldCauseLineAfterFix      FindingsPostFindingsIDReopenOKHeldCause = "line_after_fix"
+	FindingsPostFindingsIDReopenOKHeldCauseEvidenceAged      FindingsPostFindingsIDReopenOKHeldCause = "evidence_aged"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKHeldCause values.
@@ -135267,6 +135676,9 @@ func (FindingsPostFindingsIDReopenOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDReopenOKHeldCauseOthersNamed,
 		FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly,
 		FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved,
+		FindingsPostFindingsIDReopenOKHeldCauseDistroUnlisted,
+		FindingsPostFindingsIDReopenOKHeldCauseLineAfterFix,
+		FindingsPostFindingsIDReopenOKHeldCauseEvidenceAged,
 	}
 }
 
@@ -135312,6 +135724,12 @@ func (s FindingsPostFindingsIDReopenOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseDistroUnlisted:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseLineAfterFix:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseEvidenceAged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -135380,6 +135798,15 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseDistroUnlisted:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseDistroUnlisted
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseLineAfterFix:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseLineAfterFix
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseEvidenceAged:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseEvidenceAged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -140141,7 +140568,13 @@ type FindingsPostFindingsIDUnverifyOKHeld struct {
 	// says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+	// the distribution's fresh security data lists the CVE for no build of the device's release, so
+	// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+	// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+	// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+	// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+	// three: no later data decides it.
 	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
 	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
@@ -140211,7 +140644,13 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) SetVersion(val NilString) {
 // says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
 // unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+// the distribution's fresh security data lists the CVE for no build of the device's release, so
+// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+// three: no later data decides it.
 type FindingsPostFindingsIDUnverifyOKHeldCause string
 
 const (
@@ -140235,6 +140674,9 @@ const (
 	FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed       FindingsPostFindingsIDUnverifyOKHeldCause = "others_named"
 	FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly     FindingsPostFindingsIDUnverifyOKHeldCause = "community_only"
 	FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved  FindingsPostFindingsIDUnverifyOKHeldCause = "hardware_unproved"
+	FindingsPostFindingsIDUnverifyOKHeldCauseDistroUnlisted    FindingsPostFindingsIDUnverifyOKHeldCause = "distro_unlisted"
+	FindingsPostFindingsIDUnverifyOKHeldCauseLineAfterFix      FindingsPostFindingsIDUnverifyOKHeldCause = "line_after_fix"
+	FindingsPostFindingsIDUnverifyOKHeldCauseEvidenceAged      FindingsPostFindingsIDUnverifyOKHeldCause = "evidence_aged"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKHeldCause values.
@@ -140260,6 +140702,9 @@ func (FindingsPostFindingsIDUnverifyOKHeldCause) AllValues() []FindingsPostFindi
 		FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed,
 		FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly,
 		FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved,
+		FindingsPostFindingsIDUnverifyOKHeldCauseDistroUnlisted,
+		FindingsPostFindingsIDUnverifyOKHeldCauseLineAfterFix,
+		FindingsPostFindingsIDUnverifyOKHeldCauseEvidenceAged,
 	}
 }
 
@@ -140305,6 +140750,12 @@ func (s FindingsPostFindingsIDUnverifyOKHeldCause) MarshalText() ([]byte, error)
 	case FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseDistroUnlisted:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseLineAfterFix:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseEvidenceAged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -140373,6 +140824,15 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) UnmarshalText(data []byte) e
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseDistroUnlisted:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseDistroUnlisted
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseLineAfterFix:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseLineAfterFix
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseEvidenceAged:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseEvidenceAged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -145120,7 +145580,13 @@ type FindingsPostFindingsIDVerifyOKHeld struct {
 	// says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
 	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+	// the distribution's fresh security data lists the CVE for no build of the device's release, so
+	// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+	// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+	// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+	// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+	// three: no later data decides it.
 	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
 	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
@@ -145190,7 +145656,13 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) SetVersion(val NilString) {
 // says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
 // unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// says this version is not affected, which never closes a finding: a person decides; distro_unlisted =
+// the distribution's fresh security data lists the CVE for no build of the device's release, so
+// Vedette no longer matches it, which is no proof; line_after_fix = the version is later than every
+// version the CVE lists as affected and a fix is known, so Vedette no longer matches it, which is no
+// proof; evidence_aged = the latest evidence that the CVE is exploited is more than ten years old, so
+// Vedette no longer matches it, which is no proof. A person closes a finding held by one of the last
+// three: no later data decides it.
 type FindingsPostFindingsIDVerifyOKHeldCause string
 
 const (
@@ -145214,6 +145686,9 @@ const (
 	FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed       FindingsPostFindingsIDVerifyOKHeldCause = "others_named"
 	FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly     FindingsPostFindingsIDVerifyOKHeldCause = "community_only"
 	FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved  FindingsPostFindingsIDVerifyOKHeldCause = "hardware_unproved"
+	FindingsPostFindingsIDVerifyOKHeldCauseDistroUnlisted    FindingsPostFindingsIDVerifyOKHeldCause = "distro_unlisted"
+	FindingsPostFindingsIDVerifyOKHeldCauseLineAfterFix      FindingsPostFindingsIDVerifyOKHeldCause = "line_after_fix"
+	FindingsPostFindingsIDVerifyOKHeldCauseEvidenceAged      FindingsPostFindingsIDVerifyOKHeldCause = "evidence_aged"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKHeldCause values.
@@ -145239,6 +145714,9 @@ func (FindingsPostFindingsIDVerifyOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed,
 		FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly,
 		FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved,
+		FindingsPostFindingsIDVerifyOKHeldCauseDistroUnlisted,
+		FindingsPostFindingsIDVerifyOKHeldCauseLineAfterFix,
+		FindingsPostFindingsIDVerifyOKHeldCauseEvidenceAged,
 	}
 }
 
@@ -145284,6 +145762,12 @@ func (s FindingsPostFindingsIDVerifyOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseDistroUnlisted:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseLineAfterFix:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseEvidenceAged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -145352,6 +145836,15 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseDistroUnlisted:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseDistroUnlisted
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseLineAfterFix:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseLineAfterFix
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseEvidenceAged:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseEvidenceAged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

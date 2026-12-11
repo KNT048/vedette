@@ -38,7 +38,7 @@ type distroData struct {
 	fixedOnly bool
 	// silenceAsks: the data lists the fixes of the distribution's own builds only, and leaves out the CVEs the distribution states not
 	// affected or will not fix (Red Hat's OSV records), so its silence is common and says nothing: a pair it has no word on is asked,
-	// never judged by NVD's upstream ranges (awaitingDistro), also while its feeds are off or not loaded (distro_no_data).
+	// never judged by NVD's upstream ranges (no distribution's build is), also while its feeds are off or not loaded (distro_no_data).
 	silenceAsks bool
 	kernelRule  bool // apt and dnf keep older kernels' packages installed: only the running kernel's count (distroRows, kernelPart)
 	// pkgOf is the package release and source package of a row the data may decide: an agent's package row, or a package release a

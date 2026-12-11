@@ -45,7 +45,8 @@ func storedLine(id string) string {
 //     away the way the data says (goneVia) when the closing gate proves it gone or for an exit that is not data, else it is held open
 //     (gateGoneOf, M-3a): a safe check's proof or a person's confirmation holds against data alone (Transition); a close Vedette made
 //     before the gate decided closes is asked of the gate once (recheck);
-//   - the device's questions become those of qm (the match of the whole list).
+//   - the device's questions become those of qm (the match of the whole list), and a question a person answered of a pair a rule of
+//     what the match no longer opens ruled out stays with its answer (answeredSilenced).
 //
 // shadow: m is a match that recorded the closing gate's shadow; each finding it closes as gone then records the gate's answer too.
 func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []Vuln, judged map[string]bool, m, qm MatchResult, existing []Finding, now time.Time, emit func(string, any), shadow bool) (UpsertResult, error) {
@@ -152,6 +153,11 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	// what a check of a question's advisories decided: a finding the vendor's advisory proves, a finding a person confirmed from an AI
 	// proposal (checkedDetections); the other questions stay questions
 	qs := deviceQuestions(a, qm)
+	kept, err := answeredSilenced(ctx, tx, a.ID, qm.Silenced, qs)
+	if err != nil {
+		return res, err
+	}
+	qs = append(qs, kept...) // a person's answer to a pair a rule of what the match no longer opens ruled out holds (silence.go)
 	keyQuestions(qs, lines, byCVE)
 	dets, qs, said, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, existing, now)
 	personSaid := said.person
@@ -413,7 +419,8 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	}
 	cur, pkg := l.reading.Version, false
 	// a line with a package release is matched on it (detectionOf, scanLine): whatever the basis, except the device's version read
-	// against NVD's upstream ranges while the distribution has no word (awaitingDistro), which stored the upstream version: comparing
+	// against NVD's upstream ranges while the distribution had no word (earlier builds did, and upstreamJudges and triagedAffected
+	// still do), which stored the upstream version: comparing
 	// that with the package release would call "9.6p1" to "1:9.6p1-3ubuntu13.4" an update the device never made
 	if l.reading.Pkg != "" && f.Basis != DetectDeviceVersion {
 		cur, pkg = l.reading.Pkg, true
@@ -551,7 +558,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		}
 		q := Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
 			Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), NVDPending: u.NVDPending, Choice: u.Answer,
-				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers}}
+				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro}}
 		if kind == QuestionOlderLine {
 			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
 		}

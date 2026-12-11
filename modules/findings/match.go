@@ -228,7 +228,7 @@ type Affected struct {
 	// no other reading of the record may prove the line not affected while such a row names it (lostRow).
 	Lost bool
 	// VendorCNA: the CVE record's assigner is the row's vendor (feeds Range.VendorCNA): a list of exact releases it gives is the vendor's
-	// enumeration, where a third party's names the build it tested (newerThanListed).
+	// enumeration, where a third party's names the build it tested (explainUnchecked); with the record's fix references, a fix of the vendor's (fixKnown).
 	VendorCNA bool
 	// DefaultUnaffected: a CVE record row of an entry whose defaultStatus is "unaffected" as the row is read (feeds
 	// AffectedRow.DefaultUnaffected: a third party's is read as unknown): the entry states every version it does not list unaffected.
@@ -359,6 +359,20 @@ type Vuln struct {
 	// DistroOn: the distributions ("ubuntu", "debian") whose feed of fixed and affected rows is on and loaded or loading (feeds' DistroOn). A
 	// package such a distribution built is judged by its data alone (distroDecides); with its feeds off, NVD's ranges decide as before.
 	DistroOn map[string]bool
+	// DistroFresh: per distribution ("ubuntu", "debian") whose every feed that states rows is on, not given up and pulled well within
+	// feeds' DistroFreshAge, the releases its stored rows name, sorted (feeds' DistroFresh); no entry for any other distribution. Only
+	// such a distribution's silence about a release its rows name decides its own build (distroUnlisted, INV-14).
+	DistroFresh map[string][]string
+	// FixRefs: a reference of the CVE is tagged patch, vendor advisory or release notes (feeds' FixReferenced); read with the rows of a
+	// record the product's own vendor assigned (Affected.VendorCNA), it states that the vendor shipped a fix (fixKnown).
+	FixRefs bool
+	// RequiredAction is the exploited list's required action for the entry ("Apply updates per vendor instructions."); "" for a CVE
+	// on no list. Read only by fixKnown, for a row the entry's own key reaches.
+	RequiredAction string
+	// EvidenceAt is the latest date of the CVE's evidence of exploitation that the evidence itself states (feeds' EvidenceAt: an
+	// exploited list's date added, a qualifying exploited signal's or dated public exploit's first day, this network's latest
+	// intrusion alert naming it); zero when none. Past EvidenceAge the matcher opens nothing for it (evidenceAged, INV-14z).
+	EvidenceAt time.Time
 	// Signalled: some exploitation signal names the CVE, of any age (feeds' ExploitationSignalled: an exploited-list entry, an exploited
 	// statement, a public exploit or scan template, an intrusion alert here). A distribution's "affected, no fix yet" of such a CVE is a
 	// finding; of any other it is a decided pair with no finding (exploited).
@@ -603,8 +617,8 @@ type Match struct {
 	Severity        Severity
 	Evidence        Evidence
 	why             string // The sentence of a match the distribution's fix proves on a platform-limited CVE (MatchResult.OtherPlatform)
-	// upstream: a match on NVD's upstream ranges of a package the distribution built that its data has no word on (awaitingDistro, or
-	// upstreamJudges for data of fixed releases only): the version compared is the upstream one, never the package release
+	// upstream: a match on NVD's upstream ranges of a package whose distribution names no fix of it (upstreamJudges, for data of fixed
+	// releases only), or the suspected finding of a triaged exploited CVE (triagedAffected): never the device's confirmed word
 	upstream bool
 	every    bool // NVD lists every version of the product as affected: the version cannot change it (#803)
 	// lineUnlisted: a "no proof" whose version is on a release line the rows do not speak for (unlistedLine): undecided, asked about
@@ -612,6 +626,9 @@ type Match struct {
 	lineUnlisted bool
 	// waits: the distribution's security data for the package is not on the box yet (distroWaits): no finding, none proved gone.
 	waits bool
+	// silenced: the producer of the rule that ruled the reading out because it opens nothing any more (quieted: prodDistroUnlisted,
+	// prodPastAffected, prodEvidenceAged); "" otherwise. No proof: an open finding of the pair is held with the rule's cause.
+	silenced string
 	// agreed: the verdict rests on every reading of the record giving it (everyReading); the sentence names them. "" otherwise.
 	agreed string
 	// others: a product match whose NVD list names only other products than the row (#904, nvdOthersOnly): those products ("app
@@ -728,6 +745,11 @@ type MatchResult struct {
 	// match the age rule drops, and NotComparable. A finding or an item of the CVE on another line does not take a row's place
 	// (apart). Independent of have.
 	Unchecked []Unchecked
+	// Silenced lists the (row, CVE) pairs a rule of what the match no longer opens ruled out (silence.go: a distribution's data that
+	// never lists the CVE for the release, a version past every affected one with a fix known, an exploited CVE whose evidence is
+	// too old): no finding, no question, no proof. The pass keeps a question of such a pair a person answered (answeredSilenced): their
+	// answer holds. Independent of have.
+	Silenced []Unchecked
 	// Asked lists, whatever the device already has, the platform-limited CVEs no row decides until a person answers: the
 	// platform is not known, or it is the distribution of the fixed list and the package release is not. No finding; each is in
 	// Unchecked with its question, and the service closes an open suspected finding of the pair with Evidence.Summary (AskedNote
@@ -954,6 +976,9 @@ type entryRead struct {
 	// apart are the rows the entry reached that an identity rule says are another product than the entry's (Match.otherProduct), in row
 	// order.
 	apart []int
+	// silenced are the rows a rule of what the match no longer opens ruled out (quieted), in row order: listed only so that a person's
+	// answer to an earlier question of the pair holds (MatchResult.Silenced).
+	silenced []Unchecked
 	// weak are the rows whose chosen product (Software.AIProduct: the AI's or the package metadata's) reached the entry while the
 	// row's own names did not, and that the guard left with nothing (aiGuard: a "not affected" or a match without a version of the
 	// chosen product decides nothing): the coverage counts such a pair undecided, identity_unproven. In row order.
@@ -1114,6 +1139,12 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		e.apart = append(e.apart, i)
 		return
 	}
+	if q, ok := quieted(a, s, info, v, keyed, nm, held, m, out, now); ok {
+		// a rule of what the match no longer opens: ruled out with its sentence, no question, no finding, no proof (silence.go); the
+		// pair is listed for a person's answer to an earlier question of it
+		m, out, held = q, outRuledOut, false
+		e.silenced = append(e.silenced, uncheckedOf(s, v, ""))
+	}
 	if m.lineUnlisted { // no outcome: asked about only on a line no other reading decides (unspoken), as a row askRow lists
 		if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
 			u := uncheckedOf(s, v, r)
@@ -1146,7 +1177,7 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 			e.unchecked = append(e.unchecked, uncheckedOf(s, v, r))
 		} else if r, silence, ok := askRow(a, s, info, v, keyed, nm); ok && out == outNone {
 			u := uncheckedOf(s, v, r)
-			u.silence = silence
+			u.silence, u.distro = silence, distroWaitOf(info)
 			u.at = i + 1
 			*asks = append(*asks, u)
 		}
@@ -1329,6 +1360,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		}
 		seen[v.CVE] = true
 		e := d.read(vi)
+		res.Silenced = append(res.Silenced, e.silenced...)
 		for _, i := range e.needRows {
 			s := sws[i]
 			n, ok := need[s.ID]
@@ -1438,15 +1470,16 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		}
 	}
 	if os, orderable, ok := deviceOS(a); ok && !orderable {
-		scheme := notComparable(os, vulns)
-		res.NotComparable = append(res.NotComparable, scheme...)
-		in := newSWInfo(os, "")
-		byCVE := make(map[string]Vuln, len(scheme))
+		byCVE := make(map[string]Vuln, len(vulns))
 		for _, v := range vulns {
 			if _, ok := byCVE[v.CVE]; !ok { // the first, as the loop above reads it
 				byCVE[v.CVE] = v
 			}
 		}
+		// an exploited CVE whose evidence is too old opens nothing on the network OS either (evidenceAged, INV-14z)
+		scheme := slices.DeleteFunc(notComparable(os, vulns), func(n NotComparable) bool { return evidenceAged(byCVE[n.CVE], now) })
+		res.NotComparable = append(res.NotComparable, scheme...)
+		in := newSWInfo(os, "")
 		for _, n := range scheme { // the OS row is not in sws here: its entries are listed only from this
 			if decided[n.CVE] { // a finding or an "add the version" item of another row decides it (#910 rule 1)
 				continue
@@ -2015,56 +2048,25 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		// (distroSilence), never NVD's; a release without its mark was made an upstream build already (newSWInfo)
 		return Match{}, outNone
 	}
-	if distroDecides(in, v) { // the distribution built it and has no word yet: NVD's upstream range decides, never confirmed
-		m, out := judgeRanges(a, s, in, v, key, now)
-		m, out = awaitingDistro(a, s, in, v, m, out)
-		if out != outMatch {
-			if tm, ok := triagedAffected(a, s, in, v, now); ok {
-				return tm, outMatch
-			}
+	if distroDecides(in, v) {
+		// the distribution built it and its data has no word on it: only that word decides, never NVD's upstream ranges, which do not
+		// see the fixes it backports (Grype and Trivy read the distribution's data alone). The pair is asked with the distribution's
+		// reason (askRow, distroSilence), or ruled out when its data never lists the CVE for the release (distroUnlisted)
+		if tm, ok := triagedAffected(a, s, in, v, now); ok {
+			return tm, outMatch
 		}
-		return m, out
+		return Match{}, outNone
 	}
 	m, out := judgeRanges(a, s, in, v, key, now)
 	m.upstream = m.upstream || out == outMatch && upstreamJudges(in, v) // the upstream release of a package its distribution names no fix of
 	return m, out
 }
 
-// awaitingDistro is the upstream answer (judgeRanges) on a package the distribution built that its data has no word on yet (a CVE newer
-// than its last pull, a package name its rows spell otherwise, an entry it has not triaged): a missed exploited flaw costs more than a
-// suspected one, so a version inside NVD's range is still a finding, but never confirmed by the device (backports keep the upstream
-// number), and the evidence says why. The distribution's word, when it comes, closes or confirms it (distroVerdict decides first). A
-// proof that the version is outside the ranges says nothing either: only the distribution may close its own package.
-func awaitingDistro(a Asset, s Software, in swInfo, v Vuln, m Match, out outcome) (Match, outcome) {
-	switch out {
-	case outMatch:
-		m.upstream = true
-		m.Evidence.Agent, m.Evidence.Source = false, ""
-		_, rel := distroOf(in)
-		name := distroName(in)
-		said := fmt.Sprintf("%s has not published its answer yet", name)
-		if distroSilence(in, v) == DistroTriaging { // the distribution states that it is still triaging the CVE for this package
-			said = fmt.Sprintf("%s states that it is still triaging %s for this package", name, v.CVE)
-		}
-		m.Evidence.Summary = fmt.Sprintf("%s runs %s %s from %s %s's packages. %s; based on the upstream version "+
-			"ranges, its upstream version %s is inside the range affected by %s. %s carries fixes under its own package releases, so this is "+
-			"not confirmed until %s answers.", clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), name, rel, said,
-			clean(in.ver), v.CVE, name, name)
-		return m, out
-	case outNotAffected:
-		return Match{}, outNone
-	case outRuledOut:
-		if m.lineUnlisted { // NVD's upstream range would have proved nothing here either: only the distribution may close it
-			return Match{}, outNone
-		}
-	}
-	return m, out
-}
-
 // triagedAffected is the suspected finding of an exploited CVE the distribution states it is still triaging for the package while it
 // also states the release's package affected with no fix yet (Ubuntu's OSV record beside its VEX triage, or a triage row older than the
 // affected one while its feed is held): a triage never weakens a finding of an exploited CVE to nothing, and the stated affected is
-// never confirmed by it either (awaitingDistro's terms). ok is false for a CVE no exploitation signal names, or without such a stated affected.
+// never confirmed by it either (Match.upstream: not the device's confirmed word). ok is false for a CVE no exploitation signal names,
+// or without such a stated affected.
 func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, bool) {
 	if !v.exploited() || distroSilence(in, v) != DistroTriaging {
 		return Match{}, false

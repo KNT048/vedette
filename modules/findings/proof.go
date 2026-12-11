@@ -302,13 +302,18 @@ const (
 	CauseRecordClash  GateCause = "record_conflict" // two records about the product disagree
 	CauseIdentityRule GateCause = "identity_rule"   // not a decision about this product at all: an identity rule says it is another one
 	CauseOthersNamed  GateCause = "others_named"    // the record's rows name only other products than the line: a person decides (othersNamed)
+	// The causes of the rules of what the matcher no longer opens (silence.go): no statement says the pair is not affected, and the
+	// match opens nothing for it; an open finding stays open for a person.
+	CauseDistroUnlisted GateCause = "distro_unlisted" // the distribution's fresh data lists the CVE for no build of the device's release
+	CauseLineAfterFix   GateCause = "line_after_fix"  // the version is later than every version the CVE lists affected, a fix known
+	CauseEvidenceAged   GateCause = "evidence_aged"   // the latest evidence of exploitation is more than ten years old
 )
 
 var gateCauseRank = map[GateCause]int{
 	CauseCommunityOnly: 1, CauseOtherInstallation: 2, CauseConflict: 3, CauseLostRow: 4, CauseRowUnread: 5, CauseDistroTriage: 6,
 	CauseRecordClash: 7, CauseProductUnproved: 8, CauseOriginOtherBuild: 9, CausePreReleaseChannel: 10, CauseLineNotStated: 11,
 	CauseSchemeMismatch: 12, CauseHardwareUnproved: 13, CausePlatformUnknown: 14, CauseVersionUnreadable: 15, CauseKindNotAllowed: 16,
-	CauseExploitedKind: 17, CauseNoProof: 18,
+	CauseExploitedKind: 17, CauseDistroUnlisted: 18, CauseLineAfterFix: 19, CauseEvidenceAged: 20, CauseNoProof: 21,
 }
 
 // firstCause is the cause of cs that gateCauseRank puts first (unknown causes last, then by name): independent of their order.

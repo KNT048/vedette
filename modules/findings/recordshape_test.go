@@ -147,7 +147,8 @@ func TestRecordShape_PartialRecordPastItsFix(t *testing.T) {
 		{"past the fix of its own train", "2.56.1", trains, decided},
 		{"past the fix of a listed older train", "2.50.5", trains, decided},
 		{"between listed trains", "2.53.0", trains, asked},
-		{"on a train no row covers", "2.57.0", []Affected{rng("2.56.0", "2.56.1")}, asked},
+		// later than every release the record states affected, its fix stated: ruled out, no question (INV-14y)
+		{"on a train no row covers", "2.57.0", []Affected{rng("2.56.0", "2.56.1")}, decided},
 		{"an exact row above the version", "2.0.0", []Affected{rng("", "1.0.0"), exact}, asked},
 		{"past one exact release of its train: no fix stated", "3.0.4", []Affected{exact}, asked},
 		// "through 7.24.5": an inclusive end is the last version known affected, not a fix, so a later version is not proved fixed
@@ -161,7 +162,7 @@ func TestRecordShape_PartialRecordPastItsFix(t *testing.T) {
 		{"at the fix stated above its line's rows", "7.24.0", lineFixed, decided},
 		{"past the fix stated above its line's rows", "7.25.2", lineFixed, decided},
 		{"below the fix stated above its line's rows", "7.20.1", lineFixed, asked},
-		{"on a line the stated fix is not of", "8.0.1", lineFixed, asked},
+		{"on a line the stated fix is not of: past every affected release and the fix", "8.0.1", lineFixed, decided},
 		{"inside a row beside a stated fix", "7.11.0", lineFixed, found},
 		{"past a pre-release fix stated above the rows", "7.25.2", []Affected{
 			{CPE: cpe, Range: VersionRange{StartIncl: "0", EndIncl: "7.24.2"}, LineFix: "7.25beta4"},

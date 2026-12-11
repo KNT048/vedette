@@ -240,7 +240,7 @@ func sameVersionText(cfg, ver string) bool {
 // laterThan says the software version ver is certainly later than lit, the one version an exact NVD configuration c names (no
 // range), in the scheme the vendor writes it: a SQL Server build against NVD's release name (16.0.1000.6 is SQL Server 2022, later
 // than "sql_server:2008"), Java SE before 9 by line and update (javaRelease), any other by laterRelease. Office editions, Junos and
-// everything that does not read are never later: "later" only takes a row off the "could not be checked" list (newerThanListed),
+// everything that does not read are never later: "later" only takes a row off the "could not be checked" list (pastEveryAffected),
 // so it must be certain, and it is never a verdict about the flaw.
 func laterThan(c CPE, lit, ver string) bool {
 	if isJunos(c) {
@@ -264,7 +264,7 @@ func laterThan(c CPE, lit, ver string) bool {
 // or Java SE (8 Update 491, "8.0.4910.10", against "jre:11.0.26" or "jre:1.7.0:update401"). It is negative when ver's line is older,
 // 0 for the same line, positive when newer; ok is false for every other notation: "8.0.600" against Java's "1.8.0" or an ESXi update
 // against NVD's "esxi:8.0" share no notation a line can be read from without guessing. Like laterThan it only takes a row off the
-// "could not be checked" list (newerThanListed), never a verdict about the flaw.
+// "could not be checked" list (pastEveryAffected), never a verdict about the flaw.
 func lineOrder(c CPE, lit, ver string) (int, bool) {
 	if isJunos(c) { // the release numbers only: a train of the same release (an X train beside R) is not certain to be apart
 		jv, okV := junosParse(ver)

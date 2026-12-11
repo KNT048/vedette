@@ -696,6 +696,99 @@ AND (s.last_success IS NOT NULL OR EXISTS (SELECT 1 FROM feeds_distro_fix d WHER
 	return out, rows.Err()
 }
 
+// DistroFreshAge is how old the last good pull of a distribution's feed may be for its silence to decide anything (findings INV-14):
+// Grype refuses to scan with a vulnerability database built more than five days ago (max-allowed-built-age, 120 h).
+const DistroFreshAge = 5 * 24 * time.Hour
+
+// distroRowFeeds are, per distribution whose silence may decide its own build (findings INV-14), the feeds that state its rows: the
+// fixed and affected rows (ubuntu-osv, debian-tracker) and Ubuntu's statements, the only feed that names a triage apart from "needed"
+// (ubuntu-vex: without it every needs-triage row would read as no row at all).
+var distroRowFeeds = map[string][]string{DistroUbuntu: {ubuntuOSVFeedID, ubuntuVEXFeedID}, DistroDebian: {debianTrackerFeedID}}
+
+// DistroFresh is, per distribution of distroRowFeeds every feed of which is on, not given up (fewer than DistroGiveUpFailures
+// failures in a row) and had a good pull less than DistroFreshAge before now, the releases its stored rows name (fixed, affected,
+// not affected or being triaged, of any feed of it), sorted; a distribution with a feed that is not fresh has no entry. findings
+// reads the silence of only such a distribution's data, and only about a release its rows name (a release too new for the data says
+// nothing). Each release is one index seek of feeds_distro_fix_uq and the triage table's primary key.
+func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string][]string, error) {
+	type feedState struct {
+		enabled  bool
+		failures int
+		success  sql.NullString
+	}
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, enabled, failures, last_success FROM feeds_source WHERE builtin = 1 AND id IN (?, ?, ?)`,
+		ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+	}
+	state := map[string]feedState{}
+	for rows.Next() {
+		var id string
+		var f feedState
+		if err := rows.Scan(&id, &f.enabled, &f.failures, &f.success); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+		}
+		state[id] = f
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+	}
+	fresh := func(id string) bool {
+		f, ok := state[id]
+		if !ok || !f.enabled || f.failures >= DistroGiveUpFailures || !f.success.Valid {
+			return false
+		}
+		t, err := parseTS(f.success.String)
+		return err == nil && now.Sub(t) < DistroFreshAge
+	}
+	out := map[string][]string{}
+	for _, d := range []string{DistroUbuntu, DistroDebian} {
+		feeds := distroRowFeeds[d]
+		if slices.ContainsFunc(feeds, func(id string) bool { return !fresh(id) }) {
+			continue
+		}
+		releases := []string{}
+		for _, id := range feeds {
+			for _, table := range []string{"feeds_distro_fix", "feeds_distro_triage"} {
+				got, err := distinctReleases(ctx, s.db.Reader(), table, id, d)
+				if err != nil {
+					return nil, err
+				}
+				releases = append(releases, got...)
+			}
+		}
+		slices.Sort(releases)
+		out[d] = slices.Compact(releases)
+	}
+	return out, nil
+}
+
+// distinctReleases is the releases of distribution d the rows of feed id in table name (feeds_distro_fix, feeds_distro_triage), one
+// index seek per release: both tables lead their key with (source_id, distro, release).
+func distinctReleases(ctx context.Context, q queryer, table, id, d string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `WITH RECURSIVE r(release) AS (
+SELECT (SELECT min(release) FROM `+table+` WHERE source_id = ?1 AND distro = ?2)
+UNION ALL SELECT (SELECT min(t.release) FROM `+table+` t WHERE t.source_id = ?1 AND t.distro = ?2 AND t.release > r.release) FROM r WHERE r.release IS NOT NULL)
+SELECT release FROM r WHERE release IS NOT NULL`, id, d)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+	}
+	var out []string
+	for rows.Next() {
+		var r string
+		if err := rows.Scan(&r); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+		}
+		out = append(out, r)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+	}
+	return out, nil
+}
+
 // kevCanArrive is true while the CISA list the distribution feeds wait for (errDistroWaits) is on the box or can still come: its
 // feed is on and has either rows or not yet failed DistroGiveUpFailures times in a row with none completed. A distribution feed
 // that waits on a list that cannot come (turned off, blocked) records nothing, so without this it would be loading for good.

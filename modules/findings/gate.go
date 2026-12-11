@@ -288,7 +288,8 @@ func sortedBlockers(bl []Blocker) []Blocker {
 // label in web/src/locales/en/common.json held.cause). heldCause maps any other to no_proof.
 var HeldCauses = []GateCause{CauseOtherInstallation, CauseConflict, CauseLostRow, CauseRowUnread, CauseDistroTriage, CauseRecordClash,
 	CauseProductUnproved, CauseOriginOtherBuild, CausePreReleaseChannel, CauseLineNotStated, CauseSchemeMismatch, CausePlatformUnknown, CauseVersionUnreadable,
-	CauseHardwareUnproved, CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule, CauseOthersNamed, CauseCommunityOnly}
+	CauseHardwareUnproved, CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule, CauseOthersNamed, CauseCommunityOnly,
+	CauseDistroUnlisted, CauseLineAfterFix, CauseEvidenceAged}
 
 // heldCause is c as the API names it: one of HeldCauses.
 func heldCause(c GateCause) GateCause {
@@ -301,6 +302,10 @@ func heldCause(c GateCause) GateCause {
 // HeldWords says why a finding the match no longer detects is held open (TrHeld): nothing in the data proves it gone, and what the
 // closing gate found instead, as the finding's history says it.
 func HeldWords(c GateCause) string {
+	if silenceCause(c) {
+		// a rule of what the match no longer opens: no data will decide it later, a person does
+		return "Vedette no longer matches this, and nothing proves it gone: " + heldReason(c) + ". It stays open until you handle it."
+	}
 	return "The data no longer confirms this, and nothing proves it gone: " + heldReason(c) + ". It stays open until the data decides or you handle it."
 }
 
@@ -340,6 +345,12 @@ func heldReason(c GateCause) string {
 		why = "the CVE's affected list names only other products of the vendor, which does not prove this one is not affected"
 	case CauseCommunityOnly:
 		why = "only research other Vedette boxes shared says this version is not affected, and shared research never closes a finding by itself"
+	case CauseDistroUnlisted:
+		why = "the distribution's security data lists the CVE for no build of this release, which is no statement that this build is not affected"
+	case CauseLineAfterFix:
+		why = "this version is later than every version the CVE lists as affected, which is no statement that it is not affected"
+	case CauseEvidenceAged:
+		why = "the latest evidence that the CVE is exploited is more than ten years old, which says nothing about this version"
 	}
 	return why
 }
@@ -363,9 +374,12 @@ func movedWhy(display string, how goneHow, v Vuln, c GateCause) string {
 			"The record lists one range per release line, not every affected release, so Vedette does not take it as proof and keeps the "+
 			"finding open until you confirm it is patched.%s", display, clean(how.to), at, clean(train), clean(how.from), also)
 	}
+	until := "until you confirm it is patched, or the data decides"
+	if silenceCause(c) { // no later data decides it (silence.go)
+		until = "until you confirm it is patched"
+	}
 	return fmt.Sprintf("The device now runs %s %s (Vedette found %s affected), and nothing proves %s not affected: %s. "+
-		"Vedette keeps the finding open until you confirm it is patched, or the data decides.",
-		display, clean(how.to), clean(how.from), clean(how.to), heldReason(c))
+		"Vedette keeps the finding open %s.", display, clean(how.to), clean(how.from), clean(how.to), heldReason(c), until)
 }
 
 // The closing gate's answers for a finding the match no longer detects (gateGone.would).

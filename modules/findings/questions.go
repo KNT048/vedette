@@ -71,6 +71,8 @@ type Unchecked struct {
 	aiNumbering bool
 	// silence: distro_silent only, why the distribution's data has no word on the package (distroSilence: one of DistroSilences).
 	silence string
+	// distro: with silence, the distribution's build the question waits for (QuestionDetail.Distro); nil otherwise.
+	distro *DistroWait
 	// answers: platform_unknown, and not_comparable of Attribute AttrPlatform, the answers with what each decides
 	// (platformAnswersFor); nil otherwise.
 	answers []UncheckedAnswer
@@ -142,7 +144,7 @@ func (d *devMatch) explainUnchecked(us []Unchecked, vulns []Vuln) {
 		case u.undecided.Reason == UndecidedExactOnly && laterThanEveryListed(own, in.ver) &&
 			slices.ContainsFunc(own, func(af Affected) bool { return !af.VendorCNA }):
 			// a third party's list (its tested build); the vendor's own enumeration stays exact_releases_only, since without its word
-			// on unlisted versions it does not say a later release is not affected either (newerThanListed)
+			// on unlisted versions it does not say a later release is not affected either (a fix known rules such a release out: pastAffected)
 			u.undecided.Reason = UndecidedThirdPartyBuild
 		case (u.undecided.Reason == UndecidedSchemeMismatch || u.undecided.Reason == UndecidedRangesDoNotCover) && laterExactInTrain(own, in.ver):
 			// a release of the version's own train is listed exactly above it: the list, not the version's notation, leaves it open
@@ -369,9 +371,8 @@ func newestPerLine(fixes []versionscheme.Version) []string {
 // network (a banner, the passive sensor; offListReading). Answering a question about the ranges would change nothing there, so it
 // is not asked; the version is compared once the device's agent reports it or a person confirms it.
 //
-// Neither kind counts when NVD names the row only at exact versions older than its own, or of other release lines than its own and
-// not all of them newer (newerThanListed): NVD's list enumerates the affected releases and does not name this one at all, so it is no
-// candidate (not a verdict: nothing closes, nothing is "not affected").
+// A row whose version is later than every version the rows state affected, a fix of it known, is ruled out before it is listed
+// (quieted, pastAffected, INV-14y): not a verdict, nothing closes, nothing is "not affected".
 //
 // A product match the age rule drops and the network OS a device states without an order (NotComparable) are listed by
 // MatchAsset itself.
@@ -398,9 +399,6 @@ func uncheckedRow(a Asset, s Software, in swInfo, v Vuln, named bool, m Match, o
 			return "", false
 		}
 	default:
-		return "", false
-	}
-	if newerThanListed(rowEntries(s, in, v), in.ver) {
 		return "", false
 	}
 	if m.lineUnlisted { // the rows list versions, only of later release lines than the row's (unlistedLine)
@@ -453,30 +451,9 @@ func askRow(a Asset, s Software, in swInfo, v Vuln, keyed, named bool) (Unchecke
 	return UncheckedNetworkVersion, "", true
 }
 
-// newerThanListed says every entry of own (the entries of NVD's list that name the row, rowEntries) is one exact version, with no
-// range, that the row's version is later than (laterThan) or that is of another release line (lineOrder), and the row is not older
-// than every one of them: Java 8 Update 491 for CVE-2023-41993, which NVD lists for Java at "1.8.0 update401" only; SQL Server 2022
-// (16.0.1000.6) for CVE-2012-1856, listed for SQL Server 2000 to 2008; Java 8 Update 491 for CVE-2025-21587, listed at 8u441 and at
-// releases of Java 11, 17 and 21; Junos 21.3R3 for a CVE listed at releases of 21.2, 21.4 and 22.2. NVD's configuration enumerates
-// those versions, not the row's, so the row is not a candidate. A release line older than every listed one stays a candidate: vendors
-// often do not evaluate end-of-life lines (Juniper's advisories say so; Oracle lists supported releases only), so Junos 15.1R7.9 or
-// Java 7 Update 401 against such a list is still asked. An older version of a listed line stays one too: an exact list is often the
-// last affected update of each line (Oracle's "8u77 and earlier", NVD's 8.0 GA entry for an ESXi flaw fixed in 8.0 Update 3d), and so
-// does any entry with a range, any version or a version that does not read. Only the vendor's own list is such an enumeration: every
-// entry is of a record the product's vendor assigned (VendorCNA: its CNA's rows and NVD's rows of the CVE) or of a complete vendor list
-// (VendorList). A third party (a lab, a CNA of last resort) lists the build it tested, which says nothing of a later release: the row
-// stays a candidate, undecided as third_party_tested_build (explainUnchecked).
-func newerThanListed(own []Affected, ver string) bool {
-	if slices.ContainsFunc(own, func(af Affected) bool { return !af.VendorList || !af.VendorCNA }) {
-		// only the vendor's own complete record says what an unlisted release is; any other list (a lab's tested build, NVD's rows,
-		// the vendor's own enumeration without that word) says nothing past its rows, and the row stays could-not-be-checked
-		return false
-	}
-	return laterThanEveryListed(own, ver)
-}
-
-// laterThanEveryListed is newerThanListed's reading of the rows, whoever wrote them: every entry of own is one exact version, with no
-// range, that ver is later than or of another release line than, and ver is not older than every one of them.
+// laterThanEveryListed says every entry of own is one exact version, with no range, that ver is later than or of another release line
+// than, and ver is not older than every one of them (explainUnchecked's reading of a third party's tested builds; the rule that rules
+// a version past every affected one out is pastEveryAffected).
 func laterThanEveryListed(own []Affected, ver string) bool {
 	if len(own) == 0 || !versionKnown(ver) {
 		return false

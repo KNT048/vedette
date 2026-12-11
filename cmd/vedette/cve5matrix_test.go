@@ -24,14 +24,16 @@ import (
 // rules (a range's end read as a fix of a partial list, pastRecordFix). Unless a row says otherwise, the CNA is the product's vendor
 // ("acme" for Acme's Gateway) and NVD has no rows.
 
-// cve5Probe is a version a device runs and what the record says of it.
-type cve5Probe struct{ version, want string }
+// cve5Probe is a version a device runs and what the record says of it; os is the system the device's own agent reports ("" for a line
+// a person added, whose system is not known).
+type cve5Probe struct{ version, want, os string }
 
 // cve5Case is one record shape: the CNA's affected list and the ADP containers (JSON, comma-joined), NVD's rows, the exploited-list entry
 // when the CVE is listed, the device's product and the versions probed.
 type cve5Case struct {
 	name, assigner  string
 	cna, adp        string
+	desc            string // the CNA's description, when the shape reads it
 	raw             []byte // a whole record (a real one, from testdata) in place of cna and adp
 	nvd             []cve5NVD
 	kev             [2]string
@@ -52,8 +54,12 @@ func runCVE5(t *testing.T, cve string, c cve5Case) {
 		if c.adp != "" {
 			adp = `,"adp":[` + c.adp + `]`
 		}
+		desc := ""
+		if c.desc != "" {
+			desc = `"descriptions":[{"lang":"en","value":"` + c.desc + `"}],`
+		}
 		raw = []byte(`{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"` + cve + `","state":"PUBLISHED","assignerShortName":"` +
-			c.assigner + `"},"containers":{"cna":{"affected":[` + c.cna + `]}` + adp + `}}`)
+			c.assigner + `"},"containers":{"cna":{` + desc + `"affected":[` + c.cna + `]}` + adp + `}}`)
 	}
 	rec, err := feeds.ParseCVERecord(raw, cve)
 	if err != nil {
@@ -98,6 +104,8 @@ func runCVE5(t *testing.T, cve string, c cve5Case) {
 	for i, p := range c.probes {
 		got := ""
 		switch {
+		case p.os != "":
+			got = matchOnSystem(t, feed, inv, ids[i], cve, c.kev[0] != "", p.os)
 		case slices.Contains(openFindings(t, s, ids[i]), cve):
 			got = "open"
 		case s.count(`SELECT count(*) FROM fnd_question WHERE asset_id = ? AND cve = ?`, ids[i], cve) > 0:
@@ -112,9 +120,51 @@ func runCVE5(t *testing.T, cve string, c cve5Case) {
 		if !ok {
 			var asked string
 			_ = s.d.DB.Reader().QueryRowContext(ctx, `SELECT kind || ' ' || ifnull(detail, '') FROM fnd_question WHERE asset_id = ? AND cve = ?`, ids[i], cve).Scan(&asked)
-			t.Errorf("%s %s: %s, want %s (rows %s) %s", c.product, p.version, got, p.want, rowsText(rec.Ranges), asked)
+			t.Errorf("%s %s%s: %s, want %s (rows %s) %s", c.product, p.version, onSystem(p.os), got, p.want, rowsText(rec.Ranges), asked)
 		}
 	}
+}
+
+func onSystem(os string) string {
+	if os == "" {
+		return ""
+	}
+	return " on " + os
+}
+
+// matchOnSystem is what the match of device id gives cve when the device's own agent reports system os and the line (its first) is the
+// agent's: "open" (a match), "na" (not affected with a proof) or "silent" (neither: nothing opens, or a question).
+func matchOnSystem(t *testing.T, feed findingsFeeds, inv findingsInventory, id, cve string, listed bool, os string) string {
+	t.Helper()
+	ctx := t.Context()
+	a, ok, err := inv.MatchInput(ctx, id)
+	if err != nil || !ok || len(a.Software) == 0 {
+		t.Fatalf("match input %s: %v %v", id, ok, err)
+	}
+	a.OS, a.AgentOS = os, os
+	a.Software = slices.Clone(a.Software)
+	a.Software[0].Source = "agent"
+	var vulns []findings.Vuln
+	if listed {
+		vulns, err = feed.Vulns(ctx)
+	} else {
+		vulns, err = feed.MatchSet(ctx, findings.NewMatchScope([]findings.Asset{a}, nil))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	vulns = slices.DeleteFunc(slices.Clone(vulns), func(v findings.Vuln) bool { return v.CVE != cve })
+	res := findings.MatchAsset(a, vulns, map[string]bool{cve: true}, time.Now())
+	has := func(ms []findings.Match) bool {
+		return slices.ContainsFunc(ms, func(m findings.Match) bool { return m.CVE == cve })
+	}
+	switch {
+	case has(res.New) || has(res.Existing):
+		return "open"
+	case has(res.NotAffected):
+		return "na"
+	}
+	return "silent"
 }
 
 // provedNotAffected says the match of device id decides cve not affected with a proof (MatchResult.NotAffected, for a CVE the device has),
@@ -140,16 +190,21 @@ func provedNotAffected(t *testing.T, feed findingsFeeds, inv findingsInventory, 
 	return slices.ContainsFunc(res.NotAffected, func(m findings.Match) bool { return m.CVE == cve })
 }
 
+// probes are versions and what the record says of each, on a line a person added (no system known).
+func probes(pairs ...string) []cve5Probe { return probesOn("", pairs...) }
+
+// probesOn are probes on a device whose own agent reports system os.
+func probesOn(os string, pairs ...string) []cve5Probe {
+	out := make([]cve5Probe, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		out = append(out, cve5Probe{pairs[i], pairs[i+1], os})
+	}
+	return out
+}
+
 func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 	t.Parallel()
 	const acme = `"vendor":"Acme","product":"Gateway"`
-	probes := func(pairs ...string) []cve5Probe {
-		out := make([]cve5Probe, 0, len(pairs)/2)
-		for i := 0; i+1 < len(pairs); i += 2 {
-			out = append(out, cve5Probe{pairs[i], pairs[i+1]})
-		}
-		return out
-	}
 	cases := []cve5Case{
 		// defaultStatus affected: every version not in an unaffected range is affected (complementEntry)
 		{name: "default affected, unaffected below and from a version on", assigner: "acme",
@@ -213,6 +268,13 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 			cna: `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.4","lessThan":"1.6","status":"affected","versionType":"semver"}]},` +
 				`{` + acme + `,"versions":[{"version":"0","lessThan":"2.0","status":"unaffected","versionType":"semver"}]}`,
 			probes: probes("1.3", "na", "1.5", "open", "1.6", "na", "2.1", "undecided")},
+		// the vendor's affected range in one entry that may hold the version (on Windows only, and the line's system is not known) keeps
+		// the vendor's unaffected range in another entry from deciding it (statedUnaffected); on another system, or past every affected
+		// range, the unaffected range decides
+		{name: "an affected range that may hold the version keeps another entry's unaffected range from deciding", assigner: "acme",
+			cna: `{` + acme + `,"platforms":["Windows"],"defaultStatus":"unaffected","versions":[{"version":"1.4","lessThan":"1.6","status":"affected","versionType":"semver"}]},` +
+				`{` + acme + `,"versions":[{"version":"0","lessThan":"2.0","status":"unaffected","versionType":"semver"}]}`,
+			probes: slices.Concat(probes("1.5", "undecided", "1.8", "na"), probesOn("Microsoft Windows 11 Pro", "1.5", "open"), probesOn("Ubuntu 24.04 LTS", "1.5", "na"))},
 		// defaultStatus and status words
 		{name: "defaultStatus unaffected, an included end", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"2.0","lessThanOrEqual":"2.5","status":"affected","versionType":"semver"}]}`,
@@ -237,10 +299,53 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 			cna: `{` + acme + `,"versions":[{"version":"5.29.251","lessThan":"5.29.251","status":"affected","versionType":"custom"},` +
 				`{"version":"5.37.156","lessThan":"5.37.156","status":"affected","versionType":"custom"}]}`,
 			probes: probes("5.29.200", "open", "5.29.251", "notopen", "5.33.0", "open", "5.37.100", "open", "5.37.156", "notopen")},
-		{name: "version equal to lessThan beside other ranges: no version", assigner: "acme",
+		// two items newest first may be two products' releases: trainEnds keeps them unread, in the order written
+		{name: "version equal to lessThan, two trains newest first: not read", assigner: "acme",
+			cna: `{` + acme + `,"versions":[{"version":"5.37.156","lessThan":"5.37.156","status":"affected","versionType":"custom"},` +
+				`{"version":"5.29.251","lessThan":"5.29.251","status":"affected","versionType":"custom"}]}`,
+			probes: probes("5.29.200", "undecided", "5.33.0", "undecided", "5.37.100", "undecided")},
+		// Elastic's Kibana record (CVE-2025-68422): "9.2.0" lessThan "9.2.0" beside its ranges, which NVD reads as exactly 9.2.0. Passed
+		// over, it leaves the list short of an affected statement: the list proves nothing, 9.2.0 above all
+		{name: "version equal to lessThan beside other ranges: passed over, the list is not the vendor's whole word", assigner: "acme",
 			cna: `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"7.0.0","lessThanOrEqual":"7.17.29","status":"affected","versionType":"semver"},` +
+				`{"version":"8.0.0","lessThanOrEqual":"8.19.6","status":"affected","versionType":"semver"},{"version":"9.0.0","lessThanOrEqual":"9.1.6","status":"affected","versionType":"semver"},` +
 				`{"version":"9.2.0","lessThan":"9.2.0","status":"affected","versionType":"semver"}]}`,
-			probes: probes("7.17.20", "open", "8.0.0", "na", "9.2.1", "na")},
+			probes: probes("6.9", "undecided", "7.17.20", "open", "8.0.0", "open", "9.1.5", "open", "9.2.0", "undecided", "9.2.1", "undecided")},
+		// where the CNA writes ranges in the same record, its single "X lessThan X" is that release (Microsoft's, Elastic's): not read
+		{name: "version equal to lessThan alone beside another entry's ranges: not read", assigner: "acme",
+			cna: `{` + acme + `,"versions":[{"version":"9.2.0","lessThan":"9.2.0","status":"affected","versionType":"semver"}]},` +
+				`{"vendor":"Acme","product":"Console","defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"1.4","status":"affected","versionType":"semver"}]}`,
+			probes: probes("9.1.0", "undecided", "9.2.0", "undecided")},
+		// NVD has analysed the CVE: its rows decide, the CNA's form is not read (Node.js's "24.12.0" lessThan "24.12.0", NVD [24.0.0,
+		// 24.12.0): 22.x is not called affected)
+		{name: "version equal to lessThan alone, NVD's rows beside: NVD decides", assigner: "acme",
+			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"24.12.0","lessThan":"24.12.0","status":"affected","versionType":"semver"}]}`,
+			nvd:    []cve5NVD{{cpe: "cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*", startIncl: "24.0.0", endExcl: "24.12.0"}},
+			probes: probes("22.19.0", "notopen", "24.5.0", "open", "24.12.0", "notopen")},
+		{name: "version equal to lessThan alone, NVD's rows beside, an exploited CVE: NVD decides", assigner: "acme", kev: [2]string{"Acme", "Gateway"},
+			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"24.12.0","lessThan":"24.12.0","status":"affected","versionType":"semver"}]}`,
+			nvd:    []cve5NVD{{cpe: "cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*", startIncl: "24.0.0", endExcl: "24.12.0"}},
+			probes: probes("22.19.0", "notopen", "24.5.0", "open", "24.12.0", "notopen")},
+		// the systems the description names (Chrome's "Google Chrome on Android prior to …") are the rows' systems
+		{name: "version equal to lessThan alone, on the one system the description names", assigner: "acme",
+			desc: "Use after free in Acme Gateway on on Android prior to 3.0 allowed a remote attacker to execute code.",
+			cna:  `{` + acme + `,"versions":[{"version":"3.0","lessThan":"3.0","status":"affected","versionType":"custom"}]}`,
+			probes: slices.Concat(probesOn("Android 15", "2.5", "open", "3.0", "notopen"), probesOn("Microsoft Windows 11 Pro", "2.5", "notopen"),
+				probesOn("macOS 15.2", "2.5", "notopen"), probes("2.5", "undecided"))},
+		{name: "version equal to lessThan alone, on the two systems the description names", assigner: "acme",
+			desc: "Inappropriate implementation in Acme Gateway on Mac and Windows prior to 3.0 allowed a remote attacker to spoof the UI.",
+			cna:  `{` + acme + `,"versions":[{"version":"3.0","lessThan":"3.0","status":"affected","versionType":"custom"}]}`,
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "2.5", "open"), probesOn("macOS 15.2", "2.5", "open"),
+				probesOn("Ubuntu 24.04 LTS", "2.5", "notopen"))},
+		{name: "version equal to lessThan alone, the description names no system: every system", assigner: "acme",
+			desc:   "Use after free in Acme Gateway prior to 3.0 allowed a remote attacker to execute code.",
+			cna:    `{` + acme + `,"versions":[{"version":"3.0","lessThan":"3.0","status":"affected","versionType":"custom"}]}`,
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "2.5", "open"), probesOn("Ubuntu 24.04 LTS", "2.5", "open"), probes("2.5", "open"))},
+		// a system Vedette has no word for: which devices it means is not known, so the entry is not read (as before)
+		{name: "version equal to lessThan alone, on a system outside the vocabulary: not read", assigner: "acme",
+			desc:   "Out of bounds read in Acme Gateway on ChromeOS prior to 3.0 allowed a remote attacker to read memory.",
+			cna:    `{` + acme + `,"versions":[{"version":"3.0","lessThan":"3.0","status":"affected","versionType":"custom"}]}`,
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "2.5", "undecided"), probes("2.5", "undecided"))},
 		// changes, git, platforms, modules, CPEs and ADPs
 		{name: "changes at the end of the range: the fix", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"2.0","status":"affected","changes":[{"at":"2.0","status":"unaffected"}]}]}`,
@@ -310,13 +415,7 @@ func TestCVE5Golden_RealRecords(t *testing.T) {
 		}
 		return b
 	}
-	pr := func(pairs ...string) []cve5Probe {
-		out := make([]cve5Probe, 0, len(pairs)/2)
-		for i := 0; i+1 < len(pairs); i += 2 {
-			out = append(out, cve5Probe{pairs[i], pairs[i+1]})
-		}
-		return out
-	}
+	pr := probes
 	cases := []struct {
 		cve string
 		c   cve5Case
@@ -328,11 +427,30 @@ func TestCVE5Golden_RealRecords(t *testing.T) {
 		{"CVE-2026-72198", cve5Case{vendor: "Linux", product: "Kernel", probes: pr("5.0.3", "open", "6.1.192", "na", "6.18.63", "na", "7.1.2", "open", "7.1.5", "na", "7.2.1", "na")}},
 		// the stable branch's entry lists 6.18.40 to before 6.18.64 affected (a backport): 6.18.63 stays affected
 		{"CVE-2026-138825", cve5Case{vendor: "Linux", product: "Kernel", probes: pr("6.18.63", "open", "6.18.64", "na", "6.18.30", "na")}},
-		// Chrome's "148.0.7778.216" lessThan "148.0.7778.216": every version before it. A later version is past the CNA's fix; beside NVD's
-		// exact row the record's list (no defaultStatus) only says "affected", so what decides it is the rule of a release after a fix
-		// (what the match no longer opens), not the record (notopen)
+		// Chrome's "148.0.7778.216" lessThan "148.0.7778.216" ("Google Chrome on Android prior to …"), and NVD's row of that one release:
+		// NVD has analysed the CVE, so its row decides and the CNA's form is not read (the release before it is no finding)
 		{"CVE-2026-10014", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:google:chrome:148.0.7778.216:*:*:*:*:*:*:*"}},
-			vendor: "Google", product: "Chrome", probes: pr("148.0.7778.200", "open", "158.0.8127.108", "notopen")}},
+			vendor: "Google", product: "Chrome", probes: slices.Concat(probes("148.0.7778.200", "notopen", "158.0.8127.108", "notopen"),
+				probesOn("Microsoft Windows 11 Pro", "148.0.7778.200", "notopen"))}},
+		// no NVD row: "159.0.8154.58" lessThan "159.0.8154.58" is every version before it, on every system ("Google Chrome prior to …")
+		{"CVE-2026-148123", cve5Case{vendor: "Google", product: "Chrome",
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "158.0.8127.108", "open", "159.0.8154.58", "notopen"), probesOn("macOS 15.2", "158.0.8127.108", "open"))}},
+		// "Google Chrome on on Windows prior to …": Windows only
+		{"CVE-2026-148108", cve5Case{vendor: "Google", product: "Chrome",
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "158.0.8127.108", "open"), probesOn("macOS 15.2", "158.0.8127.108", "notopen"))}},
+		// "Use after free in WebView in Google Chrome on on Android prior to …": Android only, never Chrome on Windows
+		{"CVE-2026-147875", cve5Case{vendor: "Google", product: "Chrome",
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "158.0.8127.108", "notopen"), probesOn("Android 15", "158.0.8127.108", "open"))}},
+		// "Google Chrome on ChromeOS prior to …": a system Vedette has no word for, so the entry is not read
+		{"CVE-2026-12026", cve5Case{vendor: "Google", product: "Chrome", probes: probesOn("Microsoft Windows 11 Pro", "149.0.7827.100", "notopen")}},
+		// Elastic's "9.2.0" lessThan "9.2.0" beside Kibana's ranges: passed over, the list no longer proves 9.2.0 (or anything) not affected
+		{"CVE-2025-68422", cve5Case{vendor: "Elastic", product: "Kibana",
+			probes: probes("8.19.6", "open", "9.1.5", "open", "9.2.0", "undecided", "9.2.1", "undecided")}},
+		// and with NVD's rows of the time (NVD reads the item as exactly 9.2.0: one release, which a line a person added is asked about,
+		// as for any CVE NVD lists by exact releases): never proved not affected
+		{"CVE-2025-68422/nvd", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:elastic:kibana:*:*:*:*:*:*:*:*", startIncl: "9.0.0", endExcl: "9.1.7"},
+			{cpe: "cpe:2.3:a:elastic:kibana:9.2.0:*:*:*:*:*:*:*"}},
+			vendor: "Elastic", product: "Kibana", probes: probes("9.1.5", "open", "9.2.0", "undecided", "9.2.1", "notopen")}},
 		// Microsoft's "Windows 11 Version 25H2" is windows_11_25h2: the record's builds reach the Windows matcher (an exploited CVE)
 		{"CVE-2026-105519", cve5Case{kev: [2]string{"Microsoft", "Windows"}, vendor: "Microsoft", product: "Windows 11 25H2",
 			probes: pr("10.0.26200.10075", "open", "10.0.26200.10251", "notopen")}},
@@ -342,17 +460,28 @@ func TestCVE5Golden_RealRecords(t *testing.T) {
 		// Mozilla states Firefox from 140.12 on unaffected; NVD's rows name the ESR edition only
 		{"CVE-2026-12329", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:mozilla:firefox:*:*:*:*:esr:*:*:*", startIncl: "140.0", endExcl: "140.12.0"}},
 			vendor: "Mozilla", product: "Firefox", probes: pr("160.0", "na")}},
+		// Mozilla states only the unaffected releases of each train (115.34.1 on, 140.9.1 on, 149.0.2 on): 160.0 is not affected. NVD names
+		// the affected builds one by one (149.0.1 of the plain edition), which a line a person added is asked about
+		{"CVE-2026-5731", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:mozilla:firefox:115.34.0:*:*:*:esr:*:*:*"}, {cpe: "cpe:2.3:a:mozilla:firefox:140.9.0:*:*:*:esr:*:*:*"},
+			{cpe: "cpe:2.3:a:mozilla:firefox:149.0.1:*:*:*:-:*:*:*"}},
+			vendor: "Mozilla", product: "Firefox", probes: probes("149.0.1", "undecided", "149.0.2", "na", "160.0", "na")}},
+		// Jenkins: affected except 2.568.3 to the end of the 2.568 LTS line and 2.580 on (complementEntry), beside NVD's rows
+		{"CVE-2026-84645", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:lts:*:*:*", endExcl: "2.568.3"}, {cpe: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:-:*:*:*", endExcl: "2.580"}},
+			// 2.568.3: the vendor states it unaffected, NVD's row of the weekly line ("-": before 2.580) may hold it, and the line
+			// states no edition: the vendor's word against NVD's is not closed by itself
+			vendor: "Jenkins", product: "Jenkins", probes: probes("2.568.2", "open", "2.568.3", "undecided", "2.575", "open", "2.579", "open", "2.580", "na", "2.590", "na")}},
 		// the Apache Software Foundation's complete list on an exploited CVE: 2.4.62 is past it and NVD's range
 		{"CVE-2024-38474", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", startIncl: "2.4.0", endExcl: "2.4.60"},
 			{cpe: "cpe:2.3:o:netapp:clustered_data_ontap:9.0:*:*:*:*:*:*:*"}},
 			kev: [2]string{"Apache", "HTTP Server"}, vendor: "Apache", product: "HTTP Server", probes: pr("2.4.59", "open", "2.4.62", "na")}},
 	}
 	for _, x := range cases {
+		cve, _, _ := strings.Cut(x.cve, "/")
 		t.Run(x.cve, func(t *testing.T) {
 			t.Parallel()
 			c := x.c
-			c.raw = read(x.cve)
-			runCVE5(t, x.cve, c)
+			c.raw = read(cve)
+			runCVE5(t, cve, c)
 		})
 		// the same shape on a synthetic vendor: the reading is the standard's, not the product's
 		if x.cve == "CVE-2026-72198" {
@@ -484,5 +613,80 @@ func TestCVE5Golden_ExploitedListRowsReachALineNamedByItsCPE(t *testing.T) {
 	res := findings.MatchAsset(a, vulns, map[string]bool{cve: true}, time.Now())
 	if !slices.ContainsFunc(res.NotAffected, func(m findings.Match) bool { return m.CVE == cve }) {
 		t.Fatalf("Apache httpd 2.4.62: not proved not affected (unlisted %d, unchecked %d, rows %+v)", len(res.Unlisted), len(res.Unchecked), vulns[0].Affected)
+	}
+}
+
+// The closing gate reads a range the vendor states unaffected for a product without a version scheme (the generic comparison's
+// stated-unaffected proof): a finding an earlier reading opened (Acme Gateway 2.5 inside "before 3.0") closes once the vendor's own
+// record states 2.0 on unaffected. The same statement from a third-party CNA or an ADP proves nothing: the finding is held, not closed.
+func TestCVE5Gate_TheVendorsStatedRangeCloses(t *testing.T) {
+	t.Parallel()
+	const stated = `{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.0","lessThanOrEqual":"*","status":"unaffected","versionType":"semver"}]}`
+	for _, c := range []struct {
+		name, assigner, cna, adp string
+		closed                   bool
+	}{
+		{name: "the vendor's own record", assigner: "acme", cna: stated, closed: true},
+		{name: "a third-party CNA", assigner: "VulnCheck", cna: stated},
+		{name: "an ADP", assigner: "mitre", cna: `{"vendor":"n/a","product":"n/a","versions":[{"version":"n/a","status":"affected"}]}`,
+			adp: `{"providerMetadata":{"shortName":"CISA-ADP"},"affected":[` + stated + `]}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			const cve = "CVE-2026-72995"
+			s := newStack(t)
+			ctx := t.Context()
+			old := []feeds.Range{{CVE: cve, Origin: feeds.OriginCNA, Vendor: "acme", Product: "gateway", EndExcl: "3.0", DefaultStatus: feeds.DefaultUnaffected}}
+			err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+				if err := seedNVD(ctx, tx, cve, time.Now().AddDate(0, -1, 0), 7.5); err != nil {
+					return err
+				}
+				return storeRecordRanges(ctx, tx, cve, "acme", old)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := s.d.Inventory.AddDevice(ctx, "it@acme.example", inventory.AddInput{Vendor: "Acme", Product: "Gateway", Version: "2.5", Name: "dev", IP: "192.0.2.41"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.d.Findings.Reconcile(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(openFindings(t, s, r.ID), cve) {
+				t.Fatal("the earlier reading opens a finding")
+			}
+			adp := ""
+			if c.adp != "" {
+				adp = `,"adp":[` + c.adp + `]`
+			}
+			rec, err := feeds.ParseCVERecord([]byte(`{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"`+cve+`","state":"PUBLISHED","assignerShortName":"`+
+				c.assigner+`"},"containers":{"cna":{"affected":[`+c.cna+`]}`+adp+`}}`), cve)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve_range WHERE cve = ?`, cve); err != nil {
+					return err
+				}
+				return storeRecordRanges(ctx, tx, cve, rec.Assigner, rec.Ranges)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.d.Findings.Reconcile(ctx); err != nil {
+				t.Fatal(err)
+			}
+			var state, resolution string
+			if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT state, ifnull(resolution, '') FROM fnd_finding WHERE asset_id = ? AND cve = ?`, r.ID, cve).Scan(&state, &resolution); err != nil {
+				t.Fatal(err)
+			}
+			if closed := state == "handled" && resolution == "not_relevant"; closed != c.closed {
+				t.Fatalf("finding %s %s, want closed by the gate %v (rows %s)", state, resolution, c.closed, rowsText(rec.Ranges))
+			}
+			if !c.closed && state != "open" {
+				t.Fatalf("finding %s %s: held open without a proof, never closed", state, resolution)
+			}
+		})
 	}
 }

@@ -359,7 +359,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `StatementScheme`): a third party's states what it looked at. The vendor's rows speak for a release line they start or end in, or that
   lies inside one of them (a range from an earlier line to a later one: the kernel's "2.6.12" lessThan "6.1.191" holds 5.0; `namesLine`),
   and a range that starts at a release of the version's own train decides it with the ranges that end there (`versionscheme.Judge`: the
-  kernel's "7.2" lessThan "7.3.4" holds 7.2.1 beside a stable branch's "7.1.5" lessThan "7.2"). For a product without a version scheme the
+  kernel's "7.2" lessThan "7.3.4" holds 7.2.1 beside a stable branch's "7.1.5" lessThan "7.2"); it only adds affected versions: where no
+  range ends in the train, release order decides over every range ("6.4.10" lessThan "6.5" beside "6.2" lessThan "6.6.160" leaves 6.4.5
+  affected). For a product without a version scheme the
   ranges the product's own CNA states unaffected (`Vuln.StatedUnaffected`, feeds INV-35) are read by the generic comparison the same
   way (`statedUnaffected`): after every other reading left the line undecided or decided it without a proof, a version inside one is not
   affected, unless a row that names the line (NVD's, the record's, by the line's names or the exploited list's key) may hold it (its
@@ -367,8 +369,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   row of the product was lost (`lostRow`); a row of the other Mozilla edition that says nothing of the line's own (`unspoken`) is about
   another build. Such a range reaches the line as a row naming it does (`nvdReaches`, `speakRows`, `entryVendors`), so a record that
   states only unaffected versions decides the versions it names; the note names the vendor and the range ("Not affected: mozilla's own
-  CVE record states versions from 140.12 on of Firefox not affected"). `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`
-  (cmd/vedette). Where the vendor's affected ranges start also decides "not affected" (Junos OS only: the one scheme whose
+  CVE record states versions from 140.12 on of Firefox not affected"). The closing gate reads the same ranges as the vendor's proofs
+  (`rangeProofs`, `ProofStatedUnaffected`): only the product's own CNA's close a finding; a third party's or an ADP's leave it held.
+  `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`, `TestCVE5Gate_TheVendorsStatedRangeCloses` (cmd/vedette). Where the vendor's affected ranges start also decides "not affected" (Junos OS only: the one scheme whose
   first release of a branch is read, `branchStart`; the proof says "NVD lists" when NVD's rows are the ones read):
   when every one of them has a start and the version is older than the first, and that first start is a release inside its branch
   (Juniper's "23.2 versions from 23.2R2-S1 before 23.2R2-S5"), the flaw came in with it and the older release is not affected

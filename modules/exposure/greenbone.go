@@ -948,6 +948,9 @@ type gbOutcome struct {
 	// where the facts were read (openVASCoverage).
 	given       map[string][]int
 	factsUnread map[string]bool
+	// cut are the issue keys of the results OpenVAS reported that the cap of rows a scan keeps left out (gbCut): still there, so
+	// their issues are not gone, though this scan does not show them.
+	cut map[string]bool
 }
 
 // gbRunOf is the state of OpenVAS over several addresses of a domain: stopped, else ended, else partial, else done, else failed,
@@ -1555,6 +1558,26 @@ func sanitizeGreenbone(in []GreenboneRow) []GreenboneRow {
 	})
 	if len(out) > maxGreenboneRows {
 		out = out[:maxGreenboneRows]
+	}
+	return out
+}
+
+// gbCut is the issue keys (openvasIssue) of the results of all that sanitizeGreenbone kept out of kept for its cap of maxGreenboneRows,
+// nil when it kept every one it could read.
+func gbCut(all, kept []GreenboneRow) map[string]bool {
+	in := map[string]bool{}
+	for _, r := range kept {
+		in[openvasIssue(r).key] = true
+	}
+	var out map[string]bool
+	for _, r := range all {
+		r, ok := cleanGreenboneRow(r)
+		if k := openvasIssue(r).key; ok && !in[k] {
+			if out == nil {
+				out = map[string]bool{}
+			}
+			out[k] = true
+		}
 	}
 	return out
 }

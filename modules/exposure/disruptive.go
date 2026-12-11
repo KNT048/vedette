@@ -158,7 +158,7 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 			ran = true
 			done := slices.DeleteFunc(slices.Clone(ports), func(p int) bool { return slices.Contains(res.Unfinished, p) })
 			for _, p := range done {
-				finished[portKey(k, p)] = true
+				finished[scriptPortKey(k, p)] = true
 			}
 			if len(done) == len(open[k]) {
 				finished[k] = true
@@ -213,7 +213,7 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 }
 
 // writeDisruptive writes the issues of the disruptive scripts of a scan whose other rows are written: what they confirmed, and, where
-// they finished (finished: "ip:port" of each port, and "ip" of an address whose every open port they finished on), the earlier
+// they finished (finished: scriptPortKey of each port, and "ip" of an address whose every open port they finished on), the earlier
 // findings of these scripts they no longer confirm are gone.
 func (s *Service) writeDisruptive(ctx context.Context, t Target, runID string, rows []ScriptRow, finished map[string]bool) ([]NewIssue, error) {
 	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
@@ -224,7 +224,7 @@ func (s *Service) writeDisruptive(ctx context.Context, t Target, runID string, r
 			return false
 		}
 		if x.service {
-			return x.seen && finished[portKey(x.ip, x.port)]
+			return x.seen && finished[scriptPortKey(x.ip, x.port)]
 		}
 		return finished[ipKey(x.ip)]
 	}

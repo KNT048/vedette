@@ -329,7 +329,7 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 			incomplete(ctx, stepKeyNuclei, c.wafWhy)
 		}
 		c.TemplatesRan = append(c.TemplatesRan, covered...)
-		c.NotChecked = append(c.NotChecked, gaveUpLines(ip.String(), res.Results)...)
+		c.NotChecked = append(c.NotChecked, gaveUpLines(ip.String(), jobs, res.Results)...)
 		line := templatesLine(jobs, rows, sentIDs(res.Sent), notKept)
 		if st.Mode.Full {
 			line = fullLine(jobs, rows, sentIDs(res.Sent))
@@ -381,12 +381,13 @@ func TemplatesCovered(ip netip.Addr, jobs []TemplateJob, res TemplateScan) []str
 	return out
 }
 
-// gaveUpLines are the "Not checked" lines of the ports nuclei gave up as unresponsive while their templates ran (TemplateResult.GaveUp):
-// one per port with how many templates reported no match there, which TemplatesCovered does not take as clear.
-func gaveUpLines(ip string, res []TemplateResult) []NotCheckedRow {
+// gaveUpLines are the "Not checked" lines of the ports of jobs nuclei gave up as unresponsive while their templates ran
+// (TemplateResult.GaveUp): one per port with how many templates reported no match there, which TemplatesCovered does not take as
+// clear. A result of a port no job named is the scanner's error, said by no line (TemplatesCovered drops it the same way).
+func gaveUpLines(ip string, jobs []TemplateJob, res []TemplateResult) []NotCheckedRow {
 	by := map[int]map[string]bool{}
 	for _, r := range res {
-		if r.GaveUp && r.Outcome == OutcomeNoMatch && !r.Elsewhere {
+		if r.GaveUp && r.Outcome == OutcomeNoMatch && !r.Elsewhere && slices.ContainsFunc(jobs, func(j TemplateJob) bool { return j.Port == r.Port }) {
 			if by[r.Port] == nil {
 				by[r.Port] = map[string]bool{}
 			}

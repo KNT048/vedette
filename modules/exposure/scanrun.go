@@ -952,7 +952,9 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	}
 	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
+	all := o.rows
 	o.rows = sanitizeGreenbone(o.rows)
+	o.cut = gbCut(all, o.rows)
 	ex.content.Greenbone = append(ex.content.Greenbone, o.rows...)
 	ex.content.Checks = append(ex.content.Checks, o.checks...)
 	ex.content.NotChecked = append(slices.DeleteFunc(ex.content.NotChecked, func(n NotCheckedRow) bool { return n.Kind == "greenbone" && n.Text == gbPending }), o.not...)
@@ -995,7 +997,8 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 // openVASCoverage is where OpenVAS finished in one step: each address it scanned to the end (done; a scan its cap or OpenVAS itself
 // cut short did not look everywhere), on the ports its task was given there (gbOutcome.given: the open ports this scan found, without
 // those that stopped answering earlier in the run or that the settings skip, which OpenVAS never saw) and the address as a whole; a
-// configuration fact only where the facts were read (gbOutcome.factsUnread). nil when it finished nowhere.
+// configuration fact only where the facts were read (gbOutcome.factsUnread); never a result the cap of rows left out (gbOutcome.cut).
+// nil when it finished nowhere.
 func openVASCoverage(t Target, o gbOutcome) coverFunc {
 	done := func(st string) bool { return st == GBRunDone }
 	addrs := map[string]bool{}
@@ -1019,6 +1022,9 @@ func openVASCoverage(t Target, o gbOutcome) coverFunc {
 	return func(x issueWhere) bool {
 		if oid, _, _ := strings.Cut(x.key, "@"); isFactOID(strings.SplitN(oid, ":", 2)[0]) && o.factsUnread[ipKey(x.ip)] {
 			return false // its key is "<oid>:<port>@<ip>" or "<oid>@<ip>": the facts of that address were not read this time
+		}
+		if o.cut[x.key] { // OpenVAS reported it; only the cap of rows kept it out of this scan's results
+			return false
 		}
 		return addrs[ipKey(x.ip)] && (x.port == 0 || given[portKey(x.ip, x.port)])
 	}

@@ -79,6 +79,9 @@ type (
 		// ("core:" for WordPress itself). Its issue is keyed by site, and goes only by the coverage of that site's reads. Not stored.
 		Site      string `json:"-"`
 		Component string `json:"-"`
+		// Web is where ZAP read the version of a row it gave (a JavaScript library, a Server or X-Powered-By header); nil for one nmap
+		// read. Kept with the match issue (IssueMatch.Web), never served.
+		Web *IssueWeb `json:"-"`
 	}
 	// GapRow is a service whose product has exploited CVEs that only a version would decide, and nmap read no version.
 	GapRow struct {
@@ -522,7 +525,7 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 		} else {
 			for _, r := range got {
 				if !slices.Contains(unfinished, r.Port) {
-					c.ScriptsRan = append(c.ScriptsRan, portKey(ip.String(), r.Port))
+					c.ScriptsRan = append(c.ScriptsRan, scriptPortKey(ip.String(), r.Port))
 				}
 			}
 		}

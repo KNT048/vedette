@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -844,7 +845,8 @@ func matchIssues(rows []VulnRow) []issueIn {
 		in := issueIn{engine: EngineMatch, key: key, port: port, severity: sev, cves: []string{r.CVE},
 			title:  clipText(firstOf(r.Name, r.CVE), 300),
 			detail: IssueDetail{Description: r.Summary, Evidence: []string{fmt.Sprintf("%s:%d (%s)", r.IP, r.Port, r.Basis)}},
-			match:  &IssueMatch{Basis: r.Basis, Backport: r.Backport != "", Product: clipText(r.Product, 200), Version: clipText(r.Version, 100), FixedIn: clipText(r.FixedIn, 100)}}
+			match: &IssueMatch{Basis: r.Basis, Backport: r.Backport != "", Product: clipText(r.Product, 200), Version: clipText(r.Version, 100), FixedIn: clipText(r.FixedIn, 100),
+				Web: r.Web}}
 		if _, err := netip.ParseAddr(r.IP); err == nil {
 			in.ip = r.IP
 		} else {
@@ -983,7 +985,8 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			continue
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT i.id, i.key, i.service_id IS NOT NULL, coalesce(x.ip, ''), coalesce(x.port, 0), coalesce(json_extract(i.detail, '$.zap.pass'), ''), coalesce(json_extract(i.detail, '$.zap.disruptive'), 0) = 1,
-			coalesce(json_extract(i.detail, '$.zap.ajax'), 0) = 1, coalesce(json_extract(i.detail, '$.evidence'), '[]'), coalesce(json_extract(i.detail, '$.match.basis'), '') FROM exp_issue i
+			coalesce(json_extract(i.detail, '$.zap.ajax'), 0) = 1, coalesce(json_extract(i.detail, '$.evidence'), '[]'), coalesce(json_extract(i.detail, '$.match.basis'), ''),
+			coalesce(json_extract(i.detail, '$.match.web'), ''), coalesce(json_extract(i.detail, '$.match.product'), ''), coalesce(json_extract(i.detail, '$.description'), '') FROM exp_issue i
 			LEFT JOIN exp_service x ON x.id = i.service_id WHERE i.target_id = ? AND i.engine = ? AND i.state = 'open'`, target, string(e))
 		if err != nil {
 			return nil, nil, fmt.Errorf("issues of %s: %w", e, err)
@@ -992,13 +995,19 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 		for rows.Next() {
 			var id string
 			var w issueWhere
-			var evidence string
-			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port, &w.pass, &w.disruptive, &w.ajax, &evidence, &w.basis); err != nil {
+			var evidence, web string
+			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port, &w.pass, &w.disruptive, &w.ajax, &evidence, &w.basis, &web, &w.product, &w.description); err != nil {
 				_ = rows.Close()
 				return nil, nil, err
 			}
 			if e == EngineZAP && json.Unmarshal([]byte(evidence), &w.evidence) != nil {
 				w.evidence, w.evidenceBad = nil, true // unreadable: as if under every path skipped, never gone because of one
+			}
+			if e == EngineMatch { // how its CVE was matched and where ZAP read it (matchSource); unreadable: as an issue stored before them
+				_ = json.Unmarshal([]byte(evidence), &w.evidence)
+				if web != "" && json.Unmarshal([]byte(web), &w.web) != nil {
+					w.web = nil
+				}
 			}
 			if w.service {
 				w.seen = seenNow[svcIDs[portKey(w.ip, w.port)]]
@@ -1093,12 +1102,19 @@ type issueWhere struct {
 	// evidence are a ZAP issue's URLs (IssueDetail.Evidence): one under a web path this run skipped was not looked at again
 	evidence    []string
 	evidenceBad bool // the evidence could not be read
-	// basis is how a match issue's CVE was matched (IssueMatch.Basis): "js_library" is ZAP's read of a page, the rest a service's
-	basis string
+	// basis, web and product are how a match issue's CVE was matched and where ZAP read it (IssueMatch), description its summary
+	// (IssueDetail): matchSource tells a version nmap read from one ZAP read, for an issue stored before IssueMatch too
+	basis, product, description string
+	web                         *IssueWeb
 }
 
 // coverFunc says the engine probed where the issue is in this run: only then does an issue it no longer reports go.
 type coverFunc func(issueWhere) bool
+
+// scriptPortKey is one port of an address among the places nmap's scripts ran to the end (Content.ScriptsRan, the disruptive step's
+// finished set): "ip|port", a shape no address takes, so it never reads as an address whose every port they ran on (the address
+// alone), whatever the address family.
+func scriptPortKey(ip string, port int) string { return ipKey(ip) + "|" + strconv.Itoa(port) }
 
 // keyAddr is the address an issue's key names when it is about no service: OpenVAS's "<oid>@<ip>", a script finding's
 // "nse:<ip> <script>:<title>".
@@ -1126,16 +1142,22 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	for _, x := range c.Certs { // the certificates this run's handshakes read: "name" (port 443) or "name:port"
 		certRead[x.Host] = true
 	}
-	for _, k := range c.ScriptsRan { // an address ("ip": every port of it) or one port ("ip:port")
+	for _, k := range c.ScriptsRan { // an address ("ip": every port of it) or one port (scriptPortKey)
 		scripted[ipKey(k)] = true
 	}
 	for _, k := range c.TemplatesRan {
 		tplRan[k] = true
 	}
-	rootsRead := map[string]bool{} // the ports whose page this run read (rootRead): an admin page is judged only there
+	pagesRead := map[string]bool{} // "<pageKey> <ip>": the pages the surface scan read at that address (an admin page's own URL)
+	for _, r := range c.PagesRead {
+		if k, ok := pageKey(r.URL); ok {
+			pagesRead[k+" "+ipKey(r.IP)] = true
+		}
+	}
+	ports := map[string]PortRow{}
 	for _, p := range c.Ports {
-		if p.LastSeen == "" && rootRead(p) {
-			rootsRead[portKey(p.IP, p.Port)] = true
+		if p.LastSeen == "" {
+			ports[portKey(p.IP, p.Port)] = p
 		}
 	}
 	pages, activePages, disruptivePages := map[string]bool{}, map[string]bool{}, map[string]bool{}
@@ -1168,43 +1190,86 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			skippedPaths[site] = append(skippedPaths[site], prefix)
 		}
 	}
-	// The ports where the comparison with exploited CVEs could decide this run. A service nmap identified: the comparison looks it up
-	// by the CPE nmap printed, so one without a CPE was never compared, and one whose CVEs need a version nmap did not read (a version
-	// gap) cannot be told apart from an affected one. A version ZAP read in a page's Server or X-Powered-By header decides its port
-	// too (webCompared). A JavaScript library is ZAP's read of a page alone: only a port a page of which ZAP read, with the versions it
-	// read compared, decides its CVE (webRead). An issue elsewhere stays open, as the comparison's lines say.
-	compared, webRead, gap := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for _, g := range w.gaps {
-		gap[portKey(g.IP, g.Port)] = true
-	}
-	for _, r := range c.Services {
-		if k := portKey(r.IP, r.Port); r.CPE != "" && !gap[k] {
-			compared[k] = true
-		}
-	}
 	names := hostAddrs(w.target, c.Hosts)
-	on := func(host string, port int, into map[string]bool) { // a name stands for each address it resolved to in this run
+	on := func(host string, port int, into map[string]bool, suffix string) { // a name stands for each address it resolved to in this run
 		addrs := names[host]
 		if _, err := netip.ParseAddr(host); err == nil {
 			addrs = []string{host}
 		}
 		for _, ip := range addrs {
-			into[portKey(ip, port)] = true
+			into[portKey(ip, port)+suffix] = true
 		}
 	}
-	for hp := range c.webCompared {
+	// The comparison with exploited CVEs decides only where it had what it needs. A service nmap identified: the comparison looks it
+	// up by the CPE nmap printed, so one without a CPE was never compared, and a CVE that needs a version nmap did not read (a version
+	// gap, by CVE) cannot be told apart from an affected one. A version ZAP read in a response header decides only the CVEs of that
+	// header's product (headerRead: "ip:port|<header>|<CPE base>", and "ip:port|<header>" for an issue stored before its product was
+	// kept). A JavaScript library is ZAP's read of a page: its CVE goes where the alert that showed it would go (zapCover), or, stored
+	// before that alert's site was kept, where ZAP read a page of its port with no path left out (webRead). An issue elsewhere stays
+	// open, as the comparison's lines say.
+	cpeRead, gap, headerRead, webRead, pathsLeft := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, g := range w.gaps {
+		for _, cve := range g.CVEs {
+			gap[portKey(g.IP, g.Port)+"|"+cve] = true
+		}
+	}
+	for _, r := range c.Services {
+		if r.CPE != "" {
+			cpeRead[portKey(r.IP, r.Port)] = true
+		}
+	}
+	for k := range c.webCompared { // "host:port|<header>[|<base>]"
+		hp, rest, _ := strings.Cut(k, "|")
 		if host, ps, err := net.SplitHostPort(hp); err == nil {
 			if port, err := strconv.Atoi(ps); err == nil {
-				on(host, port, compared)
+				on(host, port, headerRead, "|"+rest)
 			}
 		}
 	}
 	if c.webVersionsCompared {
 		for _, u := range c.WebPages {
 			if host, port, ok := siteHostPort(u); ok {
-				on(host, port, webRead)
+				on(host, port, webRead, "")
 			}
 		}
+	}
+	for site := range skippedPaths {
+		if host, port, ok := siteHostPort(site); ok {
+			on(host, port, pathsLeft, "")
+		}
+	}
+	zapCover := func(x issueWhere) bool { // an alert of the active rules goes only when the active scan looked at its page again
+		plugin, site, ok := strings.Cut(x.key, "@")
+		if skip := skippedPaths[siteOf(site)]; ok && len(skip) > 0 && (x.evidenceBad || underSkippedPath(x.evidence, skip)) { // seen where this run's passes never requested
+			return false
+		}
+		// One found with the AJAX spider only when the same pass ran it again: a run without it never looked at the pages it found.
+		if x.pass == passActive { // and one of a disruptive rule only when that scan ran the disruptive rules, and never one of a rule the settings left out
+			return ok && activePages[siteOf(site)] && (!x.disruptive || disruptivePages[siteOf(site)]) && (!x.ajax || activeAjaxPages[siteOf(site)]) &&
+				!skippedRules[plugin+"@"+siteOf(site)]
+		}
+		return ok && pages[siteOf(site)] && (!x.ajax || ajaxPages[siteOf(site)])
+	}
+	// adminRead says this run read the admin page at ip:port: the surface scan's request of that very URL at that address got an
+	// answer, and no request of that name on that port got a firewall's block page (INV-48: a name's block page counts for each of
+	// its addresses); or, for a page by the address itself (an appliance's), the deep scan's scripts ran to the end on the port and
+	// read its page or certificate there.
+	adminRead := func(page, ip string, port int) bool {
+		k, ok := pageKey(page)
+		u, err := url.Parse(page)
+		if !ok || err != nil {
+			return false
+		}
+		host := strings.ToLower(u.Hostname())
+		if pageBlocked(c, WebPage{Host: host, Port: port}) {
+			return false
+		}
+		if pagesRead[k+" "+ipKey(ip)] {
+			return true
+		}
+		p := ports[portKey(ip, port)]
+		read := p.Title != "" || p.Server != "" || p.Location != "" || len(p.CertNames) > 0
+		return host == ipKey(ip) && read && (scripted[ipKey(ip)] || scripted[scriptPortKey(ip, port)])
 	}
 	return map[IssueEngine]coverFunc{
 		EngineSurface: func(x issueWhere) bool {
@@ -1213,15 +1278,15 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 				return wpCovered(c, EngineSurface, x.key)
 			case strings.HasPrefix(x.key, keyScript): // the scripts ran to the end on the whole address, or on the issue's own port
 				if x.service {
-					return x.seen && (scripted[ipKey(x.ip)] || scripted[portKey(x.ip, x.port)])
+					return x.seen && (scripted[ipKey(x.ip)] || scripted[scriptPortKey(x.ip, x.port)])
 				}
 				return scripted[ipKey(x.ip)]
 			case strings.HasPrefix(x.key, keyScriptDisruptive): // only a later run of the disruptive scripts closes one (writeDisruptive)
 				return false
 			case strings.HasPrefix(x.key, keyAdminPage):
-				// Only where this run read the page: a port seen open whose page request got no answer (a timeout, a reset) did not
-				// show the admin page is gone.
-				return x.service && x.seen && rootsRead[portKey(x.ip, x.port)]
+				// Only where this run read that page: a port seen open whose request of that URL got no answer (a timeout, a reset),
+				// or got a firewall's block page, did not show the admin page is gone; nor did another name answering on the address.
+				return x.service && x.seen && adminRead(strings.TrimPrefix(x.key, keyAdminPage), x.ip, x.port)
 			case strings.HasPrefix(x.key, keyCertExpiry):
 				// Only a run that read that certificate again: a name that resolved and a port that answered say nothing of a
 				// handshake that failed or timed out, which leaves a certificate that still expires unread.
@@ -1232,32 +1297,52 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 		EngineNuclei: func(x issueWhere) bool { // this template ran to the end on this port and found nothing (TemplatesCovered)
 			return x.ip != "" && tplRan[portKey(x.ip, x.port)+"|"+x.key]
 		},
-		EngineZAP: func(x issueWhere) bool { // an alert of the active rules goes only when the active scan looked at its page again
-			plugin, site, ok := strings.Cut(x.key, "@")
-			if skip := skippedPaths[siteOf(site)]; ok && len(skip) > 0 && (x.evidenceBad || underSkippedPath(x.evidence, skip)) { // seen where this run's passes never requested
-				return false
-			}
-			// One found with the AJAX spider only when the same pass ran it again: a run without it never looked at the pages it found.
-			if x.pass == passActive { // and one of a disruptive rule only when that scan ran the disruptive rules, and never one of a rule the settings left out
-				return ok && activePages[siteOf(site)] && (!x.disruptive || disruptivePages[siteOf(site)]) && (!x.ajax || activeAjaxPages[siteOf(site)]) &&
-					!skippedRules[plugin+"@"+siteOf(site)]
-			}
-			return ok && pages[siteOf(site)] && (!x.ajax || ajaxPages[siteOf(site)])
-		},
-		EngineMatch: func(x issueWhere) bool { // the comparison read the service again this run and could decide there
+		EngineZAP: zapCover,
+		EngineMatch: func(x issueWhere) bool { // the comparison read again what the CVE rests on, and could decide there
 			if strings.Contains(x.key, keyWPMatch) { // a WordPress component's CVE: by the reads of its site, whatever its service (INV-50)
 				return wpCovered(c, EngineMatch, x.key)
 			}
 			if !x.service || !x.seen || w.reusedAt[ipKey(x.ip)] { // nothing closes on the services a reuse gave (INV-47)
 				return false
 			}
-			if x.basis == "js_library" {
-				return webRead[portKey(x.ip, x.port)]
+			k := portKey(x.ip, x.port)
+			switch basis, web := matchSource(x); {
+			case basis == "js_library" && web != nil && web.Site != "": // as the alert of rule 10003 that showed the library
+				return c.webVersionsCompared && zapCover(issueWhere{key: ruleJSLibrary + "@" + web.Site, ajax: web.Ajax, evidence: web.URLs})
+			case basis == "js_library":
+				return webRead[k] && !pathsLeft[k]
+			case web != nil && web.Header != "":
+				base := headerCPE[strings.ToLower(x.product)]
+				if base == "" { // stored before its product was kept: any version of that header decided on the port
+					return headerRead[k+"|"+web.Header]
+				}
+				return headerRead[k+"|"+web.Header+"|"+base] || nmapRead(c.Services, x.ip, x.port, base) && !gap[k+"|"+x.key]
 			}
-			return compared[portKey(x.ip, x.port)]
+			return cpeRead[k] && !gap[k+"|"+x.key]
 		},
 	}
 }
+
+// matchSource is how a match issue's CVE was matched (its stored basis) and where ZAP read it (IssueMatch.Web). An issue stored before
+// either was kept reads its basis from its evidence line ("host:port (js_library)") and its header from its description, which ends
+// with the sentence withWebVersions adds ("… seen in the X-Powered-By header by ZAP.").
+func matchSource(x issueWhere) (string, *IssueWeb) {
+	basis, web := x.basis, x.web
+	if basis == "" && len(x.evidence) > 0 {
+		if i := strings.LastIndexByte(x.evidence[0], '('); i >= 0 && strings.HasSuffix(x.evidence[0], ")") {
+			basis = x.evidence[0][i+1 : len(x.evidence[0])-1]
+		}
+	}
+	if web == nil && basis != "js_library" {
+		if m := headerSentence.FindStringSubmatch(x.description); m != nil {
+			web = &IssueWeb{Header: m[1]}
+		}
+	}
+	return basis, web
+}
+
+// headerSentence is the end of the summary of a CVE matched on a version ZAP read in a response header (withWebVersions).
+var headerSentence = regexp.MustCompile(`The version was seen in the (Server|X-Powered-By) header by ZAP\.$`)
 
 // siteOf is the scheme, host and port of a web address, the one spelling a page and a ZAP site are compared by.
 func siteOf(raw string) string {

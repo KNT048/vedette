@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -189,7 +190,7 @@ func TestUnread_ScriptsCloseOnlyWhereTheirPortFinished(t *testing.T) {
 		t.Fatalf("443 not read: ssl-heartbleed %s, the address's finding %s, 22's finding %s; want open, open, gone",
 			state("ssl-heartbleed"), state("smb-vuln-ms17-010"), state("ssh-weak"))
 	}
-	if !slices.Equal(s.ScriptsRan, []string{ipA + ":22"}) {
+	if !slices.Equal(s.ScriptsRan, []string{scriptPortKey(ipA, 22)}) {
 		t.Fatalf("scripts ran on %q", s.ScriptsRan)
 	}
 	svc.scan = scriptsScan(nil)
@@ -293,18 +294,23 @@ func TestUnread_ACertificateNotReadKeepsItsWarning(t *testing.T) {
 	}
 }
 
-// An admin page is judged only where the scan read the port's page: a port seen open whose page request got no answer keeps the admin
+// An admin page is judged only where the scan read that page: a port seen open whose request of the page got no answer keeps the admin
 // page found there before and says so; a scan that read the page and found no admin page closes it.
 func TestUnread_AnAdminPageNotReadStaysListed(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ip := e.ipTarget()
+	const url = "https://198.51.100.41:8443"
 	page := func(read bool) Content {
-		return Content{Ports: []PortRow{{IP: ip, Port: 8443, Service: "https-alt", HTTP: read}}, Services: []ServiceRow{{IP: ip, Port: 8443, Name: "https", Method: "probed"}}}
+		c := Content{Ports: []PortRow{{IP: ip, Port: 8443, Service: "https-alt", HTTP: read}}, Services: []ServiceRow{{IP: ip, Port: 8443, Name: "https", Method: "probed"}}}
+		if read {
+			c.PagesRead = []PageRead{{URL: url, IP: ip}}
+		}
+		return c
 	}
 	admin := func() map[string]int { return e.issueStates("surface", keyAdminPage) }
 	first := page(true)
-	first.AdminPanels = []AdminRow{{URL: "https://" + ip + ":8443", Product: "pfSense", IP: ip, Port: 8443, Risk: "danger"}}
+	first.AdminPanels = []AdminRow{{URL: url, Product: "pfSense", IP: ip, Port: 8443, Risk: "danger"}}
 	e.replay("xt-i", "2026-11-19T02:00:00.000Z", first)
 	if admin()[IssueOpen] != 1 {
 		t.Fatalf("after the first scan: %v", admin())
@@ -324,6 +330,53 @@ func TestUnread_AnAdminPageNotReadStaysListed(t *testing.T) {
 	}
 }
 
+// Two names on one address and port: the scan asks each name for its own page. The admin page of one is judged only by the read of
+// that name: another name that answered on the address says nothing of it, nor does a firewall's block page answered for it; a read
+// of that very page that found no admin page closes it.
+func TestUnread_AnAdminPageIsJudgedByItsOwnName(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.ctx(), `INSERT INTO exp_target (id, kind, value, origin, scope_mode, method, token, verified_at, created_at)
+			VALUES ('xt-d', 'domain', 'example.com', 'person', 'all', 'dns_txt', '0123456789abcdef', ?, ?)`, store.FormatTS(t0), store.FormatTS(t0))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const ip, www, adm = "198.51.100.51", "https://www.example.com", "https://admin.example.com"
+	scan := func(read ...string) Content {
+		host := func(name string) HostRow {
+			return HostRow{Name: name, IP: ip, Source: "ct", IPs: []HostIP{{IP: ip, Family: "ipv4", Class: ClassPublic, Contacted: true}}}
+		}
+		c := Content{Hosts: []HostRow{host("www.example.com"), host("admin.example.com")}, Ports: []PortRow{{IP: ip, Port: 443, Service: "https", HTTP: true}}}
+		for _, u := range read {
+			c.PagesRead = append(c.PagesRead, PageRead{URL: u, IP: ip})
+		}
+		return c
+	}
+	admin := func() map[string]int { return e.issueStates("surface", keyAdminPage) }
+	first := scan(www, adm)
+	first.AdminPanels = []AdminRow{{URL: adm, Product: "pfSense", IP: ip, Port: 443, Risk: "danger"}}
+	e.replay("xt-d", "2026-11-19T02:00:00.000Z", first)
+	if admin()[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v", admin())
+	}
+	e.replay("xt-d", "2026-11-20T02:00:00.000Z", scan(www)) // the admin name timed out, www answered on the same address
+	if admin()[IssueOpen] != 1 {
+		t.Fatalf("another name's page closed the admin page: %v", admin())
+	}
+	blocked := scan(www, adm) // the admin name was answered by a firewall's challenge page
+	blocked.Blocked = []BlockedPage{{URL: adm, Host: "admin.example.com", IP: ip, Port: 443, Status: 403, WAF: "Cloudflare"}}
+	e.replay("xt-d", "2026-11-21T02:00:00.000Z", blocked)
+	if admin()[IssueOpen] != 1 {
+		t.Fatalf("a firewall's block page closed the admin page: %v", admin())
+	}
+	e.replay("xt-d", "2026-11-22T02:00:00.000Z", scan(www, adm))
+	if admin()[IssueGone] != 1 {
+		t.Fatalf("a read of the admin name's own page that found no admin page did not close it: %v", admin())
+	}
+}
+
 // The comparison with exploited CVEs closes a CVE only where it could decide: a service whose version it needed and nmap did not read
 // (a version gap), or one nmap printed no CPE for (nothing to look up), keeps the CVE found there before; a service read with its
 // version and no match closes it.
@@ -336,17 +389,22 @@ func TestUnread_AComparisonWithoutTheVersionClosesNoCVE(t *testing.T) {
 		return Content{Ports: []PortRow{{IP: ip, Port: 22, Service: "ssh"}},
 			Services: []ServiceRow{{IP: ip, Port: 22, Name: "ssh", Product: "OpenSSH", Version: version, CPE: cpe, Method: "probed"}}}
 	}
-	m := &fakeMatcher{m: Matches{Compared: 1, Listed: 1500, Vulns: []VulnRow{{IP: ip, Port: 22, CVE: cve, Name: "regreSSHion", Basis: "version", Summary: "In range."}}}}
+	const other = "CVE-2023-38408" // decided without the version: not among the CVEs the version gap names
+	m := &fakeMatcher{m: Matches{Compared: 1, Listed: 1500, Vulns: []VulnRow{{IP: ip, Port: 22, CVE: cve, Name: "regreSSHion", Basis: "version", Summary: "In range."},
+		{IP: ip, Port: 22, CVE: other, Name: "ssh-agent", Basis: "product", Summary: "Every version."}}}}
 	e.svc.cfg.Matcher = m
 	match := func() map[string]int { return e.issueStates("match", cve) }
 	e.replay("xt-i", "2026-11-19T02:00:00.000Z", svc("9.6p1", "cpe:/a:openbsd:openssh:9.6p1"))
-	if match()[IssueOpen] != 1 {
-		t.Fatalf("after the first scan: %v", match())
+	if match()[IssueOpen] != 1 || e.issueStates("match", other)[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v, %v", match(), e.issueStates("match", other))
 	}
 	m.m = Matches{Compared: 1, Listed: 1500, Gaps: []GapRow{{IP: ip, Port: 22, Software: "OpenSSH", CVEs: []string{cve}}}}
 	e.replay("xt-i", "2026-11-20T02:00:00.000Z", svc("", "cpe:/a:openbsd:openssh"))
 	if match()[IssueOpen] != 1 {
 		t.Fatalf("a comparison without the version closed the CVE: %v", match())
+	}
+	if got := e.issueStates("match", other); got[IssueGone] != 1 { // the gap holds only the CVEs it names
+		t.Fatalf("the CVE the comparison decided without the version stayed open: %v", got)
 	}
 	m.m = Matches{Listed: 1500}
 	e.replay("xt-i", "2026-11-21T02:00:00.000Z", svc("", ""))
@@ -458,5 +516,208 @@ func TestUnread_AJavaScriptLibraryCVEClosesOnlyOnAPageZAPRead(t *testing.T) {
 	e.rescan(id, runner)
 	if js()[IssueGone] != 2 {
 		t.Fatalf("a run whose ZAP read the pages without the library closed %d of 2", js()[IssueGone])
+	}
+}
+
+// webMatchEnv is a scan of ipA whose port 80 nmap read as Apache httpd 2.4.58 (a CPE, no exploited CVE) and whose page there ZAP
+// reads with report: a JavaScript library, a PHP version in X-Powered-By and an OpenSSL version in Server each name a CVE the list
+// carries when it is the vulnerable one. It returns the fake ZAP, the matcher, the target and the runner's content.
+func webMatchEnv(t *testing.T) (*env, *fakeWeb, *fakeLookupMatcher, string, Content) {
+	t.Helper()
+	e := newEnv(t)
+	added := "2025-01-23"
+	m := &fakeLookupMatcher{
+		listed: map[string]VulnRow{"CVE-2020-11023": {CVE: "CVE-2020-11023", Name: "jQuery XSS", DateAdded: &added}},
+		byCPE:  map[string][]string{"cpe:/a:php:php:8.1.10": {"CVE-2024-4577"}, "cpe:/a:openssl:openssl:3.0.1": {"CVE-2022-3602"}},
+	}
+	e.svc.cfg.Matcher = m
+	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Ports: 98, Services: []ServiceRow{
+		{IP: ipA, Port: 80, Name: "http", Method: "probed", Product: "Apache httpd", Version: "2.4.58", CPE: "cpe:/a:apache:http_server:2.4.58"}}}}
+	w := &fakeWeb{}
+	e.wire(w)
+	return e, w, m, e.committedIP(ipA).ID, Content{Ports: []PortRow{{IP: ipA, Port: 80, Service: "http", HTTP: true}}}
+}
+
+// zapPageWith is ZAP's report of page with the JavaScript library jquery 3.4.1 (lib), and the response headers given.
+func zapPageWith(t *testing.T, page string, lib bool, poweredBy, server string) []byte {
+	t.Helper()
+	var alerts []zapAlert
+	if lib {
+		alerts = append(alerts, zapAlert{PluginID: "10003", Alert: "Vulnerable JS Library", Risk: "2", Confidence: "2",
+			Instances: []map[string]string{{"uri": page + "js/jquery.js", "otherinfo": "The identified library jquery, version 3.4.1 is vulnerable.\nCVE-2020-11023\n"}}})
+	}
+	if poweredBy != "" {
+		alerts = append(alerts, zapAlert{PluginID: "10037", Alert: "X-Powered-By", Risk: "1", Confidence: "2", Instances: []map[string]string{{"uri": page, "evidence": "X-Powered-By: " + poweredBy}}})
+	}
+	if server != "" {
+		alerts = append(alerts, zapAlert{PluginID: "10036", Alert: "Server Leaks Version", Risk: "1", Confidence: "3", Instances: []map[string]string{{"uri": page, "evidence": server}}})
+	}
+	return zapReportOf(t, page, alerts...)
+}
+
+// A CVE of a version ZAP read in a response header rests on that header, not on the server nmap read on the port: a run whose ZAP read
+// no page keeps it although nmap compared the port, and so does a run whose page showed another product's version in another header;
+// only that header showing a version of the same product the comparison decided closes it.
+func TestUnread_AHeaderVersionCVEClosesOnlyByThatHeader(t *testing.T) {
+	t.Parallel()
+	e, w, _, id, runner := webMatchEnv(t)
+	const cve = "CVE-2024-4577"
+	php := func() map[string]int { return e.issueStates("match", cve) }
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.1.10", "") }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v", php())
+	}
+	if n := e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'match' AND key = ? AND json_extract(detail, '$.match.web.header') = 'X-Powered-By'`, cve); n != 1 {
+		t.Fatal("the issue does not keep the header it was read in")
+	}
+	w.report = func(string) []byte { return []byte(`{"site":[]}`) } // nmap read Apache on :80 again; ZAP read no page
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("a run whose ZAP read no page closed the header's CVE through nmap's comparison: %v", php())
+	}
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "", "Apache/2.4.58 (Unix) OpenSSL/3.0.13") }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("another product's version in another header closed the PHP CVE: %v", php())
+	}
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.3.9", "") }
+	e.rescan(id, runner)
+	if php()[IssueGone] != 1 {
+		t.Fatalf("the header showing a version of PHP that matched nothing did not close the CVE: %v", php())
+	}
+}
+
+// Match issues stored before they kept how their CVE was matched: a JavaScript library's is told by its evidence line ("… (js_library)")
+// and a header's by the sentence that ends its description. Neither closes through nmap's comparison of the port; each closes where ZAP
+// read again what it rests on.
+func TestUnread_StoredMatchIssuesWithoutHowTheyMatched(t *testing.T) {
+	t.Parallel()
+	e, w, _, id, runner := webMatchEnv(t)
+	const lib, php = "CVE-2020-11023", "CVE-2024-4577"
+	w.report = func(p string) []byte { return zapPageWith(t, p, true, "PHP/8.1.10", "") }
+	e.rescan(id, runner)
+	if e.issueStates("match", lib)[IssueOpen] != 1 || e.issueStates("match", php)[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v, %v", e.issueStates("match", lib), e.issueStates("match", php))
+	}
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error { // as an older release stored them
+		_, err := tx.ExecContext(e.ctx(), `UPDATE exp_issue SET detail = json_remove(detail, '$.match') WHERE engine = 'match'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.report = func(string) []byte { return []byte(`{"site":[]}`) }
+	e.rescan(id, runner)
+	if e.issueStates("match", lib)[IssueOpen] != 1 || e.issueStates("match", php)[IssueOpen] != 1 {
+		t.Fatalf("a run whose ZAP read no page closed a stored issue: library %v, header %v", e.issueStates("match", lib), e.issueStates("match", php))
+	}
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.3.9", "") }
+	e.rescan(id, runner)
+	if e.issueStates("match", lib)[IssueGone] != 1 || e.issueStates("match", php)[IssueGone] != 1 {
+		t.Fatalf("a run that read the page again did not close the stored issues: library %v, header %v", e.issueStates("match", lib), e.issueStates("match", php))
+	}
+}
+
+// A JavaScript library's CVE goes where the alert that showed the library (rule 10003) would go: not when this run's passes left out
+// the path it was seen under, nor, found with the AJAX spider, when this run's pass did not run it there; and not when the versions ZAP
+// read were not compared.
+func TestUnread_ALibraryCVEFollowsTheCoverageOfItsAlert(t *testing.T) {
+	t.Parallel()
+	const site, page = "https://" + ipA + ":443", "https://" + ipA + "/"
+	lib := issueWhere{key: "CVE-2020-11023", service: true, seen: true, ip: ipA, port: 443, basis: "js_library",
+		web: &IssueWeb{Site: site, URLs: []string{page + "static/js/jquery.js"}}}
+	ajax := lib
+	ajax.web = &IssueWeb{Site: site, URLs: lib.web.URLs, Ajax: true}
+	for _, tc := range []struct {
+		name  string
+		c     Content
+		x     issueWhere
+		close bool
+	}{
+		{"read again", Content{WebPages: []string{page}, webVersionsCompared: true}, lib, true},
+		{"its path left out", Content{WebPages: []string{page}, WebSkippedPaths: []string{site + " /static/"}, webVersionsCompared: true}, lib, false},
+		{"another path left out", Content{WebPages: []string{page}, WebSkippedPaths: []string{site + " /admin/"}, webVersionsCompared: true}, lib, true},
+		{"found with the AJAX spider, read without it", Content{WebPages: []string{page}, webVersionsCompared: true}, ajax, false},
+		{"found with the AJAX spider, read with it", Content{WebPages: []string{page}, WebAjaxPages: []string{page}, webVersionsCompared: true}, ajax, true},
+		{"the versions not compared", Content{WebPages: []string{page}}, lib, false},
+	} {
+		w := scanWrite{target: Target{Kind: KindIP, Value: ipA}, c: tc.c}
+		if got := scanCoverage(w)[EngineMatch](tc.x); got != tc.close {
+			t.Errorf("%s: closes %t, want %t", tc.name, got, tc.close)
+		}
+	}
+}
+
+// nmap's scripts mark a port they finished on in a shape no address takes: on an IPv6 address the port's mark never reads as another
+// address whose every port they finished on.
+func TestUnread_AScriptPortNeverReadsAsAnAddress(t *testing.T) {
+	t.Parallel()
+	w := scanWrite{target: Target{Kind: KindIP, Value: "2001:db8::1"}, c: Content{ScriptsRan: []string{scriptPortKey("2001:db8::1", 1)}}}
+	cover := scanCoverage(w)[EngineSurface]
+	if cover(issueWhere{key: keyScript + "2001:db8::1:1 smb-vuln:x", ip: "2001:db8::1:1"}) {
+		t.Fatal("a port of 2001:db8::1 closed a finding about the address 2001:db8::1:1")
+	}
+	if !cover(issueWhere{key: keyScript + "2001:db8::1 http-vuln:x", service: true, seen: true, ip: "2001:db8::1", port: 1}) {
+		t.Fatal("the port the scripts finished on did not close its finding")
+	}
+}
+
+// The line of a port nuclei gave up names only a port the step asked about: a result of another port is the scanner's error, said
+// nowhere, as TemplatesCovered drops it.
+func TestUnread_TheGivenUpLineNamesOnlyTheJobsPorts(t *testing.T) {
+	t.Parallel()
+	jobs := []TemplateJob{{Port: 80}}
+	res := []TemplateResult{{Port: 80, Template: "a", Outcome: OutcomeNoMatch, GaveUp: true}, {Port: 8443, Template: "b", Outcome: OutcomeNoMatch, GaveUp: true}}
+	got := gaveUpLines(ipA, jobs, res)
+	if len(got) != 1 || !strings.HasPrefix(got[0].Text, "Templates on "+ipA+":80:") {
+		t.Fatalf("lines %+v", got)
+	}
+}
+
+// OpenVAS's results beyond the rows a scan keeps (the highest severity first) are still there: the issue of one the cap left out stays
+// open, while a result the scan kept and no longer reported closes.
+func TestUnread_OpenVASResultsTheCapLeftOutStayOpen(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := e.ipTarget()
+	scan := Content{Ports: []PortRow{{IP: ip, Port: 443, Service: "https"}}, Services: []ServiceRow{{IP: ip, Port: 443, Name: "https", Method: "probed"}}}
+	low := GreenboneRow{IP: ip, Port: "443/tcp", Severity: 4.3, Name: "Low result", OID: "1.3.6.1.4.1.25623.1.0.999", QoD: 80}
+	gone := GreenboneRow{IP: ip, Port: "443/tcp", Severity: 9.8, Name: "Fixed result", OID: "1.3.6.1.4.1.25623.1.0.998", QoD: 80}
+	first := scan
+	first.Greenbone = []GreenboneRow{low, gone}
+	e.replay("xt-i", "2026-11-19T02:00:00.000Z", first)
+	state := func(name string) string {
+		var st string
+		if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT state FROM exp_issue WHERE engine = 'openvas' AND title = ?`, name).Scan(&st); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return st
+	}
+	all := []GreenboneRow{low}
+	for i := range maxGreenboneRows { // more results of a higher severity than the scan keeps
+		all = append(all, GreenboneRow{IP: ip, Port: "443/tcp", Severity: 7.5, Name: fmt.Sprintf("Result %d", i), OID: fmt.Sprintf("1.3.6.1.4.1.25623.1.1.%d", i), QoD: 80})
+	}
+	kept := sanitizeGreenbone(all)
+	o := gbOutcome{rows: kept, cut: gbCut(all, kept), state: GBRunDone, given: map[string][]int{ip: {443}}}
+	if len(o.cut) != 1 || !o.cut[openvasIssue(low).key] {
+		t.Fatalf("cut %v", o.cut)
+	}
+	e.replay("xt-i", "2026-11-20T02:00:00.000Z", scan)
+	var runID string
+	if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT x.run_id FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.target_id = 'xt-i' ORDER BY r.started_at DESC LIMIT 1`).Scan(&runID); err != nil {
+		t.Fatal(err)
+	}
+	tg, err := loadTarget(e.ctx(), e.db.Reader(), "xt-i")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.write(e.ctx(), func(tx *sql.Tx, _ func(string, any)) error {
+		_, err := e.svc.writeOpenVAS(e.ctx(), tx, tg, runID, e.clock.Now(), o, openVASCoverage(tg, o))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if state("Low result") != IssueOpen || state("Fixed result") != IssueGone {
+		t.Fatalf("the result the cap left out %s, the one no longer reported %s; want open and gone", state("Low result"), state("Fixed result"))
 	}
 }

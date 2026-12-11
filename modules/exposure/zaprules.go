@@ -1,6 +1,7 @@
 package exposure
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -368,6 +369,7 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 		port   int
 		header string // "Server" or "X-Powered-By"; "" for a JavaScript library
 		w      WebSoftware
+		web    *IssueWeb // where ZAP read it, kept with the match issue so a later run decides it where ZAP read it again
 	}
 	var js, hdr []hit
 	for _, r := range snap.WebFindings {
@@ -378,8 +380,8 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 		for _, w := range r.Software {
 			switch r.PluginID {
 			case ruleJSLibrary:
-				if len(w.CVEs) > 0 {
-					js = append(js, hit{host: host, port: port, w: w})
+				if len(w.CVEs) > 0 { // the alert's site, sample pages and AJAX mark: the CVE goes where the alert would go
+					js = append(js, hit{host: host, port: port, w: w, web: &IssueWeb{Site: r.Site, URLs: slices.Clone(r.URLs), Ajax: r.Ajax}})
 				}
 			case ruleServerHeader, rulePoweredBy:
 				base := headerCPE[strings.ToLower(w.Product)]
@@ -387,7 +389,7 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 					continue
 				}
 				h := map[string]string{ruleServerHeader: "Server", rulePoweredBy: "X-Powered-By"}[r.PluginID]
-				hdr = append(hdr, hit{host: host, port: port, header: h, w: w})
+				hdr = append(hdr, hit{host: host, port: port, header: h, w: w, web: &IssueWeb{Site: r.Site, Header: h}})
 			}
 		}
 	}
@@ -438,7 +440,7 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 					continue
 				}
 				if add(VulnRow{IP: h.host, Port: h.port, CVE: c, Name: clipText(v.Name, maxWebName), Basis: "js_library", DateAdded: v.DateAdded, Ransomware: v.Ransomware,
-					Summary: jsSummary(h.port, h.w.Product, h.w.Version, c)}) {
+					Summary: jsSummary(h.port, h.w.Product, h.w.Version, c), Web: h.web}) {
 					matched++
 				}
 			}
@@ -451,15 +453,17 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 			failed = s.webVersionsFailed(ctx, snap, err)
 			break
 		}
-		if h.w.Version != "" && len(m.Gaps) == 0 { // the header's version decided its port
+		if h.w.Version != "" && len(m.Gaps) == 0 { // this header's version of this product decided its port
 			if snap.webCompared == nil {
 				snap.webCompared = map[string]bool{}
 			}
-			snap.webCompared[net.JoinHostPort(h.host, strconv.Itoa(h.port))] = true
+			at := net.JoinHostPort(h.host, strconv.Itoa(h.port)) + "|" + h.header
+			snap.webCompared[at], snap.webCompared[at+"|"+headerCPE[strings.ToLower(h.w.Product)]] = true, true
 		}
 		var mine []VulnRow
 		for _, v := range m.Vulns {
 			v.Summary = strings.TrimSpace(v.Summary + " The version was seen in the " + h.header + " header by ZAP.")
+			v.Product, v.Web = cmp.Or(v.Product, h.w.Product), h.web // the header's product: a later run decides it by the same header
 			mine = append(mine, v)
 		}
 		markBackports(mine, []ServiceRow{row})

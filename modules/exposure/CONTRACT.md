@@ -123,17 +123,24 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`WebPages`, `WebActivePages`); a report with no page at the address is a "Not checked" line (`notWebNoPage`, `notActiveNoPage`)
   and the active step does not count the page as attacked. A nuclei template only on a port where it ran to the end and found
   nothing, never in a run in which nuclei gave the port up as unresponsive (`TemplateResult.GaveUp`: its no-match lines may come from
-  requests that got no answer; one "Not checked" line per port). nmap's scripts on a port whose service run finished, and a finding
-  about the address as a whole only when every port the run was meant to read finished (`ScriptsRan`: "ip" or "ip:port"); the
-  disruptive scripts the same way on the ports they were given and finished on. A certificate's expiry only when this run read that
-  certificate (`Certs`), an admin page only on a port whose page this run read (`rootRead`); such an issue kept on a port seen open
-  is named in a "Not checked" line (`heldPageLines`). The comparison with exploited CVEs only on a service it could decide on: one
-  nmap printed a CPE for, whose version the CVEs did not need unread (`VersionGaps`), or a port whose Server or X-Powered-By version
-  ZAP read and the comparison decided (`webCompared`); a JavaScript library's CVE (basis `js_library`) only on a port a page of which
-  ZAP read in this run, with the versions it read compared (`webVersionsCompared`), never because nmap read the port's server.
-  OpenVAS only on an address it scanned to the end, on the ports its task was given (`gbOutcome.given`: never a port that stopped
-  answering earlier in the run or that the settings skip), and its configuration facts only where they were read
-  (`notGBFactsUnread`). `unread_test.go` (`TestUnread_*`), `cmd/vedette` `TestExposureTemplatesAPortNucleiGaveUpCoversNothing`.
+  requests that got no answer; one "Not checked" line per port of the step's jobs). nmap's scripts on a port whose service run
+  finished, and a finding about the address as a whole only when every port the run was meant to read finished (`ScriptsRan`: the
+  address, or `scriptPortKey` "ip|port", a shape no address takes); the disruptive scripts the same way on the ports they were given
+  and finished on. A certificate's expiry only when this run read that certificate (`Certs`). An admin page only where the surface
+  scan read that very URL at its address (`Result.Read`, `PagesRead`: another name answering on the address says nothing of it) and
+  no request of that name on the port got a firewall's block page (INV-48); a page by the address itself also where the deep scan's
+  scripts ran to the end on the port and read its page or certificate. Such a certificate or admin page kept on a port seen open is
+  named in a "Not checked" line (`heldPageLines`). The comparison with exploited CVEs only where it had what the CVE rests on
+  (`matchSource`, `IssueMatch.Web`; an issue stored before it reads its basis from its evidence line and its header from the end of
+  its description): a version nmap read only on a service nmap printed a CPE for, and not for a CVE its version gap names
+  (`VersionGaps`, by CVE); a version ZAP read in a Server or X-Powered-By header only where that header showed a version of the same
+  product that the comparison decided (`webCompared`), or nmap read that product's version, never because nmap read another product
+  on the port; a JavaScript library's CVE (basis `js_library`) only where the alert of rule 10003 that showed it would go (its site's
+  page read, the path it was seen under not left out, the AJAX spider run again if it found it), with the versions ZAP read compared
+  (`webVersionsCompared`). OpenVAS only on an address it scanned to the end, on the ports its task was given (`gbOutcome.given`:
+  never a port that stopped answering earlier in the run or that the settings skip), its configuration facts only where they were
+  read (`notGBFactsUnread`), and never a result the cap of rows kept out of the scan (`gbCut`). `unread_test.go` (`TestUnread_*`),
+  `cmd/vedette` `TestExposureTemplatesAPortNucleiGaveUpCoversNothing`, `modules/scan/surface` `TestIPScanListsThePagesItRead`.
 - **INV-8** (retired) The per-day snapshot and diff endpoints are gone; see INV-37.
 - **INV-22** A stored port is opened, kept, closed or retired only from the verdict this scan gave it (INV-45), never from one
   probe: "No longer seen" keeps first and last seen. `open` opens or keeps it. `closed` (missed while the address answered, no sign

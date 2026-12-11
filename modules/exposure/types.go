@@ -340,9 +340,10 @@ type Content struct {
 	// WordPress match issue closes only on one of them (wpCovered).
 	wpCompared map[string]bool
 	// webVersionsCompared says the comparison of the versions ZAP read ran this run (withWebVersions: nothing to compare, or every
-	// lookup answered), and webCompared are the "host:port" where it decided on a version ZAP read in a Server or X-Powered-By
-	// header: a match issue of a JavaScript library ZAP saw closes only on a port whose page ZAP read while the first holds, and a
-	// match issue of the server's version also where the second holds (scanCoverage).
+	// lookup answered), and webCompared where it decided on a version ZAP read in a response header: "host:port|<header>" and
+	// "host:port|<header>|<product's CPE base>" (headerCPE). A match issue of a JavaScript library closes only where ZAP read its
+	// page again while the first holds; one of a header's version only where the same header showed a version of the same product
+	// that the comparison decided, or nmap read that product's version (scanCoverage).
 	webVersionsCompared bool
 	webCompared         map[string]bool
 	// WebPages are the pages ZAP read this run (its report has the page): a ZAP alert of another page, or of a page whose report had
@@ -378,7 +379,7 @@ type Content struct {
 	webAheadAt time.Time
 	// TemplatesRan are the "ip:port|template" of the templates that ran to the end this run and found nothing (TemplatesCovered);
 	// ScriptsRan where the deep nmap step ran its scripts to the end: an address ("ip") when it read every port it was meant to, else
-	// each port ("ip:port") whose service run finished. An issue of those engines elsewhere is not "gone": they did not look there.
+	// each port ("ip|port", scriptPortKey) whose service run finished. An issue of those engines elsewhere is not "gone": they did not look there.
 	TemplatesRan []string `json:"-"`
 	ScriptsRan   []string `json:"-"`
 	// Unresolved are the names whose address lookup got no clear answer this time (INV-27): their rows keep what the scan before
@@ -388,6 +389,9 @@ type Content struct {
 	// (INV-48); wafWhy is the one line that says so (noteBlocked), "" when there is none.
 	Blocked []BlockedPage `json:"-"`
 	wafWhy  string
+	// PagesRead are the pages whose GET / the surface scan read this run (an HTTP answer), each with the address it was asked at: a
+	// name on two addresses is two reads. An admin page is judged only where its own URL was read at its address (scanCoverage).
+	PagesRead []PageRead `json:"-"`
 	// The NSE script results of a deep scan: a confirmed finding becomes an issue of the surface engine.
 	Scripts []ScriptRow `json:"-"`
 	// Listed are the names a domain's scan found under it and did not probe (ScanTarget.Names: another target scans them, or the

@@ -229,6 +229,7 @@ func TestRevertGuardAfterFork(t *testing.T) {
 		{"drops two: below the bar", func(a, b string) (string, string) { return dropLines(a, "p1feat", 2), b }, nil, nil},
 		{"puts the fix back", func(a, b string) (string, string) { return a, undoFix(b, 5) }, nil, []string{of("b.go", p2, 0, 5)}},
 		{"puts two lines of the fix back", func(a, b string) (string, string) { return a, undoFix(b, 2) }, nil, []string{of("b.go", p2, 0, 2)}},
+		{"puts one line back: below the bar", func(a, b string) (string, string) { return a, undoFix(b, 1) }, nil, nil},
 		{"a.go copied from the branch's old checkout", func(_, b string) (string, string) {
 			return numbered("base", 1, 10) + own + numbered("base", 11, 20), b
 		}, nil, []string{of("a.go", p1, 15, 0)}},

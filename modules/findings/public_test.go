@@ -212,7 +212,9 @@ func TestPublic_RankedFirstInItsLayerAndMergedWithTheLANBlock(t *testing.T) {
 	if k := all.Items[0].Fix.Key; k != fixes.Items[0].Fix.Key {
 		t.Errorf("By fix's first card %s, want the OpenSSH one (layer 2, reachable)", k)
 	}
-	if !slices.ContainsFunc(all.Items, func(c oas.FindingsGetFindingsFixesOKItemsItem) bool { return strings.HasPrefix(c.Fix.Key, "public:acme widget|update|2.0") }) {
+	if !slices.ContainsFunc(all.Items, func(c oas.FindingsGetFindingsFixesOKItemsItem) bool {
+		return strings.HasPrefix(c.Fix.Key, "public:acme widget|update|2.0")
+	}) {
 		t.Errorf("no block of the product named without a CPE")
 	}
 	o := overviewJSON(t, e)

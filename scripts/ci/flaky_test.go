@@ -6,12 +6,24 @@ import (
 	"time"
 )
 
-// report runs printReport on log lines and job lines with the daily run's limits (-timeout 40m, a 50-minute job).
+// report runs printReport on log lines and job lines with the daily run's limits (-timeout 40m, a 50-minute job); go-test's
+// result is failure when a job line's conclusion is failure or cancelled, success otherwise.
 func report(t *testing.T, logLines, jobLines []string) string {
+	t.Helper()
+	result := "success"
+	for _, j := range jobLines {
+		if strings.Contains(j, "\tfailure\t") || strings.Contains(j, "\tcancelled\t") {
+			result = "failure"
+		}
+	}
+	return reportAs(t, result, logLines, jobLines)
+}
+
+func reportAs(t *testing.T, goTest string, logLines, jobLines []string) string {
 	t.Helper()
 	var out strings.Builder
 	logs, jobs := strings.Join(logLines, "\n")+"\n", strings.Join(jobLines, "\n")
-	if err := printReport(strings.NewReader(logs), strings.NewReader(jobs), &out, "https://github.com/KNT048/vedette/actions/runs/1", 40*time.Minute, 50*time.Minute); err != nil {
+	if err := printReport(strings.NewReader(logs), strings.NewReader(jobs), &out, "https://github.com/KNT048/vedette/actions/runs/1", goTest, 40*time.Minute, 50*time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	return out.String()
@@ -142,6 +154,19 @@ func TestReportBudgetLines(t *testing.T) {
 		"failed in go-test, but no failed test was found in its logs.\n",
 		"- shard `go-test (1)`: 50 min, 100 % of the 50m0s job limit, cancelled at the limit\n",
 	)
+}
+
+// go-test's result from the workflow decides whether it failed, not the jobs API: a shard that finished seconds before the report
+// can still lack its conclusion there, and a green run must not file a flaky issue for it.
+func TestReportTrustsGoTestsResultOverTheJobsAPI(t *testing.T) {
+	t.Parallel()
+	logs := []string{"2026-12-10T17:15:00.1Z ok  \tgithub.com/knt048/vedette/cmd/vedette\t1018.521s"}
+	lagging := []string{jobLine("go-test (1)", "", 20), jobLine("go-test (2)", "success", 15)}
+	if got := reportAs(t, "success", logs, lagging); got != "" {
+		t.Errorf("a green run whose shard the API had not concluded yet printed:\n%s", got)
+	}
+	wantLines(t, reportAs(t, "failure", logs, []string{jobLine("go-test (1)", "success", 20)}),
+		"failed in go-test, but no failed test was found in its logs.\n")
 }
 
 // The jobs file holds exactly the five columns ci-flaky asks the API for.

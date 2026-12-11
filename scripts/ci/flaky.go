@@ -150,8 +150,10 @@ func listed(tests []string) string {
 // printReport writes the daily run's report for the flaky issue: the failed packages with their failed tests (a timed-out package
 // as a timeout, with the tests then running, which are not flaky candidates), then every package over half of its -timeout
 // (pkgLimit) and every go-test job over half of its job limit, so a package or shard is seen before it is killed. Nothing when
-// nothing failed and nothing is over half of its limit.
-func printReport(logs, jobsTSV io.Reader, w io.Writer, runURL string, pkgLimit, jobLimit time.Duration) error {
+// nothing failed and nothing is over half of its limit. goTest is the go-test job's result as the workflow saw it (needs.go-test.result):
+// it, not the jobs API, says whether go-test failed, because the API can still show a shard that just finished without its
+// conclusion when this report runs seconds later.
+func printReport(logs, jobsTSV io.Reader, w io.Writer, runURL, goTest string, pkgLimit, jobLimit time.Duration) error {
 	l, err := readLogs(logs)
 	if err != nil {
 		return err
@@ -161,7 +163,7 @@ func printReport(logs, jobsTSV io.Reader, w io.Writer, runURL string, pkgLimit, 
 		return err
 	}
 	var b strings.Builder
-	jobFailed := slices.ContainsFunc(jobs, func(j job) bool { return j.conclusion != "success" })
+	jobFailed := goTest != "success"
 	head := fmt.Sprintf("The daily run (`go test -race -count=2 -shuffle=on`, %s)", runURL)
 	switch {
 	case len(l.failed) > 0:

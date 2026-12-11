@@ -49,20 +49,23 @@ func run(args []string) error {
 		}
 		return shardCmd(i, n, mode)
 	case "flaky":
-		if len(args) != 5 {
-			return fmt.Errorf("usage: ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS")
+		if len(args) != 6 {
+			return fmt.Errorf("usage: ci flaky RUN_URL GO_TEST_RESULT PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS")
 		}
-		pkgLimit, e1 := time.ParseDuration(args[2])
-		jobLimit, e2 := time.ParseDuration(args[3])
+		if r := args[2]; r != "success" && r != "failure" && r != "cancelled" {
+			return fmt.Errorf("flaky: GO_TEST_RESULT must be success, failure or cancelled (needs.go-test.result), not %q", r)
+		}
+		pkgLimit, e1 := time.ParseDuration(args[3])
+		jobLimit, e2 := time.ParseDuration(args[4])
 		if e1 != nil || e2 != nil || pkgLimit <= 0 || jobLimit <= 0 {
 			return fmt.Errorf("flaky: PKG_LIMIT and JOB_LIMIT must be durations such as 40m")
 		}
-		f, err := os.Open(args[4]) //nolint:gosec // G304: the jobs file ci-flaky writes
+		f, err := os.Open(args[5]) //nolint:gosec // G304: the jobs file ci-flaky writes
 		if err != nil {
 			return err
 		}
 		defer func() { _ = f.Close() }()
-		return printReport(os.Stdin, f, os.Stdout, args[1], pkgLimit, jobLimit)
+		return printReport(os.Stdin, f, os.Stdout, args[1], args[2], pkgLimit, jobLimit)
 	case "skip":
 		return printSkip(skipTestsTXT, time.Now().UTC(), os.Stdout, os.Stderr)
 	case "times":

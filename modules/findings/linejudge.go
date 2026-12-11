@@ -69,6 +69,10 @@ const ListedOSVRanges = "osv_ranges"
 // RangeVendorLine is the range origin of a finding a vendor's release-line statement decided (fnd_finding.range_origin).
 const RangeVendorLine = "vendor_line"
 
+// RangeReviewedDatabase is the range origin of a finding a reviewed ecosystem database's ranges decided (GitHub's reviewed advisories,
+// the Go vulnerability database: rank 2 of the source precedence, below the vendor's own word).
+const RangeReviewedDatabase = "reviewed_database"
+
 type lineVerdict uint8
 
 const (
@@ -98,6 +102,14 @@ type lineRead struct {
 	clash string
 }
 
+// origin is the range origin of a decision r made: the vendor's line source, or a reviewed database.
+func (r lineRead) origin() string {
+	if r.cover.rank() == rankReviewedDatabase {
+		return RangeReviewedDatabase
+	}
+	return RangeVendorLine
+}
+
 // decides says the verdict changes the decision: only the vendor's explicit rows and its fresh convention do.
 func (r lineRead) decides() bool {
 	return r.verdict == lineAffected || r.verdict == lineFixed || r.verdict == lineUnaffected
@@ -115,7 +127,7 @@ func (r lineRead) within() VersionRange {
 // to the next, and a higher "not affected" that a lower source's "affected" contradicts closes nothing (the lower source's affected
 // read decides, with the clash named). Within a rank, lineJudgeRank.
 func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
-	if len(v.LineCovers) == 0 || !in.given || !versionKnown(in.ver) || in.pkgBuilt() || distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
+	if len(v.LineCovers) == 0 || !in.given || !versionKnown(in.ver) || !judgedUpstream(in, v) || !in.packaged && distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
 		return lineRead{}
 	}
 	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
@@ -287,45 +299,23 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 }
 
 // rangeVerdict reads a reviewed database's affected ranges of the product (a source listing osv_ranges) for version ver, a plain
-// release: inside a range, affected (that row); outside every range, not affected by the record's own semantics (OSV lists every
-// affected range of a package): past a range's fix or last affected release (the highest such range, until the next range's first
-// release), or before the first range's start. The source speaks only for the major versions its ranges span (a Go module path names
-// its major version: a /v2 module's ranges say nothing of 1.x), so a version of another major version, a pre-release or one the
-// ranges cannot be compared with is not stated (lineNone).
+// release: inside a range, affected (that row). Outside every range, OSV's own semantics make it not affected only where the source
+// states so: at or past a range's fix (the highest such range below the version, until the next range's first release), or before
+// the first range's start; past a range's last affected release nothing names a fix (GitHub writes "<= X" while no fix exists), so
+// that is not stated. Only a fresh source (LineCover.Stale false) proves a version outside its ranges; affected-only rows (explicit
+// false: the databases disagree) never do. The source speaks only for the major versions its ranges span (a Go module path names its
+// major version: a /v2 module's ranges say nothing of 1.x; a range with no end says nothing past its own major), so a version of
+// another major version, a pre-release or one the ranges cannot be compared with is not stated (lineNone).
 func rangeVerdict(p productid.Product, ver string, c LineCover, lines []LineRow) (lineVerdict, LineRow, string) {
 	if !plainNumeric(ver) {
 		return lineNone, LineRow{}, ""
 	}
-	var rows []LineRow
-	for _, r := range lines {
-		if r.Source == c.Source && r.Product == c.Product && len(r.Platforms) == 0 && r.Status == "affected" {
-			rows = append(rows, r)
-		}
-	}
+	rows := rangeRows(c, lines)
 	vm, ok := leadingRelease(ver)
-	if len(rows) == 0 || !ok {
-		return lineNone, LineRow{}, ""
-	}
-	lo, hi, open := ^uint64(0), uint64(0), false
-	for _, r := range rows {
-		start, _ := leadingRelease(cmpOr(r.Introduced, "0"))
-		end, ok := leadingRelease(cmpOr(r.Fixed, r.LastAffected))
-		if len(start) == 0 {
-			return lineNone, LineRow{}, ""
-		}
-		lo = min(lo, start[0])
-		switch {
-		case r.Fixed == "" && r.LastAffected == "":
-			open = true
-		case !ok:
-			return lineNone, LineRow{}, ""
-		default:
-			hi = max(hi, end[0])
-		}
-	}
-	if vm[0] < lo || vm[0] > hi && !open {
+	if len(rows) == 0 || !ok || !rangeSpans(rows, vm[0]) {
 		return lineNone, LineRow{}, "" // another major version than the module's: the source does not speak of it
 	}
+	proves := !c.Stale && !slices.ContainsFunc(rows, func(r LineRow) bool { return !r.Explicit })
 	var past, first *LineRow
 	until := ""
 	for i := range rows {
@@ -355,12 +345,47 @@ func rangeVerdict(p productid.Product, ver string, c LineCover, lines []LineRow)
 		}
 	}
 	switch {
-	case past != nil:
+	case !proves:
+		return lineNone, LineRow{}, ""
+	case past != nil && past.Fixed != "":
 		return lineFixed, *past, until
+	case past != nil: // past a last affected release: no fix stated
+		return lineNone, LineRow{}, ""
 	case first != nil:
 		return lineFixed, *first, "" // before the first range: the flaw had not come in
 	}
 	return lineNone, LineRow{}, ""
+}
+
+// rangeRows is the affected ranges a range source states for its cover's product.
+func rangeRows(c LineCover, lines []LineRow) []LineRow {
+	var rows []LineRow
+	for _, r := range lines {
+		if r.Source == c.Source && r.Product == c.Product && len(r.Platforms) == 0 && r.Status == "affected" {
+			rows = append(rows, r)
+		}
+	}
+	return rows
+}
+
+// rangeSpans says a range source's rows speak for major version major: from the lowest range's first release to the highest range's
+// end (a range with no end, to its own first release's major).
+func rangeSpans(rows []LineRow, major uint64) bool {
+	lo, hi := ^uint64(0), uint64(0)
+	for _, r := range rows {
+		start, ok := leadingRelease(cmpOr(r.Introduced, "0"))
+		if !ok {
+			return false
+		}
+		end := start
+		if e := cmpOr(r.Fixed, r.LastAffected); e != "" {
+			if end, ok = leadingRelease(e); !ok {
+				return false
+			}
+		}
+		lo, hi = min(lo, start[0]), max(hi, end[0])
+	}
+	return major >= lo && major <= hi
 }
 
 // conventionClears reads a line source's convention for a release line it does not list for a CVE: held says the line counts as one the
@@ -573,10 +598,12 @@ func lineWho(r lineRead) string {
 	return "The vendor (" + strings.ReplaceAll(clean(r.cover.Source), "-", " ") + ")"
 }
 
-// lineFixStated says a line source states a release that fixes v in the line's product, none of its rows containing the version, and
-// how, for the sentence: one more source of fixKnown (a fix of the product exists, INV-14y). Read only by pastAffected, which never
-// reaches a distribution's build.
-func lineFixStated(s Software, in swInfo, v Vuln) (string, bool) {
+// lineFixStated says a line source states a release that fixes v in the line's product for the version's own part of it, none of its
+// rows there containing the version, and how, for the sentence: one more source of fixKnown (a fix of the product exists, INV-14y).
+// A vendor's line source counts by the row of the version's release line; a reviewed database by its ranges when they span the
+// version's major version and the databases agree (explicit rows). Nothing counts when the line sources' own verdict is affected,
+// not public yet, or held by a clash. Read only by pastAffected, which reads only an upstream release (judgedUpstream).
+func lineFixStated(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 	if len(v.LineCovers) == 0 || !in.given {
 		return "", false
 	}
@@ -584,16 +611,31 @@ func lineFixStated(s Software, in swInfo, v Vuln) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	if lr := lineJudge(a, s, in, v); lr.verdict == lineAffected || lr.verdict == lineHidden || lr.clash != "" {
+		return "", false
+	}
 	ver := p.Canonical(in.ver)
+	line := p.Line(ver)
+	vm, okM := leadingRelease(ver)
 	for _, c := range v.LineCovers {
 		if c.Product != p.Key || len(c.OnlyBuilds) > 0 {
 			continue
 		}
-		fix, inside := false, false
-		for _, r := range v.Lines {
-			if r.Source != c.Source || r.Product != p.Key || r.Status != "affected" {
+		var rows []LineRow
+		if c.Listed == ListedOSVRanges {
+			rows = rangeRows(c, v.Lines)
+			if !okM || !rangeSpans(rows, vm[0]) || slices.ContainsFunc(rows, func(r LineRow) bool { return !r.Explicit }) {
 				continue
 			}
+		} else {
+			for _, r := range v.Lines {
+				if r.Source == c.Source && r.Product == p.Key && line != "" && r.Line == line && r.Status == "affected" && len(r.Platforms) == 0 {
+					rows = append(rows, r)
+				}
+			}
+		}
+		fix, inside := false, false
+		for _, r := range rows {
 			fix = fix || r.Fixed != ""
 			inside = inside || lineContains(p, r, ver) != No
 		}

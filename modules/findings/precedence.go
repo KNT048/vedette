@@ -2,8 +2,8 @@ package findings
 
 import "fmt"
 
-// Source precedence (CONTRACT "Source precedence"). For an upstream installation (a distribution's own build is decided by the
-// distribution's data alone, INV-14), the sources that state whether a (product, CVE, version) is affected rank, highest first:
+// Source precedence (CONTRACT M-13a). For an upstream installation (a distribution's own build is decided by the distribution's
+// data alone, INV-14; a package the matcher reads as its upstream release, judgedUpstream, is an upstream installation), the sources that state whether a (product, CVE, version) is affected rank, highest first:
 //
 //	rank 1  the vendor's own statements: a vendor's line source (line-sources.json rank vendor), the CVE record of the product's own CNA, the vendor's release data
 //	rank 2  a reviewed ecosystem database: GitHub's reviewed advisories, the Go vulnerability database's REVIEWED entries (line-sources.json rank reviewed_database)
@@ -12,11 +12,16 @@ import "fmt"
 //	rank 5  research and community feeds: never close a pair (FormatCommunity)
 //
 // A source decides a version only when it states something about that version (affected, fixed at or below it, not affected, before
-// the flaw came in); a source silent about it (no row, another major version of the module, a line it did not assess) leaves the
-// version to the next rank. One exception: when a higher source states the version not affected and a lower authoritative source (rank
-// 1 to 4) states the same version affected, nothing closes: the pair stays open, held for a person, and its evidence names both.
+// the flaw came in); a source silent about it (no row, another major version of the module, a line it did not assess, past a last
+// affected release with no fix named) leaves the version to the next rank. One exception: when a higher source states the version not
+// affected and a lower authoritative source (rank 1 to 4) states the same version affected, nothing closes: the lower source's affected
+// reading decides (a finding, or the finding stays open) and its evidence names both.
 //
-// The line sources read the table now (lineJudge: the line sources against each other, then against NVD's and the record's ranges).
+// The line sources read the table now (lineJudge: the line sources against each other, then against NVD's and the record's ranges),
+// with one limit kept from before: a vendor's explicit row for a release line ("fixed in 22.23.4") yields only to an NVD row that names
+// that line (starts or ends on it, or lists one of its releases, nvdNamesLine); a wider NVD row that only passes through the line
+// ("before 30.0.0") is not taken as stating its releases affected, so such a vendor row still closes. A reviewed database's ranges,
+// and every convention, yield to any NVD or record row that covers the version (nvdCovers).
 // The other steps keep their own order for now, which the table states too: a distribution's data before NVD (INV-14), the product's
 // own CNA above a third party's record (trustRow), a vendor's rows in its notation before NVD (schemeJudge); they move onto it later.
 type sourceRank uint8

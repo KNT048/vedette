@@ -321,7 +321,7 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 		g.products = []ProductRef{p}
 	}
 	base := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatLineSource, Ref: lr.cover.Ref},
-		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}}
+		Scope: Scope{Product: ownProduct(in), Origin: lineOrigin(in), Platform: PlatformSet{Any: true}}}
 	switch {
 	case lr.convention: // the source's rule for lines it does not list: no document states it about this line
 		g.producer, g.stop = prodLineConvention, CauseLineNotStated
@@ -361,14 +361,14 @@ func shadowRangeSource(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	}
 	vs := VersionSet{Scheme: SchemeGeneric}
 	p := Proof{CVE: v.CVE, Says: SaysNotAffected, Producer: prodLineFixed, Src: ProofSource{Format: FormatOSV, Publisher: lr.cover.Name, Ref: lr.cover.Ref,
-		StatedAt: lr.cover.StatedAt, DefaultUnaffected: true}, Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}}
+		StatedAt: lr.cover.StatedAt, DefaultUnaffected: true}, Scope: Scope{Product: ownProduct(in), Origin: lineOrigin(in), Platform: PlatformSet{Any: true}}}
 	switch {
 	case lr.row.Introduced != "" && (VersionRange{EndExcl: lr.row.Introduced}).Contains(lr.ver) == Yes:
 		p.Kind, vs.Ranges = ProofBeforeIntroduced, []Span{{To: lr.row.Introduced}}
-	case lr.row.Fixed != "":
+	case lr.row.Fixed != "" && lr.row.Explicit:
 		p.Kind, vs.Ranges = ProofFixedAt, []Span{{From: lr.row.Fixed, To: lr.until}}
-	default:
-		p.Kind, vs.Ranges = ProofFixedAt, []Span{{From: lr.row.LastAffected, FromExcl: true, To: lr.until}}
+	default: // a last affected release is no fix, and an affected-only row proves nothing (rangeVerdict never decides on either)
+		return g
 	}
 	p.Scope.Versions = vs
 	g.proofs = []Proof{p}
@@ -1321,12 +1321,7 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	}
 	if out.Origin.Kind != OriginUpstream {
 		distro := out.Origin.Distro
-		raw := cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))
-		if _, t := apkRelease(raw); distro == DistroAlpine && t != "" {
-			raw = t // the release of a line `apk info -e -v` prints ("openssh-server-10.2_p1-r1")
-		}
-		out.Origin = packageBuild(out.Origin, raw)
-		out.Version = VersionValue{Scheme: distroScheme(distro), Raw: raw}
+		out.Origin, out.Version = installedPackage(in)
 		if in.pkgSrc != "" {
 			out.Product = append(out.Product, ProductRef{Vendor: distro, Product: securitySource(distro, in.pkgSrc)})
 		}
@@ -1351,6 +1346,29 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 		}
 	}
 	return out
+}
+
+// installedPackage is the distribution's build and package release of a row that is not an upstream build, as the gate reads the
+// installation (installationOf).
+func installedPackage(in swInfo) (Origin, VersionValue) {
+	o := in.build()
+	raw := cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))
+	if _, t := apkRelease(raw); o.Distro == DistroAlpine && t != "" {
+		raw = t // the release of a line `apk info -e -v` prints ("openssh-server-10.2_p1-r1")
+	}
+	return packageBuild(o, raw), VersionValue{Scheme: distroScheme(o.Distro), Raw: raw}
+}
+
+// lineOrigin is the builds a line source's statement speaks for on row in: the upstream release, and the distribution's package that
+// lineJudge reads as its upstream release (judgedUpstream: Alpine's package of a CVE its data names no fix of, compared by its upstream
+// version as NVD's ranges compare it).
+func lineOrigin(in swInfo) OriginSet {
+	o := OriginSet{Upstream: true}
+	if b := in.build(); b.Kind == OriginDistro {
+		pkg, _ := installedPackage(in)
+		o.Builds = []Origin{pkg}
+	}
+	return o
 }
 
 // gateWould is the gate's answer from the steps gs that decided one pair today ("" when none recorded one): its state (or

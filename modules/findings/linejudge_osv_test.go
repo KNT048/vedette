@@ -202,4 +202,137 @@ func TestPastAffected_ReviewedDatabaseFix(t *testing.T) {
 	if _, ok := pastAffected(a, s, in, v, false, Match{}, outRuledOut); ok {
 		t.Error("a range that holds the version counted as a fix")
 	}
+	// a fix of the v2 module says nothing of Caddy 1: no fix of its version is known
+	old := Asset{ID: "web", Name: "web.example.com", Software: []Software{caddyRow("1.0.6")}}
+	os := old.Software[0]
+	v = caddyVuln("CVE-2026-92284", []LineRow{osvRow("2.0.0", "2.11.4")}, Affected{CPE: caddyRecordRow.CPE, Range: VersionRange{EndIncl: "1.0.5"}})
+	if how, ok := lineFixStated(old, os, swInfoOn(os, old), v); ok {
+		t.Errorf("a fix of another major version counted: %q", how)
+	}
+}
+
+// caddyAlpine is Caddy as Alpine Linux's package on a device whose agent reads it: upstream release ver, package release ver-r0.
+func caddyAlpine(ver string) (Asset, Software) {
+	s := Software{ID: "caddy", Display: "caddy", Vendor: "caddyserver", Product: "caddy", Version: ver, Source: "agent", Packaged: true,
+		PkgVersion: ver + "-r0", PkgSource: "caddy"}
+	return Asset{ID: "gw", Name: "gw.example.com", OS: "Alpine Linux v3.23", AgentOS: "Alpine Linux v3.23", Software: []Software{s}}, s
+}
+
+// Alpine's package of Caddy, of a CVE Alpine's data names no fix of, is read as its upstream release (judgedUpstream, as NVD's ranges
+// read it): the reviewed databases' fix decides it, and the closing gate takes the proof for that build. 2.11.4-r0 is not affected,
+// 2.11.3-r0 is.
+func TestLineJudge_ReviewedDatabaseAlpinePackage(t *testing.T) {
+	t.Parallel()
+	for _, cve := range []string{"CVE-2026-92284", "CVE-2026-92700"} {
+		v := caddyVuln(cve, []LineRow{osvRow("2.0.0", "2.11.4")}, caddyRecordRow)
+		a, s := caddyAlpine("2.11.4")
+		in := rowInfo(s, a)
+		in.shadow = true
+		if !upstreamJudges(in, v) {
+			t.Fatalf("%s: the package is not read as its upstream release", cve)
+		}
+		m, out := matchOne(a, s, in, v, false, nil, true, lineNow)
+		if out != outNotAffected || m.gate == nil {
+			t.Fatalf("%s: 2.11.4-r0 %v %q", cve, out, m.Evidence.Summary)
+		}
+		if would, cause, producer := gateWould(a, s, in, v, []*gateShadow{m.gate}); would != "not_affected" || producer != prodLineFixed {
+			t.Errorf("%s: gate %s (%s) by %s", cve, would, cause, producer)
+		}
+		a, s = caddyAlpine("2.11.3")
+		in = rowInfo(s, a)
+		if _, out := matchOne(a, s, in, v, false, nil, true, lineNow); out != outMatch {
+			t.Errorf("%s: 2.11.3-r0 %v", cve, out)
+		}
+	}
+}
+
+// A last affected release is no fix: GitHub writes "<= 2.11.3" while no fix exists, so 2.11.4 is not stated by the databases, exploited
+// CVE or not; nothing the line source states closes it.
+func TestLineJudge_ReviewedDatabaseLastAffectedIsNoFix(t *testing.T) {
+	t.Parallel()
+	row := LineRow{Source: osvCover.Source, Product: osvCover.Product, Line: "2.0.0", Status: "affected", Introduced: "2.0.0", LastAffected: "2.11.3", Explicit: true}
+	for _, exploited := range []bool{false, true} {
+		v := caddyVuln("CVE-2026-92284", []LineRow{row}, caddyRecordRow)
+		var key []identity
+		if exploited {
+			v.Vendor, v.Product, v.Source = "caddyserver", "caddy", "cisa-kev"
+			key = keyIDs(v)
+		}
+		a := Asset{ID: "web", Name: "web.example.com", Software: []Software{caddyRow("2.11.4")}}
+		s := a.Software[0]
+		in := swInfoOn(s, a)
+		in.shadow = true
+		if lr := lineJudge(a, s, in, v); lr.verdict != lineNone {
+			t.Errorf("exploited=%v: verdict %d", exploited, lr.verdict)
+		}
+		m, out := matchOne(a, s, in, v, exploited, key, true, lineNow)
+		if out == outNotAffected {
+			t.Errorf("exploited=%v: closed: %q", exploited, m.Evidence.Summary)
+		}
+		if m.gate != nil {
+			if would, _, producer := gateWould(a, s, in, v, []*gateShadow{m.gate}); would == "not_affected" {
+				t.Errorf("exploited=%v: the gate closes by %s", exploited, producer)
+			}
+		}
+	}
+}
+
+// What the databases leave unproved: rows of databases that disagree (explicit false) make a version inside either's ranges affected and
+// prove nothing outside them; a stale source proves nothing outside its ranges; a range with no fix says nothing past its own major
+// version.
+func TestLineJudge_ReviewedDatabaseUnproved(t *testing.T) {
+	t.Parallel()
+	union := LineRow{Source: osvCover.Source, Product: osvCover.Product, Line: "2.0.0", Status: "affected", Introduced: "2.0.0", Fixed: "2.11.5"}
+	open := LineRow{Source: osvCover.Source, Product: osvCover.Product, Line: "2.10.0", Status: "affected", Introduced: "2.10.0", Explicit: true}
+	stale := osvCover
+	stale.Stale = true
+	nvdBefore := Affected{CPE: "cpe:2.3:a:caddyserver:caddy:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.11.4"}}
+	for _, tc := range []struct {
+		name    string
+		version string
+		rows    []LineRow
+		cover   LineCover
+		nvd     []Affected
+		want    lineVerdict
+		out     outcome
+	}{
+		{"disagreeing, inside one database's range", "2.11.4", []LineRow{union}, osvCover, []Affected{nvdBefore}, lineAffected, outMatch},
+		{"disagreeing, outside both", "2.11.6", []LineRow{union}, osvCover, nil, lineNone, outNone},
+		{"stale, outside the range", "2.11.4", []LineRow{osvRow("2.0.0", "2.11.4")}, stale, nil, lineNone, outNone},
+		{"stale, inside the range", "2.11.3", []LineRow{osvRow("2.0.0", "2.11.4")}, stale, nil, lineAffected, outMatch},
+		// affected with no fix and no end: for a CVE on no exploited list, no finding (as NVD's open ranges, viaNVD's bounded rule)
+		{"no fix, its own major", "2.12.0", []LineRow{open}, osvCover, []Affected{caddyRecordRow}, lineAffected, outNone},
+		{"no fix, another major", "3.0.1", []LineRow{open}, osvCover, nil, lineNone, outNone},
+	} {
+		v := Vuln{CVE: "CVE-2026-92284", Published: osvDay, NVDAnswered: true, Affected: tc.nvd, Lines: tc.rows, LineCovers: []LineCover{tc.cover}}
+		if len(tc.nvd) > 0 && tc.nvd[0].Range.EndIncl != "" { // the CVE record's partial row, NVD has none
+			v.RangesFrom = RangesCVEOrgPartial
+		}
+		a := Asset{ID: "web", Name: "web.example.com", Software: []Software{caddyRow(tc.version)}}
+		s := a.Software[0]
+		in := swInfoOn(s, a)
+		if lr := lineJudge(a, s, in, v); lr.verdict != tc.want {
+			t.Errorf("%s: verdict %d, want %d", tc.name, lr.verdict, tc.want)
+		}
+		if _, out := matchOne(a, s, in, v, false, nil, true, lineNow); out != tc.out {
+			t.Errorf("%s: outcome %v, want %v", tc.name, out, tc.out)
+		}
+	}
+}
+
+// A decision of the reviewed databases is named as theirs, never as the vendor's release lines (the coverage's and a finding's range
+// origin).
+func TestLineJudge_ReviewedDatabaseOrigin(t *testing.T) {
+	t.Parallel()
+	v := caddyVuln("CVE-2026-92284", []LineRow{osvRow("2.0.0", "2.11.4")}, caddyRecordRow)
+	a := Asset{ID: "web", Name: "web.example.com", Software: []Software{caddyRow("2.11.4")}}
+	s := a.Software[0]
+	in := swInfoOn(s, a)
+	m, _ := matchOne(a, s, in, v, false, nil, true, lineNow)
+	if got := proofBy(a, s, in, v, m); got != RangeReviewedDatabase {
+		t.Errorf("origin %q", got)
+	}
+	if got := lineJudge(a, s, in, v).origin(); got != RangeReviewedDatabase {
+		t.Errorf("read origin %q", got)
+	}
 }

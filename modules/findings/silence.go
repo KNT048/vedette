@@ -225,7 +225,7 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	}
 	how, ok := fixKnown(v, own, keyed)
 	if !ok {
-		how, ok = lineFixStated(s, in, v) // a line source's fix of the product: a reviewed database's, a vendor's
+		how, ok = lineFixStated(a, s, in, v) // a line source's fix of the product: a reviewed database's, a vendor's
 	}
 	if !ok {
 		return "", false

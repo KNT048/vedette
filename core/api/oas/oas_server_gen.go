@@ -1426,6 +1426,15 @@ type Handler interface {
 	//
 	// GET /findings/possible/check
 	FindingsGetFindingsPossibleCheck(ctx context.Context) (*FindingsGetFindingsPossibleCheckOK, error)
+	// FindingsGetFindingsPublicReview implements findings_get_findings_public_review operation.
+	//
+	// Needs review's public group: the exploited CVEs External exposure found on the public targets with
+	// evidence that does not prove the flaw (a version that does not compare, a possible backport, a
+	// library's version, a weak OpenVAS result); never part of the open findings. Read whole; empty while
+	// External exposure is off.
+	//
+	// GET /findings/public-review
+	FindingsGetFindingsPublicReview(ctx context.Context) (*FindingsGetFindingsPublicReviewOK, error)
 	// FindingsGetFindingsReview implements findings_get_findings_review operation.
 	//
 	// Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by

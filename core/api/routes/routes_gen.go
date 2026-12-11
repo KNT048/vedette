@@ -223,6 +223,7 @@ var Operations = map[string]Operation{
 	"findings_get_findings_possible":                         {Method: "GET", Path: "/findings/possible", MinRole: Viewer, Tag: "findings"},
 	"findings_get_findings_possible_audit":                   {Method: "GET", Path: "/findings/possible/audit", MinRole: Viewer, Tag: "findings"},
 	"findings_get_findings_possible_check":                   {Method: "GET", Path: "/findings/possible/check", MinRole: Viewer, Tag: "findings"},
+	"findings_get_findings_public_review":                    {Method: "GET", Path: "/findings/public-review", MinRole: Viewer, Tag: "findings"},
 	"findings_get_findings_review":                           {Method: "GET", Path: "/findings/review", MinRole: Viewer, Tag: "findings"},
 	"findings_post_findings_handle":                          {Method: "POST", Path: "/findings/handle", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_id_ai":                           {Method: "POST", Path: "/findings/{id}/ai", MinRole: Operator, Tag: "findings"},

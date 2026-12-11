@@ -36,6 +36,7 @@ type View struct {
 	// Identity is the AI's identification of the software a finding rests on (Evidence.Identity), with the AI's reason and model when
 	// the choice is still stored; nil for any other finding.
 	Identity *IdentityView
+	public   *publicUnit // a public target's finding (publicset.go): the issues behind it; nil for a LAN finding
 }
 
 // IdentityView is the identification shown on a finding opened through it.
@@ -58,6 +59,9 @@ type SourceNames func(ctx context.Context) (map[string]string, error)
 // View reads one finding as every place shows it: its device, line, severity, the reasons of its urgency, its history and the other
 // findings of its CVE on the device.
 func (s *Service) View(ctx context.Context, id string) (View, error) {
+	if isPublic(id) { // a public target's finding: from the answer's read of External exposure, never from fnd_finding
+		return s.publicView(ctx, id)
+	}
 	q := s.cfg.DB.Reader()
 	f, err := loadFinding(ctx, q, id)
 	if err != nil {
@@ -593,7 +597,7 @@ type urgencyJS struct {
 
 func urgencyOf(v View) urgencyJS {
 	f := v.Finding
-	u := urgencyJS{Layer: f.Urgency, Since: store.FormatTS(cmp.Or(f.UrgencyAt, f.FirstSeen)), Reasons: []reasonJS{}}
+	u := urgencyJS{Layer: f.Urgency, Since: store.FormatTS(cmp.Or(f.UrgencyAt, f.FirstSeen)), Reasons: []reasonJS{}, Internet: publicInternet(f)}
 	for _, r := range v.Reasons {
 		src, ok := shownSource(r)
 		if !ok {
@@ -862,6 +866,9 @@ type ViewJS struct {
 	Identity     *identityJS    `json:"identity"`
 	// OtherHardware is CveRow's: the finding page says what the vendor lists and offers "Not relevant" with that evidence
 	OtherHardware *otherHardwareJS `json:"other_hardware"`
+	// Public is what External exposure states of a public target's finding (the issues behind it, the place, the evidence); nil for a
+	// LAN finding
+	Public *publicFactsJS `json:"public"`
 }
 
 // identityJS is contract.ts View.identity.
@@ -900,7 +907,7 @@ func (v View) JSON() ViewJS {
 		Severity: severityJS(v.Severity), Verification: verificationOf(f, v.Events), Handled: handledOf(f), Reopened: reopenedOf(f, v.Events),
 		Held: heldOf(f, v.Events), Fix: fixOf(f.FixKey, f.Fix, productName(f, v.Line)), SameCVE: []sameJS{}, FirstSeen: store.FormatTS(f.FirstSeen),
 		LastSeen: store.FormatTS(f.LastSeen), Events: []eventJS{}, AICheck: checkJS(v.AICheck), Identity: identityOfView(v.Identity),
-		OtherHardware: otherHardwareOf(f)}
+		OtherHardware: otherHardwareOf(f), Public: publicFactsOf(v.public)}
 	for _, o := range v.Same {
 		out.SameCVE = append(out.SameCVE, sameJS{ID: o.Finding.ID, Software: softwareRef(o), Status: o.Status()})
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/versionscheme"
+	"github.com/knt048/vedette/core/winrel"
 )
 
 // The vulnerability catalogue: one row per CVE (feeds_cve) with its scores (feeds_cve_metric) and affected versions
@@ -837,6 +838,9 @@ type MatchRead struct {
 	// the vendor lists as affected, so that the closing gate can state every other version unaffected.
 	Unlisted []string
 	Lists    []AffectedRow
+	// Unaffected are the ranges the vendor's own CNA states unaffected, of products the generic comparison reads (Range.UnaffectedRow):
+	// a version inside one, and inside no row of the product that says "affected", is not affected by the vendor's word.
+	Unaffected []AffectedRow
 	// Schemed are the rows a product's version scheme reads (RangeScheme, schemeRows): the rows kept in their vendor's notation, the
 	// CVE record's rows of a product that has a scheme, NVD's rows of a product NVD writes in the vendor's notation, and for a product
 	// whose vendor states its releases in the description (Described) the rows the description gives.
@@ -864,6 +868,11 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 			for _, per := range groupByCVE(c.rows) {
 				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE]}
 				m.Unlisted, m.Lists = unlistedUnaffected(per)
+				for _, r := range per {
+					if row, ok := r.UnaffectedRow(); ok {
+						m.Unaffected = append(m.Unaffected, row)
+					}
+				}
 				m.Schemed = schemeRows(per, nvdNamed)
 				if slices.ContainsFunc(per, func(r Range) bool { return r.Origin != OriginNVD && describedProduct(r) }) {
 					worded = append(worded, per)
@@ -1090,7 +1099,18 @@ var nvdNotationCPEs = sync.OnceValue(func() []string {
 // version scheme that reads it (a row with a bound: one without says no version a scheme could place, recordBounded), or its vendor is
 // one whose versions findings compares with rules of its own (recordSkipVendors).
 func recordSkipped(r Range) bool {
-	return r.Origin != OriginNVD && (recordSkipVendors[r.Vendor] || SchemeProduct(r) && recordBounded(r))
+	return r.Origin != OriginNVD && (recordSkipVendors[r.Vendor] && !windowsReleaseRow(r) || SchemeProduct(r) && recordBounded(r))
+}
+
+// windowsReleaseRow says a record row names a Windows release by its NVD name (windowsRelease: Microsoft's "Windows 11 Version 26H2" is
+// o:microsoft:windows_11_26h2): its builds are written as NVD writes the release's, and findings reads them with its Windows rules as it
+// reads NVD's, so the row is read although its vendor is one of recordSkipVendors.
+func windowsReleaseRow(r Range) bool {
+	if r.Part != "o" || r.Vendor != "microsoft" {
+		return false
+	}
+	_, ok := winrel.ByProduct(r.Product)
+	return ok
 }
 
 // recordBounded says a CVE record row states a version: a bound or a fixed release. A row of a product with no version at all (Synology's
@@ -1125,6 +1145,28 @@ func (r Range) MatchRow() (AffectedRow, bool) {
 			row.CPE = strings.Join(f, ":")
 		}
 	}
+	return row, true
+}
+
+// ownStatement says a CVE record row is the vendor's own word: its CNA's, the CNA being the row's vendor (Range.VendorCNA, as trustRow
+// reads it). Only such a row's range stated unaffected is read (StatementScheme, UnaffectedRow).
+func (r Range) ownStatement() bool { return r.Origin == OriginCNA && r.VendorCNA }
+
+// UnaffectedRow is a range the vendor states unaffected (UnaffectedNotation) as the generic comparison reads it, named as MatchRow names
+// a record row: the record's word that the versions inside it do not have the flaw. ok is false for any other row, a third party's (only
+// the vendor's own CNA: ownStatement), a row limited to some models or systems (its word is about those), and a product whose version
+// scheme reads it instead (StatementScheme) or whose versions findings compares with rules of its own (recordSkipped).
+func (r Range) UnaffectedRow() (AffectedRow, bool) {
+	if !r.Unaffected() || !r.ownStatement() || len(r.Platforms) > 0 || SchemeProduct(r) {
+		return AffectedRow{}, false
+	}
+	g := r
+	g.VersionType, g.DefaultStatus, g.Fixed = "", DefaultUnknown, "" // read as a plain range of versions
+	row, ok := g.MatchRow()
+	if !ok {
+		return AffectedRow{}, false
+	}
+	row.AffectedOnly, row.VendorList, row.DefaultUnaffected, row.LineFix, row.VendorCNA = false, false, false, "", true
 	return row, true
 }
 

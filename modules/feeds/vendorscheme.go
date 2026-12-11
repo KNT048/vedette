@@ -25,8 +25,10 @@ func RangeScheme(r Range) (s *versionscheme.Scheme, sp versionscheme.Span, fixed
 // vendor states unaffected (unaffected true: Juniper's "0 lessThan 24.4R1", whatever the model) or an affected range that holds only on
 // some models (ModelLimited, unaffected false: a version outside every such range of a product whose unlisted versions are unaffected
 // is not affected, one inside it is not known to be). ok is false for any other row, and as RangeScheme's for one that does not read.
+// A range stated unaffected is read only from the vendor's own CNA (Range.VendorCNA, as trustRow reads the row): a third party's
+// (another CNA's, an ADP's) states the releases it looked at, as its defaultStatus "unaffected" does.
 func StatementScheme(r Range) (s *versionscheme.Scheme, sp versionscheme.Span, unaffected, ok bool) {
-	if !r.Unaffected() && !r.ModelLimited() {
+	if !r.Unaffected() && !r.ModelLimited() || r.Unaffected() && !r.ownStatement() {
 		return nil, versionscheme.Span{}, false, false
 	}
 	s, sp, _, ok = rangeScheme(r)

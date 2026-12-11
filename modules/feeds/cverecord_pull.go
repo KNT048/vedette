@@ -114,8 +114,12 @@ const (
 	// "n/a" placeholder is no statement), reads defaultStatus "affected" beside ranges that end at a version as those ranges plus the
 	// versions before their lowest start, and a wildcard start of its end's own line ("8.2.*") as that line; "ranges-19" reads an
 	// entry whose platforms name some releases or editions of an operating system ("Windows Server 2019", "Linux(R580)") as limited
-	// to the system's family, not complete for it (recordSystems), and "unknown" and more processors as no limit (archWords).
-	recordReader = "ranges-19"
+	// to the system's family, not complete for it (recordSystems), and "unknown" and more processors as no limit (archWords);
+	// "ranges-20" reads every range an entry states unaffected (complementEntry: the affected versions of an entry whose unlisted ones
+	// are affected are the stretches between its unaffected ranges; unaffectedRows for every product, an end of "*" or of a line's
+	// wildcard), a range that ends where it starts as the CNA means it (degenerateRead), Microsoft's name of a Windows release as the
+	// release's NVD product (windowsRelease) and a package of its own project's repository as that project (packageIdentity).
+	recordReader = "ranges-20"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

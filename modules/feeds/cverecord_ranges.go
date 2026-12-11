@@ -64,6 +64,7 @@ type recordGroup struct {
 	complete  bool // every entry of the product says what a version it does not list is
 	unusable  bool
 	noRowPart bool // an entry gave no row and does not say what an unlisted version is
+	lostPart  bool // such an entry states an affected version (or may: not only unaffected ones), which no row carries
 	older     bool // an entry was read as its ranges beside defaultStatus "affected" (endsAffected): affected before the lowest start
 }
 
@@ -124,6 +125,12 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 				}
 				continue
 			}
+			// the entry's word as CVE JSON 5 states it, written in the form the rules below read (cverecord_statements.go): a range
+			// that ends where it starts, and the unaffected ranges of an entry whose unlisted versions are affected
+			a = degenerateRead(a)
+			if b, ok := complementEntry(a); ok {
+				a = b
+			}
 			key := [3]string{part, vendor, product}
 			i := slices.IndexFunc(groups, func(g *recordGroup) bool { return g.key == key })
 			if i < 0 {
@@ -168,6 +175,9 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			g.complete = g.complete && complete
 			if len(got) == 0 && !complete {
 				g.noRowPart = true
+				// an entry that states only unaffected versions (kept as such, unaffectedRows) drops no affected one: it makes the list
+				// not complete, never the product lost
+				g.lostPart = g.lostPart || !onlyUnaffected(a)
 			}
 			def := cnaDefault(a.DefaultStatus)
 			if def == DefaultUnaffected && !complete {
@@ -185,7 +195,7 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			}
 		}
 		for _, g := range groups {
-			dropped := g.noRowPart || slices.ContainsFunc(g.entries, dropsVersion) // an affected statement of the entry was left out
+			dropped := g.lostPart || slices.ContainsFunc(g.entries, dropsVersion) // an affected statement of the entry was left out
 			if g.unusable || dropped {
 				lost[lostKey(g.key[1], g.key[2])] = true
 			}
@@ -203,12 +213,9 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 					rows = append(rows, r)
 				}
 			}
-			// the vendor's explicit "unaffected" ranges, for the product's version scheme only (unaffectedRows), kept only beside the
-			// product's affected rows: without them nothing would show an affected version inside a range stated unaffected
+			// the explicit "unaffected" ranges of the product's entries (unaffectedRows), kept only beside the product's affected rows:
+			// without them nothing would show an affected version inside a range stated unaffected
 			unaffected := func() {
-				if !schemed {
-					return
-				}
 				if got := unaffectedRows(g.entries); len(got) <= min(recordMaxStatedProduct, recordMaxStated-stated) {
 					stated += len(got)
 					own(got)
@@ -788,14 +795,19 @@ func entryModels(ps []string) (models []string, limited bool) {
 	return models, true
 }
 
-// unaffectedRows keeps the version ranges an entry explicitly states as unaffected ("0" lessThan "24.4R1"), for a product with a
-// version scheme: the vendor's word that those versions do not have the flaw. An entry limited to some models speaks for every device
-// only when every entry of the product is limited to the same models (the record names no other device; its platforms are kept for
-// display); none is kept when an entry of the product is kept in no form (too many versions, models that cannot be kept). Only an entry whose unlisted versions are not stated affected (defaultStatus not affected: an
-// "affected except" entry's unaffected versions are fixed releases, exceptRows), and only a range with an end: an unaffected version
-// alone is a fixed release (read as such elsewhere), "*" or a list as the end says nothing a scheme reads, and a range with changes
-// is left out. A start written as words that name no release (no digit: "all version prior to" lessThan "23.4R1") is read as no
-// start, as "0" is: the range is every release before its end.
+// unaffectedRows keeps the version ranges an entry explicitly states as unaffected ("0" lessThan "24.4R1", "0" lessThan "6.19",
+// "149.0.2" lessThanOrEqual "*"), for every product: the record's word that those versions do not have the flaw, read for a product's
+// version scheme (StatementScheme) or by the generic comparison (Range.UnaffectedRow), each only from the vendor's own CNA. An entry
+// limited to some models speaks for every device only when every entry of the product is limited to the same models (the record names
+// no other device; its platforms are kept for display); none is kept when an entry of the product is kept in no form (too many
+// versions, models that cannot be kept). Only an entry whose unlisted versions are not stated affected (an "affected except" entry
+// complementEntry could not read keeps its unaffected versions as fixed releases, exceptRows; one it read states them here), and only
+// a range: an unaffected version alone is a fixed release (read as such elsewhere), a list as the end says nothing a scheme reads, and
+// a range with changes is left out. An end of "*" is no end; a wildcard of a line ("6.19.*", "115.*") ends before the next line ("6.20",
+// "116"), as CVE JSON 5's arbitrarily large number at the star means; a range of every version ("0" lessThanOrEqual "*") starts at
+// "0", and so does the row of an entry whose unlisted versions are unaffected that states no version of another status (no version of
+// the product is affected: Palo Alto's "Cloud NGFW"). A start written as words that name no release (no digit: "all version prior to" lessThan "23.4R1") is read as no start, as "0"
+// is: the range is every release before its end.
 func unaffectedRows(entries []cnaAffected) []Range {
 	var first []string
 	sameModels := true // every entry of the product is limited to the same models (or none is limited)
@@ -820,6 +832,15 @@ func unaffectedRows(entries []cnaAffected) []Range {
 			// and Vedette does not know the device's model
 			continue
 		}
+		if def == DefaultUnaffected && !slices.ContainsFunc(a.Versions, func(v cnaVersion) bool { return !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected") }) {
+			// unlisted versions unaffected and no version of another status (not even a commit): no version of the product is
+			// affected (Palo Alto's "Cloud NGFW", defaultStatus unaffected, "All" unaffected)
+			if k := [3]string{"0", "", ""}; !seen[k] {
+				seen[k] = true
+				out = append(out, Range{StartIncl: "0", VersionType: UnaffectedNotation, DefaultStatus: def, Platforms: plats})
+			}
+			continue
+		}
 		for _, v := range a.Versions {
 			if !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected") || strings.EqualFold(strings.TrimSpace(v.VersionType), "git") ||
 				len(v.Changes) > 0 || (v.LessThan == nil) == (v.LessThanOrEqual == nil) {
@@ -831,19 +852,30 @@ func unaffectedRows(entries []cnaAffected) []Range {
 			}
 			if w := strings.ToLower(start); saysNothing[w] || everyVersion[w] || !strings.ContainsAny(start, "0123456789") {
 				start = "" // words that name no release ("all version prior to" lessThan "23.4R1"): from the first release, as "0"
+			} else if line, ok := wildcardLine(start); ok {
+				start = line // "8.2.*": the line's first release on
 			}
 			bound, incl := v.LessThan, false
 			if bound == nil {
 				bound, incl = v.LessThanOrEqual, true
 			}
 			end, ok := vendorBound(*bound)
-			if !ok || end == "" || end == "*" || strings.HasSuffix(end, ".*") || strings.Contains(end, ",") {
+			if !ok || end == "" || strings.Contains(end, ",") {
+				continue
+			}
+			if line, ok := endLine(end); ok { // the whole line: before the next one
+				end, incl = line, false
+			} else if end != "*" && strings.Contains(end, "*") {
 				continue
 			}
 			r := Range{StartIncl: start, VersionType: UnaffectedNotation, DefaultStatus: def, Platforms: plats}
-			if incl {
+			switch {
+			case end == "*" && start == "":
+				r.StartIncl = "0" // every version: a bound, so the row states versions (recordBounded)
+			case end == "*":
+			case incl:
 				r.EndIncl = end
-			} else {
+			default:
 				r.EndExcl = end
 			}
 			if k := [3]string{start, r.EndIncl, r.EndExcl}; !seen[k] {
@@ -984,7 +1016,10 @@ func sameSpan(a, b Range) bool {
 }
 
 // entryIdentity is the product an affected entry names: its CPE's when it gives CPEs (all of one product), else its own names
-// (RecordProductKey; fallback when its vendor is "n/a"). ok is false when it names none Vedette can key.
+// (RecordProductKey; fallback when its vendor is "n/a"). A Windows release Microsoft names in its own words is that release's NVD
+// product ("Windows 11 Version 26H2": o:microsoft:windows_11_26h2, windowsRelease), so the Windows matcher reads it as it reads NVD's
+// rows. An entry that names neither vendor nor product but a package of a collection is the package's project when the collection is
+// its own repository (packageIdentity). ok is false when it names none Vedette can key.
 func entryIdentity(a cnaAffected, fallback string) (part, vendor, product, cpe string, ok bool) {
 	if len(a.Vendor) > recordMaxName || len(a.Product) > recordMaxName || len(a.CPEs) > recordMaxVersions {
 		return "", "", "", "", false
@@ -1000,8 +1035,14 @@ func entryIdentity(a cnaAffected, fallback string) (part, vendor, product, cpe s
 		return part, vendor, product, "cpe:2.3:" + part + ":" + vendor + ":" + product + ":*:*:*:*:*:*:*:*", true
 	}
 	v := a.Vendor
+	if noVendor[productid.NormVendor(v)] && noVendor[productid.NormProduct(a.Product, "")] && strings.TrimSpace(a.PackageName) != "" {
+		return packageIdentity(a) // a package of a collection, in place of a vendor and a product
+	}
 	if noVendor[productid.NormVendor(v)] {
 		v = fallback
+	}
+	if p, ok := windowsRelease(v, a.Product); ok { // Microsoft's name of a Windows release: that release's NVD name
+		return "o", "microsoft", p, "cpe:2.3:o:microsoft:" + p + ":*:*:*:*:*:*:*:*", true
 	}
 	k := RecordProductKey(v, a.Product)
 	if noVendor[k.Vendor] || noVendor[k.Product] || len(k.Vendor) > recordMaxName || len(k.Product) > recordMaxName {

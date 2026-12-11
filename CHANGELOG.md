@@ -76,6 +76,7 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - A device check queued while a network pass runs takes its turn after the pass's current batch, not after the whole pass.
 - After Delete all data, the list of what could not be deleted stays on screen until you continue to setup.
 - A vulnerability check's run page links each device to the finding it confirmed; messages name the Scans pages where those settings now live.
+- The passive web scan (ZAP) no longer follows links into database consoles (such as phpMyAdmin), version-control folders or a target's paths to skip: every ZAP run now uses Vedette's own scan plan with these exclusions, and a page ZAP cannot reach is reported as not scanned instead of as scanned with nothing found.
 - The deep web check never sends ZAP into database web consoles or version-control folders. Before, its spider could submit an admin console's forms and delete a test application's database.
 - One flaw of a source package is one finding, whatever number of its unnamed binaries the device lists (on an Alpine router, one ppp flaw was eleven findings).
 - Linux kernel CVEs are matched on Alpine and Arch machines.

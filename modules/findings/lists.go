@@ -440,11 +440,18 @@ func (s *Service) listRows(ctx context.Context, f ListFilter, assets []string) (
 	if err != nil {
 		return nil, err
 	}
+	if !slices.ContainsFunc(assets, isPublic) {
+		return fs, nil
+	}
 	ps, err := s.public(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return append(fs, ps.rows(f, assets)...), nil
+	pub := ps.rows(f, assets)
+	slices.SortFunc(pub, func(a, b Finding) int { // as the LAN's rows: urgency, CVE, id
+		return cmp.Or(cmp.Compare(a.Urgency, b.Urgency), strings.Compare(a.CVE, b.CVE), strings.Compare(a.ID, b.ID))
+	})
+	return append(fs, pub...), nil
 }
 
 // SeverityCounts is contract.ts SeverityCounts.
@@ -1092,13 +1099,15 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
 		return nil, fmt.Errorf("findings: counting device findings: %w", err)
 	}
-	ps, err := s.public(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, u := range ps.open() { // a public target's open findings, as a device's
-		if assets == nil || slices.Contains(assets, u.f.AssetID) {
-			get(u.f.AssetID).Findings[u.f.Urgency]++
+	if assets == nil || slices.ContainsFunc(assets, isPublic) { // a public target's open findings, as a device's
+		ps, err := s.public(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, u := range ps.open() {
+			if assets == nil || slices.Contains(assets, u.f.AssetID) {
+				get(u.f.AssetID).Findings[u.f.Urgency]++
+			}
 		}
 	}
 	// the possible CVEs (open questions about a CVE that no finding of the same line has, less the ones an advisory settled): the badge

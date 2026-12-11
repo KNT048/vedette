@@ -816,7 +816,7 @@ export const Overview = z.object({
     }).nullable().describe('The newest reason of layer 1 or 2 among those findings, and its finding; null when none has one'),
   }).optional().describe('The evidence behind the open findings under attack or exploited (devices not ignored)'),
   devices: z.object({
-    total: z.number().int().min(0).describe('Devices on the Devices page'),
+    total: z.number().int().min(0).describe('Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one device of By device), so affected never exceeds it'),
     not_added: z.number().int().min(0).describe('Devices nobody added yet'),
     by_status: z.object({
       under_attack: z.number().int().min(0), exploited: z.number().int().min(0), public_exploit: z.number().int().min(0),

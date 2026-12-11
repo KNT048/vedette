@@ -22,6 +22,7 @@ const (
 	ChangedReopened      = "reopened"       // a person opened handled issues again
 	ChangedAcceptExpired = "accept_expired" // accepted risks ran out and their issues opened again
 	ChangedTargetDeleted = "target_deleted" // a target went, with its issues, and its children moved up
+	ChangedTreeMoved     = "tree_moved"     // a target added or edited took names (and their issues) or targets under it, or moved under another
 )
 
 // IssuesChangedEvent is the payload of exposure.issues.changed: issues changed outside a scan (a scan says its own changes with

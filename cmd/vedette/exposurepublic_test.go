@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/findings"
 )
@@ -43,8 +44,9 @@ func TestPublicIssuesPortCarriesExposureToFindings(t *testing.T) {
 		t.Fatalf("the issue as findings reads it: %+v", x)
 	}
 
-	if _, err := src.Handle(ctx, []string{"xi-1"}, findings.ResolutionFalsePositive, "", time.Time{}, "ana@acme.example"); !errors.Is(err, exposure.ErrNoteRequired) {
-		t.Fatalf("exposure's error is returned as it is: %v", err)
+	_, err = src.Handle(ctx, []string{"xi-1"}, findings.ResolutionFalsePositive, "", time.Time{}, "ana@acme.example")
+	if ae, ok := errors.AsType[*apierr.Error](err); !ok || ae.Status != exposure.ErrNoteRequired.HTTP || ae.Code != exposure.ErrNoteRequired.Code {
+		t.Fatalf("exposure's error keeps its status and code as an API error: %v", err)
 	}
 	until := time.Now().UTC().AddDate(0, 0, 10).Truncate(24 * time.Hour)
 	if n, err := src.Handle(ctx, []string{"xi-1", "xi-none"}, findings.ResolutionAccepted, "a partner needs it", until, "ana@acme.example"); err != nil || n != 1 {

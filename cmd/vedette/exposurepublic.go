@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/knt048/vedette/core/apierr"
 
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/findings"
@@ -43,10 +46,20 @@ func (p publicIssues) Handle(ctx context.Context, ids []string, res findings.Res
 		day = until.Format(time.DateOnly)
 	}
 	r, err := exposureService(p.d).HandleIssues(ctx, by, ids, exposure.Resolution(res), note, day)
-	return r.Handled, err
+	return r.Handled, publicErr(err)
 }
 
 func (p publicIssues) Reopen(ctx context.Context, ids []string, by string) (int, error) {
 	r, err := exposureService(p.d).ReopenIssues(ctx, by, ids)
-	return r.Reopened, err
+	return r.Reopened, publicErr(err)
+}
+
+// publicErr is exposure's error as the API answers it: an exposure API error (a note required, a day out of range, too many issues)
+// keeps its status, code and message through findings' handlers, which know only their own and core's API errors; any other error
+// stays as it is (a 500).
+func publicErr(err error) error {
+	if ae, ok := errors.AsType[*exposure.APIError](err); ok {
+		return apierr.New(ae.HTTP, ae.Code, ae.Message)
+	}
+	return err
 }

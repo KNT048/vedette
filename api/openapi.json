@@ -59923,7 +59923,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Devices on the Devices page"
+                          "description": "Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one device of By device), so affected never exceeds it"
                         },
                         "not_added": {
                           "type": "integer",

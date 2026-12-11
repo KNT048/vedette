@@ -200,19 +200,22 @@ func (s *Service) refs(ctx context.Context, assets, lines, cves []string) (refs,
 	if r.assets, err = s.assetsOf(ctx, assets); err != nil {
 		return r, fmt.Errorf("findings: reading devices: %w", err)
 	}
-	ps, err := s.public(ctx)
-	if err != nil {
-		return r, err
-	}
 	r.lines = map[string]Line{}
-	if lan := slices.DeleteFunc(slices.Clone(lines), isPublic); len(lan) > 0 {
+	lan := slices.DeleteFunc(slices.Clone(lines), isPublic)
+	if len(lan) > 0 {
 		if r.lines, err = s.cfg.Inventory.Lines(ctx, lan); err != nil {
 			return r, fmt.Errorf("findings: reading software lines: %w", err)
 		}
 	}
-	for _, id := range lines {
-		if l, ok := ps.lines[id]; ok {
-			r.lines[id] = l
+	if len(lan) < len(lines) { // External exposure is read only for a public target's line: a LAN finding never depends on it
+		ps, err := s.public(ctx)
+		if err != nil {
+			return r, err
+		}
+		for _, id := range lines {
+			if l, ok := ps.lines[id]; ok {
+				r.lines[id] = l
+			}
 		}
 	}
 	r.scores = map[string]CVSS{}

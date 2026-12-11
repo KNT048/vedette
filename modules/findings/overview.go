@@ -444,9 +444,13 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 	if err != nil {
 		return nil, err
 	}
+	publicDevices := 0 // the public targets with an open finding: devices of By device, so of Home's total too
 	for id, st := range statuses {
 		if ignored[id] {
 			continue
+		}
+		if _, ok := layerOf(st.Code); ok && isPublic(id) {
+			publicDevices++
 		}
 		l, ok := layerOf(st.Code)
 		if ok {
@@ -501,6 +505,7 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 		}
 		o.Devices.Total = len(all)
 	}
+	o.Devices.Total += publicDevices // affected never counts more devices than the total
 	if src.Alerts != nil && notifyOn {
 		sent, failed, err := src.Alerts(ctx, now.Add(-alertDays*24*time.Hour))
 		if err != nil {

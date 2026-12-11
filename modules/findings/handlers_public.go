@@ -22,6 +22,10 @@ var ErrPublicOnly = &APIError{"public_finding", 400, "This finding is on a publi
 // ErrPublicGone is a reopening of a public finding a scan no longer found: the next scan that finds it opens it again.
 var ErrPublicGone = &APIError{"no_longer_found", 409, "A scan no longer found this: the next scan that finds it opens it again."}
 
+// ErrPublicTooMany is a handling of public findings that rest on more issues than External exposure takes at once.
+var ErrPublicTooMany = &APIError{"too_many_issues", 400,
+	fmt.Sprintf("These findings rest on more than %d scan results of External exposure: close fewer at a time.", PublicMaxIssues)}
+
 // ErrPublicOff is a handling of a public finding while External exposure's issues are not read (the module is off).
 var ErrPublicOff = &APIError{"not_found", 404, "No such finding: External exposure is off."}
 
@@ -94,7 +98,10 @@ func (h *FindingHandlers) handlePublic(ctx context.Context, ids []string, req *o
 		return out, nil
 	}
 	slices.Sort(issues)
-	if _, err := src.Handle(ctx, slices.Compact(issues), res, note, until, by); err != nil {
+	if issues = slices.Compact(issues); len(issues) > PublicMaxIssues {
+		return nil, ToAPIError(ErrPublicTooMany)
+	}
+	if _, err := src.Handle(ctx, issues, res, note, until, by); err != nil {
 		return nil, ToAPIError(err)
 	}
 	h.PublicChanged(ctx, true) // a person's own change: the next request computes its answer
@@ -131,6 +138,9 @@ func (h *FindingHandlers) reopenPublic(ctx context.Context, id, by string) (View
 		return View{}, fmt.Errorf("findings: reopening %s: %w", id, ErrAlreadyOpen)
 	case u.gone:
 		return View{}, fmt.Errorf("findings: reopening %s: %w", id, ErrPublicGone)
+	}
+	if len(u.issues) > PublicMaxIssues {
+		return View{}, ErrPublicTooMany
 	}
 	if _, err := src.Reopen(ctx, u.issues, by); err != nil {
 		return View{}, err

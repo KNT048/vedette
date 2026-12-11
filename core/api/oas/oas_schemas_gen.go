@@ -108601,7 +108601,8 @@ type FindingsGetFindingsOverviewOKDevices struct {
 	ByStatus FindingsGetFindingsOverviewOKDevicesByStatus `json:"by_status"`
 	// Devices nobody added yet.
 	NotAdded int `json:"not_added"`
-	// Devices on the Devices page.
+	// Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one
+	// device of By device), so affected never exceeds it.
 	Total int `json:"total"`
 }
 

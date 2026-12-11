@@ -16,13 +16,19 @@ type PublicSource interface {
 	// Issues returns every issue of a public target that names a CVE, in every state (open, handled, gone), with no limit, in one read:
 	// every answer findings computes reads them once, so its totals and its pages agree. nil, nil while the exposure module is off.
 	Issues(ctx context.Context) ([]PublicIssue, error)
-	// Handle marks the open issues among ids handled with one resolution and note, by a person (exposure's HandleIssues); until is the
-	// last day of an accepted risk (00:00 UTC), zero otherwise. It returns how many it handled. Its errors are exposure's, returned as
-	// they are (an API error keeps its status and code).
+	// Handle marks the open issues among ids (at most PublicMaxIssues) handled with one resolution and note, by a person (exposure's
+	// HandleIssues); until is the last day of an accepted risk (00:00 UTC), zero otherwise. It returns how many it handled. A refusal
+	// of exposure's comes as a core API error (core/apierr), which findings' handlers answer with its status and code; any other error
+	// is a failure (500).
 	Handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, by string) (int, error)
-	// Reopen opens the handled issues among ids again, by a person (exposure's ReopenIssues), and returns how many it reopened.
+	// Reopen opens the handled issues among ids (at most PublicMaxIssues) again, by a person (exposure's ReopenIssues), and returns
+	// how many it reopened; its errors as Handle's.
 	Reopen(ctx context.Context, ids []string, by string) (int, error)
 }
+
+// PublicMaxIssues is how many issues one handling or reopening hands External exposure: its own limit (exposure's MaxIssueIDs).
+// Findings that rest on more are refused before (ErrPublicTooMany).
+const PublicMaxIssues = 500
 
 // The states of a public issue (exposure's exp_issue.state).
 const (

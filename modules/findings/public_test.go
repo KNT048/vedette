@@ -143,6 +143,13 @@ func TestPublic_OpenEqualsSumByDeviceEqualsSumByFix(t *testing.T) {
 	if a := o.Devices.Affected; a.Exploited != 4 {
 		t.Errorf("affected %+v: want 4 exploited (nas01, printer-07 and the two public targets)", a)
 	}
+	lan, err := e.inv.AssetIDs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Devices.Total != len(lan)+2 { // the public targets counted in affected are devices of the total too
+		t.Errorf("devices total %d, want the inventory's %d and the 2 public targets", o.Devices.Total, len(lan))
+	}
 	if o.Devices.ByStatus.Exploited != 2 {
 		t.Errorf("by_status %+v: the Devices page's badges, public targets left out", o.Devices.ByStatus)
 	}
@@ -366,5 +373,24 @@ func TestPublic_ChangeMakesHomeAndTheKeptListsStale(t *testing.T) {
 	defer e.fh.kept.mu.Unlock()
 	if e.fh.kept.outside != outside+1 || e.fh.kept.person != person+1 {
 		t.Errorf("kept lists: outside %d → %d, person %d → %d", outside, e.fh.kept.outside, person, e.fh.kept.person)
+	}
+}
+
+// A handling whose findings rest on more issues than External exposure takes at once is refused with its own answer (400), never
+// handed to exposure to fail there.
+func TestPublic_HandleOverExposuresLimitIsRefused(t *testing.T) {
+	e, src := publicEnv(t)
+	src.mu.Lock()
+	for i := range PublicMaxIssues {
+		x := src.issues[0] // i-ssh: OpenSSH on port 22, CVE-2026-7001
+		x.ID = fmt.Sprintf("i-ssh-%03d", i)
+		src.issues = append(src.issues, x)
+	}
+	src.mu.Unlock()
+	code, b := e.call("POST", "/findings/handle", "operator", `{"ids":["`+unitSSH+`"],"resolution":"patched","note":""}`)
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	if code != 400 || errCode(b) != "too_many_issues" || len(src.handled) != 0 {
+		t.Errorf("%d %v, exposure got %v: want 400 too_many_issues and nothing handed over", code, b, src.handled)
 	}
 }

@@ -4,9 +4,9 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-10
+## [1.2.0] - 2026-12-11
 
-Published on the stable channel. A new design for every page, exploited vulnerabilities on your public addresses on Home and in Findings, and scans that say what they will do and when. Boxes on 1.0.0, 1.1.1 or 1.1.2 update in place from Settings → Updates.
+Published on the stable channel. A new design for every page, exploited vulnerabilities on your public addresses on Home and in Findings, scans that say what they will do and when, and every change you make says what came of it for your findings. Boxes on 1.0.0, 1.1.1 or 1.1.2 update in place from Settings → Updates.
 
 ### Upgrade notes
 - External exposure: targets you already have keep their weekly automatic scan with the safe checks and OpenVAS, as before, minus nmap's login and data-changing scripts (see Fixed). Targets added from now on are scanned automatically only after an administrator sets it up. The testing terms (TERMS.md) have a new version, so Settings → General says the terms changed; nothing needs to be accepted again.
@@ -15,6 +15,8 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - A sensor on another machine keeps working while it runs 1.0.0 or later. Until it is updated to 1.2.0 it runs one scan of each engine at a time.
 - At the update the box reads its stored CVE records again from its own copies (no download), with the corrections under Fixed. Some findings at patched versions close after the first match.
 - Every page has a new design and some places moved: Scans is in the main menu (scan policy, runs and advanced settings left Settings; old links still lead there), AI usage is a page of its own, two-step sign-in is under My account, and Search opens with Ctrl+K.
+- Machines that report through the Vedette package reporter (Alpine, Arch and other Linux systems where osquery does not run) keep reporting, but only hourly and without being asked, until the install command is run on them again. Settings → Sensor and agents → Agents names each such machine and shows the command.
+- After the update, each device's first match can change some findings: the binaries of one source package that the catalogue does not name share one finding per flaw (duplicates are folded, none is closed); new catalogue entries and readings open findings that were missed before (see Fixed); a Junos switch that states its model over SNMP loses findings for CVEs its vendor lists only for other hardware, unless the CVE is exploited.
 
 ### Added
 - External exposure: Set up automatic scans on a target, in two steps: which checks, then when (inside the scan window by default). Automatic scans run the safe checks and OpenVAS unless an administrator turns on the risky checks one group at a time; denial of service, password guessing and data-changing checks also need a written confirmation with two-step sign-in, and a scan without a current confirmation leaves them out. The target page shows whether the next automatic scan will run, and why not, with a link to a failed one.
@@ -29,7 +31,17 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - A step that did not run says why (Out of time, Scanner not available, Waited over 4 hours, …). A partly done run names those steps and offers Run the remaining steps; an external scan that cannot be resumed offers Scan again.
 - Each alert channel shows its last delivery. The web checks (ZAP) and OpenVAS cards under Scans show their next scheduled run.
 - Every role sees disk space, the last scheduled backup and the last match pass, in Settings → System health and in the top bar.
+- API: a person's write that changes what findings read of a device answers with `outcome`; agent nodes carry `program`, `outdated` and `replaced_by`; possible-finding questions carry their platform answers.
 - API: `GET /core/status`, `GET /exposure/issues/exploited` and `GET /runs/forecast`; `GET /runs/engines`, `GET /findings/overview` and `GET /notify/channels` carry new fields.
+- Every change you make that affects a device's findings (its OS or type, a software version, software added, removed or marked not installed, a product confirmed or rejected, an AI reading rejected, a question answered, a device ignored, merged or split) says what came of it: what closed, opened or opened again, which questions were added or removed, or why nothing changed. A result still being worked out is shown later on the device page as "Your last change".
+- Mitigated is an answer of its own for a flaw you cannot patch yet: it records the measure and a review day (90 days by default), asks which open ports the measure closes, and says what Vedette will watch ("Vedette will tell you if port 443 answers again"). A later scan that still reaches the flaw marks it "Mitigation not seen" and notifies once. A mitigated finding is never counted as closed, and on its review day Vedette reminds you.
+- Questions about a CVE that affects a product only on some systems offer those systems and "Another system", each with what Vedette decides once it is given. The answer is about that software, never the device's OS, and when the device states its system (over SNMP or its agent) that answer is selected for you to confirm.
+- The device page shows where its operating system comes from (SNMP, the agent, a scan or a person) and lets you correct it from a list or put it back.
+- A Junos finding for a CVE that Juniper lists only for other hardware says so, names that hardware and the model the device states, and offers Not relevant. When only the model keeps such findings open, they can be set aside all at once for the device; that never includes an exploited CVE or one under attack.
+- A finding kept open after the device was updated says what the device runs now, what the CVE record states and why Vedette still keeps it open, and offers Confirm patched.
+- Settings → Sensor and agents → Agents lists each machine with its agent, which program reports (osquery or the Vedette package reporter) and when the reporter needs an update. Tokens that no machine has used yet wait at the top. Revoke is now Remove, and its confirmation names the machines that stop reporting.
+- The Vedette package reporter now sends what osquery sends (hardware, running kernel, listening ports) and answers Ask the agent now.
+- The deep web check runs ZAP's AJAX spider on single-page apps when you allowed checks that may change data, the target is not set to gentle and the box has the memory for it.
 
 ### Changed
 - External exposure: a new target, and a new public IP the box finds for itself, no longer gets a weekly scan by itself. When the box's public IP changes, the new address keeps the automatic scans of the earlier one with its safe checks only, and the earlier address loses its risky checks.
@@ -45,6 +57,9 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - On a CVE page, the latest news is fetched when Include latest news is ticked and Ask AI is pressed.
 - SIEM forwarding and Declared software follow the layout of the other settings pages.
 - The page's security policy allows `data:` images, which some browser extensions draw; remote images stay blocked.
+- A large device is matched again in under 5 seconds through a day of feed updates (before, up to 23 seconds), with the same results. A daily pull of the public exploit lists no longer makes the next matches rebuild what they match against.
+- A research reading of the box's own AI waits 72 hours before community sharing may send it, so you have time to reject it in Review AI answers.
+- The deep web check sends the generic read-only attack checks (cross-site scripting, file inclusion, SQL injection) to every web port when the run allows data-changing checks, and still reports exposed database consoles.
 
 ### Fixed
 - External exposure: scheduled scans ran nmap's login and data-changing scripts (for example brute-force, shellshock and path-traversal checks) when the target's deep-scan settings allowed them for manual scans, although the testing terms and the privacy notice said scheduled scans never run the risky checks. Automatic scans now run only the groups chosen for them.
@@ -61,6 +76,26 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - A device check queued while a network pass runs takes its turn after the pass's current batch, not after the whole pass.
 - After Delete all data, the list of what could not be deleted stays on screen until you continue to setup.
 - A vulnerability check's run page links each device to the finding it confirmed; messages name the Scans pages where those settings now live.
+- An open issue no longer closes as gone when the scan step that should have checked it did not really read the place: a web page ZAP found no page at, a port nuclei gave up on, scripts cut short or on ports lost mid-run, a certificate or admin page not read this run, a CVE comparison without the version it needs, or OpenVAS results beyond its 200-row cap. Such places stay open and the scan lists them as not checked.
+- The passive web scan (ZAP) no longer follows links into database consoles (such as phpMyAdmin), version-control folders or a target's paths to skip: every ZAP run now uses Vedette's own scan plan with these exclusions, and a page ZAP cannot reach is reported as not scanned instead of as scanned with nothing found.
+- The deep web check never sends ZAP into database web consoles or version-control folders. Before, its spider could submit an admin console's forms and delete a test application's database.
+- One flaw of a source package is one finding, whatever number of its unnamed binaries the device lists (on an Alpine router, one ppp flaw was eleven findings).
+- Linux kernel CVEs are matched on Alpine and Arch machines.
+- Ask the agent now reaches a machine that enrolled again under another token, and a reinstalled machine shows as one row.
+- The install command a token's Show setup gives runs as shown, and explains the token placeholder when it is pasted as is.
+- Research that finds every reading still standing no longer matches its devices again (one device could be matched 47 times after a restart), and a person's rejection keeps covering a reading after its CVE record is read again.
+- Community sharing never sends a reading a person rejected or that their rejection covers.
+- A mitigation is checked on the ports the measure closes, so a switch whose SSH was turned off is no longer flagged because its web admin still answers.
+- Distribution packages that the catalogue did not name (64 daemons and tools, for example iperf3 and suricata on Alpine) are matched with their upstream CVEs.
+- A release written with a patch level (for example sudo 1.9.17p2) is matched with the NVD rows that name it, instead of being left as a question.
+- A CVE record that lists one range per release line in the vendor's own notation opens a finding for a device on that line.
+- A CVE record whose platform names an operating system release ("Windows Server 2019", "Ubuntu 24.04 LTS") is read as that system's family instead of being left unread.
+- A Junos switch whose model comes from its own SNMP answer no longer gets findings for CVEs Juniper lists only for other hardware, unless the CVE is exploited.
+- A platform answer's result names only what the answer decides.
+- Home's next fixes show their titles on a laptop screen.
+
+### Security
+- Built with Go 1.26.12 and golang.org/x/net 0.64.0, which fix vulnerabilities in the HTTP client and server that the feeds fetcher, the single sign-on client and the compressed responses use (GO-2026-7049, GO-2026-7051, GO-2026-7052).
 
 ## [1.1.2] - 2026-12-07
 

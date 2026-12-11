@@ -4,7 +4,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-10
+## [1.2.0] - 2026-12-11
 
 Published on the stable channel. A new design for every page, exploited vulnerabilities on your public addresses on Home and in Findings, scans that say what they will do and when, and every change you make says what came of it for your findings. Boxes on 1.0.0, 1.1.1 or 1.1.2 update in place from Settings → Updates.
 
@@ -76,6 +76,7 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - A device check queued while a network pass runs takes its turn after the pass's current batch, not after the whole pass.
 - After Delete all data, the list of what could not be deleted stays on screen until you continue to setup.
 - A vulnerability check's run page links each device to the finding it confirmed; messages name the Scans pages where those settings now live.
+- An open issue no longer closes as gone when the scan step that should have checked it did not really read the place: a web page ZAP found no page at, a port nuclei gave up on, scripts cut short or on ports lost mid-run, a certificate or admin page not read this run, a CVE comparison without the version it needs, or OpenVAS results beyond its 200-row cap. Such places stay open and the scan lists them as not checked.
 - The passive web scan (ZAP) no longer follows links into database consoles (such as phpMyAdmin), version-control folders or a target's paths to skip: every ZAP run now uses Vedette's own scan plan with these exclusions, and a page ZAP cannot reach is reported as not scanned instead of as scanned with nothing found.
 - The deep web check never sends ZAP into database web consoles or version-control folders. Before, its spider could submit an admin console's forms and delete a test application's database.
 - One flaw of a source package is one finding, whatever number of its unnamed binaries the device lists (on an Alpine router, one ppp flaw was eleven findings).

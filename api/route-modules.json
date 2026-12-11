@@ -105,6 +105,7 @@
   "GET /findings/possible": "findings",
   "GET /findings/possible/audit": "findings",
   "GET /findings/possible/check": "findings",
+  "GET /findings/public-review": "findings",
   "GET /findings/review": "findings",
   "GET /findings/{id}": "findings",
   "GET /findings/{id}/view": "findings",

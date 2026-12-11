@@ -77,6 +77,7 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - After Delete all data, the list of what could not be deleted stays on screen until you continue to setup.
 - A vulnerability check's run page links each device to the finding it confirmed; messages name the Scans pages where those settings now live.
 - An open issue no longer closes as gone when the scan step that should have checked it did not really read the place: a web page ZAP found no page at, a port nuclei gave up on, scripts cut short or on ports lost mid-run, a certificate or admin page not read this run, a CVE comparison without the version it needs, or OpenVAS results beyond its 200-row cap. Such places stay open and the scan lists them as not checked.
+- External exposure: a CVE that stands on two ports of one address is listed on each port. Before, only one port was listed and the other port's open issue closed as gone while that port still ran an affected version. Such issues open again on the first scan after the update.
 - The passive web scan (ZAP) no longer follows links into database consoles (such as phpMyAdmin), version-control folders or a target's paths to skip: every ZAP run now uses Vedette's own scan plan with these exclusions, and a page ZAP cannot reach is reported as not scanned instead of as scanned with nothing found.
 - The deep web check never sends ZAP into database web consoles or version-control folders. Before, its spider could submit an admin console's forms and delete a test application's database.
 - One flaw of a source package is one finding, whatever number of its unnamed binaries the device lists (on an Alpine router, one ppp flaw was eleven findings).
@@ -96,6 +97,7 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 
 ### Security
 - Built with Go 1.26.12 and golang.org/x/net 0.64.0, which fix vulnerabilities in the HTTP client and server that the feeds fetcher, the single sign-on client and the compressed responses use (GO-2026-7049, GO-2026-7051, GO-2026-7052).
+- The scan and honeypot images carry the GNU C Library 2.41-12+deb13u6 from Debian security (DSA-6693-1), which fixes CVE-2026-136270.
 
 ## [1.1.2] - 2026-12-07
 

@@ -69,7 +69,8 @@ func (f *fakeServices) ScanServices(_ context.Context, t ScanTarget, ip netip.Ad
 	return f.scan, f.err
 }
 
-// fakeMatcher answers what it is told and records the services it was asked about.
+// fakeMatcher answers what it is told and records the services it was asked about. Told it compared some (Compared) without saying
+// which (ComparedPorts nil), it looked up every service with a CPE, as the real one does for a product the list names.
 type fakeMatcher struct {
 	m     Matches
 	err   error
@@ -78,7 +79,15 @@ type fakeMatcher struct {
 
 func (f *fakeMatcher) Match(_ context.Context, s []ServiceRow) (Matches, error) {
 	f.asked = append(f.asked, s)
-	return f.m, f.err
+	out := f.m
+	if out.ComparedPorts == nil && out.Compared > 0 {
+		for _, r := range s {
+			if r.CPE != "" {
+				out.ComparedPorts = append(out.ComparedPorts, PortRef{IP: r.IP, Port: r.Port})
+			}
+		}
+	}
+	return out, f.err
 }
 
 // scanIP verifies ipA, records its commitment and scans it once; it returns what the scan found and wrote.

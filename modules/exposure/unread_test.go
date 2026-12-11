@@ -772,3 +772,97 @@ func TestUnread_OpenVASResultsTheCapLeftOutStayOpen(t *testing.T) {
 		t.Fatalf("the test the cap left out on 22, kept on 443, closed on 22: %s", state("Twin result", 22))
 	}
 }
+
+// INV-53: a CVE the comparison read the port for and could not decide (Matches.Held: NVD lists exact releases only, only the name
+// matched, the platform is not known…) keeps its open issue, and the run says why in a "Not checked" line; a port the comparison did
+// not look up keeps it while the same product runs there, and closes it once another product does.
+func TestUnread_AnUndecidedCVEStaysOpenAndSaysWhy(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := e.ipTarget()
+	const cve = "CVE-2021-41773"
+	svc := func(product, version, cpe string) Content {
+		return Content{Ports: []PortRow{{IP: ip, Port: 80, Service: "http"}},
+			Services: []ServiceRow{{IP: ip, Port: 80, Name: "http", Product: product, Version: version, CPE: cpe, Method: "probed"}}}
+	}
+	m := &fakeMatcher{m: Matches{Compared: 1, Listed: 1500, Vulns: []VulnRow{{IP: ip, Port: 80, CVE: cve, Name: "Path traversal", Basis: "version",
+		Summary: ip + " runs Apache httpd 2.4.49.", Product: "Apache httpd", Version: "2.4.49"}}}}
+	e.svc.cfg.Matcher = m
+	state := func() map[string]int { return e.issueStates("match", cve) }
+	e.replay("xt-i", "2026-11-19T02:00:00.000Z", svc("Apache httpd", "2.4.49", "cpe:/a:apache:http_server:2.4.49"))
+	if state()[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v", state())
+	}
+	const why = "NVD lists only the exact releases 2.4.49 as affected by CVE-2021-41773 and names no release that fixes it, so Apache httpd 2.4.62 is neither listed nor proved safe"
+	m.m = Matches{Compared: 1, Listed: 1500, Held: []HeldRow{{IP: ip, Port: 80, CVE: cve, Reason: why}}}
+	out := e.replay("xt-i", "2026-11-20T02:00:00.000Z", svc("Apache httpd", "2.4.62", "cpe:/a:apache:http_server:2.4.62"))
+	if state()[IssueOpen] != 1 {
+		t.Fatalf("a CVE the comparison could not decide was closed: %v", state())
+	}
+	line := ""
+	for _, r := range out.held {
+		if strings.HasPrefix(r.Text, cve+" on "+ip+" port 80 ") {
+			line = r.Text
+		}
+	}
+	if !strings.Contains(line, why) || !strings.Contains(line, " stays open until a scan can decide it or it is marked patched. ") {
+		t.Fatalf("held lines = %+v", out.held)
+	}
+	m.m = Matches{Listed: 1500, Unlisted: []string{"Apache httpd (apache:http_server)"}} // looked up nothing: no entry under its name today
+	e.replay("xt-i", "2026-11-21T02:00:00.000Z", svc("Apache httpd", "2.4.62", "cpe:/a:apache:http_server:2.4.62"))
+	if state()[IssueOpen] != 1 {
+		t.Fatalf("a port the comparison did not look up closed the CVE of the product it still runs: %v", state())
+	}
+	e.replay("xt-i", "2026-11-22T02:00:00.000Z", svc("nginx", "1.25.3", "cpe:/a:igor_sysoev:nginx:1.25.3"))
+	if state()[IssueGone] != 1 {
+		t.Fatalf("the port runs another product now, and the Apache CVE stayed open: %v", state())
+	}
+}
+
+// INV-53: a CVE of a version ZAP read in a response header that the comparison could not decide keeps its open issue, although the
+// same header showed a version of the same product (which, decided, closes it).
+func TestUnread_AnUndecidedHeaderCVEStaysOpen(t *testing.T) {
+	t.Parallel()
+	e, w, id, runner := webMatchEnv(t)
+	const cve = "CVE-2024-4577"
+	php := func() map[string]int { return e.issueStates("match", cve) }
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.1.10", "") }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v", php())
+	}
+	e.svc.cfg.Matcher.(*fakeLookupMatcher).held = map[string][]string{"cpe:/a:php:php:8.1.99": {cve}}
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.1.99", "") }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("a header version the comparison could not decide closed the CVE: %v", php())
+	}
+	e.svc.cfg.Matcher.(*fakeLookupMatcher).held = nil
+	e.rescan(id, runner)
+	if php()[IssueGone] != 1 {
+		t.Fatalf("the header's version, decided, did not close the CVE: %v", php())
+	}
+}
+
+// INV-53: a CVE of a version ZAP read in a header stays open when nmap read the same product's version on the port but the comparison
+// did not look the port up (no exploited CVE listed under its name today): nmap's read decides only a port the comparison compared.
+func TestUnread_AHeaderCVEStaysOpenWhenThePortWasNotCompared(t *testing.T) {
+	t.Parallel()
+	e, w, id, runner := webMatchEnv(t)
+	const cve = "CVE-2024-4577"
+	php := func() map[string]int { return e.issueStates("match", cve) }
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.1.10", "") }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v", php())
+	}
+	// nmap now reads PHP 8.3.9 itself on :80, and the comparison looks nothing up (Unlisted); ZAP read no page
+	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Ports: 98, Services: []ServiceRow{
+		{IP: ipA, Port: 80, Name: "http", Method: "probed", Product: "PHP", Version: "8.3.9", CPE: "cpe:/a:php:php:8.3.9"}}}}
+	e.svc.cfg.Matcher = &fakeMatcher{m: Matches{Listed: 1500, Unlisted: []string{"PHP (php:php)"}}}
+	w.report = func(string) []byte { return []byte(`{"site":[]}`) }
+	e.rescan(id, runner)
+	if php()[IssueOpen] != 1 {
+		t.Fatalf("nmap's read of a port the comparison did not look up closed the header's CVE: %v", php())
+	}
+}

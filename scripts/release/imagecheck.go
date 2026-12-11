@@ -42,7 +42,7 @@ const (
 // imageExpect is what the images of this tree must hold, read from the tree (the gates already checked it is the clean tag).
 type imageExpect struct {
 	Keys        []string      // the production minisign key lines core must contain
-	GoVersion   string        // "go1.26.11": the Go of GOLANG_IMAGE, which builds nuclei
+	GoVersion   string        // "go1.26.12": the Go of GOLANG_IMAGE, which builds nuclei
 	NucleiMod   *modfile.File // the patched go.mod nuclei is built with
 	PackVersion string        // SCAN_PACK_VERSION
 	PackSHA256  string        // the "sha256" label of the pack index (committed copy)
@@ -92,7 +92,7 @@ func loadImageExpect(repo string, keys []string) (imageExpect, error) {
 	if err != nil {
 		return e, err
 	}
-	// GOLANG_IMAGE=docker.io/library/golang:1.26.11-trixie@sha256:… -> go1.26.11
+	// GOLANG_IMAGE=docker.io/library/golang:1.26.12-trixie@sha256:… -> go1.26.12
 	_, tag, _ := strings.Cut(pins["GOLANG_IMAGE"], "golang:")
 	tag, _, _ = strings.Cut(tag, "@")
 	ver, _, _ := strings.Cut(tag, "-")

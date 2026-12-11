@@ -144,6 +144,13 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	if out.held, err = heldPageLines(ctx, tx, w.target.ID, w.runID); err != nil {
 		return written{}, err
 	}
+	if ran[EngineMatch] {
+		lines, err := heldMatchLines(ctx, tx, w)
+		if err != nil {
+			return written{}, err
+		}
+		out.held = append(out.held, lines...)
+	}
 	// The tree as it is now decides which of these names the target scans: the rows of a name another target took over while the scan ran
 	// (or one a runner probed against the plan) go to that target, and what went with them is not new here.
 	openedIDs, err := serviceIDs(ctx, tx, w.target.ID, out.opened)
@@ -825,6 +832,15 @@ func zapIssues(rows []WebFindingRow) []issueIn {
 }
 
 // matchIssues are the exploited CVEs matched on the services (OpenVAS's own CVEs are its issues).
+// wpMatchKey is the key of the match issue of a CVE on a WordPress component ("<kind>:<slug>", "core:" for WordPress itself) of site.
+func wpMatchKey(cve, component, site string) string {
+	kind, slug, _ := strings.Cut(component, ":")
+	if kind == "core" {
+		return cve + keyWPMatch + "core@" + wpSiteKey(site)
+	}
+	return cve + keyWPMatch + kind + ":" + slug + "@" + wpSiteKey(site)
+}
+
 func matchIssues(rows []VulnRow) []issueIn {
 	var out []issueIn
 	for _, r := range rows {
@@ -837,11 +853,7 @@ func matchIssues(rows []VulnRow) []issueIn {
 		}
 		key, port := r.CVE, r.Port
 		if r.Site != "" { // a WordPress component's CVE is its site's (INV-50): two sites never share one issue, and it is bound to no service
-			kind, slug, _ := strings.Cut(r.Component, ":")
-			key, port = r.CVE+keyWPMatch+kind+":"+slug+"@"+wpSiteKey(r.Site), 0
-			if kind == "core" {
-				key = r.CVE + keyWPMatch + "core@" + wpSiteKey(r.Site)
-			}
+			key, port = wpMatchKey(r.CVE, r.Component, r.Site), 0
 		}
 		in := issueIn{engine: EngineMatch, key: key, port: port, severity: sev, cves: []string{r.CVE},
 			title:  clipText(firstOf(r.Name, r.CVE), 300),
@@ -1067,6 +1079,62 @@ func heldPageLines(ctx context.Context, tx *sql.Tx, target, runID string) ([]Not
 	return out, rows.Err()
 }
 
+// heldMatchLines are the "Not checked" lines of the open match issues the scan w did not report because the comparison could not decide
+// their CVE where it read the port or the site again (matchHeldAt, Content.wpHeld): they stay open (INV-53), and the line says why,
+// so the person who knows the port runs a fixed release can mark the issue patched.
+func heldMatchLines(ctx context.Context, tx *sql.Tx, w scanWrite) ([]NotCheckedRow, error) {
+	held := matchHeldAt(w.c, hostAddrs(w.target, w.c.Hosts))
+	if len(held) == 0 && len(w.c.wpHeld) == 0 {
+		return nil, nil
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT i.key, coalesce(x.ip, ''), coalesce(x.port, 0) FROM exp_issue i LEFT JOIN exp_service x ON x.id = i.service_id
+		WHERE i.target_id = ? AND i.engine = 'match' AND i.state = 'open' AND i.last_run_id IS NOT ? ORDER BY i.key`, w.target.ID, w.runID)
+	if err != nil {
+		return nil, fmt.Errorf("match issues held: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []NotCheckedRow
+	for rows.Next() && len(out) < maxLines {
+		var key, ip string
+		var port int
+		if err := rows.Scan(&key, &ip, &port); err != nil {
+			return nil, fmt.Errorf("match issues held: %w", err)
+		}
+		cve, where := key, ""
+		why, ok := w.c.wpHeld[key]
+		if c, _, wp := strings.Cut(key, keyWPMatch); wp {
+			component, site, _ := wpKeyOf(EngineMatch, key)
+			kind, slug, _ := strings.Cut(component, ":")
+			cve, where = c, "the WordPress "+kind+" "+slug+" of "+site
+			if kind == "core" {
+				where = "WordPress on " + site
+			}
+		} else if ip != "" {
+			// the address too: a domain's two addresses may both serve the port
+			where = fmt.Sprintf("%s port %d", ip, port)
+			why, ok = held[portKey(ip, port)+"|"+key]
+		}
+		if !ok {
+			continue
+		}
+		// what closes it first, then why: a long reason is cut, never the step
+		head := fmt.Sprintf("%s on %s stays open until a scan can decide it or it is marked patched. ", cve, where)
+		why = strings.TrimSuffix(strings.TrimSpace(why), ".")
+		switch room := maxLineText - len(head) - 1; {
+		case why == "":
+		case len(why) > room:
+			why = strings.TrimSpace(clipText(why, max(room-len("…"), 0))) + "…"
+		default:
+			why += "."
+		}
+		if why != "" {
+			why = strings.ToUpper(why[:1]) + why[1:]
+		}
+		out = append(out, NotCheckedRow{Kind: "cve", Text: strings.TrimSpace(head + why)})
+	}
+	return out, rows.Err()
+}
+
 // keepAjaxMark says an open ZAP issue found with the AJAX spider (its stored detail.zap.ajax) keeps the mark although this scan
 // reported it without (z): only when this scan's URLs for the alert (urls, a ZAP issue's IssueDetail.Evidence, as the coverage of
 // skipped paths reads them) cover every stored one (was, the JSON list) did a pass without the AJAX spider see it where it was.
@@ -1209,6 +1277,7 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	// before that alert's site was kept, where ZAP read a page of its port with no path left out (webRead). An issue elsewhere stays
 	// open, as the comparison's lines say.
 	cpeRead, gap, headerRead, webRead, pathsLeft := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	held := matchHeldAt(c, names) // "ip:port|CVE": the comparison could not decide that CVE there (INV-53)
 	for _, g := range w.gaps {
 		for _, cve := range g.CVEs {
 			gap[portKey(g.IP, g.Port)+"|"+cve] = true
@@ -1301,12 +1370,21 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 		EngineZAP: zapCover,
 		EngineMatch: func(x issueWhere) bool { // the comparison read again what the CVE rests on, and could decide there
 			if strings.Contains(x.key, keyWPMatch) { // a WordPress component's CVE: by the reads of its site, whatever its service (INV-50)
-				return wpCovered(c, EngineMatch, x.key)
+				// Still installed: only where the comparison looked the component up and decided the CVE; removed from the site: gone.
+				component, site, _ := wpKeyOf(EngineMatch, x.key)
+				_, held := c.wpHeld[x.key]
+				installed := slices.ContainsFunc(c.WebComponents, func(r WebComponentRow) bool {
+					return wpSiteKey(r.Site) == site && r.Kind+":"+r.Slug == component && r.Outcome == "installed"
+				})
+				return wpCovered(c, EngineMatch, x.key) && (!installed || c.wpLooked[component+"@"+site]) && !held
 			}
 			if !x.service || !x.seen || w.reusedAt[ipKey(x.ip)] { // nothing closes on the services a reuse gave (INV-47)
 				return false
 			}
 			k := portKey(x.ip, x.port)
+			if _, ok := held[k+"|"+x.key]; ok { // the comparison read what the port runs and could not decide this CVE: no proof, no close
+				return false
+			}
 			switch basis, web := matchSource(x); {
 			case basis == "js_library" && web != nil && web.Site != "": // as the alert of rule 10003 that showed the library
 				return c.webVersionsCompared && zapCover(issueWhere{key: ruleJSLibrary + "@" + web.Site, ajax: web.Ajax, evidence: web.URLs})
@@ -1319,11 +1397,59 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 				if base == "" {
 					return false
 				}
-				return headerRead[k+"|"+web.Header+"|"+base] || nmapRead(c.Services, x.ip, x.port, base) && !gap[k+"|"+x.key]
+				return headerRead[k+"|"+web.Header+"|"+base] || nmapRead(c.Services, x.ip, x.port, base) && c.matchCompared[k] && !gap[k+"|"+x.key]
 			}
-			return cpeRead[k] && !gap[k+"|"+x.key]
+			if !c.matchCompared[k] { // a port the comparison did not look up (no exploited CVE listed under its name today): only
+				// another product than the issue's on it closes the issue, never the same one the list could not be read for
+				return cpeRead[k] && productChanged(x, c.Services)
+			}
+			return !gap[k+"|"+x.key]
 		},
 	}
+}
+
+// matchHeldAt is every CVE the comparison could not decide this run, by "ip:port|CVE", with why: those of the services nmap
+// identified, and those of a version ZAP read in a response header, a name's for each address it resolved to (names).
+func matchHeldAt(c Content, names map[string][]string) map[string]string {
+	out := make(map[string]string, len(c.matchHeld)+len(c.webHeld))
+	for k, why := range c.matchHeld {
+		out[k] = why
+	}
+	for k, why := range c.webHeld {
+		hp, cve, _ := strings.Cut(k, "|")
+		host, ps, err := net.SplitHostPort(hp)
+		port, perr := strconv.Atoi(ps)
+		if err != nil || perr != nil {
+			continue
+		}
+		addrs := names[host]
+		if _, err := netip.ParseAddr(host); err == nil {
+			addrs = []string{host}
+		}
+		for _, ip := range addrs {
+			if _, ok := out[portKey(ip, port)+"|"+cve]; !ok {
+				out[portKey(ip, port)+"|"+cve] = why
+			}
+		}
+	}
+	return out
+}
+
+// productChanged says the port of match issue x now runs another product than the one its CVE was matched on: the product kept with
+// the issue (else the one its summary says the port runs) is not the product nmap names there now. Unknown either way, or a kept name
+// that is only the service's (the matcher names a service without a product by it: "http"): not changed.
+func productChanged(x issueWhere, services []ServiceRow) bool {
+	was := strings.ToLower(strings.TrimSpace(cmp.Or(x.product, runsProduct(x.description))))
+	if was == "" {
+		return false
+	}
+	for _, s := range services {
+		if ipKey(s.IP) == ipKey(x.ip) && s.Port == x.port {
+			now := strings.ToLower(strings.TrimSpace(s.Product))
+			return now != "" && now != was && was != strings.ToLower(strings.TrimSpace(s.Name))
+		}
+	}
+	return false
 }
 
 // matchSource is how a match issue's CVE was matched (its stored basis) and where ZAP read it (IssueMatch.Web). An issue stored before

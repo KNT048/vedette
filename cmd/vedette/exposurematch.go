@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -20,8 +21,9 @@ import (
 // silent here as it does in the alerts. Nothing is stored: exposure calls it each time a snapshot is read, so a new KEV entry shows
 // without a rescan. A service counts as
 // compared only when the list has exploited CVEs under its CPE's vendor and product; otherwise it is Unlisted (nginx is
-// "igor_sysoev:nginx" to nmap and "f5:nginx" to NVD today). The services of one IP are one asset to findings, so a CVE on two of
-// its ports is one match with the second port in its Lines: each port is a row of its own (INV-20).
+// "igor_sysoev:nginx" to nmap and "f5:nginx" to NVD today). Each port is an asset of its own to findings, so a CVE on two ports of
+// one IP is a row on each (INV-20), and every outcome is that port's own: an exploited CVE about what a port runs that the comparison
+// neither matched nor proved not to apply is held there (Matches.Held, INV-53), with why.
 //
 // A service is looked up by the CPE nmap printed. Its KEV keys come from the NVD configurations of the KEV entries themselves (a
 // KEV entry whose NVD data names cpe:2.3:a:apache:http_server gives that CPE the key "apache|http server"), plus catalog when it
@@ -97,16 +99,20 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		}
 	}
 	out := exposure.Matches{Vulns: []exposure.VulnRow{}, Gaps: []exposure.GapRow{}, Listed: len(vulns)}
-	assets := map[string]*findings.Asset{} // one asset per IP, named by the IP: the sentence says "<ip> runs Apache httpd 2.4.49"
+	// One asset per port, named by its IP (the sentence says "<ip> runs Apache httpd 2.4.49"): every outcome is that port's own, so
+	// a CVE on two ports is a row on each, and a port's proof of "not affected" is never another port's.
+	assets := map[string]*findings.Asset{} // software id ("ip:port") -> its asset
 	var order []string
 	where := map[string]exposure.ServiceRow{} // software id -> its service
 	sw := map[string]findings.Software{}      // software id -> its line
+	bases := map[string][]string{}            // software id -> the CPE bases its line is named by (nmap's, and NVD's name for it)
 	for _, s := range svcs {
 		cpe := cpe23(s.CPE)
 		if cpe == "" {
 			continue
 		}
 		base := cpeBase(cpe)
+		names := []string{base}
 		keys := byCPE[base]
 		for _, alt := range productid.NmapAliases(base) { // nmap's old vendor name (igor_sysoev:nginx) for the product NVD lists (f5:nginx)
 			if len(keys) > 0 {
@@ -114,6 +120,7 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 			}
 			if keys = byCPE[alt]; len(keys) > 0 {
 				base, cpe = alt, "cpe:2.3:"+alt+cpe[len("cpe:2.3:")+len(cpeBase(cpe)):] // the version compares against the ranges NVD keeps under alt
+				names = append(names, alt)
 			}
 		}
 		if lookup != nil {
@@ -128,18 +135,16 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 			out.Unlisted = append(out.Unlisted, fmt.Sprintf("%s (%s)", display, strings.SplitN(base, ":", 2)[1]))
 			continue
 		}
-		out.Compared++
-		a := assets[s.IP]
-		if a == nil {
-			a = &findings.Asset{ID: exposure.ScanIDPrefix + s.IP, Name: s.IP}
-			assets[s.IP] = a
-			order = append(order, s.IP)
-		}
 		id := fmt.Sprintf("%s:%d", s.IP, s.Port)
-		where[id] = s
+		if _, dup := where[id]; dup { // one service per port (the scan's rows are), the first one read
+			continue
+		}
+		out.Compared++
+		out.ComparedPorts = append(out.ComparedPorts, exposure.PortRef{IP: s.IP, Port: s.Port})
 		line := findings.Software{ID: id, Display: display, Version: s.Version, Banner: s.Extra, CPE: cpe, KevKeys: keys, Source: "scan"}
-		a.Software = append(a.Software, line)
-		sw[id] = line
+		assets[id] = &findings.Asset{ID: exposure.ScanIDPrefix + id, Name: s.IP, Software: []findings.Software{line}}
+		order = append(order, id)
+		where[id], sw[id], bases[id] = s, line, names
 	}
 	none := func(exposure.ServiceRow, string) findings.Fix { return findings.Fix{Kind: findings.FixUnknown} }
 	if len(order) == 0 {
@@ -148,8 +153,8 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 	list := vulns
 	if m.catalogue != nil {
 		all := make([]findings.Asset, 0, len(order))
-		for _, ip := range order {
-			all = append(all, *assets[ip])
+		for _, id := range order {
+			all = append(all, *assets[id])
 		}
 		if list, err = m.catalogue(ctx, findings.NewMatchScope(all, nil)); err != nil {
 			return exposure.Matches{}, nil, err
@@ -158,8 +163,12 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		list = slices.DeleteFunc(slices.Clone(list), func(v findings.Vuln) bool { return v.OutsideWindow })
 	}
 	byCVE := make(map[string]*findings.Vuln, len(list))
+	every := make(map[string]bool, len(list))     // MatchAsset's "have": every CVE, so that a proof of "not affected" is returned too
+	named := make(map[string][]string, len(list)) // CVE -> the "vendor:product" its NVD and CVE-record rows name (relatedTo)
 	for i := range list {
 		byCVE[list[i].CVE] = &list[i]
+		every[list[i].CVE] = true
+		named[list[i].CVE] = productsNamed(list[i])
 	}
 	shown := func(cve string) *findings.Vuln { // a CVE findings announces; the others of the catalogue are not this page's
 		if v := byCVE[cve]; v != nil && announced(*v) {
@@ -168,80 +177,197 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		return nil
 	}
 	now := m.now()
-	for _, ip := range order {
-		a := *assets[ip]
-		res := findings.MatchAsset(a, list, nil, now)
-		for _, x := range res.New {
+	for _, id := range order {
+		a, s, l := *assets[id], where[id], sw[id]
+		res := findings.MatchAsset(a, list, every, now)
+		decided := map[string]bool{} // the CVEs this port's comparison decided: found, proved not affected, or needing a version
+		why := map[string]string{}   // the CVEs it could not decide, with what findings says of them
+		for _, x := range slices.Concat(res.New, res.Existing) {
+			decided[x.CVE] = true
 			v := shown(x.CVE)
 			if v == nil {
 				continue
 			}
-			// findings gives one match per address and CVE: the best port, with every other port the CVE stands on in its Lines (the
-			// way a device gets one finding per software line). Each port is a row of its own, with its own version and evidence.
-			for _, y := range append([]findings.Match{x}, x.Lines...) {
-				s, ok := where[y.SoftwareID]
-				if !ok {
-					continue
-				}
-				row := exposure.VulnRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Basis: string(y.Basis), Summary: y.Evidence.Summary}
-				kevRow(&row, *v)
-				if l, ok := sw[y.SoftwareID]; ok { // what Home's headline names: update <product> to <fixed_in> on <address:port>
-					row.Product, row.Version = l.Display, l.Version
-					if f := findings.FixOf(a, l, *v); f.Kind == findings.FixUpdate || f.Kind == findings.FixFeatureUpdate {
-						row.FixedIn = f.Version
-					}
-				}
-				out.Vulns = append(out.Vulns, row)
+			row := exposure.VulnRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Basis: string(x.Basis), Summary: x.Evidence.Summary}
+			kevRow(&row, *v)
+			row.Product, row.Version = l.Display, l.Version // what Home's headline names: update <product> to <fixed_in> on <address:port>
+			if f := findings.FixOf(a, l, *v); f.Kind == findings.FixUpdate || f.Kind == findings.FixFeatureUpdate {
+				row.FixedIn = f.Version
 			}
+			out.Vulns = append(out.Vulns, row)
+		}
+		for _, x := range res.NotAffected { // a proof for this port: its open issue of the CVE closes
+			decided[x.CVE] = true
 		}
 		for _, x := range res.OtherPlatform { // The banner names another platform than the one the CVE affects
-			s := where[x.SoftwareID]
+			decided[x.CVE] = true
 			if shown(x.CVE) == nil {
 				continue
 			}
 			out.RuledOut = append(out.RuledOut, exposure.RuledOutRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Reason: x.Evidence.Summary})
 		}
 		for _, x := range res.Aged { // An exploited CVE published over 12 months ago needs a version compared or a scan hit
-			s, v := where[x.SoftwareID], shown(x.CVE)
+			v := shown(x.CVE)
 			if v == nil {
 				continue
 			}
-			out.RuledOut = append(out.RuledOut, exposure.RuledOutRow{IP: s.IP, Port: s.Port, CVE: x.CVE,
-				Reason: fmt.Sprintf("Published on %s, more than 12 months ago, and only the product name matches: the banner gives no version Vedette can compare. For an old CVE Vedette needs a version or a hit of this page's scans.", orgtime.CalendarDay(v.Published))})
+			reason := fmt.Sprintf("Published on %s, more than 12 months ago, and only the product name matches: the banner gives no version Vedette can compare. For an old CVE Vedette needs a version or a hit of this page's scans.", orgtime.CalendarDay(v.Published))
+			out.RuledOut = append(out.RuledOut, exposure.RuledOutRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Reason: reason})
+			why[x.CVE] = cmp.Or(x.Gap(), "only the product name matches and the CVE is more than 12 months old")
 		}
 		for _, x := range res.NameOnly { // Only the product name matches, whatever the CVE's age
-			s := where[x.SoftwareID]
 			if shown(x.CVE) == nil {
 				continue
 			}
 			out.RuledOut = append(out.RuledOut, exposure.RuledOutRow{IP: s.IP, Port: s.Port, CVE: x.CVE,
 				Reason: fmt.Sprintf("Only the product name matches: %s. Vedette lists an exploited CVE when it can compare a version or this page's scans find it.", x.Gap())})
+			why[x.CVE] = x.Gap()
 		}
 		for _, x := range res.Asked { // A platform-limited CVE whose platform the banner does not name is not listed, with why
-			s := where[x.SoftwareID]
 			if shown(x.CVE) == nil {
 				continue
 			}
 			out.RuledOut = append(out.RuledOut, exposure.RuledOutRow{IP: s.IP, Port: s.Port, CVE: x.CVE,
 				Reason: x.AskedWhy() + ". This page cannot tell; if the port is a device you watch, answer the question in its Could not be checked list."})
+			why[x.CVE] = x.AskedWhy()
+		}
+		for _, u := range res.Unchecked {
+			if why[u.CVE] == "" {
+				if v := byCVE[u.CVE]; v != nil {
+					why[u.CVE] = uncheckedWhy(u, *v, l, bases[id])
+				}
+			}
 		}
 		for _, n := range res.NeedVersion {
-			s := where[n.SoftwareID]
+			for _, c := range n.CVEs {
+				decided[c] = true // the gap line holds it (GapRow)
+			}
 			cves := slices.DeleteFunc(slices.Clone(n.CVEs), func(c string) bool { return shown(c) == nil })
 			if len(cves) == 0 {
 				continue
 			}
 			out.Gaps = append(out.Gaps, exposure.GapRow{IP: s.IP, Port: s.Port, Software: n.Software, CVEs: cves})
 		}
+		// Held: an exploited CVE about what the port runs that the comparison neither found nor proved not affected. Whatever kind
+		// of "could not tell" it was, an open issue of it stays open (INV-53): only a proof or another product closes one.
+		for i := range list {
+			v := &list[i]
+			if decided[v.CVE] || shown(v.CVE) == nil || !relatedTo(*v, l, bases[id], named[v.CVE]) {
+				continue
+			}
+			out.Held = append(out.Held, exposure.HeldRow{IP: s.IP, Port: s.Port, CVE: v.CVE,
+				Reason: cmp.Or(why[v.CVE], "nothing in the CVE's data decides whether "+readAs(l)+" is affected")})
+		}
 	}
 	return out, func(s exposure.ServiceRow, cve string) findings.Fix {
-		v := byCVE[cve]
-		l, ok := sw[fmt.Sprintf("%s:%d", s.IP, s.Port)]
-		if v == nil || !ok {
+		id := fmt.Sprintf("%s:%d", s.IP, s.Port)
+		v, a := byCVE[cve], assets[id]
+		if v == nil || a == nil {
 			return findings.Fix{Kind: findings.FixUnknown}
 		}
-		return findings.FixOf(*assets[s.IP], l, *v)
+		return findings.FixOf(*a, sw[id], *v)
 	}, nil
+}
+
+// relatedTo says CVE entry v is about what line l runs: its key is one of the line's (the exploited list's NVD names of the product,
+// and the catalogue's; a vendor's "Multiple Products" entry is about each product of the vendor, as findings keys it), or one of its
+// rows names the vendor and product of the line's CPE names (bases; named is productsNamed(v)). Only such a pair can be held open.
+func relatedTo(v findings.Vuln, l findings.Software, bases, named []string) bool {
+	key, multi := productid.Key(v.Vendor, v.Product), strings.EqualFold(strings.TrimSpace(v.Product), "multiple products")
+	if multi {
+		key = productid.Key(v.Vendor, "")
+	}
+	for _, k := range l.KevKeys {
+		if k = productid.NormalizeKey(k); k == key || multi && strings.HasPrefix(k, key) {
+			return true
+		}
+	}
+	for _, b := range bases {
+		if _, vp, ok := strings.Cut(b, ":"); ok && slices.Contains(named, vp) {
+			return true
+		}
+	}
+	return false
+}
+
+// namesLine says row af names the vendor and product of one of a line's CPE names (bases, "part:vendor:product").
+func namesLine(af findings.Affected, bases []string) bool {
+	named := productsNamed(findings.Vuln{Affected: []findings.Affected{af}})
+	return slices.ContainsFunc(bases, func(b string) bool {
+		_, vp, _ := strings.Cut(b, ":")
+		return slices.Contains(named, vp)
+	})
+}
+
+// productsNamed is the "vendor:product" of every row of CVE entry v, NVD's and the CVE record's alike (a record's row names no part:
+// "cpe:2.3:*:apache:http_server"), in lower case.
+func productsNamed(v findings.Vuln) []string {
+	var out []string
+	for _, af := range v.Affected {
+		f := strings.SplitN(strings.ToLower(af.CPE), ":", 6)
+		if len(f) < 5 || f[0] != "cpe" || f[3] == "" || f[3] == "*" || f[4] == "" || f[4] == "*" {
+			continue
+		}
+		if vp := f[3] + ":" + f[4]; !slices.Contains(out, vp) {
+			out = append(out, vp)
+		}
+	}
+	return out
+}
+
+// readAs is how a held line names what nmap read: "Apache httpd 2.4.38", or the product alone when no version was read.
+func readAs(l findings.Software) string {
+	return strings.TrimSpace(l.Display + " " + l.Version)
+}
+
+// uncheckedWhy is why findings could not decide CVE entry v on line l (an Unchecked row u), in the words of the held line: what was
+// read, and what NVD's data on the CVE gives. A list of exact releases names them, so a person sees why "patched" is theirs to say.
+func uncheckedWhy(u findings.Unchecked, v findings.Vuln, l findings.Software, bases []string) string {
+	read := readAs(l)
+	switch u.Reason {
+	case findings.UncheckedNoNVDData:
+		if u.NVDPending {
+			return "NVD has not published its data on it yet, so " + read + " cannot be compared with it"
+		}
+		return "NVD gives no affected products or versions for it, so " + read + " cannot be compared with it"
+	case findings.UncheckedNoNVDVersions:
+		var exact []string
+		ranges := false
+		for _, af := range v.Affected {
+			if !namesLine(af, bases) {
+				continue
+			}
+			if !af.Range.IsZero() {
+				ranges = true
+				continue
+			}
+			if f := strings.Split(af.CPE, ":"); len(f) > 5 && f[5] != "*" && f[5] != "-" && f[5] != "" && !slices.Contains(exact, f[5]) {
+				exact = append(exact, f[5])
+			}
+		}
+		if len(exact) > 0 && !ranges {
+			what := "the exact release " + exact[0]
+			if len(exact) > 1 {
+				if len(exact) > 6 {
+					exact = append(exact[:6], "…")
+				}
+				what = "the exact releases " + strings.Join(exact, ", ")
+			}
+			return "NVD lists only " + what + " as affected and no release with the fix, so " + read + " is neither listed nor proved safe"
+		}
+		return "NVD names the product without versions that decide " + read
+	case findings.UncheckedNotNamed:
+		return "NVD's list for it names other products than " + l.Display
+	case findings.UncheckedNotComparable:
+		return read + " does not compare with the versions NVD lists for it"
+	case findings.UncheckedPlatformUnknown:
+		return "it affects some platforms or builds only, and nothing read on the port says which this is"
+	case findings.UncheckedPackageUnknown:
+		return "the distribution's package release decides it, and the port does not show it"
+	case findings.UncheckedNoVersion:
+		return "no version of " + l.Display + " was read"
+	}
+	return "nothing in the CVE's data decides whether " + read + " is affected"
 }
 
 // Exploited is exposure's ExploitedLookup: the CVE ids among cves that today's list carries, with their name, date and

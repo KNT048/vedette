@@ -17,6 +17,9 @@ import (
 type wpMatcher struct {
 	asked [][]ServiceRow
 	err   error
+	held  map[string]bool // versions the comparison cannot decide: their CVEs are held (Matches.Held), never matched
+	// unlisted: the list has no entry under any component's name today (NVD's data missing): nothing is looked up or matched
+	unlisted bool
 }
 
 var wpRanges = []struct{ vendor, product, cve, fixed string }{
@@ -36,7 +39,19 @@ func (m *wpMatcher) Match(_ context.Context, rows []ServiceRow) (Matches, error)
 		if len(f) != 13 || f[10] != "wordpress" {
 			continue
 		}
+		if !m.unlisted && slices.ContainsFunc(wpRanges, func(x struct{ vendor, product, cve, fixed string }) bool {
+			return f[3] == x.vendor && f[4] == x.product
+		}) {
+			out.ComparedPorts = append(out.ComparedPorts, PortRef{IP: r.IP, Port: r.Port}) // a product the list has entries under
+		}
 		for _, x := range wpRanges {
+			if m.unlisted {
+				break
+			}
+			if m.held[f[5]] && f[3] == x.vendor && f[4] == x.product {
+				out.Held = append(out.Held, HeldRow{IP: r.IP, Port: r.Port, CVE: x.cve, Reason: "made up: version " + f[5] + " does not compare"})
+				continue
+			}
 			if order, ok := findings.CompareVersions(f[5], x.fixed); f[3] == x.vendor && f[4] == x.product && ok && order < 0 {
 				out.Vulns = append(out.Vulns, VulnRow{IP: r.IP, Port: r.Port, CVE: x.cve, Name: x.cve + " flaw", Basis: "version",
 					Summary: fmt.Sprintf("%s runs %s %s; fixed in %s.", r.IP, r.Product, r.Version, x.fixed)})
@@ -598,5 +613,64 @@ func TestContract_INV50_WordPressReadsThatStoppedSaySo(t *testing.T) {
 	}
 	if got := wpNotRead(WPSiteRow{Site: site, Finished: true}); len(got) != 0 {
 		t.Errorf("finished: %q", lineTexts(got))
+	}
+}
+
+// INV-53: a WordPress component's CVE the comparison could not decide on the version read keeps its open issue, and the run names it;
+// decided on a later read, it goes.
+func TestUnread_AnUndecidedWordPressCVEStaysOpen(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	wm := &wpMatcher{}
+	e.svc.cfg.Matcher = wm
+	site := "http://" + ipA
+	content := func(version string) Content {
+		r := wpRow(site, "plugin", "wp-file-manager", version, "installed", wpFM)
+		r.Port = 80
+		return Content{Ports: []PortRow{{IP: ipA, Port: 80, Service: "http"}}, WebComponents: []WebComponentRow{r},
+			WordPressSites: []WPSiteRow{{Site: site, Finished: true, Asked: []string{"plugin:wp-file-manager"}}}}
+	}
+	key := "CVE-2020-25213@wp:plugin:wp-file-manager@" + ipA
+	state := func() string {
+		t.Helper()
+		var st string
+		if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT state FROM exp_issue WHERE engine = 'match' AND key = ?`, key).Scan(&st); err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	scan := func(c Content) ScanResult {
+		t.Helper()
+		e.advance(ScanEvery)
+		e.svc.SetRunner(&fakeRunner{content: c})
+		r, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	e.scanIP(content("6.0"))
+	if state() != IssueOpen {
+		t.Fatalf("after the first scan: %s", state())
+	}
+	wm.held = map[string]bool{"6.9-beta": true}
+	r := scan(content("6.9-beta"))
+	if state() != IssueOpen {
+		t.Fatalf("a version the comparison could not decide closed the plugin's CVE: %s", state())
+	}
+	if !slices.ContainsFunc(r.NotChecked, func(l NotCheckedRow) bool {
+		return l.Text == "CVE-2020-25213 on the WordPress plugin wp-file-manager of "+ipA+" stays open until a scan can decide it or it is marked patched. Made up: version 6.9-beta does not compare."
+	}) {
+		t.Fatalf("no line names the held CVE: %+v", r.NotChecked)
+	}
+	wm.unlisted = true // the comparison looks the plugin up no more: its read of 7.0 decides nothing
+	scan(content("7.0"))
+	if state() != IssueOpen {
+		t.Fatalf("a component the comparison did not look up closed its CVE: %s", state())
+	}
+	wm.unlisted = false
+	scan(content("7.0"))
+	if state() != IssueGone {
+		t.Fatalf("a version the comparison decided did not close the plugin's CVE: %s", state())
 	}
 }

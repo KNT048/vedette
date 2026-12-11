@@ -7,7 +7,7 @@
 // One status line for the AI's work, the four states as filter chips, then one summary row per device (the By device row) with a bar of
 // its states, "Check with AI" and "Confirm N answers"; a device opens onto its software lines, a line onto its CVE rows, each with its
 // short reason and its one action. A CVE row opens its detail in a drawer: why it is here, what the AI read, every answer.
-import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -50,8 +50,6 @@ export function stateOf(r: PossibleRow): ReviewState {
 }
 
 type DistroGroup = PossibleCounts['distro_waiting'][number]
-/** The groups of CVEs the distribution has not assessed yet (the box's count lines) of the list on screen. */
-const DistroGroups = createContext<DistroGroup[]>([])
 /** A CVE the distribution is still triaging: the count line of its group stands for it, unless it is exploited (that one keeps its row). */
 const onCountLine = (r: PossibleRow, groups: DistroGroup[]) => groups.length > 0 && r.distro_pending && r.undecided?.reason === 'distro_triage' && !r.exploited
 
@@ -73,14 +71,13 @@ const textOf = (r: PossibleRow, t: (k: string) => string) =>
 function useShortReason() {
   const { t } = useTranslation('findings')
   const aiReady = useAiConfig().data?.jobs_ready['research-cves'] !== false
-  const groups = useContext(DistroGroups)
   return (r: PossibleRow, state: ReviewState): string => {
     const host = r.check?.reading?.host ?? r.check?.sources.find((s) => s.cited)?.url.replace(/^https?:\/\/([^/]+).*$/, '$1') ?? t('possible.chip.theRecord')
     if (state === 'confirm') return t('nr.why.confirm', { host })
     if (r.check?.rejected) return t('nr.why.rejected')
     if (r.state === 'proposal') return t(`nr.why.proposal_${r.check?.verdict === 'affected' ? 'affected' : 'other'}`, { host })
     if (r.distro_pending && r.exploited && r.undecided?.reason === 'distro_triage') {
-      return groups.length === 1 ? t('nr.distro.exploited', { distro: groups[0]!.distribution, release: groups[0]!.release }) : t('nr.distro.exploitedAny')
+      return r.distro ? t('nr.distro.exploited', { distro: r.distro.distribution, release: r.distro.release }) : t('nr.distro.exploitedAny')
     }
     if (r.distro_pending) return t('nr.why.distro')
     if (r.deferred) return r.deferred.kind === 'feature_update' ? t('nr.why.coveredMove') : r.deferred.version ? t('nr.why.coveredTo', { version: r.deferred.version }) : t('nr.why.covered')
@@ -215,10 +212,12 @@ function DistroCountLines({ groups, devices }: { groups: DistroGroup[]; devices:
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   return (
     <div className="grid gap-1" data-testid="distro-waiting">
-      {groups.map((g) => {
+      {groups.filter((g) => g.count > g.exploited).map((g) => {
         const key = `${g.distribution} ${g.release}`
         const isOpen = open.has(key)
-        const cves = t('nr.distro.cves', { count: g.count, n: fmt(g.count) })
+        // the exploited ones are rows of their own: each CVE is counted once
+        const left = g.count - g.exploited
+        const cves = t('nr.distro.cves', { count: left, n: fmt(left) })
         return (
           <div key={key} className="rounded-md border border-rule px-3 py-2 text-sm" data-testid="distro-waiting-line">
             <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={isOpen} onClick={() => toggle(key)}>
@@ -349,7 +348,6 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
   }, [all, picked, needle, t])
   return (
     <PlatformAskHost rows={q.data?.items ?? []}>
-    <DistroGroups.Provider value={groups}>
     <section id="possible" aria-label={t('tabs.review')} className="grid scroll-mt-4 gap-3">
       <QueryState query={q}>
         {(data) => (
@@ -384,7 +382,6 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
       <RowDrawer it={detail} onClose={() => setDetail(null)} onConfirm={(r) => setConfirming([r])} />
       {confirming ? <ConfirmDialog rows={confirming} acknowledged={false} onClose={() => setConfirming(null)} onDone={() => { setConfirming(null); setDetail(null) }} /> : null}
     </section>
-    </DistroGroups.Provider>
     </PlatformAskHost>
   )
 }
@@ -426,7 +423,6 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   if (!q.data) return null
   return (
     <PlatformAskHost rows={q.data?.items ?? []}>
-    <DistroGroups.Provider value={groups}>
     <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
       {all.length || groups.length ? (
         <>
@@ -456,7 +452,6 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
       <RowDrawer it={detail} onClose={() => setDetail(null)} onConfirm={(r) => setConfirming([r])} />
       {confirming ? <ConfirmDialog rows={confirming} acknowledged={false} onClose={() => setConfirming(null)} onDone={() => { setConfirming(null); setDetail(null) }} /> : null}
     </section>
-    </DistroGroups.Provider>
     </PlatformAskHost>
   )
 }

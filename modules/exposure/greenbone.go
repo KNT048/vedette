@@ -1541,6 +1541,16 @@ func cleanGreenboneRow(r GreenboneRow) (GreenboneRow, bool) {
 
 // sanitizeGreenbone keeps the rows that pass cleanGreenboneRow, the highest severity first, at most maxGreenboneRows.
 func sanitizeGreenbone(in []GreenboneRow) []GreenboneRow {
+	out := cleanGreenbone(in)
+	if len(out) > maxGreenboneRows {
+		out = out[:maxGreenboneRows]
+	}
+	return out
+}
+
+// cleanGreenbone is the rows that pass cleanGreenboneRow, the highest severity first: sanitizeGreenbone keeps the first
+// maxGreenboneRows, gbCut reads the rest.
+func cleanGreenbone(in []GreenboneRow) []GreenboneRow {
 	out := []GreenboneRow{}
 	for _, r := range in {
 		if r, ok := cleanGreenboneRow(r); ok {
@@ -1556,28 +1566,20 @@ func sanitizeGreenbone(in []GreenboneRow) []GreenboneRow {
 		}
 		return 0
 	})
-	if len(out) > maxGreenboneRows {
-		out = out[:maxGreenboneRows]
-	}
 	return out
 }
 
-// gbCut is the issue keys (openvasIssue) of the results of all that sanitizeGreenbone kept out of kept for its cap of maxGreenboneRows,
-// nil when it kept every one it could read.
-func gbCut(all, kept []GreenboneRow) map[string]bool {
-	in := map[string]bool{}
-	for _, r := range kept {
-		in[openvasIssue(r).key] = true
+// gbCut is the issue keys (openvasIssue) of the results of all that sanitizeGreenbone leaves out for its cap of maxGreenboneRows, nil
+// when it keeps every one it could read. A key of no port ("<oid>@<ip>") is the same on every port, so one the cap left out on one
+// port is in it even when a row of it on another port was kept: the issue on the port it left out is still there.
+func gbCut(all []GreenboneRow) map[string]bool {
+	rows := cleanGreenbone(all)
+	if len(rows) <= maxGreenboneRows {
+		return nil
 	}
-	var out map[string]bool
-	for _, r := range all {
-		r, ok := cleanGreenboneRow(r)
-		if k := openvasIssue(r).key; ok && !in[k] {
-			if out == nil {
-				out = map[string]bool{}
-			}
-			out[k] = true
-		}
+	out := map[string]bool{}
+	for _, r := range rows[maxGreenboneRows:] { // a key the cap left out once is not decided, though a row of it on another port was kept
+		out[openvasIssue(r).key] = true
 	}
 	return out
 }

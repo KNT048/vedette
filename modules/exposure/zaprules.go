@@ -457,8 +457,7 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 			if snap.webCompared == nil {
 				snap.webCompared = map[string]bool{}
 			}
-			at := net.JoinHostPort(h.host, strconv.Itoa(h.port)) + "|" + h.header
-			snap.webCompared[at], snap.webCompared[at+"|"+headerCPE[strings.ToLower(h.w.Product)]] = true, true
+			snap.webCompared[net.JoinHostPort(h.host, strconv.Itoa(h.port))+"|"+h.header+"|"+headerCPE[strings.ToLower(h.w.Product)]] = true
 		}
 		var mine []VulnRow
 		for _, v := range m.Vulns {

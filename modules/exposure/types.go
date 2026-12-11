@@ -340,7 +340,7 @@ type Content struct {
 	// WordPress match issue closes only on one of them (wpCovered).
 	wpCompared map[string]bool
 	// webVersionsCompared says the comparison of the versions ZAP read ran this run (withWebVersions: nothing to compare, or every
-	// lookup answered), and webCompared where it decided on a version ZAP read in a response header: "host:port|<header>" and
+	// lookup answered), and webCompared where it decided on a version ZAP read in a response header:
 	// "host:port|<header>|<product's CPE base>" (headerCPE). A match issue of a JavaScript library closes only where ZAP read its
 	// page again while the first holds; one of a header's version only where the same header showed a version of the same product
 	// that the comparison decided, or nmap read that product's version (scanCoverage).

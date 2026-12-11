@@ -131,16 +131,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   no request of that name on the port got a firewall's block page (INV-48); a page by the address itself also where the deep scan's
   scripts ran to the end on the port and read its page or certificate. Such a certificate or admin page kept on a port seen open is
   named in a "Not checked" line (`heldPageLines`). The comparison with exploited CVEs only where it had what the CVE rests on
-  (`matchSource`, `IssueMatch.Web`; an issue stored before it reads its basis from its evidence line and its header from the end of
-  its description): a version nmap read only on a service nmap printed a CPE for, and not for a CVE its version gap names
-  (`VersionGaps`, by CVE); a version ZAP read in a Server or X-Powered-By header only where that header showed a version of the same
-  product that the comparison decided (`webCompared`), or nmap read that product's version, never because nmap read another product
-  on the port; a JavaScript library's CVE (basis `js_library`) only where the alert of rule 10003 that showed it would go (its site's
+  (`matchSource`, `IssueMatch.Web`; an issue stored before it reads its basis from its evidence line, its header from the sentence
+  ZAP's comparison added to its description wherever it stands (a distribution's backport note may follow it), and its product from
+  the summary's "runs <product> <version>" sentence): a version nmap read only on a service nmap printed a CPE for, and not for a CVE
+  its version gap names (`VersionGaps`, by CVE); a version ZAP read in a Server or X-Powered-By header only where that header showed
+  a version of the same product that the comparison decided (`webCompared`), or nmap read that product's version, never because nmap
+  read another product on the port or the header showed another product (one whose product cannot be told stays open until its port
+  closes); a JavaScript library's CVE (basis `js_library`) only where the alert of rule 10003 that showed it would go (its site's
   page read, the path it was seen under not left out, the AJAX spider run again if it found it), with the versions ZAP read compared
   (`webVersionsCompared`). OpenVAS only on an address it scanned to the end, on the ports its task was given (`gbOutcome.given`:
   never a port that stopped answering earlier in the run or that the settings skip), its configuration facts only where they were
-  read (`notGBFactsUnread`), and never a result the cap of rows kept out of the scan (`gbCut`). `unread_test.go` (`TestUnread_*`),
-  `cmd/vedette` `TestExposureTemplatesAPortNucleiGaveUpCoversNothing`, `modules/scan/surface` `TestIPScanListsThePagesItRead`.
+  read (`notGBFactsUnread`), and never a result the cap of rows kept out of the scan (`gbCut`: a test the cap left out on one port,
+  though kept on another). `unread_test.go` (`TestUnread_*`), `cmd/vedette` `TestExposureTemplatesAPortNucleiGaveUpCoversNothing`,
+  `modules/scan/surface` `TestIPScanListsThePagesItRead`.
 - **INV-8** (retired) The per-day snapshot and diff endpoints are gone; see INV-37.
 - **INV-22** A stored port is opened, kept, closed or retired only from the verdict this scan gave it (INV-45), never from one
   probe: "No longer seen" keeps first and last seen. `open` opens or keeps it. `closed` (missed while the address answered, no sign

@@ -1,6 +1,7 @@
 package exposure
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -1203,8 +1204,8 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	// The comparison with exploited CVEs decides only where it had what it needs. A service nmap identified: the comparison looks it
 	// up by the CPE nmap printed, so one without a CPE was never compared, and a CVE that needs a version nmap did not read (a version
 	// gap, by CVE) cannot be told apart from an affected one. A version ZAP read in a response header decides only the CVEs of that
-	// header's product (headerRead: "ip:port|<header>|<CPE base>", and "ip:port|<header>" for an issue stored before its product was
-	// kept). A JavaScript library is ZAP's read of a page: its CVE goes where the alert that showed it would go (zapCover), or, stored
+	// header's product (headerRead: "ip:port|<header>|<CPE base>"; an issue stored before its product was kept names it in its
+	// summary). A JavaScript library is ZAP's read of a page: its CVE goes where the alert that showed it would go (zapCover), or, stored
 	// before that alert's site was kept, where ZAP read a page of its port with no path left out (webRead). An issue elsewhere stays
 	// open, as the comparison's lines say.
 	cpeRead, gap, headerRead, webRead, pathsLeft := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
@@ -1312,9 +1313,11 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			case basis == "js_library":
 				return webRead[k] && !pathsLeft[k]
 			case web != nil && web.Header != "":
-				base := headerCPE[strings.ToLower(x.product)]
-				if base == "" { // stored before its product was kept: any version of that header decided on the port
-					return headerRead[k+"|"+web.Header]
+				// The product the header showed: kept with the issue, else (stored before) the one its summary says the port runs.
+				// One the header table does not know is decided by nothing here: the issue stays until its port closes.
+				base := headerCPE[strings.ToLower(cmp.Or(x.product, runsProduct(x.description)))]
+				if base == "" {
+					return false
 				}
 				return headerRead[k+"|"+web.Header+"|"+base] || nmapRead(c.Services, x.ip, x.port, base) && !gap[k+"|"+x.key]
 			}
@@ -1324,8 +1327,9 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 }
 
 // matchSource is how a match issue's CVE was matched (its stored basis) and where ZAP read it (IssueMatch.Web). An issue stored before
-// either was kept reads its basis from its evidence line ("host:port (js_library)") and its header from its description, which ends
-// with the sentence withWebVersions adds ("… seen in the X-Powered-By header by ZAP.").
+// either was kept reads its basis from its evidence line ("host:port (js_library)") and its header from the sentence withWebVersions
+// adds to its description ("… seen in the X-Powered-By header by ZAP."), wherever it stands: a note of a distribution that may have
+// backported the fix comes after it (markBackports).
 func matchSource(x issueWhere) (string, *IssueWeb) {
 	basis, web := x.basis, x.web
 	if basis == "" && len(x.evidence) > 0 {
@@ -1341,8 +1345,21 @@ func matchSource(x issueWhere) (string, *IssueWeb) {
 	return basis, web
 }
 
-// headerSentence is the end of the summary of a CVE matched on a version ZAP read in a response header (withWebVersions).
-var headerSentence = regexp.MustCompile(`The version was seen in the (Server|X-Powered-By) header by ZAP\.$`)
+// headerSentence is the sentence withWebVersions adds to the summary of a CVE matched on a version ZAP read in a response header, and
+// runsSentence the matcher's first sentence of a summary, "<address> runs <product> <version>.": a header's product is one token
+// (headerTokenRE), which runsProduct reads.
+var (
+	headerSentence = regexp.MustCompile(`The version was seen in the (Server|X-Powered-By) header by ZAP\.`)
+	runsSentence   = regexp.MustCompile(`\bruns ([A-Za-z][A-Za-z0-9_-]{0,39}) [0-9]`)
+)
+
+// runsProduct is the product the summary of a match issue says its port runs, "" when it names none of a header's shape.
+func runsProduct(summary string) string {
+	if m := runsSentence.FindStringSubmatch(summary); m != nil {
+		return m[1]
+	}
+	return ""
+}
 
 // siteOf is the scheme, host and port of a web address, the one spelling a page and a ZAP site are compared by.
 func siteOf(raw string) string {

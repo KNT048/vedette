@@ -528,7 +528,8 @@ func webMatchEnv(t *testing.T) (*env, *fakeWeb, string, Content) {
 	added := "2025-01-23"
 	m := &fakeLookupMatcher{
 		listed: map[string]VulnRow{"CVE-2020-11023": {CVE: "CVE-2020-11023", Name: "jQuery XSS", DateAdded: &added}},
-		byCPE:  map[string][]string{"cpe:/a:php:php:8.1.10": {"CVE-2024-4577"}, "cpe:/a:openssl:openssl:3.0.1": {"CVE-2022-3602"}},
+		byCPE: map[string][]string{"cpe:/a:php:php:8.1.10": {"CVE-2024-4577"}, "cpe:/a:openssl:openssl:3.0.1": {"CVE-2022-3602"},
+			"cpe:/a:openssl:openssl:1.0.1e": {"CVE-2014-0160"}},
 	}
 	e.svc.cfg.Matcher = m
 	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Ports: 98, Services: []ServiceRow{
@@ -589,32 +590,71 @@ func TestUnread_AHeaderVersionCVEClosesOnlyByThatHeader(t *testing.T) {
 }
 
 // Match issues stored before they kept how their CVE was matched: a JavaScript library's is told by its evidence line ("… (js_library)")
-// and a header's by the sentence that ends its description. Neither closes through nmap's comparison of the port; each closes where ZAP
-// read again what it rests on.
+// and a header's by the sentence its description carries, also when a distribution's backport note follows it (a package suffix such
+// as "-1ubuntu1"). Neither closes through nmap's comparison of the port; each closes where ZAP read again what it rests on.
 func TestUnread_StoredMatchIssuesWithoutHowTheyMatched(t *testing.T) {
 	t.Parallel()
-	e, w, id, runner := webMatchEnv(t)
-	const lib, php = "CVE-2020-11023", "CVE-2024-4577"
-	w.report = func(p string) []byte { return zapPageWith(t, p, true, "PHP/8.1.10", "") }
-	e.rescan(id, runner)
-	if e.issueStates("match", lib)[IssueOpen] != 1 || e.issueStates("match", php)[IssueOpen] != 1 {
-		t.Fatalf("after the first scan: %v, %v", e.issueStates("match", lib), e.issueStates("match", php))
+	for _, header := range []string{"PHP/8.1.10", "PHP/8.1.10-1ubuntu1"} {
+		t.Run(header, func(t *testing.T) {
+			t.Parallel()
+			e, w, id, runner := webMatchEnv(t)
+			const lib, php = "CVE-2020-11023", "CVE-2024-4577"
+			w.report = func(p string) []byte { return zapPageWith(t, p, true, header, "") }
+			e.rescan(id, runner)
+			if e.issueStates("match", lib)[IssueOpen] != 1 || e.issueStates("match", php)[IssueOpen] != 1 {
+				t.Fatalf("after the first scan: %v, %v", e.issueStates("match", lib), e.issueStates("match", php))
+			}
+			if strings.Contains(header, "ubuntu") && e.count(`SELECT count(*) FROM exp_issue WHERE key = ? AND json_extract(detail, '$.description') LIKE '%header by ZAP. Ubuntu may have backported%'`, php) != 1 {
+				t.Fatal("the description does not carry the backport note after the header sentence")
+			}
+			if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error { // as an older release stored them
+				_, err := tx.ExecContext(e.ctx(), `UPDATE exp_issue SET detail = json_remove(detail, '$.match') WHERE engine = 'match'`)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			w.report = func(string) []byte { return []byte(`{"site":[]}`) }
+			e.rescan(id, runner)
+			if e.issueStates("match", lib)[IssueOpen] != 1 || e.issueStates("match", php)[IssueOpen] != 1 {
+				t.Fatalf("a run whose ZAP read no page closed a stored issue: library %v, header %v", e.issueStates("match", lib), e.issueStates("match", php))
+			}
+			w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.3.9", "") }
+			e.rescan(id, runner)
+			if e.issueStates("match", lib)[IssueGone] != 1 || e.issueStates("match", php)[IssueGone] != 1 {
+				t.Fatalf("a run that read the page again did not close the stored issues: library %v, header %v", e.issueStates("match", lib), e.issueStates("match", php))
+			}
+		})
 	}
-	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error { // as an older release stored them
+}
+
+// A header CVE stored before its product was kept rests on the product its summary says the port runs: another product's version
+// decided in the same header (an Apache or nginx token of Server) leaves an OpenSSL CVE open; only an OpenSSL version decided there
+// closes it.
+func TestUnread_AStoredHeaderCVEClosesOnlyByItsOwnProduct(t *testing.T) {
+	t.Parallel()
+	e, w, id, runner := webMatchEnv(t)
+	const heartbleed = "CVE-2014-0160"
+	ssl := func() map[string]int { return e.issueStates("match", heartbleed) }
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "", "Apache/2.4.58 (Unix) OpenSSL/1.0.1e") }
+	e.rescan(id, runner)
+	if ssl()[IssueOpen] != 1 {
+		t.Fatalf("after the first scan: %v", ssl())
+	}
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error { // as an older release stored it
 		_, err := tx.ExecContext(e.ctx(), `UPDATE exp_issue SET detail = json_remove(detail, '$.match') WHERE engine = 'match'`)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	w.report = func(string) []byte { return []byte(`{"site":[]}`) }
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "", "nginx/1.25.3") } // a version in Server, of another product
 	e.rescan(id, runner)
-	if e.issueStates("match", lib)[IssueOpen] != 1 || e.issueStates("match", php)[IssueOpen] != 1 {
-		t.Fatalf("a run whose ZAP read no page closed a stored issue: library %v, header %v", e.issueStates("match", lib), e.issueStates("match", php))
+	if ssl()[IssueOpen] != 1 {
+		t.Fatalf("another product's version in the same header closed the stored OpenSSL CVE: %v", ssl())
 	}
-	w.report = func(p string) []byte { return zapPageWith(t, p, false, "PHP/8.3.9", "") }
+	w.report = func(p string) []byte { return zapPageWith(t, p, false, "", "Apache/2.4.58 (Unix) OpenSSL/3.0.13") }
 	e.rescan(id, runner)
-	if e.issueStates("match", lib)[IssueGone] != 1 || e.issueStates("match", php)[IssueGone] != 1 {
-		t.Fatalf("a run that read the page again did not close the stored issues: library %v, header %v", e.issueStates("match", lib), e.issueStates("match", php))
+	if ssl()[IssueGone] != 1 {
+		t.Fatalf("an OpenSSL version decided in the header did not close the stored CVE: %v", ssl())
 	}
 }
 
@@ -675,31 +715,39 @@ func TestUnread_TheGivenUpLineNamesOnlyTheJobsPorts(t *testing.T) {
 }
 
 // OpenVAS's results beyond the rows a scan keeps (the highest severity first) are still there: the issue of one the cap left out stays
-// open, while a result the scan kept and no longer reported closes.
+// open, also when a row of the same test on another port was kept (an issue's key of no port is the same on both), while a result the
+// scan kept and no longer reported closes.
 func TestUnread_OpenVASResultsTheCapLeftOutStayOpen(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ip := e.ipTarget()
-	scan := Content{Ports: []PortRow{{IP: ip, Port: 443, Service: "https"}}, Services: []ServiceRow{{IP: ip, Port: 443, Name: "https", Method: "probed"}}}
+	scan := Content{Ports: []PortRow{{IP: ip, Port: 22, Service: "ssh"}, {IP: ip, Port: 443, Service: "https"}},
+		Services: []ServiceRow{{IP: ip, Port: 22, Name: "ssh", Method: "probed"}, {IP: ip, Port: 443, Name: "https", Method: "probed"}}}
 	low := GreenboneRow{IP: ip, Port: "443/tcp", Severity: 4.3, Name: "Low result", OID: "1.3.6.1.4.1.25623.1.0.999", QoD: 80}
 	gone := GreenboneRow{IP: ip, Port: "443/tcp", Severity: 9.8, Name: "Fixed result", OID: "1.3.6.1.4.1.25623.1.0.998", QoD: 80}
+	twinKept := GreenboneRow{IP: ip, Port: "443/tcp", Severity: 9.9, Name: "Twin result", OID: "1.3.6.1.4.1.25623.1.0.997", QoD: 80}
+	twinCut := GreenboneRow{IP: ip, Port: "22/tcp", Severity: 4.0, Name: "Twin result", OID: twinKept.OID, QoD: 80}
 	first := scan
-	first.Greenbone = []GreenboneRow{low, gone}
+	first.Greenbone = []GreenboneRow{low, gone, twinKept, twinCut}
 	e.replay("xt-i", "2026-11-19T02:00:00.000Z", first)
-	state := func(name string) string {
+	state := func(name string, port int) string {
 		var st string
-		if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT state FROM exp_issue WHERE engine = 'openvas' AND title = ?`, name).Scan(&st); err != nil {
-			t.Fatalf("%s: %v", name, err)
+		if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT i.state FROM exp_issue i JOIN exp_service x ON x.id = i.service_id
+			WHERE i.engine = 'openvas' AND i.title = ? AND x.port = ?`, name, port).Scan(&st); err != nil {
+			t.Fatalf("%s on %d: %v", name, port, err)
 		}
 		return st
 	}
-	all := []GreenboneRow{low}
-	for i := range maxGreenboneRows { // more results of a higher severity than the scan keeps
+	if state("Twin result", 22) != IssueOpen || state("Twin result", 443) != IssueOpen {
+		t.Fatal("the same test on two ports is not two open issues")
+	}
+	all := []GreenboneRow{low, twinKept, twinCut}
+	for i := range maxGreenboneRows - 1 { // with twinKept, as many results of a higher severity than low and twinCut as the scan keeps
 		all = append(all, GreenboneRow{IP: ip, Port: "443/tcp", Severity: 7.5, Name: fmt.Sprintf("Result %d", i), OID: fmt.Sprintf("1.3.6.1.4.1.25623.1.1.%d", i), QoD: 80})
 	}
 	kept := sanitizeGreenbone(all)
-	o := gbOutcome{rows: kept, cut: gbCut(all, kept), state: GBRunDone, given: map[string][]int{ip: {443}}}
-	if len(o.cut) != 1 || !o.cut[openvasIssue(low).key] {
+	o := gbOutcome{rows: kept, cut: gbCut(all), state: GBRunDone, given: map[string][]int{ip: {22, 443}}}
+	if !o.cut[openvasIssue(low).key] || !o.cut[openvasIssue(twinCut).key] {
 		t.Fatalf("cut %v", o.cut)
 	}
 	e.replay("xt-i", "2026-11-20T02:00:00.000Z", scan)
@@ -717,7 +765,10 @@ func TestUnread_OpenVASResultsTheCapLeftOutStayOpen(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if state("Low result") != IssueOpen || state("Fixed result") != IssueGone {
-		t.Fatalf("the result the cap left out %s, the one no longer reported %s; want open and gone", state("Low result"), state("Fixed result"))
+	if state("Low result", 443) != IssueOpen || state("Fixed result", 443) != IssueGone {
+		t.Fatalf("the result the cap left out %s, the one no longer reported %s; want open and gone", state("Low result", 443), state("Fixed result", 443))
+	}
+	if state("Twin result", 22) != IssueOpen {
+		t.Fatalf("the test the cap left out on 22, kept on 443, closed on 22: %s", state("Twin result", 22))
 	}
 }

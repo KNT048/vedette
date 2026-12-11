@@ -954,7 +954,7 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	defer cancel()
 	all := o.rows
 	o.rows = sanitizeGreenbone(o.rows)
-	o.cut = gbCut(all, o.rows)
+	o.cut = gbCut(all)
 	ex.content.Greenbone = append(ex.content.Greenbone, o.rows...)
 	ex.content.Checks = append(ex.content.Checks, o.checks...)
 	ex.content.NotChecked = append(slices.DeleteFunc(ex.content.NotChecked, func(n NotCheckedRow) bool { return n.Kind == "greenbone" && n.Text == gbPending }), o.not...)

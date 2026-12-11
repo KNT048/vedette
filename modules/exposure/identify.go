@@ -79,6 +79,9 @@ type (
 		// ("core:" for WordPress itself). Its issue is keyed by site, and goes only by the coverage of that site's reads. Not stored.
 		Site      string `json:"-"`
 		Component string `json:"-"`
+		// Web is where ZAP read the version of a row it gave (a JavaScript library, a Server or X-Powered-By header); nil for one nmap
+		// read. Kept with the match issue (IssueMatch.Web), never served.
+		Web *IssueWeb `json:"-"`
 	}
 	// GapRow is a service whose product has exploited CVEs that only a version would decide, and nmap read no version.
 	GapRow struct {
@@ -513,8 +516,19 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 			text = fmt.Sprintf("Service identification (nmap -sV) on %s: %s.", plural(res.Ports, "TCP port"), read)
 		}
 		// With no open port the scripts had nothing to run on: an earlier script result of the address is not seen any more, as
-		// when the one run on every port found nothing.
-		c.ScriptsRan = append(c.ScriptsRan, ip.String())
+		// when the one run on every port found nothing. That holds for the whole address only when the run read every port it was
+		// meant to (cut is ""). Otherwise the scripts ran to the end only on the ports whose service run finished: a port whose
+		// batch did not finish, that the service run lost or that the sweep missed was not read, so an earlier script result
+		// there, or one about the address as a whole, is not taken as fixed (the cut line says which ports were not read).
+		if cut == "" {
+			c.ScriptsRan = append(c.ScriptsRan, ip.String())
+		} else {
+			for _, r := range got {
+				if !slices.Contains(unfinished, r.Port) {
+					c.ScriptsRan = append(c.ScriptsRan, scriptPortKey(ip.String(), r.Port))
+				}
+			}
+		}
 		vuln := 0
 		for _, r := range sanitizeScripts(res.Scripts) {
 			if r.IP == ip.String() && !st.Skips(r.Port) {

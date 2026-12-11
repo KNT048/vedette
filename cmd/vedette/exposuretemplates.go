@@ -240,7 +240,8 @@ func refusedBeforeSending(err error) bool {
 // outcomes reads a run's parsed lines (nucleiout already kept only the job's templates and target, fail closed) into one result per
 // template: matched when a line matched, error when a line carries an error or the address stopped answering before the template
 // printed a line, no_match when it printed lines and none matched. A template without a line and an address that kept answering
-// has no result (nuclei did not run it): exposure says "no result" for its CVE.
+// has no result (nuclei did not run it): exposure says "no result" for its CVE. Every result of a run whose address nuclei gave up
+// carries GaveUp: a device that answered some templates and then died leaves no-match lines that look like answers.
 func outcomes(r templateRun, o nucleiout.Outcome) []exposure.TemplateResult {
 	unreachable := slices.ContainsFunc(o.HostErrors, func(h nucleiout.HostError) bool { return h.Unreachable }) ||
 		len(nucleiout.GaveUp(o.Results, o.Skipped)) > 0 // nuclei gave the address up itself (a refused or reset connection counts there)
@@ -270,7 +271,9 @@ func outcomes(r templateRun, o nucleiout.Outcome) []exposure.TemplateResult {
 		case !seen:
 			continue
 		}
-		res := exposure.TemplateResult{Port: r.port, Template: tp.ID, CVE: tp.CVE, Outcome: outcome, Elsewhere: elsewhere}
+		// A run in which nuclei gave the port up: its lines do not say which templates were answered before that, so none of them
+		// shows the port is clear (exposure's TemplatesCovered), whatever line it printed.
+		res := exposure.TemplateResult{Port: r.port, Template: tp.ID, CVE: tp.CVE, Outcome: outcome, Elsewhere: elsewhere, GaveUp: unreachable}
 		res.Name, res.Severity = tp.Name, tp.Severity // a result shows the template's name and severity, from the pack index
 		out = append(out, res)
 	}

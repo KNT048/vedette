@@ -32,7 +32,7 @@ import (
 // TestPerfMatchUnderPulls rematches devices of a copy of a filled box database (VEDETTE_PERF_DB, copied first) the way a box lives: a
 // day of feeds writes, compressed into rounds, and matches between them. Each round makes a record pull's write (the description,
 // record time and references of 300 catalogue CVEs, as the hourly CVE record pull rewrites them) and, as their feeds do: every 3rd
-// round a fix-history write of 50 CVEs; every 6th a public-exploit source's signals rewritten (last_seen); every 12th one
+// round a fix-history write of 50 CVEs; every 6th a public-exploit source's index pulled (a few rows change: only changed rows are written); every 12th one
 // distribution's rows deleted and inserted again; at round 24 EPSS rewritten and the release lines deleted and inserted again. After
 // each write VEDETTE_PERF_DEVICES (default: the two devices with the most software) are matched (OnMatchChanged) VEDETTE_PERF_MATCHES
 // times each. Logs, per device, p50/p95/max of the whole match and, with VEDETTE_PERF_STEPS=1, of its steps; and each write's time.
@@ -150,7 +150,7 @@ func TestPerfMatchUnderPulls(t *testing.T) {
 			writes["fix history"] = append(writes["fix history"], write("fix history", rewrite("feeds_fix_history", `cve IN `+in(pick(fixed, 50)))...))
 		}
 		if round%6 == 0 {
-			writes["public exploits"] = append(writes["public exploits"], write("public exploits", `UPDATE feeds_signal SET last_seen = '`+now+`' WHERE source = 'exploit-db'`))
+			writes["public exploits"] = append(writes["public exploits"], write("public exploits", `UPDATE feeds_signal SET url = url || '/' WHERE source = 'exploit-db' AND cve IN (SELECT cve FROM feeds_signal WHERE source = 'exploit-db' ORDER BY cve LIMIT 30)`))
 		}
 		if round%12 == 0 {
 			writes["distribution"] = append(writes["distribution"], write("distribution", rewrite("feeds_distro_fix", `source_id = 'ubuntu-osv'`)...))
@@ -408,7 +408,7 @@ SELECT c.cve, 'cisa', 'cisa-kev', 'microsoft', 'windows', 'test flaw', '2026-12-
 	exec("a CVE off the lists", `DELETE FROM feeds_kev WHERE cve IN (SELECT cve FROM feeds_kev ORDER BY cve LIMIT 3)`)
 	exec("exploited signals", `INSERT OR IGNORE INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies)
 SELECT cve, 'exploited', 'msrc', '`+now+`', '`+now+`', '`+now+`', 1 FROM feeds_cve WHERE cve IN `+reached(30))
-	exec("public exploits seen again", `UPDATE feeds_signal SET last_seen = '`+now+`' WHERE source = 'exploit-db'`)
+	exec("public exploits seen again", `UPDATE feeds_signal SET url = url || '/' WHERE source = 'exploit-db' AND cve IN (SELECT cve FROM feeds_signal WHERE source = 'exploit-db' ORDER BY cve LIMIT 30)`)
 	exec("a distribution rewritten", rewriteSQL("feeds_distro_fix", `source_id = 'ubuntu-osv'`)...)
 	exec("distribution fixes changed", `UPDATE feeds_distro_fix SET fixed_version = fixed_version || '.1' WHERE fixed_version <> '' AND cve IN (SELECT cve FROM feeds_distro_fix WHERE fixed_version <> '' ORDER BY cve LIMIT 60)`)
 	exec("EPSS moved", `UPDATE feeds_epss SET epss = min(1, epss + 0.01) WHERE cve IN `+reached(500))

@@ -406,6 +406,27 @@ func TestIPScan(t *testing.T) {
 	})
 }
 
+// The scan lists the pages it read with the address it asked them at; a web port that took the connection and never answered the page
+// is not among them, so what it showed before is not taken as read again.
+func TestIPScanListsThePagesItRead(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		cert := selfSigned(t, "pfsense.localdomain", "")
+		n := &fakeNet{open: map[string]handler{
+			"203.0.113.7:8443": overTLS(cert, serve(htmlPage("pfSense - Login"))),
+			"203.0.113.7:8080": silent,
+		}}
+		s := newScanner(t, n, fakeResolver{}, nil, &probeLog{})
+		got, err := s.IP(t.Context(), netip.MustParseAddr("203.0.113.7"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []PageRead{{URL: "https://203.0.113.7:8443", IP: netip.MustParseAddr("203.0.113.7")}}; !slices.Equal(got.Read, want) {
+			t.Fatalf("read %+v, want %+v", got.Read, want)
+		}
+	})
+}
+
 // Nothing is probed that is not logged: a probe log that cannot be written stops the scan before the first dial.
 func TestNoProbeWithoutTheLog(t *testing.T) {
 	t.Parallel()

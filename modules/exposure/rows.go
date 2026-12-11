@@ -171,11 +171,23 @@ type storedDetail struct {
 // IssueMatch is how a match issue's CVE was matched: VulnRow's basis and backport, and the product, version and first fixed release
 // the matcher read (empty when it read none).
 type IssueMatch struct {
-	Basis    string `json:"basis"`
-	Backport bool   `json:"backport,omitempty"`
-	Product  string `json:"product,omitempty"`
-	Version  string `json:"version,omitempty"`
-	FixedIn  string `json:"fixed_in,omitempty"`
+	Basis    string    `json:"basis"`
+	Backport bool      `json:"backport,omitempty"`
+	Product  string    `json:"product,omitempty"`
+	Version  string    `json:"version,omitempty"`
+	FixedIn  string    `json:"fixed_in,omitempty"`
+	Web      *IssueWeb `json:"web,omitempty"`
+}
+
+// IssueWeb is where ZAP read what a match issue's CVE rests on (VulnRow.Web): the site of the page and the sample pages of the alert
+// that showed it, and whether its pass read the AJAX spider's pages too (a JavaScript library, as the alert of rule 10003 keeps them),
+// or the response header that showed the version (Server or X-Powered-By). nil for a version nmap read. Only the coverage of the
+// issue reads it (scanCoverage): a later run decides the CVE where ZAP read that place again, as it decides the alert.
+type IssueWeb struct {
+	Site   string   `json:"site,omitempty"`
+	URLs   []string `json:"urls,omitempty"`
+	Ajax   bool     `json:"ajax,omitempty"`
+	Header string   `json:"header,omitempty"`
 }
 
 // IssueOpenVAS is an OpenVAS result's quality of detection (70 to 100 for a result an issue is written for, GreenboneMinQoD).

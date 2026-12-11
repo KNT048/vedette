@@ -38,10 +38,11 @@ import (
 //     before nft sees it) and read back, which drops everything that enters the host from that bridge (forward and input) except TCP to
 //     IP:Port. The container gets no resolver (--dns none) and, for a domain, the one name pinned to IP (--add-host), so a redirect to
 //     another host or port, a DNS lookup or a call home to zaproxy.org fails at the network layer.
-//  5. The container: --rm, --read-only (tmpfs for ZAP's home, and noexec ones for /tmp, /var/tmp and /run), --cap-drop ALL, no-new-privileges,
+//  5. The container: --rm, --read-only (noexec tmpfs for ZAP's home, /tmp, /var/tmp and /run), --cap-drop ALL, no-new-privileges,
 //     Vedette's AppArmor profile, 1 GiB without swap, 256 pids, the image's zap user, a JVM heap of 512 MiB, -silent (no
-//     update check, no call home), spider 1 minute, passive rules 5 minutes, no form posted (the traditional runner, --autooff),
-//     never -a (active scan), -j (AJAX spider) or -u.
+//     update check, no call home), and ZAP's own runner on the host's passive plan (zapPassivePlan): the page's context, which keeps
+//     every job out of the database consoles, the version-control folders and the paths to skip, a spider of 1 minute on one thread
+//     that posts no form, the passive rules, no active rule. Never zap-baseline.py, which has no exclude.
 //  6. After the run, on every path: the container is removed (only one that carries zapLabel) and must then be proven gone, and only
 //     then is the nft table deleted (a ZAP that may still run keeps its fence); then the work directory and the marker zap/active go.
 //     What cannot be proven gone keeps the table and the marker, is audited (zap_cleanup_incomplete), and is tried again by the next
@@ -72,32 +73,31 @@ const (
 
 	zapWorkDir    = "/zap/wrk" //nolint:gosec // a path inside the ZAP container, not a credential
 	zapReportName = "out.json"
-	// zapTmpfs is ZAP's home: podman copies the image's /home/zap into it (tmpcopyup, its default, keeping the zap user's own files
-	// its), and it counts against --memory. mode=1777 (sticky, like /tmp) lets the zap user write in it: podman refuses the tmpfs
-	// options uid= and gid= ("unknown mount option", podman 5.7 on a test box: ZAP never started), and the tmpfs belongs to this
-	// one container. Plain tmpfs options only, so every podman the installer supports accepts it.
-	zapTmpfs = "/home/zap:rw,size=256m,mode=1777"
+	// zapBaselineTmpfs is ZAP's home in a passive pass alone (zap.baseline): podman copies the image's /home/zap into it (tmpcopyup,
+	// its default, keeping the zap user's own files its), and it counts against --memory. mode=1777 (sticky, like /tmp) lets the zap
+	// user write in it: podman refuses the tmpfs options uid= and gid= ("unknown mount option", podman 5.7 on a test box: ZAP never
+	// started), and the tmpfs belongs to this one container. noexec, as the active pass's home (zapActiveTmpfs).
+	zapBaselineTmpfs = "/home/zap:rw,noexec,nosuid,nodev,size=256m,mode=1777"
 	// zapTmpTmpfs is /tmp of every ZAP run: with --read-only alone podman mounts its own /tmp, writable, exec and as large as the
 	// box's memory allows (read in a container on a test box: rw,nosuid,nodev, 3.6 GiB); this one is noexec and bounded. podman's
 	// --read-only mounts /var/tmp and /run the same way (its read-only-tmpfs default): zapVarTmpTmpfs and zapRunTmpfs replace them.
 	zapTmpTmpfs    = "/tmp:rw,noexec,nosuid,nodev,size=256m"
 	zapVarTmpTmpfs = "/var/tmp:rw,noexec,nosuid,nodev,size=16m"
 	zapRunTmpfs    = "/run:rw,noexec,nosuid,nodev,size=16m"
-	// zapCwd is the container's working directory: zap-baseline.py's traditional runner (--autooff) writes ZAP's own log to zap.out
-	// in the current directory (zap_common.start_zap), and the image's WORKDIR /zap is on the read-only root. It is the work
-	// mount, so zap.out outlives the container and the host logs its last lines when ZAP fails (zaptmpfs review M: on the tmpfs
-	// ZAP's own reason for a failed start was lost with the container).
+	// zapCwd is the container's working directory: the image's WORKDIR /zap is on the read-only root. ZAP's own runner logs to its
+	// home (gone with the container) and prints its reasons on stdout and stderr, which the host logs; a zap.out a start script
+	// writes to the current directory lands in the work mount and the host logs its last lines too (zapOutTail).
 	zapCwd = zapWorkDir
-	// zapOptions are ZAP's own options (-z): -silent (no update check, no unsolicited request), a heap of half the container's memory
-	// (zap.sh reads -Xmx from its arguments; without it it takes a quarter of the HOST's memory on cgroup v2, 1.75 GiB on a test box),
-	// no form handled or posted by the spider and one spider thread, gentle on a fragile site (exposure INV-24). The spider
-	// options hold only because the run is --autooff: the traditional runner starts the spider through ZAP's API with these
-	// options, while the Automation Framework runner (2.17.0's default) gives its spider job the job's own defaults (processForm and
-	// postForm true, two threads per core), which replace them. The cap of 10 alerts per rule is zap-baseline.py's own (zap_tune).
-	zapOptions = "-silent -Xmx512m -config spider.processform=false -config spider.postform=false -config spider.thread=1"
+	// zapBaselineMemory, zapBaselineHeap and zapBaselinePids are the caps of a passive pass alone: 1 GiB for the container (memory and
+	// swap), a heap of half of it (zap.sh reads -Xmx from its arguments; without it it takes a quarter of the HOST's memory on cgroup
+	// v2, 1.75 GiB on a test box) and 256 processes. The spider's bounds (one minute, one thread, no form handled or posted, gentle on
+	// a fragile site, exposure INV-24) are the plan's (zapPassivePlan).
+	zapBaselineMemory = "1g"
+	zapBaselineHeap   = "-Xmx512m"
+	zapBaselinePids   = "--pids-limit=256"
 
 	// zapPageLimit bounds everything of one page up to the end of podman run, from the moment the run starts: the checks, the fence,
-	// about a minute of JVM start, the spider's minute and at most five of passive rules. It stays inside exposure's 8 minutes
+	// about a minute of JVM start, the spider's minute and at most four of passive rules. It stays inside exposure's 8 minutes
 	// (WebScanTimeout) with room for the cleanup and core's 2-second polling, so exposure never gives up on a run the host still runs.
 	zapPageLimit = 7 * time.Minute
 	zapTimeout   = 9 * time.Minute // the command: the page's 7 minutes and the cleanup after it
@@ -231,7 +231,7 @@ var zapSkipPathRE = regexp.MustCompile(`^/[A-Za-z0-9\-._~%!&',;=:@/]*$`)
 //	container exists vedette-zap
 //	container inspect vedette-zap
 //	rm --force --ignore --time 0 vedette-zap         (only after container inspect showed zapLabel)
-//	--module <AppArmorConfModule> run … (zapRunArgv; validateZapRun: the work folder is exactly <state>/zap/wrk)
+//	--module <AppArmorConfModule> run … (zapPassiveArgv, zapActiveArgv; validatePodmanIn: the work folder is exactly <state>/zap/wrk)
 
 func zapImageExistsArgv() []string { return []string{"image", "exists", zapImage} }
 func zapPullArgv() []string        { return []string{"pull", "-q", zapImage} }
@@ -248,66 +248,8 @@ func zapRmArgv() []string         { return []string{"rm", "--force", "--ignore",
 // device, a setuid binary or run.
 const zapMountOpts = ":rw,nosuid,nodev,noexec"
 
-// zapRunArgv is the one podman run. addHost is "<name>:<ip>" for a domain's page and "" for an IP's; wrk is the work directory.
-// --autooff pins zap-baseline.py's traditional runner, where the -z spider options apply.
-func zapRunArgv(pageURL, addHost, wrk string) []string {
-	a := []string{"--module", AppArmorConfModule, "run", "--rm", "--pull=never", "--name", zapContainer, "--label", zapLabel, "--network", zapNetwork, "--dns", "none"}
-	if addHost != "" {
-		a = append(a, "--add-host", addHost)
-	}
-	a = append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapTmpfs)
-	a = append(a, zapNoexecTmpfs...)
-	return append(a, "--volume", wrk+":"+zapWorkDir+zapMountOpts, "--user", "1000:1000", "--memory=1g", "--memory-swap=1g", "--pids-limit=256", "--no-healthcheck",
-		"--workdir", zapCwd,
-		zapImage, "zap-baseline.py", "--autooff", "-t", pageURL, "-m", "1", "-T", "5", "-J", zapReportName, "-z", zapOptions)
-}
-
 // zapNoexecTmpfs are the writable folders every ZAP container gets besides its home, all noexec: /tmp, /var/tmp and /run.
 var zapNoexecTmpfs = []string{"--tmpfs", zapTmpTmpfs, "--tmpfs", zapVarTmpTmpfs, "--tmpfs", zapRunTmpfs}
-
-func (p zapPage) runArgv(wrk string) []string {
-	addHost := ""
-	if p.kind == api.ZapKindDomain {
-		addHost = p.host + ":" + p.ip.String()
-	}
-	return zapRunArgv(p.url, addHost, wrk)
-}
-
-// isZapRunArgv: the three values that vary each pass their own check (the work folder is exactly <stateDir>/zap/wrk), and the argv
-// is then exactly what zapRunArgv builds of them.
-func isZapRunArgv(stateDir string, a []string) bool {
-	if len(a) < 4 || a[0] != "--module" || a[2] != "run" {
-		return false
-	}
-	addHost := ""
-	if i := slices.Index(a, "--add-host"); i > 0 && i+1 < len(a) {
-		addHost = a[i+1]
-		name, ip, ok := strings.Cut(addHost, ":")
-		addr, err := netip.ParseAddr(ip)
-		if !ok || len(name) > 253 || !zapHostRE.MatchString(name) || err != nil || !localnet.Public(addr) || addr.String() != ip {
-			return false
-		}
-	}
-	i := slices.Index(a, "--volume")
-	j := slices.Index(a, "-t")
-	if i < 0 || i+1 >= len(a) || j < 0 || j+1 >= len(a) {
-		return false
-	}
-	wrk, ok := strings.CutSuffix(a[i+1], ":"+zapWorkDir+zapMountOpts)
-	if !ok || !validBuildDir(wrk) || wrk != filepath.Join(stateDir, "zap", "wrk") {
-		return false
-	}
-	host, _, ok := zapURL(a[j+1])
-	if !ok || (addHost == "" && !isIPv4Text(host)) || (addHost != "" && !strings.HasPrefix(addHost, host+":")) {
-		return false
-	}
-	return slices.Equal(a, zapRunArgv(a[j+1], addHost, wrk))
-}
-
-func isIPv4Text(s string) bool {
-	a, err := netip.ParseAddr(s)
-	return err == nil && a.Is4() && localnet.Public(a) && a.String() == s
-}
 
 // isZapPodmanArgv says whether args is one of the fixed podman shapes of zap.baseline other than the run.
 func isZapPodmanArgv(args []string) bool {
@@ -320,11 +262,11 @@ func isZapPodmanArgv(args []string) bool {
 	return false
 }
 
-// validatePodmanIn is the validator of the host runner's podman: the fixed shapes of validatePodman, and the run of zap.baseline
-// with its work folder under this state directory.
+// validatePodmanIn is the validator of the host runner's podman: the fixed shapes of validatePodman, and the runs of zap.baseline
+// and zap.active with their work folder under this state directory.
 func validatePodmanIn(stateDir string) func([]string) error {
 	return func(args []string) error {
-		if isZapRunArgv(stateDir, args) || isZapActiveArgv(stateDir, args) || isGreenbonePodmanArgv(stateDir, args) { // OpenVAS: greenbone.go
+		if isZapActiveArgv(stateDir, args) || isGreenbonePodmanArgv(stateDir, args) { // OpenVAS: greenbone.go
 			return nil
 		}
 		return validatePodman(args)
@@ -564,7 +506,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 	if err := os.Chown(wrk, o.zapOwner(), o.zapOwner()); err != nil {
 		return nil, fail(api.CodeZapFailed, "The host could not prepare the work folder of the web scan.")
 	}
-	argv := p.runArgv(wrk)
+	var argv []string
 	opts := zapActiveOpts{disruptive: pass.disruptive, noDoS: pass.noDoS, noChange: pass.noChange, gentle: pass.gentle, passive: pass.passive}
 	ajax, mem := api.ZapAjaxOff, zapAjaxMem{} // what became of the AJAX spider (api.ZapActiveResult.Ajax), and the memory read
 	switch {
@@ -604,15 +546,14 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 		}
 		logf("active web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + fmt.Sprintf(" (ZAP active scan: %s; active rules %d minutes at most, %d threads, %d ms between requests; %s%s)",
 			spiders, zapActiveScanMinutes(opts), threads, delay, rules, zapSettingsNote(p, opts)))
-	case len(p.skip) > 0:
-		// zap-baseline.py has no exclude: the passive pass runs as the host's own plan, with the paths to skip out of its context.
+	default:
+		// The passive pass alone runs as the host's own plan, never zap-baseline.py, which has no exclude: the plan's one context keeps
+		// its spider and its passive rules out of the consoles and repositories (zapNeverRE) and the paths to skip, as every plan.
 		if err := os.WriteFile(filepath.Join(wrk, zapPlanName), []byte(zapPassivePlan(p)), 0o644); err != nil { //nolint:gosec // ZAP's user reads it in the container
 			return nil, fail(api.CodeZapFailed, "The host could not write the plan of the passive web scan.")
 		}
-		argv = p.activeArgv(wrk, false)
+		argv = p.passiveArgv(wrk)
 		logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP passive plan, spider 1 minute, passive rules" + zapSettingsNote(p, opts) + ")")
-	default:
-		logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP baseline, spider 1 minute, passive rules)")
 	}
 	res, code, err := o.zx()(ctx, binPodman, nil, argv...)
 	stopped, slow := errors.Is(context.Cause(ctx), errZapStopped), ctx.Err() != nil
@@ -665,14 +606,20 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			"stdout", lastLines(res.Stdout, 10, 2000), "truncated", res.Truncated, "zap_out", zapOutTail(wrk))
 		msg := "ZAP ended without a report (exit code " + strconv.Itoa(code) + ")."
 		switch {
-		case code == 3 && !pass.active: // the traditional runner ends so when it cannot reach the page, finds no URL there, or cannot start
-			msg = "ZAP ended without a report (exit code 3): it could not reach the page from this box, found no page there, or could not start."
 		case code == 137:
 			msg = "ZAP was stopped, most likely because it reached its memory limit (exit code 137)."
 		case code >= zapNoRun && code <= zapNoRun+2:
 			msg = "Podman could not start the ZAP container (exit code " + strconv.Itoa(code) + ")."
 		}
 		return nil, fail(api.CodeZapFailed, msg)
+	}
+	if !pass.active && zapPageUnreachable(res, p.url) {
+		// The passive plan still writes a report, empty, and ZAP ends with exit code 1: a page it never got is a failure, never
+		// "scanned, nothing found". The active pass is not judged so (its spider may reach the page on a later try).
+		logf("ZAP could not reach the page (exit code " + strconv.Itoa(code) + ")")
+		o.log.ErrorContext(ctx, "zap: ZAP could not reach the page", "exit_code", code, "stderr", lastLines(res.Stderr, 10, 2000),
+			"stdout", lastLines(res.Stdout, 10, 2000), "truncated", res.Truncated)
+		return nil, fail(api.CodeZapFailed, "ZAP could not reach the page from this box: its spider could not fetch it.")
 	}
 	id, size, ferr := o.zapKeepReport(wrk)
 	if ferr != nil && passive != nil { // the active report is missing or too large: the passive one stands
@@ -1057,6 +1004,24 @@ func lastLines(out []byte, n, limit int) string {
 		s = s[len(s)-limit:]
 	}
 	return strings.ToValidUTF8(s, "")
+}
+
+// zapSpiderFailedRE is the Automation Framework's line for the URL its spider could not fetch (ZAP 2.17.0, read on a test box with
+// the page's port closed: "Job spider failed to access URL http://…/ : Connect to … failed: Connection refused"). ZAP prints it on
+// stderr when it happens, and again on stdout, indented by a tab, under "Automation plan failures:" at the end.
+var zapSpiderFailedRE = regexp.MustCompile(`(?m)^[ \t]*Job spider failed to access URL (\S+) : `)
+
+// zapPageUnreachable says whether ZAP's output, either stream, says its spider could not fetch the page itself, the plan's own URL:
+// the plan then writes an empty report and ends with exit code 1, where zap-baseline.py ended with exit code 3 and no report.
+func zapPageUnreachable(res vexec.Result, pageURL string) bool {
+	for _, out := range [][]byte{res.Stderr, res.Stdout} {
+		for _, m := range zapSpiderFailedRE.FindAllSubmatch(out, -1) {
+			if string(m[1]) == pageURL {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // zapOutTail is the end of ZAP's own log (zap.out in the work folder, zapCwd) for the box log: at most its last 4 KiB, its last 15

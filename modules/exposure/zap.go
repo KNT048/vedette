@@ -25,7 +25,7 @@ import (
 // decides what to ask for (the web ports of a target that passed this run's gate), reads the report as untrusted data, and keeps
 // the alerts apart from the exploited CVEs (a passive alert is something ZAP noticed, not a known exploited vulnerability).
 
-// WebScanner runs ZAP's baseline scan against one page and returns its JSON report (zap-baseline.py -J, at most MaxWebReport bytes).
+// WebScanner runs ZAP's passive scan against one page and returns its JSON report (traditional JSON, at most MaxWebReport bytes).
 // The scan calls it only for a web port of a target that passed the gate of that run (INV-1, INV-13), and only after the page is in the
 // probe log (WebProbeLog). The page names the exact address exposure approved: an IP target's own IP, or the IP the domain's name
 // pointed at when the surface scan checked it. The adapter must pin ZAP to it and never let ZAP resolve the name: --add-host
@@ -33,8 +33,9 @@ import (
 // is not followed), a non-public IP refused (it checks again itself), and, on every call, the host's own re-check that IP is the box's
 // own egress (IP target), or that the domain's TXT token is still there and the name still points at IP (domain; the host resolves it
 // only to check). ZAP runs with -silent (no unsolicited requests, no add-on
-// update), never -a (active scan) and never -u. zap-baseline.py exits 0, 1 (a FAIL rule matched) or 2 (a WARN rule matched) with a
-// report on success: all three are success when the report is there; 3 or no report is an error. The report is untrusted. A call that
+// update), the host's own passive plan (its spider and passive rules kept out of database consoles, version-control folders and the
+// target's paths to skip), never an active rule. A run with a report is success; a page ZAP's spider could not fetch, or no report,
+// is an error. The report is untrusted. A call that
 // could not run for a reason that holds for the other pages too returns *NotNeeded (no host helper, the target's settings leave
 // nothing to scan) or *NotRun (the host helper is older, ZAP's image is still downloading, an earlier ZAP run still holds the host); a
 // reason that holds for this page only (its name now points elsewhere) returns *PageSkipped, and the other pages still run.
@@ -138,7 +139,7 @@ const (
 	// MaxWebScans bounds the pages one scan hands to ZAP (each run takes up to 1 GiB and minutes: ponytail: four, then "not scanned"
 	// lines; upgrade: a setting once a measurement on real hardware says how many fit).
 	MaxWebScans    = 4
-	WebScanTimeout = 8 * time.Minute // one page: the spider runs 1 minute and the passive rules wait at most 5 (-m 1 -T 5)
+	WebScanTimeout = 8 * time.Minute // one page: the spider runs 1 minute and the passive rules wait at most 4 (the host's plan)
 
 	maxWebFindings = 200 // rows kept per snapshot
 	maxZapAlerts   = 500 // alerts one report may hold before it is refused
@@ -246,7 +247,7 @@ type zapReport struct {
 	} `json:"site"`
 }
 
-// ParseZAPReport reads a ZAP baseline JSON report (zap-baseline.py -J) of a scan of page. The report is untrusted:
+// ParseZAPReport reads a ZAP JSON report (the traditional-json template) of a scan of page. The report is untrusted:
 // a bigger one than MaxWebReport, one that is not JSON of the expected shape, a risk or confidence that is not ZAP's, or more than
 // maxZapAlerts alerts is refused as ErrBadReport, never read as "no alerts". Unknown fields are ignored. Only the site entry of the
 // scanned address counts (ZAP lists every host it saw); a report without one is ErrNoPage. Text is stripped of markup, printable
@@ -842,7 +843,9 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 			rows, perr := parseZAPWithRules(res.Report, page.URL) // The rule list applied
 			c.WebSkippedPaths = addSkippedPaths(c.WebSkippedPaths, page.URL, pst.SkipPaths)
 			ajax := res.Ajax == AjaxRan // read in one run with the active scan, whose AJAX spider ran before the passive report
-			if perr == nil || errors.Is(perr, ErrNoPage) {
+			// Only a page ZAP read is a page this pass looked at: a report with no page at the address (no answer, another
+			// protocol, a blocked request) read nothing there, so an alert found on it before is not taken as fixed.
+			if perr == nil {
 				switch {
 				case ajax:
 					c.WebAjaxPages = append(c.WebAjaxPages, page.URL)
@@ -864,8 +867,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 					together = append(together, page.URL)
 				}
 				steps.end(StepZAP, callRan, len(rows), s.clock())
-			case errors.Is(perr, ErrNoPage): // ZAP ran and found no page there
-				c.WebPages = append(c.WebPages, page.URL)
+			case errors.Is(perr, ErrNoPage): // ZAP ran and found no page there: nothing was read, its line says so and nothing of it closes
 				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebNoPage, maxLineText)})
 				steps.end(StepZAP, callEmpty, 0, s.clock())
 			default:

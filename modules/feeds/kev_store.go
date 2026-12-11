@@ -423,33 +423,22 @@ func applyTemplates(ctx context.Context, tx *sql.Tx, now time.Time, tmpls []Temp
 	if err != nil {
 		return nil, err
 	}
-	// a stamp no row of the source has, so "any other last_seen" means "not in this index" (as applyIOCs)
-	stamp := store.FormatTS(now)
-	for {
-		var one int
-		err := tx.QueryRowContext(ctx, `SELECT 1 FROM feeds_signal WHERE source = 'nuclei-templates' AND kind = 'public_exploit' AND last_seen = ? LIMIT 1`, stamp).Scan(&one)
-		if errors.Is(err, sql.ErrNoRows) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("feeds: check stamp: %w", err)
-		}
-		now = now.Add(time.Millisecond)
-		stamp = store.FormatTS(now)
+	held, err := readHeldSignals(ctx, tx, nucleiFeedID)
+	if err != nil {
+		return nil, err
 	}
-	for i, t := range tmpls {
-		if i%ctxEvery == 0 {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
+	want := make(map[string]signalRow, len(tmpls))
+	for _, t := range tmpls {
+		// nuclei templates are always a qualifying public exploit (a working check, reviewed by the project); a CVE seen before keeps
+		// its first sighting
+		first := now
+		if h, ok := held[t.CVE]; ok && h.firstSeen.Before(first) {
+			first = h.firstSeen
 		}
-		// nuclei templates are always a qualifying public exploit (a working check, reviewed by the project)
-		if err := putSignal(ctx, tx, t.CVE, SignalPublicExploit, nucleiFeedID, stamp, stamp, true, t.URL); err != nil {
-			return nil, err
-		}
+		want[t.CVE] = signalRow{first: first, qualifies: true, url: t.URL}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_signal WHERE source = 'nuclei-templates' AND kind = 'public_exploit' AND last_seen <> ?`, stamp); err != nil {
-		return nil, fmt.Errorf("feeds: drop templates: %w", err)
+	if err := writeSignalDiff(ctx, tx, now, nucleiFeedID, want, held); err != nil {
+		return nil, err
 	}
 	after, err := stringSet(ctx, tx, templatesOfCISA)
 	if err != nil {

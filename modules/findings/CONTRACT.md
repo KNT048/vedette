@@ -987,6 +987,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   affected statement, and every other version of the product is stated unaffected by its own CNA; on an exploited-list entry, whose
   match reads NVD's rows alone, this is the only way the vendor's word reaches the gate. The matcher does not read `VendorLists`.
   `TestGateShadow_TheVendorsWholeListProvesUnlistedLines`.
+  A CNA row in the vendor's own notation for one release line (feeds `Range.OpensOnly`: version_type `vendor:semver`, start and
+  end both plain numbers on the same major.minor, no system or model limit, a product without a version scheme, a vendor whose
+  scheme findings does not compare itself) reaches the match as `VersionRange.VendorBranch`: affected only, with no fixed release,
+  no default status and no vendor-list flag. It may open a finding for a version inside it; its `Contains` answers unknown, never
+  no, for a version that is not plain numbers (rc, revision, R-S trains). It never states a version outside it unaffected, never
+  makes the record's list complete, and `unlistedLine` sets it aside (its start inside a line is not the first release of a line).
+  Its train is what its start and end share (10.5 for [10.5.0, 10.5.6), 7.2.3 for [7.2.3.1, 7.2.3.15)): a version at or past its
+  end on that train carries the fix (`fixTrainReadings`, `onBranchTrain`), a version on another train does not. That reading is no
+  proof (the row is not the vendor's complete list), so the closing gate keeps an open finding held (`no_proof`) for a person to
+  confirm. A distribution build keeps its distribution's word (INV-14). `TestVendorBranch_*`.
   A row limited to an operating system whose builds do not run on the device's (`otherSystem`) states that system's fix and is not
   read here; only `systemReadings` may rule the line out by such rows. `TestPlatformRows_AnotherSystemsFixProvesNothing`.
   A version at or past a fix (an excluded end) on that fix's own major.minor, inside no row and below the start of no row of that

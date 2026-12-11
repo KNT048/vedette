@@ -1192,7 +1192,7 @@ func (s *Store) Signals(ctx context.Context, cves []string) (map[string][]Signal
 		if err != nil {
 			return nil, fmt.Errorf("feeds: signals: %w", err)
 		}
-		rows, err := s.db.Reader().QueryContext(ctx, `SELECT cve, kind, source, first_seen, stored_at, last_seen, qualifies, url, detail FROM feeds_signal
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT cve, kind, source, first_seen, stored_at, `+signalLastSeenSQL+`, qualifies, url, detail FROM feeds_signal
 WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, first_seen, kind, source`, string(part))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: signals: %w", err)

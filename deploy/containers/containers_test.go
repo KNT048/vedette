@@ -831,13 +831,14 @@ func TestSecurityDebRefusesBeforeDownloading(t *testing.T) {
 	}
 }
 
-// writeFile writes a test file, its folders first, with exactly the mode given (whatever the umask; os.ModeSetuid included).
+// writeFile writes a test file, its folders first, with exactly the mode given (whatever the umask; os.ModeSetuid included). A folder
+// whose mode the test relies on is made first with mkdirMode.
 func writeFile(t *testing.T, path, content string, mode os.FileMode) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(content), mode.Perm()); err != nil {
+	if err := os.WriteFile(path, []byte(content), mode.Perm()); err != nil { //nolint:gosec // G703: a path under the test's temp folder
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, mode); err != nil {
@@ -845,10 +846,10 @@ func writeFile(t *testing.T, path, content string, mode os.FileMode) {
 	}
 }
 
-// mkdirMode makes a test folder (and its parents) and sets exactly this mode on it.
+// mkdirMode makes a test folder (and its parents, 0750) and sets exactly this mode on it.
 func mkdirMode(t *testing.T, path string, mode os.FileMode) {
 	t.Helper()
-	if err := os.MkdirAll(path, 0o755); err != nil {
+	if err := os.MkdirAll(path, 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, mode); err != nil {
@@ -858,7 +859,7 @@ func mkdirMode(t *testing.T, path string, mode os.FileMode) {
 
 func symlink(t *testing.T, target, path string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, path); err != nil {
@@ -890,6 +891,8 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 	mkBase := func(base string) {
 		mkdirMode(t, filepath.Join(base, "etc"), 0o755)
 		writeFile(t, filepath.Join(base, "etc/foo.conf"), conf, 0o644)
+		mkdirMode(t, filepath.Join(base, "var"), 0o755)
+		mkdirMode(t, filepath.Join(base, "var/cache"), 0o755)
 		mkdirMode(t, filepath.Join(base, "var/cache/foo"), 0o700)
 		writeFile(t, filepath.Join(base, "var/lib/dpkg/status"), "Package: libfoo1\nStatus: install ok installed\nArchitecture: amd64\nMulti-Arch: same\n"+
 			"Source: foo\nVersion: 1.0-1\nConffiles:\n /etc/foo.conf "+confMD5+"\nDescription: test\n a library\n\n", 0o644)
@@ -899,13 +902,17 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 	}
 	// the update: the same conffile, folder and postinst, a new library, and a symlink that goes up and stays in /usr (like ld.so)
 	mkRoot := func(root string) {
+		mkdirMode(t, filepath.Join(root, "DEBIAN"), 0o755) // dpkg-deb refuses a control folder below 0755
+		mkdirMode(t, root, 0o755)
 		writeFile(t, filepath.Join(root, "DEBIAN/control"), "Package: libfoo1\nSource: foo\nVersion: 1.0-1+deb13u1\nArchitecture: amd64\n"+
 			"Multi-Arch: same\nMaintainer: Test <test@example.org>\nDescription: test\n a library\n", 0o644)
 		writeFile(t, filepath.Join(root, "DEBIAN/conffiles"), "/etc/foo.conf\n", 0o644)
 		writeFile(t, filepath.Join(root, "DEBIAN/postinst"), script, 0o755)
 		mkdirMode(t, filepath.Join(root, "etc"), 0o755)
 		writeFile(t, filepath.Join(root, "etc/foo.conf"), conf, 0o644)
+		mkdirMode(t, filepath.Join(root, "usr"), 0o755)
 		mkdirMode(t, filepath.Join(root, "usr/lib"), 0o755)
+		mkdirMode(t, filepath.Join(root, "usr/lib64"), 0o755)
 		writeFile(t, filepath.Join(root, "usr/lib/libfoo.so.1"), "new\n", 0o644)
 		symlink(t, "libfoo.so.1", filepath.Join(root, "usr/lib/libfoo.so"))
 		symlink(t, "../lib/libfoo.so.1", filepath.Join(root, "usr/lib64/ld.so"))
@@ -937,7 +944,7 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 		}
 		sum := sha256.Sum256(body)
 		lock := fmt.Sprintf("libfoo1 foo 1.0-1+deb13u1 20261208T173612Z %x %s\n", sum, strings.Repeat("0", 64))
-		if err := os.WriteFile(filepath.Join(dir, "lock"), []byte(lock), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "lock"), []byte(lock), 0o600); err != nil { //nolint:gosec // G703: the test's temp folder, a fixed name
 			t.Fatal(err)
 		}
 		// the proxy: the .deb for its pool path on deb.debian.org, nothing else

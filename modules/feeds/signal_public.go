@@ -294,7 +294,9 @@ func applyPublicSignals(ctx context.Context, tx *sql.Tx, now time.Time, source s
 // signalDate is whether a CVE of an index qualifies now and its first_seen, given the row the box held for it (had).
 //
 // Metasploit and Exploit-DB always qualify: first_seen is the earliest date the index or the box ever gave. A GitHub proof of concept
-// that qualified before keeps its earlier date; one that qualifies now for the first time is dated by its rule: a known author's or
+// that qualified on the last pull keeps the date it has, and only its rule date may move it earlier: the index's star date never
+// does, since the stars it names may have come after the box first saw the CVE qualify. One that qualifies now for the first time
+// (or again, after a pull where it did not) is dated by its rule: a known author's or
 // the fifth author's repository by its creation (a fact that does not move), the star count by its oldest repository with enough
 // stars, but never before the box last saw the CVE without enough stars (the stars came after that). One that does not qualify keeps
 // the oldest repository's date, so the row says since when a proof of concept was claimed.
@@ -311,15 +313,19 @@ func signalDate(source string, g publicSignal, h heldSignal, had bool) (bool, ti
 		}
 		return false, g.Date
 	}
+	if had && h.qualifies {
+		// The index's star date is not a fact about when the box saw the CVE qualify: only the rule date, which does not depend
+		// on the star count, may move the stored date earlier.
+		if !g.Rule.IsZero() && g.Rule.Before(h.firstSeen) {
+			return true, g.Rule
+		}
+		return true, h.firstSeen
+	}
 	stars := g.Stars
-	if had && !h.qualifies && !stars.IsZero() && stars.Before(h.lastSeen) {
+	if had && !stars.IsZero() && stars.Before(h.lastSeen) {
 		stars = h.lastSeen
 	}
-	first := earliest(g.Rule, stars)
-	if had && h.qualifies && h.firstSeen.Before(first) {
-		first = h.firstSeen
-	}
-	return true, first
+	return true, earliest(g.Rule, stars)
 }
 
 // earliest is the earlier of two times, a zero time standing for "none".

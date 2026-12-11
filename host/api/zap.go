@@ -87,9 +87,9 @@ type ZapSettings struct {
 	// SkipPaths are URL path prefixes ZAP never requests (at most ZapMaxSkipPaths, each starting with "/", other than "/" alone, at
 	// most ZapMaxSkipPathLen characters of a URL path: letters, digits and - . _ ~ % ! & ' , ; = : @ /). The host matches each one
 	// literally as a prefix of the page's own origin, in any case: it builds the excludes of ZAP's context itself from the validated
-	// prefixes. With paths to skip, the passive pass runs as an Automation Framework plan with those excludes (zap-baseline.py has
-	// none), and the active pass leaves out the rules that request fixed file names (ZAP does not apply the context's excludes to
-	// them), naming them in ZapActiveResult.SkippedRules.
+	// prefixes. Every pass is an Automation Framework plan with those excludes after its fixed one, and the active pass leaves out the
+	// rules that request fixed file names (ZAP does not apply the context's excludes to them), naming them in
+	// ZapActiveResult.SkippedRules.
 	SkipPaths []string `json:"skip_paths,omitempty"`
 	// NoDoS and NoChange turn classes of the disruptive rules of zap.active off: NoDoS the denial-of-service rules, NoChange the rules
 	// that may change data or make the server fetch something elsewhere, with form posting and SQL Injection's stronger payloads.
@@ -102,8 +102,8 @@ type ZapSettings struct {
 	Gentle bool `json:"gentle,omitempty"`
 }
 
-// ZapBaselineResult is the result of a zap.baseline that produced a report: zap-baseline.py's exit code (0 no rule matched, 1 a FAIL
-// rule, 2 a WARN rule) and the id of the report, served by GET /v1/zap/{report_id}/content until the next run or the next start of the host.
+// ZapBaselineResult is the result of a zap.baseline that produced a report: ZAP's exit code (0 the plan succeeded, 1 a job error,
+// 2 a job warning; a page the spider could not fetch is a failure, never a result) and the id of the report, served by GET /v1/zap/{report_id}/content until the next run or the next start of the host.
 type ZapBaselineResult struct {
 	ReportID string `json:"report_id"`
 	Size     int64  `json:"size"`

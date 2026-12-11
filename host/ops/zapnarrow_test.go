@@ -245,19 +245,39 @@ func TestZapActive_SkipPathsAreExcluded(t *testing.T) {
 	}
 }
 
-// The passive pass of a page with paths to skip runs as an Automation Framework plan the host writes (zap-baseline.py has no
-// exclude): the same context with the excludes, a spider of one minute on one thread that handles no form, the passive rules, and
-// the same report. Without paths to skip it is zap-baseline.py exactly as before.
-func TestZapBaseline_SkipPathsRunThePassivePlan(t *testing.T) {
+// Every passive pass runs as an Automation Framework plan the host writes, never zap-baseline.py, which has no exclude: the page's
+// context with the consoles' and repositories' exclude (and the paths to skip), a spider of one minute on one thread that handles no
+// form, the passive rules, and the report, in the passive pass's container (1 GiB). Measured on a test box with a page that links a
+// phpMyAdmin with GET links that drop a table and a database, and a /.git/config: zap-baseline.py requested every one of them; the
+// plan requested none.
+func TestZapBaseline_EveryPassivePassRunsThePlan(t *testing.T) {
 	t.Parallel()
 	a := newZapAuthz(t)
-	page := map[string]any{"url": "https://" + zapTestIP + ":8443/", "host": zapTestIP, "ip": zapTestIP, "port": 8443, "kind": "ip"}
+	pageURL := "https://" + zapTestIP + ":8443/"
+	page := map[string]any{"url": pageURL, "host": zapTestIP, "ip": zapTestIP, "port": 8443, "kind": "ip"}
 	run, err := a.call("zap.baseline", page, zapPerson)
 	a.mu.Lock()
-	argv := slices.Clone(a.runArgv)
+	argv, plan := slices.Clone(a.runArgv), a.plan
 	a.mu.Unlock()
-	if err != nil || run.Status != api.StatusSucceeded || !slices.Contains(argv, "zap-baseline.py") || slices.Contains(argv, "-autorun") {
+	wrk, _ := strings.CutSuffix(argv[slices.Index(argv, "--volume")+1], ":"+zapWorkDir+zapMountOpts)
+	if err != nil || run.Status != api.StatusSucceeded || !slices.Equal(argv, zapPassiveArgv("", wrk)) {
 		t.Fatalf("no path to skip: %+v %v %q", run, err, argv)
+	}
+	ex := planExcludes(t, plan)
+	if len(ex) != 1 || ex[0] != zapNeverRE(pageURL) {
+		t.Fatalf("no path to skip: excludePaths %q", ex)
+	}
+	never := regexp.MustCompile(ex[0])
+	for _, u := range []string{"phpmyadmin/sql.php?db=shop&table=orders&sql_query=DROP%20TABLE%20orders", "phpmyadmin/sql.php?db=shop&sql_query=DROP%20DATABASE%20shop",
+		"blog/phpMyAdmin-4.7.6/db_operations.php?db=shop&drop_db=1", ".git/config"} {
+		if !never.MatchString(pageURL + u) {
+			t.Errorf("the passive pass may request %s", u)
+		}
+	}
+	for _, u := range []string{"", "about.html", "contact.html?x=phpmyadmin"} {
+		if never.MatchString(pageURL + u) {
+			t.Errorf("the passive pass leaves out the page %q", u)
+		}
 	}
 	page["settings"] = map[string]any{"skip_paths": []string{"/delete"}}
 	run, err = a.call("zap.baseline", page, zapPerson)
@@ -265,13 +285,12 @@ func TestZapBaseline_SkipPathsRunThePassivePlan(t *testing.T) {
 		t.Fatalf("paths to skip: %+v %v", run, err)
 	}
 	a.mu.Lock()
-	argv = slices.Clone(a.runArgv)
-	plan := a.plan
+	argv, plan = slices.Clone(a.runArgv), a.plan
 	a.mu.Unlock()
-	if slices.Contains(argv, "zap-baseline.py") || !slices.Contains(argv, "-autorun") {
+	if !slices.Equal(argv, zapPassiveArgv("", wrk)) {
 		t.Fatalf("the passive pass with paths to skip ran %q", argv)
 	}
-	ex := planExcludes(t, plan)
+	ex = planExcludes(t, plan)
 	if len(ex) != 2 || ex[0] != zapNeverRE("https://"+zapTestIP+":8443/") || !regexp.MustCompile(ex[1]).MatchString("https://"+zapTestIP+":8443/delete?id=3") {
 		t.Fatalf("excludePaths %q", ex)
 	}

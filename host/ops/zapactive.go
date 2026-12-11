@@ -21,8 +21,8 @@ import (
 // zap.active (host-api §6.15a, exposure INV-24): ZAP's active scan of one page, after the passive baseline of the same page. Every
 // fence of zap.baseline holds unchanged (the arguments, one run at a time, the host's own re-check of ownership, the network fence
 // that lets the container reach only IP:Port, the read-only container, the cleanup on every path). What differs is what ZAP is told
-// to do: instead of zap-baseline.py, the Automation Framework runs a plan the host writes itself from the validated page (never
-// text from core), with
+// to do: the Automation Framework runs a plan the host writes itself from the validated page (never text from core), as the passive
+// pass alone does (zapPassivePlan), with
 //
 //   - one context with the page's own origin as its include path, anchored: ^scheme://host(:port)?(/ or ? …)?$. The Automation
 //     Framework also includes the context's URL followed by ".*" by itself, unescaped (each dot of the host then matches any
@@ -57,7 +57,7 @@ const (
 	// a number of core's. The active scan's own cap stays: a gentle page reaches it sooner and says so (cut_short).
 	zapGentleThreads = 1
 	zapGentleDelayMs = 500
-	// The passive plan of a page with paths to skip (zapPassivePlan): the baseline's spider minute and passive wait (-m 1 -T 5, less
+	// The passive pass alone (zapPassivePlan): a spider minute and the passive rules' wait, as zap-baseline.py's -m 1 -T 5 were (less
 	// the plan's own start), inside zapPageLimit.
 	zapPassiveSpiderMinutes = 1
 	zapPassiveWaitMinutes   = 4
@@ -348,9 +348,11 @@ func (z *zapPlanWriter) env(p zapPage) {
 		"jobs:")
 }
 
-// spiderSeeds writes the spider's reading of robots.txt and sitemap.xml off when a path to skip covers the file: the spider fetches
-// them as seeds, not as URLs it found.
+// spiderSeeds writes the spider's seeds that the context's excludes do not hold: the version-control and .DS_Store parsers always
+// off (they would fetch /.git/index, /.svn/entries or wc.db as seeds; off is ZAP's default, written so a newer image cannot turn
+// them on), and its reading of robots.txt and sitemap.xml off when a path to skip covers the file.
 func (z *zapPlanWriter) spiderSeeds(p zapPage) {
+	z.w("      parseGit: false", "      parseSVNEntries: false", "      parseDsStore: false")
 	for _, f := range []struct{ path, param string }{{"/robots.txt", "parseRobotsTxt"}, {"/sitemap.xml", "parseSitemapXml"}} {
 		if slices.ContainsFunc(p.skip, func(prefix string) bool { return strings.HasPrefix(f.path, strings.ToLower(prefix)) }) {
 			z.w("      " + f.param + ": false")
@@ -440,10 +442,10 @@ func zapPlanActive(p zapPage, o zapActiveOpts) string {
 	return z.b.String()
 }
 
-// zapPassivePlan is the passive pass of a page with paths to skip, as an Automation Framework plan (zap-baseline.py has no exclude):
-// zap-baseline.py's own run with the page's context and its excludes. The passive rules at their defaults (core applies its own rule
-// list to the report, as for the baseline), a spider of one minute on one thread that neither handles nor posts a form, the wait for
-// the passive rules, and the same report.
+// zapPassivePlan is the passive pass of a page alone (zap.baseline), as an Automation Framework plan: the page's context with its
+// excludes (zapNeverRE, the paths to skip), which zap-baseline.py has no way to take. The passive rules at their defaults (core
+// applies its own rule list to the report), a spider of one minute on one thread that neither handles nor posts a form, the wait for
+// the passive rules, and the report (out.json, the traditional JSON core reads).
 func zapPassivePlan(p zapPage) string {
 	var z zapPlanWriter
 	z.env(p)
@@ -494,12 +496,7 @@ func zapExcludeRE(pageURL, prefix string) string {
 // caps, and ZAP's own runner (zap.sh -cmd) on the plan the host wrote into the work folder. With ajax (a plan with the AJAX spider):
 // the driver folder that allows exec, Firefox's one environment variable, 3 GiB, and the OOM killer's first pick (zapajax.go).
 func zapActiveArgv(addHost, wrk string, ajax bool) []string {
-	a := []string{"--module", AppArmorConfModule, "run", "--rm", "--pull=never", "--name", zapContainer, "--label", zapLabel, "--network", zapNetwork, "--dns", "none"}
-	if addHost != "" {
-		a = append(a, "--add-host", addHost)
-	}
-	a = append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", zapActiveTmpfs)
-	a = append(a, zapNoexecTmpfs...)
+	a := zapRunHead(addHost, zapActiveTmpfs)
 	mem := zapActiveMemory
 	if ajax {
 		a = append(a, "--tmpfs", zapDriverTmpfs, "--env", zapAjaxEnv)
@@ -514,17 +511,45 @@ func zapActiveArgv(addHost, wrk string, ajax bool) []string {
 		zapImage, "zap.sh", "-cmd", "-silent", zapActiveHeap, "-autorun", zapWorkDir+"/"+zapPlanName)
 }
 
-func (p zapPage) activeArgv(wrk string, ajax bool) []string {
-	addHost := ""
-	if p.kind == api.ZapKindDomain {
-		addHost = p.host + ":" + p.ip.String()
+// zapPassiveArgv is the one podman run of a passive pass alone (zap.baseline): the container of zap.active with the passive pass's
+// home, memory, heap and pid caps (zapBaselineTmpfs, zapBaselineMemory, zapBaselineHeap, zapBaselinePids), and ZAP's own runner on the
+// passive plan (zapPassivePlan) the host wrote into the work folder.
+func zapPassiveArgv(addHost, wrk string) []string {
+	a := zapRunHead(addHost, zapBaselineTmpfs)
+	return append(a, "--volume", wrk+":"+zapWorkDir+zapMountOpts, "--user", "1000:1000", "--memory="+zapBaselineMemory, "--memory-swap="+zapBaselineMemory,
+		zapBaselinePids, "--no-healthcheck",
+		"--workdir", zapCwd,
+		zapImage, "zap.sh", "-cmd", "-silent", zapBaselineHeap, "-autorun", zapWorkDir+"/"+zapPlanName)
+}
+
+// zapRunHead is the start of every ZAP podman run: the one container on the fenced network, no DNS, the page's name pinned to its
+// IP (addHost, "" for an IP's page), no capability, a read-only root with ZAP's home (home) and the noexec /tmp, /var/tmp and /run.
+func zapRunHead(addHost, home string) []string {
+	a := []string{"--module", AppArmorConfModule, "run", "--rm", "--pull=never", "--name", zapContainer, "--label", zapLabel, "--network", zapNetwork, "--dns", "none"}
+	if addHost != "" {
+		a = append(a, "--add-host", addHost)
 	}
-	return zapActiveArgv(addHost, wrk, ajax)
+	a = append(a, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", home)
+	return append(a, zapNoexecTmpfs...)
+}
+
+func (p zapPage) activeArgv(wrk string, ajax bool) []string {
+	return zapActiveArgv(p.addHost(), wrk, ajax)
+}
+
+func (p zapPage) passiveArgv(wrk string) []string { return zapPassiveArgv(p.addHost(), wrk) }
+
+// addHost is the --add-host of a page: "<name>:<ip>" for a domain's page, "" for an IP's.
+func (p zapPage) addHost() string {
+	if p.kind == api.ZapKindDomain {
+		return p.host + ":" + p.ip.String()
+	}
+	return ""
 }
 
 // isZapActiveArgv: the add-host (a name pinned to a public IPv4) and the work folder (exactly <stateDir>/zap/wrk) pass their own
-// check, and the argv is then exactly what zapActiveArgv builds of them, with or without the AJAX spider. The page's URL is in the
-// plan, which zapRun writes from the validated page.
+// check, and the argv is then exactly what zapActiveArgv builds of them, with or without the AJAX spider, or zapPassiveArgv. The
+// page's URL is in the plan, which zapRun writes from the validated page.
 func isZapActiveArgv(stateDir string, a []string) bool {
 	if len(a) < 4 || a[0] != "--module" || a[2] != "run" || !slices.Contains(a, "-autorun") {
 		return false
@@ -546,7 +571,8 @@ func isZapActiveArgv(stateDir string, a []string) bool {
 	if !ok || !validBuildDir(wrk) || wrk != filepath.Join(stateDir, "zap", "wrk") {
 		return false
 	}
-	return slices.Equal(a, zapActiveArgv(addHost, wrk, false)) || slices.Equal(a, zapActiveArgv(addHost, wrk, true))
+	return slices.Equal(a, zapActiveArgv(addHost, wrk, false)) || slices.Equal(a, zapActiveArgv(addHost, wrk, true)) ||
+		slices.Equal(a, zapPassiveArgv(addHost, wrk))
 }
 
 // zapActiveArgs validates the args of zap.active: those of zap.baseline.

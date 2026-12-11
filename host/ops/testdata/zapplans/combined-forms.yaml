@@ -27,6 +27,9 @@ jobs:
       processForm: true
       postForm: true
       acceptCookies: true
+      parseGit: false
+      parseSVNEntries: false
+      parseDsStore: false
   - type: passiveScan-wait
     parameters:
       maxDuration: 4

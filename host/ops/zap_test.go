@@ -86,32 +86,22 @@ func TestZapArgs(t *testing.T) {
 	}
 }
 
-func TestZapRunArgvIsFixedAndValidated(t *testing.T) {
+func TestZapPassiveArgvIsFixedAndValidated(t *testing.T) {
 	t.Parallel()
 	wrk := "/var/lib/vedette-host/zap/wrk"
 	p, err := zapArgs(api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := p.runArgv(wrk)
+	got := p.passiveArgv(wrk)
 	want := strings.Fields("--module /usr/lib/vedette/apparmor-containers.conf run --rm --pull=never --name vedette-zap --label io.vedette.owner=vedette-host --network vedette-zap --dns none" +
-		" --add-host www.example.com:" + zapTestIP + " --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /home/zap:rw,size=256m,mode=1777 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m" +
+		" --add-host www.example.com:" + zapTestIP + " --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /home/zap:rw,noexec,nosuid,nodev,size=256m,mode=1777 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m" +
 		" --tmpfs /var/tmp:rw,noexec,nosuid,nodev,size=16m --tmpfs /run:rw,noexec,nosuid,nodev,size=16m" +
 		" --volume /var/lib/vedette-host/zap/wrk:/zap/wrk:rw,nosuid,nodev,noexec --user 1000:1000 --memory=1g --memory-swap=1g --pids-limit=256 --no-healthcheck" +
 		" --workdir /zap/wrk " + zapImage +
-		" zap-baseline.py --autooff -t https://www.example.com/ -m 1 -T 5 -J out.json -z")
-	want = append(want, "-silent -Xmx512m -config spider.processform=false -config spider.postform=false -config spider.thread=1")
+		" zap.sh -cmd -silent -Xmx512m -autorun /zap/wrk/plan.yaml")
 	if !slices.Equal(got, want) {
 		t.Fatalf("argv\n%q\nwant\n%q", got, want)
-	}
-	// K-5: never alpha/active rules, a config file or URL, the AJAX or client spider, a context, a scan user or a hook.
-	for _, f := range []string{"-a", "-u", "-c", "-j", "--ajax-spider", "--client-spider", "-n", "-U", "-P", "--hook", "--auto"} {
-		if slices.Contains(got, f) {
-			t.Fatalf("%s is in the argv", f)
-		}
-	}
-	if !strings.Contains(zapOptions, "spider.processform=false") || !strings.Contains(zapOptions, "spider.postform=false") || !slices.Contains(got, "--autooff") {
-		t.Fatal("the spider may post forms: its options or the traditional runner they need (--autooff) are gone")
 	}
 	validate := validatePodmanIn("/var/lib/vedette-host")
 	if err := validate(got); err != nil {
@@ -121,18 +111,24 @@ func TestZapRunArgvIsFixedAndValidated(t *testing.T) {
 		t.Fatal("the run is accepted without its state directory")
 	}
 	ipPage, _ := zapArgs(api.ZapBaselineArgs{URL: "http://" + zapTestIP + ":8080/", Host: zapTestIP, IP: zapTestIP, Port: 8080, Kind: api.ZapKindIP})
-	ipArgv := ipPage.runArgv(wrk)
+	ipArgv := ipPage.passiveArgv(wrk)
 	if slices.Contains(ipArgv, "--add-host") || validate(ipArgv) != nil {
 		t.Fatalf("the argv of an IP page: %q", ipArgv)
 	}
 	set := func(a []string, i int, v string) []string { a = slices.Clone(a); a[i] = v; return a }
 	at := func(a []string, s string) int { return slices.Index(a, s) }
+	// zap-baseline.py has no exclude (the consoles, the repositories, the paths to skip): its run is no longer a shape the host runs.
+	baseline := append(slices.Clone(got[:at(got, zapImage)+1]), "zap-baseline.py", "--autooff", "-t", "https://www.example.com/", "-m", "1", "-T", "5", "-J", "out.json", "-z",
+		"-silent -Xmx512m -config spider.processform=false -config spider.postform=false -config spider.thread=1")
 	for name, bad := range map[string][]string{
-		"active scan":               append(slices.Clone(got), "-a"),
-		"another URL":               set(got, at(got, "-t")+1, "https://evil.example.net/"),
+		"zap-baseline.py":           baseline,
+		"another plan":              set(got, len(got)-1, "/zap/wrk/other.yaml"),
+		"a plan outside the work":   set(got, len(got)-1, "/tmp/plan.yaml"),
+		"a bigger heap":             set(got, at(got, zapBaselineHeap), "-Xmx4g"),
+		"more memory":               set(got, at(got, "--memory=1g"), "--memory=8g"),
+		"more processes":            set(got, at(got, zapBaselinePids), "--pids-limit=4096"),
+		"a home that allows exec":   set(got, at(got, zapBaselineTmpfs), "/home/zap:rw,size=256m,mode=1777"),
 		"a private add-host":        set(got, at(got, "--add-host")+1, "www.example.com:10.0.0.1"),
-		"add-host not the URL":      set(got, at(got, "--add-host")+1, "evil.example.net:"+zapTestIP),
-		"a private IP URL":          set(ipArgv, at(ipArgv, "-t")+1, "http://10.0.0.1:8080/"),
 		"no read-only":              set(got, at(got, "--read-only"), "--privileged"),
 		"another network":           set(got, at(got, "--network")+1, "host"),
 		"a dotdot work dir":         set(got, at(got, "--volume")+1, "/var/lib/../../etc:/zap/wrk:rw,nosuid,nodev,noexec"),
@@ -142,10 +138,7 @@ func TestZapRunArgvIsFixedAndValidated(t *testing.T) {
 		"exec allowed":              set(got, at(got, "--volume")+1, "/var/lib/vedette-host/zap/wrk:/zap/wrk:rw"),
 		"no label":                  set(got, at(got, "--label")+1, "io.vedette.owner=someone"),
 		"another image":             set(got, at(got, zapImage), "docker.io/library/debian:latest"),
-		"options changed":           set(got, len(got)-1, "-config spider.postform=true"),
 		"a rules file":              append(slices.Clone(got), "-c", "x.conf"),
-		"the AF runner":             slices.Delete(slices.Clone(got), at(got, "--autooff"), at(got, "--autooff")+1),
-		"the AJAX spider":           append(slices.Clone(got), "-j"),
 		"another workdir":           set(got, at(got, "--workdir")+1, "/zap"),
 		"no AppArmor module":        set(got, 1, "/tmp/x.conf"),
 		"/tmp that allows exec":     set(got, at(got, "/tmp:rw,noexec,nosuid,nodev,size=256m"), "/tmp:rw,size=256m"),
@@ -311,6 +304,7 @@ type zapWorld struct {
 	rmCode     int    // exit code of podman rm (-1: it did not answer within its bound)
 	leaveCtr   bool   // the run's container survives podman run (the client was killed at the limit)
 	runOut     []byte // what podman run prints on stdout
+	runErr     []byte // what podman run prints on stderr
 	plan       string // the plan of the last active run, as the container would read it
 	runArgv    []string
 }
@@ -478,7 +472,7 @@ func (w *zapWorld) exec(ctx context.Context, name string, stdin io.Reader, args 
 				w.t.Error(err)
 			}
 		}
-		return vexec.Result{Stdout: w.runOut}, w.runCode, nil
+		return vexec.Result{Stdout: w.runOut, Stderr: w.runErr}, w.runCode, nil
 	}
 	w.t.Errorf("unexpected call %s", line)
 	return vexec.Result{}, -1, errors.New("unexpected")
@@ -540,7 +534,7 @@ func (w *zapWorld) cleanedUp(t *testing.T) {
 
 func TestZapBaseline_ARunIsFencedAndCleanedUp(t *testing.T) {
 	t.Parallel()
-	for _, code := range []int{0, 1, 2} { // zap-baseline.py: no rule, a FAIL rule, a WARN rule; all three with a report are success
+	for _, code := range []int{0, 1, 2} { // ZAP's runner: the plan done, a job error, a job warning; all with a report are success
 		w := newZapWorld(t, Deps{})
 		w.netThere, w.runCode = false, code
 		res, err := w.o.zapBaseline(t.Context(), nolog, zapDomainPage(t))
@@ -586,6 +580,18 @@ func TestZapBaseline_AFailureStillCleansUp(t *testing.T) {
 		code string
 	}{
 		"exit 3": {func(w *zapWorld) { w.runCode = 3 }, api.CodeZapFailed},
+		// The plan writes an empty report and ends with exit code 1 when its spider cannot fetch the page itself (ZAP 2.17.0 on a test
+		// box, the port closed): a page ZAP never got is a failure, never "scanned, nothing found".
+		"the page cannot be reached": {func(w *zapWorld) { // ZAP's line on stderr, when it happens
+			w.runCode = 1
+			w.runErr = []byte("Job spider failed to access URL http://" + zapTestIP + ":8080/ : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\n")
+			w.runOut = []byte("Job spider started\nJob spider requesting URL http://" + zapTestIP + ":8080/\nJob spider found 3 URLs\n")
+		}, api.CodeZapFailed},
+		"the page cannot be reached, said at the end": {func(w *zapWorld) { // and again on stdout, indented, under the plan's failures
+			w.runCode = 1
+			w.runOut = []byte("Job spider found 3 URLs\nAutomation plan failures:\n\tJob spider failed to access URL http://" + zapTestIP +
+				":8080/ : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\n")
+		}, api.CodeZapFailed},
 		"the work folder is taken": {func(w *zapWorld) { // the disk, not the fence: ZAP never runs, and the page's line is not "network fence"
 			if err := os.MkdirAll(filepath.Join(w.o.zapDir(), "wrk"), 0o700); err != nil {
 				w.t.Fatal(err)
@@ -910,5 +916,42 @@ func TestZapOnlyZapStepFeedsNft(t *testing.T) {
 		if m := direct.FindString(string(b)); m != "" {
 			t.Errorf("%s runs nft without zapStep: %s", f, m)
 		}
+	}
+}
+
+// Only the spider's failure on the page itself (the plan's URL) is a page ZAP could not reach, on either stream, at the start of a
+// line or indented under the plan's failures; another URL is not.
+func TestZapPageUnreachable_OnlyThePageItself(t *testing.T) {
+	t.Parallel()
+	page := "http://" + zapTestIP + ":8080/"
+	for name, tc := range map[string]struct {
+		stdout, stderr string
+		want           bool
+	}{
+		"stderr":          {"", "Job spider failed to access URL " + page + " : Connect to http://" + zapTestIP + ":8080 failed: Connection refused\n", true},
+		"stdout summary":  {"Automation plan failures:\n\tJob spider failed to access URL " + page + " : Connection refused\n", "", true},
+		"CRLF":            {"", "Job spider failed to access URL " + page + " : Read timed out\r\n", true},
+		"another path":    {"", "Job spider failed to access URL " + page + "gone.html : Read timed out\n", false},
+		"another site":    {"", "Job spider failed to access URL http://198.51.100.9:8080/ : Connection refused\n", false},
+		"the AJAX spider": {"", "Job spiderAjax failed to access URL " + page + " : x\n", false},
+		"mid-line":        {"note: Job spider failed to access URL " + page + " : x\n", "", false},
+		"a good run":      {"Job spider requesting URL " + page + "\nJob spider found 11 URLs\nAutomation plan succeeded!\n", "", false},
+	} {
+		if got := zapPageUnreachable(vexec.Result{Stdout: []byte(tc.stdout), Stderr: []byte(tc.stderr)}, page); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// The active pass is not judged by that line: its spider may still reach the page, and core reads its report.
+func TestZapActive_TheUnreachableLineDoesNotFailTheActivePass(t *testing.T) {
+	t.Parallel()
+	w := newZapWorld(t, Deps{})
+	w.report = cleanZapReport()
+	w.runCode = 1
+	page := zapActivePage(t, api.ZapKindIP)
+	w.runErr = []byte("Job spider failed to access URL " + page.url + " : Read timed out\n")
+	if _, err := w.o.zapRun(t.Context(), nolog, page, zapPass{active: true}); err != nil {
+		t.Fatalf("the active pass failed on the line: %v", err)
 	}
 }

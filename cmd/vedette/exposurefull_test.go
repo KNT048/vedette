@@ -200,8 +200,8 @@ func TestExposureFullSilentTemplatesAreNotRun(t *testing.T) {
 
 // Every deep http check of the committed pack has a way to a web port: a technologies template runs first, a generic one runs on
 // every web port, one tagged with a product runs when a technologies template finds it, a KEV template when the port's exploited CVE
-// is matched, a console check on every port, and a check of a product's flaw that sends an attack string with the disruptive checks
-// and the data-change group on (orphanAttack). A pack that brings a deep check no way can choose turns this red, with the list.
+// is matched, a console check on every port, and a check of a product nothing detects in the second pass with the disruptive checks
+// and the data-change group on (undetectedCheck). A pack that brings a deep check no way can choose turns this red, with the list.
 func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
 	t.Parallel()
 	ix, err := nucleipack.Index()
@@ -215,7 +215,7 @@ func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
 			continue
 		}
 		tagged := slices.ContainsFunc(tp.Tags, func(t string) bool { return products[t] })
-		if !tp.Tech() && !tp.Generic && !tagged && !tp.InKEV() && !consoleCheck(tp) && !orphanAttack(tp, products, modeAllGroups) {
+		if !tp.Tech() && !tp.Generic && !tagged && !tp.InKEV() && !consoleCheck(tp) && !undetectedCheck(tp, products, modeAllGroups) {
 			none = append(none, tp.ID)
 		}
 	}
@@ -227,64 +227,75 @@ func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
 	}
 }
 
-// The checks of products no detection finds come last on a web port, after the TLS checks, so the cap of a port leaves them out
-// first; a check of a product's flaw that sends an attack string comes only with the disruptive checks and the data-change group on.
-func TestExposureFull_BlindChecksComeLast(t *testing.T) {
+// The checks of products nothing on a port names go in a second pass, once every port's own plan ran: a long pass never costs a
+// later port its exploited CVEs' templates. They leave only with the disruptive checks and the data-change group, and only a check
+// whose every request is a GET or a HEAD and none of whose tags is a product a technologies template finds.
+func TestExposureFull_UndetectedChecksComeInASecondPass(t *testing.T) {
 	t.Parallel()
 	ix, err := nucleipack.Index()
 	if err != nil {
 		t.Fatal(err)
 	}
 	products := pack.ProductTags(ix.Templates)
-	job := fullJobOf("CVE-2018-13379")
-	job.Scheme = "https"
-	p := fullPorts(ownPublicIP, []exposure.TemplateJob{job}, nil)[0]
-	blind := func(tp pack.Template) bool {
-		return tp.Generic && !tp.InGenericFolder() || orphanAttack(tp, products, modeAllGroups)
+	undetected := func(id string) bool { tp, _ := ix.Get(id); return undetectedCheck(tp, products, modeAllGroups) }
+	scanWith := func(disruptive bool) []sensoractive.NucleiRequest {
+		f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+			var o nucleiout.Outcome
+			for _, id := range r.Templates {
+				o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443"})
+			}
+			return o
+		}}
+		second := fullJobOf()
+		second.Port = 18444
+		if _, err := f.scanner().ScanTemplates(t.Context(), fullTarget(disruptive), ownPublicIP, []exposure.TemplateJob{fullJobOf(), second}); err != nil {
+			t.Fatal(err)
+		}
+		return f.reqs
 	}
-	f := tplFilter{m: modeAllGroups}
-	plan, capped := webPlan(ix, products, p, foundTags(ix, products, nil, p), f, 100000)
-	// the tail after the last other check: the blind ones, but those an earlier way chose (the port's CVE, a found tag)
-	lastOther, blinds, attacks := -1, 0, 0
-	for i, tp := range plan {
-		if !blind(tp) {
-			lastOther = i
+	reqs := scanWith(true)
+	lastFirst := map[int]int{} // port -> the last request of its first pass
+	var later []int            // the requests of the second pass, by port
+	for i, r := range reqs {
+		if slices.ContainsFunc(r.Templates, func(id string) bool { return !undetected(id) }) {
+			lastFirst[r.Targets[0].Port] = i
+			if len(later) > 0 {
+				t.Fatalf("request %d of port %d holds a first-pass template after the second pass started", i, r.Targets[0].Port)
+			}
 			continue
 		}
-		blinds++
+		later = append(later, r.Targets[0].Port)
 	}
-	tail := plan[lastOther+1:]
-	for _, tp := range tail {
-		attacks += boolInt(!tp.Generic)
+	if len(later) < 2 || later[0] != 18443 || !slices.Contains(later, 18444) || lastFirst[18444] < lastFirst[18443] {
+		t.Fatalf("second pass %v, last first-pass requests %v", later, lastFirst)
 	}
-	if capped != 0 || lastOther < 0 || attacks == 0 || len(tail) < blinds*9/10 || !strings.HasPrefix(plan[lastOther].Path, "ssl/") {
-		t.Fatalf("capped %d, last other check %d (%s), %d of %d blind checks in the tail, %d attack checks", capped, lastOther,
-			plan[max(lastOther, 0)].Path, len(tail), blinds, attacks)
-	}
-	cut, capped := webPlan(ix, products, p, foundTags(ix, products, nil, p), f, lastOther+1)
-	if capped != len(tail) || !slices.EqualFunc(cut, plan[:lastOther+1], func(a, b pack.Template) bool { return a.ID == b.ID }) {
-		t.Fatalf("a room of %d leaves out %d templates, want the %d of the tail", lastOther+1, capped, len(tail))
-	}
-	for name, m := range map[string]exposure.ScanMode{"without the disruptive checks": {Full: true}, "without the data-change group": without(exposure.GroupChange)} {
-		bare := fullPorts(ownPublicIP, []exposure.TemplateJob{fullJobOf()}, nil)[0] // no exploited CVE: none chosen by its CVE
-		plan, _ := webPlan(ix, products, bare, foundTags(ix, products, nil, bare), tplFilter{m: m}, 100000)
-		if i := slices.IndexFunc(plan, func(tp pack.Template) bool { return blind(tp) && !tp.Generic }); i >= 0 {
-			t.Errorf("%s: %s, a check of an undetected product's flaw that sends an attack string, is chosen", name, plan[i].ID)
+	for _, r := range scanWith(false) {
+		if i := slices.IndexFunc(r.Templates, undetected); i >= 0 {
+			t.Fatalf("without the disruptive checks %s, a check of a product nothing named, was sent", r.Templates[i])
 		}
 	}
-	// once a technologies template finds its product, the check waits for that product like any other
-	i := slices.IndexFunc(ix.Templates, func(tp pack.Template) bool { return orphanAttack(tp, products, modeAllGroups) })
+	i := slices.IndexFunc(ix.Templates, func(tp pack.Template) bool { return undetectedCheck(tp, products, modeAllGroups) })
 	if i < 0 {
-		t.Fatal("no orphan attack check in the pack")
+		t.Fatal("no undetected check in the pack")
 	}
 	tp := ix.Templates[i]
+	post := tp
+	post.Requests = append(slices.Clone(tp.Requests), "POST {{BaseURL}}/x")
 	found := maps.Clone(products)
 	for _, tag := range tp.Tags {
-		if !pack.Attacks([]string{tag}) && !pack.GenericTag(tag) {
+		if !pack.GenericTag(tag) {
 			found[tag] = true
 		}
 	}
-	if orphanAttack(tp, found, modeAllGroups) {
-		t.Errorf("%s (tags %v) is an orphan attack although a technologies template finds its product", tp.ID, tp.Tags)
+	if undetectedCheck(tp, products, without(exposure.GroupChange)) || undetectedCheck(post, products, modeAllGroups) || undetectedCheck(tp, found, modeAllGroups) {
+		t.Errorf("%s (tags %v) is sent without the data-change group, with a POST, or though its product is found", tp.ID, tp.Tags)
+	}
+	// the second pass leaves out what the plan holds, and keeps to the port's room
+	p := fullPorts(ownPublicIP, []exposure.TemplateJob{fullJobOf()}, nil)[0]
+	f := tplFilter{m: modeAllGroups}
+	all, _ := laterPlan(ix, products, p, f, nil, 100000)
+	cut, capped := laterPlan(ix, products, p, f, all[:1], 5)
+	if len(all) < 300 || len(cut) != 5 || capped != len(all)-6 || slices.ContainsFunc(cut, func(x pack.Template) bool { return x.ID == all[0].ID }) {
+		t.Fatalf("second pass of %d checks; with the first in the plan and a room of 5: %d kept, %d capped", len(all), len(cut), capped)
 	}
 }

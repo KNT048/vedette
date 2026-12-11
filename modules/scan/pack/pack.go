@@ -78,10 +78,9 @@ type Template struct {
 	// shows (an exposed .git, an admin panel). Always set outside the KEV set.
 	Name     string `json:"name,omitempty"`
 	Severity string `json:"severity,omitempty"`
-	// Generic marks a deep http template, not a technologies one, none of whose tags is a product of the technologies templates
-	// (ProductTags), so no detection can choose it: a full job runs it on every web port, whatever the technologies found. Outside
-	// the exposure, misconfiguration, panel and miscellaneous categories, only one that sends no attack string (Attacks): a check
-	// of a product's flaw that sends one waits for its product to be found or for the data-change group (core decides).
+	// Generic marks a deep http template of the exposure, misconfiguration, panel and miscellaneous categories (GenericFolders)
+	// none of whose tags is a product of the technologies templates (ProductTags), whatever its metadata names: no detection can
+	// choose it, so a full job runs it on every web port, whatever the technologies found.
 	Generic bool `json:"generic,omitempty"`
 }
 
@@ -111,8 +110,8 @@ func (t Template) RunsAt(full, disruptive bool) bool {
 // Tech says whether the template is one of the technologies templates a full job runs first on a web port.
 func (t Template) Tech() bool { return strings.HasPrefix(t.Path, "http/technologies/") }
 
-// GenericFolders are nuclei-templates' categories of exposures, misconfigurations, panels and hardening notes: their checks name a
-// place to look, not a flaw to attack, so one no detection can choose is Generic whatever its tags.
+// GenericFolders are nuclei-templates' categories of exposures, misconfigurations, panels and hardening notes: their checks look
+// for a place, not a product's flaw, so one no detection can choose is Generic.
 var GenericFolders = []string{"http/exposures/", "http/misconfiguration/", "http/exposed-panels/", "http/miscellaneous/"}
 
 // InGenericFolder says whether the template is of GenericFolders.
@@ -130,15 +129,6 @@ var genericTags = []string{"tech", "detect", "waf", "favicon", "http", "https", 
 // GenericTag says whether a tag names no product (genericTags).
 func GenericTag(tag string) bool { return slices.Contains(genericTags, tag) }
 
-// attackTags are nuclei-templates' tags of a check that sends an attack string (a path traversal, a command, a script, SQL, a
-// request to another address): such a check of a product's flaw is not sent blind to every web port.
-var attackTags = []string{"lfi", "lfr", "traversal", "file-read", "rce", "cmdi", "injection", "sqli", "xss", "ssti", "ssrf", "xxe",
-	"crlf", "redirect", "deserialization"}
-
-// Attacks says whether tags name a check that sends an attack string (attackTags).
-func Attacks(tags []string) bool {
-	return slices.ContainsFunc(tags, func(t string) bool { return slices.Contains(attackTags, t) })
-}
 
 // ProductTags is nuclei's automatic scan rule on the technologies templates of tpls (-as, nuclei v3.11.1
 // pkg/protocols/common/automaticscan: a matched detection template's tag counts when the template's id contains it): every tag of a

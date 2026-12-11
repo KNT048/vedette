@@ -174,13 +174,13 @@ func TestBuildSets(t *testing.T) {
 	if !git.Generic || panel.Generic || tech.Generic {
 		t.Errorf("generic: git %t (want true), a panel tagged with a detected product %t, a technologies template %t", git.Generic, panel.Generic, tech.Generic)
 	}
-	// nothing detects acme: its panel and the read of its flaw run on every web port, the path traversal does not
+	// nothing detects acme: its panel runs on every web port though its metadata names the product; the checks of its flaws are
+	// not generic (core sends them only with the disruptive checks and the data-change group)
 	acmePanel, _ := ix.Get("acme-panel")
 	acmeInfo, _ := ix.Get("acme-info")
 	acmeLFI, _ := ix.Get("acme-lfi")
-	if !acmePanel.Generic || !acmeInfo.Generic || acmeLFI.Generic {
-		t.Errorf("generic: an undetected product's panel %t, its read-only check %t (want both true), its path traversal %t",
-			acmePanel.Generic, acmeInfo.Generic, acmeLFI.Generic)
+	if !acmePanel.Generic || acmeInfo.Generic || acmeLFI.Generic {
+		t.Errorf("generic: an undetected product's panel %t (want true), checks of its flaws %t, %t", acmePanel.Generic, acmeInfo.Generic, acmeLFI.Generic)
 	}
 	if git.Name != "Git Configuration - Detect" || git.Severity != "medium" || git.CVE != "" {
 		t.Errorf("git-config entry %+v", git)
@@ -196,8 +196,8 @@ func TestBuildSets(t *testing.T) {
 			t.Errorf("nothing left out for %q: %+v", reason, rep.Left)
 		}
 	}
-	// generic: git-config, acme-panel, acme-info and CVE-2024-3400 (no technologies template here detects its product)
-	if rep.Sets["kev"] != 1 || rep.Sets["deep"] != 7 || rep.Sets["disruptive"] != 3 || rep.Sets["generic"] != 4 {
+	// generic: git-config and acme-panel
+	if rep.Sets["kev"] != 1 || rep.Sets["deep"] != 7 || rep.Sets["disruptive"] != 3 || rep.Sets["generic"] != 2 {
 		t.Errorf("report per set %v", rep.Sets)
 	}
 }

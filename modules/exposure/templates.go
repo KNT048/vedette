@@ -774,7 +774,6 @@ func markTemplates(vulns []VulnRow, rows []TemplateRow) {
 	}
 }
 
-// matchedFirst orders results so that a cap never drops a match in favour of a no-match or an error (the rest keep their order).
 // resultRank orders the results of a scanner's answer for the cap of a port: a match of one of the port's exploited CVEs, then the
 // other matches from critical to info (a deep result's severity), then everything that did not match.
 func resultRank(r TemplateResult, cves map[int]map[string]bool) int {
@@ -790,6 +789,7 @@ func resultRank(r TemplateResult, cves map[int]map[string]bool) int {
 	return 6
 }
 
+// matchedFirst orders results so that a cap never drops a match in favour of a no-match or an error (the rest keep their order).
 func matchedFirst[T any](in []T, outcome func(T) string) []T {
 	out := make([]T, len(in))
 	copy(out, in)

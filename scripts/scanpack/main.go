@@ -416,8 +416,9 @@ func qualifyWith(rel string, body []byte, rv allowlist) (pack.Template, string) 
 	}
 	if fs != "" {
 		t.Name, t.Severity = nameOf(info), severityOf(info)
-		// no product tag yet: buildWith takes Generic back from one a technologies template detects (ProductTags)
-		t.Generic = fs == pack.SetDeep && strings.HasPrefix(rel, "http/") && !t.Tech() && (genericDir(rel) || !pack.Attacks(tags))
+		// whatever its metadata names: buildWith takes Generic back from one tagged with a product a technologies template detects
+		// (ProductTags), so a template whose product nothing detects still runs
+		t.Generic = fs == pack.SetDeep && genericDir(rel)
 	}
 	return t, ""
 }
@@ -455,7 +456,7 @@ var (
 	notDeepDirs    = []string{"ssl/c2/"}
 	disruptiveDirs = []string{"http/default-logins/", "network/default-login/"}
 	// genericDirs are the categories whose templates a full job runs on every web port when no technologies template detects a
-	// product they are tagged with, attack string or not; outside them only a check that sends none (pack.Template.Generic).
+	// product they are tagged with (pack.Template.Generic).
 	genericDirs = pack.GenericFolders
 )
 

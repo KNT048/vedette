@@ -87,8 +87,7 @@
         "deep"
       ],
       "name": "Xiuno BBS CNVD-2019-01348",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CNVD-2019-32204",
@@ -214,8 +213,7 @@
         "deep"
       ],
       "name": "jshERP - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CNVD-2020-67113",
@@ -238,8 +236,7 @@
         "deep"
       ],
       "name": "H5S CONSOLE - Unauthorized Access",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CNVD-2021-01931",
@@ -282,8 +279,7 @@
         "deep"
       ],
       "name": "EEA - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CNVD-2021-14536",
@@ -304,8 +300,7 @@
         "deep"
       ],
       "name": "Ruijie RG-UAC Unified Internet Behavior Management Audit System - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CNVD-2021-15822",
@@ -807,8 +802,7 @@
         "deep"
       ],
       "name": "Jakarta Tomcat 3.1 and 3.0 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2001-0537",
@@ -956,8 +950,7 @@
         "deep"
       ],
       "name": "Horde Groupware Unauthenticated Admin Access",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2005-4385",
@@ -5482,8 +5475,7 @@
         "deep"
       ],
       "name": "ZTE Cable Modem Web Shell",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2014-2323",
@@ -6249,8 +6241,7 @@
         "deep"
       ],
       "name": "ADB/Pirelli ADSL2/2+ Wireless Router P.DGA4001N - Information Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2015-1000005",
@@ -6617,8 +6608,7 @@
         "deep"
       ],
       "name": "DotNetNuke 07.04.00 - Administration Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2015-2996",
@@ -7479,8 +7469,7 @@
         "deep"
       ],
       "name": "NETGEAR DGN2200 / DGND3700 - Admin Password Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2016-5674",
@@ -7959,8 +7948,7 @@
         "deep"
       ],
       "name": "HPE Integrated Lights-out 4 (ILO4) \u003c2.53 - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2017-12544",
@@ -8831,8 +8819,7 @@
         "deep"
       ],
       "name": "Dahua Security - Configuration File Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2017-8225",
@@ -8856,8 +8843,7 @@
         "deep"
       ],
       "name": "GoAhead Camera - Credential Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2017-8229",
@@ -8881,8 +8867,7 @@
         "deep"
       ],
       "name": "Amcrest IP Camera Web Management - Data Exposure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2017-8917",
@@ -10058,8 +10043,7 @@
         "deep"
       ],
       "name": "TOTOLINK A3002RU 1.0.8 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2018-13379",
@@ -11348,8 +11332,7 @@
         "deep"
       ],
       "name": "Imcat 4.4 - Phpinfo Configuration",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2018-20824",
@@ -11709,8 +11692,7 @@
         "deep"
       ],
       "name": "Anchor CMS 0.12.3 - Error Log Exposure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2018-7314",
@@ -11886,8 +11868,7 @@
         "deep"
       ],
       "name": "CouchCMS \u003c= 2.0 - Path Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2018-7700",
@@ -12053,8 +12034,7 @@
         "deep"
       ],
       "name": "Cobub Razor 0.8.0 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2018-8823",
@@ -12131,8 +12111,7 @@
         "deep"
       ],
       "name": "PrismaWEB - Credentials Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2018-9205",
@@ -12206,8 +12185,7 @@
         "deep"
       ],
       "name": "TBK DVR4104/DVR4216 Devices - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2019-0221",
@@ -12836,8 +12814,7 @@
         "deep"
       ],
       "name": "D-Link DIR-600M - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2019-13372",
@@ -13209,8 +13186,7 @@
         "deep"
       ],
       "name": "Socomec DIRIS A-40 Devices Password Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2019-16123",
@@ -13285,8 +13261,7 @@
         "deep"
       ],
       "name": "ifw8 Router ROM v4.31 - Credential Discovery",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2019-16469",
@@ -15433,8 +15408,7 @@
         "deep"
       ],
       "name": "WatchGuard Fireware AD Helper Component - Credentials Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2020-10546",
@@ -15546,8 +15520,7 @@
         "deep"
       ],
       "name": "WAVLINK - Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2020-11110",
@@ -16060,8 +16033,7 @@
         "deep"
       ],
       "name": "WAVLINK WN530H4 M30H4.V5030.190403 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2020-12262",
@@ -16133,8 +16105,7 @@
         "deep"
       ],
       "name": "TeamPass 2.1.27.36 - Improper Authentication",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2020-12720",
@@ -17800,8 +17771,7 @@
         "deep"
       ],
       "name": "D-Link DCS-2530L/DCS-2670L - Administrator Password Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2020-25200",
@@ -18098,8 +18068,7 @@
         "deep"
       ],
       "name": "Akkadian Provisioning Manager 4.50.02 - Sensitive Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2020-27467",
@@ -18217,8 +18186,7 @@
         "deep"
       ],
       "name": "SonarQube - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2020-28185",
@@ -19829,8 +19797,7 @@
         "deep"
       ],
       "name": "rConfig \u003c3.9.4 - Sensitive Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2020-9483",
@@ -20055,8 +20022,7 @@
         "deep"
       ],
       "name": "TCExam \u003c= 14.8.1 - Sensitive Information Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-20123",
@@ -20272,8 +20238,7 @@
         "deep"
       ],
       "name": "OneDev \u003c 4.0.3 - User Access Token Leak",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-21307",
@@ -20566,8 +20531,7 @@
         "deep"
       ],
       "name": "D-Link DIR-3040 1.13B03 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2021-21972",
@@ -22440,8 +22404,7 @@
         "deep"
       ],
       "name": "FatPipe WARP/IPVPN/MPVPN - Authorization Bypass",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2021-27909",
@@ -22634,8 +22597,7 @@
         "deep"
       ],
       "name": "Acexy Wireless-N WiFi Repeater REV 1.0 - Repeater Password Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-29156",
@@ -22822,8 +22784,7 @@
         "deep"
       ],
       "name": "Intelbras WIN 300/WRN 342 - Credentials Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-3019",
@@ -23061,8 +23022,7 @@
         "deep"
       ],
       "name": "Akkadian Provisioning Manager - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2021-31589",
@@ -23413,8 +23373,7 @@
         "deep"
       ],
       "name": "emlog 5.3.1 Path Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2021-3297",
@@ -23515,8 +23474,7 @@
         "deep"
       ],
       "name": "CommScope Ruckus IoT Controller - Information Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2021-33558",
@@ -24127,8 +24085,7 @@
         "deep"
       ],
       "name": "Jeecg Boot \u003c= 2.4.5 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-37305",
@@ -24153,8 +24110,7 @@
         "deep"
       ],
       "name": "Jeecg Boot \u003c= 2.4.5 - Sensitive Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-37415",
@@ -24324,8 +24280,7 @@
         "deep"
       ],
       "name": "phpfastcache - phpinfo Resource Exposure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2021-37833",
@@ -24400,8 +24355,7 @@
         "deep"
       ],
       "name": "Wipro Holmes Orchestrator 20.4.1 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-3831",
@@ -24619,8 +24573,7 @@
         "deep"
       ],
       "name": "Grafana Snapshot - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-39312",
@@ -24754,8 +24707,7 @@
         "deep"
       ],
       "name": "Reolink E1 Zoom Camera \u003c=3.0.0.716 - Private Key Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2021-40150",
@@ -24779,8 +24731,7 @@
         "deep"
       ],
       "name": "Reolink E1 Zoom Camera \u003c=3.0.0.716 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-40272",
@@ -24922,8 +24873,7 @@
         "deep"
       ],
       "name": "Auerswald COMfortel 1400/2600/3600 IP - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-40868",
@@ -24973,8 +24923,7 @@
         "deep"
       ],
       "name": "Gurock TestRail Application files.md5 Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-40960",
@@ -25740,8 +25689,7 @@
         "deep"
       ],
       "name": "D-Link DIR-615 - Unauthorized Access",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2021-42887",
@@ -25765,8 +25713,7 @@
         "deep"
       ],
       "name": "TOTOLINK EX1200T 4.1.2cu.5215 - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2021-43287",
@@ -26054,8 +26001,7 @@
         "deep"
       ],
       "name": "Reprise License Manager 14.2 - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2021-44260",
@@ -26078,8 +26024,7 @@
         "deep"
       ],
       "name": "WAVLINK AC1200 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-44427",
@@ -26228,8 +26173,7 @@
         "deep"
       ],
       "name": "Thinfinity VirtualUI User Enumeration",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2021-45027",
@@ -26439,8 +26383,7 @@
         "deep"
       ],
       "name": "AntD Admin - Sensitive Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2021-46381",
@@ -26923,8 +26866,7 @@
         "deep"
       ],
       "name": "Zyxel - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-0346",
@@ -27110,8 +27052,7 @@
         "deep"
       ],
       "name": "Mastodon Prototype Pollution Vulnerability",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2022-0434",
@@ -27506,8 +27447,7 @@
         "deep"
       ],
       "name": "GitLab CE/EE - Information Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-0773",
@@ -28035,8 +27975,7 @@
         "deep"
       ],
       "name": "GitLab CE/EE - Hard-Coded Credentials",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-1168",
@@ -28824,8 +28763,7 @@
         "deep"
       ],
       "name": "GitLab CE/EE - Remote Code Execution",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-2187",
@@ -29091,8 +29029,7 @@
         "deep"
       ],
       "name": "Crestron Device - Credentials Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-23347",
@@ -29142,8 +29079,7 @@
         "deep"
       ],
       "name": "BigAnt Server 5.6.06 - Improper Access Control",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2022-23397",
@@ -29248,8 +29184,7 @@
         "deep"
       ],
       "name": "Zoho ManageEngine - Internal Hostname Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2022-2379",
@@ -29746,8 +29681,7 @@
         "deep"
       ],
       "name": "TerraMaster TOS \u003c 4.2.30 Server Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-25125",
@@ -29875,8 +29809,7 @@
         "deep"
       ],
       "name": "ThinVNC - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-25323",
@@ -30000,8 +29933,7 @@
         "deep"
       ],
       "name": "ThinkPHP 5.0.24 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-25485",
@@ -30173,8 +30105,7 @@
         "deep"
       ],
       "name": "MotionEye Config Info Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-26138",
@@ -30249,8 +30180,7 @@
         "deep"
       ],
       "name": "Grafana \u0026 Zabbix Integration - Credentials Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-26159",
@@ -30273,8 +30203,7 @@
         "deep"
       ],
       "name": "Ametys CMS Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2022-26233",
@@ -30697,8 +30626,7 @@
         "deep"
       ],
       "name": "Reprise License Manager 14.2 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2022-28508",
@@ -30744,8 +30672,7 @@
         "deep"
       ],
       "name": "D-Link DIR-816L - Improper Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-28987",
@@ -31298,8 +31225,7 @@
         "deep"
       ],
       "name": "Linear eMerge E3-Series - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-31299",
@@ -31555,8 +31481,7 @@
         "deep"
       ],
       "name": "WAVLINK WN535 G3 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-31846",
@@ -31578,8 +31503,7 @@
         "deep"
       ],
       "name": "WAVLINK WN535 G3 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-31847",
@@ -31603,8 +31527,7 @@
         "deep"
       ],
       "name": "WAVLINK WN579 X3 M79X3.V5030.180719 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-31974",
@@ -31931,8 +31854,7 @@
         "deep"
       ],
       "name": "MSNSwitch Firmware MNT.2408 - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-32430",
@@ -32196,8 +32118,7 @@
         "deep"
       ],
       "name": "WAVLINK WN530HG4 - Improper Access Control",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-34046",
@@ -32221,8 +32142,7 @@
         "deep"
       ],
       "name": "WAVLINK WN533A8 - Improper Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-34047",
@@ -32246,8 +32166,7 @@
         "deep"
       ],
       "name": "WAVLINK WN530HG4 - Improper Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-34048",
@@ -32294,8 +32213,7 @@
         "deep"
       ],
       "name": "WAVLINK WN530HG4 - Improper Access Control",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2022-34093",
@@ -32388,8 +32306,7 @@
         "deep"
       ],
       "name": "RWS WorldServer - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2022-34328",
@@ -32458,8 +32375,7 @@
         "deep"
       ],
       "name": "WAVLINK WN535 G3 - Improper Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-34590",
@@ -33225,8 +33141,7 @@
         "deep"
       ],
       "name": "Dapr Dashboard 0.1.0-0.10.0 - Improper Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-38870",
@@ -33417,8 +33332,7 @@
         "deep"
       ],
       "name": "ZZCMS 2022 - Path Information Disclosure",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "CVE-2022-4049",
@@ -34123,8 +34037,7 @@
         "deep"
       ],
       "name": "WAVLINK Quantum D4G (WL-WN531G3) - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-4447",
@@ -34531,8 +34444,7 @@
         "deep"
       ],
       "name": "Smart Office Web 20.28 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-47501",
@@ -34662,8 +34574,7 @@
         "deep"
       ],
       "name": "Wavlink - Improper Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2022-48197",
@@ -35101,8 +35012,7 @@
         "deep"
       ],
       "name": "unilogies/bumsys \u003c v2.0.2 - Clickjacking",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2023-1454",
@@ -35368,8 +35278,7 @@
         "deep"
       ],
       "name": "Modoboa \u003c 2.1.0 - Improper Authorization",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2023-22478",
@@ -35419,8 +35328,7 @@
         "deep"
       ],
       "name": "KubeOperator Foreground `kubeconfig` - File Download",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2023-22527",
@@ -36298,8 +36206,7 @@
         "deep"
       ],
       "name": "Weaver OA 9.5 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-2796",
@@ -36933,8 +36840,7 @@
         "deep"
       ],
       "name": "Emby Server - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2023-33338",
@@ -37007,8 +36913,7 @@
         "deep"
       ],
       "name": "Dolibarr Unauthenticated Contacts Database Theft",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-33960",
@@ -37557,8 +37462,7 @@
         "deep"
       ],
       "name": "Intelbras Switch - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-36287",
@@ -37680,8 +37584,7 @@
         "deep"
       ],
       "name": "POS Codekop v2.0 - Broken Authentication",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-3643",
@@ -37853,8 +37756,7 @@
         "deep"
       ],
       "name": "Issabel PBX 4.0.0-6 - Directory Listing",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-37645",
@@ -37876,8 +37778,7 @@
         "deep"
       ],
       "name": "EyouCms v1.6.3 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2023-3765",
@@ -39079,8 +38980,7 @@
         "deep"
       ],
       "name": "JFinalCMS v5.0.0 - Directory Traversal",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2023-41621",
@@ -39150,8 +39050,7 @@
         "deep"
       ],
       "name": "Adlisting Classified Ads 2.14.0 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-4173",
@@ -39293,8 +39192,7 @@
         "deep"
       ],
       "name": "JumpServer \u003e 3.6.4 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2023-43261",
@@ -39321,8 +39219,7 @@
         "deep"
       ],
       "name": "Milesight Routers - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-43325",
@@ -39388,8 +39285,7 @@
         "deep"
       ],
       "name": "MLFlow \u003c 2.8.1 - Sensitive Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-43662",
@@ -39991,8 +39887,7 @@
         "deep"
       ],
       "name": "PlayTube 3.0.1 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2023-47248",
@@ -41272,8 +41167,7 @@
         "deep"
       ],
       "name": "PAN-OS Management Web Interface - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-0204",
@@ -41299,8 +41193,7 @@
         "deep"
       ],
       "name": "Fortra GoAnywhere MFT - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-0235",
@@ -42270,8 +42163,7 @@
         "deep"
       ],
       "name": "pyLoad Flask Config - Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-22207",
@@ -42293,8 +42185,7 @@
         "deep"
       ],
       "name": "Fastify Swagger-UI - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-22927",
@@ -42462,8 +42353,7 @@
         "deep"
       ],
       "name": "Ruijie RG-NBS2009G-P - Improper Authentication",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-24131",
@@ -42581,8 +42471,7 @@
         "deep"
       ],
       "name": "WyreStorm Apollo VX20 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-26331",
@@ -42654,8 +42543,7 @@
         "deep"
       ],
       "name": "TeamCity \u003c 2023.11.4 - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-27292",
@@ -42728,8 +42616,7 @@
         "deep"
       ],
       "name": "Linksys E2000 1.0.06 position.js Improper Authentication",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-27718",
@@ -43059,8 +42946,7 @@
         "deep"
       ],
       "name": "DataEase \u003c= 2.4.1 - Sensitive Information Exposure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-30490",
@@ -43130,8 +43016,7 @@
         "deep"
       ],
       "name": "Netgear R6850 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-30570",
@@ -43155,8 +43040,7 @@
         "deep"
       ],
       "name": "Netgear R6850 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-3080",
@@ -43234,8 +43118,7 @@
         "deep"
       ],
       "name": "Fides Privacy Center ??? 2.39.1 - Server-Side URL Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-3136",
@@ -43283,8 +43166,7 @@
         "deep"
       ],
       "name": "Flowise 1.6.5 - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-31750",
@@ -43548,8 +43430,7 @@
         "deep"
       ],
       "name": "CyberPower - Missing Authentication",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-32736",
@@ -43663,8 +43544,7 @@
         "deep"
       ],
       "name": "D-LINK DNS-320L,DNS-320LW and DNS-327L - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-32870",
@@ -43690,8 +43570,7 @@
         "deep"
       ],
       "name": "iTop Hub Connector - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-3300",
@@ -44111,8 +43990,7 @@
         "deep"
       ],
       "name": "Puppeteer Renderer - Directory Traversal",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-36837",
@@ -44178,8 +44056,7 @@
         "deep"
       ],
       "name": "Argo CD Unauthenticated Access to sensitive setting",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-37393",
@@ -44225,8 +44102,7 @@
         "deep"
       ],
       "name": "Electrolink FM/DAB/TV Transmitter (controlloLogin.js) - Credentials Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-37656",
@@ -44833,8 +44709,7 @@
         "deep"
       ],
       "name": "FXServer \u003c v9601 - Information Exposure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-46627",
@@ -44858,8 +44733,7 @@
         "deep"
       ],
       "name": "DATAGERRY - REST API Auth Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-47062",
@@ -45240,8 +45114,7 @@
         "deep"
       ],
       "name": "DATAGERRY - Improper Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-51211",
@@ -45363,8 +45236,7 @@
         "deep"
       ],
       "name": "FleetCart 4.1.1 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-52433",
@@ -45629,8 +45501,7 @@
         "deep"
       ],
       "name": "SEH utnserver Pro/ProMAX/INU-100 20.1.22 - File Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-54763",
@@ -45656,8 +45527,7 @@
         "deep"
       ],
       "name": "ipTIME A2004 - Unauthorized Access",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-54764",
@@ -45683,8 +45553,7 @@
         "deep"
       ],
       "name": "ipTIME A2004 - Unauthorized Access",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-54767",
@@ -45706,8 +45575,7 @@
         "deep"
       ],
       "name": "AVM FRITZ!Box 7530 AX - Unauthorized Access",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-5483",
@@ -46030,8 +45898,7 @@
         "deep"
       ],
       "name": "Netgear DGN2200 - Improper Authentication",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-57049",
@@ -46130,8 +45997,7 @@
         "deep"
       ],
       "name": "TrakSYS 11.x.x - Sensitive Data Exposure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-6205",
@@ -46183,8 +46049,7 @@
         "deep"
       ],
       "name": "NetScaler Console - Sensitive Information Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-6250",
@@ -46311,8 +46176,7 @@
         "deep"
       ],
       "name": "Netgear-WN604 downloadFile.php - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-6781",
@@ -46384,8 +46248,7 @@
         "deep"
       ],
       "name": "AnythingLLM - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-6886",
@@ -46547,8 +46410,7 @@
         "deep"
       ],
       "name": "TOTOLINK CP450 v4.1.0cu.747_B20191224 - Hard-Coded Password Vulnerability",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-7339",
@@ -46695,8 +46557,7 @@
         "deep"
       ],
       "name": "Flowise \u003c= 1.8.2 Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2024-8522",
@@ -46844,8 +46705,7 @@
         "deep"
       ],
       "name": "pgAdmin 4 - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2024-9362",
@@ -46890,8 +46750,7 @@
         "deep"
       ],
       "name": "Danswer - Insecure Direct Object Reference",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2024-9643",
@@ -46991,8 +46850,7 @@
         "deep"
       ],
       "name": "PAN-OS Management Interface - Path Confusion to Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2025-0133",
@@ -47142,8 +47000,7 @@
         "deep"
       ],
       "name": "AC Smart II - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2025-10210",
@@ -47290,8 +47147,7 @@
         "deep"
       ],
       "name": "PowerJob List - Authorization Bypass",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-11749",
@@ -47397,8 +47253,7 @@
         "deep"
       ],
       "name": "Triofox - Improper Access Control",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2025-1303",
@@ -47498,8 +47353,7 @@
         "deep"
       ],
       "name": "Twonky Server 8.5.2 on Linux and Windows - Log File Exposure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2025-13339",
@@ -47748,8 +47602,7 @@
         "deep"
       ],
       "name": "EasyCVR \u003c=2.1.2 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-1743",
@@ -47896,8 +47749,7 @@
         "deep"
       ],
       "name": "Mage AI - Insecure Default Authentication Setup",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-2264",
@@ -48489,8 +48341,7 @@
         "deep"
       ],
       "name": "TRUfusion Enterprise \u003c= 7.10.4.0 - Admin Contact Portal",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2025-2746",
@@ -48569,8 +48420,7 @@
         "deep"
       ],
       "name": "GeoServer - Missing Authorization on REST API Index",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-27817",
@@ -48668,8 +48518,7 @@
         "deep"
       ],
       "name": "Electrolink FM/DAB/TV Transmitter - Credentials Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2025-28242",
@@ -48692,8 +48541,7 @@
         "deep"
       ],
       "name": "DAEnetIP4 METO v1.25 - Session Hijacking",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2025-28367",
@@ -49380,8 +49228,7 @@
         "deep"
       ],
       "name": "Grafana - Exposes DingDing API Keys",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-34300",
@@ -49578,8 +49425,7 @@
         "deep"
       ],
       "name": "Casdoor - Authorization Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2025-4380",
@@ -50987,8 +50833,7 @@
         "deep"
       ],
       "name": "Vite - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-63387",
@@ -51012,8 +50857,7 @@
         "deep"
       ],
       "name": "Dify v1.9.1 - Broken Access Control",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-64500",
@@ -51152,8 +50996,7 @@
         "deep"
       ],
       "name": "Signal K Server \u003c= 2.18.0 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-68645",
@@ -51268,8 +51111,7 @@
         "deep"
       ],
       "name": "BMC FootPrints - Authentication Bypass",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2025-7160",
@@ -51730,8 +51572,7 @@
         "deep"
       ],
       "name": "Neterbit NW-431F - Unauthenticated SMS Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2026-11801",
@@ -52406,8 +52247,7 @@
         "deep"
       ],
       "name": "AnythingLLM - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2026-25527",
@@ -52588,8 +52428,7 @@
         "deep"
       ],
       "name": "Homarr \u003c 1.54.0 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2026-27833",
@@ -52676,8 +52515,7 @@
         "deep"
       ],
       "name": "Nginx UI \u003c 2.3.3 - Information Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2026-27960",
@@ -52981,8 +52819,7 @@
         "deep"
       ],
       "name": "Glances - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2026-30958",
@@ -53073,8 +52910,7 @@
         "deep"
       ],
       "name": "Uptime-Kuma \u003c v1.23.0 - Improper Access Control",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2026-32583",
@@ -53283,8 +53119,7 @@
         "deep"
       ],
       "name": "ChurchCRM - API Authentication Bypass via URL Injection",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2026-40105",
@@ -53327,8 +53162,7 @@
         "deep"
       ],
       "name": "PraisonAI AgentOS - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2026-4020",
@@ -53424,8 +53258,7 @@
         "deep"
       ],
       "name": "Dgraph \u003c= 25.3.2 - Admin Token Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "CVE-2026-42564",
@@ -53539,8 +53372,7 @@
         "deep"
       ],
       "name": "PraisonAI - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2026-44551",
@@ -53584,8 +53416,7 @@
         "deep"
       ],
       "name": "Open WebUI \u003c 0.9.5 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2026-46364",
@@ -54000,8 +53831,7 @@
         "deep"
       ],
       "name": "RabbitMQ Management - OAuth 2 Client Secret Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2026-57582",
@@ -54092,8 +53922,7 @@
         "deep"
       ],
       "name": "ESPHome Device Builder \u003c1.0.10 - Unauthenticated Dashboard Access",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "CVE-2026-59509",
@@ -54279,8 +54108,7 @@
         "deep"
       ],
       "name": "Concrete CMS \u003c9.5.1 - Unauthenticated File Usage Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "CVE-2026-69085",
@@ -108732,8 +108560,7 @@
         "deep"
       ],
       "name": "AmpGuard Wifi Setup",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "apc-ups-login",
@@ -108752,8 +108579,7 @@
         "deep"
       ],
       "name": "APC UPS Login - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "automation-direct",
@@ -108773,8 +108599,7 @@
         "deep"
       ],
       "name": "AutomationDirect Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "brother-printer-detect",
@@ -108794,8 +108619,7 @@
         "deep"
       ],
       "name": "Brother Printer",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "cae-monitor-panel",
@@ -108816,8 +108640,7 @@
         "deep"
       ],
       "name": "CAE Monitoring - Login Panel",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "carel-plantvisor-panel",
@@ -108857,8 +108680,7 @@
         "deep"
       ],
       "name": "Codian MCU Login Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "contacam",
@@ -108877,8 +108699,7 @@
         "deep"
       ],
       "name": "ContaCam Snapshot Images - Detect",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "emerson-intellislot-webcard",
@@ -108900,8 +108721,7 @@
         "deep"
       ],
       "name": "Emerson Network Power IntelliSlot Web Card - Exposure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "envision-gateway",
@@ -108920,8 +108740,7 @@
         "deep"
       ],
       "name": "EnvisionGateway Scheduler Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "epmp-login",
@@ -108941,8 +108760,7 @@
         "deep"
       ],
       "name": "ePMP 2000 Login Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "epson-wf-series",
@@ -108961,8 +108779,7 @@
         "deep"
       ],
       "name": "Epson WF Series Detection",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "etic-telecom-panel",
@@ -108983,8 +108800,7 @@
         "deep"
       ],
       "name": "ETIC Telecom Device Login - Panel",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "flock-safety-camera-panel",
@@ -109005,8 +108821,7 @@
         "deep"
       ],
       "name": "Flock Safety Camera Admin Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "fuji-xerox-internet-service",
@@ -109026,8 +108841,7 @@
         "deep"
       ],
       "name": "Fuji Xerox Internet Services Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "gargoyle-router-detect",
@@ -109047,8 +108861,7 @@
         "deep"
       ],
       "name": "Gargoyle Router Management Utility - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "geovision-lfi",
@@ -109092,8 +108905,7 @@
         "deep"
       ],
       "name": "GPON Home Gateway - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "grandstream-device-configuration",
@@ -109111,8 +108923,7 @@
         "deep"
       ],
       "name": "Grandstream Device Configuration",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "grandstream-grp-panel",
@@ -109133,8 +108944,7 @@
         "deep"
       ],
       "name": "Grandstream GRP Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "heatmiser-wifi-thermostat",
@@ -109153,8 +108963,7 @@
         "deep"
       ],
       "name": "Heatmiser Wifi Thermostat Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "hikvision-cam-info-exposure",
@@ -109195,8 +109004,7 @@
         "deep"
       ],
       "name": "HomeWorks Illumination Web Keypad",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "honeywell-building-control",
@@ -109215,8 +109023,7 @@
         "deep"
       ],
       "name": "Honeywell Building Control",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "hp-color-laserjet-detect",
@@ -109236,8 +109043,7 @@
         "deep"
       ],
       "name": "HP Color LaserJet Detection",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "hp-device-info-detect",
@@ -109256,8 +109062,7 @@
         "deep"
       ],
       "name": "HP Device Info Detection",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "hp-laserjet-detect",
@@ -109276,8 +109081,7 @@
         "deep"
       ],
       "name": "HP LaserJet Professional Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "huawei-home-gateway",
@@ -109296,8 +109100,7 @@
         "deep"
       ],
       "name": "HUAWEI Home Gateway HG658d",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "hue-personal-wireless-panel",
@@ -109337,8 +109140,7 @@
         "deep"
       ],
       "name": "IoTaWatt Configuration App Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "ip-webcam",
@@ -109358,8 +109160,7 @@
         "deep"
       ],
       "name": "IP Webcam Viewer Page - Detect",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "kevinlab-device-detect",
@@ -109379,8 +109180,7 @@
         "deep"
       ],
       "name": "KevinLAB Devices Detection",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "kyocera-printer-panel",
@@ -109401,8 +109201,7 @@
         "deep"
       ],
       "name": "Kyocera Printer Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "labview-service-locator-enum",
@@ -109423,8 +109222,7 @@
         "deep"
       ],
       "name": "LabVIEW/NI Service Locator",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "liveview-axis-camera",
@@ -109445,8 +109243,7 @@
         "deep"
       ],
       "name": "AXIS Network Camera Live View - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "loytec-device",
@@ -109465,8 +109262,7 @@
         "deep"
       ],
       "name": "Loytec Device Info Detection",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "mobotix-guest-camera",
@@ -109485,8 +109281,7 @@
         "deep"
       ],
       "name": "MOBOTIX Guest Camera Live View - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "moxa-vpn-router-panel",
@@ -109508,8 +109303,7 @@
         "deep"
       ],
       "name": "Moxa OnCell VPN - Login Panel",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "netsurveillance-web",
@@ -109529,8 +109323,7 @@
         "deep"
       ],
       "name": "NETSurveillance Web Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "network-camera-detect",
@@ -109548,8 +109341,7 @@
         "deep"
       ],
       "name": "Various Online Devices Detection (Network Camera)",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "novus-ip-camera",
@@ -109571,8 +109363,7 @@
         "deep"
       ],
       "name": "NoVus IP Login Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "nuuo-network-login",
@@ -109593,8 +109384,7 @@
         "deep"
       ],
       "name": "NUUO Network Video Recorder Login Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "octoprint-3dprinter",
@@ -109614,8 +109404,7 @@
         "deep"
       ],
       "name": "Octoprint 3D Printer Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "open-mjpg-streamer",
@@ -109634,8 +109423,7 @@
         "deep"
       ],
       "name": "open-mjpg-streamer",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "openremote-detect",
@@ -109656,8 +109444,7 @@
         "deep"
       ],
       "name": "OpenRemote IoT Platform - Detection",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "panasonic-network-management",
@@ -109678,8 +109465,7 @@
         "deep"
       ],
       "name": "Panasonic Network Camera Management System - Detect",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "pqube-power-analyzers",
@@ -109698,8 +109484,7 @@
         "deep"
       ],
       "name": "PQube 3 Power Analyzers",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "raspberry-shake-config",
@@ -109720,8 +109505,7 @@
         "deep"
       ],
       "name": "Raspberry Shake Config Detection",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "routeros-login",
@@ -109742,8 +109526,7 @@
         "deep"
       ],
       "name": "RouterOS Router Login - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "selea-ip-camera",
@@ -109763,8 +109546,7 @@
         "deep"
       ],
       "name": "Detect Selea Targa IP OCR-ANPR Camera",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "siemens-logo8-panel",
@@ -109785,8 +109567,7 @@
         "deep"
       ],
       "name": "Siemens Logo! 8 Web - Panel",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "siemens-simatic-panel",
@@ -109808,8 +109589,7 @@
         "deep"
       ],
       "name": "Siemens SIMATIC HMI Miniweb - Login Panel",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "snapdrop-detect",
@@ -109828,8 +109608,7 @@
         "deep"
       ],
       "name": "Snapdrop Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "stem-audio-table-private-keys",
@@ -109850,8 +109629,7 @@
         "deep"
       ],
       "name": "Detect Private Key on STEM Audio Table",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "targa-camera-lfi",
@@ -109895,8 +109673,7 @@
         "deep"
       ],
       "name": "Tenda Router - Credential Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "ulanzi-clock",
@@ -109916,8 +109693,7 @@
         "deep"
       ],
       "name": "Ulanzi Clock Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "upnp-device-detect",
@@ -109936,8 +109712,7 @@
         "deep"
       ],
       "name": "Detect Basic uPNP Device",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "wago-webbased-panel",
@@ -109958,8 +109733,7 @@
         "deep"
       ],
       "name": "WAGO WebBased Management - Panel",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "webcamxp-5",
@@ -109978,8 +109752,7 @@
         "deep"
       ],
       "name": "WebcamXP 5 Login Panel - Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "webtools-home",
@@ -109997,8 +109770,7 @@
         "deep"
       ],
       "name": "Webtools Home",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "xp-webcam",
@@ -110017,8 +109789,7 @@
         "deep"
       ],
       "name": "XP Webcam Viewer Page",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "zebra-printer-detect",
@@ -110038,8 +109809,7 @@
         "deep"
       ],
       "name": "Zebra Printer Detect",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "addeventlistener-detect",
@@ -148516,8 +148286,7 @@
         "deep"
       ],
       "name": "Appsmith \u003c= v1.97 - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "avaya-aura-xss",
@@ -148561,8 +148330,7 @@
         "deep"
       ],
       "name": "AVTECH Video Surveillance Product - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "avtech-dvr-ssrf",
@@ -148606,8 +148374,7 @@
         "deep"
       ],
       "name": "AVTECH Video Surveillance Product - Unauthenticated File Download",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "cisco-implant-detect",
@@ -148649,8 +148416,7 @@
         "deep"
       ],
       "name": "BSPHP - Information Disclosure",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "caseaware-xss",
@@ -148951,8 +148717,7 @@
         "deep"
       ],
       "name": "DEOS OPEN 500EMS Controller - Admin Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "discuz-api-pathinfo",
@@ -148972,8 +148737,7 @@
         "deep"
       ],
       "name": "Discuz! X2.5 - Path Disclosure",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "dlink-nas-rce",
@@ -149176,8 +148940,7 @@
         "deep"
       ],
       "name": "FeiYuXing Enterprise Router - Information Leakage",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "finereport-path-traversal",
@@ -149904,8 +149667,7 @@
         "deep"
       ],
       "name": "IMO - Arbitrary File Download",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "infinitt-pacs-info-disclosure",
@@ -149925,8 +149687,7 @@
         "deep"
       ],
       "name": "Infinitt PACS System - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "liferay-resource-leak",
@@ -150793,8 +150554,7 @@
         "deep"
       ],
       "name": "Netgear WNR614 - Improper Authentication",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "netmizer-cmd-rce",
@@ -150834,8 +150594,7 @@
         "deep"
       ],
       "name": "NetMizer LogManagement System Data - Directory Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "netsweeper-rxss",
@@ -150974,8 +150733,7 @@
         "deep"
       ],
       "name": "Ntopng Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "nuxeo-ssti-rce",
@@ -151261,8 +151019,7 @@
         "deep"
       ],
       "name": "AIC Intelligent Campus System - Password Exposure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "aishu-anyshare-info-exposure",
@@ -151568,8 +151325,7 @@
         "deep"
       ],
       "name": "Caucho Resin - Information Disclosure",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "cerio-dt-rce",
@@ -151747,8 +151503,7 @@
         "deep"
       ],
       "name": "COMMAX Smart Home Ruvie CCTV Bridge DVR - RTSP Credentials Disclosure",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "comtrend-password-exposure",
@@ -151985,8 +151740,7 @@
         "deep"
       ],
       "name": "DoorGets CMS v7.0 - Information Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "dss-download-fileread",
@@ -152063,8 +151817,7 @@
         "deep"
       ],
       "name": "EasyCVR User - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "easyimage-downphp-lfi",
@@ -152546,8 +152299,7 @@
         "deep"
       ],
       "name": "Unauthenticated Gloo UI",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "goip-1-lfi",
@@ -152970,8 +152722,7 @@
         "deep"
       ],
       "name": "Huawei Router - Authentication Bypass",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "huijietong-cloud-fileread",
@@ -153010,8 +152761,7 @@
         "deep"
       ],
       "name": "Huiwen library bibliographic Retrieval System - Information Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "icewarp-webclient-rce",
@@ -153409,8 +153159,7 @@
         "deep"
       ],
       "name": "LVS Lean Value Management System Business - Directory Listing",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "livebos-file-read",
@@ -153510,8 +153259,7 @@
         "deep"
       ],
       "name": "Marimo \u003e 0.9.20 - Proxy Abuse",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "metinfo-lfi",
@@ -153729,8 +153477,7 @@
         "deep"
       ],
       "name": "NETGEAR DGN2200v1 - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "netgear-router-exposure",
@@ -153752,8 +153499,7 @@
         "deep"
       ],
       "name": "NETGEAR Routers - Serial Number Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "netgear-wac124-router-auth-bypass",
@@ -153774,8 +153520,7 @@
         "deep"
       ],
       "name": "NETGEAR WAC124 - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "netis-info-leak",
@@ -154575,8 +154320,7 @@
         "deep"
       ],
       "name": "QiHang Media Web Digital Signage 3.0.9 - Cleartext Credentials Disclosure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "qihang-media-lfi",
@@ -154935,8 +154679,7 @@
         "deep"
       ],
       "name": "ServiceNow Helpdesk Credential Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "shoowbiz-xss",
@@ -155174,8 +154917,7 @@
         "deep"
       ],
       "name": "Solar-Log 500 2.8.2 - Incorrect Access Control",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "solarview-compact-xss",
@@ -155442,8 +155184,7 @@
         "deep"
       ],
       "name": "Tekon - Unauthenticated Log Leak",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "thruk-xss",
@@ -155481,8 +155222,7 @@
         "deep"
       ],
       "name": "Tianqing Info Leak",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "tikiwiki-reflected-xss",
@@ -155606,8 +155346,7 @@
         "deep"
       ],
       "name": "Hoteldruid Management Panel Access",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "unauth-spark-api",
@@ -156130,8 +155869,7 @@
         "deep"
       ],
       "name": "ZhongQing Education Cloud Platform - Information Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "phoenix-contact-charx-multiple-vulnerabilities",
@@ -156150,8 +155888,7 @@
         "deep"
       ],
       "name": "Phoenix Contact CHARX SEC-3XXX AC Controller \u003c 1.7.3 - Multiple Vulnerabilities",
-      "severity": "critical",
-      "generic": true
+      "severity": "critical"
     },
     {
       "id": "phpjabbers-event-booking-xss",
@@ -156316,8 +156053,7 @@
         "deep"
       ],
       "name": "Deadbolt Ransomware Detection",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "realor-gwt-system-sqli",
@@ -156461,8 +156197,7 @@
         "deep"
       ],
       "name": "RG-UAC Ruijie - Password Hashes Leak",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "samsung-wlan-ap-lfi",
@@ -156541,8 +156276,7 @@
         "deep"
       ],
       "name": "Sangfor EDR - Authentication Bypass",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "sangfor-edr-rce",
@@ -156620,8 +156354,7 @@
         "deep"
       ],
       "name": "Seeyon OA A6 config.jsp - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "seeyon-createmysql-exposure",
@@ -156662,8 +156395,7 @@
         "deep"
       ],
       "name": "Seeyon OA A6 initDataAssess.jsp - Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "seeyon-oa-setextno-sqli",
@@ -156725,8 +156457,7 @@
         "deep"
       ],
       "name": "Zhiyuan Oa A6-s info Leak",
-      "severity": "info",
-      "generic": true
+      "severity": "info"
     },
     {
       "id": "zhiyuan-oa-session-leak",
@@ -156747,8 +156478,7 @@
         "deep"
       ],
       "name": "Zhiyuan OA Session Leak",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "shiziyu-cms-apicontroller-sqli",
@@ -157148,8 +156878,7 @@
         "deep"
       ],
       "name": "Tongda OA v2014 Get Contactlistt - Sensitive Information Disclosure",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "tongda-getdata-rce",
@@ -157229,8 +156958,7 @@
         "deep"
       ],
       "name": "Tongda OA Meeting - Unauthorized Access",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "tongda-path-traversal",
@@ -157348,8 +157076,7 @@
         "deep"
       ],
       "name": "TOTOLINK N150RT - Password Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "tp-link-wr840n-auth-bypass",
@@ -158024,8 +157751,7 @@
         "deep"
       ],
       "name": "OA E-Office UserSelect Unauthorized Access",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "wechat-info-leak",
@@ -158045,8 +157771,7 @@
         "deep"
       ],
       "name": "WeChat agentinfo - Information Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "ad-widget-lfi",
@@ -161094,8 +160819,7 @@
         "deep"
       ],
       "name": "Zzzcms 1.75 - Information Disclosure",
-      "severity": "low",
-      "generic": true
+      "severity": "low"
     },
     {
       "id": "zzzcms-xss",

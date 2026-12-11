@@ -435,12 +435,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   checks with the data-change group (`tplFilter`; a run the box starts by itself has none), whoever started the run. Pack
   2026.12.1: 9 generic attack checks of 114 request lines, 5 console checks of 49 lines beyond the generic ones (1 of 2 lines in the
   deep set) (`TestExposureEveryPort_TheChecksArePinned`, `TestExposureEveryPort_Budget`,
-  `TestExposureEveryPort_OnlyWithDisruptiveAndChange`). Then, on https, the TLS checks; last, the checks of products no detection
-  finds: the pack's other generic templates (checks of a product's flaw that send no attack string) and, only with the disruptive
-  checks and the data-change group, the deep checks of such a product that send one (`orphanAttack`: an attack tag of `pack.Attacks`,
-  no product tag, every request a GET or a HEAD). They come last so a port's cap (`FullTemplatesPerPort`) leaves them out first.
-  Every deep http check of the pack has one of these ways (`cmd/vedette` `TestExposureFull_EveryDeepCheckHasAWay`,
-  `TestExposureFull_BlindChecksComeLast`). Of a port's results the 128 kept are the matches of its exploited CVEs first, then the
+  `TestExposureEveryPort_OnlyWithDisruptiveAndChange`); then, on https, the TLS checks. Only with the disruptive checks and the
+  data-change group, a second pass once every port's own plan ran (so it never costs a later port its exploited CVEs' templates):
+  the deep checks of a product's flaw that nothing on the port can name (`undetectedCheck`: outside the generic folders, no product
+  tag, every request a GET or a HEAD), within the port's cap. Every deep http check of the pack has one of these ways (`cmd/vedette`
+  `TestExposureFull_EveryDeepCheckHasAWay`, `TestExposureFull_UndetectedChecksComeInASecondPass`). Of a port's results the 128 kept are the matches of its exploited CVEs first, then the
   other matches by severity (`sanitizeTemplateResults`, `TestSanitizeTemplateResults_TheCapKeepsTheStrongestMatches`).
 - **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate (INV-1). Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's

@@ -339,10 +339,17 @@ type Content struct {
 	// wpCompared are the WordPress sites whose components the comparison with exploited CVEs read this run (withWebComponents): a
 	// WordPress match issue closes only on one of them (wpCovered).
 	wpCompared map[string]bool
-	// WebPages are the pages ZAP scanned this run (it answered for them): a ZAP alert of another page that no longer comes is not
-	// "gone", since ZAP did not look there.
+	// webVersionsCompared says the comparison of the versions ZAP read ran this run (withWebVersions: nothing to compare, or every
+	// lookup answered), and webCompared where it decided on a version ZAP read in a response header:
+	// "host:port|<header>|<product's CPE base>" (headerCPE). A match issue of a JavaScript library closes only where ZAP read its
+	// page again while the first holds; one of a header's version only where the same header showed a version of the same product
+	// that the comparison decided, or nmap read that product's version (scanCoverage).
+	webVersionsCompared bool
+	webCompared         map[string]bool
+	// WebPages are the pages ZAP read this run (its report has the page): a ZAP alert of another page, or of a page whose report had
+	// no page at the address, that no longer comes is not "gone", since ZAP did not look there.
 	WebPages []string `json:"-"`
-	// WebActivePages are the pages ZAP's active scan finished on this run (it answered for them, not cut short): an alert of the
+	// WebActivePages are the pages ZAP's active scan finished on this run (its report has the page, not cut short): an alert of the
 	// active rules is "gone" only from a page the active scan looked at again, never because a scan without the active web scan read the page passively.
 	WebActivePages []string `json:"-"`
 	// WebDisruptivePages are those of WebActivePages whose active scan ran the disruptive rules: an alert of a disruptive rule is
@@ -371,8 +378,8 @@ type Content struct {
 	webAhead   map[string]*aheadRun
 	webAheadAt time.Time
 	// TemplatesRan are the "ip:port|template" of the templates that ran to the end this run and found nothing (TemplatesCovered);
-	// ScriptsRan the addresses whose deep nmap step ran its scripts to the end. An issue of those engines elsewhere is not "gone":
-	// they did not look there.
+	// ScriptsRan where the deep nmap step ran its scripts to the end: an address ("ip") when it read every port it was meant to, else
+	// each port ("ip|port", scriptPortKey) whose service run finished. An issue of those engines elsewhere is not "gone": they did not look there.
 	TemplatesRan []string `json:"-"`
 	ScriptsRan   []string `json:"-"`
 	// Unresolved are the names whose address lookup got no clear answer this time (INV-27): their rows keep what the scan before
@@ -382,6 +389,9 @@ type Content struct {
 	// (INV-48); wafWhy is the one line that says so (noteBlocked), "" when there is none.
 	Blocked []BlockedPage `json:"-"`
 	wafWhy  string
+	// PagesRead are the pages whose GET / the surface scan read this run (an HTTP answer), each with the address it was asked at: a
+	// name on two addresses is two reads. An admin page is judged only where its own URL was read at its address (scanCoverage).
+	PagesRead []PageRead `json:"-"`
 	// The NSE script results of a deep scan: a confirmed finding becomes an issue of the surface engine.
 	Scripts []ScriptRow `json:"-"`
 	// Listed are the names a domain's scan found under it and did not probe (ScanTarget.Names: another target scans them, or the

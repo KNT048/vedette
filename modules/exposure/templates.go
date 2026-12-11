@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -139,6 +140,10 @@ type (
 		// that may carry an error, such as a host found unresponsive). It is shown as no match reported, but it does not say the
 		// template found nothing on this port, so it never makes an earlier issue of it gone (TemplatesCovered).
 		Elsewhere bool
+		// GaveUp: nuclei gave the port up as unresponsive in the run that printed this result (it stopped sending there). Its lines
+		// do not say which templates got an answer before that, so a no-match result of such a run is shown as it was printed but
+		// never makes an earlier issue of it gone (TemplatesCovered), and the scan says so.
+		GaveUp bool
 	}
 	// TemplateScan is the answer of one ScanTemplates: a result per template that ran. A CVE the scanner has no safe template
 	// for has no result, which is not an error.
@@ -324,6 +329,7 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 			incomplete(ctx, stepKeyNuclei, c.wafWhy)
 		}
 		c.TemplatesRan = append(c.TemplatesRan, covered...)
+		c.NotChecked = append(c.NotChecked, gaveUpLines(ip.String(), jobs, res.Results)...)
 		line := templatesLine(jobs, rows, sentIDs(res.Sent), notKept)
 		if st.Mode.Full {
 			line = fullLine(jobs, rows, sentIDs(res.Sent))
@@ -355,7 +361,8 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 // outcome no_match on a port of jobs. Only there does a template issue that is not reported again count as fixed. A matched result is
 // a finding (its issue is reported again); an error, a template nuclei printed nothing for, a port whose run never went out (a later
 // run that failed or ran out of time) and the templates a deep scan did not send (it fell back to the safe checks) have no such
-// result, so they say nothing about what was found there before.
+// result, so they say nothing about what was found there before. Nor does a no-match result of a run in which nuclei gave the port up
+// as unresponsive (GaveUp): it may have printed it for requests that got no answer.
 func TemplatesCovered(ip netip.Addr, jobs []TemplateJob, res TemplateScan) []string {
 	ports := map[int]bool{}
 	for _, j := range jobs {
@@ -365,11 +372,33 @@ func TemplatesCovered(ip netip.Addr, jobs []TemplateJob, res TemplateScan) []str
 	seen := map[string]bool{}
 	for _, r := range res.Results {
 		k := portKey(ip.String(), r.Port) + "|" + r.Template
-		if r.Outcome != OutcomeNoMatch || r.Elsewhere || !ports[r.Port] || !templateID.MatchString(r.Template) || seen[k] {
+		if r.Outcome != OutcomeNoMatch || r.Elsewhere || r.GaveUp || !ports[r.Port] || !templateID.MatchString(r.Template) || seen[k] {
 			continue
 		}
 		seen[k] = true
 		out = append(out, k)
+	}
+	return out
+}
+
+// gaveUpLines are the "Not checked" lines of the ports of jobs nuclei gave up as unresponsive while their templates ran
+// (TemplateResult.GaveUp): one per port with how many templates reported no match there, which TemplatesCovered does not take as
+// clear. A result of a port no job named is the scanner's error, said by no line (TemplatesCovered drops it the same way).
+func gaveUpLines(ip string, jobs []TemplateJob, res []TemplateResult) []NotCheckedRow {
+	by := map[int]map[string]bool{}
+	for _, r := range res {
+		if r.GaveUp && r.Outcome == OutcomeNoMatch && !r.Elsewhere && slices.ContainsFunc(jobs, func(j TemplateJob) bool { return j.Port == r.Port }) {
+			if by[r.Port] == nil {
+				by[r.Port] = map[string]bool{}
+			}
+			by[r.Port][r.Template] = true
+		}
+	}
+	ports := slices.Sorted(maps.Keys(by))
+	out := make([]NotCheckedRow, 0, len(ports))
+	for _, p := range ports {
+		out = append(out, NotCheckedRow{Kind: "templates", Text: clipText(fmt.Sprintf("Templates on %s:%d: nuclei stopped sending to the port when it stopped answering, "+
+			"so its no-match results (%s) do not show the port is clear; what was found there before stays open.", ip, p, plural(len(by[p]), "template")), maxLineText)})
 	}
 	return out
 }

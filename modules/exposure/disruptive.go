@@ -49,6 +49,8 @@ const (
 	notDisruptiveEverywhere = "More than 40 ports answered, more than a normal box exposes (a router or firewall that answers for every port looks like this), so nmap's disruptive scripts were not sent over them."
 	notDisruptiveFail       = "nmap's disruptive scripts failed, so they checked nothing. The box log has the error."
 	notDisruptiveSlow       = "nmap's disruptive scripts did not finish within %d minutes, so what they found is not shown."
+	// notDisruptiveUnfinished: the run ended, but the scanner says its batch did not finish on some ports: their findings stay as they were.
+	notDisruptiveUnfinished = "They did not finish on %s of %s, so what they found there before stays open."
 )
 
 // disruptiveStep is the last step of a deep scan: nmap's disruptive scripts on the open ports this scan found on the target (an IP
@@ -150,7 +152,17 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 		case ctx.Err() != nil: // stopped: the run's end says so
 			return
 		case err == nil:
-			ran, finished[k] = true, true
+			// The scripts ran to the end on the ports they were given, but a batch the scanner says did not finish read nothing
+			// there; the address as a whole (a finding about no port) only when every port open on it ran: a port lost earlier in
+			// the run or skipped by its settings was not given to them.
+			ran = true
+			done := slices.DeleteFunc(slices.Clone(ports), func(p int) bool { return slices.Contains(res.Unfinished, p) })
+			for _, p := range done {
+				finished[scriptPortKey(k, p)] = true
+			}
+			if len(done) == len(open[k]) {
+				finished[k] = true
+			}
 			got, vuln := 0, 0
 			for _, r := range sanitizeScripts(res.Scripts) {
 				if r.IP == k {
@@ -162,6 +174,9 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 				}
 			}
 			notes = append(notes, fmt.Sprintf("Ran on %s of %s: %s, %d saying VULNERABLE.", plural(len(ports), "open port"), k, plural(got, "result"), vuln))
+			if n := len(ports) - len(done); n > 0 {
+				notes = append(notes, fmt.Sprintf(notDisruptiveUnfinished, plural(n, "port"), k))
+			}
 		case notRan:
 			line := clipText("Did not run on "+k+": "+reason, maxLineText)
 			notes = append(notes, line)
@@ -197,14 +212,21 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 	}
 }
 
-// writeDisruptive writes the issues of the disruptive scripts of a scan whose other rows are written: what they confirmed, and, on the
-// addresses where they finished, the earlier findings of these scripts they no longer confirm are gone.
+// writeDisruptive writes the issues of the disruptive scripts of a scan whose other rows are written: what they confirmed, and, where
+// they finished (finished: scriptPortKey of each port, and "ip" of an address whose every open port they finished on), the earlier
+// findings of these scripts they no longer confirm are gone.
 func (s *Service) writeDisruptive(ctx context.Context, t Target, runID string, rows []ScriptRow, finished map[string]bool) ([]NewIssue, error) {
 	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	issues := scriptIssues(rows, keyScriptDisruptive)
-	covered := func(x issueWhere) bool {
-		return strings.HasPrefix(x.key, keyScriptDisruptive) && finished[ipKey(x.ip)] && (!x.service || x.seen)
+	covered := func(x issueWhere) bool { // on its own port where the scripts finished, or about the address where they finished on every port
+		if !strings.HasPrefix(x.key, keyScriptDisruptive) {
+			return false
+		}
+		if x.service {
+			return x.seen && finished[scriptPortKey(x.ip, x.port)]
+		}
+		return finished[ipKey(x.ip)]
 	}
 	var out []NewIssue
 	err := s.write(wctx, func(tx *sql.Tx, _ func(string, any)) error {

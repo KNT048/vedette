@@ -78,6 +78,7 @@ const (
 	notActiveHostSlow  = "Active web scan (ZAP) did not finish within the box's time limit for a page, so the page's active results are not known; its passive results are kept."
 	notActiveUnread    = "Active web scan (ZAP) returned a report that could not be read, so the page's active results are not known."
 	notActiveCut       = "Active web scan (ZAP) reached its time limit on this page (12 minutes, 9 after the AJAX spider): the alerts it found until then are kept, and some rules did not run."
+	notActiveNoPage    = "Active web scan (ZAP) reported no page at this address (no answer, a different protocol or a blocked request), so nothing was attacked there and its earlier active alerts stay open."
 	notActiveRunLimit  = "Active web scan (ZAP): %s not attacked: the active pass of one scan takes at most 60 minutes. Scan again to check %s."
 	notActiveDisrupt   = "Active web scan (ZAP) ran without its disruptive rules (denial of service, checks that may change data) on %s: the settings read right before the page leave them out."
 	// notActiveSettings is the line of the pages whose disruptive rules this target's settings removed: ZAP's disruptive rules are
@@ -96,6 +97,7 @@ type activeTally struct {
 	pages, alerts int
 	disruptive    bool
 	cut           []string
+	empty         []string // the pages ZAP's report had no page at: nothing was attacked there
 	note          string   // why it ended early (a reason that held for the rest)
 	refused       []string // the host ran pages without the disruptive rules: how many, and its reason
 }
@@ -136,6 +138,9 @@ func activeEnd(ok, failed, left int, t activeTally) (corerun.Status, string) {
 	}
 	if len(t.cut) > 0 {
 		note += " Cut short at its time limit on " + strings.Join(t.cut, ", ") + ": what it found until then is kept."
+	}
+	if len(t.empty) > 0 {
+		note += " No page at " + strings.Join(t.empty, ", ") + " in ZAP's report: nothing was attacked there."
 	}
 	if left > 0 {
 		note += " " + plural(left, "page") + " not attacked."
@@ -369,7 +374,13 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: line})
 			}
 			switch {
-			case perr == nil || errors.Is(perr, ErrNoPage):
+			case errors.Is(perr, ErrNoPage):
+				// ZAP ran and its report has no page at the address (it stopped answering, another protocol, a blocked request):
+				// nothing was attacked there, so the page is not counted as attacked and closes no active alert; its line says so.
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notActiveNoPage, maxLineText)})
+				step.empty = append(step.empty, page.URL)
+				steps.end(StepZAPActive, callEmpty, 0, s.clock())
+			case perr == nil:
 				for i := range rows {
 					rows[i].Pass = passActive
 					rows[i].Disruptive = rough && (len(res.DisruptiveRules) == 0 || slices.Contains(res.DisruptiveRules, rows[i].PluginID))

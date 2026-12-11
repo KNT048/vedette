@@ -239,7 +239,7 @@ func sanitize(c Content) Content {
 		Greenbone: sanitizeGreenbone(c.Greenbone), Scripts: sanitizeScripts(c.Scripts), WebPages: sanitizeWebPages(c.WebPages), WebActivePages: sanitizeWebPages(c.WebActivePages), WebDisruptivePages: sanitizeWebPages(c.WebDisruptivePages),
 		WebAjaxPages: sanitizeWebPages(c.WebAjaxPages), WebActiveAjaxPages: sanitizeWebPages(c.WebActiveAjaxPages), WebNoAjaxPages: sanitizeWebPages(c.WebNoAjaxPages),
 		WebSkippedRules: slices.Clone(c.WebSkippedRules), WebSkippedPaths: slices.Clone(c.WebSkippedPaths), TemplatesRan: boundedKeys(c.TemplatesRan), ScriptsRan: boundedKeys(c.ScriptsRan), Probed: probed,
-		WebComponents: webComponents, WordPressSites: wpSites}
+		WebComponents: webComponents, WordPressSites: wpSites, Blocked: sanitizeBlocked(c.Blocked), PagesRead: sanitizePagesRead(c.PagesRead)}
 }
 
 // The ports a scan's runner and sweep probed on one address (coverage, INV-22): an input of the run's verdicts (observe.go), which say

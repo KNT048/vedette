@@ -140,9 +140,12 @@ func (e *env) replay(target, startedAt string, c Content, gbAddrs ...GreenboneAd
 		e.t.Fatal(err)
 	}
 	if len(gb) > 0 || len(gbAddrs) > 0 {
-		o := gbOutcome{rows: sanitizeGreenbone(gb), state: GBRunDone, addrs: gbAddrs}
+		o := gbOutcome{rows: sanitizeGreenbone(gb), state: GBRunDone, addrs: gbAddrs, given: map[string][]int{}}
+		for _, p := range c.Ports { // OpenVAS was given the open ports the scan found
+			o.given[ipKey(p.IP)] = append(o.given[ipKey(p.IP)], p.Port)
+		}
 		err = e.svc.write(e.ctx(), func(tx *sql.Tx, _ func(string, any)) error {
-			_, err := e.svc.writeOpenVAS(e.ctx(), tx, t, runID, at, o, openVASCoverage(t, o, c.Ports))
+			_, err := e.svc.writeOpenVAS(e.ctx(), tx, t, runID, at, o, openVASCoverage(t, o))
 			return err
 		})
 		if err != nil {

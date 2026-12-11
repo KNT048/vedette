@@ -257,6 +257,14 @@ type (
 		// WordPress are the WordPress sites read (at most maxWPSites); WordPressCut how many more were found and not read.
 		WordPress    []WPSite
 		WordPressCut int
+		// Read are the pages whose GET / got an HTTP answer, each with the address it was asked at (a firewall's block page too: it
+		// is in Blocked as well). A page asked and not here got no answer: what it showed before was not read again.
+		Read []PageRead
+	}
+	// PageRead is one page the scan read: its URL (scheme, name and port as asked) and the address it connected to.
+	PageRead struct {
+		URL string
+		IP  netip.Addr
 	}
 	// Blocked is one page a firewall answered with its block or challenge page: its URL, the name (or IP) and address it was asked
 	// at, the status and the firewall.
@@ -527,6 +535,7 @@ func assemble(res Result, ips []netip.Addr, open map[netip.Addr][]int, jobs []fe
 		if !a.ok {
 			continue
 		}
+		res.Read = append(res.Read, PageRead{URL: j.url(), IP: j.ip})
 		if a.waf != "" && !slices.ContainsFunc(res.Blocked, func(b Blocked) bool { return b.URL == j.url() && b.IP == j.ip }) { // per address: a name may sit on two
 			res.Blocked = append(res.Blocked, Blocked{URL: j.url(), Host: j.host, IP: j.ip, Port: j.port.port, Status: a.status, WAF: a.waf})
 		}

@@ -943,6 +943,14 @@ type gbOutcome struct {
 	// cause is why a missed scan did not run when OpenVAS itself could not run it (a *NotRun before the task started: an earlier scan
 	// still stopping after the wait for it, a scan config OpenVAS did not keep): the step keeps it. "" otherwise.
 	cause corerun.Cause
+	// given are the TCP ports each address's task was given (its port list), and factsUnread the addresses whose configuration facts
+	// could not be read (notGBFactsUnread): an issue OpenVAS no longer reports is gone only on a port it was given, and a fact only
+	// where the facts were read (openVASCoverage).
+	given       map[string][]int
+	factsUnread map[string]bool
+	// cut are the issue keys of the results OpenVAS reported that the cap of rows a scan keeps left out (gbCut): still there, so
+	// their issues are not gone, though this scan does not show them.
+	cut map[string]bool
 }
 
 // gbRunOf is the state of OpenVAS over several addresses of a domain: stopped, else ended, else partial, else done, else failed,
@@ -1036,7 +1044,7 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	fu := &factsUnread{}
 	res, err := s.runGreenbone(context.WithValue(ctx, factsUnreadKey{}, fu), limit, st, ip, ports, plog, poll)
 	rows, problems := res.rows, res.problems
-	var out gbOutcome
+	out := gbOutcome{given: map[string][]int{ipKey(ip.String()): ports}}
 	if len(problems) > 0 {
 		s.cfg.Log.ErrorContext(ctx, "exposure: Greenbone left something behind", "target", st.Value, "problems", problems)
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: clipText("OpenVAS: "+strings.Join(problems, "; ")+". The next scan stops and removes Vedette's leftover tasks before it starts.", maxLineText)})
@@ -1131,6 +1139,7 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	}
 	if fu.failed.Load() {
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: notGBFactsUnread})
+		out.factsUnread = map[string]bool{ipKey(ip.String()): true}
 	}
 	if len(rows) > maxGreenboneRows {
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: fmt.Sprintf("OpenVAS: only the %d highest-severity of %d results are kept.", maxGreenboneRows, len(rows))})
@@ -1532,6 +1541,16 @@ func cleanGreenboneRow(r GreenboneRow) (GreenboneRow, bool) {
 
 // sanitizeGreenbone keeps the rows that pass cleanGreenboneRow, the highest severity first, at most maxGreenboneRows.
 func sanitizeGreenbone(in []GreenboneRow) []GreenboneRow {
+	out := cleanGreenbone(in)
+	if len(out) > maxGreenboneRows {
+		out = out[:maxGreenboneRows]
+	}
+	return out
+}
+
+// cleanGreenbone is the rows that pass cleanGreenboneRow, the highest severity first: sanitizeGreenbone keeps the first
+// maxGreenboneRows, gbCut reads the rest.
+func cleanGreenbone(in []GreenboneRow) []GreenboneRow {
 	out := []GreenboneRow{}
 	for _, r := range in {
 		if r, ok := cleanGreenboneRow(r); ok {
@@ -1547,8 +1566,20 @@ func sanitizeGreenbone(in []GreenboneRow) []GreenboneRow {
 		}
 		return 0
 	})
-	if len(out) > maxGreenboneRows {
-		out = out[:maxGreenboneRows]
+	return out
+}
+
+// gbCut is the issue keys (openvasIssue) of the results of all that sanitizeGreenbone leaves out for its cap of maxGreenboneRows, nil
+// when it keeps every one it could read. A key of no port ("<oid>@<ip>") is the same on every port, so one the cap left out on one
+// port is in it even when a row of it on another port was kept: the issue on the port it left out is still there.
+func gbCut(all []GreenboneRow) map[string]bool {
+	rows := cleanGreenbone(all)
+	if len(rows) <= maxGreenboneRows {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, r := range rows[maxGreenboneRows:] { // a key the cap left out once is not decided, though a row of it on another port was kept
+		out[openvasIssue(r).key] = true
 	}
 	return out
 }

@@ -843,7 +843,9 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 			rows, perr := parseZAPWithRules(res.Report, page.URL) // The rule list applied
 			c.WebSkippedPaths = addSkippedPaths(c.WebSkippedPaths, page.URL, pst.SkipPaths)
 			ajax := res.Ajax == AjaxRan // read in one run with the active scan, whose AJAX spider ran before the passive report
-			if perr == nil || errors.Is(perr, ErrNoPage) {
+			// Only a page ZAP read is a page this pass looked at: a report with no page at the address (no answer, another
+			// protocol, a blocked request) read nothing there, so an alert found on it before is not taken as fixed.
+			if perr == nil {
 				switch {
 				case ajax:
 					c.WebAjaxPages = append(c.WebAjaxPages, page.URL)
@@ -865,8 +867,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 					together = append(together, page.URL)
 				}
 				steps.end(StepZAP, callRan, len(rows), s.clock())
-			case errors.Is(perr, ErrNoPage): // ZAP ran and found no page there
-				c.WebPages = append(c.WebPages, page.URL)
+			case errors.Is(perr, ErrNoPage): // ZAP ran and found no page there: nothing was read, its line says so and nothing of it closes
 				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebNoPage, maxLineText)})
 				steps.end(StepZAP, callEmpty, 0, s.clock())
 			default:

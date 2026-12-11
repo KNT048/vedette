@@ -43,6 +43,7 @@ type scanWrite struct {
 	reused   []issueIn
 	reusedAt map[string]bool
 	vulns    []VulnRow // the exploited CVEs matched on its services (withVulns)
+	gaps     []GapRow  // the services whose exploited CVEs need a version the scan did not read (withVulns): nothing compared there
 	first    bool      // the target had no rows before this scan
 }
 
@@ -54,12 +55,15 @@ type written struct {
 	// and the network's ports it kept for their open issues until a second scan agrees (closeVanished). They are the first of the
 	// target's lines, so a wrong retire is never silent.
 	retireLines []vantageLine
-	verdicts    verdictSet    // the run's verdicts: its run items
-	lines       []vantageLine // what they say: the target's lines, the run's log and its reason
-	final       vulnSet       // the content as written, with the exploited CVEs matched on it
-	counts      ScanCounts
-	opened      []PortRow
-	newIssues   []string
+	// held are the lines of the admin pages and certificates found before whose port this scan saw open but whose page or
+	// certificate it did not read: their issues stay open (heldPageLines).
+	held      []NotCheckedRow
+	verdicts  verdictSet    // the run's verdicts: its run items
+	lines     []vantageLine // what they say: the target's lines, the run's log and its reason
+	final     vulnSet       // the content as written, with the exploited CVEs matched on it
+	counts    ScanCounts
+	opened    []PortRow
+	newIssues []string
 	// openedAt and newAt are opened and newIssues with the target that holds each row once the tree settled: the target the alert and
 	// the event name.
 	openedAt []OpenedService
@@ -135,6 +139,9 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	if err := goneWithService(ctx, tx, append(slices.Clone(out.closed), retiredIDs...)); err != nil {
 		return written{}, err
 	}
+	if out.held, err = heldPageLines(ctx, tx, w.target.ID, w.runID); err != nil {
+		return written{}, err
+	}
 	// The tree as it is now decides which of these names the target scans: the rows of a name another target took over while the scan ran
 	// (or one a runner probed against the plan) go to that target, and what went with them is not new here.
 	openedIDs, err := serviceIDs(ctx, tx, w.target.ID, out.opened)
@@ -160,7 +167,7 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	found := countsOf(w.c, ipOf(w.target), w.at)
 	if err := updateSummary(ctx, tx, w.runID, func(sum *scanSummary) {
 		sum.Counts, sum.Found = &out.counts, &found
-		sum.Checks, sum.NotChecked = append(sum.Checks, w.c.Checks...), append(lineRows(out.retireLines), append(sum.NotChecked, w.c.NotChecked...)...)
+		sum.Checks, sum.NotChecked = append(sum.Checks, w.c.Checks...), append(lineRows(out.retireLines), append(append(sum.NotChecked, w.c.NotChecked...), out.held...)...)
 	}); err != nil {
 		return written{}, err
 	}
@@ -976,7 +983,7 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			continue
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT i.id, i.key, i.service_id IS NOT NULL, coalesce(x.ip, ''), coalesce(x.port, 0), coalesce(json_extract(i.detail, '$.zap.pass'), ''), coalesce(json_extract(i.detail, '$.zap.disruptive'), 0) = 1,
-			coalesce(json_extract(i.detail, '$.zap.ajax'), 0) = 1, coalesce(json_extract(i.detail, '$.evidence'), '[]') FROM exp_issue i
+			coalesce(json_extract(i.detail, '$.zap.ajax'), 0) = 1, coalesce(json_extract(i.detail, '$.evidence'), '[]'), coalesce(json_extract(i.detail, '$.match.basis'), '') FROM exp_issue i
 			LEFT JOIN exp_service x ON x.id = i.service_id WHERE i.target_id = ? AND i.engine = ? AND i.state = 'open'`, target, string(e))
 		if err != nil {
 			return nil, nil, fmt.Errorf("issues of %s: %w", e, err)
@@ -986,7 +993,7 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			var id string
 			var w issueWhere
 			var evidence string
-			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port, &w.pass, &w.disruptive, &w.ajax, &evidence); err != nil {
+			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port, &w.pass, &w.disruptive, &w.ajax, &evidence, &w.basis); err != nil {
 				_ = rows.Close()
 				return nil, nil, err
 			}
@@ -1020,6 +1027,34 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 		}
 	}
 	return fresh, again, nil
+}
+
+// heldPageLines are the "Not checked" lines of the open admin-page and certificate issues of target that the scan runID did not
+// report although it saw their port open: it did not read that page or certificate (scanCoverage), so they stay open, and the run
+// says so instead of reading as if it had checked them. An issue whose port was not seen has its port's own line.
+func heldPageLines(ctx context.Context, tx *sql.Tx, target, runID string) ([]NotCheckedRow, error) {
+	adminFrom, adminTo := keyRange(keyAdminPage)
+	certFrom, certTo := keyRange(keyCertExpiry)
+	rows, err := tx.QueryContext(ctx, `SELECT i.key FROM exp_issue i JOIN exp_service x ON x.id = i.service_id
+		WHERE i.target_id = ? AND i.engine = 'surface' AND i.state = 'open' AND i.last_run_id IS NOT ? AND x.last_run_id = ? AND x.state = 'open'
+		AND ((i.key >= ? AND i.key < ?) OR (i.key >= ? AND i.key < ?)) ORDER BY i.key LIMIT ?`, target, runID, runID, adminFrom, adminTo, certFrom, certTo, maxLines)
+	if err != nil {
+		return nil, fmt.Errorf("issues held: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []NotCheckedRow
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, fmt.Errorf("issues held: %w", err)
+		}
+		text := strings.TrimPrefix(key, keyAdminPage) + ": its page was not read in this scan (the page request got no answer), so the admin page found there before stays listed."
+		if host, ok := strings.CutPrefix(key, keyCertExpiry); ok {
+			text = "The certificate of " + host + " was not read in this scan (its port was open, but no certificate came back), so the warning that it expires stays open."
+		}
+		out = append(out, NotCheckedRow{Kind: "web", Text: clipText(text, maxLineText)})
+	}
+	return out, rows.Err()
 }
 
 // keepAjaxMark says an open ZAP issue found with the AJAX spider (its stored detail.zap.ajax) keeps the mark although this scan
@@ -1058,6 +1093,8 @@ type issueWhere struct {
 	// evidence are a ZAP issue's URLs (IssueDetail.Evidence): one under a web path this run skipped was not looked at again
 	evidence    []string
 	evidenceBad bool // the evidence could not be read
+	// basis is how a match issue's CVE was matched (IssueMatch.Basis): "js_library" is ZAP's read of a page, the rest a service's
+	basis string
 }
 
 // coverFunc says the engine probed where the issue is in this run: only then does an issue it no longer reports go.
@@ -1085,15 +1122,21 @@ func keyAddr(e IssueEngine, key string) string {
 // only there (a domain's deep engines reach a few rotated addresses per run, ZAP its pages).
 func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	c := w.c
-	scripted, tplRan, resolved := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for _, h := range c.Hosts {
-		resolved[h.Name] = !h.LookupFailed
+	scripted, tplRan, certRead := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, x := range c.Certs { // the certificates this run's handshakes read: "name" (port 443) or "name:port"
+		certRead[x.Host] = true
 	}
-	for _, ip := range c.ScriptsRan {
-		scripted[ipKey(ip)] = true
+	for _, k := range c.ScriptsRan { // an address ("ip": every port of it) or one port ("ip:port")
+		scripted[ipKey(k)] = true
 	}
 	for _, k := range c.TemplatesRan {
 		tplRan[k] = true
+	}
+	rootsRead := map[string]bool{} // the ports whose page this run read (rootRead): an admin page is judged only there
+	for _, p := range c.Ports {
+		if p.LastSeen == "" && rootRead(p) {
+			rootsRead[portKey(p.IP, p.Port)] = true
+		}
 	}
 	pages, activePages, disruptivePages := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, u := range c.WebPages {
@@ -1125,13 +1168,42 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			skippedPaths[site] = append(skippedPaths[site], prefix)
 		}
 	}
-	open, compared := map[string]bool{}, map[string]bool{}
-	for _, p := range c.Ports {
-		open[portKey(p.IP, p.Port)] = true
+	// The ports where the comparison with exploited CVEs could decide this run. A service nmap identified: the comparison looks it up
+	// by the CPE nmap printed, so one without a CPE was never compared, and one whose CVEs need a version nmap did not read (a version
+	// gap) cannot be told apart from an affected one. A version ZAP read in a page's Server or X-Powered-By header decides its port
+	// too (webCompared). A JavaScript library is ZAP's read of a page alone: only a port a page of which ZAP read, with the versions it
+	// read compared, decides its CVE (webRead). An issue elsewhere stays open, as the comparison's lines say.
+	compared, webRead, gap := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, g := range w.gaps {
+		gap[portKey(g.IP, g.Port)] = true
 	}
-	for _, r := range c.Services { // the services the comparison with exploited CVEs read this run, not those a reuse gave (INV-47)
-		if !w.reusedAt[ipKey(r.IP)] {
-			compared[portKey(r.IP, r.Port)] = true
+	for _, r := range c.Services {
+		if k := portKey(r.IP, r.Port); r.CPE != "" && !gap[k] {
+			compared[k] = true
+		}
+	}
+	names := hostAddrs(w.target, c.Hosts)
+	on := func(host string, port int, into map[string]bool) { // a name stands for each address it resolved to in this run
+		addrs := names[host]
+		if _, err := netip.ParseAddr(host); err == nil {
+			addrs = []string{host}
+		}
+		for _, ip := range addrs {
+			into[portKey(ip, port)] = true
+		}
+	}
+	for hp := range c.webCompared {
+		if host, ps, err := net.SplitHostPort(hp); err == nil {
+			if port, err := strconv.Atoi(ps); err == nil {
+				on(host, port, compared)
+			}
+		}
+	}
+	if c.webVersionsCompared {
+		for _, u := range c.WebPages {
+			if host, port, ok := siteHostPort(u); ok {
+				on(host, port, webRead)
+			}
 		}
 	}
 	return map[IssueEngine]coverFunc{
@@ -1139,16 +1211,21 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			switch {
 			case strings.HasPrefix(x.key, keyWP): // a WordPress component: only a run whose reads of its site finished and asked about it (INV-50)
 				return wpCovered(c, EngineSurface, x.key)
-			case strings.HasPrefix(x.key, keyScript):
-				return scripted[ipKey(x.ip)] && (!x.service || x.seen)
+			case strings.HasPrefix(x.key, keyScript): // the scripts ran to the end on the whole address, or on the issue's own port
+				if x.service {
+					return x.seen && (scripted[ipKey(x.ip)] || scripted[portKey(x.ip, x.port)])
+				}
+				return scripted[ipKey(x.ip)]
 			case strings.HasPrefix(x.key, keyScriptDisruptive): // only a later run of the disruptive scripts closes one (writeDisruptive)
 				return false
-			case strings.HasPrefix(x.key, keyCertExpiry): // the certificate was read again: its name resolved, and its service answered
-				host := strings.TrimPrefix(x.key, keyCertExpiry)
-				if _, _, err := net.SplitHostPort(host); err == nil {
-					return open[host] && (!x.service || x.seen)
-				}
-				return (resolved[host] || (w.target.Kind == KindIP && host == w.target.Value)) && (!x.service || x.seen)
+			case strings.HasPrefix(x.key, keyAdminPage):
+				// Only where this run read the page: a port seen open whose page request got no answer (a timeout, a reset) did not
+				// show the admin page is gone.
+				return x.service && x.seen && rootsRead[portKey(x.ip, x.port)]
+			case strings.HasPrefix(x.key, keyCertExpiry):
+				// Only a run that read that certificate again: a name that resolved and a port that answered say nothing of a
+				// handshake that failed or timed out, which leaves a certificate that still expires unread.
+				return certRead[strings.TrimPrefix(x.key, keyCertExpiry)] && (!x.service || x.seen)
 			}
 			return !x.service || x.seen
 		},
@@ -1167,11 +1244,17 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			}
 			return ok && pages[siteOf(site)] && (!x.ajax || ajaxPages[siteOf(site)])
 		},
-		EngineMatch: func(x issueWhere) bool { // the comparison read the service again this run
+		EngineMatch: func(x issueWhere) bool { // the comparison read the service again this run and could decide there
 			if strings.Contains(x.key, keyWPMatch) { // a WordPress component's CVE: by the reads of its site, whatever its service (INV-50)
 				return wpCovered(c, EngineMatch, x.key)
 			}
-			return x.service && x.seen && compared[portKey(x.ip, x.port)]
+			if !x.service || !x.seen || w.reusedAt[ipKey(x.ip)] { // nothing closes on the services a reuse gave (INV-47)
+				return false
+			}
+			if x.basis == "js_library" {
+				return webRead[portKey(x.ip, x.port)]
+			}
+			return compared[portKey(x.ip, x.port)]
 		},
 	}
 }

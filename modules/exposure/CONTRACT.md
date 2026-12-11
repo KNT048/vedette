@@ -115,6 +115,25 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-18** Scan now returns 202 after the gate; the gate's errors stay synchronous.
 - **INV-37** Results are rows (`exp_host`, `exp_address`, `exp_service`, `exp_issue`), never a document per scan. What changed is
   read from `first_seen`, `last_seen` and `state`.
+- **INV-53** An issue goes "gone" only where the engine that reported it read its place (a page, a port, a certificate, a template or
+  a script on a port, an address) again in this run, to the end, and did not report it. A step that did not really read a place (no
+  page, no answer, cut short, an error, output it could not read, a port it was not given, skipped or lost) closes nothing there,
+  never as "scanned, nothing found", and the run says what it did not check (a "Not checked" line or its step's note). Per engine
+  (`scanCoverage`, `openVASCoverage`, `writeDisruptive`): ZAP's passive and active alerts only on a page whose report has the page
+  (`WebPages`, `WebActivePages`); a report with no page at the address is a "Not checked" line (`notWebNoPage`, `notActiveNoPage`)
+  and the active step does not count the page as attacked. A nuclei template only on a port where it ran to the end and found
+  nothing, never in a run in which nuclei gave the port up as unresponsive (`TemplateResult.GaveUp`: its no-match lines may come from
+  requests that got no answer; one "Not checked" line per port). nmap's scripts on a port whose service run finished, and a finding
+  about the address as a whole only when every port the run was meant to read finished (`ScriptsRan`: "ip" or "ip:port"); the
+  disruptive scripts the same way on the ports they were given and finished on. A certificate's expiry only when this run read that
+  certificate (`Certs`), an admin page only on a port whose page this run read (`rootRead`); such an issue kept on a port seen open
+  is named in a "Not checked" line (`heldPageLines`). The comparison with exploited CVEs only on a service it could decide on: one
+  nmap printed a CPE for, whose version the CVEs did not need unread (`VersionGaps`), or a port whose Server or X-Powered-By version
+  ZAP read and the comparison decided (`webCompared`); a JavaScript library's CVE (basis `js_library`) only on a port a page of which
+  ZAP read in this run, with the versions it read compared (`webVersionsCompared`), never because nmap read the port's server.
+  OpenVAS only on an address it scanned to the end, on the ports its task was given (`gbOutcome.given`: never a port that stopped
+  answering earlier in the run or that the settings skip), and its configuration facts only where they were read
+  (`notGBFactsUnread`). `unread_test.go` (`TestUnread_*`), `cmd/vedette` `TestExposureTemplatesAPortNucleiGaveUpCoversNothing`.
 - **INV-8** (retired) The per-day snapshot and diff endpoints are gone; see INV-37.
 - **INV-22** A stored port is opened, kept, closed or retired only from the verdict this scan gave it (INV-45), never from one
   probe: "No longer seen" keeps first and last seen. `open` opens or keeps it. `closed` (missed while the address answered, no sign
@@ -246,7 +265,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   confirmation, INV-52), on every deep-scanned address of a
   domain too, then the liveness check; skipped with why otherwise. What they confirm is an
   issue of the surface engine in its own key space (`nse-disruptive:`), closed only by a later run of these scripts that finished on
-  the address, never by the first nmap run. `TestScanPlan_TheDisruptiveScriptsRunLast`,
+  its port (a finding about the address as a whole: on every port open there, INV-53), never by the first nmap run. `TestScanPlan_TheDisruptiveScriptsRunLast`,
   `TestDisruptive_TheScriptsRunLastOnTheOpenPorts`, `TestDisruptive_SkippedWhenTheRunMayNotRunThem`, `cmd/vedette`
   `TestExposureDisruptiveScriptsRunOnTheOpenPorts`, sensor-active `TestScanDisruptiveRunsOnTheOpenPortsOnly`.
 - **INV-46** Each target has deep-scan settings (`exp_deep_setting`, one row per target, removed with it; no row is the defaults),
@@ -418,7 +437,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   issues of the `zap` engine apart from the exploited CVEs (except the active rules that test one named CVE, `zapActiveCVEs` in `zaprules.go`, the
   one table: an alert of 10048, 20017, 20018, 40045, 40048 or 20015 carries its CVE, so the exploited check and the alert see it, but only at medium, high or confirmed confidence: a low-confidence alert stays an issue without the CVE; `TestZapActive_ACVERuleCarriesItsCVEAndAlerts`), one per alert and site (an alert both passes report is one issue), with
   ZAP's risk, confidence and pass in `detail.zap`; an active alert goes "gone" only when the active scan finished on its page again
-  (a page cut short does not close one), never because a scan without the active pass read the page; an alert of a rule the host runs only
+  (a page cut short, or whose report has no page, does not close one, INV-53), never because a scan without the active pass read the page; an alert of a rule the host runs only
   with the disruptive rules (`ZapActiveResult.disruptive_rules`), found by a pass that ran them, carries `detail.zap.disruptive`
   and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open). An active page asks the host
   for ZAP's AJAX spider (`ZapActiveArgs.ajax`; a headless browser after the spider, so the links and requests a page's scripts

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"slices"
@@ -391,6 +392,7 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 		}
 	}
 	if len(js)+len(hdr) == 0 {
+		snap.webVersionsCompared = true // ZAP read no version: a library it saw before is gone from the pages it read
 		return
 	}
 	if s.cfg.Matcher == nil {
@@ -449,6 +451,12 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 			failed = s.webVersionsFailed(ctx, snap, err)
 			break
 		}
+		if h.w.Version != "" && len(m.Gaps) == 0 { // the header's version decided its port
+			if snap.webCompared == nil {
+				snap.webCompared = map[string]bool{}
+			}
+			snap.webCompared[net.JoinHostPort(h.host, strconv.Itoa(h.port))] = true
+		}
 		var mine []VulnRow
 		for _, v := range m.Vulns {
 			v.Summary = strings.TrimSpace(v.Summary + " The version was seen in the " + h.header + " header by ZAP.")
@@ -465,6 +473,7 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 		snap.NotChecked = append(snap.NotChecked, NotCheckedRow{Kind: "cve", Text: failed})
 		return
 	}
+	snap.webVersionsCompared = true
 	snap.Checks = append(snap.Checks, CheckRow{Kind: "cve", At: store.FormatTS(s.clock()), Text: fmt.Sprintf(
 		"Versions ZAP read on the web pages compared with today's CISA list of exploited vulnerabilities (%d from JavaScript libraries, %d from Server or X-Powered-By headers): %s.",
 		len(js), len(hdr), plural(matched, "exploited CVE")+" matched")})

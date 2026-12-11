@@ -943,6 +943,11 @@ type gbOutcome struct {
 	// cause is why a missed scan did not run when OpenVAS itself could not run it (a *NotRun before the task started: an earlier scan
 	// still stopping after the wait for it, a scan config OpenVAS did not keep): the step keeps it. "" otherwise.
 	cause corerun.Cause
+	// given are the TCP ports each address's task was given (its port list), and factsUnread the addresses whose configuration facts
+	// could not be read (notGBFactsUnread): an issue OpenVAS no longer reports is gone only on a port it was given, and a fact only
+	// where the facts were read (openVASCoverage).
+	given       map[string][]int
+	factsUnread map[string]bool
 }
 
 // gbRunOf is the state of OpenVAS over several addresses of a domain: stopped, else ended, else partial, else done, else failed,
@@ -1036,7 +1041,7 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	fu := &factsUnread{}
 	res, err := s.runGreenbone(context.WithValue(ctx, factsUnreadKey{}, fu), limit, st, ip, ports, plog, poll)
 	rows, problems := res.rows, res.problems
-	var out gbOutcome
+	out := gbOutcome{given: map[string][]int{ipKey(ip.String()): ports}}
 	if len(problems) > 0 {
 		s.cfg.Log.ErrorContext(ctx, "exposure: Greenbone left something behind", "target", st.Value, "problems", problems)
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: clipText("OpenVAS: "+strings.Join(problems, "; ")+". The next scan stops and removes Vedette's leftover tasks before it starts.", maxLineText)})
@@ -1131,6 +1136,7 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	}
 	if fu.failed.Load() {
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: notGBFactsUnread})
+		out.factsUnread = map[string]bool{ipKey(ip.String()): true}
 	}
 	if len(rows) > maxGreenboneRows {
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: fmt.Sprintf("OpenVAS: only the %d highest-severity of %d results are kept.", maxGreenboneRows, len(rows))})

@@ -293,7 +293,7 @@ func onlyExploited(cves ...string) func(context.Context, []string) (map[string]b
 
 // withCVEs makes the next scans identify Apache on port 80 of ipA and match cves on it: issues that carry those CVEs.
 func withCVEs(e *env, cves ...string) {
-	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Ports: 1, Services: []ServiceRow{{IP: ipA, Port: 80, Name: "http", Product: "Apache httpd", Version: "2.4.49"}}}}
+	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Ports: 1, Services: []ServiceRow{{IP: ipA, Port: 80, Name: "http", Product: "Apache httpd", Version: "2.4.49", CPE: "cpe:/a:apache:http_server:2.4.49"}}}}
 	m := Matches{Compared: 1, Listed: 1500}
 	for _, c := range cves {
 		m.Vulns = append(m.Vulns, VulnRow{IP: ipA, Port: 80, CVE: c, Name: c, Basis: "version", Summary: "In range."})

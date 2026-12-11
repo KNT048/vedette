@@ -868,7 +868,7 @@ func (s *Service) save(ctx context.Context, runID, user string, t Target, c Cont
 	ranMatch := s.withVulns(ctx, &m)
 	c = m.Content // with the comparison's lines, and without the web alerts Vedette's rule list treats as noise
 	reused, reusedAt := s.observerOf(ctx).reusedWrite()
-	w := scanWrite{target: t, runID: runID, user: user, at: at, c: c, vulns: m.Vulns, first: s.baseline(wctx, t.ID, runID), verdicts: vs, reused: reused, reusedAt: reusedAt,
+	w := scanWrite{target: t, runID: runID, user: user, at: at, c: c, vulns: m.Vulns, gaps: m.VersionGaps, first: s.baseline(wctx, t.ID, runID), verdicts: vs, reused: reused, reusedAt: reusedAt,
 		gone: cov.gone, ran: engineSet{EngineNuclei: steps.ran(StepNuclei), EngineZAP: steps.ran(StepZAP) || steps.ran(StepZAPActive), EngineMatch: ranMatch}}
 	var out written
 	err = s.write(wctx, func(tx *sql.Tx, emit func(string, any)) error {
@@ -876,7 +876,7 @@ func (s *Service) save(ctx context.Context, runID, user string, t Target, c Cont
 		if out, err = s.writeScan(wctx, tx, w); err != nil {
 			return err
 		}
-		m.NotChecked = append(lineRows(out.retireLines), m.NotChecked...) // first, as in the summary
+		m.NotChecked = append(append(lineRows(out.retireLines), m.NotChecked...), out.held...) // as in the summary
 		out.final, out.first, out.verdicts, out.lines = m, w.first, vs, append(slices.Clone(out.retireLines), lines...)
 		emit(EventScanWritten, scanWrittenEvent(t.ID, runID, store.FormatTS(at), w.first, out.counts, out.openedAt, out.newAt))
 		return nil
@@ -959,7 +959,7 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	var fresh []NewIssue
 	werr := s.write(wctx, func(tx *sql.Tx, _ func(string, any)) error {
 		var err error
-		if fresh, err = s.writeOpenVAS(wctx, tx, t, x.ID(), s.clock(), o, openVASCoverage(t, o, c.Ports)); err != nil {
+		if fresh, err = s.writeOpenVAS(wctx, tx, t, x.ID(), s.clock(), o, openVASCoverage(t, o)); err != nil {
 			return err
 		}
 		return s.audit(wctx, tx, user, "exposure.greenbone_scan", t.Value, clipText(o.audit, 500))
@@ -993,9 +993,10 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 }
 
 // openVASCoverage is where OpenVAS finished in one step: each address it scanned to the end (done; a scan its cap or OpenVAS itself
-// cut short did not look everywhere), on the ports it was given (the open ports this scan found there) and the address as a whole;
-// nil when it finished nowhere.
-func openVASCoverage(t Target, o gbOutcome, ports []PortRow) coverFunc {
+// cut short did not look everywhere), on the ports its task was given there (gbOutcome.given: the open ports this scan found, without
+// those that stopped answering earlier in the run or that the settings skip, which OpenVAS never saw) and the address as a whole; a
+// configuration fact only where the facts were read (gbOutcome.factsUnread). nil when it finished nowhere.
+func openVASCoverage(t Target, o gbOutcome) coverFunc {
 	done := func(st string) bool { return st == GBRunDone }
 	addrs := map[string]bool{}
 	if t.Kind == KindIP && done(o.state) {
@@ -1009,12 +1010,17 @@ func openVASCoverage(t Target, o gbOutcome, ports []PortRow) coverFunc {
 	if len(addrs) == 0 {
 		return nil
 	}
-	open := map[string]bool{}
-	for _, p := range ports {
-		open[portKey(p.IP, p.Port)] = true
+	given := map[string]bool{}
+	for ip, ports := range o.given {
+		for _, p := range ports {
+			given[portKey(ip, p)] = true
+		}
 	}
 	return func(x issueWhere) bool {
-		return addrs[ipKey(x.ip)] && (x.port == 0 || open[portKey(x.ip, x.port)])
+		if oid, _, _ := strings.Cut(x.key, "@"); isFactOID(strings.SplitN(oid, ":", 2)[0]) && o.factsUnread[ipKey(x.ip)] {
+			return false // its key is "<oid>:<port>@<ip>" or "<oid>@<ip>": the facts of that address were not read this time
+		}
+		return addrs[ipKey(x.ip)] && (x.port == 0 || given[portKey(x.ip, x.port)])
 	}
 }
 

@@ -339,10 +339,16 @@ type Content struct {
 	// wpCompared are the WordPress sites whose components the comparison with exploited CVEs read this run (withWebComponents): a
 	// WordPress match issue closes only on one of them (wpCovered).
 	wpCompared map[string]bool
-	// WebPages are the pages ZAP scanned this run (it answered for them): a ZAP alert of another page that no longer comes is not
-	// "gone", since ZAP did not look there.
+	// webVersionsCompared says the comparison of the versions ZAP read ran this run (withWebVersions: nothing to compare, or every
+	// lookup answered), and webCompared are the "host:port" where it decided on a version ZAP read in a Server or X-Powered-By
+	// header: a match issue of a JavaScript library ZAP saw closes only on a port whose page ZAP read while the first holds, and a
+	// match issue of the server's version also where the second holds (scanCoverage).
+	webVersionsCompared bool
+	webCompared         map[string]bool
+	// WebPages are the pages ZAP read this run (its report has the page): a ZAP alert of another page, or of a page whose report had
+	// no page at the address, that no longer comes is not "gone", since ZAP did not look there.
 	WebPages []string `json:"-"`
-	// WebActivePages are the pages ZAP's active scan finished on this run (it answered for them, not cut short): an alert of the
+	// WebActivePages are the pages ZAP's active scan finished on this run (its report has the page, not cut short): an alert of the
 	// active rules is "gone" only from a page the active scan looked at again, never because a scan without the active web scan read the page passively.
 	WebActivePages []string `json:"-"`
 	// WebDisruptivePages are those of WebActivePages whose active scan ran the disruptive rules: an alert of a disruptive rule is
@@ -371,8 +377,8 @@ type Content struct {
 	webAhead   map[string]*aheadRun
 	webAheadAt time.Time
 	// TemplatesRan are the "ip:port|template" of the templates that ran to the end this run and found nothing (TemplatesCovered);
-	// ScriptsRan the addresses whose deep nmap step ran its scripts to the end. An issue of those engines elsewhere is not "gone":
-	// they did not look there.
+	// ScriptsRan where the deep nmap step ran its scripts to the end: an address ("ip") when it read every port it was meant to, else
+	// each port ("ip:port") whose service run finished. An issue of those engines elsewhere is not "gone": they did not look there.
 	TemplatesRan []string `json:"-"`
 	ScriptsRan   []string `json:"-"`
 	// Unresolved are the names whose address lookup got no clear answer this time (INV-27): their rows keep what the scan before

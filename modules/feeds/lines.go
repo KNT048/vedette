@@ -112,6 +112,9 @@ func (c *lineCatalogue) addOSV(s LineSourceDef) error {
 		if !ok || !slices.Contains(s.Products, id) || len(pkgs) == 0 {
 			return fmt.Errorf("feeds: line-sources.json: source %q: osv names %q, not one of its products, or no package", s.Source, id)
 		}
+		if len(pkgs) != 1 { // a module's path names its major versions; two modules of one product would leave the majors between them unstated
+			return fmt.Errorf("feeds: line-sources.json: source %q: product %q names %d osv packages, not one", s.Source, id, len(pkgs))
+		}
 		for _, pkg := range pkgs {
 			if !osvPackageRE.MatchString(pkg) || m[pkg] != "" {
 				return fmt.Errorf("feeds: line-sources.json: source %q: osv package %q is not an ecosystem and a name, or named twice", s.Source, pkg)

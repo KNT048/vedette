@@ -1,4 +1,4 @@
-The six GHSA-*.json and GO-*.json files here are records of OSV.dev's Go ecosystem
+The ten GHSA-*.json and GO-*.json files here are records of OSV.dev's Go ecosystem
 (https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip), as served on 2026-12-11, trimmed: each keeps its id, dates,
 aliases, summary, affected packages with their ranges and database_specific fields, and its first two references; the long
 details text and the other references were removed.

@@ -576,7 +576,10 @@ func sanitizeTemplateResults(in []TemplateResult, jobs []TemplateJob) (out []Tem
 	}
 	n := map[int]int{}
 	seen := map[string]bool{}
-	in = matchedFirst(in, func(r TemplateResult) string { return r.Outcome })
+	// matches first: of the port's exploited CVEs, then by severity, so the cap of a port never keeps an info match (a panel, a
+	// technology) over a critical one; arrival order otherwise
+	in = slices.Clone(in)
+	sort.SliceStable(in, func(i, j int) bool { return resultRank(in[i], cves) < resultRank(in[j], cves) })
 	for _, r := range in {
 		if full[r.Port] && !cves[r.Port][r.CVE] { // a deep result: any CVE or none, with a name and a severity; only a match is kept
 			key := fmt.Sprintf("%d|%s", r.Port, r.Template)
@@ -772,6 +775,21 @@ func markTemplates(vulns []VulnRow, rows []TemplateRow) {
 }
 
 // matchedFirst orders results so that a cap never drops a match in favour of a no-match or an error (the rest keep their order).
+// resultRank orders the results of a scanner's answer for the cap of a port: a match of one of the port's exploited CVEs, then the
+// other matches from critical to info (a deep result's severity), then everything that did not match.
+func resultRank(r TemplateResult, cves map[int]map[string]bool) int {
+	switch {
+	case r.Outcome != OutcomeMatched:
+		return 7
+	case cves[r.Port][r.CVE]:
+		return 0
+	}
+	if i := slices.Index([]string{"critical", "high", "medium", "low", "info"}, strings.ToLower(r.Severity)); i >= 0 {
+		return 1 + i
+	}
+	return 6
+}
+
 func matchedFirst[T any](in []T, outcome func(T) string) []T {
 	out := make([]T, len(in))
 	copy(out, in)

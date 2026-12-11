@@ -416,7 +416,8 @@ func qualifyWith(rel string, body []byte, rv allowlist) (pack.Template, string) 
 	}
 	if fs != "" {
 		t.Name, t.Severity = nameOf(info), severityOf(info)
-		t.Generic = fs == pack.SetDeep && genericDir(rel) && !namesProduct(info)
+		// no product tag yet: buildWith takes Generic back from one a technologies template detects (ProductTags)
+		t.Generic = fs == pack.SetDeep && strings.HasPrefix(rel, "http/") && !t.Tech() && (genericDir(rel) || !pack.Attacks(tags))
 	}
 	return t, ""
 }
@@ -453,8 +454,9 @@ var (
 		"network/misconfig/", "network/detection/", "network/enumeration/", "network/backdoor/", "ssl/"}
 	notDeepDirs    = []string{"ssl/c2/"}
 	disruptiveDirs = []string{"http/default-logins/", "network/default-login/"}
-	// genericDirs are the categories whose templates a full job runs on every web port when they name no product.
-	genericDirs = []string{"http/exposures/", "http/misconfiguration/", "http/exposed-panels/", "http/miscellaneous/"}
+	// genericDirs are the categories whose templates a full job runs on every web port when no technologies template detects a
+	// product they are tagged with, attack string or not; outside them only a check that sends none (pack.Template.Generic).
+	genericDirs = pack.GenericFolders
 )
 
 func under(rel string, dirs []string) bool {
@@ -594,12 +596,6 @@ func severityOf(info map[string]any) string {
 		return s
 	}
 	return "unknown"
-}
-
-// namesProduct says whether the template's metadata names a vendor or a product.
-func namesProduct(info map[string]any) bool {
-	md, _ := info["metadata"].(map[string]any)
-	return md["vendor"] != nil || md["product"] != nil
 }
 
 // firstCVE is the first CVE id of info.classification.cve-id, "" when there is none: a deep entry keeps it so a job of that CVE

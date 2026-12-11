@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -194,5 +195,96 @@ func TestExposureFullSilentTemplatesAreNotRun(t *testing.T) {
 	want := fmt.Sprintf(notRunFull, 18443, n, n)
 	if err != nil || n == 0 || !slices.Contains(got.NotChecked, want) || len(f.done) == 0 || f.done[0].Result != scan.ProbeNotRun {
 		t.Fatalf("err %v, notes %q, want %q, last rows %+v", err, got.NotChecked, want, f.done)
+	}
+}
+
+// Every deep http check of the committed pack has a way to a web port: a technologies template runs first, a generic one runs on
+// every web port, one tagged with a product runs when a technologies template finds it, a KEV template when the port's exploited CVE
+// is matched, a console check on every port, and a check of a product's flaw that sends an attack string with the disruptive checks
+// and the data-change group on (orphanAttack). A pack that brings a deep check no way can choose turns this red, with the list.
+func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
+	t.Parallel()
+	ix, err := nucleipack.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+	products := pack.ProductTags(ix.Templates)
+	var none []string
+	for _, tp := range ix.Templates {
+		if tp.FullSet() != pack.SetDeep || !strings.HasPrefix(tp.Path, "http/") {
+			continue
+		}
+		tagged := slices.ContainsFunc(tp.Tags, func(t string) bool { return products[t] })
+		if !tp.Tech() && !tp.Generic && !tagged && !tp.InKEV() && !consoleCheck(tp) && !orphanAttack(tp, products, modeAllGroups) {
+			none = append(none, tp.ID)
+		}
+	}
+	if len(none) > 0 {
+		t.Fatalf("%d deep checks of pack %s that no way sends to a web port: %q", len(none), ix.Version, none)
+	}
+	if _, ok := ix.Get("tech-detect"); !ok {
+		t.Error("tech-detect, the detection of many products by their pages, is not in the pack")
+	}
+}
+
+// The checks of products no detection finds come last on a web port, after the TLS checks, so the cap of a port leaves them out
+// first; a check of a product's flaw that sends an attack string comes only with the disruptive checks and the data-change group on.
+func TestExposureFull_BlindChecksComeLast(t *testing.T) {
+	t.Parallel()
+	ix, err := nucleipack.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+	products := pack.ProductTags(ix.Templates)
+	job := fullJobOf("CVE-2018-13379")
+	job.Scheme = "https"
+	p := fullPorts(ownPublicIP, []exposure.TemplateJob{job}, nil)[0]
+	blind := func(tp pack.Template) bool {
+		return tp.Generic && !tp.InGenericFolder() || orphanAttack(tp, products, modeAllGroups)
+	}
+	f := tplFilter{m: modeAllGroups}
+	plan, capped := webPlan(ix, products, p, foundTags(ix, products, nil, p), f, 100000)
+	// the tail after the last other check: the blind ones, but those an earlier way chose (the port's CVE, a found tag)
+	lastOther, blinds, attacks := -1, 0, 0
+	for i, tp := range plan {
+		if !blind(tp) {
+			lastOther = i
+			continue
+		}
+		blinds++
+	}
+	tail := plan[lastOther+1:]
+	for _, tp := range tail {
+		attacks += boolInt(!tp.Generic)
+	}
+	if capped != 0 || lastOther < 0 || attacks == 0 || len(tail) < blinds*9/10 || !strings.HasPrefix(plan[lastOther].Path, "ssl/") {
+		t.Fatalf("capped %d, last other check %d (%s), %d of %d blind checks in the tail, %d attack checks", capped, lastOther,
+			plan[max(lastOther, 0)].Path, len(tail), blinds, attacks)
+	}
+	cut, capped := webPlan(ix, products, p, foundTags(ix, products, nil, p), f, lastOther+1)
+	if capped != len(tail) || !slices.EqualFunc(cut, plan[:lastOther+1], func(a, b pack.Template) bool { return a.ID == b.ID }) {
+		t.Fatalf("a room of %d leaves out %d templates, want the %d of the tail", lastOther+1, capped, len(tail))
+	}
+	for name, m := range map[string]exposure.ScanMode{"without the disruptive checks": {Full: true}, "without the data-change group": without(exposure.GroupChange)} {
+		bare := fullPorts(ownPublicIP, []exposure.TemplateJob{fullJobOf()}, nil)[0] // no exploited CVE: none chosen by its CVE
+		plan, _ := webPlan(ix, products, bare, foundTags(ix, products, nil, bare), tplFilter{m: m}, 100000)
+		if i := slices.IndexFunc(plan, func(tp pack.Template) bool { return blind(tp) && !tp.Generic }); i >= 0 {
+			t.Errorf("%s: %s, a check of an undetected product's flaw that sends an attack string, is chosen", name, plan[i].ID)
+		}
+	}
+	// once a technologies template finds its product, the check waits for that product like any other
+	i := slices.IndexFunc(ix.Templates, func(tp pack.Template) bool { return orphanAttack(tp, products, modeAllGroups) })
+	if i < 0 {
+		t.Fatal("no orphan attack check in the pack")
+	}
+	tp := ix.Templates[i]
+	found := maps.Clone(products)
+	for _, tag := range tp.Tags {
+		if !pack.Attacks([]string{tag}) && !pack.GenericTag(tag) {
+			found[tag] = true
+		}
+	}
+	if orphanAttack(tp, found, modeAllGroups) {
+		t.Errorf("%s (tags %v) is an orphan attack although a technologies template finds its product", tp.ID, tp.Tags)
 	}
 }

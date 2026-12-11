@@ -292,8 +292,9 @@ func webCandidate(tp pack.Template, p fullPort, f tplFilter) bool {
 	return !tp.Tech() && f.runs(tp) && !strings.HasPrefix(tp.Path, "network/") && (!strings.HasPrefix(tp.Path, "ssl/") || p.target.Scheme == "https")
 }
 
-// webPlan is the second step of a web port: the KEV templates of its CVEs, the deep templates with a found tag, the generic ones,
-// the checks of every web port (everyWebPort), then on https the TLS checks; no technologies template (they ran first), none twice,
+// webPlan is the second step of a web port: the KEV templates of its CVEs, the deep templates with a found tag, the generic ones of
+// the generic folders, the checks of every web port (everyWebPort), on https the TLS checks, then the checks of products no
+// detection finds (the generic ones of other folders, and orphanAttack); no technologies template (they ran first), none twice,
 // at most room. capped is how many were left out. products are the pack's product tags (pack.ProductTags).
 func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string, f tplFilter, room int) (plan []pack.Template, capped int) {
 	seen := map[string]bool{}
@@ -323,7 +324,7 @@ func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string
 		}
 	}
 	for _, tp := range ix.Templates {
-		if tp.Generic {
+		if tp.Generic && tp.InGenericFolder() {
 			add(tp)
 		}
 	}
@@ -339,7 +340,23 @@ func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string
 			}
 		}
 	}
+	// last, so the cap leaves them out first: the checks of products no detection finds, which every port gets blind
+	for _, tp := range ix.Templates {
+		if tp.Generic && !tp.InGenericFolder() || orphanAttack(tp, products, f.m) {
+			add(tp)
+		}
+	}
 	return plan, capped
+}
+
+// orphanAttack says whether tp is a deep check of a product's flaw that sends an attack string (pack.Attacks) and that no
+// detection can choose (none of its tags a product tag), outside the generic folders: the pack keeps it out of Generic, and it
+// goes to every web port like genericAttack, only with the disruptive checks and the data-change group on, and only when every
+// request it can send is a GET or a HEAD.
+func orphanAttack(tp pack.Template, products map[string]bool, m exposure.ScanMode) bool {
+	return m.Disruptive && m.Change && strings.HasPrefix(tp.Path, "http/") && !tp.Tech() && tp.FullSet() == pack.SetDeep &&
+		!tp.Generic && !tp.InGenericFolder() && pack.Attacks(tp.Tags) && !slices.ContainsFunc(tp.Tags, func(t string) bool { return products[t] }) &&
+		getOnly(tp)
 }
 
 // The checks core sends to every web port beyond the pack's generic ones. pack.Template.Generic marks deep templates only (the

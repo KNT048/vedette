@@ -124,7 +124,7 @@ func opens(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m Ma
 // (INV-14), ok false when the rule does not apply. Ubuntu and Debian track a CVE for every release it affects (Ubuntu closes a CVE
 // before a later release exists and never adds it), and Grype and Trivy report a distribution's package by its data alone. It applies
 // to a package Ubuntu or Debian built for the device's release (distroDecides, not a build left from another release:
-// otherReleaseBuild), whose data on the box has no word on it (distroVerdict) and is not waiting (distroWaits), when that
+// otherReleaseBuild), whose data on the box is not waiting (distroWaits), when that
 // distribution's data is fresh and holds rows of the release (Vuln.DistroFresh), and its rows of the CVE are about no build of the
 // package in that release: none at all (distro_not_listed), the package in other releases only (distro_other_releases), or other
 // packages in the release while this package is listed in another release (OpenSSH, listed in 14.04 to 24.04, beside libssh2 only in
@@ -140,9 +140,6 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 		return "", false
 	}
 	if _, wait := distroWaits(in, v); wait {
-		return "", false
-	}
-	if _, ok := distroVerdict(in, v); ok {
 		return "", false
 	}
 	pkg := d.source(in.pkgSrc)

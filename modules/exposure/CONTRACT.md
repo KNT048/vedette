@@ -134,8 +134,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`matchSource`, `IssueMatch.Web`; an issue stored before it reads its basis from its evidence line, its header from the sentence
   ZAP's comparison added to its description wherever it stands (a distribution's backport note may follow it), and its product from
   the summary's "runs <product> <version>" sentence): a version nmap read only on a service nmap printed a CPE for, and not for a CVE
-  its version gap names (`VersionGaps`, by CVE); a version ZAP read in a Server or X-Powered-By header only where that header showed
-  a version of the same product that the comparison decided (`webCompared`), or nmap read that product's version, never because nmap
+  its version gap names (`VersionGaps`, by CVE), and only for a CVE the comparison decided on that port: one it looked the port up
+  for and could neither match nor prove not to apply (`Matches.Held`: about what the port runs, by the list's key or an NVD entry
+  naming its product, and undecided whatever the kind: only the product name matched, NVD lists exact releases only, the platform
+  is not known…) stays open, named in a "Not checked" line that says what was read and why it is undecided (`heldMatchLines`), so a
+  person who knows the port runs a fixed release marks it patched; a port the comparison did not look up (`ComparedPorts`: no
+  exploited CVE listed under its name today) closes an issue only once another product than the issue's runs there
+  (`productChanged`) (`TestUnread_AnUndecidedCVEStaysOpenAndSaysWhy`, `cmd/vedette` `TestExposureMatcher_HeldPairs`); a version ZAP read in a Server or X-Powered-By header only where that header showed
+  a version of the same product that the comparison decided (`webCompared`), or nmap read that product's version, and not for a CVE
+  the comparison held there (`webHeld`, `TestUnread_AnUndecidedHeaderCVEStaysOpen`; a WordPress component's: `wpHeld`, `TestUnread_AnUndecidedWordPressCVEStaysOpen`), never because nmap
   read another product on the port or the header showed another product (one whose product cannot be told stays open until its port
   closes); a JavaScript library's CVE (basis `js_library`) only where the alert of rule 10003 that showed it would go (its site's
   page read, the path it was seen under not left out, the AJAX spider run again if it found it), with the versions ZAP read compared
@@ -402,7 +409,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`). So are the versions
   of the WordPress components the surface scan read (INV-50): a new exploited CVE shows on them at the next scan. A CVE that stands
   on several ports of one address (two Apache versions on two ports) is a row on each port, with that port's version and evidence,
-  so each port's issue is decided by its own service (`cmd/vedette` `TestExposureMatcher_EveryPortOfAnAddress`).
+  so each port's issue is decided by its own service (`cmd/vedette` `TestExposureMatcher_EveryPortOfAnAddress`): each port is its
+  own asset to findings' matcher, so every outcome, and every proof that a CVE does not apply, is that port's own.
 - **INV-23** nuclei templates run only for exploited CVEs matched on a service identified in this run.
   A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
   name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate

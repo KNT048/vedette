@@ -2,6 +2,7 @@ package feeds
 
 import (
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -220,8 +221,9 @@ func endLine(end string) (string, bool) {
 }
 
 // mergeUnaffected orders the unaffected ranges of an entry by start and joins those that overlap or touch; ok is false when two bounds
-// do not order. An end before the next line that meets a pre-release of that line's first release ("7.3.*" then "7.4-rc1" lessThanOrEqual
-// "*") touches it: no release lies between them.
+// do not order. An end before the next line that meets the first pre-release of that line's first release ("7.3.*" then "7.4-rc1"
+// lessThanOrEqual "*": the kernel's first release candidate) touches it: no release lies between them. Any other pre-release ("7.4-rc3",
+// "7.4-beta1") may have earlier ones the entry does not state unaffected: the ranges do not order (firstPreRelease).
 func mergeUnaffected(spans []unaffectedSpan) ([]unaffectedSpan, bool) {
 	ordered := true
 	slices.SortStableFunc(spans, func(x, y unaffectedSpan) int {
@@ -252,7 +254,7 @@ func mergeUnaffected(spans []unaffectedSpan) ([]unaffectedSpan, bool) {
 		switch {
 		case !ok:
 			return nil, false
-		case c == 0 && s.start != cur.end && !(cur.line && strings.HasPrefix(s.start, cur.end+"-")):
+		case c == 0 && s.start != cur.end && !(cur.line && firstPreRelease(s.start, cur.end)):
 			return nil, false // equal numbers, other texts ("3.0.5" and "3.0.5-h1"): no order to trust
 		case c > 0:
 			out = append(out, s)
@@ -272,6 +274,11 @@ func mergeUnaffected(spans []unaffectedSpan) ([]unaffectedSpan, bool) {
 		}
 	}
 	return out, true
+}
+
+// firstPreRelease says v is the first pre-release of release r: "7.4-rc1" of "7.4".
+func firstPreRelease(v, r string) bool {
+	return strings.EqualFold(v, r+"-rc1")
 }
 
 // insideSpan says version v is inside the unaffected range u; ok is false when it does not compare with a bound.
@@ -336,33 +343,55 @@ func degenerate(v cnaVersion) bool {
 }
 
 // degenerateRead reads the affected versions an entry writes as a range that ends where it starts ("148.0.7778.216" lessThan
-// "148.0.7778.216"): by the letter of CVE JSON 5 no version, by the CNA's word ("prior to 148.0.7778.216" in Chrome's description) every
-// version before it. When every affected version of the entry other than a git commit is written so, they are read as the CNA means
-// them: one is every version before it ("0" lessThan it), several are one fixed release per release train, each train before its own
-// (trainEnds: Tanium's "5.29.251", "5.37.156", "5.47.112", as NVD reads them). Beside an affected version written otherwise (Elastic's
-// "9.2.0" lessThan "9.2.0" next to its ranges of 7.x, 8.x and 9.1) the letter holds: no version, and the item is passed over.
-func degenerateRead(a cnaAffected) cnaAffected {
+// "148.0.7778.216"). By the letter of CVE JSON 5 that is no version; CNAs mean two things by it: Chrome's "prior to 148.0.7778.216" (its
+// description), Elastic's and Microsoft's that one release ("9.2.0" lessThan "9.2.0" beside Kibana's ranges, which NVD reads as exactly
+// 9.2.0; "Azure CycleCloud 8.9.2" with "8.9.2" lessThan "8.9.2"). It is read as the versions before it only where nothing in the record
+// says the other:
+//   - Beside an affected version written otherwise in the entry, the items are passed over and the entry has left out an affected
+//     statement (dropped: its product's rows only ever say "affected", as for any entry the reader cannot keep).
+//   - One item is read as every version before it only when no other entry of the container states an affected version or range
+//     written otherwise (where the CNA writes ranges, its single "X lessThan X" is that release) and the product's name names no
+//     release (rangesBeside, namesRelease). Else the entry stays as written: no rows, as before.
+//   - Several items are one fixed release per release train, each train before its own (trainEnds: Tanium's "5.29.251", "5.37.156",
+//     "5.47.112", as NVD reads them), in the order written: trainEnds keeps a list in no order, or two items newest first, unread.
+//   - The description's systems ("Google Chrome on Android prior to …": describedSystems) become the entry's platforms when it names
+//     none, so its rows hold only there (recordSystems, the CPE's target_sw). A system outside the vocabulary ("on ChromeOS") leaves the
+//     entry as written.
+//
+// read says the entry was read so: its rows are DescribedNotation, which matchRows passes over beside NVD's rows (the CNA's form is
+// read only while NVD has not analysed the CVE). dropped says items were passed over.
+func degenerateRead(a cnaAffected, description string, container []cnaAffected) (b cnaAffected, read, dropped bool) {
 	var ends []string
 	other := false // an affected version written otherwise
 	for _, v := range a.Versions {
 		switch {
 		case strings.EqualFold(strings.TrimSpace(v.VersionType), "git"):
 		case degenerate(v):
-			ends = append(ends, strings.TrimSpace(v.Version))
+			if e := strings.TrimSpace(v.Version); len(ends) == 0 || ends[len(ends)-1] != e {
+				ends = append(ends, e)
+			}
 		case affectedVersion(v):
 			other = true
 		}
 	}
 	if len(ends) == 0 {
-		return a
+		return a, false, false
 	}
-	b := a
+	b = a
 	b.Versions = slices.DeleteFunc(slices.Clone(a.Versions), degenerate)
 	if other {
-		return b
+		return b, false, true
 	}
-	slices.SortStableFunc(ends, func(x, y string) int { c, _ := cmpLead(x, y); return c })
-	ends = slices.Compact(ends)
+	if len(ends) == 1 && (namesRelease(a.Product) || slices.ContainsFunc(container, rangesBeside)) {
+		return a, false, false
+	}
+	systems, ok := describedSystems(description, a.Product)
+	if !ok {
+		return a, false, false
+	}
+	if len(systems) > 0 && anyPlatform(a.Platforms) {
+		b.Platforms = systems
+	}
 	var typ string
 	for _, v := range a.Versions {
 		if degenerate(v) {
@@ -372,11 +401,97 @@ func degenerateRead(a cnaAffected) cnaAffected {
 	}
 	end := strings.Join(ends, ", ") // one release per train after lessThan, as recordNotation reads such a list (trainEnds)
 	b.Versions = append(b.Versions, cnaVersion{Version: "0", LessThan: &end, Status: "affected", VersionType: typ})
-	return b
+	return b, true, false
 }
 
-// onlyUnaffected says every version entry a states, other than a git commit, is of status unaffected, and its unlisted versions are not
-// stated affected: it states no affected version, so dropping it drops no affected statement (it never makes its product lost).
+// rangesBeside says entry e states an affected version or range written as one (not "X lessThan X", not a git commit, not a word that
+// names no version): the record's CNA writes ranges, so a single "X lessThan X" beside it names that release (degenerateRead).
+func rangesBeside(e cnaAffected) bool {
+	return slices.ContainsFunc(e.Versions, func(v cnaVersion) bool {
+		if !affectedVersion(v) || degenerate(v) || strings.EqualFold(strings.TrimSpace(v.VersionType), "git") {
+			return false
+		}
+		s := strings.TrimSpace(v.Version)
+		return v.LessThan != nil || v.LessThanOrEqual != nil || cnaVersionOK(s) && s != "0"
+	})
+}
+
+// releaseInName finds a number that starts a word of a product's name: a release or train the name carries ("Azure CycleCloud 8.9.2",
+// "Microsoft SQL Server 2025 (CU 6)", "Visual Studio 2026 version 18.11"), not a digit inside a word ("log4j2").
+var releaseInName = regexp.MustCompile(`(?i)(?:^|[\s(_-])v?[0-9]`)
+
+// namesRelease says a product's name names a release of it (releaseInName).
+func namesRelease(product string) bool { return releaseInName.MatchString(product) }
+
+// describedProductOS reads, right after the product's name in a description, the systems it names before "prior to" or "before"
+// ("Google Chrome on Android prior to", "on on Mac", "on Linux, Mac, ChromeOS"); describedProductAll reads the name followed by "prior
+// to" or "before" with no system.
+var (
+	describedProductOS  = regexp.MustCompile(`^\s+(?:on\s+)+([A-Za-z][A-Za-z ,/&]{0,80}?)\s+(?:prior\s+to|before)\b`)
+	describedProductAll = regexp.MustCompile(`^\s+(?:prior\s+to|before)\b`)
+	describedOSSep      = regexp.MustCompile(`\s*(?:,|/|&|\band\b)\s*`)
+)
+
+// describedOS are the words a description names a system by, as an entry's platforms write it (systemWords reads them).
+var describedOS = map[string]string{
+	"android": "Android", "windows": "Windows", "linux": "Linux", "ios": "iOS", "ipados": "iOS",
+	"mac": "macOS", "macos": "macOS", "mac os": "macOS", "mac os x": "macOS", "os x": "macOS",
+}
+
+// describedSystems are the systems a description limits the product to, as platforms an entry writes ("Android", "macOS"): the
+// systems named after the product's name and before "prior to" or "before", every mention of the name together. None (ok) when no
+// mention says it in that form (unclear: no limit), or one says it with no system (every system). ok is false when a mention names a
+// word that is no system of the vocabulary ("ChromeOS", "Desktop"): which devices it means is not known.
+func describedSystems(description, product string) ([]string, bool) {
+	name := strings.TrimSpace(product)
+	if name == "" || description == "" || len(description) > recordMaxText {
+		return nil, true
+	}
+	lower, low := strings.ToLower(description), strings.ToLower(name)
+	var out []string
+	for at := 0; at < len(lower); {
+		i := strings.Index(lower[at:], low)
+		if i < 0 {
+			break
+		}
+		i += at
+		at = i + len(low)
+		if i > 0 && isWordByte(lower[i-1]) || at < len(lower) && isWordByte(lower[at]) {
+			continue // inside a word
+		}
+		rest := description[at:]
+		if describedProductAll.MatchString(rest) {
+			return nil, true
+		}
+		m := describedProductOS.FindStringSubmatch(rest)
+		if m == nil {
+			continue
+		}
+		for _, w := range describedOSSep.Split(strings.TrimSpace(m[1]), -1) {
+			w = strings.ToLower(strings.Join(strings.Fields(w), " "))
+			if w == "" {
+				continue
+			}
+			sys, ok := describedOS[w]
+			if !ok {
+				return nil, false
+			}
+			if !slices.Contains(out, sys) {
+				out = append(out, sys)
+			}
+		}
+	}
+	return out, true
+}
+
+func isWordByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
+}
+
+// onlyUnaffected says every version entry a states, other than a git commit, is a range of status unaffected, and its unlisted versions
+// are not stated affected: it states no affected version, so dropping it drops no affected statement (it never makes its product
+// lost). An unaffected version alone is the vendor's fixed release (the versions before it are affected, as exceptRows and the
+// reading of a lone fix elsewhere take it): not only unaffected.
 func onlyUnaffected(a cnaAffected) bool {
 	if cnaDefault(a.DefaultStatus) == DefaultAffected {
 		return false
@@ -386,7 +501,7 @@ func onlyUnaffected(a cnaAffected) bool {
 		if strings.EqualFold(strings.TrimSpace(v.VersionType), "git") {
 			continue
 		}
-		if !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected") {
+		if !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected") || v.LessThan == nil && v.LessThanOrEqual == nil {
 			return false
 		}
 		n++
@@ -418,22 +533,15 @@ func windowsRelease(vendor, product string) (string, bool) {
 }
 
 // packageIdentity is the product an entry names by a package of a collection instead of a vendor and product ("collectionURL":
-// "https://github.com/util-linux/util-linux", "packageName": "util-linux"), when the collection is the package's own project repository
-// (an https address whose last part is the package's name, ".git" aside): the upstream project, the catalogue's product of that source
-// package name (productid.ResolveSourceName), named by its NVD CPE. ok is false for a package of any other collection (a distribution's
-// or a language ecosystem's: "https://access.redhat.com/downloads/content/package-browser/", "https://cpan.org/modules"), whose names
-// the catalogue does not key, and for a product the catalogue names by no CPE.
+// "https://github.com/util-linux/util-linux", "packageName": "util-linux"), when the collection is the package's own source repository
+// (sourceRepository): the upstream project, the catalogue's product of that source package name (productid.ResolveSourceName), named
+// by its NVD CPE. ok is false for a package of any other collection (a distribution's or a language ecosystem's:
+// "https://access.redhat.com/downloads/content/package-browser/", "https://cpan.org/modules", "https://hackage.haskell.org/package/x"),
+// whose names are the ecosystem's own and may name another project than the catalogue's product of that name, and for a product the
+// catalogue names by no CPE.
 func packageIdentity(a cnaAffected) (part, vendor, product, cpe string, ok bool) {
 	name := strings.TrimSpace(a.PackageName)
-	if name == "" || len(name) > recordMaxName || len(a.CollectionURL) > 2*recordMaxName {
-		return "", "", "", "", false
-	}
-	u, err := url.Parse(strings.TrimSpace(a.CollectionURL))
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.RawQuery != "" {
-		return "", "", "", "", false
-	}
-	segs := strings.FieldsFunc(u.Path, func(r rune) bool { return r == '/' })
-	if len(segs) < 2 || !strings.EqualFold(strings.TrimSuffix(segs[len(segs)-1], ".git"), name) {
+	if name == "" || len(name) > recordMaxName || len(a.CollectionURL) > 2*recordMaxName || !sourceRepository(a.CollectionURL, name) {
 		return "", "", "", "", false
 	}
 	p, found := productid.ResolveSourceName(name)
@@ -446,4 +554,29 @@ func packageIdentity(a cnaAffected) (part, vendor, product, cpe string, ok bool)
 		}
 	}
 	return "", "", "", "", false
+}
+
+// codeHosts are the sites that host source repositories as owner/repository ("https://github.com/util-linux/util-linux"); a host whose
+// name starts with "gitlab." is a GitLab of its own ("gitlab.gnome.org/GNOME/epiphany").
+var codeHosts = map[string]bool{"github.com": true, "gitlab.com": true, "bitbucket.org": true, "codeberg.org": true}
+
+// sourceRepository says address u is the source repository of package name: an https address with no query that is a code host's
+// owner/repository whose repository is the name ("https://gitlab.com/gnuwget/wget2", ".git" aside), or a git repository's address
+// ending in the name and ".git" ("https://sourceware.org/git/glibc.git"). An ecosystem's page of the package
+// ("https://hackage.haskell.org/package/zlib", "https://pypi.org/project/pip") is no repository.
+func sourceRepository(u, name string) bool {
+	p, err := url.Parse(strings.TrimSpace(u))
+	if err != nil || p.Scheme != "https" || p.Host == "" || p.RawQuery != "" || p.User != nil || p.Port() != "" {
+		return false
+	}
+	host := strings.ToLower(p.Hostname())
+	segs := strings.FieldsFunc(p.Path, func(r rune) bool { return r == '/' })
+	if len(segs) == 0 {
+		return false
+	}
+	last := segs[len(segs)-1]
+	if (codeHosts[host] || strings.HasPrefix(host, "gitlab.")) && len(segs) == 2 {
+		return strings.EqualFold(strings.TrimSuffix(last, ".git"), name)
+	}
+	return len(segs) >= 2 && strings.EqualFold(last, name+".git")
 }

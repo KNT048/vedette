@@ -478,8 +478,11 @@ func rangeOrigin(rows []Range) []Range {
 // also decides "not affected" (VendorList); any other CNA row beside NVD's only ever says "affected" (AffectedOnly). An ADP row
 // beside NVD's is not read, as before.
 func matchRows(rows []Range) []Range {
+	nvd := hasNVD(rows)
+	if nvd {
+		rows = describedAside(rows)
+	}
 	complete := recordComplete(rows)
-	nvd := slices.ContainsFunc(rows, func(r Range) bool { return r.Origin == OriginNVD })
 	var out []Range
 	for _, r := range rows {
 		if !r.Generic() {
@@ -502,6 +505,44 @@ func matchRows(rows []Range) []Range {
 		out = append(out, r)
 	}
 	return out
+}
+
+// describedAside is one CVE's record rows beside NVD's: the rows read from the CNA's "X lessThan X" (Range.Described, degenerateRead)
+// are set aside, and NVD's analysis decides instead of that form (Node.js's "24.12.0" lessThan "24.12.0" read as every version before
+// it would call 22.x affected where NVD reads [24.0.0, 24.12.0); Elastic's "9.2.0" lessThan "9.2.0" is that one release). The other
+// rows of the product in the same container are then not its whole word: each generic one is marked lost (only ever "affected"), and
+// its ranges stated unaffected are dropped unless a version scheme reads them (as for a lost product, statedOfLost). rows is not changed.
+func describedAside(rows []Range) []Range {
+	key := func(r Range) [3]string {
+		k := lostKey(r.Vendor, r.Product)
+		return [3]string{r.Origin, k.Vendor, k.Product}
+	}
+	aside := map[[3]string]bool{}
+	for _, r := range rows {
+		if r.Origin != OriginNVD && r.Described() {
+			aside[key(r)] = true
+		}
+	}
+	if len(aside) == 0 {
+		return rows
+	}
+	out := make([]Range, 0, len(rows))
+	for _, r := range rows {
+		switch {
+		case r.Origin == OriginNVD || !aside[key(r)]:
+		case r.Described() || r.Unaffected() && !SchemeProduct(r):
+			continue
+		case r.Generic() && !r.Lost():
+			r.VersionType = LostNotation
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// hasNVD says one CVE's rows hold an NVD row.
+func hasNVD(rows []Range) bool {
+	return slices.ContainsFunc(rows, func(r Range) bool { return r.Origin == OriginNVD })
 }
 
 // recordComplete says, per product of the CNA's generic rows of one CVE (recordKey), whether every row states what a version the
@@ -866,6 +907,9 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 		err := s.readChunk(ctx, chunk, func(ctx context.Context, q queryer, c chunkRead) error {
 			var worded [][]Range // the rows of each CVE with a row of a product whose vendor may state its releases in the description
 			for _, per := range groupByCVE(c.rows) {
+				if hasNVD(per) {
+					per = describedAside(per) // every reading below takes the CVE's rows the same way (matchRows)
+				}
 				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE]}
 				m.Unlisted, m.Lists = unlistedUnaffected(per)
 				for _, r := range per {

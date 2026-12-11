@@ -388,30 +388,50 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   affected alone ("2.6.12", "7.1": where the flaw came in or came back) lies inside a stretch, so the kernel's "2.6.12" affected, "6.9"
   lessThan "7.1" unaffected, "7.1" affected is affected from 2.6.12 to 6.9 and again from 7.1, never from version 0 up to a later fix. A
   wildcard of a line ("6.19.*", lessThan or lessThanOrEqual alike: the schema's arbitrarily large number at the star) ends the range
-  before the next line ("6.20"); an end that meets a pre-release of that line's first release ("7.3.*" then "7.4-rc1") touches it. The
+  before the next line ("6.20"); an end that meets that line's first release candidate ("7.3.*" then "7.4-rc1") touches it, and any other
+  pre-release of it ("7.4-rc3", "7.4-beta1": earlier ones may lie between) leaves the bounds unordered. The
   entry stays as written (`exceptRows`, as before) when a version does not read so: an unaffected version alone (a vendor's fixed
   release by habit), an included end that names one version (the stretch after it would start after a version), a status change, a
   version of another status, an affected version inside an unaffected range, or bounds that do not order (`cmpLead`). The trust rules
   hold as for any entry: a third party's stretches only say "affected", its unaffected ranges are read as nothing (`trustRow`,
   `StatementScheme`, `Range.UnaffectedRow`). An affected range of the entry that ends where it starts ("148.0.7778.216" lessThan
-  "148.0.7778.216", Chrome's CNA) is read as the CNA means it when every affected version of the entry is written so
-  (`degenerateRead`): one is every version before it, several one fixed release per train each before its own (`trainEnds`, Tanium's
-  "5.29.251", "5.37.156"); beside an affected version written otherwise it names no version, as the schema's letter says, and is passed
-  over (Elastic's "9.2.0" lessThan "9.2.0" next to its 7.x to 9.1 ranges). A status change inside a range stays unread, as before.
-  An entry that states only unaffected versions drops no affected one: it makes its product's list not complete, never the product
-  lost (`onlyUnaffected`). An entry naming a Windows release in Microsoft's words ("Windows 11 Version 26H2", "Windows Server 2025
+  "148.0.7778.216") names no version by the schema's letter; Chrome's CNA means the versions before it ("prior to" in its description),
+  Elastic and Microsoft that one release (Kibana's "9.2.0" lessThan "9.2.0" beside its ranges, which NVD reads as exactly 9.2.0;
+  "Azure CycleCloud 8.9.2"). It is read as the versions before it (`degenerateRead`) only where nothing in the record says otherwise:
+  every affected version of the entry is written so; for one item, no other entry of the container states a version or range written
+  otherwise and the product's name names no release (`rangesBeside`, `namesRelease`); several items are one fixed release per train,
+  each before its own, in the order written (`trainEnds`, Tanium's "5.29.251", "5.37.156"; two items newest first or a list in no order
+  stay unread). The systems the description names right after the product and before "prior to" ("Google Chrome on Android prior to
+  …", `describedSystems`) become the entry's platforms when it names none, so its rows hold only there (`recordSystems`, the CPE's
+  target_sw); a system outside the vocabulary ("on ChromeOS") leaves the entry unread. Such rows are `DescribedNotation`
+  (`Range.Described`, lost or not): beside NVD's rows of the CVE they are set aside, with the product's other generic rows of that
+  container marked lost and its generic stated ranges dropped, so NVD's analysis decides (`describedAside`, in `matchRows`,
+  `MatchReads` and the exploited-list view): Node.js's "24.12.0" lessThan "24.12.0" never calls 22.x affected where NVD reads [24.0.0,
+  24.12.0). Beside an affected version written otherwise in the entry the item is passed over and the entry has left out an affected
+  statement: its product is lost, so its list proves nothing (Kibana's 9.2.0, `TestParseCVERecord_DescribedAndPassedOver`). Otherwise
+  the entry stays as written (no rows, as before). A status change inside a range stays unread, as before. An entry that states only
+  unaffected ranges drops no affected statement: it makes its product's list not complete, never the product lost (`onlyUnaffected`);
+  an unaffected version alone is the vendor's fixed release, so an entry with one is not of that kind. A product without a version
+  scheme that is lost (an entry of it, or of a product the reader cannot tell in the same container, could not be read: "2.x", words,
+  a status change inside a range) keeps none of its ranges stated unaffected for the generic comparison (`statedOfLost`): nothing would
+  show that the statement left out calls a version inside one affected; a scheme's product keeps them beside its unread row. A
+  record's versionType that names one of the reader's own marks ("record-lost") is no type. An entry naming a Windows release in Microsoft's words ("Windows 11 Version 26H2", "Windows Server 2025
   (Server Core installation)") is that release's NVD product (o:microsoft:windows_11_26h2, `windowsRelease` through core/winrel, the
   learned releases too), read by the generic comparison and findings' Windows rules although Microsoft is one of `recordSkipVendors`
   (`windowsReleaseRow`), and an exploited-list entry of Microsoft's Windows reads the record's rows of every Windows release
   (`KEVRecordRows`). An entry that names a package of a collection in place of a vendor and product ("collectionURL":
   "https://github.com/util-linux/util-linux", "packageName": "util-linux") is the package's project when the collection is its own
-  repository (an https address whose last part is the package's name): the catalogue's product of that source package name, by its NVD
-  CPE (`packageIdentity`); a package of a distribution's or an ecosystem's collection names no product the reader can tell, as before.
+  source repository (`sourceRepository`: a code host's owner/repository, github.com, gitlab.com, a GitLab of its own, bitbucket.org,
+  codeberg.org, or a git repository's address ending in the name and ".git"): the catalogue's product of that source package name, by
+  its NVD CPE (`packageIdentity`); a package of a distribution's or an ecosystem's collection ("https://hackage.haskell.org/package/zlib",
+  whose names are the ecosystem's own) names no product the reader can tell, as before.
   The exploited-list view names a product the catalogue knows as the catalogue's view does (`MatchName`), so a line named only by NVD's
   CPE ("cpe:2.3:a:apache:http_server:2.4.62", a scanned service) reads the vendor's record as its own product's
   (`TestCVE5Golden_ExploitedListRowsReachALineNamedByItsCPE`). `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`,
-  `TestCVE5Golden_TheVendorsUnaffectedRangeClosesAWrongFinding` (cmd/vedette), `TestParseCVERecord_Ranges`,
-  `TestParseCVERecord_VendorRows`.
+  `TestCVE5Golden_TheVendorsUnaffectedRangeClosesAWrongFinding`, `TestCVE5Gate_TheVendorsStatedRangeCloses` (cmd/vedette),
+  `TestParseCVERecord_Ranges`, `TestParseCVERecord_VendorRows`, `TestComplementEntry_Refuses`, `TestMergeUnaffected_OnlyTheFirstReleaseCandidate`,
+  `TestDegenerateRead`, `TestDescribedSystems`, `TestDescribedAside`, `TestOnlyUnaffected`, `TestPackageIdentity_SourceRepositoryOnly`,
+  `TestParseCVERecord_StatedRangesOfALostProduct`.
   Every product's record keeps the ranges its entries state unaffected as rows of their own (`unaffectedRows`), which no reader of
   affected ranges reads: for a product with a version scheme the scheme reads them (`StatementScheme`), for any other the generic
   comparison as the vendor's stated ranges (`Range.UnaffectedRow`, `MatchRead.Unaffected`, findings `Vuln.StatedUnaffected`), each only

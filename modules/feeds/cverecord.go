@@ -240,7 +240,7 @@ func ParseCVERecord(data []byte, cve string) (CVERecord, error) {
 			out.SSVC = ssvcOf(c)
 		}
 	}
-	out.Ranges, out.Skipped, out.StatedDropped = recordRanges(cve, out.Assigner, cna.Affected, r.Containers.ADP)
+	out.Ranges, out.Skipped, out.StatedDropped = recordRanges(cve, out.Assigner, out.Description, cna.Affected, r.Containers.ADP)
 	return out, nil
 }
 

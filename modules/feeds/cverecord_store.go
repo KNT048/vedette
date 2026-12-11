@@ -340,6 +340,9 @@ WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')`+filter+`
 		}
 		for _, per := range groupByCVE(got) {
 			cve := per[0].CVE
+			if nvd[cve] {
+				per = describedAside(per) // NVD's rows decide instead of the CNA's "X lessThan X" (matchRows)
+			}
 			if rows, source := KEVRecordRows(per, owners[cve].vendor, owners[cve].product); len(rows) > 0 {
 				aff[cve], src[cve] = rows, source
 			}

@@ -268,7 +268,9 @@ func afterForkCheck(g gitRepo, base, head, fork string, paths, allow []string) (
 		after[sha] = !in
 		return !in, err
 	}
-	allowed := func(sha string) bool { return slices.ContainsFunc(allow, func(a string) bool { return strings.HasPrefix(sha, a) }) }
+	allowed := func(sha string) bool {
+		return slices.ContainsFunc(allow, func(a string) bool { return strings.HasPrefix(sha, a) })
+	}
 	type key struct{ sha, file string }
 	dropped, back := map[key]int{}, map[key]int{}
 	for _, f := range paths {
@@ -367,7 +369,9 @@ func afterForkCheck(g gitRepo, base, head, fork string, paths, allow []string) (
 		found = append(found, revertFinding{k.file, k.sha, strings.TrimSpace(string(subject)),
 			fmt.Sprintf("drops %d and puts back %d lines of it, which reached main after this branch forked", dn, bn)})
 	}
-	slices.SortFunc(found, func(a, b revertFinding) int { return cmp.Or(strings.Compare(a.File, b.File), strings.Compare(a.SHA, b.SHA)) })
+	slices.SortFunc(found, func(a, b revertFinding) int {
+		return cmp.Or(strings.Compare(a.File, b.File), strings.Compare(a.SHA, b.SHA))
+	})
 	return found, nil
 }
 

@@ -659,7 +659,7 @@ func TestUnread_AnUndecidedWordPressCVEStaysOpen(t *testing.T) {
 		t.Fatalf("a version the comparison could not decide closed the plugin's CVE: %s", state())
 	}
 	if !slices.ContainsFunc(r.NotChecked, func(l NotCheckedRow) bool {
-		return l.Text == "CVE-2020-25213 on the WordPress plugin wp-file-manager of "+ipA+" stays open until it is marked patched: the comparison could not decide it. Made up: version 6.9-beta does not compare."
+		return l.Text == "CVE-2020-25213 on the WordPress plugin wp-file-manager of "+ipA+" stays open until a scan can decide it or it is marked patched. Made up: version 6.9-beta does not compare."
 	}) {
 		t.Fatalf("no line names the held CVE: %+v", r.NotChecked)
 	}

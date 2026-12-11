@@ -138,8 +138,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   for and could neither match nor prove not to apply (`Matches.Held`: about what the port runs, by the list's key (a vendor's
   "Multiple Products" entry for each product of the vendor) or a row of NVD or of the CVE record naming its vendor and product, and
   undecided whatever the kind: only the product name matched, NVD lists exact releases only, the platform
-  is not known…) stays open, named in a "Not checked" line that says what was read and why it is undecided (`heldMatchLines`), so a
-  person who knows the port runs a fixed release marks it patched; a port the comparison did not look up (`ComparedPorts`: no
+  is not known…) stays open, named in a "Not checked" line that says what was read and why it is undecided (`heldMatchLines`), until
+  a scan can decide it or a person who knows the port runs a fixed release marks it patched (one issue per CVE and port: a CVE held
+  by one reading of the port, nmap's or a header's, stays open although the other decided it; while it is held, a domain on that
+  address does not reuse the IP target's run there); a port the comparison did not look up (`ComparedPorts`: no
   exploited CVE listed under its name today) closes an issue only once another product than the issue's runs there
   (`productChanged`) (`TestUnread_AnUndecidedCVEStaysOpenAndSaysWhy`, `cmd/vedette` `TestExposureMatcher_HeldPairs`); a version ZAP read in a Server or X-Powered-By header only where that header showed
   a version of the same product that the comparison decided (`webCompared`), or nmap read that product's version on a port the

@@ -1100,7 +1100,7 @@ func heldMatchLines(ctx context.Context, tx *sql.Tx, w scanWrite) ([]NotCheckedR
 		if err := rows.Scan(&key, &ip, &port); err != nil {
 			return nil, fmt.Errorf("match issues held: %w", err)
 		}
-		cve, where := key, fmt.Sprintf("port %d", port)
+		cve, where := key, ""
 		why, ok := w.c.wpHeld[key]
 		if c, _, wp := strings.Cut(key, keyWPMatch); wp {
 			component, site, _ := wpKeyOf(EngineMatch, key)
@@ -1110,13 +1110,15 @@ func heldMatchLines(ctx context.Context, tx *sql.Tx, w scanWrite) ([]NotCheckedR
 				where = "WordPress on " + site
 			}
 		} else if ip != "" {
+			// the address too: a domain's two addresses may both serve the port
+			where = fmt.Sprintf("%s port %d", ip, port)
 			why, ok = held[portKey(ip, port)+"|"+key]
 		}
 		if !ok {
 			continue
 		}
-		// what to do first, then why: a long reason is cut, never the step
-		head := fmt.Sprintf("%s on %s stays open until it is marked patched: the comparison could not decide it. ", cve, where)
+		// what closes it first, then why: a long reason is cut, never the step
+		head := fmt.Sprintf("%s on %s stays open until a scan can decide it or it is marked patched. ", cve, where)
 		why = strings.TrimSuffix(strings.TrimSpace(why), ".")
 		switch room := maxLineText - len(head) - 1; {
 		case why == "":

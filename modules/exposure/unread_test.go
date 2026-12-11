@@ -801,11 +801,11 @@ func TestUnread_AnUndecidedCVEStaysOpenAndSaysWhy(t *testing.T) {
 	}
 	line := ""
 	for _, r := range out.held {
-		if strings.HasPrefix(r.Text, cve+" on port 80 ") {
+		if strings.HasPrefix(r.Text, cve+" on "+ip+" port 80 ") {
 			line = r.Text
 		}
 	}
-	if !strings.Contains(line, why) || !strings.Contains(line, " stays open until it is marked patched") {
+	if !strings.Contains(line, why) || !strings.Contains(line, " stays open until a scan can decide it or it is marked patched. ") {
 		t.Fatalf("held lines = %+v", out.held)
 	}
 	m.m = Matches{Listed: 1500, Unlisted: []string{"Apache httpd (apache:http_server)"}} // looked up nothing: no entry under its name today

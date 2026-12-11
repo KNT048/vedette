@@ -59,6 +59,43 @@ func TestApplyPublicSignals_WritesOnlyTheRowsThatChanged(t *testing.T) {
 	if got := apply(epoch0.Add(48*time.Hour), changed); !slices.Equal(got, want) {
 		t.Fatalf("changed index named %v, want %v", got, want)
 	}
+	type stored struct {
+		first, url, detail string
+		qualifies          bool
+	}
+	read := func(cve string) stored {
+		t.Helper()
+		var g stored
+		var d sql.NullString
+		if err := db.Reader().QueryRowContext(ctx, `SELECT first_seen, qualifies, url, detail FROM feeds_signal WHERE source = ? AND cve = ?`, pocGitHubFeedID, cve).Scan(&g.first, &g.qualifies, &g.url, &d); err != nil {
+			t.Fatal(err)
+		}
+		g.detail = d.String
+		return g
+	}
+	if g := read("CVE-2026-0002"); g.url != "https://example.test/b" || g.detail != `{"repos":2}` || !g.qualifies {
+		t.Errorf("re-addressed row stored as %+v", g)
+	}
+	if g := read("CVE-2026-0004"); !g.qualifies || g.url != "https://example.test/CVE-2026-0004" {
+		t.Errorf("newly qualifying row stored as %+v", g)
+	}
+	if g := read("CVE-2026-0005"); !g.qualifies || g.first != "2026-11-09T08:00:00.000Z" || g.url != "https://example.test/CVE-2026-0005" || g.detail != `{"repos":2}` {
+		t.Errorf("added row stored as %+v", g)
+	}
+	if got := apply(epoch0.Add(72*time.Hour), changed); len(got) != 0 {
+		t.Fatalf("the changed index again named %v: a value was not stored", got)
+	}
+	detailOnly := index("https://example.test/b", true, "CVE-2026-0001", "CVE-2026-0002", "CVE-2026-0004", "CVE-2026-0005")
+	detailOnly[0].Detail = `{"repos":3}`
+	if got := apply(epoch0.Add(96*time.Hour), detailOnly); !slices.Equal(got, []string{"CVE-2026-0001"}) {
+		t.Fatalf("a detail-only change named %v", got)
+	}
+	if g := read("CVE-2026-0001"); g.detail != `{"repos":3}` {
+		t.Errorf("detail stored as %q", g.detail)
+	}
+	if got := apply(epoch0.Add(120*time.Hour), detailOnly); len(got) != 0 {
+		t.Fatalf("the detail-only index again named %v", got)
+	}
 	if n := count(t, db, `SELECT count(*) FROM feeds_signal WHERE source = ? AND cve = 'CVE-2026-0003'`, pocGitHubFeedID); n != 0 {
 		t.Errorf("a dropped CVE's row stayed")
 	}
@@ -120,6 +157,16 @@ func TestApplyTemplates_WritesOnlyTheRowsThatChanged(t *testing.T) {
 	list = []Template{{CVE: "CVE-2026-0001", URL: "https://example.test/one"}, {CVE: "CVE-2026-0003", URL: "https://example.test/3"}}
 	if got, want := apply(epoch0.Add(48*time.Hour), list), []string{"CVE-2026-0001", "CVE-2026-0002", "CVE-2026-0003"}; !slices.Equal(got, want) {
 		t.Fatalf("changed templates named %v, want %v", got, want)
+	}
+	if got := apply(epoch0.Add(72*time.Hour), list); len(got) != 0 {
+		t.Fatalf("the changed templates again named %v: a value was not stored", got)
+	}
+	var url string
+	if err := db.Reader().QueryRowContext(ctx, `SELECT url FROM feeds_signal WHERE cve = 'CVE-2026-0001' AND source = 'nuclei-templates'`).Scan(&url); err != nil || url != "https://example.test/one" {
+		t.Fatalf("url %q %v", url, err)
+	}
+	if err := db.Reader().QueryRowContext(ctx, `SELECT url FROM feeds_signal WHERE cve = 'CVE-2026-0003' AND source = 'nuclei-templates'`).Scan(&url); err != nil || url != "https://example.test/3" {
+		t.Fatalf("added url %q %v", url, err)
 	}
 	var first string
 	if err := db.Reader().QueryRowContext(ctx, `SELECT first_seen FROM feeds_signal WHERE cve = 'CVE-2026-0001' AND source = 'nuclei-templates'`).Scan(&first); err != nil || first != "2026-11-09T08:00:00.000Z" {

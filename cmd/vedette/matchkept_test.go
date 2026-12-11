@@ -166,7 +166,6 @@ func TestWiringKeptMatchEntriesFollowEveryWrite(t *testing.T) {
 	now := store.FormatTS(time.Now())
 	step("a public-exploit index names the switch's CVE", exec(`INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies, url)
 VALUES ('CVE-2026-93003', 'public_exploit', 'exploit-db', ?, ?, ?, 1, 'https://example.test/1')`, now, now, now), []string{"CVE-2026-93003"})
-	step("the same index pulled again (no row written)", nil, []string{})
 	step("one signal's address changed", exec(`UPDATE feeds_signal SET url = 'https://example.test/2', last_seen = ? WHERE cve = 'CVE-2026-93003' AND source = 'exploit-db'`, now),
 		[]string{"CVE-2026-93003"})
 	step("the signal dropped from the index", exec(`DELETE FROM feeds_signal WHERE cve = 'CVE-2026-93003' AND source = 'exploit-db'`), []string{"CVE-2026-93003"})

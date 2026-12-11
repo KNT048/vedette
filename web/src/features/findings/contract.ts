@@ -237,8 +237,6 @@ export const PAGE_DEFAULT = 20
 export const PAGE_MAX = 100
 /** Home's "Fix first" list and its trend. */
 export const FIRST_TOP = 5
-/** Removed with Overview.public: kept only until the web stops reading it. */
-export const PUBLIC_TOP = 5
 export const TREND_DAYS = 30
 
 export const DeviceRef = z.object({
@@ -249,10 +247,10 @@ export const DeviceRef = z.object({
   added: z.boolean().describe('false = "Not added yet": nobody added this device; its card offers Add device and Ignore'),
   ignored: z.boolean().describe('A person ignored the device: its findings are left out of every list and count except the Ignored devices tab'),
   public: z.object({
-    target_id: z.string().describe('The External exposure target (link: /exposure/targets/<target_id>)'),
+    target_id: z.string().describe('The External exposure target (its page: /exposure/<target_id>)'),
     kind: z.enum(['ip', 'domain']),
     parent: z.string().nullable().describe('The domain a discovered name sits under ("under example.com"); null for a target a person added'),
-  }).nullable().optional().describe('A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory'),
+  }).nullable().describe('A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory'),
 })
 export const SoftwareRef = z.object({
   id: z.string().describe('The software line of the device (inventory)'),
@@ -649,7 +647,7 @@ export const View = z.object({
   ai_check: PossibleCheck.nullable().describe('A finding a person confirmed from an AI proposal, or one the AI\'s reading of the vendor\'s statement opened (range origin ai_read, reading set: labelled "Read by AI from <host>", rejected in one click): the AI\'s check it rests on (the pages it read, its quote, the model; its confirmation level still comes from how the version is known). null for any other finding'),
   identity: AiIdentity.nullable().describe('A finding opened through a product chosen for its software: labelled "Identified by AI as <title>" or "Identified from package metadata as <title>", with "Not this product". null for any other finding'),
   other_hardware: OtherHardware.nullable().describe('An open finding whose CVE the vendor\'s own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that evidence as its note. null otherwise and once handled'),
-  public: PublicFacts.nullable().optional().describe('A public target\'s finding: what External exposure states of it. null (or absent) for a finding of the box'),
+  public: PublicFacts.nullable().describe('A public target\'s finding: what External exposure states of it. null for a finding of the box'),
 }).describe('A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields')
 export const FirstItem = z.object({ device: DeviceRef, block: FixBlock })
 export const Undecided = z.object({
@@ -825,21 +823,7 @@ export const Overview = z.object({
     affected: StatusCounts.describe('Devices with an open finding by their most urgent status, the Vedette box included (it carries no badge, but its findings count like any device\'s): "3 open findings on 1 device"'),
   }),
   possible: PossibleCounts.describe('Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings · 16 possible"'),
-  public: z.object({
-    exploited: z.number().int().min(0).describe('Open issues of the public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible'),
-    strong: z.number().int().min(0).describe('Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or OpenVAS with QoD 95 or more)'),
-    items: z.array(z.object({
-      issue_id: z.string(),
-      target: z.object({ id: z.string(), value: z.string(), kind: z.enum(['domain', 'ip']) }),
-      host: z.string(), port: z.number().int().min(1).max(65535).nullable(),
-      cves: z.array(cve).min(1), title: z.string(), severity: Severity,
-      basis: z.enum(['version', 'product', 'js_library', 'template', 'openvas']), backport: z.boolean(),
-      qod: z.number().int().min(0).max(100).nullable(), strong: z.boolean(), ransomware: z.boolean(),
-      product: z.string().nullable(), version: z.string().nullable(), fixed_in: z.string().nullable(),
-      first_seen: iso, last_seen: iso,
-    })).max(PUBLIC_TOP).describe('The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue)'),
-  }).nullable().optional().describe('Removed: never sent. The public targets\' findings are in open and every count with them (DeviceRef.public); kept in the schema only until the web stops reading it'),
-  public_review: z.number().int().min(0).optional().describe('The public targets\' exploited CVEs whose evidence does not prove the flaw (a version that does not compare, a possible backport, a library\'s version): Needs review lists them (GET /findings/public-review), counted apart from the open findings, like possible. Always sent by the box; optional only until the mocks carry it'),
+  public_review: z.number().int().min(0).describe('The public targets\' exploited CVEs whose evidence does not prove the flaw (a version that does not compare, a possible backport, a library\'s version): Needs review lists them (GET /findings/public-review), counted apart from the open findings, like possible'),
   held: z.array(z.object({ cause: HeldCause, count: z.number().int().min(1) })).describe('Of the open findings (devices not ignored), those held open because nothing proves them gone, by cause, the most first; empty when none'),
   mitigations: z.object({
     total: z.number().int().min(0).describe('Findings a person marked mitigated (devices not ignored): still affected, never counted as closed'),

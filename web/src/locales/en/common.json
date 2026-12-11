@@ -209,6 +209,7 @@
     "line": "{{status}} by {{by}} ({{date}})",
     "lineHow": "{{status}} by {{by}}: {{how}} ({{date}})",
     "by": "By {{by}} ({{date}})",
+    "gone": "No longer found by a scan ({{date}})",
     "byHow": "By {{by}}: {{how}} ({{date}})",
     "withNote": "{{line}}: {{note}}",
     "how": {
@@ -603,13 +604,7 @@
       "template": "Confirmed by a check",
       "openvasSure": "Confirmed by OpenVAS",
       "openvas": "OpenVAS, by version: may be a false alarm"
-    },
-    "ransomware": "Ransomware",
-    "ransomwareHint": "CISA lists one of its CVEs as used in ransomware campaigns.",
-    "update": "Update {{product}}",
-    "updateTo": "Update {{product}} to {{version}} or later",
-    "external": "External",
-    "externalHint": "On one of your public addresses, found by the External exposure scan"
+    }
   },
   "outcome": {
     "closed_one": "{{count}} finding closed",

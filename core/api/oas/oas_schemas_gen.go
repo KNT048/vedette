@@ -88176,8 +88176,8 @@ type FindingsGetFindingsAnsweredOKItemsItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -88211,7 +88211,7 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) GetPublic() OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic {
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) GetPublic() NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic {
 	return s.Public
 }
 
@@ -88246,7 +88246,7 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) SetPublic(val OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) {
+func (s *FindingsGetFindingsAnsweredOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) {
 	s.Public = val
 }
 
@@ -88904,7 +88904,7 @@ type FindingsGetFindingsAnsweredOKItemsItemDevicePublic struct {
 	Kind FindingsGetFindingsAnsweredOKItemsItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -91905,8 +91905,8 @@ type FindingsGetFindingsDevicesOKItemsItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsDevicesOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -91940,7 +91940,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsDevicesOKItemsItemDevice) GetPublic() OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic {
+func (s *FindingsGetFindingsDevicesOKItemsItemDevice) GetPublic() NilFindingsGetFindingsDevicesOKItemsItemDevicePublic {
 	return s.Public
 }
 
@@ -91975,7 +91975,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsDevicesOKItemsItemDevice) SetPublic(val OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) {
+func (s *FindingsGetFindingsDevicesOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) {
 	s.Public = val
 }
 
@@ -92633,7 +92633,7 @@ type FindingsGetFindingsDevicesOKItemsItemDevicePublic struct {
 	Kind FindingsGetFindingsDevicesOKItemsItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -93297,8 +93297,8 @@ type FindingsGetFindingsFixesOKItemsItemItemsItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -93332,7 +93332,7 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) GetPublic() OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) GetPublic() NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
 	return s.Public
 }
 
@@ -93367,7 +93367,7 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) SetName(val string)
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) SetPublic(val OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevice) SetPublic(val NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) {
 	s.Public = val
 }
 
@@ -94025,7 +94025,7 @@ type FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic struct {
 	Kind FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -94821,8 +94821,8 @@ type FindingsGetFindingsHandledOKItemsItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsHandledOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -94856,7 +94856,7 @@ func (s *FindingsGetFindingsHandledOKItemsItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsHandledOKItemsItemDevice) GetPublic() OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic {
+func (s *FindingsGetFindingsHandledOKItemsItemDevice) GetPublic() NilFindingsGetFindingsHandledOKItemsItemDevicePublic {
 	return s.Public
 }
 
@@ -94891,7 +94891,7 @@ func (s *FindingsGetFindingsHandledOKItemsItemDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsHandledOKItemsItemDevice) SetPublic(val OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) {
+func (s *FindingsGetFindingsHandledOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsHandledOKItemsItemDevicePublic) {
 	s.Public = val
 }
 
@@ -95549,7 +95549,7 @@ type FindingsGetFindingsHandledOKItemsItemDevicePublic struct {
 	Kind FindingsGetFindingsHandledOKItemsItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -101276,9 +101276,8 @@ type FindingsGetFindingsIDViewOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsGetFindingsIDViewOKOtherHardware `json:"other_hardware"`
-	// A public target's finding: what External exposure states of it. null (or absent) for a finding of
-	// the box.
-	Public OptNilFindingsGetFindingsIDViewOKPublic `json:"public"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsGetFindingsIDViewOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsGetFindingsIDViewOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -101361,7 +101360,7 @@ func (s *FindingsGetFindingsIDViewOK) GetOtherHardware() NilFindingsGetFindingsI
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsIDViewOK) GetPublic() OptNilFindingsGetFindingsIDViewOKPublic {
+func (s *FindingsGetFindingsIDViewOK) GetPublic() NilFindingsGetFindingsIDViewOKPublic {
 	return s.Public
 }
 
@@ -101461,7 +101460,7 @@ func (s *FindingsGetFindingsIDViewOK) SetOtherHardware(val NilFindingsGetFinding
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsIDViewOK) SetPublic(val OptNilFindingsGetFindingsIDViewOKPublic) {
+func (s *FindingsGetFindingsIDViewOK) SetPublic(val NilFindingsGetFindingsIDViewOKPublic) {
 	s.Public = val
 }
 
@@ -103044,8 +103043,8 @@ type FindingsGetFindingsIDViewOKDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsIDViewOKDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsIDViewOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -103079,7 +103078,7 @@ func (s *FindingsGetFindingsIDViewOKDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsIDViewOKDevice) GetPublic() OptNilFindingsGetFindingsIDViewOKDevicePublic {
+func (s *FindingsGetFindingsIDViewOKDevice) GetPublic() NilFindingsGetFindingsIDViewOKDevicePublic {
 	return s.Public
 }
 
@@ -103114,7 +103113,7 @@ func (s *FindingsGetFindingsIDViewOKDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsIDViewOKDevice) SetPublic(val OptNilFindingsGetFindingsIDViewOKDevicePublic) {
+func (s *FindingsGetFindingsIDViewOKDevice) SetPublic(val NilFindingsGetFindingsIDViewOKDevicePublic) {
 	s.Public = val
 }
 
@@ -103772,7 +103771,7 @@ type FindingsGetFindingsIDViewOKDevicePublic struct {
 	Kind FindingsGetFindingsIDViewOKDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -108367,14 +108366,10 @@ type FindingsGetFindingsOverviewOK struct {
 	// Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings
 	// · 16 possible".
 	Possible FindingsGetFindingsOverviewOKPossible `json:"possible"`
-	// Removed: never sent. The public targets' findings are in open and every count with them
-	// (DeviceRef.public); kept in the schema only until the web stops reading it.
-	Public OptNilFindingsGetFindingsOverviewOKPublic `json:"public"`
 	// The public targets' exploited CVEs whose evidence does not prove the flaw (a version that does not
 	// compare, a possible backport, a library's version): Needs review lists them (GET
-	// /findings/public-review), counted apart from the open findings, like possible. Always sent by the
-	// box; optional only until the mocks carry it.
-	PublicReview OptInt `json:"public_review"`
+	// /findings/public-review), counted apart from the open findings, like possible.
+	PublicReview int `json:"public_review"`
 	// A newer answer is being counted (the findings or notify changed, or nobody looked at Home for a
 	// while): these counts are those of generated_at; ask again in a few seconds.
 	Stale bool `json:"stale"`
@@ -108447,13 +108442,8 @@ func (s *FindingsGetFindingsOverviewOK) GetPossible() FindingsGetFindingsOvervie
 	return s.Possible
 }
 
-// GetPublic returns the value of Public.
-func (s *FindingsGetFindingsOverviewOK) GetPublic() OptNilFindingsGetFindingsOverviewOKPublic {
-	return s.Public
-}
-
 // GetPublicReview returns the value of PublicReview.
-func (s *FindingsGetFindingsOverviewOK) GetPublicReview() OptInt {
+func (s *FindingsGetFindingsOverviewOK) GetPublicReview() int {
 	return s.PublicReview
 }
 
@@ -108532,13 +108522,8 @@ func (s *FindingsGetFindingsOverviewOK) SetPossible(val FindingsGetFindingsOverv
 	s.Possible = val
 }
 
-// SetPublic sets the value of Public.
-func (s *FindingsGetFindingsOverviewOK) SetPublic(val OptNilFindingsGetFindingsOverviewOKPublic) {
-	s.Public = val
-}
-
 // SetPublicReview sets the value of PublicReview.
-func (s *FindingsGetFindingsOverviewOK) SetPublicReview(val OptInt) {
+func (s *FindingsGetFindingsOverviewOK) SetPublicReview(val int) {
 	s.PublicReview = val
 }
 
@@ -108919,8 +108904,8 @@ type FindingsGetFindingsOverviewOKExploitedNewestDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -108954,7 +108939,7 @@ func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetPublic() OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetPublic() NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
 	return s.Public
 }
 
@@ -108989,7 +108974,7 @@ func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetName(val string)
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetPublic(val OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) {
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetPublic(val NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) {
 	s.Public = val
 }
 
@@ -109647,7 +109632,7 @@ type FindingsGetFindingsOverviewOKExploitedNewestDevicePublic struct {
 	Kind FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -111526,8 +111511,8 @@ type FindingsGetFindingsOverviewOKFirstItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsOverviewOKFirstItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -111561,7 +111546,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsOverviewOKFirstItemDevice) GetPublic() OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic {
+func (s *FindingsGetFindingsOverviewOKFirstItemDevice) GetPublic() NilFindingsGetFindingsOverviewOKFirstItemDevicePublic {
 	return s.Public
 }
 
@@ -111596,7 +111581,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsOverviewOKFirstItemDevice) SetPublic(val OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) {
+func (s *FindingsGetFindingsOverviewOKFirstItemDevice) SetPublic(val NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) {
 	s.Public = val
 }
 
@@ -112254,7 +112239,7 @@ type FindingsGetFindingsOverviewOKFirstItemDevicePublic struct {
 	Kind FindingsGetFindingsOverviewOKFirstItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -113081,438 +113066,6 @@ func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVendorSilent(val int) {
 // SetVersionNeeded sets the value of VersionNeeded.
 func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVersionNeeded(val int) {
 	s.VersionNeeded = val
-}
-
-type FindingsGetFindingsOverviewOKPublic struct {
-	// Open issues of the public targets (External exposure) that name a CVE an exploited list names now,
-	// one per issue (a CVE on a port): counted apart from the open findings, like possible.
-	Exploited int `json:"exploited"`
-	// The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue).
-	Items []FindingsGetFindingsOverviewOKPublicItemsItem `json:"items"`
-	// Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or
-	// OpenVAS with QoD 95 or more).
-	Strong int `json:"strong"`
-}
-
-// GetExploited returns the value of Exploited.
-func (s *FindingsGetFindingsOverviewOKPublic) GetExploited() int {
-	return s.Exploited
-}
-
-// GetItems returns the value of Items.
-func (s *FindingsGetFindingsOverviewOKPublic) GetItems() []FindingsGetFindingsOverviewOKPublicItemsItem {
-	return s.Items
-}
-
-// GetStrong returns the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublic) GetStrong() int {
-	return s.Strong
-}
-
-// SetExploited sets the value of Exploited.
-func (s *FindingsGetFindingsOverviewOKPublic) SetExploited(val int) {
-	s.Exploited = val
-}
-
-// SetItems sets the value of Items.
-func (s *FindingsGetFindingsOverviewOKPublic) SetItems(val []FindingsGetFindingsOverviewOKPublicItemsItem) {
-	s.Items = val
-}
-
-// SetStrong sets the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublic) SetStrong(val int) {
-	s.Strong = val
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItem struct {
-	Backport   bool                                                 `json:"backport"`
-	Basis      FindingsGetFindingsOverviewOKPublicItemsItemBasis    `json:"basis"`
-	Cves       []string                                             `json:"cves"`
-	FirstSeen  time.Time                                            `json:"first_seen"`
-	FixedIn    NilString                                            `json:"fixed_in"`
-	Host       string                                               `json:"host"`
-	IssueID    string                                               `json:"issue_id"`
-	LastSeen   time.Time                                            `json:"last_seen"`
-	Port       NilInt                                               `json:"port"`
-	Product    NilString                                            `json:"product"`
-	Qod        NilInt                                               `json:"qod"`
-	Ransomware bool                                                 `json:"ransomware"`
-	Severity   FindingsGetFindingsOverviewOKPublicItemsItemSeverity `json:"severity"`
-	Strong     bool                                                 `json:"strong"`
-	Target     FindingsGetFindingsOverviewOKPublicItemsItemTarget   `json:"target"`
-	Title      string                                               `json:"title"`
-	Version    NilString                                            `json:"version"`
-}
-
-// GetBackport returns the value of Backport.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetBackport() bool {
-	return s.Backport
-}
-
-// GetBasis returns the value of Basis.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetBasis() FindingsGetFindingsOverviewOKPublicItemsItemBasis {
-	return s.Basis
-}
-
-// GetCves returns the value of Cves.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetCves() []string {
-	return s.Cves
-}
-
-// GetFirstSeen returns the value of FirstSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetFirstSeen() time.Time {
-	return s.FirstSeen
-}
-
-// GetFixedIn returns the value of FixedIn.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetFixedIn() NilString {
-	return s.FixedIn
-}
-
-// GetHost returns the value of Host.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetHost() string {
-	return s.Host
-}
-
-// GetIssueID returns the value of IssueID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetIssueID() string {
-	return s.IssueID
-}
-
-// GetLastSeen returns the value of LastSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetLastSeen() time.Time {
-	return s.LastSeen
-}
-
-// GetPort returns the value of Port.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetPort() NilInt {
-	return s.Port
-}
-
-// GetProduct returns the value of Product.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetProduct() NilString {
-	return s.Product
-}
-
-// GetQod returns the value of Qod.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetQod() NilInt {
-	return s.Qod
-}
-
-// GetRansomware returns the value of Ransomware.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetRansomware() bool {
-	return s.Ransomware
-}
-
-// GetSeverity returns the value of Severity.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetSeverity() FindingsGetFindingsOverviewOKPublicItemsItemSeverity {
-	return s.Severity
-}
-
-// GetStrong returns the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetStrong() bool {
-	return s.Strong
-}
-
-// GetTarget returns the value of Target.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetTarget() FindingsGetFindingsOverviewOKPublicItemsItemTarget {
-	return s.Target
-}
-
-// GetTitle returns the value of Title.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetTitle() string {
-	return s.Title
-}
-
-// GetVersion returns the value of Version.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetVersion() NilString {
-	return s.Version
-}
-
-// SetBackport sets the value of Backport.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetBackport(val bool) {
-	s.Backport = val
-}
-
-// SetBasis sets the value of Basis.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetBasis(val FindingsGetFindingsOverviewOKPublicItemsItemBasis) {
-	s.Basis = val
-}
-
-// SetCves sets the value of Cves.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetCves(val []string) {
-	s.Cves = val
-}
-
-// SetFirstSeen sets the value of FirstSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetFirstSeen(val time.Time) {
-	s.FirstSeen = val
-}
-
-// SetFixedIn sets the value of FixedIn.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetFixedIn(val NilString) {
-	s.FixedIn = val
-}
-
-// SetHost sets the value of Host.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetHost(val string) {
-	s.Host = val
-}
-
-// SetIssueID sets the value of IssueID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetIssueID(val string) {
-	s.IssueID = val
-}
-
-// SetLastSeen sets the value of LastSeen.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetLastSeen(val time.Time) {
-	s.LastSeen = val
-}
-
-// SetPort sets the value of Port.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetPort(val NilInt) {
-	s.Port = val
-}
-
-// SetProduct sets the value of Product.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetProduct(val NilString) {
-	s.Product = val
-}
-
-// SetQod sets the value of Qod.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetQod(val NilInt) {
-	s.Qod = val
-}
-
-// SetRansomware sets the value of Ransomware.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetRansomware(val bool) {
-	s.Ransomware = val
-}
-
-// SetSeverity sets the value of Severity.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetSeverity(val FindingsGetFindingsOverviewOKPublicItemsItemSeverity) {
-	s.Severity = val
-}
-
-// SetStrong sets the value of Strong.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetStrong(val bool) {
-	s.Strong = val
-}
-
-// SetTarget sets the value of Target.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetTarget(val FindingsGetFindingsOverviewOKPublicItemsItemTarget) {
-	s.Target = val
-}
-
-// SetTitle sets the value of Title.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetVersion sets the value of Version.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetVersion(val NilString) {
-	s.Version = val
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemBasis string
-
-const (
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "version"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "product"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary FindingsGetFindingsOverviewOKPublicItemsItemBasis = "js_library"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate  FindingsGetFindingsOverviewOKPublicItemsItemBasis = "template"
-	FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "openvas"
-)
-
-// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemBasis values.
-func (FindingsGetFindingsOverviewOKPublicItemsItemBasis) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemBasis {
-	return []FindingsGetFindingsOverviewOKPublicItemsItemBasis{
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate,
-		FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsOverviewOKPublicItemsItemBasis) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemBasis) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsOverviewOKPublicItemsItemBasis(data) {
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemSeverity string
-
-const (
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "critical"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh     FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "high"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium   FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "medium"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow      FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "low"
-	FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo     FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "info"
-)
-
-// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemSeverity values.
-func (FindingsGetFindingsOverviewOKPublicItemsItemSeverity) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemSeverity {
-	return []FindingsGetFindingsOverviewOKPublicItemsItemSeverity{
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow,
-		FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsOverviewOKPublicItemsItemSeverity) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemSeverity) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsOverviewOKPublicItemsItemSeverity(data) {
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemTarget struct {
-	ID    string                                                 `json:"id"`
-	Kind  FindingsGetFindingsOverviewOKPublicItemsItemTargetKind `json:"kind"`
-	Value string                                                 `json:"value"`
-}
-
-// GetID returns the value of ID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetID() string {
-	return s.ID
-}
-
-// GetKind returns the value of Kind.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetKind() FindingsGetFindingsOverviewOKPublicItemsItemTargetKind {
-	return s.Kind
-}
-
-// GetValue returns the value of Value.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetValue() string {
-	return s.Value
-}
-
-// SetID sets the value of ID.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetID(val string) {
-	s.ID = val
-}
-
-// SetKind sets the value of Kind.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetKind(val FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) {
-	s.Kind = val
-}
-
-// SetValue sets the value of Value.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetValue(val string) {
-	s.Value = val
-}
-
-type FindingsGetFindingsOverviewOKPublicItemsItemTargetKind string
-
-const (
-	FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain FindingsGetFindingsOverviewOKPublicItemsItemTargetKind = "domain"
-	FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP     FindingsGetFindingsOverviewOKPublicItemsItemTargetKind = "ip"
-)
-
-// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemTargetKind values.
-func (FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemTargetKind {
-	return []FindingsGetFindingsOverviewOKPublicItemsItemTargetKind{
-		FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain,
-		FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsOverviewOKPublicItemsItemTargetKind(data) {
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain
-		return nil
-	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP:
-		*s = FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 type FindingsGetFindingsPossibleAuditOK struct {
@@ -116664,8 +116217,8 @@ type FindingsGetFindingsPossibleOKItemsItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsPossibleOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -116699,7 +116252,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsPossibleOKItemsItemDevice) GetPublic() OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic {
+func (s *FindingsGetFindingsPossibleOKItemsItemDevice) GetPublic() NilFindingsGetFindingsPossibleOKItemsItemDevicePublic {
 	return s.Public
 }
 
@@ -116734,7 +116287,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsPossibleOKItemsItemDevice) SetPublic(val OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) {
+func (s *FindingsGetFindingsPossibleOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) {
 	s.Public = val
 }
 
@@ -117392,7 +116945,7 @@ type FindingsGetFindingsPossibleOKItemsItemDevicePublic struct {
 	Kind FindingsGetFindingsPossibleOKItemsItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -118376,8 +117929,8 @@ type FindingsGetFindingsPublicReviewOKItemsItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -118411,7 +117964,7 @@ func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetPublic() OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) GetPublic() NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
 	return s.Public
 }
 
@@ -118446,7 +117999,7 @@ func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetPublic(val OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) {
+func (s *FindingsGetFindingsPublicReviewOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) {
 	s.Public = val
 }
 
@@ -119104,7 +118657,7 @@ type FindingsGetFindingsPublicReviewOKItemsItemDevicePublic struct {
 	Kind FindingsGetFindingsPublicReviewOKItemsItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -122189,8 +121742,8 @@ type FindingsGetFindingsReviewOKItemsItemDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsReviewOKItemsItemDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -122224,7 +121777,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsGetFindingsReviewOKItemsItemDevice) GetPublic() OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic {
+func (s *FindingsGetFindingsReviewOKItemsItemDevice) GetPublic() NilFindingsGetFindingsReviewOKItemsItemDevicePublic {
 	return s.Public
 }
 
@@ -122259,7 +121812,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsGetFindingsReviewOKItemsItemDevice) SetPublic(val OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) {
+func (s *FindingsGetFindingsReviewOKItemsItemDevice) SetPublic(val NilFindingsGetFindingsReviewOKItemsItemDevicePublic) {
 	s.Public = val
 }
 
@@ -122917,7 +122470,7 @@ type FindingsGetFindingsReviewOKItemsItemDevicePublic struct {
 	Kind FindingsGetFindingsReviewOKItemsItemDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -134204,9 +133757,8 @@ type FindingsPostFindingsIDReopenOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsPostFindingsIDReopenOKOtherHardware `json:"other_hardware"`
-	// A public target's finding: what External exposure states of it. null (or absent) for a finding of
-	// the box.
-	Public OptNilFindingsPostFindingsIDReopenOKPublic `json:"public"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsPostFindingsIDReopenOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDReopenOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -134289,7 +133841,7 @@ func (s *FindingsPostFindingsIDReopenOK) GetOtherHardware() NilFindingsPostFindi
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsPostFindingsIDReopenOK) GetPublic() OptNilFindingsPostFindingsIDReopenOKPublic {
+func (s *FindingsPostFindingsIDReopenOK) GetPublic() NilFindingsPostFindingsIDReopenOKPublic {
 	return s.Public
 }
 
@@ -134389,7 +133941,7 @@ func (s *FindingsPostFindingsIDReopenOK) SetOtherHardware(val NilFindingsPostFin
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsPostFindingsIDReopenOK) SetPublic(val OptNilFindingsPostFindingsIDReopenOKPublic) {
+func (s *FindingsPostFindingsIDReopenOK) SetPublic(val NilFindingsPostFindingsIDReopenOKPublic) {
 	s.Public = val
 }
 
@@ -135972,8 +135524,8 @@ type FindingsPostFindingsIDReopenOKDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsPostFindingsIDReopenOKDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsPostFindingsIDReopenOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -136007,7 +135559,7 @@ func (s *FindingsPostFindingsIDReopenOKDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsPostFindingsIDReopenOKDevice) GetPublic() OptNilFindingsPostFindingsIDReopenOKDevicePublic {
+func (s *FindingsPostFindingsIDReopenOKDevice) GetPublic() NilFindingsPostFindingsIDReopenOKDevicePublic {
 	return s.Public
 }
 
@@ -136042,7 +135594,7 @@ func (s *FindingsPostFindingsIDReopenOKDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsPostFindingsIDReopenOKDevice) SetPublic(val OptNilFindingsPostFindingsIDReopenOKDevicePublic) {
+func (s *FindingsPostFindingsIDReopenOKDevice) SetPublic(val NilFindingsPostFindingsIDReopenOKDevicePublic) {
 	s.Public = val
 }
 
@@ -136700,7 +136252,7 @@ type FindingsPostFindingsIDReopenOKDevicePublic struct {
 	Kind FindingsPostFindingsIDReopenOKDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -139493,9 +139045,8 @@ type FindingsPostFindingsIDUnverifyOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsPostFindingsIDUnverifyOKOtherHardware `json:"other_hardware"`
-	// A public target's finding: what External exposure states of it. null (or absent) for a finding of
-	// the box.
-	Public OptNilFindingsPostFindingsIDUnverifyOKPublic `json:"public"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsPostFindingsIDUnverifyOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDUnverifyOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -139578,7 +139129,7 @@ func (s *FindingsPostFindingsIDUnverifyOK) GetOtherHardware() NilFindingsPostFin
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsPostFindingsIDUnverifyOK) GetPublic() OptNilFindingsPostFindingsIDUnverifyOKPublic {
+func (s *FindingsPostFindingsIDUnverifyOK) GetPublic() NilFindingsPostFindingsIDUnverifyOKPublic {
 	return s.Public
 }
 
@@ -139678,7 +139229,7 @@ func (s *FindingsPostFindingsIDUnverifyOK) SetOtherHardware(val NilFindingsPostF
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsPostFindingsIDUnverifyOK) SetPublic(val OptNilFindingsPostFindingsIDUnverifyOKPublic) {
+func (s *FindingsPostFindingsIDUnverifyOK) SetPublic(val NilFindingsPostFindingsIDUnverifyOKPublic) {
 	s.Public = val
 }
 
@@ -141261,8 +140812,8 @@ type FindingsPostFindingsIDUnverifyOKDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsPostFindingsIDUnverifyOKDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsPostFindingsIDUnverifyOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -141296,7 +140847,7 @@ func (s *FindingsPostFindingsIDUnverifyOKDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsPostFindingsIDUnverifyOKDevice) GetPublic() OptNilFindingsPostFindingsIDUnverifyOKDevicePublic {
+func (s *FindingsPostFindingsIDUnverifyOKDevice) GetPublic() NilFindingsPostFindingsIDUnverifyOKDevicePublic {
 	return s.Public
 }
 
@@ -141331,7 +140882,7 @@ func (s *FindingsPostFindingsIDUnverifyOKDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsPostFindingsIDUnverifyOKDevice) SetPublic(val OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) {
+func (s *FindingsPostFindingsIDUnverifyOKDevice) SetPublic(val NilFindingsPostFindingsIDUnverifyOKDevicePublic) {
 	s.Public = val
 }
 
@@ -141989,7 +141540,7 @@ type FindingsPostFindingsIDUnverifyOKDevicePublic struct {
 	Kind FindingsPostFindingsIDUnverifyOKDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -144768,9 +144319,8 @@ type FindingsPostFindingsIDVerifyOK struct {
 	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
 	// evidence as its note. null otherwise and once handled.
 	OtherHardware NilFindingsPostFindingsIDVerifyOKOtherHardware `json:"other_hardware"`
-	// A public target's finding: what External exposure states of it. null (or absent) for a finding of
-	// the box.
-	Public OptNilFindingsPostFindingsIDVerifyOKPublic `json:"public"`
+	// A public target's finding: what External exposure states of it. null for a finding of the box.
+	Public NilFindingsPostFindingsIDVerifyOKPublic `json:"public"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDVerifyOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -144853,7 +144403,7 @@ func (s *FindingsPostFindingsIDVerifyOK) GetOtherHardware() NilFindingsPostFindi
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsPostFindingsIDVerifyOK) GetPublic() OptNilFindingsPostFindingsIDVerifyOKPublic {
+func (s *FindingsPostFindingsIDVerifyOK) GetPublic() NilFindingsPostFindingsIDVerifyOKPublic {
 	return s.Public
 }
 
@@ -144953,7 +144503,7 @@ func (s *FindingsPostFindingsIDVerifyOK) SetOtherHardware(val NilFindingsPostFin
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsPostFindingsIDVerifyOK) SetPublic(val OptNilFindingsPostFindingsIDVerifyOKPublic) {
+func (s *FindingsPostFindingsIDVerifyOK) SetPublic(val NilFindingsPostFindingsIDVerifyOKPublic) {
 	s.Public = val
 }
 
@@ -146536,8 +146086,8 @@ type FindingsPostFindingsIDVerifyOKDevice struct {
 	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
 	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
 	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
-	// null (or absent) for a device of the inventory.
-	Public OptNilFindingsPostFindingsIDVerifyOKDevicePublic `json:"public"`
+	// null for a device of the inventory.
+	Public NilFindingsPostFindingsIDVerifyOKDevicePublic `json:"public"`
 }
 
 // GetAdded returns the value of Added.
@@ -146571,7 +146121,7 @@ func (s *FindingsPostFindingsIDVerifyOKDevice) GetName() string {
 }
 
 // GetPublic returns the value of Public.
-func (s *FindingsPostFindingsIDVerifyOKDevice) GetPublic() OptNilFindingsPostFindingsIDVerifyOKDevicePublic {
+func (s *FindingsPostFindingsIDVerifyOKDevice) GetPublic() NilFindingsPostFindingsIDVerifyOKDevicePublic {
 	return s.Public
 }
 
@@ -146606,7 +146156,7 @@ func (s *FindingsPostFindingsIDVerifyOKDevice) SetName(val string) {
 }
 
 // SetPublic sets the value of Public.
-func (s *FindingsPostFindingsIDVerifyOKDevice) SetPublic(val OptNilFindingsPostFindingsIDVerifyOKDevicePublic) {
+func (s *FindingsPostFindingsIDVerifyOKDevice) SetPublic(val NilFindingsPostFindingsIDVerifyOKDevicePublic) {
 	s.Public = val
 }
 
@@ -147264,7 +146814,7 @@ type FindingsPostFindingsIDVerifyOKDevicePublic struct {
 	Kind FindingsPostFindingsIDVerifyOKDevicePublicKind `json:"kind"`
 	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
 	Parent NilString `json:"parent"`
-	// The External exposure target (link: /exposure/targets/<target_id>).
+	// The External exposure target (its page: /exposure/<target_id>).
 	TargetID string `json:"target_id"`
 }
 
@@ -204094,6 +203644,51 @@ func (o NilFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearch) Or(d Find
 	return d
 }
 
+// NewNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic returns new NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic(v FindingsGetFindingsAnsweredOKItemsItemDevicePublic) NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic is nullable FindingsGetFindingsAnsweredOKItemsItemDevicePublic.
+type NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsAnsweredOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsAnsweredOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsAnsweredOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) Get() (v FindingsGetFindingsAnsweredOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) Or(d FindingsGetFindingsAnsweredOKItemsItemDevicePublic) FindingsGetFindingsAnsweredOKItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsAnsweredOKItemsItemSoftware returns new NilFindingsGetFindingsAnsweredOKItemsItemSoftware with value set to v.
 func NewNilFindingsGetFindingsAnsweredOKItemsItemSoftware(v FindingsGetFindingsAnsweredOKItemsItemSoftware) NilFindingsGetFindingsAnsweredOKItemsItemSoftware {
 	return NilFindingsGetFindingsAnsweredOKItemsItemSoftware{
@@ -204415,6 +204010,51 @@ func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemSoftware) Or(d Finding
 	return d
 }
 
+// NewNilFindingsGetFindingsDevicesOKItemsItemDevicePublic returns new NilFindingsGetFindingsDevicesOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsDevicesOKItemsItemDevicePublic(v FindingsGetFindingsDevicesOKItemsItemDevicePublic) NilFindingsGetFindingsDevicesOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsDevicesOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsDevicesOKItemsItemDevicePublic is nullable FindingsGetFindingsDevicesOKItemsItemDevicePublic.
+type NilFindingsGetFindingsDevicesOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsDevicesOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsDevicesOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsDevicesOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) Get() (v FindingsGetFindingsDevicesOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsDevicesOKItemsItemDevicePublic) Or(d FindingsGetFindingsDevicesOKItemsItemDevicePublic) FindingsGetFindingsDevicesOKItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsDevicesOKItemsItemStatus returns new NilFindingsGetFindingsDevicesOKItemsItemStatus with value set to v.
 func NewNilFindingsGetFindingsDevicesOKItemsItemStatus(v FindingsGetFindingsDevicesOKItemsItemStatus) NilFindingsGetFindingsDevicesOKItemsItemStatus {
 	return NilFindingsGetFindingsDevicesOKItemsItemStatus{
@@ -204460,6 +204100,51 @@ func (o NilFindingsGetFindingsDevicesOKItemsItemStatus) Or(d FindingsGetFindings
 	return d
 }
 
+// NewNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic returns new NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic(v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
+	return NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic is nullable FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic.
+type NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic struct {
+	Value FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetTo(v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) Get() (v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) Or(d FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware returns new NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware with value set to v.
 func NewNilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware(v FindingsGetFindingsFixesOKItemsItemItemsItemSoftware) NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware {
 	return NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware{
@@ -204499,6 +204184,51 @@ func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware) Get() (v Findin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware) Or(d FindingsGetFindingsFixesOKItemsItemItemsItemSoftware) FindingsGetFindingsFixesOKItemsItemItemsItemSoftware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsHandledOKItemsItemDevicePublic returns new NilFindingsGetFindingsHandledOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsHandledOKItemsItemDevicePublic(v FindingsGetFindingsHandledOKItemsItemDevicePublic) NilFindingsGetFindingsHandledOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsHandledOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsHandledOKItemsItemDevicePublic is nullable FindingsGetFindingsHandledOKItemsItemDevicePublic.
+type NilFindingsGetFindingsHandledOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsHandledOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsHandledOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsHandledOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsHandledOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsHandledOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsHandledOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsHandledOKItemsItemDevicePublic) Get() (v FindingsGetFindingsHandledOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsHandledOKItemsItemDevicePublic) Or(d FindingsGetFindingsHandledOKItemsItemDevicePublic) FindingsGetFindingsHandledOKItemsItemDevicePublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -205360,6 +205090,51 @@ func (o NilFindingsGetFindingsIDViewOKAiCheckReadingResearch) Or(d FindingsGetFi
 	return d
 }
 
+// NewNilFindingsGetFindingsIDViewOKDevicePublic returns new NilFindingsGetFindingsIDViewOKDevicePublic with value set to v.
+func NewNilFindingsGetFindingsIDViewOKDevicePublic(v FindingsGetFindingsIDViewOKDevicePublic) NilFindingsGetFindingsIDViewOKDevicePublic {
+	return NilFindingsGetFindingsIDViewOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKDevicePublic is nullable FindingsGetFindingsIDViewOKDevicePublic.
+type NilFindingsGetFindingsIDViewOKDevicePublic struct {
+	Value FindingsGetFindingsIDViewOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKDevicePublic) SetTo(v FindingsGetFindingsIDViewOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKDevicePublic) Get() (v FindingsGetFindingsIDViewOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKDevicePublic) Or(d FindingsGetFindingsIDViewOKDevicePublic) FindingsGetFindingsIDViewOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsIDViewOKEventsItemResolution returns new NilFindingsGetFindingsIDViewOKEventsItemResolution with value set to v.
 func NewNilFindingsGetFindingsIDViewOKEventsItemResolution(v FindingsGetFindingsIDViewOKEventsItemResolution) NilFindingsGetFindingsIDViewOKEventsItemResolution {
 	return NilFindingsGetFindingsIDViewOKEventsItemResolution{
@@ -205714,6 +205489,51 @@ func (o NilFindingsGetFindingsIDViewOKOtherHardware) Get() (v FindingsGetFinding
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsIDViewOKOtherHardware) Or(d FindingsGetFindingsIDViewOKOtherHardware) FindingsGetFindingsIDViewOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsIDViewOKPublic returns new NilFindingsGetFindingsIDViewOKPublic with value set to v.
+func NewNilFindingsGetFindingsIDViewOKPublic(v FindingsGetFindingsIDViewOKPublic) NilFindingsGetFindingsIDViewOKPublic {
+	return NilFindingsGetFindingsIDViewOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKPublic is nullable FindingsGetFindingsIDViewOKPublic.
+type NilFindingsGetFindingsIDViewOKPublic struct {
+	Value FindingsGetFindingsIDViewOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKPublic) SetTo(v FindingsGetFindingsIDViewOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKPublic) Get() (v FindingsGetFindingsIDViewOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKPublic) Or(d FindingsGetFindingsIDViewOKPublic) FindingsGetFindingsIDViewOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -206170,6 +205990,51 @@ func (o NilFindingsGetFindingsOverviewOKExploitedNewest) Or(d FindingsGetFinding
 	return d
 }
 
+// NewNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic returns new NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic(v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
+	return NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic is nullable FindingsGetFindingsOverviewOKExploitedNewestDevicePublic.
+type NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic struct {
+	Value FindingsGetFindingsOverviewOKExploitedNewestDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetTo(v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) Get() (v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) Or(d FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) FindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld returns new NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld with value set to v.
 func NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
 	return NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld{
@@ -206348,6 +206213,51 @@ func (o NilFindingsGetFindingsOverviewOKFirstItemBlockSoftware) Get() (v Finding
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsOverviewOKFirstItemBlockSoftware) Or(d FindingsGetFindingsOverviewOKFirstItemBlockSoftware) FindingsGetFindingsOverviewOKFirstItemBlockSoftware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsOverviewOKFirstItemDevicePublic returns new NilFindingsGetFindingsOverviewOKFirstItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKFirstItemDevicePublic(v FindingsGetFindingsOverviewOKFirstItemDevicePublic) NilFindingsGetFindingsOverviewOKFirstItemDevicePublic {
+	return NilFindingsGetFindingsOverviewOKFirstItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKFirstItemDevicePublic is nullable FindingsGetFindingsOverviewOKFirstItemDevicePublic.
+type NilFindingsGetFindingsOverviewOKFirstItemDevicePublic struct {
+	Value FindingsGetFindingsOverviewOKFirstItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) SetTo(v FindingsGetFindingsOverviewOKFirstItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKFirstItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) Get() (v FindingsGetFindingsOverviewOKFirstItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKFirstItemDevicePublic) Or(d FindingsGetFindingsOverviewOKFirstItemDevicePublic) FindingsGetFindingsOverviewOKFirstItemDevicePublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -206714,6 +206624,51 @@ func (o NilFindingsGetFindingsPossibleOKItemsItemDeferred) Or(d FindingsGetFindi
 	return d
 }
 
+// NewNilFindingsGetFindingsPossibleOKItemsItemDevicePublic returns new NilFindingsGetFindingsPossibleOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsPossibleOKItemsItemDevicePublic(v FindingsGetFindingsPossibleOKItemsItemDevicePublic) NilFindingsGetFindingsPossibleOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsPossibleOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKItemsItemDevicePublic is nullable FindingsGetFindingsPossibleOKItemsItemDevicePublic.
+type NilFindingsGetFindingsPossibleOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsPossibleOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsPossibleOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) Get() (v FindingsGetFindingsPossibleOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKItemsItemDevicePublic) Or(d FindingsGetFindingsPossibleOKItemsItemDevicePublic) FindingsGetFindingsPossibleOKItemsItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsPossibleOKItemsItemHeld returns new NilFindingsGetFindingsPossibleOKItemsItemHeld with value set to v.
 func NewNilFindingsGetFindingsPossibleOKItemsItemHeld(v FindingsGetFindingsPossibleOKItemsItemHeld) NilFindingsGetFindingsPossibleOKItemsItemHeld {
 	return NilFindingsGetFindingsPossibleOKItemsItemHeld{
@@ -206888,6 +206843,51 @@ func (o NilFindingsGetFindingsPossibleOKItemsItemSoftware) Get() (v FindingsGetF
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsPossibleOKItemsItemSoftware) Or(d FindingsGetFindingsPossibleOKItemsItemSoftware) FindingsGetFindingsPossibleOKItemsItemSoftware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic returns new NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic(v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic is nullable FindingsGetFindingsPublicReviewOKItemsItemDevicePublic.
+type NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsPublicReviewOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) Get() (v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) Or(d FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) FindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -207248,6 +207248,51 @@ func (o NilFindingsGetFindingsReviewOKItemsItemDeferred) Get() (v FindingsGetFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsReviewOKItemsItemDeferred) Or(d FindingsGetFindingsReviewOKItemsItemDeferred) FindingsGetFindingsReviewOKItemsItemDeferred {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsReviewOKItemsItemDevicePublic returns new NilFindingsGetFindingsReviewOKItemsItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsReviewOKItemsItemDevicePublic(v FindingsGetFindingsReviewOKItemsItemDevicePublic) NilFindingsGetFindingsReviewOKItemsItemDevicePublic {
+	return NilFindingsGetFindingsReviewOKItemsItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsReviewOKItemsItemDevicePublic is nullable FindingsGetFindingsReviewOKItemsItemDevicePublic.
+type NilFindingsGetFindingsReviewOKItemsItemDevicePublic struct {
+	Value FindingsGetFindingsReviewOKItemsItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsReviewOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsReviewOKItemsItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsReviewOKItemsItemDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsReviewOKItemsItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsReviewOKItemsItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsReviewOKItemsItemDevicePublic) Get() (v FindingsGetFindingsReviewOKItemsItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsReviewOKItemsItemDevicePublic) Or(d FindingsGetFindingsReviewOKItemsItemDevicePublic) FindingsGetFindingsReviewOKItemsItemDevicePublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -208694,6 +208739,51 @@ func (o NilFindingsPostFindingsIDReopenOKAiCheckReadingResearch) Or(d FindingsPo
 	return d
 }
 
+// NewNilFindingsPostFindingsIDReopenOKDevicePublic returns new NilFindingsPostFindingsIDReopenOKDevicePublic with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKDevicePublic(v FindingsPostFindingsIDReopenOKDevicePublic) NilFindingsPostFindingsIDReopenOKDevicePublic {
+	return NilFindingsPostFindingsIDReopenOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKDevicePublic is nullable FindingsPostFindingsIDReopenOKDevicePublic.
+type NilFindingsPostFindingsIDReopenOKDevicePublic struct {
+	Value FindingsPostFindingsIDReopenOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKDevicePublic) SetTo(v FindingsPostFindingsIDReopenOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKDevicePublic) Get() (v FindingsPostFindingsIDReopenOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKDevicePublic) Or(d FindingsPostFindingsIDReopenOKDevicePublic) FindingsPostFindingsIDReopenOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDReopenOKEventsItemResolution returns new NilFindingsPostFindingsIDReopenOKEventsItemResolution with value set to v.
 func NewNilFindingsPostFindingsIDReopenOKEventsItemResolution(v FindingsPostFindingsIDReopenOKEventsItemResolution) NilFindingsPostFindingsIDReopenOKEventsItemResolution {
 	return NilFindingsPostFindingsIDReopenOKEventsItemResolution{
@@ -209048,6 +209138,51 @@ func (o NilFindingsPostFindingsIDReopenOKOtherHardware) Get() (v FindingsPostFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDReopenOKOtherHardware) Or(d FindingsPostFindingsIDReopenOKOtherHardware) FindingsPostFindingsIDReopenOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDReopenOKPublic returns new NilFindingsPostFindingsIDReopenOKPublic with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKPublic(v FindingsPostFindingsIDReopenOKPublic) NilFindingsPostFindingsIDReopenOKPublic {
+	return NilFindingsPostFindingsIDReopenOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKPublic is nullable FindingsPostFindingsIDReopenOKPublic.
+type NilFindingsPostFindingsIDReopenOKPublic struct {
+	Value FindingsPostFindingsIDReopenOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKPublic) SetTo(v FindingsPostFindingsIDReopenOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKPublic) Get() (v FindingsPostFindingsIDReopenOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKPublic) Or(d FindingsPostFindingsIDReopenOKPublic) FindingsPostFindingsIDReopenOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -209414,6 +209549,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKAiCheckReadingResearch) Or(d Findings
 	return d
 }
 
+// NewNilFindingsPostFindingsIDUnverifyOKDevicePublic returns new NilFindingsPostFindingsIDUnverifyOKDevicePublic with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKDevicePublic(v FindingsPostFindingsIDUnverifyOKDevicePublic) NilFindingsPostFindingsIDUnverifyOKDevicePublic {
+	return NilFindingsPostFindingsIDUnverifyOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKDevicePublic is nullable FindingsPostFindingsIDUnverifyOKDevicePublic.
+type NilFindingsPostFindingsIDUnverifyOKDevicePublic struct {
+	Value FindingsPostFindingsIDUnverifyOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKDevicePublic) SetTo(v FindingsPostFindingsIDUnverifyOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKDevicePublic) Get() (v FindingsPostFindingsIDUnverifyOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKDevicePublic) Or(d FindingsPostFindingsIDUnverifyOKDevicePublic) FindingsPostFindingsIDUnverifyOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDUnverifyOKEventsItemResolution returns new NilFindingsPostFindingsIDUnverifyOKEventsItemResolution with value set to v.
 func NewNilFindingsPostFindingsIDUnverifyOKEventsItemResolution(v FindingsPostFindingsIDUnverifyOKEventsItemResolution) NilFindingsPostFindingsIDUnverifyOKEventsItemResolution {
 	return NilFindingsPostFindingsIDUnverifyOKEventsItemResolution{
@@ -209768,6 +209948,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKOtherHardware) Get() (v FindingsPostF
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDUnverifyOKOtherHardware) Or(d FindingsPostFindingsIDUnverifyOKOtherHardware) FindingsPostFindingsIDUnverifyOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDUnverifyOKPublic returns new NilFindingsPostFindingsIDUnverifyOKPublic with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKPublic(v FindingsPostFindingsIDUnverifyOKPublic) NilFindingsPostFindingsIDUnverifyOKPublic {
+	return NilFindingsPostFindingsIDUnverifyOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKPublic is nullable FindingsPostFindingsIDUnverifyOKPublic.
+type NilFindingsPostFindingsIDUnverifyOKPublic struct {
+	Value FindingsPostFindingsIDUnverifyOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKPublic) SetTo(v FindingsPostFindingsIDUnverifyOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKPublic) Get() (v FindingsPostFindingsIDUnverifyOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKPublic) Or(d FindingsPostFindingsIDUnverifyOKPublic) FindingsPostFindingsIDUnverifyOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -210134,6 +210359,51 @@ func (o NilFindingsPostFindingsIDVerifyOKAiCheckReadingResearch) Or(d FindingsPo
 	return d
 }
 
+// NewNilFindingsPostFindingsIDVerifyOKDevicePublic returns new NilFindingsPostFindingsIDVerifyOKDevicePublic with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKDevicePublic(v FindingsPostFindingsIDVerifyOKDevicePublic) NilFindingsPostFindingsIDVerifyOKDevicePublic {
+	return NilFindingsPostFindingsIDVerifyOKDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKDevicePublic is nullable FindingsPostFindingsIDVerifyOKDevicePublic.
+type NilFindingsPostFindingsIDVerifyOKDevicePublic struct {
+	Value FindingsPostFindingsIDVerifyOKDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKDevicePublic) SetTo(v FindingsPostFindingsIDVerifyOKDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKDevicePublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKDevicePublic) Get() (v FindingsPostFindingsIDVerifyOKDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKDevicePublic) Or(d FindingsPostFindingsIDVerifyOKDevicePublic) FindingsPostFindingsIDVerifyOKDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDVerifyOKEventsItemResolution returns new NilFindingsPostFindingsIDVerifyOKEventsItemResolution with value set to v.
 func NewNilFindingsPostFindingsIDVerifyOKEventsItemResolution(v FindingsPostFindingsIDVerifyOKEventsItemResolution) NilFindingsPostFindingsIDVerifyOKEventsItemResolution {
 	return NilFindingsPostFindingsIDVerifyOKEventsItemResolution{
@@ -210488,6 +210758,51 @@ func (o NilFindingsPostFindingsIDVerifyOKOtherHardware) Get() (v FindingsPostFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDVerifyOKOtherHardware) Or(d FindingsPostFindingsIDVerifyOKOtherHardware) FindingsPostFindingsIDVerifyOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDVerifyOKPublic returns new NilFindingsPostFindingsIDVerifyOKPublic with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKPublic(v FindingsPostFindingsIDVerifyOKPublic) NilFindingsPostFindingsIDVerifyOKPublic {
+	return NilFindingsPostFindingsIDVerifyOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKPublic is nullable FindingsPostFindingsIDVerifyOKPublic.
+type NilFindingsPostFindingsIDVerifyOKPublic struct {
+	Value FindingsPostFindingsIDVerifyOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKPublic) SetTo(v FindingsPostFindingsIDVerifyOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKPublic) Get() (v FindingsPostFindingsIDVerifyOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKPublic) Or(d FindingsPostFindingsIDVerifyOKPublic) FindingsPostFindingsIDVerifyOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -235821,1230 +236136,6 @@ func (o OptNilDateTime) Get() (v time.Time, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilDateTime) Or(d time.Time) time.Time {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic returns new OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic(v FindingsGetFindingsAnsweredOKItemsItemDevicePublic) OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic {
-	return OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic is optional nullable FindingsGetFindingsAnsweredOKItemsItemDevicePublic.
-type OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic struct {
-	Value FindingsGetFindingsAnsweredOKItemsItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) Reset() {
-	var v FindingsGetFindingsAnsweredOKItemsItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsAnsweredOKItemsItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsAnsweredOKItemsItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) Get() (v FindingsGetFindingsAnsweredOKItemsItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsAnsweredOKItemsItemDevicePublic) Or(d FindingsGetFindingsAnsweredOKItemsItemDevicePublic) FindingsGetFindingsAnsweredOKItemsItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic returns new OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic(v FindingsGetFindingsDevicesOKItemsItemDevicePublic) OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic {
-	return OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic is optional nullable FindingsGetFindingsDevicesOKItemsItemDevicePublic.
-type OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic struct {
-	Value FindingsGetFindingsDevicesOKItemsItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) Reset() {
-	var v FindingsGetFindingsDevicesOKItemsItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsDevicesOKItemsItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsDevicesOKItemsItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) Get() (v FindingsGetFindingsDevicesOKItemsItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsDevicesOKItemsItemDevicePublic) Or(d FindingsGetFindingsDevicesOKItemsItemDevicePublic) FindingsGetFindingsDevicesOKItemsItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic returns new OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic(v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
-	return OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic is optional nullable FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic.
-type OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic struct {
-	Value FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) Reset() {
-	var v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetTo(v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) Get() (v FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) Or(d FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic) FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsHandledOKItemsItemDevicePublic returns new OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsHandledOKItemsItemDevicePublic(v FindingsGetFindingsHandledOKItemsItemDevicePublic) OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic {
-	return OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic is optional nullable FindingsGetFindingsHandledOKItemsItemDevicePublic.
-type OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic struct {
-	Value FindingsGetFindingsHandledOKItemsItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) Reset() {
-	var v FindingsGetFindingsHandledOKItemsItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsHandledOKItemsItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsHandledOKItemsItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) Get() (v FindingsGetFindingsHandledOKItemsItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsHandledOKItemsItemDevicePublic) Or(d FindingsGetFindingsHandledOKItemsItemDevicePublic) FindingsGetFindingsHandledOKItemsItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsIDViewOKDevicePublic returns new OptNilFindingsGetFindingsIDViewOKDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsIDViewOKDevicePublic(v FindingsGetFindingsIDViewOKDevicePublic) OptNilFindingsGetFindingsIDViewOKDevicePublic {
-	return OptNilFindingsGetFindingsIDViewOKDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsIDViewOKDevicePublic is optional nullable FindingsGetFindingsIDViewOKDevicePublic.
-type OptNilFindingsGetFindingsIDViewOKDevicePublic struct {
-	Value FindingsGetFindingsIDViewOKDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsIDViewOKDevicePublic was set.
-func (o OptNilFindingsGetFindingsIDViewOKDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsIDViewOKDevicePublic) Reset() {
-	var v FindingsGetFindingsIDViewOKDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsIDViewOKDevicePublic) SetTo(v FindingsGetFindingsIDViewOKDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsIDViewOKDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsIDViewOKDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsIDViewOKDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsIDViewOKDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsIDViewOKDevicePublic) Get() (v FindingsGetFindingsIDViewOKDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsIDViewOKDevicePublic) Or(d FindingsGetFindingsIDViewOKDevicePublic) FindingsGetFindingsIDViewOKDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsIDViewOKPublic returns new OptNilFindingsGetFindingsIDViewOKPublic with value set to v.
-func NewOptNilFindingsGetFindingsIDViewOKPublic(v FindingsGetFindingsIDViewOKPublic) OptNilFindingsGetFindingsIDViewOKPublic {
-	return OptNilFindingsGetFindingsIDViewOKPublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsIDViewOKPublic is optional nullable FindingsGetFindingsIDViewOKPublic.
-type OptNilFindingsGetFindingsIDViewOKPublic struct {
-	Value FindingsGetFindingsIDViewOKPublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsIDViewOKPublic was set.
-func (o OptNilFindingsGetFindingsIDViewOKPublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsIDViewOKPublic) Reset() {
-	var v FindingsGetFindingsIDViewOKPublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsIDViewOKPublic) SetTo(v FindingsGetFindingsIDViewOKPublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsIDViewOKPublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsIDViewOKPublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsIDViewOKPublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsIDViewOKPublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsIDViewOKPublic) Get() (v FindingsGetFindingsIDViewOKPublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsIDViewOKPublic) Or(d FindingsGetFindingsIDViewOKPublic) FindingsGetFindingsIDViewOKPublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic returns new OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic(v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
-	return OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic is optional nullable FindingsGetFindingsOverviewOKExploitedNewestDevicePublic.
-type OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic struct {
-	Value FindingsGetFindingsOverviewOKExploitedNewestDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic was set.
-func (o OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) Reset() {
-	var v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetTo(v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) Get() (v FindingsGetFindingsOverviewOKExploitedNewestDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsOverviewOKExploitedNewestDevicePublic) Or(d FindingsGetFindingsOverviewOKExploitedNewestDevicePublic) FindingsGetFindingsOverviewOKExploitedNewestDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic returns new OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic(v FindingsGetFindingsOverviewOKFirstItemDevicePublic) OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic {
-	return OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic is optional nullable FindingsGetFindingsOverviewOKFirstItemDevicePublic.
-type OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic struct {
-	Value FindingsGetFindingsOverviewOKFirstItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) Reset() {
-	var v FindingsGetFindingsOverviewOKFirstItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) SetTo(v FindingsGetFindingsOverviewOKFirstItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsOverviewOKFirstItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) Get() (v FindingsGetFindingsOverviewOKFirstItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsOverviewOKFirstItemDevicePublic) Or(d FindingsGetFindingsOverviewOKFirstItemDevicePublic) FindingsGetFindingsOverviewOKFirstItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsOverviewOKPublic returns new OptNilFindingsGetFindingsOverviewOKPublic with value set to v.
-func NewOptNilFindingsGetFindingsOverviewOKPublic(v FindingsGetFindingsOverviewOKPublic) OptNilFindingsGetFindingsOverviewOKPublic {
-	return OptNilFindingsGetFindingsOverviewOKPublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsOverviewOKPublic is optional nullable FindingsGetFindingsOverviewOKPublic.
-type OptNilFindingsGetFindingsOverviewOKPublic struct {
-	Value FindingsGetFindingsOverviewOKPublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsOverviewOKPublic was set.
-func (o OptNilFindingsGetFindingsOverviewOKPublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsOverviewOKPublic) Reset() {
-	var v FindingsGetFindingsOverviewOKPublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsOverviewOKPublic) SetTo(v FindingsGetFindingsOverviewOKPublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsOverviewOKPublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsOverviewOKPublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsOverviewOKPublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsOverviewOKPublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsOverviewOKPublic) Get() (v FindingsGetFindingsOverviewOKPublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsOverviewOKPublic) Or(d FindingsGetFindingsOverviewOKPublic) FindingsGetFindingsOverviewOKPublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic returns new OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic(v FindingsGetFindingsPossibleOKItemsItemDevicePublic) OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic {
-	return OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic is optional nullable FindingsGetFindingsPossibleOKItemsItemDevicePublic.
-type OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic struct {
-	Value FindingsGetFindingsPossibleOKItemsItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) Reset() {
-	var v FindingsGetFindingsPossibleOKItemsItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsPossibleOKItemsItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsPossibleOKItemsItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) Get() (v FindingsGetFindingsPossibleOKItemsItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsPossibleOKItemsItemDevicePublic) Or(d FindingsGetFindingsPossibleOKItemsItemDevicePublic) FindingsGetFindingsPossibleOKItemsItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic returns new OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic(v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
-	return OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic is optional nullable FindingsGetFindingsPublicReviewOKItemsItemDevicePublic.
-type OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic struct {
-	Value FindingsGetFindingsPublicReviewOKItemsItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) Reset() {
-	var v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) Get() (v FindingsGetFindingsPublicReviewOKItemsItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsPublicReviewOKItemsItemDevicePublic) Or(d FindingsGetFindingsPublicReviewOKItemsItemDevicePublic) FindingsGetFindingsPublicReviewOKItemsItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsGetFindingsReviewOKItemsItemDevicePublic returns new OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic with value set to v.
-func NewOptNilFindingsGetFindingsReviewOKItemsItemDevicePublic(v FindingsGetFindingsReviewOKItemsItemDevicePublic) OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic {
-	return OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic is optional nullable FindingsGetFindingsReviewOKItemsItemDevicePublic.
-type OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic struct {
-	Value FindingsGetFindingsReviewOKItemsItemDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic was set.
-func (o OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) Reset() {
-	var v FindingsGetFindingsReviewOKItemsItemDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) SetTo(v FindingsGetFindingsReviewOKItemsItemDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsGetFindingsReviewOKItemsItemDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) Get() (v FindingsGetFindingsReviewOKItemsItemDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsGetFindingsReviewOKItemsItemDevicePublic) Or(d FindingsGetFindingsReviewOKItemsItemDevicePublic) FindingsGetFindingsReviewOKItemsItemDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsPostFindingsIDReopenOKDevicePublic returns new OptNilFindingsPostFindingsIDReopenOKDevicePublic with value set to v.
-func NewOptNilFindingsPostFindingsIDReopenOKDevicePublic(v FindingsPostFindingsIDReopenOKDevicePublic) OptNilFindingsPostFindingsIDReopenOKDevicePublic {
-	return OptNilFindingsPostFindingsIDReopenOKDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsPostFindingsIDReopenOKDevicePublic is optional nullable FindingsPostFindingsIDReopenOKDevicePublic.
-type OptNilFindingsPostFindingsIDReopenOKDevicePublic struct {
-	Value FindingsPostFindingsIDReopenOKDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsPostFindingsIDReopenOKDevicePublic was set.
-func (o OptNilFindingsPostFindingsIDReopenOKDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsPostFindingsIDReopenOKDevicePublic) Reset() {
-	var v FindingsPostFindingsIDReopenOKDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsPostFindingsIDReopenOKDevicePublic) SetTo(v FindingsPostFindingsIDReopenOKDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsPostFindingsIDReopenOKDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsPostFindingsIDReopenOKDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsPostFindingsIDReopenOKDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsPostFindingsIDReopenOKDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsPostFindingsIDReopenOKDevicePublic) Get() (v FindingsPostFindingsIDReopenOKDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsPostFindingsIDReopenOKDevicePublic) Or(d FindingsPostFindingsIDReopenOKDevicePublic) FindingsPostFindingsIDReopenOKDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsPostFindingsIDReopenOKPublic returns new OptNilFindingsPostFindingsIDReopenOKPublic with value set to v.
-func NewOptNilFindingsPostFindingsIDReopenOKPublic(v FindingsPostFindingsIDReopenOKPublic) OptNilFindingsPostFindingsIDReopenOKPublic {
-	return OptNilFindingsPostFindingsIDReopenOKPublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsPostFindingsIDReopenOKPublic is optional nullable FindingsPostFindingsIDReopenOKPublic.
-type OptNilFindingsPostFindingsIDReopenOKPublic struct {
-	Value FindingsPostFindingsIDReopenOKPublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsPostFindingsIDReopenOKPublic was set.
-func (o OptNilFindingsPostFindingsIDReopenOKPublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsPostFindingsIDReopenOKPublic) Reset() {
-	var v FindingsPostFindingsIDReopenOKPublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsPostFindingsIDReopenOKPublic) SetTo(v FindingsPostFindingsIDReopenOKPublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsPostFindingsIDReopenOKPublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsPostFindingsIDReopenOKPublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsPostFindingsIDReopenOKPublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsPostFindingsIDReopenOKPublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsPostFindingsIDReopenOKPublic) Get() (v FindingsPostFindingsIDReopenOKPublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsPostFindingsIDReopenOKPublic) Or(d FindingsPostFindingsIDReopenOKPublic) FindingsPostFindingsIDReopenOKPublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsPostFindingsIDUnverifyOKDevicePublic returns new OptNilFindingsPostFindingsIDUnverifyOKDevicePublic with value set to v.
-func NewOptNilFindingsPostFindingsIDUnverifyOKDevicePublic(v FindingsPostFindingsIDUnverifyOKDevicePublic) OptNilFindingsPostFindingsIDUnverifyOKDevicePublic {
-	return OptNilFindingsPostFindingsIDUnverifyOKDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsPostFindingsIDUnverifyOKDevicePublic is optional nullable FindingsPostFindingsIDUnverifyOKDevicePublic.
-type OptNilFindingsPostFindingsIDUnverifyOKDevicePublic struct {
-	Value FindingsPostFindingsIDUnverifyOKDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsPostFindingsIDUnverifyOKDevicePublic was set.
-func (o OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) Reset() {
-	var v FindingsPostFindingsIDUnverifyOKDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) SetTo(v FindingsPostFindingsIDUnverifyOKDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsPostFindingsIDUnverifyOKDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) Get() (v FindingsPostFindingsIDUnverifyOKDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsPostFindingsIDUnverifyOKDevicePublic) Or(d FindingsPostFindingsIDUnverifyOKDevicePublic) FindingsPostFindingsIDUnverifyOKDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsPostFindingsIDUnverifyOKPublic returns new OptNilFindingsPostFindingsIDUnverifyOKPublic with value set to v.
-func NewOptNilFindingsPostFindingsIDUnverifyOKPublic(v FindingsPostFindingsIDUnverifyOKPublic) OptNilFindingsPostFindingsIDUnverifyOKPublic {
-	return OptNilFindingsPostFindingsIDUnverifyOKPublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsPostFindingsIDUnverifyOKPublic is optional nullable FindingsPostFindingsIDUnverifyOKPublic.
-type OptNilFindingsPostFindingsIDUnverifyOKPublic struct {
-	Value FindingsPostFindingsIDUnverifyOKPublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsPostFindingsIDUnverifyOKPublic was set.
-func (o OptNilFindingsPostFindingsIDUnverifyOKPublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsPostFindingsIDUnverifyOKPublic) Reset() {
-	var v FindingsPostFindingsIDUnverifyOKPublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsPostFindingsIDUnverifyOKPublic) SetTo(v FindingsPostFindingsIDUnverifyOKPublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsPostFindingsIDUnverifyOKPublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsPostFindingsIDUnverifyOKPublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsPostFindingsIDUnverifyOKPublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsPostFindingsIDUnverifyOKPublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsPostFindingsIDUnverifyOKPublic) Get() (v FindingsPostFindingsIDUnverifyOKPublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsPostFindingsIDUnverifyOKPublic) Or(d FindingsPostFindingsIDUnverifyOKPublic) FindingsPostFindingsIDUnverifyOKPublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsPostFindingsIDVerifyOKDevicePublic returns new OptNilFindingsPostFindingsIDVerifyOKDevicePublic with value set to v.
-func NewOptNilFindingsPostFindingsIDVerifyOKDevicePublic(v FindingsPostFindingsIDVerifyOKDevicePublic) OptNilFindingsPostFindingsIDVerifyOKDevicePublic {
-	return OptNilFindingsPostFindingsIDVerifyOKDevicePublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsPostFindingsIDVerifyOKDevicePublic is optional nullable FindingsPostFindingsIDVerifyOKDevicePublic.
-type OptNilFindingsPostFindingsIDVerifyOKDevicePublic struct {
-	Value FindingsPostFindingsIDVerifyOKDevicePublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsPostFindingsIDVerifyOKDevicePublic was set.
-func (o OptNilFindingsPostFindingsIDVerifyOKDevicePublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsPostFindingsIDVerifyOKDevicePublic) Reset() {
-	var v FindingsPostFindingsIDVerifyOKDevicePublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsPostFindingsIDVerifyOKDevicePublic) SetTo(v FindingsPostFindingsIDVerifyOKDevicePublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsPostFindingsIDVerifyOKDevicePublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsPostFindingsIDVerifyOKDevicePublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsPostFindingsIDVerifyOKDevicePublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsPostFindingsIDVerifyOKDevicePublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsPostFindingsIDVerifyOKDevicePublic) Get() (v FindingsPostFindingsIDVerifyOKDevicePublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsPostFindingsIDVerifyOKDevicePublic) Or(d FindingsPostFindingsIDVerifyOKDevicePublic) FindingsPostFindingsIDVerifyOKDevicePublic {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFindingsPostFindingsIDVerifyOKPublic returns new OptNilFindingsPostFindingsIDVerifyOKPublic with value set to v.
-func NewOptNilFindingsPostFindingsIDVerifyOKPublic(v FindingsPostFindingsIDVerifyOKPublic) OptNilFindingsPostFindingsIDVerifyOKPublic {
-	return OptNilFindingsPostFindingsIDVerifyOKPublic{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFindingsPostFindingsIDVerifyOKPublic is optional nullable FindingsPostFindingsIDVerifyOKPublic.
-type OptNilFindingsPostFindingsIDVerifyOKPublic struct {
-	Value FindingsPostFindingsIDVerifyOKPublic
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFindingsPostFindingsIDVerifyOKPublic was set.
-func (o OptNilFindingsPostFindingsIDVerifyOKPublic) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFindingsPostFindingsIDVerifyOKPublic) Reset() {
-	var v FindingsPostFindingsIDVerifyOKPublic
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFindingsPostFindingsIDVerifyOKPublic) SetTo(v FindingsPostFindingsIDVerifyOKPublic) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFindingsPostFindingsIDVerifyOKPublic) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFindingsPostFindingsIDVerifyOKPublic) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FindingsPostFindingsIDVerifyOKPublic
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFindingsPostFindingsIDVerifyOKPublic) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFindingsPostFindingsIDVerifyOKPublic) Get() (v FindingsPostFindingsIDVerifyOKPublic, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFindingsPostFindingsIDVerifyOKPublic) Or(d FindingsPostFindingsIDVerifyOKPublic) FindingsPostFindingsIDVerifyOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}

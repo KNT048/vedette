@@ -5,7 +5,6 @@ import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing
 import userEvent from '@testing-library/user-event'
 import '@/lib/i18n'
 import { renderApp } from '@/test/render'
-import { modulesStore } from '@/mocks/stores'
 import { Counter } from '@/components/common/Counter'
 import { pageSizes } from '@/components/common/Pager'
 import { ReopenedLine } from '@/components/common/status/ReopenedLine'
@@ -17,7 +16,8 @@ const T = { timeout: 5000 }
 
 describe('a finding reads the same in every list', () => {
   it('Open: each CVE row says the source and day of its urgency; its drawer says every reason and how Vedette knows, as the finding page does', async () => {
-    const r = records.get().find((x) => x.state === 'open' && x.reasons.some((y) => y.source === 'cisa-kev'))!
+    // a CVE on one device only, so the search shows one device to open
+    const r = records.get().find((x) => x.state === 'open' && x.reasons.some((y) => y.source === 'cisa-kev') && !records.get().some((y) => y !== x && y.cve === x.cve))!
     renderApp(`/findings?group=device&q=${r.cve}`)
     const table = await screen.findByRole('region', { name: 'Open findings by device' }, T)
     // devices and fixes start closed: open the device, then its fixes
@@ -32,8 +32,6 @@ describe('a finding reads the same in every list', () => {
   })
 
   it('Home: the first fix says its cause\'s status and why now; each CVE of the next fixes says its evidence', async () => {
-    // External exposure off: a proved issue of the sample's public addresses would lead Home (homePublic.test.tsx covers that headline)
-    modulesStore.update((l) => l.map((m) => (m.id === 'exposure' ? { ...m, enabled: false } : m)))
     renderApp('/')
     const h1 = await screen.findByRole('heading', { level: 1, name: /^Today: / }, T)
     // the marker and the reason sit in the headline's lead line, above the title

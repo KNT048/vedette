@@ -1,16 +1,19 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { api, isPreparing } from '@/lib/api'
 import { PAGE_MAX } from './contract'
-import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleList, Resolution, ReviewConfirmed, ReviewList, View } from './types'
+import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View } from './types'
 
 /** GET /findings?asset=: one device's findings in every state, each with its history (what a version entry, "I updated it" or
  *  "Not installed" changed). */
 export const useFindings = (asset: string, enabled = true) =>
   useQuery({ queryKey: ['findings', 'list', asset], enabled, queryFn: () => api.get<{ items: FindingRow[] }>(`/findings?asset=${encodeURIComponent(asset)}`) })
 
-export const useFinding = (id: string) =>
-  useQuery({ queryKey: ['findings', 'detail', id], queryFn: () => api.get<FindingDetail>(`/findings/${encodeURIComponent(id)}`), retry: false })
+/** A public target's finding (`ext:…`) has no such detail: External exposure keeps it, and its View says all the box knows. */
+export const isPublicFinding = (id: string) => id.startsWith('ext:')
+
+export const useFinding = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['findings', 'detail', id], queryFn: () => api.get<FindingDetail>(`/findings/${encodeURIComponent(id)}`), retry: false, enabled: enabled && !isPublicFinding(id) })
 
 /** Mitigation's writes on the finding page answer with the new detail; the lists that read the finding are read again. */
 function useWrite<V>(id: string, fn: (v: V) => Promise<FindingDetail>) {
@@ -145,10 +148,11 @@ export const useCveOpenCount = (cve: string, enabled = true): number | undefined
 export const useOverview = (enabled = true) =>
   useQuery({ queryKey: model('overview'), queryFn: () => api.get<Overview>('/findings/overview'), enabled })
 
-/** Every finding read (lists, views, Home, the device page) is read again after a change. */
+/** Every finding read (lists, views, Home, the device page) is read again after a change; External exposure's too, since closing a
+ *  public target's finding closes its scan results there. */
 function useModelWrite<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: fn, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['findings'] }); void qc.invalidateQueries({ queryKey: ['inventory'] }) } })
+  return useMutation({ mutationFn: fn, onSuccess: () => { for (const k of ['findings', 'inventory', 'exposure']) void qc.invalidateQueries({ queryKey: [k] }) } })
 }
 /** The handle request: findings of one device, by ids or by one of its fixes. `exclude_exploited`: a bulk offer leaves out, when it is
  *  written, the findings that are exploited or under attack by then (counted in the answer's `exploited`). */
@@ -187,6 +191,18 @@ export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<W
 /** A view of one finding: its status, the reasons of its urgency and how it is known, as every list row says them. */
 export const useView = (id: string, enabled = true) =>
   useQuery({ queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), enabled, retry: false })
+/** By finding, the other CVEs the scan results behind a public finding name (View.public.others, read with the views, cached as
+ *  useView's): closing the finding closes those results, so their findings at that place close too. None for findings of the box. */
+export function usePublicOthers(ids: readonly string[]): ReadonlyMap<string, readonly string[]> {
+  const asked = ids.filter(isPublicFinding)
+  const views = useQueries({ queries: asked.map((id) => ({
+    queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), retry: false,
+  })) })
+  return new Map(asked.map((id, i) => [id, views[i]?.data?.public?.others ?? []]))
+}
+/** Needs review's public group: the public targets' exploited CVEs whose evidence does not prove the flaw, read whole. */
+export const usePublicReview = (enabled = true) =>
+  useQuery({ queryKey: model('public-review'), queryFn: () => api.get<PublicReview>('/findings/public-review'), enabled, refetchInterval: keptPoll })
 
 // ---- Possible findings: the CVEs Vedette cannot decide, counted apart from the open findings (GET /findings/possible).
 

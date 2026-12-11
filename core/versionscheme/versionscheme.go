@@ -298,11 +298,12 @@ type Verdict struct {
 
 // Judge decides whether an installed version is inside the ranges a vendor states for one product, the way the vendor's advisory
 // reads (and Tenable's checks for ESXi do): a range whose end is a release of the installed version's train decides alone, by the
-// place inside the train (8.0 U2e is past U2d, whatever the U3d build), and so does a range that starts at a release of that train
-// (the kernel's "7.2" lessThan "7.3.4" beside a stable branch's "7.1.5" lessThan "7.2": the first ends where train 7.2 begins, the
-// second holds 7.2.1). When no range ends or starts in that train, release order decides: a
+// place inside the train (8.0 U2e is past U2d, whatever the U3d build). Beside such a range, a range that starts at a release of that
+// train speaks for it too (the kernel's "7.1.5" lessThan "7.2" ends where train 7.2 begins, and "7.2" lessThan "7.3.4" holds 7.2.1): it
+// only adds versions that are affected, never removes one. When no range ends in that train, release order decides: a
 // train older than a range's end and not before its start is affected (8.0 U1 under "8.0 lessThan U2d": its fix is in a later
-// train), a later one is not. The fix is the end of the deciding range, the nearest when several. A train two ranges end in at
+// train), a later one is not; a range that starts in the train limits nothing there ("6.4.10" lessThan "6.5" beside "6.2" lessThan
+// "6.6.160" leaves 6.4.5 affected). The fix is the end of the deciding range, the nearest when several. A train two ranges end in at
 // different releases (Conflicts) is not comparable, and never named as a fix.
 func Judge(installed Version, spans []Span) Verdict {
 	if installed.LineStart {
@@ -344,14 +345,17 @@ func Judge(installed Version, spans []Span) Verdict {
 	if conflicts[installed.Train] {
 		return Verdict{}
 	}
-	var same []Span
+	var ends, starts []Span
 	for _, sp := range spans {
-		if sp.End != nil && sameTrain(*sp.End, installed) || sp.Start != nil && sameTrain(*sp.Start, installed) {
-			same = append(same, sp)
+		switch {
+		case sp.End != nil && sameTrain(*sp.End, installed):
+			ends = append(ends, sp)
+		case sp.Start != nil && sameTrain(*sp.Start, installed):
+			starts = append(starts, sp)
 		}
 	}
-	if len(same) > 0 {
-		return decide(same)
+	if len(ends) > 0 {
+		return decide(append(ends, starts...))
 	}
 	return decide(spans)
 }

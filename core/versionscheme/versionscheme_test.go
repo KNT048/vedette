@@ -191,6 +191,19 @@ func TestLinuxKernel_ARangeThatStartsInTheTrain(t *testing.T) {
 	})
 }
 
+// A range that starts in the installed version's train never narrows what a range across the train says: "6.4.10" lessThan "6.5"
+// beside "6.2" lessThan "6.6.160" leaves 6.4.5 affected (no range ends in train 6.4, so release order decides).
+func TestLinuxKernel_ARangeThatStartsInTheTrainNeverNarrows(t *testing.T) {
+	t.Parallel()
+	sp := spans(t, LinuxKernel, [3]string{"6.2", "6.6.160", ""}, [3]string{"6.4.10", "6.5", ""})
+	runJudge(t, LinuxKernel, sp, []judgeCase{
+		{"below the range that starts in the train", "6.4.5", "", Affected, "6.6.160", "the range across the train holds it"},
+		{"inside both", "6.4.12", "", Affected, "6.5", "the nearest end"},
+		{"6.6 before its fix", "6.6.100", "", Affected, "6.6.160", "same train"},
+		{"6.6 fixed", "6.6.160", "", NotAffected, "", "boundary"},
+	})
+}
+
 func TestJava(t *testing.T) {
 	t.Parallel()
 	sp := spans(t, Java, [3]string{"8", "1.8.0_441", ""}, [3]string{"17", "17.0.14", ""})

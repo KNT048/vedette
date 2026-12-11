@@ -346,3 +346,48 @@ func TestOSVGoPull(t *testing.T) {
 		t.Errorf("no Caddy device: %d requests, note %v", o.count("/Go/all.zip"), *note)
 	}
 }
+
+// A record the reader would leave unread (two files of one name, a file past 1 MiB) may state a CVE the other database alone would then
+// decide, and its CVEs are not known unread: the pull fails and keeps what is stored.
+func TestParseOSVGo_UnreadFileFailsThePull(t *testing.T) {
+	t.Parallel()
+	pkgs := map[string]string{"Go:example.com/acme": "acme|acme"}
+	rec := osvAcme("GHSA-acme-test-0001", "CVE-2026-990001", "example.com/acme", true, false, "SEMVER", "introduced=0", "fixed=1.4.2")
+	var two bytes.Buffer
+	w := zip.NewWriter(&two)
+	for range 2 {
+		f, err := w.Create("GHSA-acme-test-0001.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = f.Write([]byte(rec))
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	big := strings.Replace(rec, `"published"`, `"details": "`+strings.Repeat("x", 1<<20)+`", "published"`, 1)
+	for name, body := range map[string][]byte{
+		"two files of one name": two.Bytes(),
+		"a file past 1 MiB":     osvZip(t, map[string]string{"GHSA-acme-test-0002.json": big, "GO-2026-9901.json": rec}),
+	} {
+		if sts, _, err := parseOSVGo(bytes.NewReader(body), pkgs); err == nil {
+			t.Errorf("%s: read %d statements", name, len(sts))
+		}
+	}
+}
+
+// A package under a module's path is the module, never another major version's module; Go has no "/v1" suffix, so a "v1" directory
+// is a package of the module.
+func TestOSVModuleOf(t *testing.T) {
+	t.Parallel()
+	pkgs := map[string]string{"Go:example.com/acme": "acme|acme", "Go:example.com/acme/v3": "acme3|acme3"}
+	for name, want := range map[string]string{
+		"example.com/acme": "Go:example.com/acme", "example.com/acme/internal/proxy": "Go:example.com/acme",
+		"example.com/acme/v1/api": "Go:example.com/acme", "example.com/acme/v2": "", "example.com/acme/v3/cmd": "Go:example.com/acme/v3",
+		"example.com/acme/v12/x": "", "example.com/acmex": "",
+	} {
+		if got, _ := osvModuleOf(pkgs, "Go", name); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}

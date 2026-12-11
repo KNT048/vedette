@@ -484,7 +484,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   last affected pre-release, a bound of another major than the path's, a range that ends before it starts), or that does not decode
   (its CVEs read from its aliases, else from its text), drops those CVEs for the product, counted as rejected. The statement links
   GitHub's advisory page of its first GHSA record, else the Go database's page, and is dated by its earliest record's publication.
-  A distribution's own build of the product is never read by it (findings M-13). `TestParseOSVGo_Caddy`,
+  A distribution's own build is read by it only where findings reads the package as its upstream release (Alpine's package of a CVE
+  its data names no fix of, findings M-13), and its proof then speaks for the upstream build only: the closing gate holds such a
+  package (`origin_other_build`), as it holds NVD's word on it. `TestParseOSVGo_Caddy`,
   `TestParseOSVGo_ReviewedAndWhole`, `TestOSVUnion`, `TestParseOSVGo_ArchiveFailsClosed`, `TestOSVGoPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE

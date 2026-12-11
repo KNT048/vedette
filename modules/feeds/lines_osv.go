@@ -40,8 +40,10 @@ const (
 var (
 	// osvGoZipLimits: OSV.dev's Go all.zip on 2026-12-11 was 13.3 MB, 10,220 files (5,219 GHSA, 4,979 GO, 21 MAL, 1 OSV), 50 MB
 	// unpacked, the largest file 42 kB. Every GHSA and GO file is read (a file name names no CVE).
+	// strict: a record left unread (two files of one name, one past maxEntry) could state the CVE the other database alone would then
+	// decide, and its CVEs are not known without reading it, so the pull fails and the stored statements stay.
 	osvGoZipLimits = zipLimits{maxBytes: 64 << 20, maxFiles: 60_000, maxDir: 16 << 20, maxEntry: 1 << 20, maxUnpacked: 400 << 20,
-		record: "an OSV record of a Go advisory (GHSA-….json or GO-….json)", key: "advisory"}
+		record: "an OSV record of a Go advisory (GHSA-….json or GO-….json)", key: "advisory", strict: true}
 	// osvGoEntryRE is a file of the archive Vedette reads: a GitHub advisory or a Go vulnerability database entry (never MAL-…).
 	osvGoEntryRE = regexp.MustCompile(`^((?:GHSA(?:-[0-9a-z]{4}){3})|(?:GO-[0-9]{4}-[0-9]{4,7}))\.json$`)
 	// osvSemverRE is a release an OSV event names: three numbers, an optional "v", an optional pre-release ("-beta.1") and an optional
@@ -49,8 +51,9 @@ var (
 	osvSemverRE = regexp.MustCompile(`^v?([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,9})(-[0-9A-Za-z][0-9A-Za-z.-]{0,79})?(?:\+incompatible)?$`)
 	// osvModuleMajorRE is a Go module path's major version suffix ("/v2"): the module's releases are all of that major version.
 	osvModuleMajorRE = regexp.MustCompile(`/v([2-9]|[1-9][0-9]{1,3})$`)
-	// osvMajorSegmentRE is a path segment that names a major version: "<module>/v3" is another module, not a package of <module>.
-	osvMajorSegmentRE = regexp.MustCompile(`^v[0-9]+$`)
+	// osvMajorSegmentRE is a path segment that names a major version from 2 on: "<module>/v3" is another module, not a package of
+	// <module>; Go has no "/v1" suffix, so "<module>/v1/api" is a package of <module>.
+	osvMajorSegmentRE = regexp.MustCompile(`^v([2-9]|[1-9][0-9]+)$`)
 )
 
 // osvGoRecord is one OSV record of the Go archive, the fields read.

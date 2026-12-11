@@ -105,6 +105,9 @@ type zipLimits struct {
 	maxUnpacked int64  // the files read, unpacked together
 	record      string // what a file of the archive is, for the error of an archive with none: "an OSV record of a CVE (ALPINE-CVE-….json)"
 	key         string // what a file name names (submatch 1): "" for a CVE, "advisory"
+	// strict fails the whole archive on a key it would leave unread (two files of it, one past maxEntry) instead of rejecting the key:
+	// for an archive whose file names name no CVE, the CVEs such a file speaks of cannot be marked unread.
+	strict bool
 }
 
 var (
@@ -487,10 +490,15 @@ func eachZipEntry(r io.Reader, re *regexp.Regexp, lim zipLimits, want func(strin
 		switch n := count[m[1]]; {
 		case n == 0: // the key's second file, already rejected with the first
 			continue
+		case n > 1 && lim.strict:
+			return fail(ErrBadSample, "The archive holds more than one file of %s; Vedette kept the data it had.", m[1])
 		case n > 1:
 			tl.reject(row+1, "%s: more than one file of the same "+cmp.Or(lim.key, "CVE"), m[1])
 			count[m[1]] = 0
 			continue
+		}
+		if f.UncompressedSize64 > uint64(lim.maxEntry) && lim.strict { //nolint:gosec // maxEntry is a positive constant of zipLimits
+			return fail(ErrBadSample, "The archive's file of %s is larger than %s MiB; Vedette kept the data it had.", m[1], strconv.FormatInt(lim.maxEntry>>20, 10))
 		}
 		if f.UncompressedSize64 > uint64(lim.maxEntry) { //nolint:gosec // maxEntry is a positive constant of zipLimits
 			tl.reject(row+1, "%s: larger than "+strconv.FormatInt(lim.maxEntry>>20, 10)+" MiB", m[1])

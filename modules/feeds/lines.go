@@ -70,7 +70,8 @@ type LineSourceDef struct {
 	// CSAF says, per catalogue product id, how the source's CSAF documents name the product (listed last_affected).
 	CSAF map[string]CSAFSelector `json:"csaf"`
 	// OSV says, per catalogue product id, the OSV packages whose records speak for it ("Go:github.com/caddyserver/caddy/v2": the
-	// ecosystem and the package name, listed osv_ranges). A distribution's own build of the product is never read by such a source.
+	// ecosystem and the package name, listed osv_ranges; one per product). Findings reads a distribution's package by such a source only
+	// as its upstream release (judgedUpstream), and the source's proof speaks for the upstream build only.
 	OSV map[string][]string `json:"osv"`
 	// Rank is where the source stands in the order of authority of findings' source precedence: vendor (the product's vendor states it:
 	// the default) or reviewed_database (a reviewed ecosystem database: below the vendor, above NVD).

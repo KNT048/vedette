@@ -9,4 +9,13 @@
 #     purls: ["pkg:golang/example.com/module@v1.2.3"]
 #     statement: the vulnerable function is not linked (govulncheck: not called); bumping in issue #123
 #     expired_at: 2026-12-01
-vulnerabilities: []
+vulnerabilities:
+  # glibc 2.41-12+deb13u6 (Debian trixie-security) fixes it; the pinned trixie-slim base still carries deb13u5 and the newest
+  # trixie-slim image (read 2026-12-11) too. security-debs.lock cannot lay libc6/libc-bin over the base (conffiles, maintainer scripts).
+  - id: CVE-2026-136270
+    statement: >-
+      glibc privilege escalation in AT_SECURE (setuid/setgid) programs through OUTPUT_CHARSET. Not reachable in the scan-base and
+      honeypot images: every Vedette container runs with NoNewPrivileges (the units' NoNewPrivileges=true, the scan runs'
+      --security-opt no-new-privileges) and --cap-drop ALL, so no exec in them gains privileges and no program runs with AT_SECURE.
+      Retire this entry when DEBIAN_IMAGE is re-pinned to a trixie-slim that carries 2.41-12+deb13u6 or later.
+    expired_at: 2027-01-31

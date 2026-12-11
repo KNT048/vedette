@@ -64,24 +64,29 @@ func evidenceAged(v Vuln, now time.Time) bool {
 }
 
 // quieted is m, out ruled out by the first rule that applies to the reading (s, in) of v on device a, when that reading would open
-// something; ok is false when it opens nothing or no rule applies. keyed: the exploited list's key reaches the row; named: NVD's list
-// may name it; held: the chosen product's range holds a version of another numbering (aiGuard).
+// something; ok is false when no rule applies or the reading opens nothing. keyed: the exploited list's key reaches the row; named:
+// NVD's list may name it; held: the chosen product's range holds a version of another numbering (aiGuard). The rules' own facts are
+// read first (most pairs fail them at once); whether the reading opens something only for a pair a rule takes.
 func quieted(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m Match, out outcome, now time.Time) (Match, bool) {
-	if s.Guess || !opens(a, s, in, v, keyed, named, held, m, out) {
+	if s.Guess || out == outNotAffected || out == outSaid {
+		return m, false // a proof or a person's word decides: a proof still closes
+	}
+	var producer, note string
+	if evidenceAged(v, now) {
+		producer = prodEvidenceAged
+		note = fmt.Sprintf("The latest evidence that %s is exploited dates from %s, more than %d years ago, so Vedette no longer opens a "+
+			"finding or a question for it on %s.", v.CVE, orgtime.CalendarDay(v.EvidenceAt), EvidenceAge, withVersion(s.Display, in.ver))
+	} else if n, ok := distroUnlisted(a, s, in, v); ok {
+		producer, note = prodDistroUnlisted, n
+	} else if n, ok := pastAffected(a, s, in, v, keyed, m, out); ok {
+		producer, note = prodPastAffected, n
+	} else {
 		return m, false
 	}
-	if evidenceAged(v, now) {
-		note := fmt.Sprintf("The latest evidence that %s is exploited dates from %s, more than %d years ago, so Vedette no longer opens a "+
-			"finding or a question for it on %s.", v.CVE, orgtime.CalendarDay(v.EvidenceAt), EvidenceAge, withVersion(s.Display, in.ver))
-		return silencedMatch(s, in, v, prodEvidenceAged, note, now), true
+	if !opens(a, s, in, v, keyed, named, held, m, out) {
+		return m, false
 	}
-	if note, ok := distroUnlisted(a, s, in, v); ok {
-		return silencedMatch(s, in, v, prodDistroUnlisted, note, now), true
-	}
-	if note, ok := pastAffected(a, s, in, v, keyed, m, out); ok {
-		return silencedMatch(s, in, v, prodPastAffected, note, now), true
-	}
-	return m, false
+	return silencedMatch(s, in, v, producer, note, now), true
 }
 
 // silencedMatch is the ruled-out reading of a rule: its sentence, and the gate step that states nothing but names the rule's cause.
@@ -364,9 +369,24 @@ func answeredSilenced(ctx context.Context, tx *sql.Tx, assetID string, silenced 
 	if len(silenced) == 0 {
 		return nil, nil
 	}
-	old, err := questionsOf(ctx, tx, assetID)
+	rows, err := tx.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE asset_id = ? AND answer IS NOT NULL`, assetID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("findings: reading answered questions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var old []Question
+	for rows.Next() {
+		q, _, err := scanQuestionRaw(rows)
+		if err != nil {
+			return nil, fmt.Errorf("findings: reading answered questions: %w", err)
+		}
+		old = append(old, q)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("findings: reading answered questions: %w", err)
+	}
+	if len(old) == 0 {
+		return nil, nil
 	}
 	asked := map[string]bool{}
 	for _, q := range qs {

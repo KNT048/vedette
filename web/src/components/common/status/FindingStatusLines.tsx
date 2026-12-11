@@ -16,6 +16,8 @@ export type FindingStatusValue = {
   handled?: Handled | null
   held?: Held | null
   software?: string | null
+  /** A public target's finding a later scan no longer found (HandledLine's `gone`). */
+  gone?: boolean
 }
 
 /**
@@ -32,7 +34,7 @@ export function FindingStatusLines({ value: v, badge = true, className }: { valu
     ? <VerificationLine verified={v.verification.verified} basis={v.verification.basis} by={v.verification.by} entered={v.verification.entered} at={v.verification.at} />
     : null
   const held = open && v.held ? <HeldLine held={v.held} /> : null
-  const handled = !open && v.handled ? <HandledLine underBadge={badge} handled={v.handled} software={v.software} className="block" /> : null
+  const handled = !open && v.handled ? <HandledLine underBadge={badge} handled={v.handled} software={v.software} gone={v.gone} className="block" /> : null
   // a mitigation is not a close: what Vedette checks on it (a scan that still reached the flaw, its review day) is said under it
   const mitigation = !open && v.handled?.resolution === 'mitigated' ? <MitigationLine handled={v.handled} /> : null
   if (!badge && !reasons && !verified && !held && !handled) return null

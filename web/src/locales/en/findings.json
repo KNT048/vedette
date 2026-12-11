@@ -1,7 +1,5 @@
 {
   "titleNone": "No open findings",
-  "titlePublicOnly_one": "No open findings on your devices; 1 exploited vulnerability on your public addresses.",
-  "titlePublicOnly_other": "No open findings on your devices; {{count}} exploited vulnerabilities on your public addresses.",
   "titleLoading": "Data still loading",
   "emptyDevices": "Open Devices",
   "emptyScan": "Open Scans",
@@ -567,6 +565,10 @@
     "measurePlaceholder": "For example: SSH turned off, managed from the console only",
     "doneMitigated_one": "Marked {{count}} finding mitigated, still affected. Review on {{date}}.",
     "doneMitigated_other": "Marked {{count}} findings mitigated, still affected. Review on {{date}}.",
+    "donePublicMitigated_one": "Marked {{count}} finding mitigated, still affected. A scan that still finds it shows it on the target's page.",
+    "donePublicMitigated_other": "Marked {{count}} findings mitigated, still affected. A scan that still finds them shows them on the target's page.",
+    "alsoCloses_one": "This also closes the scan result that names {{cves}}: its finding at the same place closes too.",
+    "alsoCloses_other": "This also closes the scan results that name {{cves}}: their findings at the same place close too.",
     "noteRequired": "Give a reason (at least 3 characters), so the next person understands.",
     "pickOne": "Tick at least one finding.",
     "pickHow": "Choose why you close it.",
@@ -1616,18 +1618,29 @@
     "reject": "Reject"
   },
   "external": {
-    "split": "{{strong}} with strong evidence, {{weak}} may be false alarms",
-    "allSure_one": "Strong evidence",
-    "allSure_other": "All {{count}} with strong evidence",
-    "noneSure_one": "No strong evidence: may be a false alarm",
-    "noneSure_other": "None with strong evidence: each may be a false alarm",
     "off": "External exposure is off: public addresses are not checked.",
-    "turnOn": "Turn it on",
-    "toggle": "Show or hide the exploited vulnerabilities of {{target}}",
-    "seen": "seen {{when}}",
-    "moreCves_one": "{{count}} more CVE: the issue lists it",
-    "moreCves_other": "{{count}} more CVEs: the issue lists them",
-    "closeThere": "Close them in External exposure"
+    "turnOn": "Turn it on"
+  },
+  "public": {
+    "kind": {
+      "ip": "Public IP",
+      "domain": "Public domain"
+    },
+    "under": "{{kind}} under {{parent}}",
+    "title": "Found by External exposure",
+    "target": "Target",
+    "where": "Found on",
+    "how": "How it was found",
+    "closed": "Closed",
+    "notProved": "The scan's evidence does not prove the flaw, so it is listed in Needs review and not counted as open.",
+    "results_one": "Open the scan result on the target's page",
+    "results_other": "Open the {{count}} scan results on the target's page"
+  },
+  "publicReview": {
+    "title": "Public targets: version not confirmed",
+    "line": "Found by External exposure, not proved: not counted as open.",
+    "info": "External exposure found these exploited CVEs on your public addresses, but its evidence does not prove them: a version that does not compare, a fix the distribution may have backported, a library's version, or an OpenVAS result it is not sure of. Open one to see why, or close it.",
+    "toggle": "Show or hide the CVEs of {{target}}"
   },
   "platform": {
     "title": "Which system does {{software}} run on?",

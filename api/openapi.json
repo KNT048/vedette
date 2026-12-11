@@ -48401,14 +48401,13 @@
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                         },
                         "public": {
-                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                           "anyOf": [
                             {
                               "type": "object",
                               "properties": {
                                 "target_id": {
                                   "type": "string",
-                                  "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
                                 },
                                 "kind": {
                                   "type": "string",
@@ -48435,7 +48434,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -48444,7 +48444,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -49938,7 +49939,6 @@
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     },
                     "public": {
-                      "description": "A public target's finding: what External exposure states of it. null (or absent) for a finding of the box",
                       "anyOf": [
                         {
                           "type": "object",
@@ -50033,7 +50033,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -50055,7 +50056,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -50235,14 +50237,13 @@
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                         },
                         "public": {
-                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                           "anyOf": [
                             {
                               "type": "object",
                               "properties": {
                                 "target_id": {
                                   "type": "string",
-                                  "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
                                 },
                                 "kind": {
                                   "type": "string",
@@ -50269,7 +50270,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -50278,7 +50280,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -51772,7 +51775,6 @@
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     },
                     "public": {
-                      "description": "A public target's finding: what External exposure states of it. null (or absent) for a finding of the box",
                       "anyOf": [
                         {
                           "type": "object",
@@ -51867,7 +51869,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -51889,7 +51892,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -52090,14 +52094,13 @@
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                         },
                         "public": {
-                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                           "anyOf": [
                             {
                               "type": "object",
                               "properties": {
                                 "target_id": {
                                   "type": "string",
-                                  "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
                                 },
                                 "kind": {
                                   "type": "string",
@@ -52124,7 +52127,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -52133,7 +52137,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -53627,7 +53632,6 @@
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     },
                     "public": {
-                      "description": "A public target's finding: what External exposure states of it. null (or absent) for a finding of the box",
                       "anyOf": [
                         {
                           "type": "object",
@@ -53722,7 +53726,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -53744,7 +53749,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -53925,14 +53931,13 @@
                           "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                         },
                         "public": {
-                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                           "anyOf": [
                             {
                               "type": "object",
                               "properties": {
                                 "target_id": {
                                   "type": "string",
-                                  "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
                                 },
                                 "kind": {
                                   "type": "string",
@@ -53959,7 +53964,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                         }
                       },
                       "required": [
@@ -53968,7 +53974,8 @@
                         "ip",
                         "kind",
                         "added",
-                        "ignored"
+                        "ignored",
+                        "public"
                       ],
                       "additionalProperties": false
                     },
@@ -55462,7 +55469,6 @@
                       "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     },
                     "public": {
-                      "description": "A public target's finding: what External exposure states of it. null (or absent) for a finding of the box",
                       "anyOf": [
                         {
                           "type": "object",
@@ -55557,7 +55563,8 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "A public target's finding: what External exposure states of it. null for a finding of the box"
                     }
                   },
                   "required": [
@@ -55579,7 +55586,8 @@
                     "events",
                     "ai_check",
                     "identity",
-                    "other_hardware"
+                    "other_hardware",
+                    "public"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -55792,14 +55800,13 @@
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                               },
                               "public": {
-                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                 "anyOf": [
                                   {
                                     "type": "object",
                                     "properties": {
                                       "target_id": {
                                         "type": "string",
-                                        "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
                                       },
                                       "kind": {
                                         "type": "string",
@@ -55826,7 +55833,8 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -55835,7 +55843,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -57122,14 +57131,13 @@
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                               },
                               "public": {
-                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                 "anyOf": [
                                   {
                                     "type": "object",
                                     "properties": {
                                       "target_id": {
                                         "type": "string",
-                                        "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
                                       },
                                       "kind": {
                                         "type": "string",
@@ -57156,7 +57164,8 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -57165,7 +57174,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -58291,14 +58301,13 @@
                                       "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                                     },
                                     "public": {
-                                      "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                       "anyOf": [
                                         {
                                           "type": "object",
                                           "properties": {
                                             "target_id": {
                                               "type": "string",
-                                              "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                              "description": "The External exposure target (its page: /exposure/<target_id>)"
                                             },
                                             "kind": {
                                               "type": "string",
@@ -58325,7 +58334,8 @@
                                         {
                                           "type": "null"
                                         }
-                                      ]
+                                      ],
+                                      "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                                     }
                                   },
                                   "required": [
@@ -58334,7 +58344,8 @@
                                     "ip",
                                     "kind",
                                     "added",
-                                    "ignored"
+                                    "ignored",
+                                    "public"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -58976,14 +58987,13 @@
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                               },
                               "public": {
-                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                 "anyOf": [
                                   {
                                     "type": "object",
                                     "properties": {
                                       "target_id": {
                                         "type": "string",
-                                        "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
                                       },
                                       "kind": {
                                         "type": "string",
@@ -59010,7 +59020,8 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -59019,7 +59030,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -59835,14 +59847,13 @@
                                       "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                                     },
                                     "public": {
-                                      "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                       "anyOf": [
                                         {
                                           "type": "object",
                                           "properties": {
                                             "target_id": {
                                               "type": "string",
-                                              "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                              "description": "The External exposure target (its page: /exposure/<target_id>)"
                                             },
                                             "kind": {
                                               "type": "string",
@@ -59869,7 +59880,8 @@
                                         {
                                           "type": "null"
                                         }
-                                      ]
+                                      ],
+                                      "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                                     }
                                   },
                                   "required": [
@@ -59878,7 +59890,8 @@
                                     "ip",
                                     "kind",
                                     "added",
-                                    "ignored"
+                                    "ignored",
+                                    "public"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -60166,194 +60179,11 @@
                       "additionalProperties": false,
                       "description": "Possible CVEs (Vedette cannot decide them), counted apart from the open findings: \"158 open findings · 16 possible\""
                     },
-                    "public": {
-                      "description": "Removed: never sent. The public targets' findings are in open and every count with them (DeviceRef.public); kept in the schema only until the web stops reading it",
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "exploited": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991,
-                              "description": "Open issues of the public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible"
-                            },
-                            "strong": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991,
-                              "description": "Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or OpenVAS with QoD 95 or more)"
-                            },
-                            "items": {
-                              "maxItems": 5,
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "issue_id": {
-                                    "type": "string"
-                                  },
-                                  "target": {
-                                    "type": "object",
-                                    "properties": {
-                                      "id": {
-                                        "type": "string"
-                                      },
-                                      "value": {
-                                        "type": "string"
-                                      },
-                                      "kind": {
-                                        "type": "string",
-                                        "enum": [
-                                          "domain",
-                                          "ip"
-                                        ]
-                                      }
-                                    },
-                                    "required": [
-                                      "id",
-                                      "value",
-                                      "kind"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  "host": {
-                                    "type": "string"
-                                  },
-                                  "port": {
-                                    "anyOf": [
-                                      {
-                                        "type": "integer",
-                                        "minimum": 1,
-                                        "maximum": 65535
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "cves": {
-                                    "minItems": 1,
-                                    "type": "array",
-                                    "items": {
-                                      "type": "string",
-                                      "pattern": "^CVE-\\d{4}-\\d{4,}$"
-                                    }
-                                  },
-                                  "title": {
-                                    "type": "string"
-                                  },
-                                  "severity": {
-                                    "type": "string",
-                                    "enum": [
-                                      "critical",
-                                      "high",
-                                      "medium",
-                                      "low",
-                                      "info"
-                                    ]
-                                  },
-                                  "basis": {
-                                    "type": "string",
-                                    "enum": [
-                                      "version",
-                                      "product",
-                                      "js_library",
-                                      "template",
-                                      "openvas"
-                                    ]
-                                  },
-                                  "backport": {
-                                    "type": "boolean"
-                                  },
-                                  "qod": {
-                                    "anyOf": [
-                                      {
-                                        "type": "integer",
-                                        "minimum": 0,
-                                        "maximum": 100
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "strong": {
-                                    "type": "boolean"
-                                  },
-                                  "ransomware": {
-                                    "type": "boolean"
-                                  },
-                                  "product": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "version": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "fixed_in": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "first_seen": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                                  },
-                                  "last_seen": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                                  }
-                                },
-                                "required": [
-                                  "issue_id",
-                                  "target",
-                                  "host",
-                                  "port",
-                                  "cves",
-                                  "title",
-                                  "severity",
-                                  "basis",
-                                  "backport",
-                                  "qod",
-                                  "strong",
-                                  "ransomware",
-                                  "product",
-                                  "version",
-                                  "fixed_in",
-                                  "first_seen",
-                                  "last_seen"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "description": "The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue)"
-                            }
-                          },
-                          "required": [
-                            "exploited",
-                            "strong",
-                            "items"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "public_review": {
-                      "description": "The public targets' exploited CVEs whose evidence does not prove the flaw (a version that does not compare, a possible backport, a library's version): Needs review lists them (GET /findings/public-review), counted apart from the open findings, like possible. Always sent by the box; optional only until the mocks carry it",
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The public targets' exploited CVEs whose evidence does not prove the flaw (a version that does not compare, a possible backport, a library's version): Needs review lists them (GET /findings/public-review), counted apart from the open findings, like possible"
                     },
                     "held": {
                       "type": "array",
@@ -60569,14 +60399,13 @@
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                               },
                               "public": {
-                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                 "anyOf": [
                                   {
                                     "type": "object",
                                     "properties": {
                                       "target_id": {
                                         "type": "string",
-                                        "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
                                       },
                                       "kind": {
                                         "type": "string",
@@ -60603,7 +60432,8 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -60612,7 +60442,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -61345,6 +61176,7 @@
                     "open",
                     "devices",
                     "possible",
+                    "public_review",
                     "held",
                     "mitigations",
                     "input",
@@ -61595,14 +61427,13 @@
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                               },
                               "public": {
-                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                 "anyOf": [
                                   {
                                     "type": "object",
                                     "properties": {
                                       "target_id": {
                                         "type": "string",
-                                        "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
                                       },
                                       "kind": {
                                         "type": "string",
@@ -61629,7 +61460,8 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -61638,7 +61470,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -63506,14 +63339,13 @@
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                               },
                               "public": {
-                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                 "anyOf": [
                                   {
                                     "type": "object",
                                     "properties": {
                                       "target_id": {
                                         "type": "string",
-                                        "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
                                       },
                                       "kind": {
                                         "type": "string",
@@ -63540,7 +63372,8 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -63549,7 +63382,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },
@@ -64479,14 +64313,13 @@
                                 "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
                               },
                               "public": {
-                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null (or absent) for a device of the inventory",
                                 "anyOf": [
                                   {
                                     "type": "object",
                                     "properties": {
                                       "target_id": {
                                         "type": "string",
-                                        "description": "The External exposure target (link: /exposure/targets/<target_id>)"
+                                        "description": "The External exposure target (its page: /exposure/<target_id>)"
                                       },
                                       "kind": {
                                         "type": "string",
@@ -64513,7 +64346,8 @@
                                   {
                                     "type": "null"
                                   }
-                                ]
+                                ],
+                                "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
                               }
                             },
                             "required": [
@@ -64522,7 +64356,8 @@
                               "ip",
                               "kind",
                               "added",
-                              "ignored"
+                              "ignored",
+                              "public"
                             ],
                             "additionalProperties": false
                           },

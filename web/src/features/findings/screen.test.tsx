@@ -23,9 +23,8 @@ const list = (by: 'fix' | 'device') => screen.findByRole('region', { name: `Open
 /** The fix rows of a list (each opens onto its CVE rows), in order. */
 const fixRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('button.lt-fix')]
 const countOf = (row: Element) => num(row.querySelector('.lt-num')?.textContent, /^([\d,]+)/)
-/** The chips count the devices' findings: the groups of the public addresses (tagged External) carry their own counts, apart. */
-const external = (row: Element) => !!row.querySelector('[title="On one of your public addresses, found by the External exposure scan"]')
-const sum = (rows: Element[]) => rows.filter((r) => !external(r)).reduce((n, r) => n + countOf(r), 0)
+/** The chips count every open finding, the public targets' included: the rows add up to them. */
+const sum = (rows: Element[]) => rows.reduce((n, r) => n + countOf(r), 0)
 /** A device of By device, opened: its summary row (with its count) and its fix rows. Devices start closed. */
 const deviceSection = async (name: string) => {
   const rows = await within(await list('device')).findAllByTestId('device-row', {}, T)

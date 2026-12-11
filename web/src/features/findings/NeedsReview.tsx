@@ -6,7 +6,8 @@
 //   waiting   Waiting for data: Vedette decides it by itself once the vendor, NVD or the distribution says more.
 // One status line for the AI's work, the four states as filter chips, then one summary row per device (the By device row) with a bar of
 // its states, "Check with AI" and "Confirm N answers"; a device opens onto its software lines, a line onto its CVE rows, each with its
-// short reason and its one action. A CVE row opens its detail in a drawer: why it is here, what the AI read, every answer.
+// short reason and its one action. A CVE row opens its detail in a drawer: why it is here, what the AI read, every answer. Under
+// them, the public targets' exploited CVEs whose evidence does not prove the flaw (PublicReview.tsx), whatever the state shown.
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -25,13 +26,14 @@ import { cn } from '@/lib/utils'
 import { kindLabel } from '@/lib/deviceTypes'
 import { kindIcon } from '@/features/inventory/kinds'
 import { useAiConfig } from '@/features/ai/api'
-import { useAllPossible, usePossibleCheck, useRejectProposal, useReview } from './api'
+import { useAllPossible, usePossibleCheck, usePublicReview, useRejectProposal, useReview } from './api'
 import { CheckWithAiButton } from './CheckWithAi'
 import { shortLine } from './parts'
 import { MitigateDialog } from './Mitigate'
 import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
 import { ConfirmDialog, HowItDecided, ReviewFacts } from './ReviewTab'
 import { PlatformAskHost, platformChoices, PlatformSummary, usePlatformAsk } from './PlatformQuestion'
+import { PublicReview } from './PublicReview'
 import { confidenceOf, evidenceUrl, researchOf } from './research'
 import type { DeviceRef, PossibleCounts, PossibleRow } from './types'
 import { errorText } from '@/lib/errorText'
@@ -266,12 +268,14 @@ function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onS
   )
 }
 
-/** The tab. `show`: the state in the URL (the person's choice), else Needs you or the first state with something in it. */
-export function NeedsReview({ show, onShow, device = '' }: { show: string | null; onShow: (s: ReviewState) => void; device?: string }) {
+/** The tab. `show`: the state in the URL (the person's choice), else Needs you or the first state with something in it. `finding`
+ *  and `onOpenFinding`: the finding drawer of the page, where a public target's CVE opens. */
+export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFinding }: { show: string | null; onShow: (s: ReviewState) => void; device?: string; finding?: string; onOpenFinding: (id: string) => void }) {
   const roles = useRoles() // confirming needs Operator (POST /findings/review/confirm)
   const { t } = useTranslation('findings')
   const q = useAllPossible({ device: device || undefined })
   const review = useReview()
+  const publicRows = usePublicReview().data?.items.filter((r) => !device || r.device.id === device).length ?? 0
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [detail, setDetail] = useState<Item | null>(null)
@@ -326,10 +330,12 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
                   }} />)}
               </ListTable>
             ) : needle ? <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />
-              : <EmptyState icon={Inbox} title={t(all.length ? `nr.empty.${picked}` : 'nr.empty.all')} />}
+              // nothing of the box's own to review, but public CVEs below: "nothing to review" would say otherwise
+              : all.length || !publicRows ? <EmptyState icon={Inbox} title={t(all.length ? `nr.empty.${picked}` : 'nr.empty.all')} /> : null}
           </>
         )}
       </QueryState>
+      <PublicReview search={search} device={device} activeId={finding} onOpen={onOpenFinding} />
       {device ? <Settled device={device} /> : null}
       <RowDrawer it={detail} onClose={() => setDetail(null)} onConfirm={(r) => setConfirming([r])} />
       {confirming ? <ConfirmDialog rows={confirming} acknowledged={false} onClose={() => setConfirming(null)} onDone={() => { setConfirming(null); setDetail(null) }} /> : null}

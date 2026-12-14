@@ -84,7 +84,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   Last-Modified from an address other than its built-in one, the zero time, so its silence rules nothing out); a pull answered "not
   modified" keeps both (the file did not change), and more than `distroListedMaxReleases` releases (the listing stops keeping releases
   there, `distroListed.add`) or `distroListedMaxCVEs` CVEs of one release fails the pull, which writes nothing (rows nor listing). The
-  table's distro may also be `rhel`, for a Red Hat file none writes yet. `DistroFresh` then lists, per fresh distribution, the releases every
+  table's distro may also be `rhel`, for a Red Hat file none writes yet. The upgrade that brings the table (migration 0017) clears
+  the stored validators of ubuntu-osv, ubuntu-vex and debian-tracker, and at its next start the module asks for a pull of each such feed
+  on, pulled before and with no listing (`askListingParse`), so the first pull downloads in full and writes the listing at once, not a
+  day or more later when a "not modified" answer stops repeating. `TestMigration0017_TheNextDistroPullParsesInFull`. `DistroFresh` then lists, per fresh distribution, the releases every
   file lists, the oldest content time of the files (a zero time included) and per release the CVEs any file lists (decoded once: the
   wiring keeps it per `DistroFreshStamp`, which changes with every pull, failure and switch of those feeds); a distribution with a stale
   feed, or one whose file was not parsed since the box kept this, has none. `TestParse_EachFileListsEveryReleasesCVEsWhateverThePackage`,

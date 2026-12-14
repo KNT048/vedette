@@ -6,8 +6,11 @@
 -- release has at all, so findings reads "the distribution lists the CVE for no package of the release" as a fact (findings INV-14).
 -- Release '*' holds the CVEs of the file's entries the reader could not read: they count as listed in every release. Distro 'rhel' is
 -- allowed for a Red Hat file to come (none writes it yet), so adding one needs no rebuild of the table. A pull that parses
--- the file replaces the source's rows in its own transaction; a pull answered "not modified" keeps them. A new table only: the previous
--- release never reads it. Forward-only: there is no Down section.
+-- the file replaces the source's rows in its own transaction; a pull answered "not modified" keeps them. The stored validators of those
+-- three feeds are cleared, so the next pull of each downloads the file in full and writes its listing (a "not modified" answer would
+-- leave the table empty until the file changes); the feeds module asks for that pull when it starts (askListingParse). A feed never
+-- pulled has none to clear. A new table, and validators the previous release only reads to ask "not modified": it still runs on this
+-- schema. Forward-only: there is no Down section.
 CREATE TABLE feeds_distro_listed (
     source_id  TEXT    NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
     distro     TEXT    NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'rhel')),
@@ -17,3 +20,4 @@ CREATE TABLE feeds_distro_listed (
     content_at TEXT    NOT NULL CHECK (content_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     PRIMARY KEY (source_id, distro, release)
 );
+UPDATE feeds_source SET etag = NULL, last_modified = NULL WHERE id IN ('ubuntu-osv', 'ubuntu-vex', 'debian-tracker');

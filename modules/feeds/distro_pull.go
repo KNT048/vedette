@@ -893,6 +893,41 @@ func writeDistroListed(ctx context.Context, tx *sql.Tx, id, distro string, sets 
 	return nil
 }
 
+// askListingParse asks, once per start, for a pull of each row-stating distribution feed (distroRowFeeds) that is on, pulled before
+// and has neither a stored listing nor validators (migration 0017 clears them on the upgrade that brings the listing): its next pull
+// downloads the file in full and writes what it lists at the lane's next turn, not when the schedule comes round up to a day later.
+// Without the listing the distribution's silence decides nothing (findings INV-14). A failure to read is logged: the schedule pulls it.
+func (s *Service) askListingParse(ctx context.Context) {
+	ids, err := s.st.listingOwed(ctx)
+	if err != nil {
+		s.Log.WarnContext(ctx, "reading which distribution feeds owe their listing failed", "error", err)
+		return
+	}
+	for _, id := range ids {
+		s.request(id, false)
+	}
+}
+
+// listingOwed is askListingParse's feeds.
+func (s *Store) listingOwed(ctx context.Context) ([]string, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source f WHERE builtin = 1 AND enabled = 1 AND id IN (?, ?, ?)
+AND last_success IS NOT NULL AND etag IS NULL AND last_modified IS NULL AND NOT EXISTS (SELECT 1 FROM feeds_distro_listed l WHERE l.source_id = f.id)
+ORDER BY id`, ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: listings owed: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("feeds: listings owed: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 // driftNote is the status line's sentence of a pull whose scan of what the file lists missed releases in n decoded entries (drift).
 func driftNote(n int) string {
 	entries := "entries name releases"

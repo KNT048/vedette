@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/storetest"
+	"github.com/knt048/vedette/modules/core"
 )
 
 // listedOf is what res lists, by release, as CVE ids.
@@ -390,6 +393,124 @@ func (f *tarFeed) fetch(id string, files ...[2]string) error {
 	f.etag++
 	f.body = xzTar(f.t, files...)
 	return f.e.svc.Fetch(f.t.Context(), id)
+}
+
+// Migration 0017 clears the validators of the three feeds whose files the listing is read from, so the next pull of each downloads in
+// full and writes the listing (a "not modified" answer never does); a feed never pulled, and every other feed, keep theirs. At its next
+// start the feeds module asks for that pull of each such feed on, pulled before and with no listing (askListingParse), and the pull
+// sends no validator.
+func TestMigration0017_TheNextDistroPullParsesInFull(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations})
+	if err := store.MigrateTo(ctx, db, "feeds", Migrations, 16); err != nil {
+		t.Fatal(err)
+	}
+	st := NewStore(db)
+	if err := st.SeedBuiltins(ctx, epoch0); err != nil {
+		t.Fatal(err)
+	}
+	const lm = "Mon, 07 Dec 2026 03:29:32 GMT"
+	pulled := []string{ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, "cisa-kev"}
+	write(t, db, func(tx *sql.Tx) error {
+		for _, id := range pulled {
+			if _, err := tx.ExecContext(ctx, `UPDATE feeds_source SET enabled = 1, status = 'ok', last_success = ?, etag = '"e"', last_modified = ? WHERE id = ?`,
+				store.FormatTS(epoch0), lm, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	// migrates on purpose: the test stops the feeds migration at version 16 and runs 0017 onto the feeds it set
+	if err := store.Migrate(ctx, db, "feeds", Migrations); err != nil {
+		t.Fatal(err)
+	}
+	validators := func(id string) string {
+		t.Helper()
+		var e, l sql.NullString
+		if err := db.Reader().QueryRowContext(ctx, `SELECT etag, last_modified FROM feeds_source WHERE id = ?`, id).Scan(&e, &l); err != nil {
+			t.Fatal(err)
+		}
+		return e.String + "|" + l.String
+	}
+	for _, id := range pulled[:3] {
+		if v := validators(id); v != "|" {
+			t.Errorf("%s keeps its validators %s", id, v)
+		}
+	}
+	if v := validators("cisa-kev"); v != `"e"|`+lm {
+		t.Errorf("cisa-kev's validators: %s", v)
+	}
+	owed := func() []string {
+		t.Helper()
+		got, err := st.listingOwed(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := owed(); !slices.Equal(got, []string{debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID}) {
+		t.Fatalf("owed %v", got)
+	}
+	write(t, db, func(tx *sql.Tx) error { // ubuntu-osv parsed since; debian-tracker never pulled
+		if err := writeDistroListed(ctx, tx, ubuntuOSVFeedID, DistroUbuntu, map[string]cveset.Set{"24.04": cveset.Of([]uint64{2026<<40 | 10001})}, epoch0); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_success = NULL WHERE id = ?`, debianTrackerFeedID)
+		return err
+	})
+	if got := owed(); !slices.Equal(got, []string{ubuntuVEXFeedID}) {
+		t.Fatalf("owed %v, want ubuntu-vex only", got)
+	}
+	write(t, db, func(tx *sql.Tx) error { // pulled in full since, its listing cleared by drift: the schedule pulls it, no ask at each start
+		_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET etag = '"f"' WHERE id = ?`, ubuntuVEXFeedID)
+		return err
+	})
+	if got := owed(); len(got) != 0 {
+		t.Fatalf("owed %v after a full pull", got)
+	}
+
+	e, o := pullEnv(t) // the pull it asks for sends no validator and writes the listing
+	e.only(ubuntuOSVFeedID)
+	e.mirror(ubuntuOSVFeedID, o.url("/osv.tar.xz"))
+	e.loadKEV()
+	var conditional []bool
+	body, etag := xzTar(t, osvSudoDated), 0
+	o.serve("/osv.tar.xz", func(w http.ResponseWriter, r *http.Request) {
+		conditional = append(conditional, r.Header.Get("If-None-Match") != "" || r.Header.Get("If-Modified-Since") != "")
+		if r.Header.Get("If-None-Match") == fmt.Sprintf(`"v%d"`, etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", fmt.Sprintf(`"v%d"`, etag))
+		w.Header().Set("Last-Modified", lm)
+		_, _ = w.Write(body)
+	})
+	if err := e.svc.Fetch(ctx, ubuntuOSVFeedID); err != nil {
+		t.Fatal(err)
+	}
+	mig, err := fs.ReadFile(Migrations, "0017_feeds_distro_listed.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clear := string(mig[strings.LastIndex(string(mig), "UPDATE feeds_source"):])
+	write(t, e.db, func(tx *sql.Tx) error { // the box before the upgrade: pulled, no listing; then 0017's clearing
+		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_distro_listed`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, clear)
+		return err
+	})
+	e.svc.askListingParse(ctx)
+	if _, asked := e.svc.requestFor(ubuntuOSVFeedID); !asked {
+		t.Fatal("no pull asked for after the upgrade")
+	}
+	if err := e.svc.Fetch(ctx, ubuntuOSVFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := storedListing(t, e.db, ubuntuOSVFeedID); len(l) == 0 || !slices.Equal(conditional, []bool{false, false}) {
+		t.Fatalf("after the upgrade: listing %v, conditional requests %v: want a full download and a listing", l, conditional)
+	}
 }
 
 // The stored listing names Ubuntu, Debian and Red Hat (for a Red Hat file to come: none writes it yet), and no other distribution.

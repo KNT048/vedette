@@ -269,29 +269,47 @@ func TestVendorBuild_EveryRuleReadsOneClassification(t *testing.T) {
 	}
 }
 
-// A finding the distribution's word opened stays open when the line is later read as a vendor's build (its maintainer came in):
-// the upstream range that places the version past the flaw is about the upstream build, so the gate holds it with
-// origin_other_build and a person decides, also when the version moved. The same finding the upstream ranges opened closes on it.
+// A finding the distribution's word opened stays open when the line it was found on is later read as a vendor's build (its maintainer
+// came in) on the very package release the distribution spoke of: the upstream range that places the version past the flaw is about
+// the upstream build, so the gate holds it with origin_other_build and a person decides. The same finding the upstream ranges opened
+// closes on it. A vendor's newer build installed in place of the distribution's (a version move, with the vendor's mark or its
+// maintainer) is decided by what is stated of it: past the upstream range, it closes.
 func TestGate_DistroOpenedFindingHeldWhenBuildBecomesUpstream(t *testing.T) {
 	t.Parallel()
-	s := silPkg("s-acme", "Acme", "Runtime", "9.1.0", "9.1.0-1", "acme-runtime", "acme|runtime")
-	s.Meta.Maint = "acme.example"
-	a := Asset{ID: "d-1", Name: "host-01", OS: vbNoble, AgentOS: vbNoble, Software: []Software{s}}
-	if in := rowInfo(s, a); !in.upstreamBuild {
-		t.Fatalf("the line is not read as the vendor's build: %+v", in)
-	}
 	v := silKEV("CVE-2026-71130", "Acme", "Runtime", []DistroFix{silRow("ubuntu", "24.04", "acme-runtime", "fixed", "9.2.0-0ubuntu1")},
-		Affected{CPE: "cpe:2.3:a:acme:runtime:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "9.0.0", EndExcl: "9.0.5"}, VendorCNA: true})
+		Affected{CPE: "cpe:2.3:a:acme:runtime:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "9.0.0", EndExcl: "9.2.1"}, VendorCNA: true})
 	vulns := map[string]Vuln{v.CVE: v}
-	for _, via := range []Via{ViaDataCorrected, ViaVersionMoved} {
-		f := Finding{ID: "f-1", AssetID: a.ID, CVE: v.CVE, SoftwareID: s.ID, Detected: true, RangeOrigin: RangeNVD, MatchedVersion: "9.1.0"}
-		if g := gateGoneOf(a, deviceLines(a), vulns, nil, f, via, false, nil, silNow); !g.closes() {
-			t.Fatalf("%s: the finding the upstream ranges opened is not closed by them (%s, %s): the case proves nothing", via, g.would, g.cause)
+	line := func(ver, full, maint string) Asset {
+		s := silPkg("s-acme", "Acme", "Runtime", ver, full, "acme-runtime", "acme|runtime")
+		s.Meta.Maint = maint
+		if in := rowInfo(s, Asset{OS: vbNoble}); !in.upstreamBuild {
+			t.Fatalf("%s: the line is not read as the vendor's build: %+v", full, in)
 		}
-		f.RangeOrigin, f.MatchedVersion = RangeDistro, "9.1.0-1"
-		g := gateGoneOf(a, deviceLines(a), vulns, nil, f, via, false, nil, silNow)
-		if g.closes() || g.would != gateWouldHeld || g.cause != string(CauseOriginOtherBuild) {
-			t.Errorf("%s: the finding the distribution's word opened: %s, cause %s, want held with origin_other_build", via, g.would, g.cause)
+		return Asset{ID: "d-1", Name: "host-01", OS: vbNoble, AgentOS: vbNoble, Software: []Software{s}}
+	}
+	gone := func(a Asset, f Finding) (Via, gateGone) {
+		how := goneVia(a, deviceLines(a), f, nil, false)
+		return how.via, gateGoneOf(a, deviceLines(a), vulns, nil, f, how.via, false, nil, silNow)
+	}
+	distro := func(matched string) Finding {
+		return Finding{ID: "f-1", AssetID: "d-1", CVE: v.CVE, SoftwareID: "s-acme", Detected: true, Basis: DetectPackage, RangeOrigin: RangeDistro,
+			MatchedVersion: matched}
+	}
+	// the same release, now read as the vendor's build: the upstream range is past it, yet only a person closes what Ubuntu's data opened
+	same := line("9.3.0", "9.3.0-1", "acme.example")
+	upstream := Finding{ID: "f-1", AssetID: "d-1", CVE: v.CVE, SoftwareID: "s-acme", Detected: true, Basis: DetectDeviceVersion, RangeOrigin: RangeNVD,
+		MatchedVersion: "9.3.0"}
+	if via, g := gone(same, upstream); !g.closes() {
+		t.Fatalf("%s: the finding the upstream ranges opened is not closed by them (%s, %s): the case proves nothing", via, g.would, g.cause)
+	}
+	if via, g := gone(same, distro("9.3.0-1")); via == ViaVersionMoved || g.closes() || g.would != gateWouldHeld || g.cause != string(CauseOriginOtherBuild) {
+		t.Errorf("the same release read anew (%s): %s, cause %s, want held with origin_other_build", via, g.would, g.cause)
+	}
+	// Ubuntu's build 9.1.0-0ubuntu1 replaced by the vendor's 9.3.0, past the upstream range: the new build's statement decides it
+	for _, a := range []Asset{line("9.3.0", "9.3.0-1~noble", ""), line("9.3.0", "9.3.0-1", "acme.example")} {
+		via, g := gone(a, distro("9.1.0-0ubuntu1"))
+		if via != ViaVersionMoved || !g.closes() {
+			t.Errorf("%s in place of Ubuntu's 9.1.0-0ubuntu1 (%s): %s, cause %s, want closed by the upstream range", a.Software[0].PkgVersion, via, g.would, g.cause)
 		}
 	}
 }

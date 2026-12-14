@@ -112,12 +112,13 @@ func (a reportsInventory) Devices(ctx context.Context) ([]reports.Device, error)
 // ---- findings -> reports ----
 
 // reportsFindings is the PDPL assessment's read of findings: the open findings as findings.View reads them (a device a person ignored
-// is left out with its findings, as on every list), in the assessment's own status words: "confirmed" when a scan or a person
-// confirmed it, "suspected" otherwise; the severity is the CVSS band of the CVE as every page shows it ("medium" while it has no score).
+// is left out with its findings, as on every list), the public targets' of External exposure with them (one read, WithPublic: the
+// open count Home shows), in the assessment's own status words: "confirmed" when a scan or a person confirmed it, "suspected"
+// otherwise; the severity is the CVSS band of the CVE as every page shows it ("medium" while it has no score).
 type reportsFindings struct{ svc *findings.Service }
 
 func (a reportsFindings) All(ctx context.Context) ([]reports.Finding, error) {
-	vs, err := a.svc.Views(ctx, findings.ViewFilter{OpenOnly: true})
+	vs, err := a.svc.Views(a.svc.WithPublic(ctx), findings.ViewFilter{OpenOnly: true})
 	if err != nil {
 		return nil, err
 	}
@@ -135,14 +136,21 @@ func (a reportsFindings) All(ctx context.Context) ([]reports.Finding, error) {
 		}
 		out[i] = reports.Finding{ID: f.ID, AssetID: f.AssetID, CVE: f.CVE, Status: status, Severity: severity, FirstSeen: f.FirstSeen,
 			Agent: f.Evidence != nil && f.Evidence.Agent}
+		if v.Device.Public != nil { // the inventory holds no device of a public target: the report names it by its address
+			out[i].DeviceName = v.Device.Name
+		}
 	}
 	return out, nil
 }
 
 // reportsViews reads findings.View for the periodic report: the same status, severity, verification, fix and handled line as every
 // findings page, and the state events of each finding (fnd_finding_event) that say how it was handled in the period. findings.Views
-// leaves out the findings of a device a person ignored, as every list does.
+// leaves out the findings of a device a person ignored, as every list does. The public targets' findings of External exposure are in,
+// as Home counts them, from the one read Read gives the document (findings.Service.WithPublic): its rows, fixes and reasons agree.
 type reportsViews struct{ svc *findings.Service }
+
+// Read gives ctx the document's one read of External exposure's public issues.
+func (a reportsViews) Read(ctx context.Context) context.Context { return a.svc.WithPublic(ctx) }
 
 func (a reportsViews) Views(ctx context.Context) ([]reports.FindingView, error) {
 	vs, err := a.svc.Views(ctx, findings.ViewFilter{})

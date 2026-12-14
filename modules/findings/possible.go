@@ -310,11 +310,12 @@ type DistroWaiting struct {
 }
 
 // DistroWaitingPackage is one software of a DistroWaiting, named as the device pages name its lines (the name most of the questions of
-// its source package give, QuestionDetail.Software: "Linux kernel", not the source package "linux"), and how many of its CVEs it is
-// waiting on. Source packages whose lines go by one name are one software.
+// its source package give, QuestionDetail.Software: "Linux kernel", not the source package "linux"), how many of its CVEs it is waiting
+// on, and how many of those are exploited (each CVE once, a subset of Count). Source packages whose lines go by one name are one software.
 type DistroWaitingPackage struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	Name      string `json:"name"`
+	Count     int    `json:"count"`
+	Exploited int    `json:"exploited"`
 }
 
 // mostNamed is the name the most questions give, the first in name order of those that tie.
@@ -376,7 +377,13 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 		w := DistroWaiting{Distribution: k[0], Release: k[1], Count: len(g.cves), Exploited: len(g.exploited), DeviceCount: len(g.devices),
 			PackagesTotal: len(named), Packages: []DistroWaitingPackage{}}
 		for name, cves := range named {
-			w.Packages = append(w.Packages, DistroWaitingPackage{Name: name, Count: len(cves)})
+			p := DistroWaitingPackage{Name: name, Count: len(cves)}
+			for c := range cves {
+				if g.exploited[c] {
+					p.Exploited++
+				}
+			}
+			w.Packages = append(w.Packages, p)
 		}
 		slices.SortFunc(w.Packages, func(a, b DistroWaitingPackage) int {
 			return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Name, b.Name))

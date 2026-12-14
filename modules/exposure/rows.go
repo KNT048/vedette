@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	corerun "github.com/knt048/vedette/core/run"
 )
 
 // The results of the scans as rows (exp_host, exp_address, exp_service, exp_issue, exp_scan): what is exposed now, with when
@@ -159,8 +161,8 @@ type IssueDetail struct {
 	ZAP *IssueZAP `json:"zap,omitempty"`
 }
 
-// storedDetail is an issue's detail as exp_issue.detail stores it: IssueDetail (what the issue lists show) and what only the exploited
-// band reads (ExploitedIssues): Match, on an issue of the match engine, how the CVE was matched; OpenVAS, on an issue of the openvas
+// storedDetail is an issue's detail as exp_issue.detail stores it: IssueDetail (what the issue lists show) and what only public issues
+// read (PublicIssues): Match, on an issue of the match engine, how the CVE was matched; OpenVAS, on an issue of the openvas
 // engine, the result's quality of detection. Both nil on the other engines and on an issue stored before they were kept.
 type storedDetail struct {
 	IssueDetail
@@ -176,6 +178,30 @@ type IssueMatch struct {
 	Product  string `json:"product,omitempty"`
 	Version  string `json:"version,omitempty"`
 	FixedIn  string `json:"fixed_in,omitempty"`
+	// CPE is the CPE base the matcher compared ("a:php:php"; "" when the row names none) and Fix the fix it computed: findings builds
+	// the one fix key a LAN device's line of the same product shares from them. A row written before they were kept has neither.
+	CPE string    `json:"cpe,omitempty"`
+	Fix *IssueFix `json:"fix,omitempty"`
+	Web *IssueWeb `json:"web,omitempty"`
+}
+
+// IssueFix is the fix the matcher computed for a match issue (findings' FixOf: its Kind, Version and Channel), as text because this
+// module imports no findings.
+type IssueFix struct {
+	Kind    string `json:"kind"`
+	Version string `json:"version,omitempty"`
+	Channel string `json:"channel,omitempty"`
+}
+
+// IssueWeb is where ZAP read what a match issue's CVE rests on (VulnRow.Web): the site of the page and the sample pages of the alert
+// that showed it, and whether its pass read the AJAX spider's pages too (a JavaScript library, as the alert of rule 10003 keeps them),
+// or the response header that showed the version (Server or X-Powered-By). nil for a version nmap read. Only the coverage of the
+// issue reads it (scanCoverage): a later run decides the CVE where ZAP read that place again, as it decides the alert.
+type IssueWeb struct {
+	Site   string   `json:"site,omitempty"`
+	URLs   []string `json:"urls,omitempty"`
+	Ajax   bool     `json:"ajax,omitempty"`
+	Header string   `json:"header,omitempty"`
 }
 
 // IssueOpenVAS is an OpenVAS result's quality of detection (70 to 100 for a result an issue is written for, GreenboneMinQoD).
@@ -260,6 +286,8 @@ type ScanView struct {
 	StopReason  *string     `json:"stop_reason"`
 	Error       *string     `json:"error"`
 	Counts      *ScanCounts `json:"counts"`
+	// Set is the settings the run used: "automatic" (the target's automatic scan settings) or "manual" (the scan settings of a person's scan).
+	Set string `json:"set"`
 }
 
 // The modes of a scan (exp_scan.mode).
@@ -448,7 +476,7 @@ func (s *Service) Scans(ctx context.Context, id string) ([]ScanView, error) {
 		return nil, fmt.Errorf("exposure: listing scans: %w", err)
 	}
 	rows, err := db.QueryContext(ctx, `SELECT r.id, x.target_id, r.status, r.trigger, r.requested_by, x.mode, r.queued_at, r.started_at, r.ended_at,
-		r.waiting_for, r.stop_reason, r.error, x.summary FROM exp_scan x JOIN core_run r ON r.id = x.run_id
+		r.waiting_for, r.stop_reason, r.error, x.summary, x.auto FROM exp_scan x JOIN core_run r ON r.id = x.run_id
 		WHERE x.target_id = ? ORDER BY r.queued_at DESC, r.rowid DESC LIMIT ?`, id, maxScans)
 	if err != nil {
 		return nil, fmt.Errorf("exposure: listing scans: %w", err)
@@ -465,17 +493,29 @@ func (s *Service) Scans(ctx context.Context, id string) ([]ScanView, error) {
 	return out, rows.Err()
 }
 
+// scanSetOf is the set a run used: the one exp_scan.auto kept when it was queued. A run queued before the sets kept none (auto is NULL):
+// its trigger says, a run a schedule started being automatic and every other run a person's.
+func scanSetOf(auto sql.NullInt64, trigger string) ScanSet {
+	switch {
+	case auto.Valid && auto.Int64 != 0, !auto.Valid && trigger == string(corerun.Schedule):
+		return SetAutomatic
+	}
+	return SetManual
+}
+
 func scanScanView(sc scanner) (ScanView, error) {
 	var v ScanView
 	var started, ended, waiting, stop, errText sql.NullString
 	var summary string
-	if err := sc.Scan(&v.RunID, &v.TargetID, &v.Status, &v.Trigger, &v.RequestedBy, &v.Mode, &v.QueuedAt, &started, &ended, &waiting, &stop, &errText, &summary); err != nil {
+	var auto sql.NullInt64
+	if err := sc.Scan(&v.RunID, &v.TargetID, &v.Status, &v.Trigger, &v.RequestedBy, &v.Mode, &v.QueuedAt, &started, &ended, &waiting, &stop, &errText, &summary, &auto); err != nil {
 		return ScanView{}, err
 	}
 	var sum scanSummary
 	if err := json.Unmarshal([]byte(summary), &sum); err != nil {
 		return ScanView{}, fmt.Errorf("summary of %s: %w", v.RunID, err)
 	}
+	v.Set = scanSetOf(auto, v.Trigger).String()
 	v.StartedAt, v.EndedAt, v.WaitingFor, v.StopReason, v.Error = optText(started), optText(ended), optText(waiting), optText(stop), optText(errText)
 	if v.Status == "done" || v.Status == "partial" {
 		v.Counts = sum.Counts

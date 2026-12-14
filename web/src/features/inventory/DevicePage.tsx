@@ -45,7 +45,7 @@ import { useDeviceFindingsSummary, type DeviceFindingsSummary } from '@/features
 import { OpenList, type OpenState } from '@/features/findings/OpenList'
 import { FindingDrawer } from '@/features/findings/FindingDrawer'
 import { DevicePossible, usePossibleCheckWatch } from '@/features/findings/Possible'
-import { useDeviceCards, useHandledList } from '@/features/findings/api'
+import { reviewRows, useDeviceCards, useHandledList, usePossibleCounts } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { CheckWithAiButton } from '@/features/findings/CheckWithAi'
@@ -71,6 +71,9 @@ const ONE = { offset: 0, limit: 1 }
 /** The address key of the Findings tab's search text (as before). */
 const FINDINGS_Q = 'device-findings.q'
 /** Where the parts of the old Overview tab went, by their anchor. */
+/** The device's query string with `tab` set to `id`: the other parameters stay. */
+const tabSearch = (params: URLSearchParams, id: string) => { const p = new URLSearchParams(params); p.set('tab', id); return `?${p}` }
+
 const OVERVIEW_PART: Record<string, string> = { sources: 'checks', 'scan-settings': 'checks', addresses: 'observations', obs: 'observations' }
 
 /** #944: the fragile line promises a scan only when Vedette may scan the device now, by the one rule
@@ -621,7 +624,7 @@ function Approval({ d }: { d: DeviceDetail }) {
 
 /** The device's findings, first on its page: the same fix rows and CVE rows as Findings › Open by device (a CVE row opens the finding's
  *  drawer here, `?finding=`), then the CVEs Vedette cannot decide for it and the way to what was handled. */
-function FindingsTab({ id, summary, onOpen, activeId }: { id: string; summary: DeviceFindingsSummary | undefined; onOpen: (f: string) => void; activeId: string }) {
+function FindingsTab({ id, summary, review, onOpen, activeId }: { id: string; summary: DeviceFindingsSummary | undefined; review: number; onOpen: (f: string) => void; activeId: string }) {
   const { t } = useTranslation(['inventory', 'findings'])
   const [params, setParams] = useSearchParams()
   const q = params.get(FINDINGS_Q) ?? ''
@@ -630,7 +633,6 @@ function FindingsTab({ id, summary, onOpen, activeId }: { id: string; summary: D
   const auto = q ? 'all' : counts ? (OPEN_FINDING_STATUSES.find((x) => counts[x] > 0) ?? 'all') : undefined
   const status = params.get('status') ?? auto ?? ''
   const handled = useHandledList({ device: id }, ONE, !!summary).data?.total ?? 0
-  usePossibleCheckWatch() // a check of this device's possible findings runs in the background: its end is said here
   const set = (patch: Partial<OpenState>) => setParams((prev) => {
     const p = new URLSearchParams(prev)
     if (patch.q !== undefined) { if (patch.q) p.set(FINDINGS_Q, patch.q); else p.delete(FINDINGS_Q) }
@@ -641,10 +643,10 @@ function FindingsTab({ id, summary, onOpen, activeId }: { id: string; summary: D
   return (
     <section id="device-findings" aria-label={t('findings:device.title')} className="grid gap-6">
       {/* nothing open: a full empty state only when nothing waits below either (the CVEs maybe affected carry the tab then) */}
-      {none && (summary.possible || summary.olderBuild || summary.distroPending) ? <p className="flex items-center gap-2 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}</p>
+      {none && review ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}
+          <TextLink to={tabSearch(params, 'possible')}>{t('findings:device.reviewNote', { count: review })}</TextLink></p>
         : none ? <EmptyState icon={ShieldCheck} title={t('findings:device.none')}>{t('detail.noFindingsBody')}</EmptyState>
         : <OpenList own pending={!params.get('status') && auto === undefined} state={{ group: 'device', status, q, device: id }} set={set} activeId={activeId} onOpen={onOpen} />}
-      <DevicePossible assetId={id} />
       {handled ? <p className="text-meta"><TextLink to={`/findings?tab=closed&show=handled&device=${encodeURIComponent(id)}`}>{t('findings:device.handled', { count: handled })}</TextLink></p> : null}
     </section>
   )
@@ -676,6 +678,9 @@ function Body() {
   const admin = useCan('admin')
   const findingsOn = useModuleEnabled('findings') === true
   const summary = useDeviceFindingsSummary(id)
+  // the rows the Needs review tab lists (the same query the summary reads): its badge and the Findings tab's note say this number
+  const possibleCounts = usePossibleCounts(id, findingsOn).data
+  const review = possibleCounts ? reviewRows(possibleCounts) : 0
   const first = useFirstFix(id, findingsOn)
   const listRow = useQueryClient().getQueryData<DevicesResponse>(['inventory', 'devices'])?.items.find((x) => x.id === id)
   const finding = params.get('finding') ?? ''
@@ -686,11 +691,14 @@ function Body() {
   // The page used to open on an Overview tab; its findings lead now and its facts sit in the side rail. An old link lands where its
   // part went: #sources and the fragile line on Sources and checks, #addresses on Observations, anything else on the first tab.
   const { hash } = useLocation()
+  usePossibleCheckWatch() // a check of this device's possible findings runs in the background: its end is said here, whatever the tab
   useEffect(() => {
+    // the rows that need review used to sit at the bottom of Findings (#possible): they have their own tab now
+    if (params.get('tab') === 'findings' && hash === '#possible') { void navigate({ search: tabSearch(params, 'possible'), hash: '' }, { replace: true }); return }
     if (params.get('tab') !== 'overview') return
     const to = OVERVIEW_PART[hash.slice(1)]
     setParams((prev) => { const p = new URLSearchParams(prev); if (to) p.set('tab', to); else p.delete('tab'); return p }, { replace: true })
-  }, [params, setParams, hash])
+  }, [params, setParams, hash, navigate])
 
   if (q.isPending) {
     // the device list (cached when the person came from it) already names the device: its header shows at once, the body waits
@@ -741,7 +749,9 @@ function Body() {
   // checks (slot device.panels: Last checks, trap hits).
   const tabs = [
     ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary?.open ? tabCount(summary.open, t('findings:device.tabCount')) : undefined,
-      panel: <FindingsTab id={a.id} summary={summary} activeId={finding} onOpen={openFinding} /> }] : []),
+      panel: <FindingsTab id={a.id} summary={summary} review={review} activeId={finding} onOpen={openFinding} /> }] : []),
+    ...(findingsOn ? [{ id: 'possible', label: t('findings:tabs.review'), badge: tabCount(review, t('findings:tabs.reviewBadge')),
+      panel: <DevicePossible assetId={a.id} /> }] : []),
     { id: 'software', label: t('detail.tabs.software'), badge: tabCount(a.software.length, t('detail.tabs.softwareCount')), panel: (
       <section id="software" aria-label={t('software.title')}>
         <SoftwareList d={d} info={<><p>{t('software.description')}</p><p>{t('software.descriptionInfo')}</p></>}

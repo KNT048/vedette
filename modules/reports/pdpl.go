@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"cmp"
 	"regexp"
 	"sort"
 	"time"
@@ -256,8 +257,8 @@ func pdplRisks(in pdplInput) []FindingRow {
 			continue
 		}
 		dev, ok := names[f.AssetID]
-		if !ok {
-			dev = clip(f.AssetID, 80)
+		if !ok { // a public target, or a device gone since: its own name, else its id
+			dev = clip(cmp.Or(f.DeviceName, f.AssetID), 80)
 		}
 		prod, ok := products[f.CVE]
 		if !ok {

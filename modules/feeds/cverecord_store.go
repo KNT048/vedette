@@ -78,7 +78,7 @@ func prepareRecordStmts(ctx context.Context, tx *sql.Tx) (*recordStmts, error) {
 		st *(*sql.Stmt)
 		q  string
 	}{
-		{&s.ensure, `INSERT INTO feeds_cve (cve, updated_at, stored_at) VALUES (?1, ?2, ?2) ON CONFLICT(cve) DO NOTHING`},
+		{&s.ensure, `INSERT INTO feeds_cve (cve, updated_at) VALUES (?, ?) ON CONFLICT(cve) DO NOTHING`},
 		{&s.update, `UPDATE feeds_cve SET record_at = ?, title = ?, cwe = CASE WHEN nvd_at IS NULL OR cwe = '[]' THEN ? ELSE cwe END, solution = ?, workaround = ?, ssvc_exploitation = ?, ssvc_automatable = ?,
 ssvc_impact = ?, description = CASE WHEN nvd_at IS NULL OR description = '' THEN ? ELSE description END, published = coalesce(published, ?),
 assigner = ?, record_updated = ? WHERE cve = ?`},

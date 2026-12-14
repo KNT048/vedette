@@ -115,6 +115,14 @@ func TestBuildSets(t *testing.T) {
 	write(t, src, "http/vulnerabilities/some-sqli.yaml", postVuln)
 	write(t, src, "http/default-logins/tomcat-default-login.yaml", defaultLogin)
 	write(t, src, "http/vulnerabilities/dos-x.yaml", strings.Replace(strings.Replace(postVuln, "id: some-sqli", "id: dos-x", 1), "sqli,vuln", "dos,vuln", 1))
+	// products no technologies template detects: a panel whose metadata names its vendor, a read of a product's flaw, and one that
+	// sends a path traversal
+	write(t, src, "http/exposed-panels/acme-panel.yaml", strings.Replace(strings.Replace(nginxPanel, "id: nginx-admin-panel", "id: acme-panel", 1),
+		"tags: panel,nginx", "tags: panel,acme\n  metadata:\n    vendor: acme\n    product: acme_console", 1))
+	write(t, src, "http/vulnerabilities/acme/acme-info.yaml", strings.Replace(strings.Replace(gitTpl, "id: git-config", "id: acme-info", 1), "tags: config,git,exposure", "tags: acme,disclosure,vuln", 1))
+	write(t, src, "http/vulnerabilities/acme/acme-lfi.yaml", strings.Replace(strings.Replace(gitTpl, "id: git-config", "id: acme-lfi", 1), "tags: config,git,exposure", "tags: acme,lfi,vuln", 1))
+	write(t, src, "http/misconfiguration/acme-title-injection.yaml", strings.Replace(strings.Replace(gitTpl, "id: git-config", "id: acme-title-injection", 1),
+		"tags: config,git,exposure", "tags: acme,injection,misconfig\n  metadata:\n    vendor: acme", 1))
 	left := map[string]string{
 		"http/vulnerabilities/oast.yaml":      strings.Replace(strings.Replace(postVuln, "id: some-sqli", "id: oast-x", 1), "sqli,vuln", "oast,vuln", 1),
 		"http/vulnerabilities/ish.yaml":       strings.Replace(strings.Replace(postVuln, "id: some-sqli", "id: ish-x", 1), "q=1'", "u={{interactsh-url}}", 1),
@@ -149,6 +157,10 @@ func TestBuildSets(t *testing.T) {
 		"some-sqli":            {"disruptive"}, // A POST nobody reviewed runs only behind the tick
 		"tomcat-default-login": {"disruptive"},
 		"dos-x":                {"disruptive"},
+		"acme-panel":           {"deep"},
+		"acme-info":            {"deep"},
+		"acme-lfi":             {"deep"},
+		"acme-title-injection": {"deep"},
 	}
 	if len(ix.Templates) != len(want) {
 		t.Errorf("kept %d templates, want %d: %+v", len(ix.Templates), len(want), rep)
@@ -165,6 +177,16 @@ func TestBuildSets(t *testing.T) {
 	if !git.Generic || panel.Generic || tech.Generic {
 		t.Errorf("generic: git %t (want true), a panel tagged with a detected product %t, a technologies template %t", git.Generic, panel.Generic, tech.Generic)
 	}
+	// nothing detects acme: its panel runs on every web port though its metadata names the product; the checks of its flaws are
+	// not generic (core sends them only with the disruptive checks and the data-change group)
+	acmePanel, _ := ix.Get("acme-panel")
+	acmeInfo, _ := ix.Get("acme-info")
+	acmeLFI, _ := ix.Get("acme-lfi")
+	acmeInjection, _ := ix.Get("acme-title-injection") // a misconfiguration check that injects into the product's page
+	if !acmePanel.Generic || acmeInfo.Generic || acmeLFI.Generic || acmeInjection.Generic {
+		t.Errorf("generic: an undetected product's panel %t (want true), checks of its flaws %t, %t, %t", acmePanel.Generic, acmeInfo.Generic,
+			acmeLFI.Generic, acmeInjection.Generic)
+	}
 	if git.Name != "Git Configuration - Detect" || git.Severity != "medium" || git.CVE != "" {
 		t.Errorf("git-config entry %+v", git)
 	}
@@ -179,7 +201,8 @@ func TestBuildSets(t *testing.T) {
 			t.Errorf("nothing left out for %q: %+v", reason, rep.Left)
 		}
 	}
-	if rep.Sets["kev"] != 1 || rep.Sets["deep"] != 4 || rep.Sets["disruptive"] != 3 || rep.Sets["generic"] != 1 {
+	// generic: git-config and acme-panel
+	if rep.Sets["kev"] != 1 || rep.Sets["deep"] != 8 || rep.Sets["disruptive"] != 3 || rep.Sets["generic"] != 2 {
 		t.Errorf("report per set %v", rep.Sets)
 	}
 }

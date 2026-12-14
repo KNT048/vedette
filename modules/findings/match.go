@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
@@ -365,16 +366,14 @@ type Vuln struct {
 	// package such a distribution built is judged by its data alone (distroDecides); with its feeds off, NVD's ranges decide as before.
 	DistroOn map[string]bool
 	// DistroFresh: per distribution ("ubuntu", "debian") whose every feed that states rows is on, not given up and pulled well within
-	// feeds' DistroFreshAge, the releases every one of those feeds holds rows of and their oldest last good pull (feeds' DistroFresh);
-	// no entry for any other distribution. Only such a distribution's silence about a release it holds, for a CVE that reached the box
-	// before that pull (ReachedAt), decides its own build (distroUnlisted, INV-14).
+	// feeds' DistroFreshAge, what those feeds' whole files list (feeds' DistroFresh): the releases every one of them lists, the oldest
+	// time of their content, and per release the CVEs any of them lists in any package; no entry for any other distribution. Only such a
+	// distribution's silence about a release it lists, for a CVE published before that content, decides its own build (distroUnlisted,
+	// INV-14). Shared by every entry of a pass: read only.
 	DistroFresh map[string]DistroFresh
-	// ReachedAt is when the CVE reached the box (feeds' ReachedAt: the latest of its publication, the first time the catalogue stored it
-	// and the first time an exploited list's entry of it was stored as new); zero when not known. A distribution's feeds keep the rows
-	// of the CVEs wanted at their pull: a CVE that reached the box after it has no rows yet.
-	ReachedAt time.Time
-	// FixRefs: a reference of the CVE is tagged patch, vendor advisory or release notes (feeds' FixReferenced); read with the rows of a
-	// record the product's own vendor assigned (Affected.VendorCNA), it states that the vendor shipped a fix (fixKnown).
+	// FixRefs: the CVE record's own CNA tagged a reference patch, vendor advisory or release notes (feeds' FixReferenced; NVD's tags are
+	// not read); read with the rows of a record the product's own vendor assigned (Affected.VendorCNA), it states that the vendor shipped
+	// a fix (fixKnown).
 	FixRefs bool
 	// RequiredAction is the exploited list's required action for the entry ("Apply updates per vendor instructions."); "" for a CVE
 	// on no list. Read only by fixKnown, for a row the entry's own key reaches.
@@ -396,11 +395,19 @@ type Vuln struct {
 	Releases  []ProductReleases
 }
 
-// DistroFresh is a distribution's data read as fresh (Vuln.DistroFresh): the releases every feed of it that states rows holds rows of,
-// sorted, and the oldest last good pull of those feeds.
+// DistroFresh is a distribution's data read as fresh (Vuln.DistroFresh): the releases every file of it that states rows lists, sorted,
+// the oldest time of those files' content, and by release the CVEs any of the files lists for it, whatever the package and the status.
 type DistroFresh struct {
-	Releases []string
-	Pulled   time.Time
+	Releases  []string
+	ContentAt time.Time
+	Listed    map[string]cveset.Set
+}
+
+// listedHere says the fresh data of distribution d lists the CVE for release (in any package): false when the release is not one it
+// lists or the data is not fresh.
+func (v Vuln) listedHere(d, release string) bool {
+	set, ok := v.DistroFresh[d].Listed[release]
+	return ok && set.Has(v.CVE)
 }
 
 // FixBound is, for Product, every fix the CVE's sources state (Fixes) and an upper bound on when the last of those statements was made

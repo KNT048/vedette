@@ -154,7 +154,7 @@ func TestDisruptive_SkippedWhenTheRunMayNotRunThem(t *testing.T) {
 	s := e.scanIP(gbOpen())
 	d := e.runDetail(e.ctx(), s.RunID)
 	st := stepOf(t, d, stepNameDisruptive)
-	if st.Status != corerun.Skipped || noteOf(st) != NotBySettings {
+	if st.Status != corerun.Skipped || noteOf(st) != NotBySettings(SetManual) {
 		t.Fatalf("disruptive step = %s %q", st.Status, noteOf(st))
 	}
 	if len(svc.ports) != 0 {

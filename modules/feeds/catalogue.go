@@ -93,7 +93,7 @@ func writeNVDRecords(ctx context.Context, tx *sql.Tx, recs []NVDRecord, ret rete
 		return out, fmt.Errorf("feeds: catalogue: %w", err)
 	}
 	defer func() { _ = storedMod.Close() }()
-	upCVE, err := tx.PrepareContext(ctx, `INSERT INTO feeds_cve (cve, published, modified, nvd_status, nvd_at, description, cwe, updated_at, stored_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	upCVE, err := tx.PrepareContext(ctx, `INSERT INTO feeds_cve (cve, published, modified, nvd_status, nvd_at, description, cwe, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(cve) DO UPDATE SET published = coalesce(excluded.published, published), modified = coalesce(excluded.modified, modified), nvd_status = excluded.nvd_status, nvd_at = excluded.nvd_at,
 description = excluded.description, cwe = CASE WHEN excluded.cwe = '[]' THEN cwe ELSE excluded.cwe END, updated_at = excluded.updated_at`)
 	if err != nil {
@@ -188,7 +188,7 @@ VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 		if err := appleNoteAdded(ctx, tx, r.CVE, r.Description, added); err != nil {
 			return out, err
 		}
-		if _, err := upCVE.ExecContext(ctx, r.CVE, tsOrNull(r.Published), tsOrNull(r.LastModified), r.Status, stamp, r.Description, string(cwe), stamp, stamp); err != nil {
+		if _, err := upCVE.ExecContext(ctx, r.CVE, tsOrNull(r.Published), tsOrNull(r.LastModified), r.Status, stamp, r.Description, string(cwe), stamp); err != nil {
 			return out, fmt.Errorf("feeds: catalogue %s: %w", r.CVE, err)
 		}
 		if _, err := delMetric.ExecContext(ctx, r.CVE); err != nil {

@@ -43,9 +43,18 @@ const (
 
 // Conventions of line-sources.json: what a listed row states (Listed) and what a line the source does not list means (Absent).
 const (
-	ListedSemverRange           = "semver_range"
+	ListedSemverRange = "semver_range"
+	// ListedOSVRanges says the rows are the affected ranges an OSV record states for a package (lines_osv.go): each row is one range
+	// (its line is the range's first affected release, "0" from the first release), not a release line of the product.
+	ListedOSVRanges             = "osv_ranges"
 	AbsentUnaffectedIfSupported = "unaffected_if_supported"
 	AbsentUnknown               = "unknown"
+)
+
+// Ranks of line-sources.json: where a line source stands in findings' source precedence (findings precedence.go).
+const (
+	RankVendor           = "vendor"            // the product's vendor states it (the default)
+	RankReviewedDatabase = "reviewed_database" // a reviewed ecosystem database: GitHub's reviewed advisories, the Go vulnerability database
 )
 
 // LineSourceDef is one row of line-sources.json's sources.
@@ -60,7 +69,14 @@ type LineSourceDef struct {
 	Builds []string `json:"builds"`
 	// CSAF says, per catalogue product id, how the source's CSAF documents name the product (listed last_affected).
 	CSAF map[string]CSAFSelector `json:"csaf"`
-	Ref  string                  `json:"ref"`
+	// OSV says, per catalogue product id, the OSV packages whose records speak for it ("Go:github.com/caddyserver/caddy/v2": the
+	// ecosystem and the package name, listed osv_ranges; one per product). Findings reads a distribution's package by such a source only
+	// as its upstream release (judgedUpstream), and the source's proof speaks for the upstream build only.
+	OSV map[string][]string `json:"osv"`
+	// Rank is where the source stands in the order of authority of findings' source precedence: vendor (the product's vendor states it:
+	// the default) or reviewed_database (a reviewed ecosystem database: below the vendor, above NVD).
+	Rank string `json:"rank"`
+	Ref  string `json:"ref"`
 }
 
 type lineSourcesFile struct {
@@ -72,15 +88,49 @@ type lineSourcesFile struct {
 	} `json:"support"`
 }
 
-// lineCatalogue is line-sources.json read and checked: the line sources by feed id with their products' keys, and the support
-// sources' names of each product.
+// lineCatalogue is line-sources.json read and checked: the line sources by feed id with their products' keys, the OSV packages of each
+// source listing osv_ranges, and the support sources' names of each product.
 type lineCatalogue struct {
 	sources map[string]LineSourceDef
 	keys    map[string][]string          // source -> the catalogue keys of its products
+	osv     map[string]map[string]string // source -> OSV package ("Go:<module path>") -> catalogue key
 	support map[string]map[string]string // source -> name at the source -> catalogue key
 }
 
 var lineCat = sync.OnceValues(func() (lineCatalogue, error) { return parseLineSources(catalogdata.LineSources) })
+
+// osvPackageRE is an OSV package line-sources.json names: its ecosystem (Go only for now) and the package's name, a Go module path.
+var osvPackageRE = regexp.MustCompile(`^Go:[a-z0-9.-]{1,100}(/[A-Za-z0-9._~-]{1,100}){0,10}$`)
+
+// addOSV records the OSV packages of a source listing osv_ranges, each speaking for one of the source's products only.
+func (c *lineCatalogue) addOSV(s LineSourceDef) error {
+	if len(s.OSV) == 0 {
+		return nil
+	}
+	m := map[string]string{}
+	for id, pkgs := range s.OSV {
+		p, ok := productid.ByID(id)
+		if !ok || !slices.Contains(s.Products, id) || len(pkgs) == 0 {
+			return fmt.Errorf("feeds: line-sources.json: source %q: osv names %q, not one of its products, or no package", s.Source, id)
+		}
+		if len(pkgs) != 1 { // a module's path names its major versions; two modules of one product would leave the majors between them unstated
+			return fmt.Errorf("feeds: line-sources.json: source %q: product %q names %d osv packages, not one", s.Source, id, len(pkgs))
+		}
+		for _, pkg := range pkgs {
+			if !osvPackageRE.MatchString(pkg) || m[pkg] != "" {
+				return fmt.Errorf("feeds: line-sources.json: source %q: osv package %q is not an ecosystem and a name, or named twice", s.Source, pkg)
+			}
+			m[pkg] = p.Key
+		}
+	}
+	for _, id := range s.Products {
+		if len(s.OSV[id]) == 0 {
+			return fmt.Errorf("feeds: line-sources.json: source %q: product %q has no osv package", s.Source, id)
+		}
+	}
+	c.osv[s.Source] = m
+	return nil
+}
 
 // parseLineSources reads line-sources.json: every source is a built-in feed with a known convention and catalogue products.
 func parseLineSources(b []byte) (lineCatalogue, error) {
@@ -90,7 +140,7 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 	if err := dec.Decode(&f); err != nil {
 		return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: %w", err)
 	}
-	c := lineCatalogue{sources: map[string]LineSourceDef{}, keys: map[string][]string{}, support: map[string]map[string]string{}}
+	c := lineCatalogue{sources: map[string]LineSourceDef{}, keys: map[string][]string{}, osv: map[string]map[string]string{}, support: map[string]map[string]string{}}
 	key := func(id string) (string, error) {
 		p, ok := productid.ByID(id)
 		if !ok {
@@ -99,9 +149,18 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		return p.Key, nil
 	}
 	for _, s := range f.Sources {
-		if _, ok := BuiltinByID(s.Source); !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 || s.Listed != ListedSemverRange && s.Listed != ListedLastAffected ||
-			s.Absent != AbsentUnaffectedIfSupported && s.Absent != AbsentUnaffectedIfAssessed && s.Absent != AbsentUnknown {
-			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: unknown feed, no product or unknown convention", s.Source)
+		if _, ok := BuiltinByID(s.Source); !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 ||
+			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges ||
+			s.Absent != AbsentUnaffectedIfSupported && s.Absent != AbsentUnaffectedIfAssessed && s.Absent != AbsentUnknown ||
+			s.Rank != "" && s.Rank != RankVendor && s.Rank != RankReviewedDatabase {
+			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: unknown feed, no product, unknown convention or rank", s.Source)
+		}
+		// an OSV record lists the affected ranges of a package: a version it does not list is not stated, so no convention reads it
+		if (s.Listed == ListedOSVRanges) != (len(s.OSV) > 0) || s.Listed == ListedOSVRanges && s.Absent != AbsentUnknown {
+			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: osv packages go with listed osv_ranges and absent unknown", s.Source)
+		}
+		if err := c.addOSV(s); err != nil {
+			return lineCatalogue{}, err
 		}
 		for _, id := range s.Products {
 			k, err := key(id)
@@ -422,8 +481,11 @@ func isDay(s string) bool {
 // buildLines pulls a line source (Node.js's index) or the support source (endoflife.date). The whole file every time (145 kB and
 // 3 MB, once a day): the stored rows keep only the catalogue's CVEs (INV-34), so a CVE that entered it since is read at the next pull.
 func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec Decoder) (pullPlan, error) {
-	if dec == DecoderOracleCSAF {
+	switch dec {
+	case DecoderOracleCSAF:
 		return s.buildOracleLines(ctx, src, p)
+	case DecoderOSVGo:
+		return s.buildOSVLines(ctx, src, p)
 	}
 	cat, err := lineCat()
 	if err != nil {
@@ -609,6 +671,8 @@ type LineRow struct {
 type LineCover struct {
 	Source, Product, CVE, Ref string
 	Name                      string // how texts name the source (line-sources.json)
+	Rank                      string // the source's rank (line-sources.json rank; RankVendor when it names none)
+	Listed                    string // what a row of the source states (line-sources.json listed)
 	StatedAt                  time.Time
 	Absent                    string
 	Builds                    []string // the product's builds whose releases the source numbers (line-sources.json); empty: every build
@@ -669,7 +733,9 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 			}
 		}
 		c.StatedAt, _ = time.Parse(time.DateOnly, day)
-		c.Absent, c.Name, c.Builds, c.Stale = cat.sources[c.Source].Absent, cat.sources[c.Source].Name, cat.sources[c.Source].Builds, stale[c.Source]
+		def := cat.sources[c.Source]
+		c.Absent, c.Name, c.Builds, c.Stale = def.Absent, def.Name, def.Builds, stale[c.Source]
+		c.Rank, c.Listed = cmpOrStr(def.Rank, RankVendor), def.Listed
 		if c.Absent == "" {
 			c.Absent = AbsentUnknown
 		}
@@ -779,6 +845,9 @@ func lineHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 	var n, lines int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*), (SELECT count(*) FROM feeds_line_status WHERE source_id = ?) FROM feeds_line_cve WHERE source_id = ?`, id, id).Scan(&n, &lines); err != nil {
 		return "", err
+	}
+	if cat, err := lineCat(); err == nil && cat.sources[id].Listed == ListedOSVRanges {
+		return fmt.Sprintf("Reviewed affected ranges of %s catalogue CVEs (%s ranges).", grouped(n), grouped(lines)), nil
 	}
 	return fmt.Sprintf("Per release line, %s catalogue CVEs (%s line statements).", grouped(n), grouped(lines)), nil
 }

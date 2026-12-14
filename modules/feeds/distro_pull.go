@@ -248,6 +248,13 @@ func (s *Service) distroNote(id string) string {
 	if !idle {
 		return ""
 	}
+	if id == osvGoFeedID { // never fetched until then
+		names := "the products it is read for"
+		if cat, err := lineCat(); err == nil && osvProducts(cat.keys[id]) != "" {
+			names = osvProducts(cat.keys[id])
+		}
+		return "Not updated: no device runs " + names + " now. Vedette fetches it on the next check after a device reports one."
+	}
 	switch distroOfFeed[id] {
 	case DistroDebian:
 		return "Not updated: no Debian device now. Vedette updates it on the next check after an agent reports the packages of a Debian device."

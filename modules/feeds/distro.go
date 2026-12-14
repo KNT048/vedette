@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/knt048/vedette/core/apkver"
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/rpmver"
 )
@@ -228,6 +230,175 @@ func releaseNumbers(r string) ([2]int, bool) {
 type DistroResult struct {
 	Rows []DistroFix
 	Stats
+	// Listed is what the file lists for each release whatever the package and status, read from every entry (distroListed); nil for a
+	// file that states no rows of a release (alpine-osv, the rpm files).
+	Listed *distroListed
+}
+
+// distroListed is what one distribution file lists for each release, whatever the package and the status: the CVEs (as cveset keys) each
+// release names, read from every entry of the file, not only the CVEs the devices' packages need (DistroWant). unread holds the CVEs of
+// entries this reader could not read: they count as listed in every release, so an entry that does not read never makes a CVE look
+// unlisted (findings INV-14 reads a CVE no release lists as a fact).
+type distroListed struct {
+	releases map[string][]uint64
+	unread   []uint64
+}
+
+func newDistroListed() *distroListed { return &distroListed{releases: map[string][]uint64{}} }
+
+// add lists cve for release; an id that is not a CVE's (Debian's TEMP-…) is left out.
+func (l *distroListed) add(release, cve string) {
+	if k, ok := cveset.Key(cve); ok {
+		l.releases[release] = append(l.releases[release], k)
+	}
+}
+
+// addUnread lists cve in every release: its entry did not read.
+func (l *distroListed) addUnread(cve string) {
+	if k, ok := cveset.Key(cve); ok {
+		l.unread = append(l.unread, k)
+	}
+}
+
+// The bounds of what a file lists: no distribution has more releases, and no release a tenth as many CVEs. A file past them fails the
+// pull (fail closed: a cut list would make CVEs look unlisted).
+const (
+	distroListedMaxReleases = 64
+	distroListedMaxCVEs     = 1_000_000
+)
+
+// sets is l by release, the unread CVEs under DistroListedEvery; an error when it is past the bounds.
+func (l *distroListed) sets() (map[string]cveset.Set, error) {
+	if len(l.releases) > distroListedMaxReleases {
+		return nil, fail(ErrTooLarge, "The file lists %d releases; Vedette reads at most %d.", len(l.releases), distroListedMaxReleases)
+	}
+	out := make(map[string]cveset.Set, len(l.releases)+1)
+	for r, keys := range l.releases {
+		out[r] = cveset.Of(keys)
+	}
+	if len(l.unread) > 0 {
+		out[DistroListedEvery] = cveset.Of(l.unread)
+	}
+	for r, set := range out {
+		if set.Len() > distroListedMaxCVEs {
+			return nil, fail(ErrTooLarge, "The file lists %d CVEs for %s; Vedette reads at most %d.", set.Len(), r, distroListedMaxCVEs)
+		}
+	}
+	return out, nil
+}
+
+// DistroListedEvery is the release of feeds_distro_listed whose CVEs are listed in every release (distroListed.unread).
+const DistroListedEvery = "*"
+
+// ubuntuAnyEcosystemRE is an OSV ecosystem of any Ubuntu stream that names a release ("Ubuntu:24.04:LTS", "Ubuntu:Pro:FIPS:22.04:LTS"):
+// what the file lists for the release, whichever build.
+var ubuntuAnyEcosystemRE = regexp.MustCompile(`^Ubuntu:(?:[^:]+:)*?([0-9]{2}\.[0-9]{2})(?::|$)`)
+
+// listScan scans the bytes of one entry of a file for what it lists (osvScan, vexScan): it is called with the bytes not scanned yet,
+// eof when they end the entry, and returns how many leading bytes it is done with; the rest (a value the window cut) comes again with
+// what follows. A file's entries are scanned as they stream, never decoded or held whole (decoding every entry costs minutes of a pull,
+// and an entry can be tens of MiB).
+type listScan func(window []byte, eof bool) int
+
+// tarLister is what eachTarEntry reads every entry of a file for: scan makes the scanner of one entry, unread lists the CVE of an entry
+// it cannot read (larger than an entry may be, a value longer than listCarry) in every release.
+type tarLister struct {
+	scan   func(cve string) listScan
+	unread func(cve string)
+}
+
+// The window an entry is scanned in, and the most a scanner may leave for the next window (a value cut by it).
+const (
+	listWindow = 256 << 10
+	listCarry  = 4 << 10
+)
+
+var ubuntuAnchor = []byte("Ubuntu:")
+
+// osvScan lists, from one entry of Canonical's OSV file, every Ubuntu release an ecosystem string of it names ("Ubuntu:24.04:LTS",
+// "Ubuntu:Pro:FIPS:22.04:LTS"): any package, any stream, with or without a fix. Strings are found by their "Ubuntu:" (far rarer in the
+// file than a quote) right after a quote; such a value anywhere else in the entry only lists more. An entry cut inside such a string, or
+// an Ubuntu ecosystem that names no release, lists the CVE in every release.
+func osvScan(l *distroListed, cve string) listScan {
+	return func(w []byte, eof bool) int {
+		pos := 0
+		for {
+			i := bytes.Index(w[pos:], ubuntuAnchor)
+			if i < 0 {
+				if eof {
+					return len(w)
+				}
+				return max(pos, len(w)-len(ubuntuAnchor)) // a cut anchor and the quote before it come again
+			}
+			at := pos + i
+			if at == 0 || w[at-1] != '"' {
+				pos = at + 1
+				continue
+			}
+			j := bytes.IndexByte(w[at:], '"')
+			if j < 0 {
+				if eof {
+					l.addUnread(cve)
+					return len(w)
+				}
+				return at - 1 // the string comes again whole, with its quote
+			}
+			if m := ubuntuAnyEcosystemRE.FindSubmatch(w[at : at+j]); m != nil {
+				l.add(string(m[1]), cve)
+			} else {
+				l.addUnread(cve)
+			}
+			pos = at + j + 1
+		}
+	}
+}
+
+// vexScan lists, from one entry of Canonical's VEX file, every Ubuntu release a product of it names in its distro qualifier
+// ("…?arch=source&distro=noble", a pocket's "distro=esm-apps/noble" too): any package, source or binary, and any status. Qualifiers are
+// found by their "=" (a purl's qualifiers hold the file's only ones, two per product); a codename this Vedette does not know names no
+// release it reads.
+func vexScan(l *distroListed, cve string) listScan {
+	var seen []string // the releases listed so far: a few, each named by thousands of products
+	return func(w []byte, eof bool) int {
+		pos := 0
+		for {
+			i := bytes.IndexByte(w[pos:], '=')
+			if i < 0 {
+				if eof {
+					return len(w)
+				}
+				return max(pos, len(w)-len("distro")) // a cut "distro" comes again
+			}
+			at := pos + i
+			pos = at + 1
+			if at < len("distro") || string(w[at-len("distro"):at]) != "distro" {
+				continue
+			}
+			end := bytes.IndexAny(w[pos:], "&\"#\\")
+			if end < 0 {
+				if !eof {
+					return at - len("distro") // the qualifier comes again whole
+				}
+				end = len(w) - pos
+			}
+			q := w[pos : pos+end]
+			pos += end
+			if bytes.IndexByte(q, '%') >= 0 {
+				u, err := url.QueryUnescape(string(q))
+				if err != nil {
+					continue
+				}
+				q = []byte(u)
+			}
+			if k := bytes.LastIndexByte(q, '/'); k >= 0 {
+				q = q[k+1:]
+			}
+			if rel, known := ubuntuCodenames[string(q)]; known && !slices.Contains(seen, rel) {
+				seen = append(seen, rel)
+				l.add(rel, cve)
+			}
+		}
+	}
 }
 
 // Ubuntu names its releases by codename in VEX; OSV names them by number. A codename this table does not know is
@@ -385,7 +556,7 @@ func xzFirstDict(b []byte) (dict int64, ok bool) {
 
 // eachTarEntry unpacks an xz tar archive and calls fn for the regular files whose name matches re with a CVE want accepts
 // (submatch 1), with the CVE and the file (at most distroMaxEntry bytes; a bigger one is rejected with its CVE).
-func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *tally, fn func(cve string, body io.Reader) error) error {
+func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *tally, fn func(cve string, body io.Reader) error, lister *tarLister) error {
 	body := &bodyErr{r: r}
 	br := bufio.NewReaderSize(body, 1<<20)
 	head, _ := br.Peek(12 + 1024) // the stream header and the first block header (at most 1 024 bytes)
@@ -408,6 +579,8 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 		return body.or(errNotDistroFile(what))
 	}
 	tr := tar.NewReader(unpacked)
+	var buf bytes.Buffer // a wanted entry, read whole for what it lists and for fn: reused, neither keeps any part of it
+	var win []byte       // the window another entry is scanned in for what it lists (lister)
 	for row := 1; ; row++ {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -425,19 +598,69 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 			continue
 		}
 		m := re.FindStringSubmatch(h.Name)
-		if m == nil || !want(m[1]) {
+		if m == nil || lister == nil && !want(m[1]) {
 			continue
 		}
 		if h.Size > distroMaxEntry {
-			tl.reject(row, "%s: larger than 64 MiB", m[1])
+			if want(m[1]) {
+				tl.reject(row, "%s: larger than 64 MiB", m[1])
+			}
+			if lister != nil {
+				lister.unread(m[1])
+			}
 			continue
 		}
-		if err := fn(m[1], io.LimitReader(tr, distroMaxEntry)); err != nil {
+		var entry io.Reader = io.LimitReader(tr, distroMaxEntry)
+		switch {
+		case lister != nil && !want(m[1]): // only what it lists: scanned as it streams
+			if win == nil {
+				win = make([]byte, listWindow+listCarry)
+			}
+			if err := scanEntry(entry, win, lister.scan(m[1]), func() { lister.unread(m[1]) }); err != nil {
+				return failed(err, "a complete tar archive")
+			}
+			if body.err != nil {
+				return body.err
+			}
+			continue
+		case lister != nil: // read whole for what it lists and for fn
+			buf.Reset()
+			if _, err := buf.ReadFrom(entry); err != nil {
+				return failed(err, "a complete tar archive")
+			}
+			lister.scan(m[1])(buf.Bytes(), true)
+			entry = bytes.NewReader(buf.Bytes())
+		}
+		if err := fn(m[1], entry); err != nil {
 			return err
 		}
 		if body.err != nil { // the file above was cut by the connection, not bad data: the whole pull fails
 			return body.err
 		}
+	}
+}
+
+// scanEntry runs scan over entry in windows of win's size, each window starting with what scan left of the one before; a scanner that
+// leaves more than listCarry (a value longer than any it reads) stops the scan and the entry is unread, its rest drained.
+func scanEntry(entry io.Reader, win []byte, scan listScan, unread func()) error {
+	carry := 0
+	for {
+		n, err := io.ReadFull(entry, win[carry:])
+		eof := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+		if err != nil && !eof {
+			return err
+		}
+		w := win[:carry+n]
+		done := scan(w, eof)
+		if eof {
+			return nil
+		}
+		if len(w)-done > listCarry {
+			unread()
+			_, err := io.Copy(io.Discard, entry)
+			return err
+		}
+		carry = copy(win, w[done:])
 	}
 }
 
@@ -573,6 +796,7 @@ func (rec osvRecord) noFixReason() string {
 func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
 	var out []DistroFix
+	listed := newDistroListed()
 	row := 0
 	err := eachTarEntry(r, osvEntryRE, want.CVE, tl, func(cve string, body io.Reader) error {
 		row++
@@ -642,11 +866,11 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 		}
 		tl.Accepted++
 		return nil
-	})
+	}, &tarLister{scan: func(cve string) listScan { return osvScan(listed, cve) }, unread: listed.addUnread})
 	if err != nil {
 		return DistroResult{}, err
 	}
-	return DistroResult{Rows: out, Stats: tl.stats()}, nil
+	return DistroResult{Rows: out, Stats: tl.stats(), Listed: listed}, nil
 }
 
 // ParseAlpineOSV reads OSV.dev's Alpine all.zip and keeps, for the CVEs of want (DistroWant.Row: every row of a CVE of the CISA list,
@@ -957,6 +1181,7 @@ var vexProPockets = map[string]bool{"esm-apps": true, "esm-infra": true, "esm-ap
 func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
 	var out []DistroFix
+	listed := newDistroListed()
 	row := 0
 	err := eachTarEntry(r, vexEntryRE, want.CVE, tl, func(cve string, body io.Reader) error {
 		row++
@@ -1030,11 +1255,11 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 		}
 		tl.Accepted++
 		return nil
-	})
+	}, &tarLister{scan: func(cve string) listScan { return vexScan(listed, cve) }, unread: listed.addUnread})
 	if err != nil {
 		return DistroResult{}, err
 	}
-	return DistroResult{Rows: out, Stats: tl.stats()}, nil
+	return DistroResult{Rows: out, Stats: tl.stats(), Listed: listed}, nil
 }
 
 // purlName is the package name of an Ubuntu product ("pkg:deb/ubuntu/<name>@…"), unescaped; named is false for any other product.
@@ -1143,6 +1368,14 @@ func ParseDebianTracker(r io.Reader, want DistroWant) (DistroResult, error) {
 func parseDebian(dec *json.Decoder, want DistroWant) (DistroResult, error) {
 	tl := newTally()
 	var out []DistroFix
+	listed := newDistroListed()
+	list := func(cve string, releases []string) { // every release an entry names, any status
+		for _, codename := range releases {
+			if num, known := debianReleases[codename]; known {
+				listed.add(num, cve)
+			}
+		}
+	}
 	if !jsonDelim(dec, '{') {
 		return DistroResult{}, errNotDistroFile("the Debian Security Tracker JSON")
 	}
@@ -1158,10 +1391,13 @@ func parseDebian(dec *json.Decoder, want DistroWant) (DistroResult, error) {
 				return DistroResult{}, errNotDistroFile("the Debian Security Tracker JSON")
 			}
 			if !want.CVE(cve) {
-				var skip json.RawMessage
-				if err := dec.Decode(&skip); err != nil {
+				var names struct {
+					Releases map[string]struct{} `json:"releases"`
+				}
+				if err := dec.Decode(&names); err != nil {
 					return DistroResult{}, errNotDistroFile("the Debian Security Tracker JSON")
 				}
+				list(cve, slices.Collect(maps.Keys(names.Releases)))
 				continue
 			}
 			row++
@@ -1169,6 +1405,7 @@ func parseDebian(dec *json.Decoder, want DistroWant) (DistroResult, error) {
 			if err := dec.Decode(&e); err != nil {
 				return DistroResult{}, errNotDistroFile("the Debian Security Tracker JSON")
 			}
+			list(cve, slices.Collect(maps.Keys(e.Releases)))
 			if !debPackageRE.MatchString(pkg) {
 				tl.reject(row, "%s: package %s is not a Debian package name", cve, quoteVal(pkg))
 				continue
@@ -1221,7 +1458,7 @@ func parseDebian(dec *json.Decoder, want DistroWant) (DistroResult, error) {
 	if !jsonDelim(dec, '}') {
 		return DistroResult{}, errNotDistroFile("the Debian Security Tracker JSON")
 	}
-	return DistroResult{Rows: out, Stats: tl.stats()}, nil
+	return DistroResult{Rows: out, Stats: tl.stats(), Listed: listed}, nil
 }
 
 // jsonDelim reads the next token and reports whether it is d.

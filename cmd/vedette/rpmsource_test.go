@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 
@@ -11,8 +10,9 @@ import (
 
 // The source rpm of each rpm package, end to end on the binary's wiring: the schedule osquery gets asks for it, a Rocky Linux 9 machine's
 // list as osquery 5.24.1 returns it for that query (the name cut on the machine, a whole file name for a package with a version of
-// its own, rpm's "(none)" for gpg-pubkey, a value with a control character) reaches the inventory's pkg_meta and the device's match
-// input, every package keeps its line, and a bad value costs only the source package.
+// its own, rpm's "(none)" for gpg-pubkey, a value with a control character) reaches the device's match input through the inventory
+// (what pkg_meta stores: inventory's TestReadingKeepsWhoBuiltThePackage), every package keeps its line, and a bad value costs only
+// the source package.
 func TestRpmSourcePackage_AnOsqueryListReachesTheMatcher(t *testing.T) {
 	t.Parallel()
 	b := newReporterBox(t)
@@ -56,31 +56,6 @@ func TestRpmSourcePackage_AnOsqueryListReachesTheMatcher(t *testing.T) {
 		t.Fatal("no device for the machine")
 	}
 
-	// What the inventory keeps of each reading.
-	stored := map[string]string{}
-	rows, err := b.s.d.DB.Reader().QueryContext(ctx, `SELECT r.pkg_source, coalesce(r.pkg_meta, '') FROM inv_software_reading r
-		JOIN inv_software s ON s.id = r.software_id WHERE s.asset_id = ? AND r.source = 'osquery'`, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for rows.Next() {
-		var pkgSource, meta string
-		if err := rows.Scan(&pkgSource, &meta); err != nil {
-			t.Fatal(err)
-		}
-		var doc struct {
-			Vendor        string `json:"vendor"`
-			SourcePackage string `json:"source_package"`
-		}
-		if err := json.Unmarshal([]byte(meta), &doc); err != nil || doc.Vendor != rocky {
-			t.Errorf("%s: pkg_meta %s", pkgSource, meta)
-		}
-		stored[pkgSource] = doc.SourcePackage
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		t.Fatal(err)
-	}
-
 	// What the matcher reads of the device.
 	md, ok, err := b.s.d.Inventory.MatchInput(ctx, id)
 	if err != nil || !ok {
@@ -90,20 +65,17 @@ func TestRpmSourcePackage_AnOsqueryListReachesTheMatcher(t *testing.T) {
 	for _, s := range findingsAsset(md).Software {
 		if s.Packaged && s.PkgSource != "" {
 			matched[s.PkgSource] = s.Meta.SourcePackage
-			if s.PkgOrigin != observe.OriginDistribution {
-				t.Errorf("%s: origin %q", s.PkgSource, s.PkgOrigin)
+			if s.PkgOrigin != observe.OriginDistribution || s.Meta.Vendor != rocky {
+				t.Errorf("%s: origin %q, metadata %+v", s.PkgSource, s.PkgOrigin, s.Meta)
 			}
 		}
 	}
 	for bin, src := range want {
-		if got, ok := stored[bin]; !ok || got != src {
-			t.Errorf("%s: stored source package %q (listed %v), want %q", bin, got, ok, src)
-		}
 		if got, ok := matched[bin]; !ok || got != src {
 			t.Errorf("%s: the matcher reads source package %q (listed %v), want %q", bin, got, ok, src)
 		}
 	}
-	if len(stored) != len(want) || len(matched) != len(want) {
-		t.Errorf("%d readings and %d matched rows of %d packages: %v %v", len(stored), len(matched), len(want), stored, matched)
+	if len(matched) != len(want) {
+		t.Errorf("%d matched rows of %d packages: %v", len(matched), len(want), matched)
 	}
 }

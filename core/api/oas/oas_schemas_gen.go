@@ -113422,16 +113422,26 @@ type FindingsGetFindingsOverviewOKPossibleDistroWaitingItem struct {
 	Count int `json:"count"`
 	// The devices with one of them.
 	DeviceCount int `json:"device_count"`
+	// The devices with one of them, by name, at most 10: where to look for the rows the device lists leave
+	// out.
+	Devices []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem `json:"devices"`
+	// How many devices more than the ones named.
+	DevicesMore int `json:"devices_more"`
 	// The distribution, as the lists name it ("Ubuntu", "Debian").
 	Distribution string `json:"distribution"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
+	// The items of the exploited CVEs, listed one by one instead of in the count line.
+	ExploitedRows int `json:"exploited_rows"`
 	// The software with the most of them, at most 10, the most first.
 	Packages []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem `json:"packages"`
 	// How many software names have one of them.
 	PackagesTotal int `json:"packages_total"`
 	// The release of the devices, as the distribution's data names it ("26.04", "12").
 	Release string `json:"release"`
+	// The items (a device, a software line, a CVE: what distro_pending counts) the count line stands for:
+	// those of CVEs not on an exploited list.
+	Rows int `json:"rows"`
 }
 
 // GetCount returns the value of Count.
@@ -113444,6 +113454,16 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetDeviceCount(
 	return s.DeviceCount
 }
 
+// GetDevices returns the value of Devices.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetDevices() []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem {
+	return s.Devices
+}
+
+// GetDevicesMore returns the value of DevicesMore.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetDevicesMore() int {
+	return s.DevicesMore
+}
+
 // GetDistribution returns the value of Distribution.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetDistribution() string {
 	return s.Distribution
@@ -113452,6 +113472,11 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetDistribution
 // GetExploited returns the value of Exploited.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetExploited() int {
 	return s.Exploited
+}
+
+// GetExploitedRows returns the value of ExploitedRows.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetExploitedRows() int {
+	return s.ExploitedRows
 }
 
 // GetPackages returns the value of Packages.
@@ -113469,6 +113494,11 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetRelease() st
 	return s.Release
 }
 
+// GetRows returns the value of Rows.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) GetRows() int {
+	return s.Rows
+}
+
 // SetCount sets the value of Count.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetCount(val int) {
 	s.Count = val
@@ -113479,6 +113509,16 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetDeviceCount(
 	s.DeviceCount = val
 }
 
+// SetDevices sets the value of Devices.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetDevices(val []FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem) {
+	s.Devices = val
+}
+
+// SetDevicesMore sets the value of DevicesMore.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetDevicesMore(val int) {
+	s.DevicesMore = val
+}
+
 // SetDistribution sets the value of Distribution.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetDistribution(val string) {
 	s.Distribution = val
@@ -113487,6 +113527,11 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetDistribution
 // SetExploited sets the value of Exploited.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetExploited(val int) {
 	s.Exploited = val
+}
+
+// SetExploitedRows sets the value of ExploitedRows.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetExploitedRows(val int) {
+	s.ExploitedRows = val
 }
 
 // SetPackages sets the value of Packages.
@@ -113502,6 +113547,37 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetPackagesTota
 // SetRelease sets the value of Release.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetRelease(val string) {
 	s.Release = val
+}
+
+// SetRows sets the value of Rows.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetRows(val int) {
+	s.Rows = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem struct {
+	ID string `json:"id"`
+	// The name the Devices page shows.
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemDevicesItem) SetName(val string) {
+	s.Name = val
 }
 
 type FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem struct {
@@ -114345,16 +114421,26 @@ type FindingsGetFindingsPossibleOKCountsDistroWaitingItem struct {
 	Count int `json:"count"`
 	// The devices with one of them.
 	DeviceCount int `json:"device_count"`
+	// The devices with one of them, by name, at most 10: where to look for the rows the device lists leave
+	// out.
+	Devices []FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem `json:"devices"`
+	// How many devices more than the ones named.
+	DevicesMore int `json:"devices_more"`
 	// The distribution, as the lists name it ("Ubuntu", "Debian").
 	Distribution string `json:"distribution"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
+	// The items of the exploited CVEs, listed one by one instead of in the count line.
+	ExploitedRows int `json:"exploited_rows"`
 	// The software with the most of them, at most 10, the most first.
 	Packages []FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem `json:"packages"`
 	// How many software names have one of them.
 	PackagesTotal int `json:"packages_total"`
 	// The release of the devices, as the distribution's data names it ("26.04", "12").
 	Release string `json:"release"`
+	// The items (a device, a software line, a CVE: what distro_pending counts) the count line stands for:
+	// those of CVEs not on an exploited list.
+	Rows int `json:"rows"`
 }
 
 // GetCount returns the value of Count.
@@ -114367,6 +114453,16 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetDeviceCount() 
 	return s.DeviceCount
 }
 
+// GetDevices returns the value of Devices.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetDevices() []FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem {
+	return s.Devices
+}
+
+// GetDevicesMore returns the value of DevicesMore.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetDevicesMore() int {
+	return s.DevicesMore
+}
+
 // GetDistribution returns the value of Distribution.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetDistribution() string {
 	return s.Distribution
@@ -114375,6 +114471,11 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetDistribution()
 // GetExploited returns the value of Exploited.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetExploited() int {
 	return s.Exploited
+}
+
+// GetExploitedRows returns the value of ExploitedRows.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetExploitedRows() int {
+	return s.ExploitedRows
 }
 
 // GetPackages returns the value of Packages.
@@ -114392,6 +114493,11 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetRelease() stri
 	return s.Release
 }
 
+// GetRows returns the value of Rows.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) GetRows() int {
+	return s.Rows
+}
+
 // SetCount sets the value of Count.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetCount(val int) {
 	s.Count = val
@@ -114402,6 +114508,16 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetDeviceCount(va
 	s.DeviceCount = val
 }
 
+// SetDevices sets the value of Devices.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetDevices(val []FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem) {
+	s.Devices = val
+}
+
+// SetDevicesMore sets the value of DevicesMore.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetDevicesMore(val int) {
+	s.DevicesMore = val
+}
+
 // SetDistribution sets the value of Distribution.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetDistribution(val string) {
 	s.Distribution = val
@@ -114410,6 +114526,11 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetDistribution(v
 // SetExploited sets the value of Exploited.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetExploited(val int) {
 	s.Exploited = val
+}
+
+// SetExploitedRows sets the value of ExploitedRows.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetExploitedRows(val int) {
+	s.ExploitedRows = val
 }
 
 // SetPackages sets the value of Packages.
@@ -114425,6 +114546,37 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetPackagesTotal(
 // SetRelease sets the value of Release.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetRelease(val string) {
 	s.Release = val
+}
+
+// SetRows sets the value of Rows.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetRows(val int) {
+	s.Rows = val
+}
+
+type FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem struct {
+	ID string `json:"id"`
+	// The name the Devices page shows.
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemDevicesItem) SetName(val string) {
+	s.Name = val
 }
 
 type FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem struct {

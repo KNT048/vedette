@@ -107,6 +107,10 @@ type WebProbeLog interface {
 type WebScan struct {
 	Report   []byte
 	CutShort bool
+	// Guard is what the run's link guard did (GuardArmed, ...; "" from an older host), GuardSkipped the URLs of the page it kept ZAP
+	// from requesting: an issue seen at one of them is not "gone", and a page whose guard did not keep working closes nothing.
+	Guard        string
+	GuardSkipped []WebGuardSkip
 	// DisruptiveRules (active scan only) are the ZAP plugin ids the host runs only with the disruptive rules, or more strongly with
 	// them (its rule split): an alert of one of them in a pass with the disruptive rules is closed only by another such pass. Empty
 	// (an older host): every alert of a pass with the disruptive rules counts as one of them.
@@ -849,6 +853,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 		if err == nil {
 			rows, perr := parseZAPWithRules(res.Report, page.URL) // The rule list applied
 			c.WebSkippedPaths = addSkippedPaths(c.WebSkippedPaths, page.URL, pst.SkipPaths)
+			c.addGuard(page.URL, res.Guard, res.GuardSkipped)
 			ajax := res.Ajax == AjaxRan // read in one run with the active scan, whose AJAX spider ran before the passive report
 			// Only a page ZAP read is a page this pass looked at: a report with no page at the address (no answer, another
 			// protocol, a blocked request) read nothing there, so an alert found on it before is not taken as fixed.

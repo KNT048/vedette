@@ -42,27 +42,7 @@ func (p *readProvider) Complete(_ context.Context, req provider.Request) (provid
 // carries the institute's phone number is read; the reading switched off still stops the check.
 func TestPossibleChecker_ARefusedCallIsTheItemsAlone(t *testing.T) {
 	ctx := t.Context()
-	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "ai", FS: ai.Migrations})
-	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	rp := &readProvider{}
-	svc, err := ai.New(ctx, ai.Config{DB: db, Secrets: sec, Audit: audit.New(time.Now), Log: slog.New(slog.DiscardHandler),
-		Factory: func(ai.Profile) (provider.Provider, error) { return rp, nil }, Sleep: func(context.Context, time.Duration) error { return nil }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := svc.AddProfile(ctx, "test", ai.ProfileInput{Name: "Local", Kind: "openai-compatible", APIStyle: provider.StyleOpenAI, BaseURL: "http://10.0.0.5:11434/v1",
-		Model: "m", Location: ai.LocationInternal, MonthlyBudget: 600000})
-	if err != nil {
-		t.Fatal(err)
-	}
-	asg := svc.Assignments()
-	asg.Jobs[string(ai.JobResearchCVEs)] = ai.SlotView{Primary: &p.ID}
-	if _, err := svc.SetAssignments(ctx, "test", asg); err != nil {
-		t.Fatal(err)
-	}
+	svc, _ := researchService(t)
 	c := possibleChecker{ai: svc}
 	page := "Vulnerability Note VU#644655: Widget 3.4 is affected.\n\nCarnegie Mellon University\n\nPittsburgh, PA 15213-2612\n\n412-268-5800"
 	req := findings.ResearchRequest{CVE: "CVE-2099-72003", Description: "A flaw in Widget.", Digest: "CVE-2099-72003\nDescription: A flaw in Widget.",
@@ -74,7 +54,7 @@ func TestPossibleChecker_ARefusedCallIsTheItemsAlone(t *testing.T) {
 
 	refused := req
 	refused.Item = findings.ProposeItem{Vendor: "acme", Product: "Widget 079201234567", Version: "3.4.1", Line: "3.4"}
-	_, err = c.Research(ctx, findings.SystemUser, refused)
+	_, err := c.Research(ctx, findings.SystemUser, refused)
 	var item *findings.ItemRefused
 	if !errors.As(err, &item) || item.RetryAfter < time.Hour || !strings.Contains(item.Reason, "hook") {
 		t.Fatalf("a call a hook stopped: %#v, want the item refused with a retry time", err)
@@ -98,6 +78,81 @@ func TestPossibleChecker_ARefusedCallIsTheItemsAlone(t *testing.T) {
 	cancel()
 	if _, err := c.Research(done, findings.SystemUser, req); !errors.As(err, &stop) {
 		t.Fatalf("a call after the run's time was up: %#v, want the check stopped", err)
+	}
+}
+
+// researchService is an ai module whose research job answers through rp, which keeps what it was sent.
+func researchService(t *testing.T) (*ai.Service, *readProvider) {
+	t.Helper()
+	ctx := t.Context()
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "ai", FS: ai.Migrations})
+	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := &readProvider{}
+	svc, err := ai.New(ctx, ai.Config{DB: db, Secrets: sec, Audit: audit.New(time.Now), Log: slog.New(slog.DiscardHandler),
+		Factory: func(ai.Profile) (provider.Provider, error) { return rp, nil }, Sleep: func(context.Context, time.Duration) error { return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := svc.AddProfile(ctx, "test", ai.ProfileInput{Name: "Local", Kind: "openai-compatible", APIStyle: provider.StyleOpenAI, BaseURL: "http://10.0.0.5:11434/v1",
+		Model: "m", Location: ai.LocationInternal, MonthlyBudget: 600000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asg := svc.Assignments()
+	asg.Jobs[string(ai.JobResearchCVEs)] = ai.SlotView{Primary: &p.ID}
+	if _, err := svc.SetAssignments(ctx, "test", asg); err != nil {
+		t.Fatal(err)
+	}
+	return svc, rp
+}
+
+// The facts findings builds reach the AI through the binary's checker as a block of their own beside the digest, cleaned on the way: bidi
+// controls and zero-width characters never reach the provider; a request without facts sends no facts block.
+func TestPossibleChecker_TheResearchFactsReachTheProviderCleaned(t *testing.T) {
+	svc, rp := researchService(t)
+	c := possibleChecker{ai: svc}
+	const (
+		fact  = "Release line: acme widget 3.4 was first released on 2014-03-18 (endoflife.date)."
+		label = `source="facts: dates the appliance holds`
+	)
+	req := findings.ResearchRequest{CVE: "CVE-2099-72003", Description: "A flaw in Widget.", Digest: "CVE-2099-72003\nDescription: A flaw in Widget.",
+		Item:  findings.ProposeItem{Vendor: "acme", Product: "Widget", Version: "3.4.1", Line: "3.4"},
+		Facts: fact + "\nExploited: the CVE is on CISA's Known Exploited Vulnerabilities catalog. CISA's required action: Apply\u202e updates\u200b now."}
+	sent := func(r findings.ResearchRequest) string {
+		rp.mu.Lock()
+		n := len(rp.reqs)
+		rp.mu.Unlock()
+		if _, err := c.Research(t.Context(), findings.SystemUser, r); err != nil {
+			t.Fatal(err)
+		}
+		rp.mu.Lock()
+		defer rp.mu.Unlock()
+		if len(rp.reqs) == n {
+			t.Fatal("nothing was sent")
+		}
+		return rp.reqs[n].Messages[0].Text
+	}
+	with := sent(req)
+	_, block, ok := strings.Cut(with, label)
+	block, _, _ = strings.Cut(block, "<<<END-DATA")
+	if !ok || !strings.Contains(block, fact) || !strings.Contains(block, "CISA's required action: Apply updates now.") {
+		t.Errorf("the facts block is missing or not as findings wrote it: %q", with)
+	}
+	_, digest, _ := strings.Cut(with, `source="digest: what the appliance read"`)
+	if digest, _, _ = strings.Cut(digest, "<<<END-DATA"); strings.Contains(digest, "Release line") {
+		t.Errorf("a fact is in the digest block: %q", digest)
+	}
+	for _, never := range []string{"\u202e", "\u200b"} {
+		if strings.Contains(with, never) {
+			t.Errorf("%q reached the provider", never)
+		}
+	}
+	req.Facts = ""
+	if without := sent(req); strings.Contains(without, label) {
+		t.Error("a request without facts sent a facts block")
 	}
 }
 

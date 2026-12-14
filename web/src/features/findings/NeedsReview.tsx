@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Inbox, Search } from 'lucide-react'
 import { CveRow, DeviceRow, FixRow, ListActions, ListHead, ListSkeleton, ListTable, ShowMore } from '@/components/common/ListTable'
-import { ListToolbar } from '@/components/common/ListParts'
+import { ExpandToggle, ListToolbar } from '@/components/common/ListParts'
 import { FilterChips } from '@/components/common/FilterChips'
 import { Drawer, DrawerSection } from '@/components/common/Drawer'
 import { EmptyState, QueryState } from '@/components/common/States'
@@ -51,13 +51,23 @@ export function stateOf(r: PossibleRow): ReviewState {
   return 'waiting'
 }
 
+type DistroGroup = PossibleCounts['distro_waiting'][number]
+/** A CVE the distribution is still triaging: the count line of its group stands for it, unless it is exploited (that one keeps its row). */
+const onCountLine = (r: PossibleRow, groups: DistroGroup[]) => r.distro_pending && r.undecided?.reason === 'distro_triage' && !r.exploited && !!r.distro
+  && groups.some((g) => g.distribution === r.distro!.distribution && g.release === r.distro!.release)
+/** The chips' counts: the rows of each state, and the waiting state's count lines (one row each), so they add up to the tab's badge. */
+const withLines = (counts: Record<ReviewState, number>, groups: DistroGroup[]): Record<ReviewState, number> => ({ ...counts, waiting: counts.waiting + groups.filter((g) => g.rows > 0).length })
+
 /** A CVE with its state: one row of the tab. */
 type Item = { r: PossibleRow; state: ReviewState }
 type Line = { key: string; line: PossibleLine; items: Item[] }
 type Device = { device: DeviceRef; items: Item[]; all: Item[]; lines: Line[] }
 
+const EMPTY_GROUPS: DistroGroup[] = []
 const BANDS = ['critical', 'high', 'medium', 'low', 'none'] as const
 const worstOf = (rows: PossibleRow[]) => BANDS.find((b) => rows.some((r) => r.severity?.band === b)) ?? null
+/** The worst severity of a group of items: of the rows that are not waiting when it has any, else of the waiting rows (which have scores too). */
+export const severityOf = (items: Item[]) => worstOf((items.some((i) => i.state !== 'waiting') ? items.filter((i) => i.state !== 'waiting') : items).map((i) => i.r))
 const fmt = (n: number) => n.toLocaleString('en-US')
 /** CVE rows a line shows before "Show all". */
 const FIRST = 8
@@ -73,6 +83,9 @@ function useShortReason() {
     if (state === 'confirm') return t('nr.why.confirm', { host })
     if (r.check?.rejected) return t('nr.why.rejected')
     if (r.state === 'proposal') return t(`nr.why.proposal_${r.check?.verdict === 'affected' ? 'affected' : 'other'}`, { host })
+    if (r.distro_pending && r.exploited && r.undecided?.reason === 'distro_triage') {
+      return r.distro ? t('nr.distro.exploited', { distro: r.distro.distribution, release: r.distro.release }) : t('nr.distro.exploitedAny')
+    }
     if (r.distro_pending) return t('nr.why.distro')
     if (r.deferred) return r.deferred.kind === 'feature_update' ? t('nr.why.coveredMove') : r.deferred.version ? t('nr.why.coveredTo', { version: r.deferred.version }) : t('nr.why.covered')
     if (r.older_build) return t('nr.why.olderBuild', { builds: r.older_build.tested.join(', ') })
@@ -198,6 +211,46 @@ function RowDrawer({ it, onClose, onConfirm }: { it: Item | null; onClose: () =>
   )
 }
 
+/** One count line per (distribution, release): the CVEs the distribution has not assessed yet, no severity, no answers. One click
+ *  opens the packages they are in, by count. `devices`: say on how many devices (across devices), else the line speaks of this device. */
+function DistroCountLines({ groups, devices }: { groups: DistroGroup[]; devices: boolean }) {
+  const { t } = useTranslation('findings')
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  return (
+    <div className="grid gap-1" data-testid="distro-waiting">
+      {groups.filter((g) => g.rows > 0).map((g) => {
+        const key = `${g.distribution} ${g.release}`
+        const isOpen = open.has(key)
+        // the exploited ones are rows of their own: each CVE is counted once
+        const left = g.count - g.exploited
+        // each package's exploited CVEs are rows of their own too: a package with none left is not named
+        const packages = g.packages.map((p) => ({ name: p.name, left: p.count - p.exploited })).filter((p) => p.left > 0).sort((x, y) => y.left - x.left)
+        const cves = t('nr.distro.cves', { count: left, n: fmt(left) })
+        return (
+          <div key={key} className="rounded-md border border-rule px-3 py-2 text-sm" data-testid="distro-waiting-line">
+            <div className="flex items-start gap-1">
+              <ExpandToggle open={isOpen} onToggle={() => toggle(key)} label={t('nr.distro.toggle', { distro: g.distribution, release: g.release })} />
+              <span className="min-w-0 py-1">{devices ? t('nr.distro.across', { distro: g.distribution, release: g.release, cves, devices: t('nr.distro.devices', { count: g.device_count }) })
+                : t('nr.distro.line', { distro: g.distribution, release: g.release, cves })}</span>
+            </div>
+            {isOpen ? (
+              <div className="mt-1 grid gap-1 pl-9 text-meta text-muted">
+                {devices && g.devices.length ? (
+                  <p>{g.devices.map((d, i) => <Fragment key={d.id}>{i ? ' · ' : ''}<Link to={`/devices/${encodeURIComponent(d.id)}?tab=possible`} className="link">{d.name}</Link></Fragment>)}
+                    {g.devices_more ? ` · ${t('nr.distro.more', { n: fmt(g.devices_more) })}` : ''}</p>
+                ) : null}
+                {devices ? <p>{t('nr.distro.daily', { distro: g.distribution })}</p> : null}
+                <p>{packages.map((p) => `${p.name} ${fmt(p.left)}`).join(' · ')}{g.packages_total > g.packages.length ? ` · ${t('nr.distro.more', { n: fmt(g.packages_total - g.packages.length) })}` : ''}</p>
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /** One software line of a device: its name and short version, its CVEs in the state shown; under them, the input that decides them
  *  (the version, the system, the package release) and the answers for all of them. */
 function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; open: boolean; onToggle: () => void; openId: string; onOpen: (it: Item) => void; onConfirm: (r: PossibleRow) => void }) {
@@ -210,19 +263,19 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
   const sw = l.line.software
   const title = sw ? shortLine(sw.name, sw.version) : t('possible.theSoftware')
   const full = nameOf(sw, t('possible.theSoftware'))
-  const rows = l.items.map((i) => i.r)
   const asks = l.items.filter((i) => i.state === 'you').map((i) => i.r)
   const need = asks.length ? inputOf({ ...l.line, rows: asks }) : null
-  const exploited = rows.filter((r) => r.exploited).length
+  // the severity comes from the rows that are not waiting; an exploited row marks its line wherever it waits
+  const exploited = l.items.filter((i) => i.r.exploited).length
   // a platform question opens in the list's host: the line leaves the list once it is answered, the dialog stays on the result
   const ask = usePlatformAsk()
   const askFor = (n: Exclude<LineInput, null>) => (n === 'platform' && ask ? ask.ask(l.line.rows) : setInput(n))
   return (
     <FixRow title={title} note={<span title={full}>{[full !== title ? full : '', exploited ? t('possible.line.exploited', { count: exploited }) : ''].filter(Boolean).join(' · ')}</span>}
-      status={exploited ? 'exploited' : 'update_recommended'} severity={worstOf(rows)} count={l.items.length} open={open} onToggle={onToggle}>
+      status={exploited ? 'exploited' : 'update_recommended'} severity={severityOf(l.items)} count={l.items.length} open={open} onToggle={onToggle}>
       {l.items.slice(0, shown).map((it) => (
         <CveRow key={rowKey(it.r)} cve={it.r.cve} label={t('nr.openOf', { cve: it.r.cve })} status={it.r.exploited ? 'exploited' : 'update_recommended'} severity={it.r.severity}
-          note={short(it.r, it.state)} active={openId === rowKey(it.r)} onOpen={() => onOpen(it)} action={<RowAction it={it} onConfirm={onConfirm} />} />
+          note={it.r.distro_pending && it.r.exploited ? <span className="whitespace-normal">{short(it.r, it.state)}</span> : short(it.r, it.state)} active={openId === rowKey(it.r)} onOpen={() => onOpen(it)} action={<RowAction it={it} onConfirm={onConfirm} />} />
       ))}
       {l.items.length > FIRST ? <ShowMore shown={Math.min(shown, l.items.length)} total={l.items.length} expanded={shown > FIRST} onAll={() => setShown(l.items.length)} onMore={() => setShown(l.items.length)} onFewer={() => setShown(FIRST)} /> : null}
       {need || (sw && !l.items.every((i) => i.state === 'confirm')) ? (
@@ -252,7 +305,7 @@ function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onS
   const exploited = d.items.filter((i) => i.r.exploited).length
   return (
     <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
-      status={exploited ? 'exploited' : undefined} severity={worstOf(d.items.map((i) => i.r))} count={d.items.length}
+      status={exploited ? 'exploited' : undefined} severity={severityOf(d.items)} count={d.items.length}
       aside={<StateBar items={d.all} />}
       actions={<>
         <CheckWithAiButton device={d.device.id} count={checkable} />
@@ -281,13 +334,15 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
   const [detail, setDetail] = useState<Item | null>(null)
   const [confirming, setConfirming] = useState<PossibleRow[] | null>(null)
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const groups = q.data?.counts.distro_waiting ?? EMPTY_GROUPS
   const all = useMemo<Item[]>(() => {
-    const rows = (q.data?.items ?? []).filter((r) => !inReview(r)).map((r) => ({ r, state: stateOf(r) }))
+    const rows = (q.data?.items ?? []).filter((r) => !inReview(r) && !onCountLine(r, groups)).map((r) => ({ r, state: stateOf(r) }))
     const answers = (review.data?.items ?? []).filter((r) => r.check && (!device || r.device.id === device)).map((r) => ({ r, state: 'confirm' as const }))
     return [...answers, ...rows]
-  }, [q.data, review.data, device])
+  }, [q.data, review.data, device, groups])
   const counts = Object.fromEntries(REVIEW_STATES.map((s) => [s, all.filter((i) => i.state === s).length])) as Record<ReviewState, number>
   const picked: ReviewState = REVIEW_STATES.includes(show as ReviewState) ? show as ReviewState : (counts.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
+  const chips = withLines(counts, groups)
   const needle = search.trim().toLowerCase()
   const devices = useMemo<Device[]>(() => {
     const byDevice = new Map<string, Device>()
@@ -315,7 +370,7 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
             <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
               actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
               <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => onShow(v as ReviewState)}
-                options={REVIEW_STATES.map((s) => ({ value: s, label: t(`nr.state.${s}`), count: s === 'confirm' && review.isPending ? undefined : counts[s], title: t(`nr.stateHint.${s}`) }))} />
+                options={REVIEW_STATES.map((s) => ({ value: s, label: t(`nr.state.${s}`), count: s === 'confirm' && review.isPending ? undefined : chips[s], title: t(`nr.stateHint.${s}`) }))} />
             </ListToolbar>
             {picked === 'confirm' && review.isPending ? <ListSkeleton /> : devices.length ? (
               <ListTable label={t(`nr.state.${picked}`)} devices={false}>
@@ -330,8 +385,11 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
                   }} />)}
               </ListTable>
             ) : needle ? <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />
-              // nothing of the box's own to review, but public CVEs below: "nothing to review" would say otherwise
-              : all.length || !publicRows ? <EmptyState icon={Inbox} title={t(all.length ? `nr.empty.${picked}` : 'nr.empty.all')} /> : null}
+              : picked === 'waiting' && groups.length ? null
+              // nothing of the box's own to review, but public CVEs below: "nothing to review" would say otherwise; the waiting groups are the box's own
+              : all.length || groups.length || !publicRows ? <EmptyState icon={Inbox} title={t(all.length || groups.length ? `nr.empty.${picked}` : 'nr.empty.all')} /> : null}
+            {/* under the exploited rows of the group; with nothing else to review, under "Nothing needs you" */}
+            {!needle && groups.length && (picked === 'waiting' || !all.length) ? <DistroCountLines groups={groups} devices={!device} /> : null}
           </>
         )}
       </QueryState>
@@ -362,13 +420,15 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   const [confirming, setConfirming] = useState<PossibleRow[] | null>(null)
   useScrollHere(!!q.data)
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const groups = q.data?.counts.distro_waiting ?? EMPTY_GROUPS
   const all = useMemo<Item[]>(() => {
-    const rows = (q.data?.items ?? []).filter((r) => !inReview(r)).map((r) => ({ r, state: stateOf(r) }))
+    const rows = (q.data?.items ?? []).filter((r) => !inReview(r) && !onCountLine(r, groups)).map((r) => ({ r, state: stateOf(r) }))
     const answers = (review.data?.items ?? []).filter((r) => r.check && r.device.id === assetId).map((r) => ({ r, state: 'confirm' as const }))
     return [...answers, ...rows]
-  }, [q.data, review.data, assetId])
+  }, [q.data, review.data, assetId, groups])
   const counts = Object.fromEntries(REVIEW_STATES.map((s) => [s, all.filter((i) => i.state === s).length])) as Record<ReviewState, number>
   const picked: ReviewState = show ?? (counts.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
+  const chips = withLines(counts, groups)
   const needle = search.trim().toLowerCase()
   const lines = useMemo<Line[]>(() => {
     const items = all.filter((i) => i.state === picked && (!needle || textOf(i.r, t).includes(needle)))
@@ -381,24 +441,28 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   return (
     <PlatformAskHost rows={q.data?.items ?? []}>
     <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
-      {all.length ? (
+      {all.length || groups.length ? (
         <>
           {/* the page's tab names the list (as Findings' Needs review tab does): no heading of its own */}
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             <CheckProgressNow />
           </div>
           <CheckRunLine />
+          {all.length ? <>
           <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
             actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
             <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => setShow(v as ReviewState)}
-              options={REVIEW_STATES.filter((s) => counts[s] || s === picked).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: counts[s], title: t(`nr.stateHint.${s}`) }))} />
+              options={REVIEW_STATES.filter((s) => chips[s] || s === picked).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: chips[s], title: t(`nr.stateHint.${s}`) }))} />
           </ListToolbar>
           {lines.length ? (
             <ListTable label={t(`nr.state.${picked}`)} devices={false}>
               <ListHead first={t('possible.colProduct')} devices="" count={t('open.colCount')} />
               {lines.map((l) => <LineGroup key={l.key} l={l} open={open.has(l.key)} onToggle={() => toggle(l.key)} openId={detail ? rowKey(detail.r) : ''} onOpen={setDetail} onConfirm={(r) => setConfirming([r])} />)}
             </ListTable>
-          ) : <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />}
+          ) : picked === 'waiting' && groups.length && !needle ? null
+            : <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />}
+          </> : <p className="text-sm text-muted">{t('nr.empty.you')}</p>}
+          {!needle && groups.length && (picked === 'waiting' || !all.length) ? <DistroCountLines groups={groups} devices={false} /> : null}
         </>
       ) : null}
       <Settled device={assetId} />

@@ -10,12 +10,11 @@ import (
 	"github.com/knt048/vedette/core/observe"
 )
 
-// An apt archive's Origin label is written by whoever publishes the archive: a label that names the distribution says the
-// distribution built the package only when the archive is read from one of the distribution's own hosts (an exact host, or a host
-// under one at a dot boundary). Anywhere else the label proves nothing either way (a third party's archive, or a local mirror or
-// caching proxy of the real one), so the origin is not known; a label that does not name the distribution is another party's
-// whatever the host. Synthetic hosts and labels only.
-func TestArchiveLabelCountsOnlyOnTheDistributionsOwnHosts(t *testing.T) {
+// An apt archive's Origin label names who built the package, from whatever host the archive is read: a label that names the
+// distribution says the distribution built it on its own hosts, a country or company mirror, a caching proxy or no host known; a label
+// that does not name it (a PPA, Docker's, another distribution's) is another party's on any host, the distribution's own included;
+// with no label the origin is not known. Synthetic hosts and labels only.
+func TestArchiveLabelNamesTheBuilderFromAnyHost(t *testing.T) {
 	t.Parallel()
 	origin := func(distro, archive, repo string) string {
 		r := row{"name": "acme-widget", "version": "2.1.0-1", "arch": "amd64", "archive": archive, "repo": repo}
@@ -29,37 +28,26 @@ func TestArchiveLabelCountsOnlyOnTheDistributionsOwnHosts(t *testing.T) {
 		name, distro, archive, repo, want string
 	}{
 		{"the main archive", "ubuntu", "Ubuntu", "archive.ubuntu.com", observe.OriginDistribution},
-		{"a country mirror of the main archive", "ubuntu", "Ubuntu", "xx.archive.ubuntu.com", observe.OriginDistribution},
-		{"a cloud region's mirror of the main archive", "ubuntu", "Ubuntu", "region-1.cloud.archive.ubuntu.com", observe.OriginDistribution},
-		{"the security archive", "ubuntu", "Ubuntu", "security.ubuntu.com", observe.OriginDistribution},
-		{"the archive of other architectures", "ubuntu", "Ubuntu", "ports.ubuntu.com", observe.OriginDistribution},
 		{"the extended security archive", "ubuntu", "UbuntuESMApps", "esm.ubuntu.com", observe.OriginDistribution},
-		{"a host name in capitals with a final dot", "ubuntu", "Ubuntu", "Archive.Ubuntu.COM.", observe.OriginDistribution},
 		{"the Debian archive", "debian", "Debian", "deb.debian.org", observe.OriginDistribution},
-		{"the Debian security archive", "debian", "Debian", "security.debian.org", observe.OriginDistribution},
-		{"a Debian country mirror", "debian", "Debian", "ftp.xx.debian.org", observe.OriginDistribution},
 		{"Debian backports", "debian", "Debian Backports", "deb.debian.org", observe.OriginDistribution},
+		{"a mirror on a host of its own", "ubuntu", "Ubuntu", "mirror.example.net", observe.OriginDistribution},
+		{"a company mirror", "debian", "Debian", "mirror.corp.example", observe.OriginDistribution},
+		{"a caching proxy at an address", "ubuntu", "Ubuntu", "192.0.2.10", observe.OriginDistribution},
+		{"no host known", "ubuntu", "Ubuntu", "", observe.OriginDistribution},
 
-		{"a third party's archive labelled as the distribution's", "ubuntu", "Ubuntu", "repo.example.com", ""},
-		{"a third party's archive labelled as Debian's", "debian", "Debian", "apt.example.net", ""},
-		{"a corporate mirror of the real archive", "ubuntu", "Ubuntu", "mirror.corp.example", ""},
-		{"a caching proxy at an address", "ubuntu", "Ubuntu", "192.0.2.10", ""},
-		{"no host known", "ubuntu", "Ubuntu", "", ""},
-		{"an official host's name with another domain after it", "ubuntu", "Ubuntu", "archive.ubuntu.com.evil.example", ""},
-		{"an official host's name without a dot boundary", "ubuntu", "Ubuntu", "evilarchive.ubuntu.com", ""},
-		{"another label of the official domain", "ubuntu", "Ubuntu", "people.ubuntu.com", ""},
-		{"a Debian country mirror's form with more labels", "debian", "Debian", "ftp.evil.xx.debian.org", ""},
-		{"another distribution's official host", "ubuntu", "Ubuntu", "deb.debian.org", ""},
-		{"a distribution without a host row", "kali", "Kali", "http.kali.example", ""},
-
-		{"a vendor's label on an official host", "ubuntu", "LP-PPA-example-widget", "archive.ubuntu.com", observe.OriginVendor},
-		{"another distribution's label on an official host", "ubuntu", "Debian", "security.ubuntu.com", observe.OriginVendor},
+		{"a PPA on the distribution's own host", "ubuntu", "LP-PPA-example-widget", "ppa.launchpadcontent.net", observe.OriginVendor},
+		{"Docker's label on the distribution's own host", "ubuntu", "Docker", "archive.ubuntu.com", observe.OriginVendor},
+		{"another distribution's label on a mirror", "ubuntu", "Debian", "mirror.example.net", observe.OriginVendor},
 		{"a vendor's label on its own host", "ubuntu", "Acme Repo", "repo.example.com", observe.OriginVendor},
 		{"a vendor's label, no host known", "debian", "Acme Repo", "", observe.OriginVendor},
+
+		{"no label on the distribution's own host", "ubuntu", "", "archive.ubuntu.com", ""},
+		{"no label on a mirror", "debian", "", "mirror.example.net", ""},
 	}
 	for _, c := range cases {
 		if got := origin(c.distro, c.archive, c.repo); got != c.want {
-			t.Errorf("%s (%s on %q, %s): %q, want %q", c.name, c.archive, c.repo, c.distro, got, c.want)
+			t.Errorf("%s (%q on %q, %s): %q, want %q", c.name, c.archive, c.repo, c.distro, got, c.want)
 		}
 	}
 }

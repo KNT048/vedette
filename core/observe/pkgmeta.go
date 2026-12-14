@@ -8,9 +8,9 @@ import (
 
 // Who built an installed package (PkgMeta.Origin).
 const (
-	// OriginDistribution: the device's own distribution built the installed version (its archive, read from the distribution's own
-	// host, lists it, or its rpm Vendor is the distribution's), so the distribution's security data speaks for it. A maintainer
-	// address alone never says so, nor does an archive label alone.
+	// OriginDistribution: the device's own distribution built the installed version (the Origin label of the archive it came from
+	// names the distribution, whichever host served it: the distribution's own, a mirror or a caching proxy; or its rpm Vendor is the
+	// distribution's), so the distribution's security data speaks for it. A maintainer address alone never says so.
 	OriginDistribution = "distribution"
 	// OriginVendor: another party built it: a vendor's own repository, a PPA, another distribution's archive, a vendor's rpm.
 	OriginVendor = "vendor"

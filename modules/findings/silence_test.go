@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -865,7 +866,7 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	vulns = append(vulns, silKEV("CVE-2010-3904", "Linux", "Kernel", []DistroFix{silRow("ubuntu", "10.04", "linux", "fixed", "2.6.32-25.45")}))
 	e.feeds.vulns = slices.DeleteFunc(slices.Clone(vulns), func(v Vuln) bool { return !v.listed() }) // the exploited list the possible list reads
 	for _, id := range []string{"u-1", "u-2", "u-3"} {
-		e.inv.assets[id] = AssetView{ID: id, Name: id, Hostname: ptr(id), IP: "192.0.2.40", Kind: "server", Approved: true}
+		e.inv.assets[id] = AssetView{ID: id, Name: "host-" + id, Hostname: ptr(id), IP: "192.0.2.40", Kind: "server", Approved: true}
 		k := kernel
 		if id == "u-3" {
 			k.Display = "Linux kernel" // another name of the same package's line
@@ -886,6 +887,10 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 		got[0].Count != 3 || got[0].Exploited != 1 || got[0].DeviceCount != 3 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, want[0].Packages) {
 		t.Fatalf("distro_waiting %+v, want %+v", got, want)
 	}
+	// the group says which devices, by name, so the rows the device lists leave out can be found
+	if g := list.Counts.DistroWaiting[0]; !slices.Equal(g.Devices, []DistroWaitingDevice{{ID: "u-1", Name: "host-u-1"}, {ID: "u-2", Name: "host-u-2"}, {ID: "u-3", Name: "host-u-3"}}) || g.DevicesMore != 0 {
+		t.Errorf("devices %+v (+%d)", g.Devices, g.DevicesMore)
+	}
 	// the badge counts items, not CVEs: the count line stands for the items of the CVEs not exploited, the exploited ones are rows of their own
 	if g := list.Counts.DistroWaiting[0]; g.Rows != 6 || g.ExploitedRows != 3 || g.Rows+g.ExploitedRows != list.Counts.DistroPending {
 		t.Errorf("rows %d, exploited rows %d, want 6 and 3 of %d pending items", g.Rows, g.ExploitedRows, list.Counts.DistroPending)
@@ -897,6 +902,21 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	i := slices.IndexFunc(list.Items, func(r PossibleRowJS) bool { return r.CVE == "CVE-2026-63001" })
 	if i < 0 || list.Items[i].Distro == nil || *list.Items[i].Distro != (PossibleDistroJS{Distribution: "Ubuntu", Release: "26.04"}) {
 		t.Errorf("the row's distribution: %+v", list.Items)
+	}
+	// more than ten devices: the first ten by name, the rest counted
+	var many []PossibleItem
+	for i := range 12 {
+		id := fmt.Sprintf("m-%02d", i)
+		e.inv.assets[id] = AssetView{ID: id, Name: "host-" + id, Hostname: ptr(id), IP: "192.0.2.50", Kind: "server", Approved: true}
+		many = append(many, PossibleItem{CVE: "CVE-2026-63021", State: PossibleOpen, Question: Question{AssetID: id, Detail: QuestionDetail{Software: "Kernel",
+			Undecided: &Undecided{Reason: DistroTriaging}, Distro: &DistroWait{Distribution: "Ubuntu", Release: "22.04", Package: "linux"}}}})
+	}
+	manyCounts := PossibleCounts{DistroWaiting: distroWaiting(many)}
+	if err := e.svc.nameDistroDevices(t.Context(), &manyCounts); err != nil {
+		t.Fatal(err)
+	}
+	if g := manyCounts.DistroWaiting[0]; g.DeviceCount != 12 || len(g.Devices) != 10 || g.DevicesMore != 2 || g.Devices[0].Name != "host-m-00" || g.Devices[9].Name != "host-m-09" {
+		t.Errorf("12 devices: %d named, %d more, %+v", len(g.Devices), g.DevicesMore, g.Devices)
 	}
 	// source packages whose lines go by one name are one software
 	item := func(cve, pkg, name string) PossibleItem {

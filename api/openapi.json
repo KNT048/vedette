@@ -60014,6 +60014,34 @@
                                 "maximum": 9007199254740991,
                                 "description": "The items of the exploited CVEs, listed one by one instead of in the count line"
                               },
+                              "devices": {
+                                "maxItems": 10,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "description": "The name the Devices page shows"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "The devices with one of them, by name, at most 10: where to look for the rows the device lists leave out"
+                              },
+                              "devices_more": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many devices more than the ones named"
+                              },
                               "packages": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -60061,6 +60089,8 @@
                               "device_count",
                               "rows",
                               "exploited_rows",
+                              "devices",
+                              "devices_more",
                               "packages",
                               "packages_total"
                             ],
@@ -62591,6 +62621,34 @@
                                 "maximum": 9007199254740991,
                                 "description": "The items of the exploited CVEs, listed one by one instead of in the count line"
                               },
+                              "devices": {
+                                "maxItems": 10,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "description": "The name the Devices page shows"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "The devices with one of them, by name, at most 10: where to look for the rows the device lists leave out"
+                              },
+                              "devices_more": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many devices more than the ones named"
+                              },
                               "packages": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -62638,6 +62696,8 @@
                               "device_count",
                               "rows",
                               "exploited_rows",
+                              "devices",
+                              "devices_more",
                               "packages",
                               "packages_total"
                             ],

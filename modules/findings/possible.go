@@ -308,9 +308,51 @@ type DistroWaiting struct {
 	// list. ExploitedRows are the items of the exploited CVEs, which are listed one by one instead.
 	Rows          int `json:"rows"`
 	ExploitedRows int `json:"exploited_rows"`
+	// Devices are the devices with one of them by name, at most distroWaitingDevices (nameDistroDevices names them); DevicesMore how many
+	// more there are, so a person can find the rows the device lists leave out
+	Devices     []DistroWaitingDevice `json:"devices"`
+	DevicesMore int                   `json:"devices_more"`
+	deviceIDs   []string
 	// Packages are the software with the most of them (at most distroWaitingPackages), the most first; PackagesTotal how many there are
 	Packages      []DistroWaitingPackage `json:"packages"`
 	PackagesTotal int                    `json:"packages_total"`
+}
+
+// DistroWaitingDevice is one device of a DistroWaiting.
+type DistroWaitingDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// distroWaitingDevices is how many devices a DistroWaiting names.
+const distroWaitingDevices = 10
+
+// nameDistroDevices names the devices of every group of c as the lists name them: by name, at most distroWaitingDevices, the rest counted.
+func (s *Service) nameDistroDevices(ctx context.Context, c *PossibleCounts) error {
+	var ids []string
+	for _, g := range c.DistroWaiting {
+		ids = append(ids, g.deviceIDs...)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	ref, err := s.refs(ctx, uniqueIDs(ids), nil, nil)
+	if err != nil {
+		return err
+	}
+	for i := range c.DistroWaiting {
+		g := &c.DistroWaiting[i]
+		for _, id := range g.deviceIDs {
+			g.Devices = append(g.Devices, DistroWaitingDevice{ID: id, Name: ref.device(id).Name})
+		}
+		slices.SortFunc(g.Devices, func(a, b DistroWaitingDevice) int {
+			return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID))
+		})
+		if len(g.Devices) > distroWaitingDevices {
+			g.DevicesMore, g.Devices = len(g.Devices)-distroWaitingDevices, g.Devices[:distroWaitingDevices]
+		}
+	}
+	return nil
 }
 
 // DistroWaitingPackage is one software of a DistroWaiting, named as the device pages name its lines (the name most of the questions of
@@ -382,7 +424,7 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 			}
 			maps.Copy(named[name], cves)
 		}
-		w := DistroWaiting{Distribution: k[0], Release: k[1], Count: len(g.cves), Exploited: len(g.exploited), DeviceCount: len(g.devices), Rows: g.rows, ExploitedRows: g.exploitedRows,
+		w := DistroWaiting{Distribution: k[0], Release: k[1], Count: len(g.cves), Exploited: len(g.exploited), DeviceCount: len(g.devices), Rows: g.rows, ExploitedRows: g.exploitedRows, Devices: []DistroWaitingDevice{}, deviceIDs: slices.Sorted(maps.Keys(g.devices)),
 			PackagesTotal: len(named), Packages: []DistroWaitingPackage{}}
 		for name, cves := range named {
 			p := DistroWaitingPackage{Name: name, Count: len(cves)}
@@ -627,6 +669,9 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		rs := s.ReadState(ctx)
 		s.markOlderBuilds(ctx, items, rs)
 		out.Counts = countPossible(items, rs)
+		if err := s.nameDistroDevices(ctx, &out.Counts); err != nil {
+			return err
+		}
 		var assets, lines, cves []string
 		for _, it := range items {
 			assets, lines, cves = append(assets, it.Question.AssetID), append(lines, it.Question.SoftwareID), append(cves, it.CVE)

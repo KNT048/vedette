@@ -1,8 +1,10 @@
 package findings
 
 import (
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/api/oas"
 )
@@ -81,5 +83,41 @@ func TestPublic_ReadersOutsideTheListsCountAsHome(t *testing.T) {
 	}
 	if none, err := e.svc.PublicCVEs(ctx); err != nil || len(none) != 0 {
 		t.Errorf("without a read: %v %v", none, err)
+	}
+}
+
+// A reader outside the lists (WithPublic) reads no CVE to review: a weak issue, open or closed from Needs review, is neither in Views
+// nor read one at a time, while the Findings page still opens it.
+func TestPublic_ReadersOutsideTheListsReadNoCVEToReview(t *testing.T) {
+	e, src := publicEnv(t)
+	ctx := t.Context()
+	src.mu.Lock()
+	weakHandled := src.issues[3] // i-weak, shop.example.com port 80
+	weakHandled.ID, weakHandled.ServiceID, weakHandled.Port = "i-weak-h", "xs-9", 8080
+	weakHandled.State, weakHandled.Resolution, weakHandled.ResolvedBy, weakHandled.ResolvedAt = PublicHandled, ResolutionFalsePositive, "alice@acme.example", t0.Add(-time.Hour)
+	src.issues = append(src.issues, weakHandled)
+	src.mu.Unlock()
+	const unitWeakHandled = "ext:xt-2:xs-9:CVE-2026-7004"
+
+	rc := e.svc.WithPublic(ctx)
+	all, err := e.svc.Views(rc, ViewFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range all {
+		if v.Finding.ID == unitWeak || v.Finding.ID == unitWeakHandled {
+			t.Errorf("Views reads the CVE to review %s (%s)", v.Finding.ID, v.Finding.State)
+		}
+	}
+	for _, id := range []string{unitWeak, unitWeakHandled} {
+		if _, err := e.svc.View(e.svc.WithPublic(ctx), id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("View of the CVE to review %s outside the lists: %v, want not found", id, err)
+		}
+	}
+	if v, err := e.svc.View(rc, unitSSH); err != nil || len(v.Same) != 1 {
+		t.Errorf("a strong finding outside the lists: %+v %v", v.Same, err)
+	}
+	if code, _ := e.call("GET", "/findings/"+unitWeak+"/view", "viewer", ""); code != 200 {
+		t.Errorf("the Findings page's view of a CVE to review: %d", code)
 	}
 }

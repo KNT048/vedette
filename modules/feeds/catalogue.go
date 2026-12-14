@@ -115,8 +115,9 @@ description = excluded.description, cwe = CASE WHEN excluded.cwe = '[]' THEN cwe
 		return out, fmt.Errorf("feeds: catalogue: %w", err)
 	}
 	defer func() { _ = delRange.Close() }()
-	insRange, err := tx.PrepareContext(ctx, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl, platforms, hardware)
-VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	// platforms_read 1: this reader keeps the whole "running on" condition in platforms (PlatformsMore marks what is no system)
+	insRange, err := tx.PrepareContext(ctx, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl, platforms, hardware, platforms_read)
+VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
 	if err != nil {
 		return out, fmt.Errorf("feeds: catalogue: %w", err)
 	}
@@ -301,6 +302,15 @@ func sameNVDRanges(ctx context.Context, tx *sql.Tx, r NVDRecord) (bool, error) {
 		if !h.AffectedRow().sameSpan(r.Affected[i]) || !slices.Equal(h.Hardware, hw) { // a row written before (NULL) is one with none
 			return false, nil
 		}
+		// so do the systems of the "running on" condition (findings rules out a row of other systems only), and a row written
+		// before this reader whose condition names some: read now, it may decide
+		pl := []string{}
+		if i < len(r.Platforms) && r.Platforms[i] != nil {
+			pl = r.Platforms[i]
+		}
+		if !slices.Equal(h.Platforms, pl) || len(pl) > 0 && !h.PlatformsRead {
+			return false, nil
+		}
 	}
 	return true, nil
 }
@@ -346,7 +356,11 @@ type Range struct {
 	// DefaultStatus is the CVE record entry's defaultStatus of a CNA or ADP row (DefaultAffected, DefaultUnaffected, DefaultUnknown);
 	// "" for NVD's rows.
 	DefaultStatus string
-	Platforms     []string // NVD's "running on" operating systems ("microsoft:windows"); empty for none
+	// Platforms are NVD's "running on" operating systems ("microsoft:windows"), ending with PlatformsMore when the condition holds
+	// more; empty for none. PlatformsRead: the row was written by a reader that keeps the whole condition (feeds_cve_range.platforms_read
+	// 1); a row written before may lack the condition's applications. Never for a CVE record's row.
+	Platforms     []string
+	PlatformsRead bool
 	// Hardware is NVD's "running on" hardware ("juniper:srx300"; HardwareMany for more than the reader keeps); empty for none.
 	// HardwareRead: the row was written by a reader that keeps it (feeds_cve_range.hardware not NULL); never for a CVE record's row.
 	Hardware     []string
@@ -372,6 +386,7 @@ func (r Range) AffectedRow() AffectedRow {
 	if r.Origin == OriginNVD && len(r.Platforms) > 0 { // a record row's platforms are the record's systems or models, not NVD's environment
 		row.Platforms = r.Platforms
 	}
+	row.PlatformsRead = r.Origin == OriginNVD && r.PlatformsRead
 	if r.Origin == OriginNVD && r.HardwareRead {
 		row.Hardware, row.HardwareRead = r.Hardware, true
 	}
@@ -393,7 +408,7 @@ func (r Range) LineFix() string {
 }
 
 const rangeCols = `r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed, r.version_type, r.default_status, r.platforms, r.hardware,
-	ifnull((SELECT c.assigner FROM feeds_cve c WHERE c.cve = r.cve), ''), ` + cnaOrgSQL
+	ifnull(r.platforms_read = 1, 0), ifnull((SELECT c.assigner FROM feeds_cve c WHERE c.cve = r.cve), ''), ` + cnaOrgSQL
 
 // cnaOrgSQL is the organization of the record's CNA (alias r: a feeds_cve_range row) from the CNA list when the list holds the CNA as a
 // possible vendor, else empty (ownCNA). A list is read only while its feed is on and the list is recent: its feed's last good pull is
@@ -431,13 +446,10 @@ func scanRanges(ctx context.Context, q queryer, trusted bool, where string, args
 			assigner, org string
 		)
 		if err := rows.Scan(&r.CVE, &r.Origin, &r.Part, &r.Vendor, &r.Product, &r.CPE, &r.StartIncl, &r.StartExcl, &r.EndIncl, &r.EndExcl, &r.Fixed, &r.VersionType, &r.DefaultStatus, &pl, &hw,
-			&assigner, &org); err != nil {
+			&r.PlatformsRead, &assigner, &org); err != nil {
 			return nil, fmt.Errorf("feeds: read ranges: %w", err)
 		}
-		r.Platforms = []string{}
-		if pl.Valid && json.Unmarshal([]byte(pl.String), &r.Platforms) != nil {
-			r.Platforms = []string{}
-		}
+		r.Platforms = storedPlatforms(pl, r.PlatformsRead)
 		r.Hardware, r.HardwareRead = storedHardware(hw)
 		if trusted {
 			trustRow(&r, assigner, org)
@@ -445,6 +457,20 @@ func scanRanges(ctx context.Context, q queryer, trusted bool, where string, args
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// storedPlatforms reads feeds_cve_range.platforms: NVD's "running on" operating systems, never nil. A value that does not read is none
+// for a row written before the reader kept the whole condition, and PlatformsMore for one written since (read: the condition is not
+// known, so no system may be ruled out by it).
+func storedPlatforms(pl sql.NullString, read bool) []string {
+	out := []string{}
+	if pl.Valid && json.Unmarshal([]byte(pl.String), &out) != nil {
+		if read {
+			return []string{PlatformsMore}
+		}
+		return []string{}
+	}
+	return out
 }
 
 // storedHardware reads feeds_cve_range.hardware: NVD's "running on" hardware and whether the row's reader kept it (NULL: not read).
@@ -886,6 +912,11 @@ type MatchRead struct {
 	// CVE record's rows of a product that has a scheme, NVD's rows of a product NVD writes in the vendor's notation, and for a product
 	// whose vendor states its releases in the description (Described) the rows the description gives.
 	Schemed []Range
+	// VendorUnread are the rows of the CVE record its product's own CNA wrote (Range.VendorCNA) that Ranges does not hand to the
+	// generic comparison (recordSkipped, kept in the vendor's notation, or set aside beside NVD's rows: describedAside), as RecordRow
+	// names them: findings reads only their products and systems, so the vendor's word on which systems a product is affected on still
+	// ranks above NVD's running-on condition.
+	VendorUnread []AffectedRow
 	// Stamp is the CVE's record stamp (RecordStamps); "" when the catalogue does not hold the CVE.
 	Stamp string
 }
@@ -907,7 +938,9 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 		err := s.readChunk(ctx, chunk, func(ctx context.Context, q queryer, c chunkRead) error {
 			var worded [][]Range // the rows of each CVE with a row of a product whose vendor may state its releases in the description
 			for _, per := range groupByCVE(c.rows) {
-				if hasNVD(per) {
+				nvd := hasNVD(per)
+				unread := vendorUnread(per, nvd) // before describedAside: the vendor's rows it sets aside still name products
+				if nvd {
 					per = describedAside(per) // every reading below takes the CVE's rows the same way (matchRows)
 				}
 				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE]}
@@ -918,6 +951,7 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 					}
 				}
 				m.Schemed = schemeRows(per, nvdNamed)
+				m.VendorUnread = unread
 				if slices.ContainsFunc(per, func(r Range) bool { return r.Origin != OriginNVD && describedProduct(r) }) {
 					worded = append(worded, per)
 				}
@@ -951,6 +985,21 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 		}
 	}
 	return out, nil
+}
+
+// vendorUnread is MatchRead's VendorUnread of one CVE's rows as stored: the product's own CNA's rows the generic comparison does not
+// read, and beside NVD's rows (nvd) those read from its "X lessThan X" (Described), which describedAside sets aside.
+func vendorUnread(rows []Range, nvd bool) []AffectedRow {
+	var out []AffectedRow
+	for _, r := range rows {
+		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) && (!nvd || !r.Described()) {
+			continue
+		}
+		if row, ok := r.RecordRow(); ok {
+			out = append(out, row)
+		}
+	}
+	return out
 }
 
 // unlistedUnaffected is MatchRead's Unlisted and Lists of one CVE's rows (by CVE, then as stored): the names of every CNA row that states
@@ -1172,6 +1221,13 @@ func (r Range) MatchRow() (AffectedRow, bool) {
 	if recordSkipped(r) {
 		return AffectedRow{}, false
 	}
+	return r.RecordRow()
+}
+
+// RecordRow is MatchRow of any row, recordSkipped's included: the names and the system of a row the generic comparison does not read,
+// for findings to know which products the record speaks for (the product's own CNA's word ranks above NVD's running-on condition). ok
+// is false for a record row with no product.
+func (r Range) RecordRow() (AffectedRow, bool) {
 	if r.CPE == "" {
 		if r.Vendor == "" || r.Product == "" {
 			return AffectedRow{}, false
@@ -1865,7 +1921,7 @@ func scanStrings(ctx context.Context, q queryer, n int, row func([]string), quer
 // none), which its record stamp hashes.
 func readChunkRanges(ctx context.Context, q queryer, part string, who map[string][2]string) (out []Range, stored [][2]string, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed,
-	r.version_type, r.default_status, r.platforms, r.hardware FROM feeds_cve_range r WHERE r.cve IN (SELECT value FROM json_each(?)) ORDER BY r.cve, r.id`, part)
+	r.version_type, r.default_status, r.platforms, r.hardware, ifnull(r.platforms_read = 1, 0) FROM feeds_cve_range r WHERE r.cve IN (SELECT value FROM json_each(?)) ORDER BY r.cve, r.id`, part)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read ranges: %w", err)
 	}
@@ -1876,21 +1932,25 @@ func readChunkRanges(ctx context.Context, q queryer, part string, who map[string
 			pl, hw sql.NullString
 		)
 		if err := rows.Scan(&r.CVE, &r.Origin, &r.Part, &r.Vendor, &r.Product, &r.CPE, &r.StartIncl, &r.StartExcl, &r.EndIncl, &r.EndExcl, &r.Fixed, &r.VersionType,
-			&r.DefaultStatus, &pl, &hw); err != nil {
+			&r.DefaultStatus, &pl, &hw, &r.PlatformsRead); err != nil {
 			return nil, nil, fmt.Errorf("read ranges: %w", err)
 		}
 		r.Hardware, r.HardwareRead = storedHardware(hw)
+		r.Platforms = storedPlatforms(pl, r.PlatformsRead)
 		plats := pl.String
+		if i := slices.Index(r.Platforms, PlatformsMore); i >= 0 && r.Origin == OriginNVD {
+			// the reader's mark of a condition with more than its systems is not the record's word: a row read again with it keeps its
+			// stamp, as one read again by the reader that keeps the whole condition (platforms_read) does
+			if b, err := json.Marshal(slices.Delete(slices.Clone(r.Platforms), i, i+1)); err == nil {
+				plats = string(b)
+			}
+		}
 		if len(r.Hardware) > 0 {
 			// the hardware NVD names stamps the row only when there is some: a row read again with none ("[]" for NULL) keeps its
 			// stamp, so a reader that starts keeping hardware does not make every CVE's kept match and research look changed
 			plats += "\x00hardware:" + hw.String
 		}
 		stored = append(stored, [2]string{r.DefaultStatus, plats})
-		r.Platforms = []string{}
-		if pl.Valid && json.Unmarshal([]byte(pl.String), &r.Platforms) != nil {
-			r.Platforms = []string{}
-		}
 		w := who[r.CVE]
 		trustRow(&r, w[0], w[1])
 		out = append(out, r)

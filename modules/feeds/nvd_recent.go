@@ -174,9 +174,11 @@ func everyAgeOwed(w Window, last, mark *recentCursor, url string, now time.Time)
 }
 
 // nvdReader is the revision of the reader of NVD's records that a stored row needs to be read again for: "nvd-2" keeps the hardware
-// of a configuration's "running on" condition (feeds_cve_range.hardware). NVD's records are not kept on the box, so a newer reader
-// reads NVD's whole set once (walkReaderOwed): until then, a row written before keeps hardware NULL (not known).
-const nvdReader = "nvd-2"
+// of a configuration's "running on" condition (feeds_cve_range.hardware); "nvd-3" marks the condition's entries that are no operating
+// system in its platforms (PlatformsMore, feeds_cve_range.platforms_read). NVD's records are not kept on the box, so a newer reader
+// reads NVD's whole set once (walkReaderOwed): until then, a row written before keeps hardware NULL (not known) and platforms_read
+// NULL (its systems may not be the whole condition).
+const nvdReader = "nvd-3"
 
 // walkReaderURL is the address a finished walk over NVD's whole set at url is noted under (selectorWalkReader).
 func walkReaderURL(url string) string { return url + "#" + nvdReader }
@@ -191,7 +193,7 @@ func (s *Store) walkReaderOwed(ctx context.Context, url string) (bool, error) {
 		return false, err
 	}
 	var older bool
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds_cve_range WHERE origin = 'nvd' AND hardware IS NULL)`).Scan(&older); err != nil {
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds_cve_range WHERE origin = 'nvd' AND (hardware IS NULL OR platforms_read IS NOT 1))`).Scan(&older); err != nil {
 		return false, fmt.Errorf("feeds: nvd rows: %w", err)
 	}
 	return older, nil

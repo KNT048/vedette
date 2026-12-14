@@ -307,6 +307,11 @@ type zapWorld struct {
 	runErr     []byte // what podman run prints on stderr
 	plan       string // the plan of the last active run, as the container would read it
 	runArgv    []string
+	guard      []byte // what the run's link guard writes as guard.tsv (nil: "armed", a guard that works)
+	noGuard    bool   // the run writes no guard.tsv: its guard never armed
+	guardJS    string // the guard the last run found in its work folder
+	armJS      string // the script that arms it
+	checkJS    string // the script that checks it before each report
 }
 
 const zapOurNet = `[{"name":"vedette-zap","id":"ab","driver":"bridge","network_interface":"vedette-zap0","created":"2026-11-14T10:00:00Z","subnets":[{"subnet":"10.89.3.0/24","gateway":"10.89.3.1"}],"ipv6_enabled":false,"internal":false,"dns_enabled":false,"labels":{"io.vedette.owner":"vedette-host"},"ipam_options":{"driver":"host-local"}}]`
@@ -442,8 +447,21 @@ func (w *zapWorld) exec(ctx context.Context, name string, stdin io.Reader, args 
 				w.t.Error(err)
 			}
 		}
+		guardJS, _ := os.ReadFile(filepath.Join(wrk, zapGuardFileName)) //nolint:gosec // the test's own work folder
+		armJS, _ := os.ReadFile(filepath.Join(wrk, zapArmFileName))     //nolint:gosec // the test's own work folder
+		checkJS, _ := os.ReadFile(filepath.Join(wrk, zapCheckFileName)) //nolint:gosec // the test's own work folder
+		if !w.noGuard {
+			g := w.guard
+			if g == nil {
+				g = []byte("armed\n")
+			}
+			if err := os.WriteFile(filepath.Join(wrk, zapGuardFile), g, 0o600); err != nil {
+				w.t.Error(err)
+			}
+		}
 		w.mu.Lock()
 		w.plan, w.runArgv = string(plan), slices.Clone(args)
+		w.guardJS, w.armJS, w.checkJS = string(guardJS), string(armJS), string(checkJS)
 		w.runs++
 		if w.leaveCtr { // the container runs while podman run does
 			w.ctr = "ours"

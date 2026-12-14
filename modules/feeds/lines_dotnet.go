@@ -107,10 +107,10 @@ type dotnetReleasesFile struct {
 }
 
 type dotnetRelease struct {
-	Date    string `json:"release-date"`
-	Version string `json:"release-version"`
-	Notes   string `json:"release-notes"`
-	CVEs    []struct {
+	Date     string `json:"release-date"`
+	Version  string `json:"release-version"`
+	NotesURL string `json:"release-notes"`
+	CVEs     []struct {
 		ID string `json:"cve-id"`
 	} `json:"cve-list"`
 	Runtime    *struct{ Version string } `json:"runtime"`
@@ -165,7 +165,7 @@ func parseDotnetChannel(body []byte, ch dotnetChannel) (dotnetRead, error) {
 				ga.cves = append(ga.cves, id)
 			}
 		}
-		if n := strings.TrimSpace(r.Notes); strings.HasPrefix(n, "https://") && len(n) <= 500 {
+		if n := strings.TrimSpace(r.NotesURL); strings.HasPrefix(n, "https://") && len(n) <= 500 {
 			ga.notes = n
 		}
 		out.releases = append(out.releases, ga)

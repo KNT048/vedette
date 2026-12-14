@@ -92,11 +92,14 @@ var (
 	// …:9::appstream, …:8::crb). Extended support (rhel_eus, rhel_e4s, rhel_aus, enterprise_linux_eus), RHEL 10 (named by minor
 	// release) and every other product are not.
 	vexPlatformRE = regexp.MustCompile(`^cpe:/[oa]:redhat:enterprise_linux:(8|9)(?:::[a-z0-9_]+)?$`)
-	// vexNamedRE is the CPE of a product that is a release of Red Hat Enterprise Linux, in any of its product families (submatch 1 the
-	// major release): the mainline (enterprise_linux and its repository and layered streams, enterprise_linux_*), extended support
-	// (rhel_eus, rhel_e4s, rhel_aus, rhel_tus), extended life (rhel_els) and the extras channels (rhel_extras_*). Every release counts
-	// (5, 6, 7, 10 too), not only the two the rows are kept for. A layered product's (OpenShift, Ansible) or a container's is not.
-	vexNamedRE = regexp.MustCompile(`^cpe:(?:/|2\.3:)[oah]:redhat:(?:enterprise_linux(?:_[a-z0-9_]+)?|rhel_(?:eus|e4s|aus|tus|els|extras_[a-z0-9_]+)):([0-9]{1,2})(?:[.:]|$)`)
+	// vexNamedRE is the CPE of a product that is a release of Red Hat Enterprise Linux, in any of its support streams (submatch 1 the
+	// major release): the mainline and its repositories (enterprise_linux), extended update support (enterprise_linux_eus, rhel_eus,
+	// rhel_eus_long_life), rhel_e4s, rhel_aus, rhel_tus, extended life (rhel_els), rhel_mission_critical and the extras channels
+	// (rhel_extras, rhel_extras_*). Every release counts (5, 6, 7, 10 too), not only the two the rows are kept for. The names are a
+	// list, not a prefix: a product named after the distribution is not one of its releases (enterprise_linux_ai, a bootable image
+	// whose "1" or "3" is its own version; rhel_satellite_client, rhel_software_collections and rhel_dotnet, whose number is the
+	// layered product's), nor is any other layered product's or a container's.
+	vexNamedRE = regexp.MustCompile(`^cpe:(?:/|2\.3:)[oah]:redhat:(?:enterprise_linux(?:_eus)?|rhel_(?:eus(?:_long_life)?|e4s|aus|tus|els|mission_critical|extras(?:_[a-z0-9_]+)?)):([0-9]{1,2})(?:[.:]|$)`)
 	// vexListPathRE is a document of changes.csv: "2024/cve-2024-6387.json" (submatch 1 the folder's year, 2 the file's CVE).
 	vexListPathRE = regexp.MustCompile(`^([0-9]{4})/(cve-[0-9]{4}-[0-9]{4,19})\.json$`)
 	// vexEpochRE is an rpm epoch as a purl qualifier writes it.
@@ -769,10 +772,12 @@ CROSS JOIN feeds_cve_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.p
 	return want, kev, nil
 }
 
-// vexStoredRows is the feed's stored rows, by CVE.
+// vexStoredRows is the feed's stored rows, by CVE: its triage rows too (as the status DistroTriage, as applyDistro reads them), so a
+// pull that does not read a document again keeps its "under investigation" as it keeps its other words.
 func vexStoredRows(ctx context.Context, q queryer, sourceID string) (map[string][]DistroFix, error) {
 	rows, err := q.QueryContext(ctx, `SELECT distro, release, package, cve, status, COALESCE(fixed_version, ''), pro, reason, alma_own FROM feeds_distro_fix
-WHERE source_id = ?`, sourceID)
+WHERE source_id = ?1
+UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '', 0 FROM feeds_distro_triage WHERE source_id = ?1`, sourceID)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: Red Hat VEX rows: %w", err)
 	}

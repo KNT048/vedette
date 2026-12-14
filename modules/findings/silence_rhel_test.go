@@ -140,6 +140,8 @@ func TestSilence_RedHatDocumentRuleNeedsEveryFact(t *testing.T) {
 		{"a build left from another release", rhelSSL("1:1.1.1k-9.el8"), base, "asked distro_not_listed"},
 		// judged as an upstream build: NVD's range (1.0.1 to 1.0.1g) does not hold 3.0.7
 		{"a build the family did not make", func() Software { s := ssl; s.PkgOrigin = PkgOriginVendor; return s }(), base, "-"},
+		// an rpm with the el mark whose builder the package manager did not say (one built locally): Red Hat's word is not about it
+		{"a build whose builder is not known", func() Software { s := ssl; s.PkgOrigin = ""; return s }(), base, "asked distro_not_listed"},
 		{"a CVE id no listing can hold", ssl, func() Vuln { v := base; v.CVE = "CVE-1998-0001"; return rhelDoc(v, true, "6", "7") }(), "asked distro_not_listed"},
 		{"the data is still loading", ssl, with(func(v *Vuln) { v.DistroFirstLoad = map[string]DistroLoad{DistroRHEL: {Fixed: true}} }), "-"}, // waiting for the data: neither asked nor ruled out
 	} {
@@ -213,5 +215,22 @@ func TestSilence_RedHatDocumentRuleHoldsAnOpenFinding(t *testing.T) {
 	}
 	if slices.ContainsFunc(qs, func(q Question) bool { return q.CVE == after.CVE }) {
 		t.Errorf("a question of the ruled-out pair: %+v", qs)
+	}
+}
+
+// Red Hat's "under investigation" beside a fixed release of the same release and package (an advisory's, or AlmaLinux's own build
+// ahead of Red Hat) does not make the fixed build affected: the fix decides the pair as it does alone, at the fix and below it.
+func TestDistro_RedHatTriageBesideAFixLeavesTheFixDeciding(t *testing.T) {
+	t.Parallel()
+	fix := silRow(DistroRHEL, "9", "openssl", "fixed", "1:3.0.7-27.el9")
+	triage := silRow(DistroRHEL, "9", "openssl", distroTriage, "")
+	for _, build := range []string{"1:3.0.7-27.el9", "1:3.0.7-28.el9", "1:3.0.7-20.el9"} {
+		a := Asset{ID: "d-1", Name: "host-01", OS: silRocky, AgentOS: silRocky, Software: []Software{rhelSSL(build)}}
+		alone, beside := rhelHeartbleed(false), rhelHeartbleed(false)
+		alone.Distro, beside.Distro = []DistroFix{fix}, []DistroFix{fix, triage}
+		want := silOutcome(t, a, []Vuln{alone})[alone.CVE]
+		if got := silOutcome(t, a, []Vuln{beside})[beside.CVE]; got != want {
+			t.Errorf("%s: %q beside the triage, %q with the fix alone", build, got, want)
+		}
 	}
 }

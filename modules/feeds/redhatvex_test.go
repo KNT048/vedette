@@ -1023,7 +1023,12 @@ func TestParseRedHatVEX_NamedReleases(t *testing.T) {
 			[]string{"7", "8", "9"}},
 		{"layered products and containers only", vexDocOf(cve, stmt("known_affected", "a", "cpe:/a:redhat:ansible_automation_platform:2.5::el9", ""),
 			stmt("known_affected", "b", "cpe:/a:redhat:openshift_ai:2.16::el9", ""), stmt("known_affected", "c", "cpe:/a:redhat:rhel_software_collections:3", ""),
-			stmt("known_affected", "d", "", "")), []string{}},
+			stmt("known_affected", "d", "", ""), stmt("known_affected", "e", "cpe:/a:redhat:enterprise_linux_ai:3", ""),
+			stmt("known_affected", "f", "cpe:/a:redhat:rhel_satellite_client:6::el9", ""), stmt("known_affected", "g", "cpe:/a:redhat:rhel_dotnet:3.1::el7", ""),
+			stmt("known_affected", "h", "cpe:/a:redhat:enterprise_linux_nvidia:10::el10", "")), []string{}},
+		{"long-life update support, mission critical and the plain extras channel", vexDocOf(cve,
+			stmt("known_not_affected", "a", "cpe:/o:redhat:rhel_eus_long_life:8.4::baseos", ""), stmt("known_not_affected", "b", "cpe:/o:redhat:rhel_mission_critical:5.6", ""),
+			stmt("known_not_affected", "c", "cpe:/a:redhat:rhel_extras:6", "")), []string{"5", "6", "8"}},
 		{"a relationship of any category counts by its platform", vexDocOf(cve, stmt("known_not_affected", "a", "cpe:/o:redhat:enterprise_linux:6", "installed_on")),
 			[]string{"6"}},
 		{"a platform itself counts by its own product", vexPlatformDoc(cve, "cpe:/o:redhat:enterprise_linux:7"), []string{"7"}},
@@ -1247,6 +1252,11 @@ func TestRedHatVEXPull_UnderInvestigationIsATriageRow(t *testing.T) {
 	rows, err := e.svc.st.DistroFixesFor(t.Context(), []string{"CVE-2026-28386"})
 	if want := (DistroFix{Distro: DistroRHEL, Release: "9", Package: "openssl", CVE: "CVE-2026-28386", Status: DistroTriage}); err != nil || !slices.Equal(rows["CVE-2026-28386"], []DistroFix{want}) {
 		t.Fatalf("findings reads %v %v", rows, err)
+	}
+	// a pull that reads no document again (the list served anew, its rows unchanged) keeps the triage row as it keeps the others
+	vexList(o, `"l1b"`, listed)
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil || rowsOf(t, e.db, "feeds_distro_triage") != 1 {
+		t.Fatalf("after an unchanged pull: %v, %d triage rows, want 1", err, rowsOf(t, e.db, "feeds_distro_triage"))
 	}
 	// the document says something else later: the triage row goes
 	listed["CVE-2026-28386"] = "2026-12-01T00:00:00+00:00"

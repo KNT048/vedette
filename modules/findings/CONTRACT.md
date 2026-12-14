@@ -1496,8 +1496,6 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
     and NVD's condition decides, unless the product's own vendor wrote it (NVD's row `VendorCNA`) and the box keeps no row of the
     record's CNA at all (none compared, `CNARow`, none set aside, none of a complete list): the reader could then tie none of its
     words to a product (an entry naming none it can tell, a container of more entries than it reads), and the row reads as before.
-    An entry tied to no product it keys beside entries it reads (CPE 2.2, or CPEs of several products) still leaves NVD's condition
-    deciding for those products; such an entry is marked lost, so it never makes a list complete.
     `TestGateShadow_NVDRunningOnMore`, feeds `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Then the matcher reads the row as not applying (No), whatever versions it lists: such rows reach the line through NVD's list
   (`nvdReaches`, `viaNVD`: `ruledOutByRunningOn`) even when they name exact releases only, and `decide` does not read them as a list

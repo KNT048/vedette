@@ -174,7 +174,9 @@ func rpmStream(pkg string, v rpmver.EVR) []string {
 // streams the feeds do not read, so when the OS's minor release and the installed build's both lie below every fix of its line (each
 // of a later minor's mainline stream, "427.x.el9_4"), there is no word (a question), never a finding of the mainline fix: the cost is
 // that a mainline box which stopped updating at that minor release is asked about too instead of given a finding. Rocky Linux and
-// AlmaLinux have no such streams on their mainline repositories. ok is false when no fix applies.
+// AlmaLinux have no such streams on their mainline repositories. With no fixed build of the installed build's kind at all (no plain
+// fix for a plain build, none of its own stream for a module build), Red Hat's word on the release's package decides a plain build
+// (rpmStatement: affected with no fix yet, or not affected); a module stream's build has none. ok is false when nothing applies.
 func chooseRPM(rows []DistroFix, osName, release, installed string) (DistroFix, bool) {
 	inst, ok := rpmver.Parse(rpmModuleKey(almaMarkRE.ReplaceAllString(installed, "")))
 	if !ok {
@@ -213,6 +215,9 @@ func chooseRPM(rows []DistroFix, osName, release, installed string) (DistroFix, 
 			cands = append(cands, f)
 		}
 	}
+	if len(cands) == 0 {
+		return rpmStatement(rows, release, module)
+	}
 	var low *DistroFix
 	for _, f := range cands {
 		c, ok := rpmCompare(installed, f.Fixed)
@@ -232,6 +237,40 @@ func chooseRPM(rows []DistroFix, osName, release, installed string) (DistroFix, 
 		return DistroFix{}, false
 	}
 	return *low, true
+}
+
+// rpmStatement is Red Hat's word on the release's package that has no fixed build to compare (feeds' redhat-vex): "affected, no fix
+// yet" (status open, with Red Hat's reason) before "not affected", the cautious word first. Those statements are about the release's own
+// package, never a module stream's (the feed keeps none of a stream's), so a module build gets no word from them. A statement names no
+// build: it holds for every plain build of the release the family made, an extended support box's too (no extendedSupport here: the
+// feed reads no extended support stream); distroVerdict drops it before for a build of another or an unknown builder
+// (rpmStatementSpeaksFor). ok is false when the release has no such statement.
+func rpmStatement(rows []DistroFix, release string, module bool) (DistroFix, bool) {
+	if module {
+		return DistroFix{}, false
+	}
+	var got *DistroFix
+	for i := range rows {
+		f := &rows[i]
+		if f.Release != release || f.Status != "open" && f.Status != "not_affected" {
+			continue
+		}
+		if got == nil || f.Status == "open" && got.Status != "open" {
+			got = f
+		}
+	}
+	if got == nil {
+		return DistroFix{}, false
+	}
+	return *got, true
+}
+
+// rpmStatementSpeaksFor says Red Hat's statement f of the release's package (not affected, affected with no fix yet) may speak for the
+// installed build ver of origin (Software.PkgOrigin): the family's own plain build of the release, as its package manager says
+// (PkgOriginDistribution), never a module stream's (rpmStatement), nor a build of another or an unknown builder, whose el mark proves
+// nothing (a self-built "openssl-3.2.0-1.el9" with no vendor is not Red Hat's openssl). Fixed rows are read by chooseRPM.
+func rpmStatementSpeaksFor(f DistroFix, ver, origin string) bool {
+	return f.Distro != DistroRHEL || f.Status == "fixed" || !rpmModule(ver) && origin == PkgOriginDistribution
 }
 
 // extendedSupport says a Red Hat Enterprise Linux box below every fix of its line may be pinned to an extended support minor release

@@ -28,3 +28,21 @@ func TestDistributionPackagesNameTheirUpstreamProduct(t *testing.T) {
 		t.Errorf("a record's esnet|iperf3 is %q (%v), want iperf3", p.ID, ok)
 	}
 }
+
+// TestDistroPackaged_ADistributionsOwnPackageOnly marks the products a Linux distribution ships as its own package (linux or linux_prefix
+// names): a vendor's own package (linux_upstream) and a Windows-only program are not.
+func TestDistroPackaged_ADistributionsOwnPackageOnly(t *testing.T) {
+	t.Parallel()
+	for id, want := range map[string]bool{
+		"openssl": true, "nginx": true, "php": true, "linux-kernel": true, // linux, or linux_prefix alone (php7., kernel-core)
+		"google-chrome": false, "microsoft-edge": false, "7-zip": false, // a vendor's own package; Windows only
+	} {
+		p, ok := ByID(id)
+		if !ok {
+			t.Fatalf("%s: not in the catalogue", id)
+		}
+		if p.DistroPackaged != want {
+			t.Errorf("%s: DistroPackaged %v, want %v", id, p.DistroPackaged, want)
+		}
+	}
+}

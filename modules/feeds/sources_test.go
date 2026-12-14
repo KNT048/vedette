@@ -18,6 +18,7 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 		"epss.empiricalsecurity.com":                 true, // FIRST's daily file of every EPSS score
 		"learn.microsoft.com":                        true, // Microsoft's Windows release information pages
 		"osv-vulnerabilities.storage.googleapis.com": true, // OSV.dev's Alpine all.zip, only while a device states Alpine
+		"security.access.redhat.com":                 true, // Red Hat's CSAF VEX documents and their list, only while a device states the Red Hat family
 		"github.com":                                 true, // the CVE Program's cvelistV5 release files (which redirect to GitHub's file host) and record files
 		"gitlab.com":                                 true, // the Exploit-DB index (OffSec's public exploitdb repository)
 		"codeload.github.com":                        true, // the PoC-in-GitHub index as one archive
@@ -81,8 +82,8 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 			t.Errorf("%s: dedicated decoder must not carry a parser", s.ID)
 		}
 	}
-	if len(seenID) != 36 {
-		t.Fatalf("expected the 36 built-ins of sourcesMock.ts, got %d", len(seenID))
+	if len(seenID) != 37 {
+		t.Fatalf("expected the 37 built-ins of sourcesMock.ts, got %d", len(seenID))
 	}
 }
 

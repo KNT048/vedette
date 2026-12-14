@@ -50,7 +50,7 @@ func TestParseCVERecord_RangeChanges(t *testing.T) {
 			ver("12.1.0", "12.1.9", `{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.4-h20","status":"affected"}`) + `]}`, nil},
 		{"a change outside the range: not read", `{"vendor":"Acme","product":"Gateway","versions":[` + ver("1.0", "2.0", `{"at":"2.5","status":"unaffected"}`) + `]}`, nil},
 		{"affected again while affected: not read", `{"vendor":"Acme","product":"Gateway","versions":[` + ver("1.0", "3.0", `{"at":"1.5","status":"affected"}`) + `]}`, nil},
-		{"a WordPress add-on: as before", `{"vendor":"Acme","product":"Gateway","collectionURL":"https://WordPress.org/plugins/","packageName":"gateway","versions":[` +
+		{"a WordPress marketplace item (no folder): as before", `{"vendor":"Acme","product":"Gateway","collectionURL":"https://themeforest.net/","packageName":"gateway","versions":[` +
 			ver("1.0", "3.0", `{"at":"1.5","status":"unaffected"},{"at":"2.0","status":"affected"}`) + `]}`, nil},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")

@@ -628,7 +628,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   exploited plugins and themes on a target's WordPress sites are compared with the exploited CVEs, and their issues close only where a
   later scan read them again.** cmd/vedette asks the surface scan about the plugin and theme folders of the exploited list's entries
   that target WordPress (CPE target_sw `wordpress`: `content/wpcomponents` first, then the folder the CVE's references name; one folder
-  can carry several CPE names; a product neither names is a "Not checked" line naming it, and the log line `exposure_wp_missing` with
+  can carry several CPE names; a folder only a CVE record names (feeds' rows `wordpressplugin:<slug>`, `wordpresstheme:<slug>`) needs neither and is asked about only when the site's pages link to it (`WPComponent.OnlyIfLinked`: the request cap of a site is never spent on the folders records name; `TestWordPressFoldersOnlyARecordNamesAreAskedWhenLinked`); a product neither names is a "Not checked" line naming it, and the log line `exposure_wp_missing` with
   the count), with the target's skipped web paths and, on a domain's scan, for a site at an address that is also an IP target of this
   box, that target's skipped ports and web paths and speed too (`IPTargetWebSettings`, read like `deepGate` reads them; a site on a
   port it skips is not read, `Stopped` `port`, the "Not checked" line "WordPress at <site> was not read: its address is also an IP

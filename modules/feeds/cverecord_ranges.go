@@ -79,7 +79,7 @@ type recordGroup struct {
 // "affected" (Range.Lost, markLost): a version inside it is affected; outside it, past its fix, on another system or by a complete
 // list nothing is proved. An entry whose product cannot be told (entryIdentity), or a container with more entries than the reader
 // keeps, makes every row of the record so.
-func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []rawContainer) (rows []Range, skipped, statedDropped int) {
+func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []rawContainer, wp wpHints) (rows []Range, skipped, statedDropped int) {
 	stated := 0                   // the rows kept as the vendor states them, at most recordMaxStated a record
 	lost := map[ProductKey]bool{} // the products an entry of which the reader could not keep (lostKey)
 	allLost := false              // an entry or a container the reader could not keep names no product it can tell
@@ -110,6 +110,14 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				a.Versions = kept
 			}
 			part, vendor, product, cpe, ok := entryIdentity(a, fallback)
+			slugged := false
+			if origin == OriginCNA { // a plugin or theme whose folder is known is that folder, wherever the record says its name (cverecord_wp.go)
+				if k, s, found := wp.slugOf(a, assigner, len(list), false); found {
+					if v, c := wpSlugCPE(k, s); v != "" {
+						part, vendor, product, cpe, ok, slugged = "a", v, s, c, true, true
+					}
+				}
+			}
 			if !ok {
 				if placeholderEntry(a) {
 					continue // "n/a" for the product and every version: no statement about any product
@@ -137,7 +145,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				}
 				continue
 			}
-			a.changesRead = !wordpressEntry(a, assigner)
+			a.changesRead = slugged || !wordpressEntry(a, assigner)
 			// the entry's word as CVE JSON 5 states it, written in the form the rules below read (cverecord_statements.go): a range
 			// that ends where it starts (not for a product with a version scheme: its scheme reads that form itself, Synology's "7.2.1"
 			// lessThan "7.2.1" being the whole line not affected), and the unaffected ranges of an entry whose unlisted versions are affected

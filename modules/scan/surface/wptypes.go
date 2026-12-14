@@ -6,7 +6,13 @@ import (
 )
 
 // WPComponent is a WordPress plugin or theme to ask a site about: Kind "plugin" or "theme", Slug its folder under /wp-content.
-type WPComponent struct{ Kind, Slug string }
+//
+// OnlyIfLinked: the folder is known only from a CVE record, not from the curated table or NVD's names: it is asked about only when the
+// site's own pages link to it, so the many folders a record can name never reach a site's request cap.
+type WPComponent struct {
+	Kind, Slug   string
+	OnlyIfLinked bool
+}
 
 // WPReading is what one read of a WordPress site said. Kind "core", "plugin" or "theme"; URL the file read; Outcome "installed",
 // "denied" (401/403) or "unreadable" (an answer of the wrong shape). A plugin's version is in Stable (its readme's Stable tag) and

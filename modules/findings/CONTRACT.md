@@ -479,6 +479,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   end, for a CVE on no exploited list, opens no finding (as NVD's open ranges, `viaNVD`'s bounded rule).
   `TestLineJudge_ReviewedDatabaseGolden`, `TestLineJudge_ReviewedDatabaseSilence`, `TestLineJudge_ReviewedDatabaseAlpinePackage`,
   `TestLineJudge_ReviewedDatabaseLastAffectedIsNoFix`, `TestLineJudge_ReviewedDatabaseUnproved`, `TestLineJudge_ReviewedDatabaseOrigin`.
+  A source listing `fixed_release` (Microsoft's .NET release data, feeds `dotnet-releases`, rank `vendor`) states one way that a release
+  line is fixed from a release on: a plain release of the line at or past the row's fix is fixed (a vendor's proof, `ProofFixedAt` from
+  the fix on the line), one below it is not stated (never affected: Microsoft's list of a release's fixes also holds the SDK's CVEs,
+  CVE-2026-58649 in 8.0.31), and the line counts as listed. Its fix holds only when no NVD row (or the record's, where NVD has none)
+  covers the version, as a reviewed database's. Its convention rows (`explicit` false) hold as every convention does (fresh, not older
+  than the CVE, no NVD row covering the version, never a proof) and, with line-sources.json `convention_needs_ranges`
+  (`LineCover.NeedsRanges`), only where an NVD or record row names the product (`productRows`): a CVE no one else assessed is not decided
+  by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
@@ -1328,13 +1336,27 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   for Ubuntu's "not affected" statements), or, for a CVE that is not a CISA list entry, the stored rows were kept for other packages or
   releases (`Vuln.DistroKept`, feeds' `DistroKept`), the pair is ruled out without a proof: no finding opens and an open one is not
   proved gone (`TestDistroWaits_*`, the "first load" rows of `TestDistroPackageFindingScenarios`).
-  A vendor's own .deb with a plain revision, and a distribution whose feeds are off, keep NVD's ranges. Who built a dpkg package is
-  read from its version alone (`debBuildOf`, Debian policy: the revision is the packager's): a version that carries none of the
+  A plain revision whose maintainer is not known, and a distribution whose feeds are off, keep NVD's ranges. Who built a dpkg package
+  is decided in one place, at match time and never stored (`upstreamPackage`; inventory's `pkg_meta` origin stays the package manager's
+  word), and every rule reads that (`pkgBuilt`, `askRow`, `distroDecides`, `distroVerdict`, `judgedUpstream`, `distroUnlisted`, the
+  coverage, the fix; `TestVendorBuild_EveryRuleReadsOneClassification`). It is read from the version (`debBuildOf`, Debian policy: the
+  revision is the packager's): a version that carries none of the
   distribution's packaging marks (not the distribution's own revision form, no Ubuntu `ubuntuN`/`buildN`/`+esmN`/`~YY.MM` mark, no
   Debian `+debNuM`/`~debNuM`/`+bN`/`~bpoN` mark) is a vendor's or PPA's build (`1.28.0-1~noble`, `17.6-1.pgdg24.04+1`,
   `22.20.0-1nodesource1`, `8.3.27-1+ubuntu24.04.1+deb.sury.org+1`), another distribution's build or a native package: it is matched
   as its upstream product, by the upstream ranges on every CVE and both ways, and the distribution's data never decides it
-  (`TestMatchAsset_UpstreamBuildIsJudgedAsTheUpstreamProduct`). A version with the distribution's mark outside its own revision form
+  (`TestMatchAsset_UpstreamBuildIsJudgedAsTheUpstreamProduct`). On Ubuntu a plain revision (`17.0.21.1.0+2-0`, the form of a package
+  Ubuntu took from Debian unchanged) with no archive known is the vendor's build when its maintainer's domain (`Software.Meta.Maint`) is
+  known and none of Ubuntu's builders (ubuntu.com, canonical.com, debian.org, debian.net or a subdomain; Launchpad's is none), a
+  kernel's excepted (`vendorPlainBuild`): matched as its upstream product the same way
+  (`TestMatchAsset_VendorDebWithPlainRevisionIsItsUpstreamProduct`); no maintainer known, an archive's word or Debian (whose own
+  maintainers write their own addresses) change nothing (`TestVendorBuild_EachFactAloneKeepsTheLineAsItWas`). Ubuntu's unchanged build
+  for one of its releases (`17.0.21.1+2-1~24.04.1`, `ubuntuBackport`) is its own: its fixes compare with it and its data's silence
+  rules it out like any own build, a build of another release stays apart (`otherReleaseBuild`), and its "not affected" holds only with
+  a maintainer of Ubuntu's builders (`strictOwn`; `TestDistroVerdict_UbuntuNoChangeBackportIsUbuntusBuild`). A finding the
+  distribution's word opened (`range_origin` distro) on a line later read as another party's build is never closed by a statement about
+  the upstream build: the gate holds it with `origin_other_build` (`TestGate_DistroOpenedFindingHeldWhenBuildBecomesUpstream`).
+  A version with the distribution's mark outside its own revision form
   (`1ubuntu24.04`, `~ubuntu24.04.3`) has a builder Vedette cannot tell: the distribution's word never closes it and it stays
   undecided (`distro_other_build`). A Debian tilde orders before the release itself whatever word follows it (`10.1.61~us1`), so an
   upstream range compares a repacked upstream release; the word does not say whether it is that release repacked or a snapshot
@@ -1563,7 +1585,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   140.9.0 and Firefox 145 is not); the version is a plain release (`notPlainRelease`) on no pre-release channel; the line is its
   upstream release as the matcher reads it (`judgedUpstream`: a program, a vendor's or a PPA's package, `upstreamPackage`, and an
   Alpine package its data names no fix of, `upstreamJudges`; never a package the distribution's question is about, `askRow`: its own
-  build, a build of unknown origin with its marks such as openjdk-17 `17.0.17+10-1~24.04.1`, one of a distribution whose feeds are off
+  build, a build of unknown origin with its marks such as `3.2.5+dfsg-3~ubuntu24.04.3`, one of a distribution whose feeds are off
   or whose data Vedette does not read; never a Windows release, which INV-15 decides), and its version is one the match compares (a
   reading from the network is not, for a CVE on no exploited list); no reading of the match puts the version inside (a finding with
   version evidence: a vendor's scheme, a release line, NVD's description; the question of a platform-limited CVE, asked only then);
@@ -1578,6 +1600,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   source of the product states a fixed release for the version's own part of it and none of those rows holds the version
   (`lineFixStated`: a vendor's row of the version's release line; a reviewed database's agreeing ranges that span the version's major
   version; never while the line sources' own verdict is affected, not public yet or held by a clash; `TestPastAffected_ReviewedDatabaseFix`).
+  Never where a line source of the product states, on the version's own release line, a fix above the version or one it cannot compare
+  (`laterFixStated`: a source above NVD says the version may still be affected, and a one-way fixed release states no verdict below its
+  fix; NVD's rows of CVE-2026-118747 end at 8.0.2 on .NET 8.0, Microsoft fixed 8.0 in 8.0.34; `TestPastAffected_LaterFixStated`).
   A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
   and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
   release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it

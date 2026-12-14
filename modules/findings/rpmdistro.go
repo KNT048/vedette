@@ -80,8 +80,8 @@ func rpmOwn(ver string) bool {
 
 // rpmUpstream says the release is another builder's: it reads as rpm's and carries no el mark. A row with no full version, or one rpm's
 // order cannot read, stays the distribution's (asked for it, version_needed), never an upstream build that NVD's ranges judge.
-func rpmUpstream(_, ver string) bool {
-	e, ok := rpmver.Parse(ver)
+func rpmUpstream(_ string, s Software) bool {
+	e, ok := rpmver.Parse(s.PkgVersion)
 	return ok && e.Release != "" && !rpmOwnRE.MatchString(e.Release)
 }
 

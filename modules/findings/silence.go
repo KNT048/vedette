@@ -204,7 +204,7 @@ func distroUnlisted(a Asset, _ Software, in swInfo, v Vuln) (string, bool) {
 // naming the line the record reader lost (lostRow: the record's rows are not its whole word), nor a match some reading puts the version
 // inside: a finding with version evidence (a vendor's scheme, a release line, NVD's description, a range), or the question of a
 // platform-limited CVE, which the matcher asks only then. A verdict of the vendor's own rows in its scheme is such a finding or a proof.
-func pastAffected(_ Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, out outcome) (string, bool) {
+func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, out outcome) (string, bool) {
 	switch {
 	case out == outMatch && versionBacked(m), out == outQuestion, out == outNeedVersion:
 		return "", false

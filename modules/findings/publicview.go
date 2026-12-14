@@ -21,12 +21,13 @@ func (s *Service) publicView(ctx context.Context, id string) (View, error) {
 		return View{}, err
 	}
 	u := ps.byID[id]
-	if u == nil {
+	only := readsFindingsOnly(ctx) // a reader outside the lists: a CVE to review is not a finding (INV-60)
+	if u == nil || only && !u.strong {
 		return View{}, ErrNotFound
 	}
 	fs := []Finding{u.f}
 	for _, o := range ps.units {
-		if o != u && o.f.AssetID == u.f.AssetID && o.f.CVE == u.f.CVE {
+		if o != u && o.f.AssetID == u.f.AssetID && o.f.CVE == u.f.CVE && (o.strong || !only) {
 			fs = append(fs, o.f)
 		}
 	}

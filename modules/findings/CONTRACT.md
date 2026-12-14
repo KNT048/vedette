@@ -1535,8 +1535,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`PublicIssue.Strong`); a weak issue's CVE is listed in Needs review (`GET /findings/public-review`), never open. Product: the
   catalogue's product of the CPE the matcher compared, so a public fix shares its By fix block with a LAN line of the same product and
   fix (`blockKey`); no CPE: `public:<name>`, never a LAN key; no product: no line. The Closed tab lists what a person handled and the
-  strong ones a later scan no longer found (patched, via `scan_clear`). The report, notify, the assistant and the Devices page's badges
-  read no public finding (no `PublicSource` read in their context). Tests: `TestPublic_*` (public_test.go).
+  strong ones a later scan no longer found (patched, via `scan_clear`). A reader outside Findings and Home counts them as Home does by
+  giving its answer one read (`Service.WithPublic`): `Views` (the open ones, and without `OpenOnly` the Closed tab's; no history),
+  `View`, `ListedFixes` and `PublicCVEs` then read them from it; such a reader reads no CVE to review (a weak issue, open or closed
+  from Needs review: not in `Views`, `View` answers `ErrNotFound`), which the Findings page still opens. The report (its totals, rows, fixes and reasons from one read per
+  document; the PDPL risks), the assistant, the MCP tools and the History's count of exploited CVEs that matched nothing do; a reader of
+  devices never does (the Devices page's badges, `DeviceStatuses`, `ExploitedFindings`, a response, a mitigation, `DeviceUpdates`), and
+  notify's notice of a findings event never tells a public finding: exposure alerts on a new exploited public issue itself, once.
+  Tests: `TestPublic_*` (public_test.go, publicreaders_test.go), cmd/vedette `TestWiringReportOpenTotalEqualsHome`,
+  `TestWiringAssistantAndMCPCountAsHomeAndNoticesStayOnDevices`, `TestWiringUnmatchedExploitedLeavesOutAPublicTargetsCVE`.
 **Consistency**
 - **INV-7** Deleting a device deletes its findings and questions inside inventory's transaction (M-6).
 - **INV-9** The events findings reads come through the event log (core/events): the `findings.match` reader is durable, so an event a

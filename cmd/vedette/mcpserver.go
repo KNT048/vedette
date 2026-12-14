@@ -198,7 +198,8 @@ func (s mcpSource) Findings(ctx context.Context) ([]mcpserver.Finding, error) {
 	if err := s.need("findings"); err != nil {
 		return nil, err
 	}
-	vs, err := s.cases.findings.Views(ctx, findings.ViewFilter{}) // no brief: a finding's words need none; ignored devices are left out
+	// no brief: a finding's words need none; ignored devices are left out; the public targets' of External exposure are in (one read)
+	vs, err := s.cases.findings.Views(s.cases.findings.WithPublic(ctx), findings.ViewFilter{})
 	if err != nil {
 		return nil, err
 	}
@@ -223,7 +224,7 @@ func (s mcpSource) Finding(ctx context.Context, id string) (mcpserver.Finding, b
 	if err := s.need("findings"); err != nil {
 		return mcpserver.Finding{}, false, err
 	}
-	c, err := s.cases.One(ctx, id)
+	c, err := s.cases.One(s.cases.findings.WithPublic(ctx), id) // a public target's finding too: list_findings names it
 	if errors.Is(err, findings.ErrNotFound) {
 		return mcpserver.Finding{}, false, nil
 	}

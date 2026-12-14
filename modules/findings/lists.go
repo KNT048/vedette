@@ -1174,7 +1174,8 @@ type ListedFix struct {
 	Fix Fix
 }
 
-// ListedFixes are the listed fixes of every open finding by its id (ignored devices left out, as in the lists).
+// ListedFixes are the listed fixes of every open finding by its id (ignored devices left out, as in the lists), the public targets'
+// open findings too with a read of the public issues in ctx (WithPublic).
 func (s *Service) ListedFixes(ctx context.Context) (map[string]ListedFix, error) {
 	out := map[string]ListedFix{}
 	err := s.readTx(ctx, func(ctx context.Context) error {
@@ -1189,6 +1190,13 @@ func (s *Service) ListedFixes(ctx context.Context) (map[string]ListedFix, error)
 		fs, err := selectFindings(ctx, s.rd(ctx), rows+` ORDER BY id`, args...)
 		if err != nil {
 			return err
+		}
+		ps, err := s.public(ctx) // the public targets' open findings of ctx's read (WithPublic), in the blocks lineGroups combined
+		if err != nil {
+			return err
+		}
+		for _, u := range ps.open() {
+			fs = append(fs, u.f)
 		}
 		blocks := blocksOf(gs)
 		for _, f := range fs {

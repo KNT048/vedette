@@ -408,8 +408,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows, `LineFix`, or a range's excluded end) (`cnaExactDecided`). A product patched without a new version states no such fix, and the
   device closes the finding by running the fix (`exactListProves`, `pastRecordFix`, the closing gate). With no fix known, or one only on
   another train or below the release, the pair stays a question as above; the rule never says "not affected". Such a finding names
-  the train's highest fix the rows state above the release as its update (`FixOf` through `cnaExactFixOf`, when no range of the line
-  names a fix itself): no row of the train calls that release affected. `TestFixOf_ACNAsListedReleaseNamesItsFix`.
+  as its update the lowest fix the rows state above the release on its train that no applicable row calls affected (`FixOf` through
+  `cnaExactFixOf`, `fixedParts`' outside), and only when no range of the line answers for the fix itself (`fixedInSoftware` gives
+  none: an end listed affected, an included end or no end keep their own answer). `TestFixOf_ACNAsListedReleaseNamesItsFix`.
   `TestBusyBoxExactLists`, `TestBusyBox_TheCNAsListedReleaseWithAFixOnItsTrainOpens`, `TestBusyBox_AProductWithAVersionSchemeIsNotRead`,
   `TestBusyBox_TheFindingClosesOnTheFix`.
 - **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java

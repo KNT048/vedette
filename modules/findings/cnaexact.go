@@ -1,6 +1,10 @@
 package findings
 
-import "github.com/knt048/vedette/core/productid"
+import (
+	"slices"
+
+	"github.com/knt048/vedette/core/productid"
+)
 
 // cnaExactDecided says the exact release within, which decide found the version at, is one the CVE record's CNA lists as affected,
 // with a numbered fix stated above it on the version's own release train: the finding rests on the record's word for this very release
@@ -19,29 +23,29 @@ import "github.com/knt048/vedette/core/productid"
 // origin is whose rows v holds (Vuln.rangeOrigin) as v came to judge, before its texts named the record. It only ever lets an affected
 // answer stand (judge's bounded); it never says a version is not affected.
 func cnaExactDecided(s Software, in swInfo, v Vuln, origin string, key []identity, within VersionRange) bool {
-	_, ok := cnaExactFix(s, in, v, origin, key, within)
-	return ok
+	return len(cnaExactFixes(s, in, v, origin, key, within)) > 0
 }
 
-// cnaExactFix is cnaExactDecided with the update the finding names (FixOf): the highest numbered fix the rows state above the version on
-// its train, so no row of the train calls the update affected (a fix of one stretch may lie inside another row's range).
-func cnaExactFix(s Software, in swInfo, v Vuln, origin string, key []identity, within VersionRange) (string, bool) {
+// cnaExactFixes are the numbered fixes cnaExactDecided rests on, lowest first: those the rows state above the version on its train; nil
+// when the rule does not hold.
+func cnaExactFixes(s Software, in swInfo, v Vuln, origin string, key []identity, within VersionRange) []string {
 	lit := within.StartIncl
 	if lit == "" || lit != within.EndIncl || within.StartExcl != "" || within.EndExcl != "" {
-		return "", false
+		return nil
 	}
 	if in.pkgBuilt() || distroBuilt(in) || pkgReleaseText(in.ver) {
-		return "", false
+		return nil
 	}
 	if o, ok := compareBound(in.ver, lit); !ok || o != 0 {
-		return "", false
+		return nil
 	}
 	train := majorMinor(in.ver)
 	if train == nil {
-		return "", false
+		return nil
 	}
 	sib := siblingsOf(&v)
-	listed, highest := false, ""
+	listed := false
+	var fixes []string
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || af.Lost || af.Range.VendorBranch {
@@ -62,26 +66,30 @@ func cnaExactFix(s Software, in swInfo, v Vuln, origin string, key []identity, w
 		for _, fix := range []string{af.LineFix, af.Range.EndExcl} {
 			if f := majorMinor(fix); f != nil && *f == *train {
 				if o, ok := compareBound(fix, in.ver); ok && o > 0 {
-					if b, ok := compareBound(fix, highest); highest == "" || ok && b > 0 {
-						highest = fix
-					}
+					fixes = append(fixes, fix)
 				}
 			}
 		}
 	}
-	if !listed || highest == "" {
-		return "", false
+	if !listed || len(fixes) == 0 {
+		return nil
 	}
 	if p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE); ok && p.Scheme != "" {
-		return "", false
+		return nil
 	}
-	return highest, true
+	slices.SortStableFunc(fixes, func(a, b string) int {
+		c, _ := compareBound(a, b)
+		return c
+	})
+	return fixes
 }
 
-// cnaExactFixOf is the fix a finding cnaExactDecided opened names: the release of the line a CNA container row lists exactly (the
-// within decide found the version at) and cnaExactFix's fix of it; ok is false for any other pair.
+// cnaExactFixOf is the update a finding cnaExactDecided opened names: of the fixes it rests on (cnaExactFixes), the lowest that no
+// applicable row calls affected (fixedParts' outside: a fix of one stretch may lie inside another row's range, or be listed itself); ok
+// is false for any other pair, or when every such fix is called affected.
 func cnaExactFixOf(s Software, in swInfo, v Vuln, key []identity) (string, bool) {
 	origin := v.rangeOrigin()
+	fp := fixedPartsOf(in, v, key)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || !af.CNARow {
@@ -94,8 +102,10 @@ func cnaExactFixOf(s Software, in swInfo, v Vuln, key []identity) (string, bool)
 		if lit == "" || !exactRowAt(c, af, lit) {
 			continue
 		}
-		if fix, ok := cnaExactFix(s, in, v, origin, key, VersionRange{StartIncl: lit, EndIncl: lit}); ok {
-			return fix, true
+		for _, fix := range cnaExactFixes(s, in, v, origin, key, VersionRange{StartIncl: lit, EndIncl: lit}) {
+			if fp.outside != nil && fp.outside(fix) {
+				return clean(fix), true
+			}
 		}
 	}
 	return "", false

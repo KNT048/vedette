@@ -59,9 +59,6 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 			}
 			return fx
 		}
-		if fx, ok := exact(); ok {
-			return fx
-		}
 		return Fix{Kind: FixUnknown}
 	}
 	if d, ok := distroVerdict(in, v); ok {

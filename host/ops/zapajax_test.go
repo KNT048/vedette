@@ -73,19 +73,19 @@ func planParam(job, key string) string {
 func TestZapAjax_OnlyWithFormsPostedAndNotGentle(t *testing.T) {
 	t.Parallel()
 	page := zapActivePage(t, api.ZapKindIP)
-	withAjax := []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "spiderAjax", "passiveScan-wait", "report", "activeScan", "report"}
+	withAjax := []string{"script", "script", "script", "script", "passiveScan-config", "spider", "passiveScan-wait", "script", "report", "script", "spiderAjax", "passiveScan-wait", "script", "report", "script", "activeScan", "script", "report"}
 	for _, c := range []struct {
 		o      zapActiveOpts
 		jobs   []string
 		active string
 	}{
 		{zapActiveOpts{passive: true, ajax: true, disruptive: true}, withAjax, "9"},
-		{zapActiveOpts{ajax: true, disruptive: true}, []string{"passiveScan-config", "spider", "spiderAjax", "activeScan", "report"}, "9"},
-		{zapActiveOpts{passive: true, ajax: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
-		{zapActiveOpts{passive: true, ajax: true, disruptive: true, noChange: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
-		{zapActiveOpts{passive: true, ajax: true, disruptive: true, gentle: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
-		{zapActiveOpts{ajax: true, disruptive: true, noDoS: true}, []string{"passiveScan-config", "spider", "spiderAjax", "activeScan", "report"}, "9"},
-		{zapActiveOpts{passive: true, disruptive: true}, []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}, "12"},
+		{zapActiveOpts{ajax: true, disruptive: true}, []string{"script", "script", "script", "script", "passiveScan-config", "spider", "script", "spiderAjax", "script", "activeScan", "script", "report"}, "9"},
+		{zapActiveOpts{passive: true, ajax: true}, []string{"script", "script", "script", "script", "passiveScan-config", "spider", "passiveScan-wait", "script", "report", "script", "activeScan", "script", "report"}, "12"},
+		{zapActiveOpts{passive: true, ajax: true, disruptive: true, noChange: true}, []string{"script", "script", "script", "script", "passiveScan-config", "spider", "passiveScan-wait", "script", "report", "script", "activeScan", "script", "report"}, "12"},
+		{zapActiveOpts{passive: true, ajax: true, disruptive: true, gentle: true}, []string{"script", "script", "script", "script", "passiveScan-config", "spider", "passiveScan-wait", "script", "report", "script", "activeScan", "script", "report"}, "12"},
+		{zapActiveOpts{ajax: true, disruptive: true, noDoS: true}, []string{"script", "script", "script", "script", "passiveScan-config", "spider", "script", "spiderAjax", "script", "activeScan", "script", "report"}, "9"},
+		{zapActiveOpts{passive: true, disruptive: true}, []string{"script", "script", "script", "script", "passiveScan-config", "spider", "passiveScan-wait", "script", "report", "script", "activeScan", "script", "report"}, "12"},
 	} {
 		plan := zapPlanActive(page, c.o)
 		if got := planJobs(plan); !slices.Equal(got, c.jobs) {

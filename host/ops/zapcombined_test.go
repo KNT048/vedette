@@ -59,7 +59,7 @@ func TestZapCombined_OnePlanSpiderPassiveThenActive(t *testing.T) {
 	for _, gentle := range []bool{false, true} {
 		p := skipPage(t)
 		plan := zapPlanActive(p, zapActiveOpts{passive: true, gentle: gentle})
-		want := []string{"passiveScan-config", "spider", "passiveScan-wait", "report", "activeScan", "report"}
+		want := []string{"script", "script", "script", "script", "passiveScan-config", "spider", "passiveScan-wait", "script", "report", "script", "activeScan", "script", "report"}
 		if got := planJobs(plan); !slices.Equal(got, want) {
 			t.Fatalf("jobs %q, want %q", got, want)
 		}
@@ -97,7 +97,7 @@ func TestZapCombined_OnePlanSpiderPassiveThenActive(t *testing.T) {
 		}
 	}
 	// without passive the plan is the active plan as before: passive rules off, no wait, one report
-	if got := planJobs(zapPlanActive(skipPage(t), zapActiveOpts{})); !slices.Equal(got, []string{"passiveScan-config", "spider", "activeScan", "report"}) {
+	if got := planJobs(zapPlanActive(skipPage(t), zapActiveOpts{})); !slices.Equal(got, []string{"script", "script", "script", "script", "passiveScan-config", "spider", "script", "activeScan", "script", "report"}) {
 		t.Fatalf("the active plan changed: %q", got)
 	}
 }

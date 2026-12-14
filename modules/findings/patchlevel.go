@@ -54,7 +54,7 @@ func patchLevelDecided(in swInfo, v Vuln, key []identity, within VersionRange) b
 		}
 		if recordSpeaksApart(af) {
 			vendorSpeaks = true
-			if t, _ := in.eval(c, af.Range, in.ver, sib); t == Yes {
+			if t, _ := in.eval(c, af, in.ver, sib); t == Yes {
 				vendorListsIt = true
 			}
 			continue
@@ -68,7 +68,7 @@ func patchLevelDecided(in swInfo, v Vuln, key []identity, within VersionRange) b
 		if u, _ := c.Update.Literal(); !carriesUpdate(in.ver, u) {
 			continue
 		}
-		if t, _ := in.eval(c, af.Range, in.ver, sib); t == Yes {
+		if t, _ := in.eval(c, af, in.ver, sib); t == Yes {
 			found = true
 		}
 	}

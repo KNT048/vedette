@@ -1371,8 +1371,8 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	if out.Origin.Kind != OriginUpstream {
 		distro := out.Origin.Distro
 		out.Origin, out.Version = installedPackage(in)
-		if in.pkgSrc != "" {
-			out.Product = append(out.Product, ProductRef{Vendor: distro, Product: securitySource(distro, in.pkgSrc)})
+		for _, n := range in.pkgNames() { // every binary of the source rpm the row stands for (sourcenames.go)
+			out.Product = append(out.Product, ProductRef{Vendor: distro, Product: securitySource(distro, n)})
 		}
 	}
 	if in.install.platformWhy != "" { // the system the device's own agent reports

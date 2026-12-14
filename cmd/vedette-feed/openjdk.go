@@ -170,7 +170,7 @@ func ojTokens(data []byte) (ojDoc, error) {
 			if errors.Is(z.Err(), io.EOF) {
 				break
 			}
-			return ojDoc{}, fmt.Errorf("the HTML does not read: %v", z.Err())
+			return ojDoc{}, fmt.Errorf("the HTML does not read: %w", z.Err())
 		}
 		switch tt {
 		case html.TextToken:
@@ -702,7 +702,7 @@ func indexLinks(data []byte) (map[string]bool, error) {
 			if errors.Is(z.Err(), io.EOF) {
 				break
 			}
-			return nil, fmt.Errorf("the HTML does not read: %v", z.Err())
+			return nil, fmt.Errorf("the HTML does not read: %w", z.Err())
 		}
 		if tt != html.StartTagToken {
 			continue

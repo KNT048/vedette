@@ -26,11 +26,11 @@ func ojDir(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		b, err := os.ReadFile(filepath.Join(src, e.Name()))
+		b, err := os.ReadFile(filepath.Join(src, e.Name())) //nolint:gosec // a sample page of this package's testdata
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dst, e.Name()), b, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dst, e.Name()), b, 0o600); err != nil { //nolint:gosec // a file this test made in its own temporary directory
 			t.Fatal(err)
 		}
 	}
@@ -40,21 +40,21 @@ func ojDir(t *testing.T) string {
 func ojEdit(t *testing.T, dir, name, old, repl string) {
 	t.Helper()
 	p := filepath.Join(dir, name)
-	b, err := os.ReadFile(p)
+	b, err := os.ReadFile(p) //nolint:gosec // a file this test made in its own temporary directory
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Contains(b, []byte(old)) {
 		t.Fatalf("%s has no %q", name, old)
 	}
-	if err := os.WriteFile(p, bytes.Replace(b, []byte(old), []byte(repl), 1), 0o600); err != nil {
+	if err := os.WriteFile(p, bytes.Replace(b, []byte(old), []byte(repl), 1), 0o600); err != nil { //nolint:gosec // a file this test made in its own temporary directory
 		t.Fatal(err)
 	}
 }
 
 func ojRead(t *testing.T, path string) openjdkfacts.Facts {
 	t.Helper()
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // a file this test made in its own temporary directory
 	if err != nil {
 		t.Fatal(err)
 	}

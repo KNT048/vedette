@@ -33,6 +33,7 @@ const (
 	// AdvisoryBase is where the OpenJDK Vulnerability Group publishes its advisories: an advisory is AdvisoryBase + its date.
 	AdvisoryBase = "https://openjdk.org/groups/vulnerability/advisories/"
 
+	// MaxBytes bounds a facts file a box reads; MaxAdvisories, MaxCVEs and MaxTrains bound what it holds.
 	MaxBytes      = 4 << 20 // bytes of the file
 	MaxAdvisories = 2000    // advisories in the file
 	MaxCVEs       = 100_000 // CVEs over every advisory

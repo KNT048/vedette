@@ -178,6 +178,42 @@ func TestLinuxKernel(t *testing.T) {
 	})
 }
 
+// A range that ends at the first release of the installed version's train says nothing of the train: the kernel's stable range "7.1.5"
+// lessThan "7.2" (7.2.0) beside the mainline range "7.2" lessThan "7.3.4" leaves 7.2.1 to release order, which the mainline range holds.
+func TestLinuxKernel_ARangeEndingAtATrainsFirstRelease(t *testing.T) {
+	t.Parallel()
+	sp := spans(t, LinuxKernel, [3]string{"6.18.40", "6.18.64", ""}, [3]string{"7.1.5", "7.2", ""}, [3]string{"7.2", "7.3.4", ""})
+	runJudge(t, LinuxKernel, sp, []judgeCase{
+		{"7.2 inside the mainline range", "7.2.1", "", Affected, "7.3.4", "no range ends inside train 7.2"},
+		{"7.2's own release", "7.2", "", Affected, "7.3.4", "the train's first release"},
+		{"7.1 inside the stable range", "7.1.6", "", Affected, "7.2", "the stable branch's range, fixed at the mainline release"},
+		{"7.3 fixed", "7.3.4", "", NotAffected, "", "boundary"},
+		{"6.18 backport", "6.18.63", "", Affected, "6.18.64", "same branch"},
+	})
+}
+
+// A train's own fix still decides it alone beside a range across trains: "6.18" lessThan "6.18.1" beside "6.18" lessThan "6.19"
+// leaves 6.18.63 not affected (the stable branch's fix, 6.18.1, is in the train).
+func TestLinuxKernel_ATrainsOwnFixDecidesIt(t *testing.T) {
+	t.Parallel()
+	sp := spans(t, LinuxKernel, [3]string{"6.18", "6.18.1", ""}, [3]string{"6.18", "6.19", ""})
+	runJudge(t, LinuxKernel, sp, []judgeCase{
+		{"past the train's fix", "6.18.63", "", NotAffected, "", "the train's own fix decides"},
+		{"6.18 before its fix", "6.18", "", Affected, "6.18.1", "same train"},
+	})
+}
+
+func TestLinuxKernel_ARangeThatStartsInTheTrainNeverNarrows(t *testing.T) {
+	t.Parallel()
+	sp := spans(t, LinuxKernel, [3]string{"6.2", "6.6.160", ""}, [3]string{"6.4.10", "6.5", ""})
+	runJudge(t, LinuxKernel, sp, []judgeCase{
+		{"below the range that starts in the train", "6.4.5", "", Affected, "6.6.160", "the range across the train holds it"},
+		{"inside both", "6.4.12", "", Affected, "6.5", "the nearest end"},
+		{"6.6 before its fix", "6.6.100", "", Affected, "6.6.160", "same train"},
+		{"6.6 fixed", "6.6.160", "", NotAffected, "", "boundary"},
+	})
+}
+
 func TestJava(t *testing.T) {
 	t.Parallel()
 	sp := spans(t, Java, [3]string{"8", "1.8.0_441", ""}, [3]string{"17", "17.0.14", ""})
@@ -260,6 +296,16 @@ func TestSpan_LineNotAffected(t *testing.T) {
 		if got := Judge(installed, []Span{sp, later}); got.State != NotAffected || got.Fix != nil {
 			t.Errorf("%s: %+v", v, got)
 		}
+	}
+	// the empty span decides its line by itself: a range across the line ("before 7.3.2-86009-5") does not make it affected by
+	// release order
+	across, ok := SynologyDSM.Span("", "7.3.2-86009-5", "")
+	if !ok {
+		t.Fatal("span across the line")
+	}
+	installed, _ := SynologyDSM.Installed("7.2.1-69057-5", "")
+	if got := Judge(installed, []Span{sp, across}); got.State != NotAffected || got.Fix != nil {
+		t.Errorf("the line beside a range across it: %+v", got)
 	}
 	if _, ok := SynologyDSM.Span("7.2.1", "7.2.2", ""); ok {
 		t.Error("an end at another line's start reads")

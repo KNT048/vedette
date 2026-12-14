@@ -29,10 +29,10 @@ func TestBusyBoxExactLists(t *testing.T) {
 		open  bool   // a finding opens
 		why   string // else the question's reason (prefix); "_" for any question
 	}{
-		{"the installed release is one the list names, no fix known", upstream("1.37.0"), exact("CVE-2026-136442", "1.37.0"), false, UndecidedExactOnly},
+		{"the installed release is one the list names, no fix known", upstream("1.37.0"), exact("CVE-2026-136442", "1.37.0"), false, UndecidedListedNoFix},
 		{"above every listed release", upstream("1.37.1"), exact("CVE-2026-136442", "1.37.0"), false, UndecidedThirdPartyBuild},
 		{"below every listed release", upstream("1.29.3"), exact("CVE-2026-76014", "1.30.0", "1.30.1"), false, "_"},
-		{"the lower of two listed releases, no fix known", upstream("1.30.0"), exact("CVE-2026-76014", "1.30.0", "1.30.1"), false, UndecidedExactOnly},
+		{"the lower of two listed releases, no fix known", upstream("1.30.0"), exact("CVE-2026-76014", "1.30.0", "1.30.1"), false, UndecidedListedNoFix},
 		{"a release written as a date", upstream("1.37.0"), exact("CVE-2026-90031", "2024-07-13"), false, "_"},
 	} {
 		res := MatchAsset(tc.asset, []Vuln{tc.vuln}, nil, uncNow)

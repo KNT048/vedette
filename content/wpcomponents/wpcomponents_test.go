@@ -169,3 +169,26 @@ func TestComponents_CoverExploitedWordPress(t *testing.T) {
 		t.Errorf("%d exploited WordPress CPEs have no folder (add a row to components.json):\n%s", len(missing), strings.Join(missing, "\n"))
 	}
 }
+
+// A reference's address either states the kind of the folder it names (Explicit) or does not (Patchstack's short forms).
+func TestRefSlugs(t *testing.T) {
+	got := RefSlugs([]string{
+		"https://patchstack.com/database/wordpress/theme/traveler/vulnerability/x",
+		"https://patchstack.com/database/vulnerability/other/y",
+		"https://example.com/nothing",
+		"https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-plugins/give/give-4-1",
+		"https://plugins.trac.wordpress.org/browser/give/tags/4.1/a.php",
+	})
+	want := []RefSlug{{KindTheme, "traveler", true}, {KindPlugin, "other", false}, {KindPlugin, "give", true}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %+v, want %+v", got, want)
+		}
+	}
+	if !ValidSlug("wp-file_manager") || ValidSlug("Bad") || ValidSlug("wordpress") || ValidSlug("") {
+		t.Fatal("ValidSlug")
+	}
+}

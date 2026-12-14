@@ -397,7 +397,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   it lists is read with it) states every unlisted version unaffected; a release of the train listed above the version (or one whose
   place is not told: another notation, an update) needs that record and an exact list (two releases, or a range of the train). The
   CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
-  list past its rows, `eol_line_unlisted` for an older line). A release later than every listed release is ruled out when a fix of the
+  list past its rows, `eol_line_unlisted` for an older line, `listed_release_no_fix` when a row lists the installed release itself
+  and no fix of its train is known: `listedNoFix`, `TestQuestion_AListedReleaseWithNoFixSaysSo`). A release later than every listed release is ruled out when a fix of the
   product is known (INV-14y: the vendor's complete record is one such statement). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
   `TestCVE5Status_StoredBeforeTheReRead`. On the affected side one exact list opens a finding where NVD's alone reaches the line
   (`viaNVD`, `bounded`): a release a row of the CVE record's CNA container lists (`CNARow`, set only for the catalogue's entries: the
@@ -407,7 +408,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   own, when the CNA's or NVD's rows of the line state a numbered fix above it on its own major.minor train (the record's fix above its
   rows, `LineFix`, or a range's excluded end) (`cnaExactDecided`). A product patched without a new version states no such fix, and the
   device closes the finding by running the fix (`exactListProves`, `pastRecordFix`, the closing gate). With no fix known, or one only on
-  another train or below the release, the pair stays a question as above; the rule never says "not affected".
+  another train or below the release, the pair stays a question as above; the rule never says "not affected". Such a finding names
+  as its update the lowest fix the rows state above the release on its train that no applicable row calls affected (`FixOf` through
+  `cnaExactFixOf`, `fixedParts`' outside), and only when no range of the line answers for the fix itself (`fixedInSoftware` gives
+  none: an end listed affected, an included end or no end keep their own answer). `TestFixOf_ACNAsListedReleaseNamesItsFix`.
   `TestBusyBoxExactLists`, `TestBusyBox_TheCNAsListedReleaseWithAFixOnItsTrainOpens`, `TestBusyBox_AProductWithAVersionSchemeIsNotRead`,
   `TestBusyBox_TheFindingClosesOnTheFix`.
 - **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
@@ -1490,7 +1494,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   data disagrees), and a "not affected" beside a triage of its build decides nothing. A package the device's package manager says
   another party's archive gave (`Software.PkgOrigin` = `vendor`) is its upstream product whatever its version looks like. The matcher never takes the device release's fix or "not affected" as a word on a build
   marked for another release (no word: `distro_other_build`; a build below the fix still opens). Ubuntu's own revision form includes
-  its ESM uploads in either form and order (`3.9.2-1ubuntu0.1~esm1`, `2.7.12-1ubuntu0~16.04.18+esm1`). The generated layer
+  its ESM uploads in either form and order (`3.9.2-1ubuntu0.1~esm1`, `2.7.12-1ubuntu0~16.04.18+esm1`). **Ubuntu Pro's streams of other
+  builds** (`ubuntustream.go`): a build that carries a stream's mark (`ubuntuFamilyOf`: Ubuntu's own revision form with the FIPS mark
+  after it, `.fips.N` or `+fipsN`; a kernel whose source package names the stream, `linux-fips`, `linux-aws-fips`, `linux-realtime…`,
+  `linux-bluefield`, built by Ubuntu) is read by its family's streams' rows alone (feeds keeps them under the package key
+  `<package>:<stream>`, `streamPackage`; the FIPS family is fips, fips-updates and fips-preview, whose builds carry one mark), never by
+  the release's own word (a FIPS revision is no own build of the release, `TestDistroFIPSBuildIsNotThePlainPackage`); a stream's word
+  never decides the release's own package (no reader of a package by its name sees a stream's rows). The members (each stream with a
+  row of the package for the device's release, and for a kernel the release's own rows of that kernel, which the release may ship too)
+  are read each as a release's rows are (`chooseInRelease`, `rowVerdict`) and decide only when they agree: not affected when every
+  member that speaks for the build proves it, affected when every one says so (the highest fix named, with no fix channel: a stream's fix is
+  its own update, not the ESM channel's "attach Ubuntu Pro"; a certified FIPS machine takes it by enabling fips-updates); members that disagree, or a triage beside a proof, leave the pair asked (`distro_other_build`,
+  `distro_triage`). With no member, the build reads as before (a FIPS build: NVD's ranges; a kernel: its release's rows). The gate
+  reads the same scope: a FIPS build is of its release's `fips` pocket (`packageBuild`), a stream's row of a userland package speaks
+  for that pocket only and a stream kernel's for the kernel of its name (`rowBuilds`). `TestUbuntuStream_TheBuildsMark`,
+  `TestUbuntuStream_AFIPSBuildReadsItsStreamsAndThePlainPackageItsRelease`, `TestUbuntuStream_AStreamsWordNeverDecidesTheReleasesPackage`,
+  `TestUbuntuStream_TheFIPSStreamsDecideTogether`, `TestUbuntuStream_KernelsOfAStreamAreToldByTheirName`,
+  `TestUbuntuStream_ACVEOnlyAStreamListsReachesItsBuilds`, `TestUbuntuStream_TheGateClosesAFIPSBuildOnItsStreamsWordOnly`. The generated layer
   (`TestDistroProofs_EveryClosureIsStatedForItsBuild`: Ubuntu with its Pro pocket, Debian, Alpine × package, binary of another name,
   kernel × every row combination × installed revision shape × NVD's rows × exploited, through the real match and `gateStepsOf`)
   checks that every pair the gate closes, and every pair the matcher closes by a distribution's word, is stated not affected by the

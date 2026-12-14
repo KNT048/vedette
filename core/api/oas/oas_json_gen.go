@@ -206288,6 +206288,8 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) Decode(d *jx.Decode
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonNamedAsPlatformOnly
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonListedReleaseNoFix:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonListedReleaseNoFix
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves:
@@ -213266,6 +213268,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Decode(d *jx.Dec
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNamedAsPlatformOnly
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonListedReleaseNoFix:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonListedReleaseNoFix
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves:
@@ -220382,6 +220386,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) Decode(d *jx.Decod
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonNamedAsPlatformOnly
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonListedReleaseNoFix:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonListedReleaseNoFix
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves:

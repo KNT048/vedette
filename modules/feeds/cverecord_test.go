@@ -213,7 +213,7 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 			[]vspan{{span{si: "5.x, 4.5.x", ei: "5.x, 4.5.x", def: u}, "vendor:text"}}},
 		{"a wildcard end", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"5.15","lessThanOrEqual":"5.15.*","status":"affected","versionType":"semver"}]}`,
 			[]vspan{{span{si: "5.15", ei: "5.15.*", def: k}, "vendor:semver"}}},
-		{"hotfixes split the range (a WordPress add-on: the generic rules leave its changes)", `{"vendor":"Acme","product":"Gateway","collectionURL":"https://wordpress.org/plugins","packageName":"gateway","defaultStatus":"unaffected","versions":[{"version":"12.1.0","lessThan":"12.1.10-h2","status":"affected","changes":[{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.5","status":"affected"},{"at":"12.1.6-h3","status":"unaffected"},{"at":"12.1.7","status":"affected"}]}]}`,
+		{"hotfixes split the range (a WordPress marketplace item: no folder, the generic rules leave its changes)", `{"vendor":"Acme","product":"Gateway","collectionURL":"https://themeforest.net","packageName":"gateway","defaultStatus":"unaffected","versions":[{"version":"12.1.0","lessThan":"12.1.10-h2","status":"affected","changes":[{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.5","status":"affected"},{"at":"12.1.6-h3","status":"unaffected"},{"at":"12.1.7","status":"affected"}]}]}`,
 			[]vspan{{span{si: "12.1.0", ee: "12.1.4-h12", fixed: "12.1.4-h12", def: u}, "vendor:text"}, {span{si: "12.1.5", ee: "12.1.6-h3", fixed: "12.1.6-h3", def: u}, "vendor:text"},
 				{span{si: "12.1.7", ee: "12.1.10-h2", fixed: "12.1.10-h2", def: u}, "vendor:text"}}},
 		// affected except the unaffected ranges: the stretches between them (complementEntry), each to the start of the next range (its

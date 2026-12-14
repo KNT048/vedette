@@ -51,7 +51,17 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   release the data lists for a CVE and package (findings INV-14r, `TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages`). ubuntu-vex reads its statements through one table of OpenVEX statuses (`vexStatuses`; another
   status rejects the CVE file), of a plain release and of the release's Ubuntu Pro pockets esm-apps and esm-infra (`Pro` set: the word
   is about the package as Ubuntu Pro ships it); it keeps one row per release and package, the most cautious (`vexRank`), and no row
-  for "fixed" (the current version, not the first fixed one: ubuntu-osv gives that); a statement naming another CVE than its file's is
+  for "fixed" (the current version, not the first fixed one: ubuntu-osv gives that). Ubuntu Pro's streams of other builds (fips,
+  fips-updates, fips-preview, realtime, bluefield: `UbuntuStreams`) are read from both files, an OSV ecosystem
+  `Ubuntu:[Pro:]<stream>:<release>[:LTS]` (`ubuntuOSVStreams`: BlueField written either way; a stream word it does not list is left
+  out) and a VEX pocket `distro=<stream>/<codename>` (`ubuntuVEXStreams`), and kept under the stream's package key `<package>:<stream>`
+  (`UbuntuStreamPackage`: no source package name has a ":", a key over 100 characters is not kept), for the devices' packages of its
+  name, by the release's own rules (one row per key; an OSV stream entry with no fixed event is the stream's open row under its key, unlike an Ubuntu Pro release's,
+  which keeps none: it never reaches the plain package and makes a stream build another stream calls fixed a question);
+  findings reads them only for a build that carries the stream's mark (findings INV-14u). No migration: a release that does not know the
+  keys reads them as packages no device runs. `TestParseUbuntuOSV_KeepsEachUbuntuProStreamUnderItsOwnKey`,
+  `TestParseUbuntuVEX_KeepsEachStreamPocketApart`, `TestUbuntuStreamPackage`, `TestDistroCVEs_AStreamsRowsReachOnlyItsKey`. A
+  statement naming another CVE than its file's is
   rejected, as is a Debian release status other than resolved, open and undetermined (counted in the source's stats). Triage rows live
   in `feeds_distro_triage` and are replaced with the feed's other rows by each good pull, which writes only the rows that differ from the stored ones (a row stored as stated is not written again; `TestApplyDistro_SameResultAsReplacingEveryRow`, `TestApplyDistro_WritesOnlyTheRowsThatChanged`). While nvd-recent is not loaded the tier CVEs
   are what the catalogue holds now (never fewer than the match pass reads), no packages are recorded, and the Feeds page says the feed
@@ -492,8 +502,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   order strictly inside the range by their leading numbers (a hotfix build "3.0.5-h2" beside "3.0.5", a commit), a product with a
   version scheme, or more changes than `recordMaxVersions` in the whole entry (its versions together) leave the entry unread, as before (its product's rows `record-lost`). A
   WordPress add-on's entry (a CNA that writes them, Patchstack, WPScan or Wordfence, or a collection on wordpress.org, ThemeForest or
-  CodeCanyon, `wordpressEntry`) keeps the reading of reader `ranges-20`: its product's name can be a device's software's ("Brave"),
-  and only a fix at its end is read. `TestParseCVERecord_RangeChanges`, `TestParseCVERecord_RangeChangesBounded`,
+  CodeCanyon, `wordpressEntry`) whose folder is not known keeps the reading of reader `ranges-20`: its product's name can be a device's
+  software's ("Brave"), and only a fix at its end is read. An entry whose folder is known (below) has its changes read as any other's.
+  **Plugins and themes by folder** (reader `ranges-23`, `cverecord_wp.go`): the folder of a plugin or theme under /wp-content/plugins/ or
+  /themes/ (the slug) is an identity no installed software can share. An entry of the CNA container whose slug is known is stored as a
+  CPE-named row `cpe:2.3:a:wordpressplugin:<slug>:*:*:*:*:*:wordpress:*:*` (vendor `wordpressplugin` or `wordpresstheme`, product the slug
+  as written, never normalised, so "bit-form" and "bitform" are two products). The slug is, in order: `packageName` with a
+  `collectionURL` of wordpress.org/plugins or /themes (the kind is an explicit reference's when one names the same folder under another
+  kind: Patchstack writes /plugins for themes); for a one-entry record of a WordPress CNA, the one folder its references name in an address
+  that states the kind (`wpcomponents.RefSlugs`). Every slug comes from the public CVE record itself (its own fields and its references); none is fetched from or copied out of a WordPress CNA's own database, and a name is never given a folder from other records. A one-entry record whose references name another folder, a marketplace's item
+  (themeforest, codecanyon, envato) and an entry the record gives no folder for give no slug: the entry keeps its words and its unread
+  changes. `kevSlugView` (read by `KevAffected` and `RangesFromCVEOrg`) gives an exploited CVE its folder rows whatever the list's own
+  words for the product are, as the CVE record's partial list (`VendorList` false; only "affected" beside NVD's rows); `CatalogueProducts`
+  leaves the two vendors out. `TestWPSlug_*`, `TestKevAffected_AFolderRowReachesTheListedCVEWhateverTheListCallsTheProduct`. `TestParseCVERecord_RangeChanges`, `TestParseCVERecord_RangeChangesBounded`,
   `TestCVE5Matrix_ReaderAndMatcher` (cmd/vedette).
   One kind of vendor row may say "affected": a CNA's `vendor:semver` range for one release line (start and end both plain numbers, same
   major.minor, no model limit) of a product with no version scheme and no vendor findings compares itself (`Range.OpensOnly`). `matchRows` hands it

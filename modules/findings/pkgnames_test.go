@@ -36,11 +36,11 @@ type pkgRead struct {
 //
 // A new reader is classified here with its counts, or the test fails.
 var pkgReaders = map[string]pkgRead{
-	"newSWInfo":          {kind: "set", pkgSrc: 2, src: 1},
+	"newSWInfo":          {kind: "set", pkgSrc: 3, src: 1},
 	"swInfoOn":           {kind: "set", pkgSrc: 1},
 	"pkgNames":           {kind: "names", pkgSrc: 3},
 	"withPkg":            {kind: "names", pkgSrc: 1},
-	"distroVerdict":      {kind: "group", pkgSrc: 3},
+	"distroVerdict":      {kind: "group", pkgSrc: 2},
 	"distroSpeaks":       {kind: "group", helper: 1},
 	"distroWaits":        {kind: "group", pkgSrc: 1},
 	"distroSilence":      {kind: "group", pkgSrc: 2},
@@ -51,6 +51,7 @@ var pkgReaders = map[string]pkgRead{
 	"judgeOf":            {kind: "build", pkgSrc: 1, helper: 1},
 	"distroDecides":      {kind: "build", pkgSrc: 2},
 	"judge":              {kind: "build", pkgSrc: 2},
+	"rowVerdict":         {kind: "build", pkgSrc: 1}, // a kernel the distribution signed (signedKernel); its rows come named by the caller
 	"upstreamPackage":    {kind: "build", src: 2},
 	"kernelPart":         {kind: "build", src: 1},
 	"distroWaitOf":       {kind: "label", pkgSrc: 2}, // DistroWait.Package: one wait per group, under the row's own name (possible.go groups by it)
@@ -65,6 +66,8 @@ var pkgReaders = map[string]pkgRead{
 	"apkPkgOf":           {kind: "raw", src: 2},
 	"debPkg":             {kind: "raw", src: 3},
 	"rhelUnlisted":       {kind: "names", pkgSrc: 1}, // its name in the sentence: the row's own; the fixes of other releases: every name
+	"streamJudge":        {kind: "other", pkgSrc: 2}, // Ubuntu Pro's streams: an Ubuntu row, never one that stands for a group
+	"streamKeys":         {kind: "other", pkgSrc: 1}, // the same
 	"distroUnlisted":     {kind: "other", pkgSrc: 1}, // a distribution whose data names the source: the Red Hat family's data asks (silenceAsks)
 	"lineProduct":        {kind: "other", src: 1},    // the build a package's name names, read by the line verdicts for an upstream build only (a vendor's own .deb)
 	"distroNative":       {kind: "other", src: 2},    // an upstream build's row (upstreamBuild), never grouped

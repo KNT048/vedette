@@ -152,8 +152,8 @@ func TestWordPressSiteIsRead(t *testing.T) {
 			readme("beta-tools"):                         httpAnswer(200, "text/plain", string(wpFile(t, "readme-changelog-newer.txt"))),
 			"/wp-content/themes/example-theme/style.css": httpAnswer(200, "text/css", string(wpFile(t, "style.css"))),
 		}}
-		comps := append(plugins("alpha-gallery", "zeta-forms", "Bad_Slug", "zeta-forms"), WPComponent{"theme", "example-theme"},
-			WPComponent{"module", "x"}, WPComponent{"plugin", "beta-tools"})
+		comps := append(plugins("alpha-gallery", "zeta-forms", "Bad_Slug", "zeta-forms"), WPComponent{Kind: "theme", Slug: "example-theme"},
+			WPComponent{Kind: "module", Slug: "x"}, WPComponent{Kind: "plugin", Slug: "beta-tools"})
 		res, err := scanWP(t, w, log, Options{WordPress: comps})
 		if err != nil {
 			t.Fatal(err)
@@ -206,7 +206,7 @@ func TestWordPressSoft404AndDenied(t *testing.T) {
 		w := &wpServer{home: wpHome(t), other: func(string, int) string { return soft },
 			files: map[string]string{readme("zeta-forms"): httpAnswer(200, "text/plain", string(wpFile(t, "readme-stable.txt"))),
 				"/wp-content/themes/example-theme/style.css": httpAnswer(200, "text/css", string(wpFile(t, "style.css"))), controlPath: buttons}}
-		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: append(plugins("alpha-gallery", "beta-tools", "zeta-forms"), WPComponent{"theme", "example-theme"})})
+		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: append(plugins("alpha-gallery", "beta-tools", "zeta-forms"), WPComponent{Kind: "theme", Slug: "example-theme"})})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -505,7 +505,7 @@ func TestWordPressTakesTheSettingsOfTheAddress(t *testing.T) {
 		}
 		w := &wpServer{home: wpHome(t)}
 		res := scan(w, Options{SkipPaths: []string{"/wp-content/themes/"}, AtAddress: at,
-			WordPress: append(plugins("a1", "a2", "a3"), WPComponent{"theme", "example-theme"})})
+			WordPress: append(plugins("a1", "a2", "a3"), WPComponent{Kind: "theme", Slug: "example-theme"})})
 		if got := w.asked(); !slices.Equal(got, []string{"/", "miss", readme("a2"), readme("a3")}) {
 			t.Fatalf("paths %q", got)
 		}
@@ -796,7 +796,7 @@ func TestWordPressSkipsTheTargetsPaths(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := &wpServer{home: wpHome(t)}
 		res, err := scanWP(t, w, &probeLog{}, Options{SkipPaths: []string{"/wp-content/plugins/"},
-			WordPress: append(plugins("a1", "a2"), WPComponent{"theme", "example-theme"})})
+			WordPress: append(plugins("a1", "a2"), WPComponent{Kind: "theme", Slug: "example-theme"})})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -874,7 +874,7 @@ func TestWordPressPhaseDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var comps []WPComponent
 		for i := range 80 {
-			comps = append(comps, WPComponent{"plugin", fmt.Sprintf("p%02d", i)})
+			comps = append(comps, WPComponent{Kind: "plugin", Slug: fmt.Sprintf("p%02d", i)})
 		}
 		w := &wpServer{home: wpHome(t)}
 		n := &fakeNet{open: map[string]handler{"203.0.113.10:80": w.handler()}}

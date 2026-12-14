@@ -139,6 +139,12 @@ func (d *devMatch) explainUnchecked(us []Unchecked, vulns []Vuln) {
 					u.undecided.Ranges = append(u.undecided.Ranges, rowText(af))
 				}
 			}
+		case (u.undecided.Reason == UndecidedExactOnly || u.undecided.Reason == UndecidedRangesDoNotCover ||
+			u.undecided.Reason == UndecidedSchemeMismatch) && listedNoFix(own, in.ver):
+			// the rows list this very release as affected and state no fix on its train: the record's word that it is affected, with
+			// no update to name (with a fix known on the train, cnaExactDecided opens a finding for an upstream build), whatever
+			// ranges of other trains or exact releases above it the rows also hold (laterExactInTrain below would say exact only)
+			u.undecided.Reason = UndecidedListedNoFix
 		case u.undecided.Reason == UndecidedExactOnly && olderThanEveryExact(own, in.ver):
 			u.undecided.Reason = UndecidedEOLUnlisted
 		case u.undecided.Reason == UndecidedExactOnly && laterThanEveryListed(own, in.ver) &&
@@ -270,6 +276,40 @@ func rowText(af Affected) string {
 		end, hi = "]", r.EndIncl
 	}
 	return af.CPE + " " + start + lo + ", " + hi + end
+}
+
+// listedNoFix says a row of own lists ver itself as one release (exactRowAt; compareBound, the build included) and no row of own states a
+// fix above ver on its train (LineFix or a range's excluded end of the same major.minor, as cnaExactDecided reads it). False when ver
+// has no train. A lost row says nothing.
+func listedNoFix(own []Affected, ver string) bool {
+	train := majorMinor(ver)
+	if train == nil {
+		return false
+	}
+	listed := false
+	for _, af := range own {
+		c, err := af.cpe()
+		if err != nil || af.Lost {
+			continue
+		}
+		for _, fix := range []string{af.LineFix, af.Range.EndExcl} {
+			if f := majorMinor(fix); f != nil && *f == *train {
+				if o, ok := compareBound(fix, ver); ok && o > 0 {
+					return false
+				}
+			}
+		}
+		lit := af.Range.StartIncl
+		if af.Range.IsZero() {
+			lit, _ = c.Version.Literal()
+		}
+		if lit != "" && exactRowAt(c, af, lit) {
+			if o, ok := compareBound(ver, lit); ok && o == 0 {
+				listed = true
+			}
+		}
+	}
+	return listed
 }
 
 // olderThanEveryExact says every exact release the rows list is of a later release line than ver (NVD lists only supported lines; an

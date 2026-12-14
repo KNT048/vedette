@@ -386,10 +386,12 @@ type Vuln struct {
 	// distribution's silence about a release it lists, for a CVE published before that content, decides its own build (distroUnlisted,
 	// INV-14). Shared by every entry of a pass: read only.
 	DistroFresh map[string]DistroFresh
-	// FixRefs: the CVE record's own CNA tagged a reference patch, vendor advisory or release notes (feeds' FixReferenced; NVD's tags are
-	// not read); read with the rows of a record the product's own vendor assigned (Affected.VendorCNA), it states that the vendor shipped
-	// a fix (fixKnown).
-	FixRefs bool
+	// FixRefs: the CVE record's own CNA tagged a reference patch or release notes, or any fix tag while its stored references are still
+	// the CNA's (feeds' FixReferenced FixRefShipped; NVD's tags are not read); read with the rows of a record the product's own vendor
+	// assigned (Affected.VendorCNA), it states that the vendor shipped a fix (fixKnown). FixAdvisory: its CNA tagged a vendor advisory
+	// only (FixRefAdvisory), which may give a workaround alone: read so only beside a release of the version's own line the version is
+	// past (fixKnown).
+	FixRefs, FixAdvisory bool
 	// RequiredAction is the exploited list's required action for the entry ("Apply updates per vendor instructions."); "" for a CVE
 	// on no list. Read only by fixKnown, for a row the entry's own key reaches.
 	RequiredAction string

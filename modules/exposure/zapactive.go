@@ -389,6 +389,7 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 			if line := ajaxLine(page.URL, res); line != "" { // attacked without the AJAX spider's pages: its alerts stay open
 				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: line})
 			}
+			c.addGuard(page.URL, res.Guard, res.GuardSkipped)
 			switch {
 			case errors.Is(perr, ErrNoPage):
 				// ZAP ran and its report has no page at the address (it stopped answering, another protocol, a blocked request):

@@ -226,7 +226,8 @@ func TestExposureWeb_ActiveSendsTheDisruptiveRulesTheModeAllows(t *testing.T) {
 	ok := func() *fakeZapHost {
 		r := zapRun(t, api.StatusSucceeded, "", nil)
 		r.Command = api.CmdZapActive
-		r.Result, _ = json.Marshal(api.ZapActiveResult{ReportID: rid, Size: 11, CutShort: true, DisruptiveRules: []int{7, 40018, 40019}, RoughRules: []int{7, 40019}})
+		r.Result, _ = json.Marshal(api.ZapActiveResult{ReportID: rid, Size: 11, CutShort: true, DisruptiveRules: []int{7, 40018, 40019}, RoughRules: []int{7, 40019},
+			Guard: api.ZapGuardArmed, GuardSkipped: []api.ZapGuardSkip{{Path: "/set-up-database.php", Word: "reset"}}})
 		return &fakeZapHost{run: r, report: []byte(`{"site":[]}`)}
 	}
 	deep := modeAllGroups
@@ -236,7 +237,8 @@ func TestExposureWeb_ActiveSendsTheDisruptiveRulesTheModeAllows(t *testing.T) {
 	w := exposureWebScan{host: h}
 	got, err := w.Active(t.Context(), ipT, webIPPage)
 	if err != nil || !got.CutShort || h.reportID != rid || !slices.Equal(got.DisruptiveRules, []string{"7", "40018", "40019"}) ||
-		!slices.Equal(got.RoughRules, []string{"7", "40019"}) {
+		!slices.Equal(got.RoughRules, []string{"7", "40019"}) || got.Guard != exposure.GuardArmed ||
+		!slices.Equal(got.GuardSkipped, []exposure.WebGuardSkip{{Path: "/set-up-database.php", Word: "reset"}}) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if len(h.active) != 1 || !h.active[0].Disruptive || h.active[0].URL != webIPPage.URL || h.active[0].Kind != api.ZapKindIP {
@@ -311,5 +313,22 @@ func TestExposureWeb_TheImageIsFetchedAheadAndAPendingOneIsSaid(t *testing.T) {
 		if !asWhy(err, &un) || un.Cause != corerun.CauseEngineUnavailable || !strings.Contains(un.Reason, "will run in the next scan") {
 			t.Fatalf("%s: %v", code, err)
 		}
+	}
+}
+
+// Every word the host gives its link guard maps to exposure's, and core reads the same address words as the host's plan and guard:
+// an issue seen at a path with one was not looked at again by a run whose guard ran.
+func TestExposureWeb_TheLinkGuardMeansTheSameInCore(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{api.ZapGuardArmed, api.ZapGuardFailed, api.ZapGuardError, api.ZapGuardOverflow, api.ZapGuardIncomplete} {
+		if g, _ := zapGuardOf(v, nil); g != v {
+			t.Errorf("%q maps to %q", v, g)
+		}
+	}
+	if g, _ := zapGuardOf("something new", nil); g != "" {
+		t.Errorf("an unknown word maps to %q", g)
+	}
+	if !slices.Equal(api.ZapGuardURLWords, exposure.GuardURLWords) {
+		t.Errorf("host words %q, core words %q", api.ZapGuardURLWords, exposure.GuardURLWords)
 	}
 }

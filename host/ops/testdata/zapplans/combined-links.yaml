@@ -6,12 +6,40 @@ env:
       includePaths:
         - "^https://93\\.184\\.216\\.34:8443(?:[/?].*)?$"
       excludePaths:
+        - "^.*$"
+        - "(?i)^https://93\\.184\\.216\\.34:8443/(?:.*[^a-z])?(?:delete|remove|reset|drop|destroy|purge|erase|wipe|truncate|uninstall|reboot|shutdown|logout|logoff|signout|log[-_ +]?out|log[-_ +]?off|sign[-_ +]?out|shut[-_ +]?down)(?:[^a-z].*)?$"
         - "(?i)^https://93\\.184\\.216\\.34:8443/(?:[^?#]*/)?(?:pma|phpma|myadmin|mysqladmin|webmin|sqlite|mongo-express|\\.git|\\.svn|\\.hg|\\.bzr|phpmyadmin[^/?#;]*|_phpmyadmin[^/?#;]*|adminer[^/?#;]*|_adminer[^/?#;]*|phppgadmin[^/?#;]*|pgadmin[^/?#;]*|phpliteadmin[^/?#;]*|sqlitemanager[^/?#;]*)(?:[/?#;].*)?$"
   parameters:
     failOnError: false
     failOnWarning: false
     progressToStdout: true
 jobs:
+  - type: script
+    parameters:
+      action: add
+      type: httpsender
+      engine: "Graal.js"
+      name: vedette-guard
+      source: "/zap/wrk/guard.js"
+  - type: script
+    parameters:
+      action: add
+      type: standalone
+      engine: "Graal.js"
+      name: vedette-arm
+      source: "/zap/wrk/arm.js"
+  - type: script
+    parameters:
+      action: add
+      type: standalone
+      engine: "Graal.js"
+      name: vedette-check
+      source: "/zap/wrk/check.js"
+  - type: script
+    parameters:
+      action: run
+      type: standalone
+      name: vedette-arm
   - type: passiveScan-config
     parameters:
       maxAlertsPerRule: 10
@@ -27,17 +55,29 @@ jobs:
       processForm: true
       postForm: false
       acceptCookies: true
+      logoutAvoidance: true
+      parseComments: false
       parseGit: false
       parseSVNEntries: false
       parseDsStore: false
   - type: passiveScan-wait
     parameters:
       maxDuration: 4
+  - type: script
+    parameters:
+      action: run
+      type: standalone
+      name: vedette-check
   - type: report
     parameters:
       template: traditional-json
       reportDir: "/zap/wrk"
       reportFile: "passive.json"
+  - type: script
+    parameters:
+      action: run
+      type: standalone
+      name: vedette-check
   - type: activeScan
     parameters:
       context: page
@@ -159,6 +199,11 @@ jobs:
         - id: 90037
           strength: medium
           threshold: medium
+  - type: script
+    parameters:
+      action: run
+      type: standalone
+      name: vedette-check
   - type: report
     parameters:
       template: traditional-json

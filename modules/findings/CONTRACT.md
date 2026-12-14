@@ -836,9 +836,31 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   once per (CVE, product, release line), every device and version on the line sharing it (`PossibleChecker.Research`, one call per
   line; `TestResearch_OneResearchPerLineSharedByDevices`), never per device. The request carries the CVE, a digest of what the box read
   for free (`researchDigest`: whether the record's writer is the vendor's own CNA or a third party, the description, solution and
-  workaround, every product's rows, each row's default status, the references with their tags), the pages the box read, the product's
-  vendor and catalogue name, its versions, line and edition, and the kinds of devices it runs on (`platformsOf`: an inventory kind and
-  a system that names no device), never a device's name, host name or address. The answer (`ResearchAnswer`: verdict, the AI's
+  workaround, every product's rows, each row's default status, the references with their tags), the dates Vedette's own data holds
+  beside the record (`researchFacts`, from the CVE's entry as the match reads it, `researchEntry`, read once per CVE and only when a
+  line is asked: the day the CVE was published, said to be the record's day and not the fix's; for each product the line's own rows
+  name (`keyProduct`: the catalogue product's NVD names, else the key's own, compared as `productid.NormKey`), the first release day
+  of the release line holding an installed release, from endoflife.date (`releaseLineOf`; none for a pre-release build,
+  `notPlainRelease`, as `lineAfterFix`), and the fixed releases NVD or the product's own CNA states (`FixBounds`), at most 8, those
+  nearest the installed release first and the rest counted with where they are, below the first listed or above the last
+  (`nearestFixes`), a release longer than 40 characters counted, never cut, **with no day**: a bound's day is only the latest a
+  source may have stated them (NVD's last change of the CVE, or the day the box read the record), on a test box's data later than
+  CISA's date added for 1,819 of 1,821 listed CVEs and over a year after publication for 1,501, and read as the fix's day it would put
+  a later line before the fix; CISA's exploited-list entry, its date added and required action, never anything of VulnCheck's list,
+  whose data stays on the box; feed text as one clean line (`oneLine`: names at most 60 characters, the action 300); a fact not held
+  is left out; whole facts within 1,500 bytes (`factsBudget`, `wholeFacts`): past it a whole fact is left out, never cut, the fixes
+  before the release lines, as the digest's rows state the fixes too and only the facts give a line's first release day), the pages
+  the box read, the product's vendor and catalogue name, its versions, line and edition, and the kinds of devices it runs on
+  (`platformsOf`: an inventory kind and a system that names no device), never a device's name, host name or address. The facts travel
+  apart from the digest
+  (`ResearchRequest.Facts`, a data block of their own): the ai module never looks a quote up in them, so a quote copied from them is
+  not found and no reading rests on Vedette's own dates as the record's word (`TestResearch_TheFactsGiveTheDatesVedetteHolds`,
+  `TestResearch_AFixBoundsLateDayIsNeverSent`, `TestResearch_AFactVedetteDoesNotHoldIsLeftOut`,
+  `TestResearch_ALongFixListKeepsTheFixesNearestTheLine`, `TestResearch_TheFactsDropAWholeFactPastTheBudget`,
+  `TestResearch_PastTheBudgetTheLinesDayStaysAndTheFixesGo`,
+  `TestResearch_TheFactsAreCleanAndOnlyTheLinesOwn`, `TestResearch_AVulnCheckEntrySendsNothingOfVulnCheck`,
+  `TestResearch_TheFactsTravelApartFromTheDigest`, ai `TestResearch_AQuoteFromTheFactsIsNeverFound`, cmd/vedette
+  `TestPossibleChecker_TheResearchFactsReachTheProviderCleaned`). The answer (`ResearchAnswer`: verdict, the AI's
   confidence and basis, bounds, line, quote, its page, where the box found the quote, every layer's model, tokens, searches and pages)
   becomes the line's reading (P-6, `researchVerdict`: the cited page among the pages the box read, else the record, else the research's
   own page, marked the vendor's by the record's tags or the vendor's host; a "not affected" whose fix the quote or its text names is a
@@ -1443,6 +1465,45 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
   `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
   `oNVDPlatform`).
+- **INV-14vr** NVD's "running on" condition speaks for the systems it names (matcher `swInfo.eval`, closing gate `rangeProofs`;
+  `runsElsewhere`). NVD writes a product affected only on some operating systems either in the product's CPE (`target_sw`: INV-14v)
+  or as a configuration that ANDs the vulnerable product with non-vulnerable operating-system entries ("Chrome running on Android").
+  feeds keeps those systems with the row (`Affected.Platforms`; "*" last when the condition holds anything else: an application, a
+  negated node, a name it cannot read, more systems than it keeps, hardware in the systems' own node) and whether its reader kept the whole condition
+  (`PlatformsRead`; feeds CONTRACT, NVD's running-on systems). Such a row is about builds for other systems only when all of these hold:
+  - feeds read the row with the reader that keeps the whole condition, and the condition names systems alone (no "*");
+  - every system it names is surely one family (`runningOnFamily`: Microsoft's "windows..." products, macOS, iOS and iPadOS,
+    Android, the Linux kernel and the common distributions' OS names), and none is the line's family or one whose builds run on it
+    (`platformsMeet`: an iOS build on a Mac). Chrome OS, Fuchsia, tvOS, watchOS, macOS Server, a network system (Cisco's "ios" is no
+    iPhone OS, Junos, FortiOS) or any other name keeps the row as it is;
+  - the line's system is the one the device's own agent reports (`osReported`: never a system a person set or a guess, in the
+    matcher too), and the line's own CPE states no system;
+  - a line read from a package database is on a Linux device (on another system such a package runs in a Linux environment beside
+    it: WSL, a container), and a distribution's build (`distroBuilt`: its package, the kernel it builds) is one NVD's rows judge
+    (`upstreamJudges`), as `nvdReaches` reads them: otherwise its distribution's data alone judges it;
+  - the CVE is on no exploited list: an exploited CVE's rows read as before, and a person decides;
+  - every NVD row of the CVE that names the row's product or the line is about other systems too (its running-on condition as read
+    here, or its `target_sw`: `otherSystem`). Where NVD gives a row for the device's system, its configurations for other systems
+    may name release lines that row lacks (".NET 10" on macOS and Linux only, beside ".NET 8 and 9" on Windows), so every row reads
+    as before;
+  - the product's own CNA does not speak for the product beside NVD's condition (`vendorSpeaks`: the vendor's word ranks above
+    NVD's): no row of the CVE record from the product's own CNA (`VendorCNA`; NVD's rows are told apart by `PlatformsRead`) names
+    the row's product, the line's, or a product near either (`nearRowsApart`'s rule of names: ".NET 10.0 runtime" beside NVD's
+    ".net") without being limited to a system the device does not run (`otherSystem`), nor was such a row lost. Its rows the match
+    does not compare count too (`Vuln.VendorRecord`: a vendor findings reads with rules of its own, a range in its notation, and the
+    "X lessThan X" rows feeds sets aside beside NVD's). A record that names no such product says nothing of it, and NVD's condition
+    decides, unless the product's own vendor wrote it (NVD's row `VendorCNA`: the record's assigner is the vendor of NVD's product):
+    its record names the product, so no row of it naming one is a word the record reader left out (a group of more rows than it
+    keeps, or of versions it cannot read on entries each limited to some systems), and the row reads as before.
+  Then the matcher reads the row as not applying (No), whatever versions it lists: such rows reach the line through NVD's list
+  (`nvdReaches`, `viaNVD`: `ruledOutByRunningOn`) even when they name exact releases only, and `decide` does not read them as a list
+  of the build's releases that leaves the version undecided (`exactListProves`) nor as a fix it is past; the readings that take a row's fix or affected span as the line's own skip it
+  as they skip a `target_sw` row of another system (`otherSystemRow`: `unlistedLine` and the aside reader's `lineFix`;
+  and the gate's `lineAfterFix`); and when every NVD row naming the line is such a row or one `platformApart` rules out,
+  none lost, the gate has INV-14v's `ProofOtherPlatform` of NVD's format (`Except` the rows' families), noted as read from the
+  systems the product runs on. A row written before the reader kept the whole condition never is one, so nothing changes until NVD's
+  rows are read again. `TestGateShadow_NVDRunningOnOtherSystems`, `TestGateShadow_NVDRunningOnMore`,
+  `TestRunsElsewhere_APackageOnlyOnLinux`, `TestLineAfterFix_RowsOfOtherSystemsProveNothing`, `TestRunningOnFamily`.
 - **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A row of such a list read beside NVD's rows is never set aside by NVD's fix of a line (INV-4a). A record
   every entry of which for the product comes from the product's own CNA with `defaultStatus` "unaffected" (feeds reads it as a
   complete list: `Affected.VendorList`; a third party's "unaffected" is read as unknown, an ADP's is never read so) lists every

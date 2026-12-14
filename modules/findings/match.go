@@ -411,6 +411,9 @@ type DistroFresh struct {
 	Releases  []string
 	ContentAt time.Time
 	Listed    map[string]cveset.Set
+	// Docs and NamesAny are Red Hat's alone (DistroRHEL): the CVEs whose VEX document the box holds at its current copy and has read
+	// for the releases it names, and those of them whose document names some release of Red Hat Enterprise Linux (rhelUnlisted).
+	Docs, NamesAny cveset.Set
 }
 
 // listedHere says the fresh data of distribution d lists the CVE for release (in any package): false when the release is not one it

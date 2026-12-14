@@ -355,7 +355,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   row covering it or an unread row still decide as before. With no row for every device, the starts of the vendor's own model-limited
   rows say where the flaw came in (`olderThanEveryStart`, below). `TestOtherHardware`, `TestMatchAsset_ModelRowsOfOtherHardware`. (`notAffectedByStatements`,
   `TestMatchAsset_VendorStatementsSayOnlyNotAffected`, `TestJuniperRecord_UnaffectedStatementDecidesTheSwitch`,
-  `TestJuniperRecord_NVDAffectedRowBeatsUnaffectedStatement`). Where the vendor's affected ranges start also decides "not affected" (Junos OS only: the one scheme whose
+  `TestJuniperRecord_NVDAffectedRowBeatsUnaffectedStatement`). Only the product's own CNA's unaffected ranges are such statements (feeds
+  `StatementScheme`): a third party's states what it looked at. The vendor's rows speak for a release line they start or end in, or that
+  lies inside one of them (a range from an earlier line to a later one: the kernel's "2.6.12" lessThan "6.1.191" holds 5.0; `namesLine`),
+  and a range that ends at the first release of the version's own train says nothing of that train (`versionscheme.Judge`,
+  `trainFirst`: beside a stable branch's "7.1.5" lessThan "7.2", the kernel's "7.2" lessThan "7.3.4" holds 7.2.1 by release order), while
+  a train's own fix still decides it alone ("6.18" lessThan "6.18.1" beside "6.18" lessThan "6.19" leaves 6.18.63 not affected). For a
+  product without a version scheme the
+  ranges the product's own CNA states unaffected (`Vuln.StatedUnaffected`, feeds INV-35) are read by the generic comparison the same
+  way (`statedUnaffected`): after every other reading left the line undecided or decided it without a proof, a version inside one is not
+  affected, unless a row that names the line (NVD's, the record's, by the line's names or the exploited list's key) may hold it (its
+  comparison is not "no": a range it is inside, an edition the device does not state) or names a product it cannot tell, and unless a
+  row of the product was lost (`lostRow`); a row of the other Mozilla edition that says nothing of the line's own (`unspoken`) is about
+  another build. Such a range reaches the line as a row naming it does (`nvdReaches`, `speakRows`, `entryVendors`), so a record that
+  states only unaffected versions decides the versions it names; the note names the vendor and the range ("Not affected: mozilla's own
+  CVE record states versions from 140.12 on of Firefox not affected"). The closing gate reads the same ranges as the vendor's proofs
+  (`rangeProofs`, `ProofStatedUnaffected`): only the product's own CNA's close a finding; a third party's or an ADP's leave it held.
+  `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`, `TestCVE5Gate_TheVendorsStatedRangeCloses` (cmd/vedette). Where the vendor's affected ranges start also decides "not affected" (Junos OS only: the one scheme whose
   first release of a branch is read, `branchStart`; the proof says "NVD lists" when NVD's rows are the ones read):
   when every one of them has a start and the version is older than the first, and that first start is a release inside its branch
   (Juniper's "23.2 versions from 23.2R2-S1 before 23.2R2-S5"), the flaw came in with it and the older release is not affected
@@ -1385,6 +1401,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   system or for the device's own keeps it out (a complete list may still prove the version outside that row). The matcher's outcome is
   unchanged. `TestGateShadow_TheVendorsCompleteRecordProvesVersionsOutsideItsRanges`,
   `TestGateShadow_TheVendorsRecordLimitedToOtherSystems`, `TestEveryReading_ProvedOnlyByAStatedProof`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA`, feeds `TestAffectedRow_DefaultUnaffected`.
+  A range the product's own CNA states unaffected (`Vuln.StatedUnaffected`) states those versions not affected (`stated_unaffected`,
+  `cve5`, own CNA), beside the affected statements of every row that names the line: the gate closes on it only where no row's
+  statement may hold the version (`shadowStatedUnaffected`, `rangeProofs`). An entry whose unlisted versions are affected states its
+  unaffected ranges as a complete list of the stretches between them (feeds `complementEntry`), so the gate reads it as any such list:
+  Kernel 6.18.63 against CVE-2026-72198 ("6.9" lessThan "7.1" unaffected) closes by the vendor's word
+  (`TestCVE5Golden_TheVendorsUnaffectedRangeClosesAWrongFinding`, cmd/vedette).
 - **INV-14x** A vendor's own notation, a release line and a sibling Windows release are read by the gate only for what they state
   (closing gate: `shadowScheme`, `shadowLine`, `shadowSibling`; the matcher's own outcome is unchanged).
   The vendor's rows read in the product's version scheme (`schemeJudge`) are stated in that notation (its `core/versionscheme` name as the scheme, compared by

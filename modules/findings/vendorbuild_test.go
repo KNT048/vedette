@@ -268,3 +268,30 @@ func TestVendorBuild_EveryRuleReadsOneClassification(t *testing.T) {
 		}
 	}
 }
+
+// A finding the distribution's word opened stays open when the line is later read as a vendor's build (its maintainer came in):
+// the upstream range that places the version past the flaw is about the upstream build, so the gate holds it with
+// origin_other_build and a person decides, also when the version moved. The same finding the upstream ranges opened closes on it.
+func TestGate_DistroOpenedFindingHeldWhenBuildBecomesUpstream(t *testing.T) {
+	t.Parallel()
+	s := silPkg("s-acme", "Acme", "Runtime", "9.1.0", "9.1.0-1", "acme-runtime", "acme|runtime")
+	s.Meta.Maint = "acme.example"
+	a := Asset{ID: "d-1", Name: "host-01", OS: vbNoble, AgentOS: vbNoble, Software: []Software{s}}
+	if in := rowInfo(s, a); !in.upstreamBuild {
+		t.Fatalf("the line is not read as the vendor's build: %+v", in)
+	}
+	v := silKEV("CVE-2026-71130", "Acme", "Runtime", []DistroFix{silRow("ubuntu", "24.04", "acme-runtime", "fixed", "9.2.0-0ubuntu1")},
+		Affected{CPE: "cpe:2.3:a:acme:runtime:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "9.0.0", EndExcl: "9.0.5"}, VendorCNA: true})
+	vulns := map[string]Vuln{v.CVE: v}
+	for _, via := range []Via{ViaDataCorrected, ViaVersionMoved} {
+		f := Finding{ID: "f-1", AssetID: a.ID, CVE: v.CVE, SoftwareID: s.ID, Detected: true, RangeOrigin: RangeNVD, MatchedVersion: "9.1.0"}
+		if g := gateGoneOf(a, deviceLines(a), vulns, nil, f, via, false, nil, silNow); !g.closes() {
+			t.Fatalf("%s: the finding the upstream ranges opened is not closed by them (%s, %s): the case proves nothing", via, g.would, g.cause)
+		}
+		f.RangeOrigin, f.MatchedVersion = RangeDistro, "9.1.0-1"
+		g := gateGoneOf(a, deviceLines(a), vulns, nil, f, via, false, nil, silNow)
+		if g.closes() || g.would != gateWouldHeld || g.cause != string(CauseOriginOtherBuild) {
+			t.Errorf("%s: the finding the distribution's word opened: %s, cause %s, want held with origin_other_build", via, g.would, g.cause)
+		}
+	}
+}

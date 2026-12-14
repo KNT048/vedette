@@ -418,7 +418,9 @@ func (g gateGone) closes() bool {
 // moved past the AI's bounds, the check settled, the matcher decides the pair) is asked of the gate too: the AI never closes. An
 // identity rule is not a proof about this product: held. Rows that name only other products (othersNamed) are held too, why naming
 // them. shared is what the line's readings of the shared research feed state (communityShadow; nil when none): asked beside the
-// steps, it can only name a cause or block (Gate). Only Gate's decision not_affected (gateAsk) closes on data.
+// steps, it can only name a cause or block (Gate). Only Gate's decision not_affected (gateAsk) closes on data. A finding the
+// distribution's word opened (RangeDistro) on a line now read as another party's build is held (origin_other_build), never closed
+// by a statement about the upstream build.
 func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, shared *gateShadow,
 	now time.Time) gateGone {
 	a = a.atNow(now)
@@ -444,8 +446,15 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		return g
 	}
 	gs := gateStepsOf(a, v, winList, f.SoftwareID, now)
-	d, _, producer := gateAsk(a, l.sw, rowInfo(l.sw, a), v, gs, shared)
+	in := rowInfo(l.sw, a)
+	d, _, producer := gateAsk(a, l.sw, in, v, gs, shared)
 	g.producer, g.cause = producer, string(d.Cause)
+	if d.State == GateNotAffected && f.RangeOrigin == RangeDistro && in.build().Kind == OriginUpstream {
+		// the distribution's word opened it, and the line now reads as another party's build (upstreamPackage: its maintainer, its
+		// archive): a statement about the upstream build never closes what the distribution's word opened, a person decides
+		g.would, g.cause = gateWouldHeld, string(CauseOriginOtherBuild)
+		return g
+	}
 	switch {
 	case d.State == GateNotAffected && via == ViaVersionMoved:
 		g.would = gateWouldExit
@@ -455,7 +464,7 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would, g.cause = gateWouldHeld, string(cmp.Or(d.Cause, CauseNoProof))
 		// a finding of a record of other hardware keeps its note whatever holds it (an exploited CVE's other_hardware proof is
 		// refused: exploited_kind), and the held event says it unless the cause names its own reason
-		g.hardware = hardwareNoteOf(a, l.sw, rowInfo(l.sw, a), v)
+		g.hardware = hardwareNoteOf(a, l.sw, in, v)
 		switch {
 		case d.Cause == CauseOthersNamed:
 			g.why = othersNamedWhy(v, gs[0].named, clean(l.sw.Display))

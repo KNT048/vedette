@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -278,24 +279,80 @@ FROM json_each(?) j`, string(ids))
 // advisory, its release notes.
 var fixRefTags = []string{"patch", "vendor-advisory", "release-notes"}
 
-// FixReferenced says which of cves have a reference the CVE record's own CNA tagged with one of fixRefTags (feeds_cve_ref of source
-// OriginCNA, kept while NVD lists none for the CVE). NVD's tags are its analysts' reading of any reference, a third party's fork's commit
-// included, so they are not read. findings reads it beside the rows of the product's own vendor's record: that vendor states a fix
-// exists (findings fixKnown). One primary-key range read per CVE.
-func (s *Store) FixReferenced(ctx context.Context, cves []string) (map[string]bool, error) {
+// FixRef is how strongly a CVE record's own CNA states that a fix was shipped through the tags of its references (FixReferenced).
+type FixRef uint8
+
+const (
+	// FixRefAdvisory means a reference is tagged vendor advisory, none patch or release notes. An advisory may give a workaround only, so
+	// alone it does not say a fix exists (findings reads it only beside a release of the version's own line the version is past).
+	FixRefAdvisory FixRef = 1
+	// FixRefShipped means a reference is tagged patch or release notes, the fix itself or the release that carries it.
+	FixRefShipped FixRef = 2
+)
+
+// cnaFixLevel is what the published record r's own CNA states with the tags of its references (fixRefTags, read as FixReferenced reads
+// a stored tag: "Vendor Advisory" is vendor-advisory): FixRefShipped, FixRefAdvisory, or 0. An ADP's references are not the vendor's
+// word. The record reader stores it (feeds_cve.cna_fix_ref) whatever NVD has: NVD's copies of the references carry its analysts' tags.
+func cnaFixLevel(r CVERecord) FixRef {
+	if r.State != RecordPublished {
+		return 0
+	}
+	var level FixRef
+	for _, ref := range r.Refs {
+		if ref.Source != OriginCNA {
+			continue
+		}
+		for _, t := range ref.Tags {
+			switch strings.ToLower(strings.ReplaceAll(strings.TrimSpace(t), " ", "-")) {
+			case "patch", "release-notes":
+				return FixRefShipped
+			case "vendor-advisory":
+				level = FixRefAdvisory
+			}
+		}
+	}
+	return level
+}
+
+// FixReferenced says, for each of cves whose CVE record's own CNA tagged a reference with one of fixRefTags, how strongly (FixRef): the
+// record reader's mark (feeds_cve.cna_fix_ref, cnaFixLevel, kept whatever NVD has), or FixRefShipped for a stored reference of source
+// OriginCNA with any of those tags (kept while NVD lists none for the CVE; a box whose records the current reader has not read yet reads
+// so too). NVD's tags are its analysts' reading of any reference, a third party's fork's commit included, so they are not read.
+// findings reads it beside the rows of the product's own vendor's record: that vendor states a fix exists (findings fixKnown). One
+// primary-key read and one range read per CVE.
+func (s *Store) FixReferenced(ctx context.Context, cves []string) (map[string]FixRef, error) {
+	out := map[string]FixRef{}
 	if len(cves) == 0 {
-		return map[string]bool{}, nil
+		return out, nil
 	}
 	ids, err := json.Marshal(cves)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: fix references: %w", err)
 	}
-	got, err := stringSet(ctx, s.db.Reader(), `SELECT j.value FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM feeds_cve_ref r, json_each(r.tags) t
-WHERE r.cve = j.value AND r.source = '`+OriginCNA+`' AND lower(replace(trim(t.value), ' ', '-')) IN ('`+strings.Join(fixRefTags, `', '`)+`'))`, string(ids))
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT j.value, max(ifnull((SELECT c.cna_fix_ref FROM feeds_cve c WHERE c.cve = j.value), 0),
+CASE WHEN EXISTS (SELECT 1 FROM feeds_cve_ref r, json_each(r.tags) t WHERE r.cve = j.value AND r.source = '`+OriginCNA+`'
+AND lower(replace(trim(t.value), ' ', '-')) IN ('`+strings.Join(fixRefTags, `', '`)+`')) THEN `+strconv.Itoa(int(FixRefShipped))+` ELSE 0 END)
+FROM json_each(?) j`, string(ids))
 	if err != nil {
 		return nil, fmt.Errorf("feeds: fix references: %w", err)
 	}
-	return got, nil
+	for rows.Next() {
+		var cve string
+		var level int
+		if err := rows.Scan(&cve, &level); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: fix references: %w", err)
+		}
+		if level >= int(FixRefShipped) {
+			out[cve] = FixRefShipped
+		} else if level == int(FixRefAdvisory) {
+			out[cve] = FixRefAdvisory
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: fix references: %w", err)
+	}
+	return out, nil
 }
 
 // unsupportedMark is how a CVE record's description carries the CVE Program's unsupported-when-assigned tag: the program has the

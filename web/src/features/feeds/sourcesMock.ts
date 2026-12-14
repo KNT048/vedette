@@ -35,6 +35,8 @@ const DEFS: Def[] = [
   // Vendor statements per release line (which lines a CVE affects), and release-line support and first release dates (never a CVE verdict on their own)
   { id: 'oracle-cpu-csaf', name: 'Oracle release lines', kind: 'vulnerabilities', format: 'json', url: 'https://www.oracle.com/a/tech/docs/security-alerts/oracle-cpu-csaf-rss.xml', license: 'Oracle Critical Patch Update, Critical Security Patch Update and Security Alert CSAF documents (TLP:WHITE), Oracle Terms of Use. Facts only: CVE ids, release lines and the newest affected release; no text is kept.', records: 348 },
   { id: 'nodejs-security-wg', name: 'Node.js release lines', kind: 'vulnerabilities', format: 'json', url: 'https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json', license: 'MIT, Node.js security working group (nodejs/security-wg). Facts only: CVE ids and the affected and patched release lines.', records: 186 },
+  // Reviewed ecosystem databases (below the vendor's word, above NVD): GitHub's reviewed advisories and the Go vulnerability database, per Go module of a catalogue product
+  { id: 'osv-go', name: 'Go advisories, reviewed', kind: 'vulnerabilities', format: 'json', url: 'https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip', license: 'CC BY 4.0, GitHub Advisory Database (reviewed advisories) and Go Vulnerability Database, converted by OSV.dev. Facts only: CVE ids, module names and the affected and fixed releases.', records: 24 },
   { id: 'cve-cna-list', name: 'CVE Program CNA list', kind: 'vulnerabilities', format: 'json', url: 'https://raw.githubusercontent.com/CVEProject/cve-website/main/src/assets/data/CNAsList.json', license: "CVE Program Terms of Use (cve.org). Facts only: each CNA's short name, organization name, whether it may be a vendor and the registrable domains of its addresses; no address is kept.", records: 568 },
   { id: 'endoflife-date', name: 'endoflife.date release support', kind: 'vulnerabilities', format: 'json', url: 'https://endoflife.date/api/v1/products/full', license: 'MIT, endoflife.date. Facts only: release lines, their first release and support dates; never a CVE verdict on its own.', records: 23 },
   { id: 'nvd-fix-history', name: 'NVD fix dates', kind: 'vulnerabilities', format: 'json', url: 'https://services.nvd.nist.gov/rest/json/cvehistory/2.0', license: 'Public domain. This product uses the NVD API but is not endorsed or certified by the NVD.', records: 1214 },
@@ -86,6 +88,7 @@ const HELD: Record<string, string> = {
   'alma-osv': 'Counts one record per package, release and CVE: 236 exploited CVEs.',
   'oracle-cpu-csaf': 'Per release line, 186 catalogue CVEs (1,216 line statements).',
   'nodejs-security-wg': 'Per release line, 160 catalogue CVEs (412 line statements).',
+  'osv-go': 'Reviewed affected ranges of 24 catalogue CVEs (24 ranges).',
   'endoflife-date': 'Support dates of 23 release lines, to tell which lines a vendor still assesses; first release days of 4,812 release lines named by CPE, one fact of a not-affected proof. Never a CVE verdict on its own.',
   'nvd-fix-history': 'The day NVD first stated the fixes of 1,214 CVEs, one fact of a not-affected proof. Never a CVE verdict on its own.',
   'windows-releases': "6 Windows releases on Microsoft's release information pages, with 412 monthly updates, the newest of 11 Nov 2026.",

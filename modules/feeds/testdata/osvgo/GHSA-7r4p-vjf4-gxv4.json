@@ -1,0 +1,56 @@
+{
+ "schema_version": "1.9.0",
+ "id": "GHSA-7r4p-vjf4-gxv4",
+ "published": "2026-03-06T23:38:44Z",
+ "modified": "2026-03-23T04:56:09.052625584Z",
+ "aliases": [
+  "CVE-2026-30851",
+  "GO-2026-4639"
+ ],
+ "summary": "Caddy forward_auth copy_headers Does Not Strip Client-Supplied Headers, Allowing Identity Injection and Privilege Escalation",
+ "affected": [
+  {
+   "package": {
+    "name": "github.com/caddyserver/caddy/v2/modules/caddyhttp/reverseproxy",
+    "ecosystem": "Go",
+    "purl": "pkg:golang/github.com/caddyserver/caddy/v2/modules/caddyhttp/reverseproxy"
+   },
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "2.10.0"
+      },
+      {
+       "fixed": "2.11.2"
+      }
+     ]
+    }
+   ],
+   "database_specific": {
+    "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/03/GHSA-7r4p-vjf4-gxv4/GHSA-7r4p-vjf4-gxv4.json"
+   }
+  }
+ ],
+ "references": [
+  {
+   "type": "WEB",
+   "url": "https://github.com/caddyserver/caddy/security/advisories/GHSA-7r4p-vjf4-gxv4"
+  },
+  {
+   "type": "ADVISORY",
+   "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-30851"
+  }
+ ],
+ "database_specific": {
+  "cwe_ids": [
+   "CWE-287",
+   "CWE-345"
+  ],
+  "github_reviewed": true,
+  "github_reviewed_at": "2026-03-06T23:38:44Z",
+  "nvd_published_at": "2026-03-07T17:15:52Z",
+  "severity": "HIGH"
+ }
+}

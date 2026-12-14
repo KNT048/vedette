@@ -295,6 +295,21 @@ type line struct {
 	reading *Reading
 }
 
+// readRow is the row of line l the match compared at version ver: a line read twice (an older install beside the newer one) has a row
+// per reading under one id, and what decided a finding of the older one is read at its version, not at the line's effective reading
+// (.NET 6.0.16 beside 6.0.25: NVD's range holds 6.0.16, while a vendor's fix at 6.0.21 rules 6.0.25 out).
+func readRow(a Asset, l line, ver string) Software {
+	if ver == "" || ver == l.sw.Version {
+		return l.sw
+	}
+	for _, s := range a.Software {
+		if s.ID == l.sw.ID && s.Version == ver {
+			return s
+		}
+	}
+	return l.sw
+}
+
 // deviceLines is the effective reading of each software line of a, by id (the first row of an id is its effective reading; the
 // others are readings the resolver keeps for matching), plus the network OS the device states without a line.
 func deviceLines(a Asset) map[string]line {
@@ -370,10 +385,11 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 	}
 	d.Fix = FixOf(a, l.sw, v)
 	if d.Basis != DetectScan && d.Basis != DetectPackage {
-		in := swInfoOn(l.sw, a)
-		if lr := lineJudge(a, l.sw, in, v); lr.decides() { // a vendor's release-line statement or a reviewed database decided it (M-13)
+		sw := readRow(a, l, d.MatchedVersion) // the reading the match compared: a line read twice has a row per reading
+		in := swInfoOn(sw, a)
+		if lr := lineJudge(a, sw, in, v); lr.decides() { // a vendor's release-line statement or a reviewed database decided it (M-13)
 			d.RangeOrigin = lr.origin()
-		} else if r, ok := schemeJudge(a, l.sw, in, v); ok && r.origin != "" { // the vendor's rows decided it
+		} else if r, ok := schemeJudge(a, sw, in, v); ok && r.origin != "" { // the vendor's rows decided it
 			d.RangeOrigin = r.origin
 		} else if d.RangeOrigin == RangeNVD && recordDecided(in, v) {
 			d.RangeOrigin = RangeCNA

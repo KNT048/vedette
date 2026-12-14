@@ -479,6 +479,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   end, for a CVE on no exploited list, opens no finding (as NVD's open ranges, `viaNVD`'s bounded rule).
   `TestLineJudge_ReviewedDatabaseGolden`, `TestLineJudge_ReviewedDatabaseSilence`, `TestLineJudge_ReviewedDatabaseAlpinePackage`,
   `TestLineJudge_ReviewedDatabaseLastAffectedIsNoFix`, `TestLineJudge_ReviewedDatabaseUnproved`, `TestLineJudge_ReviewedDatabaseOrigin`.
+  A source listing `fixed_release` (Microsoft's .NET release data, feeds `dotnet-releases`, rank `vendor`) states one way that a release
+  line is fixed from a release on: a plain release of the line at or past the row's fix is fixed (a vendor's proof, `ProofFixedAt` from
+  the fix on the line), one below it is not stated (never affected: Microsoft's list of a release's fixes also holds the SDK's CVEs,
+  CVE-2026-58649 in 8.0.31), and the line counts as listed. Its fix holds only when no NVD row (or the record's, where NVD has none)
+  covers the version, as a reviewed database's. Its convention rows (`explicit` false) hold as every convention does (fresh, not older
+  than the CVE, no NVD row covering the version, never a proof) and, with line-sources.json `convention_needs_ranges`
+  (`LineCover.NeedsRanges`), only where an NVD or record row names the product (`productRows`): a CVE no one else assessed is not decided
+  by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
@@ -1500,6 +1508,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   source of the product states a fixed release for the version's own part of it and none of those rows holds the version
   (`lineFixStated`: a vendor's row of the version's release line; a reviewed database's agreeing ranges that span the version's major
   version; never while the line sources' own verdict is affected, not public yet or held by a clash; `TestPastAffected_ReviewedDatabaseFix`).
+  Never where a line source of the product states, on the version's own release line, a fix above the version or one it cannot compare
+  (`laterFixStated`: a source above NVD says the version may still be affected, and a one-way fixed release states no verdict below its
+  fix; NVD's rows of CVE-2026-118747 end at 8.0.2 on .NET 8.0, Microsoft fixed 8.0 in 8.0.34; `TestPastAffected_LaterFixStated`).
   A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
   and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
   release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it

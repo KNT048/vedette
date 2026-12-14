@@ -12,8 +12,8 @@ import (
 func TestLineSourceNamesAgree(t *testing.T) {
 	t.Parallel()
 	if feeds.RankVendor != findings.LineRankVendor || feeds.RankReviewedDatabase != findings.LineRankReviewedDatabase ||
-		feeds.ListedOSVRanges != findings.ListedOSVRanges {
-		t.Fatalf("feeds %q %q %q, findings %q %q %q", feeds.RankVendor, feeds.RankReviewedDatabase, feeds.ListedOSVRanges,
-			findings.LineRankVendor, findings.LineRankReviewedDatabase, findings.ListedOSVRanges)
+		feeds.ListedOSVRanges != findings.ListedOSVRanges || feeds.ListedFixedRelease != findings.ListedFixedRelease {
+		t.Fatalf("feeds %q %q %q %q, findings %q %q %q %q", feeds.RankVendor, feeds.RankReviewedDatabase, feeds.ListedOSVRanges, feeds.ListedFixedRelease,
+			findings.LineRankVendor, findings.LineRankReviewedDatabase, findings.ListedOSVRanges, findings.ListedFixedRelease)
 	}
 }

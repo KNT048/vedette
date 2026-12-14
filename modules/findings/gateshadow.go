@@ -162,6 +162,18 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 		status = "not_affected"
 	}
 	decided := DistroFix{Distro: distro, Release: cmp.Or(d.from, d.release), Package: d.pkg, Status: status, Pro: d.pro, Fixed: d.fixed}
+	// the rows about the installation's package: its source package's, or when its streams' rows decided it (streamJudge) theirs, and a
+	// kernel's release's own beside them
+	about := func(f DistroFix) bool { return f.Package == d.pkg }
+	if streamSpeaks(in, v) {
+		keys := streamKeys(in)
+		about = func(f DistroFix) bool {
+			return slices.Contains(keys, f.Package) || kernelSource(d.pkg) && f.Package == d.pkg
+		}
+	}
+	if d.stream != "" { // a stream's word: about its own builds (rowBuilds), never Ubuntu Pro's ESM pocket
+		decided.Package, decided.Pro = streamPackage(d.pkg, d.stream), false
+	}
 	p := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatDistroTracker, Publisher: d.name, Ref: DistroSource(d.name)},
 		Scope: Scope{Product: ProductRef{Vendor: distro, Product: d.pkg}, Origin: OriginSet{Builds: rowBuilds(decided, v.Distro)}, Platform: PlatformSet{Any: true}}}
 	switch d.kind {
@@ -180,7 +192,7 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 		// a stated "not affected" outranks Ubuntu's OSV record without a fixed event (which mixes "needed", "deferred" and "needs
 		// triage": chooseInRelease), so only a fixed release has an "affected, no fix yet" beside it that disagrees; Red Hat's "under
 		// investigation" never does (disagreeing: a fixed release of the package is the later word)
-		if f.Distro != distro || f.Package != d.pkg || f.Release != d.release || f.Status != distroTriage && (f.Status != "open" || d.kind == distroNotAffected) ||
+		if f.Distro != distro || !about(f) || f.Release != d.release || f.Status != distroTriage && (f.Status != "open" || d.kind == distroNotAffected) ||
 			f.Status == distroTriage && distro == DistroRHEL {
 			continue
 		}
@@ -217,6 +229,12 @@ func rowBuilds(f DistroFix, rows []DistroFix) []Origin {
 	if f.Distro != "ubuntu" {
 		return []Origin{b}
 	}
+	if pkg, s, ok := streamOfKey(f.Package); ok { // a row of one of Ubuntu Pro's streams: its own builds only (ubuntustream.go)
+		if !kernelSource(pkg) {
+			b.Pocket = streamPocket[s] // a userland build of the stream carries its mark (packageBuild)
+		}
+		return []Origin{b} // a kernel's mark is its name: the proof's product (the stream's kernel source) scopes it
+	}
 	esm := b
 	esm.Pocket = pocketESM
 	switch {
@@ -251,14 +269,20 @@ var ubuntuESMRE = regexp.MustCompile(`[+~]esm[0-9]+`)
 
 // packageBuild is the build of distribution origin o that package release ver is: of the release its revision is marked for
 // (markedRelease: a build left from the release the device was upgraded from is that release's), and on Ubuntu of the release's Pro
-// pocket when its revision carries the ESM mark. Any other origin is o.
+// pocket when its revision carries the ESM mark, or of its FIPS streams' pocket when it carries their mark (fipsBuild: no row of the
+// release's own speaks for it, ubuntustream.go). Any other origin is o.
 func packageBuild(o Origin, ver string) Origin {
 	if o.Kind != OriginDistro {
 		return o
 	}
 	o.Release = markedRelease(o.Distro, o.Release, ver)
-	if o.Distro == "ubuntu" && ubuntuESMRE.MatchString(debver.Revision(ver)) {
-		o.Pocket = pocketESM
+	if o.Distro == "ubuntu" {
+		switch rev := debver.Revision(ver); {
+		case fipsBuild(rev):
+			o.Pocket = familyPocket[familyFIPS]
+		case ubuntuESMRE.MatchString(rev):
+			o.Pocket = pocketESM
+		}
 	}
 	return o
 }

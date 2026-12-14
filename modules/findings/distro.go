@@ -97,7 +97,9 @@ type distroAnswer struct {
 	from    string // the release of the row that decided when it is another than the device's (an Alpine fix of a later branch), else ""
 	fixed   string // the fixed version (fixed here, needed)
 	pro     bool   // the fix is in Ubuntu Pro (ESM) only; affected with no fix: tracked in an Ubuntu Pro pocket only
-	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
+	// stream is the Ubuntu Pro stream of other builds whose row decided ("fips-updates", streamJudge), "" for the release's own word
+	stream string
+	reason string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
 	// clash is, for distroNeeded with no fixed release, the status of the row that states the build affected ("open") or being triaged
 	// beside a fixed release it is at or above (clashFix); "" otherwise.
 	clash, clashFix string
@@ -170,11 +172,19 @@ func distroRows(a Asset) (d *distroData, release string, pkgs []string) {
 		return d, "", nil
 	}
 	for _, s := range a.Software {
-		_, src, ok := d.pkgOf(s, osName)
+		ver, src, ok := d.pkgOf(s, osName)
 		if !ok || d.kernelPart(s) {
 			continue
 		}
-		pkgs = append(pkgs, d.source(src))
+		pkg := d.source(src)
+		pkgs = append(pkgs, pkg)
+		if d == ubuntuData && s.Packaged && s.builtBy() == "agent" {
+			if fam := ubuntuFamilyOf(pkg, ver); fam != familyNone { // a build of Ubuntu Pro's streams: their rows are asked for by their keys
+				for _, st := range familyStreams[fam] {
+					pkgs = append(pkgs, streamPackage(pkg, st))
+				}
+			}
+		}
 	}
 	return d, release, pkgs
 }
@@ -441,6 +451,9 @@ func distroDecides(in swInfo, v Vuln) bool {
 	if d == "" || rel == "" || !v.DistroOn[d] {
 		return false
 	}
+	if streamSpeaks(in, v) { // a build of one of Ubuntu Pro's streams, which its streams' data speaks of (streamJudge)
+		return true
+	}
 	pkg := securitySource(d, in.pkgSrc)
 	if pkg == "linux" || strings.HasPrefix(pkg, "linux-") {
 		return ownBuild(d, pkg, in.pkgVer, false)
@@ -468,6 +481,9 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		return distroAnswer{}, false
 	}
 	pkg := d.source(in.pkgSrc)
+	if r := streamJudge(in, v); r.has { // a build of one of Ubuntu Pro's streams its data speaks of: only those streams decide it
+		return r.a, r.ok
+	}
 	var rows []DistroFix
 	for _, f := range v.Distro {
 		// Red Hat's statement of the release's package with no build is about the family's own plain build only (rpmStatementSpeaksFor):
@@ -480,6 +496,13 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 	if !ok { // no word on the device's release: it may be one published after every fix the data lists
 		return distroReleasedAfterFix(in, v, d, pkg, ver, rows)
 	}
+	return rowVerdict(in, d, pkg, ver, f, rows)
+}
+
+// rowVerdict is the word of row f, the row of rows (the data's rows of source package pkg) that decides the installed release ver on the
+// device's release (distroData.choose), read through adapter d; ok is false when it decides nothing (a fixed release about another build,
+// a build that is not the distribution's own, a triage).
+func rowVerdict(in swInfo, d *distroData, pkg, ver string, f DistroFix, rows []DistroFix) (distroAnswer, bool) {
 	a := distroAnswer{pkg: pkg, name: d.name, release: cmp.Or(in.pkgRel, f.Release)}
 	if f.Release != a.release {
 		a.from = f.Release
@@ -650,17 +673,18 @@ func noUpdateWords(name, reason string) string {
 // distroMatch is matchOne's result for a row the distribution has a word on.
 func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now time.Time) (Match, outcome) {
 	src := DistroSource(d.name)
+	stream := streamLabel(d) // " (Ubuntu Pro FIPS-updates)": the word of one of Ubuntu Pro's streams, about its own builds
 	if d.kind != distroNeeded {
-		note := fmt.Sprintf("Not affected: %s %s fixed %s in %s %s, and this device has %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
-			d.name, d.release, v.CVE, clean(d.pkg), clean(d.fixed), clean(in.pkgVer), src)
+		note := fmt.Sprintf("Not affected: %s %s fixed %s in %s %s%s, and this device has %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
+			d.name, d.release, v.CVE, clean(d.pkg), clean(d.fixed), stream, clean(in.pkgVer), src)
 		provedOn := strings.TrimSpace(in.pkgVer)
 		if d.kind == distroReleasedAfter {
 			note = "Not affected: " + afterFixWords(in, v, d) + " Vedette closed this by itself and reopens it if a later match says the device is affected."
 		}
 		if d.kind == distroNotAffected { // the distribution's word on the package, no version compared
 			provedOn = ""
-			note = fmt.Sprintf("Not affected: %s says its %s package of %s %s is not affected by %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
-				d.name, clean(d.pkg), d.name, d.release, v.CVE, src)
+			note = fmt.Sprintf("Not affected: %s says its %s package of %s %s%s is not affected by %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
+				d.name, clean(d.pkg), d.name, d.release, stream, v.CVE, src)
 		}
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, provedOn: provedOn,
 			gate: shadowDistro(in, v, d)}, outNotAffected
@@ -669,8 +693,8 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 	if v.Ransomware || v.EPSS >= 0.5 {
 		m.Severity = SeverityCritical
 	}
-	pro := ""
-	if d.pro {
+	pro := stream
+	if pro == "" && d.pro {
 		pro = " (Ubuntu Pro)"
 	}
 	if d.from != "" { // the fix of another branch decides (alpineFixBranch): say which
@@ -690,8 +714,17 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 			if d.clash == distroTriage {
 				word = "still being triaged"
 			}
-			said = fmt.Sprintf("%s fixed %s in %s %s, but its data also lists this build as %s (%s)", d.name, v.CVE, clean(d.pkg), clean(d.clashFix), word, src)
+			said = fmt.Sprintf("%s fixed %s in %s %s%s, but its data also lists this build as %s (%s)", d.name, v.CVE, clean(d.pkg), clean(d.clashFix), stream, word, src)
 			until = fmt.Sprintf("so it stays open until %s's data agrees.", d.name)
+		} else if stream != "" { // a stream's build: its fix comes in that stream
+			w := streamWords[d.stream]
+			said = fmt.Sprintf("%s lists its %s package of %s %s as affected by %s in %s, with no fixed release yet (%s)",
+				d.name, clean(d.pkg), d.name, d.release, v.CVE, w, src)
+			if r := noUpdateWords(d.name, d.reason); r != "" { // until: a fixed package may not come (set above)
+				said = fmt.Sprintf("%s lists its %s package of %s %s as affected by %s in %s and %s (%s)", d.name, clean(d.pkg), d.name, d.release, v.CVE, w, r, src)
+			} else {
+				until = fmt.Sprintf("so this device has the flaw until %s publishes a fixed package in %s and the device installs it.", d.name, w)
+			}
 		} else if d.pro { // the release's package is tracked in an Ubuntu Pro pocket only: no public fix is promised
 			said = fmt.Sprintf("%s lists its %s package of %s %s as affected by %s in Ubuntu Pro (ESM), with no fixed release yet (%s)",
 				d.name, clean(d.pkg), d.name, d.release, v.CVE, src)
@@ -755,6 +788,9 @@ var DistroSilences = []string{DistroOtherPackages, DistroOtherReleases, DistroOt
 func distroSpeaks(in swInfo, v Vuln) bool {
 	if len(in.pkgAlso) > 0 { // a row that stands for the binaries of one source rpm (sourcenames.go)
 		return groupSpeaks(in, v)
+	}
+	if streamSpeaks(in, v) { // a build of one of Ubuntu Pro's streams, which its streams' data speaks of (streamJudge)
+		return true
 	}
 	d, pkg, ok := ownPackage(in)
 	if !ok || len(v.Distro) == 0 {
@@ -862,6 +898,9 @@ func distroSilence(in swInfo, v Vuln) string {
 			return DistroNoFixYet
 		}
 		return ""
+	}
+	if r := streamJudge(in, v); r.has { // its streams' rows speak of it and decide nothing: a triage, or members that disagree
+		return r.cause
 	}
 	if d.silenceAsks && !distroLoaded(d, v) {
 		return DistroNoData // no word, and its feeds are off or one of them holds nothing yet

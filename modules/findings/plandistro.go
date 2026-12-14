@@ -141,8 +141,13 @@ func debReleaseOf(v string) string {
 // 3.5.1-1+deb13u1, its own release's fix may be in it). Never a kernel's of another upstream release, which is another kernel series.
 // Comparing an earlier build only opens: it can never reach or pass the fix.
 func debApplies(distro string) func(pkg, release, installed, fixed string) bool {
+	return debAppliesBy(distro, func(pkg, v string) bool { return ownBuild(distro, pkg, v, false) })
+}
+
+// debAppliesBy is debApplies with own as the rule of the distribution's own build (an Ubuntu Pro stream's build: ubuntuStreamData).
+func debAppliesBy(distro string, own func(pkg, v string) bool) func(pkg, release, installed, fixed string) bool {
 	return func(pkg, release, installed, fixed string) bool {
-		if !ownBuild(distro, pkg, installed, false) {
+		if !own(pkg, installed) {
 			return false
 		}
 		if debver.SameUpstream(installed, fixed) || debianKernelMoves(distro, pkg, installed, fixed) {

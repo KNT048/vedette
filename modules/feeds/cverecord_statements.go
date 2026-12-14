@@ -254,7 +254,7 @@ func mergeUnaffected(spans []unaffectedSpan) ([]unaffectedSpan, bool) {
 		switch {
 		case !ok:
 			return nil, false
-		case c == 0 && s.start != cur.end && !(cur.line && firstPreRelease(s.start, cur.end)):
+		case c == 0 && s.start != cur.end && (!cur.line || !firstPreRelease(s.start, cur.end)):
 			return nil, false // equal numbers, other texts ("3.0.5" and "3.0.5-h1"): no order to trust
 		case c > 0:
 			out = append(out, s)

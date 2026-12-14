@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -414,7 +415,7 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 func TestCVE5Golden_RealRecords(t *testing.T) {
 	t.Parallel()
 	read := func(cve string) []byte {
-		b, err := os.ReadFile(filepath.Join("testdata", "cve5", cve+".json"))
+		b, err := fs.ReadFile(os.DirFS(filepath.Join("testdata", "cve5")), cve+".json")
 		if err != nil {
 			t.Fatal(err)
 		}

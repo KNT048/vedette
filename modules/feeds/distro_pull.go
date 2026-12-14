@@ -873,7 +873,7 @@ func (s *Store) redhatFresh(ctx context.Context, url string) (FreshDistro, bool,
 		return FreshDistro{}, false, nil
 	}
 	fd := FreshDistro{Releases: slices.Clone(RHELFreshReleases), ContentAt: listAt, Listed: map[string]cveset.Set{}}
-	var docs, any []uint64
+	var docs, namesAny []uint64
 	byRelease := map[string][]uint64{}
 	for c, named := range mem.Named {
 		key, ok := cveset.Key(c)
@@ -882,7 +882,7 @@ func (s *Store) redhatFresh(ctx context.Context, url string) (FreshDistro, bool,
 		}
 		docs = append(docs, key)
 		if len(named) > 0 {
-			any = append(any, key)
+			namesAny = append(namesAny, key)
 		}
 		for _, r := range named {
 			byRelease[r] = append(byRelease[r], key)
@@ -900,7 +900,7 @@ func (s *Store) redhatFresh(ctx context.Context, url string) (FreshDistro, bool,
 	if latest.Before(fd.ContentAt) {
 		fd.ContentAt = latest
 	}
-	fd.Docs, fd.NamesAny = cveset.Of(docs), cveset.Of(any)
+	fd.Docs, fd.NamesAny = cveset.Of(docs), cveset.Of(namesAny)
 	for _, r := range fd.Releases {
 		fd.Listed[r] = cveset.Of(byRelease[r])
 	}

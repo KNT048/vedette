@@ -42,6 +42,7 @@ func TestParseNVD_MarksARunningOnConditionWithMoreThanSystems(t *testing.T) {
 		nvdRunningOnRecord("CVE-2026-40005", false, os("google", "android"), "cpe:2.3:h:google:pixel_8:-:*:*:*:*:*:*:*"),
 		nvdRunningOnRecord("CVE-2026-40006", false, os("apple", "iphone_os"), "cpe:2.3:o:*:anything:-:*:*:*:*:*:*:*"),
 		nvdRunningOnRecord("CVE-2026-40007", false, "cpe:2.3:a:wordpress:wordpress:*:*:*:*:*:*:*:*"),
+		strings.Replace(nvdRunningOnRecord("CVE-2026-40008", true, os("google", "android")), `"vulnerable":false`, `"vulnerable":true`, 1),
 	}
 	d, err := ParseNVD([]byte(fmt.Sprintf(`{"totalResults":%d,"vulnerabilities":[%s]}`, len(recs), strings.Join(recs, ","))))
 	if err != nil {
@@ -64,6 +65,7 @@ func TestParseNVD_MarksARunningOnConditionWithMoreThanSystems(t *testing.T) {
 		{"google:android"},
 		{"apple:iphone_os", PlatformsMore},
 		{PlatformsMore},
+		{PlatformsMore}, // a negated node of vulnerable entries only
 	} {
 		r := d.Records[i]
 		if len(r.Platforms) != len(r.Affected) || len(r.Affected) != 2 {
@@ -229,5 +231,23 @@ func TestNVDPlatforms_AWalkIsOwedForRowsWrittenBefore(t *testing.T) {
 	}
 	if !strings.HasSuffix(walkReaderURL(url), "#nvd-3") {
 		t.Errorf("reader %s", walkReaderURL(url))
+	}
+}
+
+// The rows of the product's own CNA that the generic comparison does not read (a vendor findings reads with its own rules, a range in
+// the vendor's notation) reach findings by their names and systems (MatchRead.VendorUnread); a row the comparison reads, a third
+// party's and NVD's do not. Names are as stored (lower case).
+func TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead(t *testing.T) {
+	t.Parallel()
+	rows := []Range{
+		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "microsoft", Product: "net100runtime", StartIncl: "10.0.0", EndExcl: "10.0.5", VersionType: "custom", VendorCNA: true},
+		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "acme", Product: "widget", EndExcl: "2.0", VersionType: "vendor:custom", VendorCNA: true},
+		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "acme", Product: "gadget", EndExcl: "2.0", VersionType: "semver", VendorCNA: true},
+		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "microsoft", Product: "teams", EndExcl: "2.0", VersionType: "custom"},
+		{CVE: "CVE-2026-40010", Origin: OriginNVD, Part: "a", Vendor: "microsoft", Product: ".net", CPE: "cpe:2.3:a:microsoft:.net:*:*:*:*:*:*:*:*", EndExcl: "10.0.5", VendorCNA: true},
+	}
+	got := vendorUnread(rows)
+	if len(got) != 2 || !strings.Contains(got[0].CPE, ":microsoft:") || !strings.Contains(got[1].CPE, ":acme:widget:") {
+		t.Fatalf("vendor rows the match does not read: %+v", got)
 	}
 }

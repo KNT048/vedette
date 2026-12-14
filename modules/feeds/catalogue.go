@@ -912,6 +912,10 @@ type MatchRead struct {
 	// CVE record's rows of a product that has a scheme, NVD's rows of a product NVD writes in the vendor's notation, and for a product
 	// whose vendor states its releases in the description (Described) the rows the description gives.
 	Schemed []Range
+	// VendorUnread are the rows of the CVE record its product's own CNA wrote (Range.VendorCNA) that Ranges does not hand to the
+	// generic comparison (recordSkipped, or kept in the vendor's notation), as RecordRow names them: findings reads only their products
+	// and systems, so the vendor's word on which systems a product is affected on still ranks above NVD's running-on condition.
+	VendorUnread []AffectedRow
 	// Stamp is the CVE's record stamp (RecordStamps); "" when the catalogue does not hold the CVE.
 	Stamp string
 }
@@ -944,6 +948,7 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 					}
 				}
 				m.Schemed = schemeRows(per, nvdNamed)
+				m.VendorUnread = vendorUnread(per)
 				if slices.ContainsFunc(per, func(r Range) bool { return r.Origin != OriginNVD && describedProduct(r) }) {
 					worded = append(worded, per)
 				}
@@ -977,6 +982,20 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 		}
 	}
 	return out, nil
+}
+
+// vendorUnread is MatchRead's VendorUnread of one CVE's rows: the product's own CNA's rows the generic comparison does not read.
+func vendorUnread(rows []Range) []AffectedRow {
+	var out []AffectedRow
+	for _, r := range rows {
+		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) {
+			continue
+		}
+		if row, ok := r.RecordRow(); ok {
+			out = append(out, row)
+		}
+	}
+	return out
 }
 
 // unlistedUnaffected is MatchRead's Unlisted and Lists of one CVE's rows (by CVE, then as stored): the names of every CNA row that states
@@ -1198,6 +1217,13 @@ func (r Range) MatchRow() (AffectedRow, bool) {
 	if recordSkipped(r) {
 		return AffectedRow{}, false
 	}
+	return r.RecordRow()
+}
+
+// RecordRow is MatchRow of any row, recordSkipped's included: the names and the system of a row the generic comparison does not read,
+// for findings to know which products the record speaks for (the product's own CNA's word ranks above NVD's running-on condition). ok
+// is false for a record row with no product.
+func (r Range) RecordRow() (AffectedRow, bool) {
 	if r.CPE == "" {
 		if r.Vendor == "" || r.Product == "" {
 			return AffectedRow{}, false

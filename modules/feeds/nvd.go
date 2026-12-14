@@ -349,11 +349,11 @@ func ParseNVD(data []byte) (NVDPage, error) {
 			if strings.EqualFold(c.Operator, "AND") {
 				for _, n := range c.Nodes {
 					for _, m := range n.CPEMatch {
-						if m.Vulnerable {
+						if n.Negate {
+							more = true // "not running on" (or not with): a condition the list of systems cannot state
 							continue
 						}
-						if n.Negate {
-							more = true // "not running on": a condition the list of systems cannot state
+						if m.Vulnerable {
 							continue
 						}
 						p, isOS := platformOf(m.Criteria)

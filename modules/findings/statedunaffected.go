@@ -50,7 +50,7 @@ func statedUnaffected(in swInfo, v Vuln, key []identity) (Affected, bool) {
 		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue
 		}
-		if t, _ := in.eval(c, af.Range, in.ver, sib); t != No {
+		if t, _ := in.eval(c, af, in.ver, sib); t != No {
 			return Affected{}, false
 		}
 	}

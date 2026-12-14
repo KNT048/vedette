@@ -1412,6 +1412,9 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 					LineFix: row.LineFix, Platforms: row.Platforms, PlatformsRead: row.PlatformsRead, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
 			}
 		}
+		for _, row := range read.VendorUnread { // the vendor's own rows the match does not compare: their products and systems only
+			v.VendorRecord = append(v.VendorRecord, findings.Affected{CPE: row.CPE, AffectedOnly: true, Lost: row.Lost, VendorCNA: true})
+		}
 		switch {
 		case v.Origin == feeds.OriginNVD || len(rows) == 0:
 		case complete:

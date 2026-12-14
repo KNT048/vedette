@@ -340,6 +340,10 @@ type Vuln struct {
 	// affected. Read only by the closing gate (rangeProofs), which states every other version of the product unaffected; the matcher
 	// reads its own rows (Affected).
 	VendorLists []Affected
+	// VendorRecord are the rows of the CVE record its product's own CNA wrote that the match does not compare (feeds
+	// MatchRead.VendorUnread: a vendor whose versions findings reads with rules of its own, a product with a version scheme, a range
+	// in the vendor's notation): only their products and systems are read, by vendorSpeaks.
+	VendorRecord []Affected
 	// StatedUnaffected are the ranges the product's own CNA states unaffected in the CVE record (CVE JSON 5 "status": "unaffected",
 	// feeds MatchRead.Unaffected) of products the generic comparison reads: a version inside one is not affected by the vendor's word
 	// when no row that names the line may say it is affected (statedUnaffected); the closing gate reads them as such (rangeProofs).
@@ -2803,6 +2807,9 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		}
 		if ar.asideOf(af) {
 			continue // a record row across lines beside a fix of the version's own line: it says nothing of this version
+		}
+		if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {
+			continue // a row of other systems by its running-on condition (INV-14vr)
 		}
 		c, applies := in.install.judge(c, in.cpe, in.hasCPE, sib)
 		if !applies {

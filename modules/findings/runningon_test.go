@@ -1,6 +1,9 @@
 package findings
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // roRow is an NVD row of the synthetic product for every platform (gpAny) up to 6.0.0, whose configuration's "running on" condition
 // names systems: read by the reader that keeps the whole condition (PlatformsRead) unless old.
@@ -131,5 +134,55 @@ func TestRunsElsewhere_APackageOnlyOnLinux(t *testing.T) {
 		if _, got := in.runsElsewhere(v.Affected[0], c, &v); got != x.want {
 			t.Errorf("a package on %s ruled out %v, want %v", x.name, got, x.want)
 		}
+	}
+}
+
+// More of INV-14vr's guards and readings, each through the real matcher and gate: a CVE only signalled as exploited reads as before;
+// the vendor's own rows the match does not compare (VendorRecord: a vendor findings reads with its own rules) or its complete lists
+// (VendorLists) speak for the product as its compared rows do, and a vendor row whose name does not read keeps the row too; a line
+// with no version is asked for it first, as with a target_sw row; a Firefox ESR line is ruled out by a normal-release row
+// of other systems even where the rows say nothing of its edition (the system comes first); the closing note says why.
+func TestGateShadow_NVDRunningOnMore(t *testing.T) {
+	t.Parallel()
+	win := gpDevice(gpWin, "Larkspur Pocketnote", false)
+	android := roRow(false, "google:android")
+	near := Affected{CPE: "cpe:2.3:*:larkspur:pocketnote_runtime:*:*:*:*:*:*:*:*", AffectedOnly: true, VendorCNA: true}
+	signalled := gpVuln(false, android)
+	signalled.Signalled = true
+	record := gpVuln(false, android)
+	record.VendorRecord = []Affected{near}
+	lists := gpVuln(false, android)
+	lists.VendorLists = []Affected{{CPE: near.CPE, VendorList: true, VendorCNA: true, DefaultUnaffected: true, Range: VersionRange{StartIncl: "5.0.0", EndExcl: "6.0.0"}}}
+	badName := gpVuln(false, android)
+	badName.VendorRecord = []Affected{{CPE: "not a cpe", AffectedOnly: true, VendorCNA: true}}
+	noVersion := gpDevice(gpWin, "Larkspur Pocketnote", false)
+	noVersion.Software[0].Version = ""
+	esr := Asset{ID: "a-1", Name: "pc01", OS: gpWin, AgentOS: gpWin, Software: []Software{
+		{ID: "s-1", Display: "Mozilla Firefox ESR", Vendor: "Mozilla", Product: "Firefox", Version: "140.9.0", Source: "agent"}}}
+	plainAndroid := Affected{CPE: "cpe:2.3:a:mozilla:firefox:*:*:*:*:-:*:*:*", Range: VersionRange{EndExcl: "150.0"}, Platforms: []string{"google:android"}, PlatformsRead: true}
+	for _, c := range []struct {
+		name      string
+		a         Asset
+		v         Vuln
+		matcherNA bool
+		would     string
+	}{
+		{"signalled as exploited only", win, signalled, false, ""},
+		{"the vendor's rows the match does not compare", win, record, false, ""},
+		{"the vendor's complete list", win, lists, false, ""},
+		{"a vendor row whose name does not read", win, badName, false, ""},
+		// asked for its version first, as with a target_sw row of another system
+		{"a line with no version", noVersion, gpVuln(false, android), false, ""},
+		{"a line with no version, a target_sw row", noVersion, gpVuln(false, gpRow(gpAndroid, "", "6.0.0")), false, ""},
+		{"a Firefox ESR line, a normal-release row on Android", esr, Vuln{CVE: "CVE-2026-990734", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{plainAndroid}}, true, "not_affected"},
+	} {
+		na, would, _, _ := gateOfLine(t, c.a, "s-1", c.v)
+		if na != c.matcherNA || would != c.would {
+			t.Errorf("%s: matcher not affected %v, gate %q; want %v, %q", c.name, na, would, c.matcherNA, c.would)
+		}
+	}
+	m := MatchAsset(win, []Vuln{gpVuln(false, android)}, map[string]bool{"CVE-2026-990731": true}, t0)
+	if len(m.NotAffected) != 1 || !strings.Contains(m.NotAffected[0].Evidence.Summary, "NVD lists the product only running on Android; the device runs") {
+		t.Errorf("closing note: %+v", m.NotAffected)
 	}
 }

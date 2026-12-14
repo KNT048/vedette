@@ -59,20 +59,39 @@ func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok boo
 		return nil, false
 	}
 	for _, p := range af.Platforms {
-		w := runningOnFamily(p)
-		if w == "" || platformsMeet(at.platform, w) {
+		if w := runningOnFamily(p); w == "" || platformsMeet(at.platform, w) {
 			return nil, false
 		}
+	}
+	if in.vendorSpeaks(c, v) {
+		return nil, false
+	}
+	for _, p := range af.Platforms {
+		w := runningOnFamily(p)
 		for _, fam := range gateFamilies {
 			if platformsMeet(fam, w) && !slices.Contains(os, fam) {
 				os = append(os, fam)
 			}
 		}
 	}
-	if in.vendorSpeaks(c, v) {
-		return nil, false
-	}
 	return os, true
+}
+
+// runningOnNames names the families of NVD row af's running-on systems in a sentence ("Android, iOS or iPadOS"), for the evidence.
+func runningOnNames(af Affected) string {
+	var fams []string
+	for _, p := range af.Platforms {
+		if w := runningOnFamily(p); w != "" && !slices.Contains(fams, w) {
+			fams = append(fams, w)
+		}
+	}
+	var names []string
+	for _, f := range gateFamilies {
+		if slices.Contains(fams, f) {
+			names = append(names, osFamilyNames[f])
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 // vendorSpeaks says a CVE record row of v that its product's own CNA wrote (Affected.VendorCNA) states a product of NVD row c, of the
@@ -80,7 +99,7 @@ func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok boo
 // does not run (otherSystem: a row of every system, or of the device's). Near is nearRowsApart's rule: the same vendor and a product
 // name that extends the other's or that the other's extends (".NET 10.0 runtime" beside NVD's ".net"), or the same product name under
 // another vendor. A record that names no such product says nothing of it: NVD's condition then decides. NVD's own rows (PlatformsRead,
-// written with the row read here) are not the record's.
+// written with the row read here) are not the record's. The vendor's rows the match does not compare (Vuln.VendorRecord) count too.
 func (in swInfo) vendorSpeaks(c CPE, v *Vuln) bool {
 	names := slices.Clone(in.ids)
 	if cv, cp, ok := c.normNames(); ok {
@@ -91,7 +110,7 @@ func (in swInfo) vendorSpeaks(c CPE, v *Vuln) bool {
 			names = append(names, identity{vendor: cv, product: cp})
 		}
 	}
-	for _, af := range slices.Concat(v.Affected, v.VendorLists) {
+	for _, af := range slices.Concat(v.Affected, v.VendorLists, v.VendorRecord) {
 		if !af.VendorCNA || af.PlatformsRead {
 			continue
 		}

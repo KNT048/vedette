@@ -575,13 +575,13 @@ func (at installAttrs) platformApart(c CPE, sw CPE, hasSW bool) (os, arch []stri
 // an NVD row whose "running on" condition names other systems only (runsElsewhere).
 func (in swInfo) eval(c CPE, af Affected, ver string, sib *siblings) (Tri, VersionRange) {
 	r := af.Range
-	if in.install.unspoken(c, r, in.cpe, in.hasCPE, sib) {
-		return Unknown, r
-	}
-	if sib != nil {
+	if sib != nil { // a row of other systems does not apply to the build whatever its edition (unspoken)
 		if _, apart := in.runsElsewhere(af, c, sib.v); apart {
 			return No, r
 		}
+	}
+	if in.install.unspoken(c, r, in.cpe, in.hasCPE, sib) {
+		return Unknown, r
 	}
 	c, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
 	if !ok {
@@ -663,12 +663,19 @@ func (in swInfo) installClause(v Vuln, key []identity, within *VersionRange) str
 	}
 	sib := siblingsOf(&v)
 	used := map[int]bool{}
+	var runsOn []string // the systems of the rows set aside by their running-on condition (runsElsewhere), named
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
 		if own, _, _ := entryFor(c, in, key); !own {
+			continue
+		}
+		if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {
+			if n := runningOnNames(af); within == nil && !slices.Contains(runsOn, n) {
+				runsOn = append(runsOn, n)
+			}
 			continue
 		}
 		j, ok := at.judge(c, in.cpe, in.hasCPE, sib)
@@ -693,7 +700,10 @@ func (in swInfo) installClause(v Vuln, key []identity, within *VersionRange) str
 			says = append(says, "this is the normal release, not ESR ("+at.editionWhy+")")
 		}
 	}
-	if used[attrTargetSW] && at.platformWhy != "" {
+	if len(runsOn) > 0 {
+		says = append(says, "NVD lists the product only running on "+strings.Join(runsOn, "; "))
+	}
+	if (used[attrTargetSW] || len(runsOn) > 0) && at.platformWhy != "" {
 		says = append(says, at.platformWhy)
 	}
 	if used[attrTargetHW] && at.archWhy != "" {

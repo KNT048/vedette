@@ -1491,7 +1491,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   affected version reopens them.
 
 **Reading**
-- **INV-8** A finding's exploited-list facts come from feeds, never from mitigation's packs.
+- **INV-8** A finding's exploited-list facts come from feeds, never from mitigation's packs. The CVE rows of By device (and so of By fix's
+  devices and Home's first fixes) carry `ransomware` from the same entry (`markRansomware`, best-effort like `linkAdvisories`), a
+  device's row and a public target's alike.
 - **INV-12** A device is named as on the Devices page, never by an internal id.
 - **INV-22** Every finding row carries the CVE's base CVSS as feeds picks it (`Feeds.CVSS`).
 - **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's whenever `stale` is false (a stale answer is the

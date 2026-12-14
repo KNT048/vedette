@@ -90365,6 +90365,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
 	// CVE (kept exploited), one at a time. null otherwise and once handled.
 	OtherHardware NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware `json:"other_hardware"`
+	// The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the
+	// Ransomware tag, on a device or a public target alike.
+	Ransomware bool `json:"ransomware"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
 	// confirm it, rule it out, or see whether a fix holds.
 	SafeCheck bool                                                                   `json:"safe_check"`
@@ -90412,6 +90415,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetID() st
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetOtherHardware() NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware {
 	return s.OtherHardware
+}
+
+// GetRansomware returns the value of Ransomware.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetRansomware() bool {
+	return s.Ransomware
 }
 
 // GetSafeCheck returns the value of SafeCheck.
@@ -90472,6 +90480,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetID(val 
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetOtherHardware(val NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetRansomware sets the value of Ransomware.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetRansomware(val bool) {
+	s.Ransomware = val
 }
 
 // SetSafeCheck sets the value of SafeCheck.
@@ -110031,6 +110044,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
 	// CVE (kept exploited), one at a time. null otherwise and once handled.
 	OtherHardware NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware `json:"other_hardware"`
+	// The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the
+	// Ransomware tag, on a device or a public target alike.
+	Ransomware bool `json:"ransomware"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
 	// confirm it, rule it out, or see whether a fix holds.
 	SafeCheck bool                                                               `json:"safe_check"`
@@ -110078,6 +110094,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetID() string
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetOtherHardware() NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware {
 	return s.OtherHardware
+}
+
+// GetRansomware returns the value of Ransomware.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetRansomware() bool {
+	return s.Ransomware
 }
 
 // GetSafeCheck returns the value of SafeCheck.
@@ -110138,6 +110159,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetID(val stri
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetOtherHardware(val NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetRansomware sets the value of Ransomware.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetRansomware(val bool) {
+	s.Ransomware = val
 }
 
 // SetSafeCheck sets the value of SafeCheck.

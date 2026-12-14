@@ -530,6 +530,8 @@ type cveRowJS struct {
 	Community    bool           `json:"community"`
 	// OtherHardware: the vendor lists the CVE only on other hardware than the device's model (Evidence.Hardware); nil otherwise
 	OtherHardware *otherHardwareJS `json:"other_hardware"`
+	// Ransomware: the exploited list says ransomware campaigns use the CVE (KevInfo.Ransomware), set by markRansomware
+	Ransomware bool `json:"ransomware"`
 }
 
 // otherHardwareJS is contract.ts OtherHardware.

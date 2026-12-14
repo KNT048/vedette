@@ -596,6 +596,9 @@
     "servers": "Servers"
   },
   "publicIssue": {
+    "external": "External",
+    "externalHint": "On one of your public addresses, found by the External exposure scan",
+    "ransomwareHint": "CISA lists this CVE as used in ransomware campaigns.",
     "how": {
       "version": "Version in range",
       "backport": "Distribution version: may be a false alarm",

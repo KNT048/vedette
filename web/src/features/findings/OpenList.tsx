@@ -35,7 +35,7 @@ import { AiFoundCount } from './FoundByAi'
 import { HandleDialog } from './HandleDialog'
 import { NotAdded } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
-import { asAsset, deviceIcon, deviceLink, FixLink, shortLine, useFixTitle, usePublicKind } from './parts'
+import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, RansomwareTag, shortLine, useFixTitle, usePublicKind } from './parts'
 import { when } from './sections'
 import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, SeverityCounts } from './types'
 
@@ -223,7 +223,7 @@ function FixCardRow({ card, state, open, onToggle, activeId, onOpen, onHandle, p
   const title = useFixTitle()(card.fix, null)
   const installed = useInstalled()(card.items.map((d) => d.software?.version ?? ''))
   return (
-    <FixRow title={title} note={installed} status={card.status} severity={worst(card.severity)} devices={[...new Map(card.items.map((d) => [d.device.id, d.device.name])).values()]} count={card.findings} open={open} onToggle={onToggle}>
+    <FixRow title={title} note={installed} tag={card.items.some((d) => d.device.public) ? <ExternalTag /> : undefined} status={card.status} severity={worst(card.severity)} devices={[...new Map(card.items.map((d) => [d.device.id, d.device.name])).values()]} count={card.findings} open={open} onToggle={onToggle}>
       <FixCardBody card={card} title={title} state={state} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={covered} />
     </FixRow>
   )
@@ -304,6 +304,7 @@ function CveRows({ items, total, withDevice, activeId, onOpen, more }: { items: 
       {items.slice(0, shown).map((i) => (
         <CveRow key={i.row.id} cve={i.row.cve} note={note(i.row)} status={isOpenStatus(i.row.status) ? i.row.status : 'update_recommended'} severity={i.row.severity}
           device={place(i).label} deviceTitle={place(i).full} active={i.row.id === activeId} onOpen={() => onOpen(i.row.id)}>
+          {i.row.ransomware ? <RansomwareTag /> : null}
           {i.row.other_hardware ? <OtherHardwareTag hw={i.row.other_hardware} cve={i.row.cve} /> : null}
         </CveRow>
       ))}
@@ -403,7 +404,7 @@ function DeviceGroup({ card, state, isOpen, toggle, activeId, onOpen, onHandle, 
   return (
     <DeviceRow icon={deviceIcon(d)} name={d.name} to={deviceLink(d)} kind={publicKind(d) ?? kindLabel(d.kind)} address={d.public ? null : d.ip}
       status={code && isOpenStatus(code) ? code : undefined} severity={severity} count={card.findings} note={note}
-      tags={notAdded ? <Tag>{t('notAdded.chip')}</Tag> : null}
+      tags={notAdded ? <Tag>{t('notAdded.chip')}</Tag> : d.public ? <ExternalTag /> : null}
       open={isOpen(key)} onToggle={() => toggle(key)} toggleLabel={t('byDevice.toggle', { device: d.name })}>
       {notAdded ? <ListActions className="border-t-0"><NotAdded asset={asAsset(d)} findings={card.findings} /></ListActions> : null}
       <OtherHardwareLine bar groups={[{ device: d, rows: findings }]} onHandle={onHandle} />
@@ -423,7 +424,7 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
   const installed = useInstalled()(sw?.version ? [twice ? shortLine(sw.name, sw.version) : sw.version] : [])
   const items = useMemo(() => block.findings.map((row) => ({ row, device, block })), [block, device])
   return (
-    <FixRow title={title} note={twice && sw ? <span title={[sw.name, sw.version].filter(Boolean).join(' ')}>{installed}</span> : installed} status={block.status} severity={top(block)} count={block.findings.length} open={open} onToggle={onToggle}>
+    <FixRow title={title} tag={device.public ? <ExternalTag /> : undefined} note={twice && sw ? <span title={[sw.name, sw.version].filter(Boolean).join(' ')}>{installed}</span> : installed} status={block.status} severity={top(block)} count={block.findings.length} open={open} onToggle={onToggle}>
       <CveRows items={items} total={items.length} withDevice={false} activeId={activeId} onOpen={onOpen} />
       <ListActions>
         <HandleFix title={title} blocks={[{ device, block }]} state={state} onHandle={onHandle} />

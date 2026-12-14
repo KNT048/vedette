@@ -29,6 +29,10 @@ describe('a public target in the open findings', () => {
     const row = (await within(table).findAllByTestId('device-row', {}, T)).find((r) => within(r).queryByRole('link', { name: '198.51.100.2' }))!
     expect(within(row).getByRole('link', { name: '198.51.100.2' })).toHaveAttribute('href', '/exposure/xt-14')
     expect(row).toHaveTextContent('Public IP')
+    // the External tag says where it was found, as on its fix rows; a device of the network carries none
+    expect(within(row).getAllByTitle('On one of your public addresses, found by the External exposure scan')[0]).toHaveTextContent('External')
+    const lan = (await within(table).findAllByTestId('device-row', {}, T)).find((r) => within(r).queryByRole('link', { name: 'FW-HQ' }))!
+    expect(within(lan).queryByText('External')).toBeNull()
     await userEvent.click(within(row).getByRole('button', { name: 'Show or hide the findings of 198.51.100.2' }))
     expect(within(row).queryByRole('button', { name: /Add device/ })).toBeNull()
   })
@@ -38,9 +42,22 @@ describe('a public target in the open findings', () => {
     const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
     const fix = await within(table).findByRole('button', { name: /Update FortiOS to 7\.2\.7/ }, T)
     expect(fix).toHaveTextContent('198.51.100.2')
+    expect(fix).toHaveTextContent('External') // one of its devices is a public target
     await userEvent.click(fix)
     await userEvent.click(await within(table).findByRole('button', { name: /CVE-2024-21762.*198\.51\.100\.2/ }, T))
     expect(await screen.findByRole('dialog', { name: /^CVE-2024-21762/ }, T)).toBeInTheDocument()
+  })
+})
+
+describe('the tags of a list row', () => {
+  it('a fix of the network\'s devices only has no External tag; a CVE ransomware campaigns use carries the Ransomware tag', async () => {
+    renderApp('/findings?status=all&q=CVE-2022-27593')
+    const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
+    const fix = await within(table).findByRole('button', { name: /QNAP Photo Station|Photo Station/ }, T)
+    expect(fix).not.toHaveTextContent('External')
+    await userEvent.click(fix)
+    const row = await within(table).findByRole('button', { name: /CVE-2022-27593/ }, T)
+    expect(row.closest('.lt-cve')).toHaveTextContent('Ransomware')
   })
 })
 

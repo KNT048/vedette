@@ -238,7 +238,7 @@ func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
 }
 
 // secondPassScan runs a deep scan of two web ports (18443, 18444) with the fakes; answer may stop the context it is given.
-func secondPassScan(t *testing.T, ctx context.Context, disruptive bool, runErrs map[int]error, answer func(r sensoractive.NucleiRequest)) ([]sensoractive.NucleiRequest, exposure.TemplateScan, error) {
+func secondPassScan(ctx context.Context, t *testing.T, disruptive bool, runErrs map[int]error, answer func(r sensoractive.NucleiRequest)) ([]sensoractive.NucleiRequest, exposure.TemplateScan, error) {
 	t.Helper()
 	f := &templatesFake{runErrs: runErrs, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 		if answer != nil {
@@ -272,7 +272,7 @@ func TestExposureFull_TheChecksOfEveryWebPortComeInASecondPass(t *testing.T) {
 		tp, _ := ix.Get(id)
 		return tp.Generic || undetectedCheck(tp, products, modeAllGroups)
 	}
-	reqs, _, err := secondPassScan(t, t.Context(), true, nil, nil)
+	reqs, _, err := secondPassScan(t.Context(), t, true, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestExposureFull_TheChecksOfEveryWebPortComeInASecondPass(t *testing.T) {
 	if len(second) < 2 || second[0] != 18443 || !slices.Contains(second, 18444) || lastFirst[18444] < lastFirst[18443] || !sawUndetected {
 		t.Fatalf("second pass %v, last first-pass requests %v, undetected checks sent %t", second, lastFirst, sawUndetected)
 	}
-	reqs, _, err = secondPassScan(t, t.Context(), false, nil, nil)
+	reqs, _, err = secondPassScan(t.Context(), t, false, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,12 +332,12 @@ func TestExposureFull_TheChecksOfEveryWebPortComeInASecondPass(t *testing.T) {
 // names them. A run stopped during the second pass is stopped, as in the first.
 func TestExposureFull_ASecondPassNotSentIsSaid(t *testing.T) {
 	t.Parallel()
-	reqs, _, err := secondPassScan(t, t.Context(), false, nil, nil)
+	reqs, _, err := secondPassScan(t.Context(), t, false, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	first := slices.IndexFunc(reqs, func(r sensoractive.NucleiRequest) bool { return r.Targets[0].Port == 18444 })
-	_, got, err := secondPassScan(t, t.Context(), false, map[int]error{first + 1: context.DeadlineExceeded}, nil)
+	_, got, err := secondPassScan(t.Context(), t, false, map[int]error{first + 1: context.DeadlineExceeded}, nil)
 	want := fmt.Sprintf(fullLaterNotSent, "port 18443")
 	if err != nil || !slices.Contains(got.NotChecked, want) || !slices.Contains(got.NotChecked, fmt.Sprintf(fullSlow, "port 18444")) {
 		t.Fatalf("err %v, lines %q", err, got.NotChecked)
@@ -345,7 +345,7 @@ func TestExposureFull_ASecondPassNotSentIsSaid(t *testing.T) {
 	ix, _ := nucleipack.Index()
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
-	_, _, err = secondPassScan(t, ctx, false, nil, func(r sensoractive.NucleiRequest) {
+	_, _, err = secondPassScan(ctx, t, false, nil, func(r sensoractive.NucleiRequest) {
 		if !slices.ContainsFunc(r.Templates, func(id string) bool { tp, _ := ix.Get(id); return !tp.Generic }) {
 			stop() // the first run of the second pass: stopped before the next one
 		}

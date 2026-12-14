@@ -399,7 +399,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
   list past its rows, `eol_line_unlisted` for an older line). A release later than every listed release is ruled out when a fix of the
   product is known (INV-14y: the vendor's complete record is one such statement). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
-  `TestCVE5Status_StoredBeforeTheReRead`.
+  `TestCVE5Status_StoredBeforeTheReRead`. On the affected side one exact list opens a finding where NVD's alone reaches the line
+  (`viaNVD`, `bounded`): a release a row of the CVE record's CNA container lists (`CNARow`, set only for the catalogue's entries: the
+  vendor's own CNA or a third party's, such as a researcher's, whose tested release is affected by its own word; never NVD's row, an
+  ADP's row, a lost row or a row whose source the caller does not say), for an upstream build at exactly that release (`compareBound`,
+  its build included: "1.37.0 build 5" is not "1.37.0"; never a distribution's package build) of a product with no version scheme of its
+  own, when the CNA's or NVD's rows of the line state a numbered fix above it on its own major.minor train (the record's fix above its
+  rows, `LineFix`, or a range's excluded end) (`cnaExactDecided`). A product patched without a new version states no such fix, and the
+  device closes the finding by running the fix (`exactListProves`, `pastRecordFix`, the closing gate). With no fix known, or one only on
+  another train or below the release, the pair stays a question as above; the rule never says "not affected".
+  `TestBusyBoxExactLists`, `TestBusyBox_TheCNAsListedReleaseWithAFixOnItsTrainOpens`, `TestBusyBox_AProductWithAVersionSchemeIsNotRead`,
+  `TestBusyBox_TheFindingClosesOnTheFix`.
 - **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
   by NVD's Oracle rows in the Java scheme; another product by its exact rows of the same major.minor, every one a release the generic
   order reads), the CVE's NVD description is read with fixed patterns (`DescribedStatements`, from `Vuln.Described`): "<product>
@@ -1516,10 +1526,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
     the row's product, the line's, or a product near either (`nearRowsApart`'s rule of names: ".NET 10.0 runtime" beside NVD's
     ".net") without being limited to a system the device does not run (`otherSystem`), nor was such a row lost. Its rows the match
     does not compare count too (`Vuln.VendorRecord`: a vendor findings reads with rules of its own, a range in its notation, and the
-    "X lessThan X" rows feeds sets aside beside NVD's). A record that names no such product says nothing of it, and NVD's condition
-    decides, unless the product's own vendor wrote it (NVD's row `VendorCNA`: the record's assigner is the vendor of NVD's product):
-    its record names the product, so no row of it naming one is a word the record reader left out (a group of more rows than it
-    keeps, or of versions it cannot read on entries each limited to some systems), and the row reads as before.
+    "X lessThan X" rows feeds sets aside beside NVD's), the unread row feeds keeps for a product whose statement it left out among
+    them (`feeds.UnreadNotation`, one per system the left-out entries are limited to, every system when one is not: Foxit's
+    "Versions 2026.2 and earlier" on macOS rules out no line on Windows). A record that names no such product says nothing of it,
+    and NVD's condition decides, unless the product's own vendor wrote it (NVD's row `VendorCNA`) and the box keeps no row of the
+    record's CNA at all (none compared, `CNARow`, none set aside, none of a complete list): the reader could then tie none of its
+    words to a product (an entry naming none it can tell, a container of more entries than it reads), and the row reads as before.
+    `TestGateShadow_NVDRunningOnMore`, feeds `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Then the matcher reads the row as not applying (No), whatever versions it lists: such rows reach the line through NVD's list
   (`nvdReaches`, `viaNVD`: `ruledOutByRunningOn`) even when they name exact releases only, and `decide` does not read them as a list
   of the build's releases that leaves the version undecided (`exactListProves`) nor as a fix it is past; the readings that take a row's fix or affected span as the line's own skip it

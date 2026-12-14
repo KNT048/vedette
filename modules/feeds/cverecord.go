@@ -174,6 +174,9 @@ type cnaAffected struct {
 	// of vendor and product (entryIdentity reads a package of its own project's repository).
 	CollectionURL string `json:"collectionURL"`
 	PackageName   string `json:"packageName"`
+	// changesRead: the reader reads the entry's status changes before a range's end (changeRows); set by recordRanges, never read
+	// from the record (wordpressEntry).
+	changesRead bool
 }
 
 type cnaVersion struct {

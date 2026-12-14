@@ -85,7 +85,7 @@ func TestRunSteps_ADeepIPScanListsEveryStepInOrder(t *testing.T) {
 		{stepNameZAPAct, corerun.Skipped, notActiveNoScanner},
 		{stepNameSave, corerun.Done, "open service"},
 		{stepNameOpenVAS, corerun.Done, "OpenVAS found 4 results"},
-		{stepNameDisruptive, corerun.Skipped, NotBySettings},
+		{stepNameDisruptive, corerun.Skipped, NotBySettings(SetManual)},
 	})
 	if d.Done != 10 || d.Total != 10 || d.Summary != "Done: 10 of 10 steps" {
 		t.Errorf("run = %d of %d, %q", d.Done, d.Total, d.Summary)
@@ -120,7 +120,7 @@ func TestRunSteps_ASkippedStepSaysWhy(t *testing.T) {
 		{stepNameZAPAct, corerun.Skipped, "nothing to attack"},
 		{stepNameSave, corerun.Done, ""},
 		{stepNameOpenVAS, corerun.Skipped, notGBOff},
-		{stepNameDisruptive, corerun.Skipped, NotBySettings},
+		{stepNameDisruptive, corerun.Skipped, NotBySettings(SetManual)},
 	})
 	if d.Done != 10 {
 		t.Errorf("a step skipped for a reason counts as done: %d of %d", d.Done, d.Total)

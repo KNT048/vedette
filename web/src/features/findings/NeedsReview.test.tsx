@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/render'
 import { DeviceFindingsLine } from './DevicePanel'
+import { reviewRows } from './api'
 import { possibleCounts } from './possibleMocks'
 import type { PossibleCounts, PossibleRow } from './types'
 
@@ -32,7 +33,7 @@ const chip = (name: RegExp) => within(screen.getByRole('radiogroup', { name: 'St
 describe('CVEs the distribution has not assessed', () => {
   it('Waiting for data: one count line per distribution and release, its packages by count after one click, the exploited CVE as a row above it', async () => {
     serve(waitingRows, [ubuntu()])
-    renderApp('/devices/a-web01?tab=findings')
+    renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     const line = await within(s).findByTestId('distro-waiting-line', {}, T)
     expect(line).toHaveTextContent("Ubuntu has not assessed 601 CVEs for 26.04 yet. Vedette checks Ubuntu's data daily.")
@@ -52,7 +53,7 @@ describe('CVEs the distribution has not assessed', () => {
 
   it('the software line header takes severity and exploited counts from rows that are not waiting', async () => {
     serve(waitingRows, [ubuntu()])
-    renderApp('/devices/a-web01?tab=findings')
+    renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     const header = (await within(s).findByText('Kernel 7.0.0', {}, T)).closest('button')!
     // one exploited, critical CVE is in the line, but it waits: the header does not call the line exploited or critical
@@ -62,7 +63,7 @@ describe('CVEs the distribution has not assessed', () => {
 
   it('with only the count line in Waiting, the default chip is not Waiting: Nothing needs you, with the count line', async () => {
     serve([row('CVE-2026-9001'), row('CVE-2026-9002')], [ubuntu({ count: 2, exploited: 0, device_count: 1 })])
-    renderApp('/devices/a-web01?tab=findings')
+    renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     expect(await within(s).findByText('Nothing needs you', {}, T)).toBeInTheDocument()
     expect(within(s).getByTestId('distro-waiting-line')).toHaveTextContent('Ubuntu has not assessed 2 CVEs for 26.04 yet.')
@@ -95,5 +96,11 @@ describe('CVEs the distribution has not assessed', () => {
     const summary = { badge: null, open: 0, counts: null, possible: 0, olderBuild: 0, distroPending: 603, distroWaitingOn: [{ distribution: 'Ubuntu', release: '26.04' }] }
     render(<MemoryRouter><DeviceFindingsLine summary={summary} /></MemoryRouter>)
     expect(screen.getByRole('link', { name: '603 CVEs waiting on Ubuntu 26.04' })).toBeInTheDocument()
+  })
+
+  it('the Needs review badge counts a release once, plus its exploited CVEs and the other waiting rows one by one', () => {
+    const c: PossibleCounts = { ...possibleCounts(), possible: 10, older_build: 1, deferred: 2, distro_pending: 640, distro_waiting: [ubuntu({ count: 603, exploited: 2 }), ubuntu({ distribution: 'Debian', release: '12', count: 30, exploited: 0 })] }
+    // 10 + 1 + 2, the 7 distribution rows that are not triage, 2 exploited rows, 2 count lines
+    expect(reviewRows(c)).toBe(10 + 1 + 2 + 7 + 2 + 2)
   })
 })

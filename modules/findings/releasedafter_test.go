@@ -274,6 +274,8 @@ func TestDistroReleases_DataIsValid(t *testing.T) {
 		{"ubuntu", "25.04", "2026-01-14", true}, {"ubuntu", "25.04", "2026-01-15", false}, {"ubuntu", "24.04", "2033-01-01", true},
 		{"ubuntu", "14.04", "2028-01-01", true}, {"ubuntu", "14.04", "2030-01-01", false}, {"debian", "11", "2026-08-30", true},
 		{"debian", "11", "2027-01-01", false}, {"debian", "13", "2029-01-01", true}, {"debian", "15", "2026-01-01", false}, {"ubuntu", "99.04", "2026-01-01", false},
+		// a release in development is dated by its planned day: not tracked before it
+		{"ubuntu", "27.04", "2026-12-14", false}, {"ubuntu", "27.04", "2027-04-21", false}, {"ubuntu", "27.04", "2027-04-22", true},
 	} {
 		if got := trackedWhen(c.distro, c.rel, day(c.at)); got != c.want {
 			t.Errorf("%s %s tracked on %s: %v, want %v", c.distro, c.rel, c.at, got, c.want)

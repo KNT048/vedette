@@ -33,6 +33,11 @@ func TestBuildLeavesOutStateChangesAndOtherDestinations(t *testing.T) {
 		"network port":    {strings.Replace(tcpKEV, `"{{Hostname}}"`, `"{{Host}}:8009"`, 1), "destination"},
 		"open redirect followed": {strings.Replace(strings.Replace(httpKEV, "{{BaseURL}}/global-protect/login.esp", "{{BaseURL}}/r?to=//x", 1), "    matchers:", "    redirects: true\n    matchers:\n      - type: word\n        words:\n          - oast.me\n", 1),
 			"third party"},
+		"open redirect followed, host-redirects too": {strings.Replace(strings.Replace(httpKEV, "{{BaseURL}}/global-protect/login.esp", "{{BaseURL}}/r?to=//x", 1), "    matchers:", "    redirects: true\n    host-redirects: true\n    matchers:\n      - type: word\n        words:\n          - oast.me\n", 1),
+			"third party"},
+		// tech-detect: one matcher detects an Interactsh server by its header, and redirects stay on the host (and -dr follows none)
+		"a detection of an Interactsh server": {strings.Replace(httpKEV, "    matchers:", "    host-redirects: true\n    max-redirects: 2\n    matchers:\n      - type: word\n        name: interactsh\n        part: header\n        words:\n          - X-Interactsh-Version\n", 1),
+			""},
 	}
 	for name, c := range cases {
 		var doc map[string]any

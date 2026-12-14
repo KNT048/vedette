@@ -115,7 +115,7 @@ function LastScan({ node }: { node: TargetNode }) {
   const why = s.error ?? s.stop_reason
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
-      <span title={fmtDateTime(when)}>{t('run.last', { time: fmtRelative(when) })}</span>
+      <span title={fmtDateTime(when)}>{t('run.last', { time: fmtRelative(when) })}{s.set === 'automatic' ? ` · ${t('scans.set.automatic')}` : ''}</span>
       {s.status !== 'done' ? <RunState scan={s} /> : null}
       {why ? <span className={s.status === 'failed' ? 'text-danger' : undefined}>{why}</span> : result ? <span>{result}</span> : null}
       <Link className="link" to={runHref(s.run_id)}>{t('run.open')}</Link>

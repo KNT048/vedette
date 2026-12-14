@@ -142,6 +142,7 @@ func TestContract_INV24_HeaderVersions(t *testing.T) {
 type fakeLookupMatcher struct {
 	listed  map[string]VulnRow
 	byCPE   map[string][]string
+	held    map[string][]string // by CPE, as byCPE: the CVEs the comparison could not decide there
 	asked   [][]ServiceRow
 	looked  [][]string
 	lookErr error
@@ -151,6 +152,10 @@ func (f *fakeLookupMatcher) Match(_ context.Context, s []ServiceRow) (Matches, e
 	f.asked = append(f.asked, s)
 	out := Matches{}
 	for _, r := range s {
+		out.ComparedPorts = append(out.ComparedPorts, PortRef{IP: r.IP, Port: r.Port})
+		for _, c := range f.held[r.CPE] {
+			out.Held = append(out.Held, HeldRow{IP: r.IP, Port: r.Port, CVE: c, Reason: "made up: the versions NVD lists do not decide " + r.Version})
+		}
 		for _, c := range f.byCPE[r.CPE] {
 			out.Vulns = append(out.Vulns, VulnRow{IP: r.IP, Port: r.Port, CVE: c, Basis: "version", Summary: r.IP + " runs " + r.Product + " " + r.Version + "."})
 		}

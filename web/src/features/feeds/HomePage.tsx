@@ -81,7 +81,15 @@ function askProduct(i: WeeklyItem) {
   return i.text.match(/^(.+?) has a vulnerability/)?.[1] ?? i.key.replace('|', ' ')
 }
 
-function mergeRows(board: HotRow[], asks: WeeklyItem[], shown: ReadonlySet<string>): { rows: NewRow[]; above: number } {
+/** Whether a day (YYYY-MM-DD, UTC) is inside the last `hours`: the board's own rule, a day counts until its last second. */
+function dayInWindow(date: string, hours: number, now = Date.now()) {
+  const start = Date.parse(date)
+  return !Number.isNaN(start) && start + 86_400_000 - 1000 >= now - hours * 3_600_000 && start <= now
+}
+
+/** `askHours`: the window a question that is not on the board must fall in to stand on its own (the 24 hours view is a subset of the
+ *  7 days view); null keeps every question of the week. */
+function mergeRows(board: HotRow[], asks: WeeklyItem[], shown: ReadonlySet<string>, askHours: number | null = null): { rows: NewRow[]; above: number } {
   const byKey = new Map(asks.map((a) => [a.key, a]))
   let above = 0
   const rows: NewRow[] = []
@@ -95,6 +103,7 @@ function mergeRows(board: HotRow[], asks: WeeklyItem[], shown: ReadonlySet<strin
       epss: r.max_epss, delta: r.max_epss_delta, template: r.has_template, ransomware: r.ransomware, youHave: r.you_have, ask })
   }
   for (const a of byKey.values()) {
+    if (askHours !== null && !dayInWindow(a.date_added, askHours)) continue
     if (shown.has(a.cve)) { above++; continue }
     rows.push({ key: a.key, display: askProduct(a), raw: null, cves: [{ cve: a.cve }], added: a.date_added, epss: null, delta: null, template: false, ransomware: false, youHave: undefined, ask: a })
   }
@@ -273,7 +282,7 @@ function NewlyExploited({ noDevices, shown }: { noDevices: boolean; shown: Reado
       actions={<Segmented label={t('hot.window')} value={win} onChange={setWin} options={[{ value: '24h', label: t('hot.24h') }, { value: '7d', label: t('hot.7d') }]} />}>
       <QueryState query={hot}>
         {(d) => {
-          const merged = mergeRows(d.rows, weekly.data?.items ?? [], shown)
+          const merged = mergeRows(d.rows, weekly.data?.items ?? [], shown, win === '24h' ? 24 : null)
           const rows = merged.rows
           const yours = rows.filter((r) => groupOf(r, noDevices) === 'yours').sort(rank)
           const asks = rows.filter((r) => groupOf(r, noDevices) === 'ask').sort(rank)
@@ -316,8 +325,8 @@ export default function HomePage() {
   const summary = useHome(findingsOn === true)
   const { noClaim } = useKevNotice()
   const s = summary.data
-  // the CVEs Home's headline and "After that" list as fixes or as issues of the public addresses: the board does not name them again
-  const shown = new Set([...(s?.first ?? []).flatMap((f) => f.block.findings.map((x) => x.cve)), ...(s?.public?.items ?? []).filter((i) => i.strong).flatMap((i) => i.cves)])
+  // the CVEs Home's headline and "After that" list as fixes (the public targets' among them): the board does not name them again
+  const shown = new Set((s?.first ?? []).flatMap((f) => f.block.findings.map((x) => x.cve)))
   return (
     <>
       <HomeDashboard kevNotice={noClaim} notices={<AiBudgetPrompt />} prompts={<AlertChannelPrompt />} />

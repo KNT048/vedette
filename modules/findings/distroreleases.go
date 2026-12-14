@@ -16,8 +16,9 @@ import (
 // names it ("26.04", "13"). Read by the rule of a release published after every fix (releasedAfterFix) and by the rule of a release the
 // data never lists a CVE for (distroUnlisted: trackedWhen).
 
-// releaseDays is the release day of each release, by distribution ("ubuntu", "debian"); a release still in development, or one whose
-// row gives no release day (Debian's next releases before their freeze), is not in it. supportEnds is the day each release's standard
+// releaseDays is the release day of each release, by distribution ("ubuntu", "debian"): for a release still in development, the day it
+// is planned for (Ubuntu's 27.04 is dated 2027-04-22 while in development); a release whose row gives no release day (Debian's next
+// releases before their freeze) is not in it. supportEnds is the day each release's standard
 // support ends (the "eol" column: on Ubuntu, after it only Ubuntu Pro (ESM) updates the release).
 // trackEnds is the last day each release's security data is kept: the latest of the support columns the distribution's data covers
 // (trackColumns); a release with none (in development) has no end.
@@ -96,11 +97,13 @@ func loadReleaseDays(files map[string][]byte) (days, eols, tracked map[string]ma
 	return out, eols, tracks, nil
 }
 
-// trackedWhen says distribution distro's security data still tracked release rel at time at: the release is published (releaseDay)
-// and at is before the last day its data is kept (trackEnds; none for a release with no end yet). After it the data lists no new CVE
-// for the release (Ubuntu stops tracking an interim release nine months after it), so its silence says nothing.
+// trackedWhen says distribution distro's security data tracked release rel at time at: at is on or after the day the release was
+// published (releaseDay; a release in development, dated by its planned day, is not tracked before it, its data still filling in) and
+// before the last day its data is kept (trackEnds; none for a release with no end yet). After it the data lists no new CVE for the
+// release (Ubuntu stops tracking an interim release nine months after it), so its silence says nothing.
 func trackedWhen(distro, rel string, at time.Time) bool {
-	if _, ok := releaseDays[distro][rel]; !ok {
+	day, ok := releaseDays[distro][rel]
+	if !ok || at.Before(day) {
 		return false
 	}
 	end, ok := trackEnds[distro][rel]
@@ -117,8 +120,8 @@ func standardSupportEnded(distro, rel string, at time.Time) bool {
 	return ok && !at.Before(e)
 }
 
-// releaseDay is the day distribution distro published release rel; false when the table gives none (an unknown release, one still in
-// development).
+// releaseDay is the day distribution distro published release rel, or plans to (a release in development); false when the table gives
+// none (an unknown release, Debian's next ones before their freeze).
 func releaseDay(distro, rel string) (time.Time, bool) {
 	t, ok := releaseDays[distro][rel]
 	return t, ok

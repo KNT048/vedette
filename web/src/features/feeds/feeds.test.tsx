@@ -11,8 +11,8 @@ import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { records as modelRecords } from '@/features/findings/modelMocks'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
 
-/** External exposure off: Home has only the devices' fixes to order (the sample's public addresses carry proved exploited issues,
- *  which would lead it). */
+/** External exposure off: Home has only the devices' fixes to order (the sample's public targets add a finding of their own to
+ *  the open count and to Home's order). */
 const noPublicAddresses = () => modulesStore.update((l) => l.map((m) => (m.id === 'exposure' ? { ...m, enabled: false } : m)))
 
 /** Settings → Feeds: opens a feed's drawer from its row (the row's name is its button) and returns the drawer. */
@@ -406,6 +406,29 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     await userEvent.click(within(absent).getByRole('button', { name: /Not on your devices/ }))
     expect(within(absent).getByText('Absent Mail')).toBeInTheDocument()
     expect(within(drawer).getAllByRole('button', { name: 'I have this' })).toHaveLength(1) // the answers live only in Do you run these?
+  })
+
+  it('the 24 hours view of Newly exploited is a subset of the 7 days view: last week\'s questions do not come back as rows', async () => {
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+    const cve = (n: number, ago: number) => ({ cve: `CVE-2026-7100${n}`, date_added: day(ago), ransomware: false, epss: 0.1, has_template: false })
+    const row = (n: number, display: string, you: 'yes' | 'no', ago: number) => ({ key: `v|q${n}`, vendor: 'v', product: `q${n}`, display, cves: [cve(n, ago)], max_epss: 0.1, max_epss_delta: null, has_template: false, ransomware: false, you_have: you, matched_assets: you === 'no' ? [] : ['a-fw01'] })
+    const ask = (n: number, ago: number) => ({ id: `v|q${n}`, key: `v|q${n}`, text: `Plugin ${n} has a vulnerability`, date_added: day(ago), cve: `CVE-2026-7100${n}`, answer: null })
+    const all = [row(1, 'Found Server', 'yes', 0), row(2, 'Fresh Plugin', 'no', 0)]
+    server.use(
+      http.get('*/api/v1/feeds/hot', ({ request }) => HttpResponse.json({ window: new URL(request.url).searchParams.get('window'), rows: new URL(request.url).searchParams.get('window') === '24h' ? all : [...all, row(3, 'Old Plugin', 'no', 4)], latest: null })),
+      http.get('*/api/v1/feeds/weekly', () => HttpResponse.json({ items: [ask(2, 0), ask(4, 3), ask(5, 5)] })),
+    )
+    renderApp('/')
+    const hot = await screen.findByRole('region', { name: 'Newly exploited' })
+    const asks7 = await within(hot).findByRole('region', { name: 'Do you run these?' })
+    expect(within(asks7).getByText('Plugin 4')).toBeInTheDocument()
+    await userEvent.click(within(hot).getByRole('button', { name: '24 hours' }))
+    await waitFor(() => expect(within(hot).queryByText('Plugin 4')).toBeNull())
+    const asks24 = within(hot).getByRole('region', { name: 'Do you run these?' })
+    expect(within(asks24).getByText('Fresh Plugin')).toBeInTheDocument()
+    expect(within(asks24).queryByText('Plugin 5')).toBeNull()
+    expect(within(asks24).queryByText('Old Plugin')).toBeNull()
+    expect(within(hot).getByRole('region', { name: 'On your devices' })).toHaveTextContent('Found Server')
   })
 
   it('no Vietnamese text on the page', async () => {

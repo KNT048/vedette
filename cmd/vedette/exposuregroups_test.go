@@ -115,7 +115,7 @@ func TestExposureGroups_NucleiSendsNoTemplateOfAGroupThatIsOff(t *testing.T) {
 			}
 		}
 		if !slices.ContainsFunc(lines, func(l string) bool {
-			return strings.Contains(l, g.Names()[0]) && strings.Contains(l, exposure.NotBySettings)
+			return strings.Contains(l, g.Names()[0]) && strings.Contains(l, exposure.NotBySettings(exposure.SetManual))
 		}) {
 			t.Errorf("%v off: the lines %q", g.Names(), lines)
 		}

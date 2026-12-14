@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -217,22 +218,60 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 	leftoverCVE := silFresh(Vuln{CVE: "CVE-2026-61006", NVDAnswered: true, Origin: RangeNVD, Signalled: true,
 		Affected: []Affected{rng("cpe:2.3:a:acme:gadget:*:*:*:*:*:*:*:*", "1.0", "1.3")},
 		Distro:   []DistroFix{ubuntu("24.04", "acme-gadget", "fixed", "1.2.0-0ubuntu0.24.04.2")}, Published: silPublished})
-	// Ubuntu 25.04's support ended on 2026-01-15: its data lists nothing published since
+	// an interim release past its support (25.04 ended on 2026-01-15, 25.10 on 2026-07-09): Ubuntu deleted almost all of its data,
+	// yet the files still name it, so their silence decides nothing, whenever the CVE was published; 26.10 is still supported
 	plucky := silPkg("s-p", "OpenSSL", "OpenSSL", "3.4.1", "3.4.1-1ubuntu3", "openssl", "openssl|openssl")
-	onPlucky := func(cve string, published time.Time) Vuln {
+	onRelease := func(cve, release string, published time.Time) Vuln {
 		v := silFresh(Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")}, Signalled: true, Published: published})
 		u := v.DistroFresh["ubuntu"]
-		u.Releases = []string{"24.04", "25.04", "26.04"}
-		u.Listed = map[string]cveset.Set{"24.04": {}, "25.04": {}, "26.04": {}}
+		u.Releases = []string{"24.04", release, "26.04"}
+		u.Listed = map[string]cveset.Set{"24.04": {}, release: {}, "26.04": {}}
 		v.DistroFresh["ubuntu"] = u
 		return v
 	}
+	onPlucky := func(cve string, published time.Time) Vuln { return onRelease(cve, "25.04", published) }
+	// the files hold no line of the CVE for 26.04, but the box keeps a row of it for that release: a row is the data's word, whatever
+	// the listing read (a line its scan missed)
+	missed := func(v Vuln) Vuln {
+		u := v.DistroFresh["ubuntu"]
+		listed := maps.Clone(u.Listed)
+		listed["26.04"] = cveset.Set{}
+		u.Listed = listed
+		v.DistroFresh = map[string]DistroFresh{"ubuntu": u, "debian": v.DistroFresh["debian"]}
+		return v
+	}
+	triageMissed := missed(silKEV("CVE-2026-71102", "Linux", "Kernel", []DistroFix{ubuntu("26.04", "linux", distroTriage, "")}, rng(kernelCPE, "6.0", "7.1")))
+	openMissed := missed(silKEV("CVE-2026-71103", "Linux", "Kernel", []DistroFix{ubuntu("26.04", "linux", "open", "")}, rng(kernelCPE, "6.0", "7.1")))
+	otherMissed := missed(silKEV("CVE-2026-71104", "Linux", "Kernel", []DistroFix{ubuntu("26.04", "linux-hwe", "open", "")}, rng(kernelCPE, "6.0", "7.1")))
+	// published within DistroTriageGrace of the files' content: maybe not triaged yet
+	// an id core/cveset cannot hold (before 1999, or more than 12 digits) is in no listing: its absence says nothing
+	uncoded, uncodedLong := as(rds, "CVE-1998-0001"), as(rds, "CVE-2010-1234567890123")
+	graceIn, graceOut := as(rds, "CVE-2026-3914"), as(rds, "CVE-2026-3915")
+	graceIn.Published, graceOut.Published = silContent.Add(-DistroTriageGrace+time.Hour), silContent.Add(-DistroTriageGrace-time.Hour)
+	// files whose content time is not known (feeds' listedAt: Debian's undated file at a mirror with no Last-Modified) rule nothing out
+	undated := as(rds, "CVE-2010-3916")
+	undated.DistroFresh = maps.Clone(undated.DistroFresh)
+	u := undated.DistroFresh["ubuntu"]
+	u.ContentAt = time.Time{}
+	undated.DistroFresh["ubuntu"] = u
 	const pluckyOS = "Ubuntu 25.04"
 	cases := []silCase{
-		{"OpenSSL of Ubuntu 25.04, a CVE published while 25.04 was supported, listed for no release", pluckyOS, plucky,
-			onPlucky("CVE-2025-61009", time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC)), "ruled out distro_unlisted"},
+		{"OpenSSL of Ubuntu 25.04 past its support, a CVE published while 25.04 was supported, listed for no release", pluckyOS, plucky,
+			onPlucky("CVE-2025-61009", time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC)), "asked distro_not_listed"},
 		{"OpenSSL of Ubuntu 25.04, a CVE published after its support ended", pluckyOS, plucky,
 			onPlucky("CVE-2026-61010", time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)), "asked distro_not_listed"},
+		{"OpenSSL of Ubuntu 25.10 past its support (2026-07-09), a CVE published before", "Ubuntu 25.10", plucky,
+			onRelease("CVE-2025-61011", "25.10", time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)), "asked distro_not_listed"},
+		{"OpenSSL of Ubuntu 26.10, still supported, a CVE no file lists for it", "Ubuntu 26.10", plucky,
+			onRelease("CVE-2025-61012", "26.10", time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)), "ruled out distro_unlisted"},
+		{"a triage row of 26.04 the listing missed", silUbuntu, kernel, triageMissed, "asked distro_triage"},
+		{"an exploited open row of 26.04 the listing missed", silUbuntu, kernel, openMissed, "finding"},
+		{"another package's row of 26.04 the listing missed", silUbuntu, kernel, otherMissed, "asked distro_other_packages"},
+		{"published within the triage grace before the files' content", silUbuntu, kernel, graceIn, "asked distro_other_releases"},
+		{"published just past the triage grace before the files' content", silUbuntu, kernel, graceOut, "ruled out distro_unlisted"},
+		{"the files' content time is not known", silUbuntu, kernel, undated, "asked distro_other_releases"},
+		{"a CVE id from before 1999 no listing holds", silUbuntu, kernel, uncoded, "asked distro_other_releases"},
+		{"a CVE id of more than 12 digits no listing holds", silUbuntu, kernel, uncodedLong, "asked distro_other_releases"},
 		{"Kernel 7.0.0 on Ubuntu 26.04, CVE-2010-3904 (exploited, Ubuntu lists 10.04 only)", silUbuntu, kernel, rds, "ruled out distro_unlisted"},
 		{"Kernel 7.0.0, CVE-2022-0847 (rows of 18.04 and 20.04 only)", silUbuntu, kernel, dirtyPipe, "ruled out distro_unlisted"},
 		{"OpenSSL 3.5.5 of Ubuntu, CVE-2014-0160", silUbuntu, ssl, heartbleed, "ruled out distro_unlisted"},

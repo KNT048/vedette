@@ -18,7 +18,7 @@ import { useCan } from '@/lib/session'
 import { canConfirm } from './Confirm'
 import { useFindingAgentGone } from './agentNow'
 import { NotAdded } from './NotAdded'
-import { asAsset } from './parts'
+import { asAsset, deviceLink, usePublicKind } from './parts'
 import type { DeviceRef, FindingDetail, Reason, Urgency, View } from './types'
 
 type Fact = { label: string; value: ReactNode }
@@ -103,16 +103,19 @@ export function WhyFacts({ view, detail, epss }: { view: View | undefined; detai
  *  of the device this CVE is open on. */
 export function DeviceFacts({ device, view }: { device: DeviceRef; view?: View }) {
   const { t } = useTranslation('findings')
+  const publicKind = usePublicKind()
   const same = view?.same_cve ?? []
+  const notAdded = !device.added && !device.ignored && !device.public
   return (
     <div className="grid gap-3">
       <DrawerFacts items={[
-        { label: t('affected.name'), value: <TextLink to={`/devices/${encodeURIComponent(device.id)}`} className="[overflow-wrap:anywhere]">{device.name}</TextLink> },
-        { label: t('affected.kind'), value: <>{kindLabel(device.kind)}{!device.added && !device.ignored ? <Tag>{t('notAdded.chip')}</Tag> : null}</> },
-        { label: t('affected.address'), value: device.ip ? <code className="font-mono text-meta">{device.ip}</code> : <span className="text-muted">{t('noIp')}</span> },
+        { label: t('affected.name'), value: <TextLink to={deviceLink(device)} className="[overflow-wrap:anywhere]">{device.name}</TextLink> },
+        { label: t('affected.kind'), value: <>{publicKind(device) ?? kindLabel(device.kind)}{notAdded ? <Tag>{t('notAdded.chip')}</Tag> : null}</> },
+        // a public target is its address: its name says it already
+        ...(device.public ? [] : [{ label: t('affected.address'), value: device.ip ? <code className="font-mono text-meta">{device.ip}</code> : <span className="text-muted">{t('noIp')}</span> }]),
         ...(same.length ? [{ label: t('affected.alsoOpen'), value: t('affected.alsoOpenOn', { software: same.map((s) => s.software?.name ?? t('rec.theSoftware')).join(', ') }) }] : []),
       ]} />
-      {!device.added && !device.ignored ? (
+      {notAdded ? (
         <div className="grid gap-2 rounded-md bg-subtle px-3 py-2.5 text-meta text-muted">
           <p>{t('notAdded.body')}</p>
           <NotAdded asset={asAsset(device)} />

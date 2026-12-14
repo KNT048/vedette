@@ -1195,7 +1195,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `silence.go`): Ubuntu and Debian track a CVE for every release it affects, and close it before a later release exists without ever
   adding that release, so the pair of the distribution's own build of the device's release (`distroDecides`; not a build left from
   another release, `otherReleaseBuild`; not while the data waits, `distroWaits`) is ruled out, no question and no finding, exploited or
-  not, when no file of the distribution lists the CVE for that release at all, in any package and any status. That is read from the
+  not, when no file of the distribution lists the CVE for that release at all, in any package and any status, and the box keeps no row
+  of the CVE for that release (a row is the data's word whatever the listing read: one of any package keeps the rule off). That is read from the
   whole files, not from the rows the box keeps (feeds keeps rows for the devices' packages only): each pull that parses ubuntu-osv,
   ubuntu-vex or debian-tracker stores what the file lists for each release (feeds `feeds_distro_listed`, `Vuln.DistroFresh.Listed`), as
   Grype keeps the whole namespace, so "not listed" is the files' fact. A CVE a file lists for the release in another package keeps the
@@ -1209,11 +1210,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   data is fresh, every feed of it that states rows on, not given up and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and
   ubuntu-vex, debian-tracker; Grype refuses a database older than 120 hours; a pull answered "not modified" counts, the file did not
   change); every such file lists the device's release (`DistroFresh.Releases`: a release too new for one file says nothing); and the
-  CVE was published before the oldest of those files' content (`DistroFresh.ContentAt`: the file's Last-Modified, else the start of its
-  download, kept from the last parse), so the files had the chance to list it, and while the data still tracked the release
-  (`trackedWhen`: distro-info's support columns the data covers, Ubuntu's standard, ESM and Legacy, Debian's security and LTS; after an
-  interim release's end its files list nothing new, so Ubuntu 25.04's silence about a CVE published after 2026-01-15 decides nothing);
-  with no publication day known nothing is ruled out. An
+  CVE was published at least `DistroTriageGrace` (14 days) before the oldest of those files' content (`DistroFresh.ContentAt`: the
+  file's Last-Modified, else the start of its download, never later than the newest date a decoded entry of Ubuntu's files was last
+  changed, and unknown, which rules nothing out, for Debian's undated file served with no Last-Modified from an address other than its
+  built-in one; kept from the last parse), so the files had the chance to list it and the distribution to triage it, while the data
+  still tracked the release when the files were made (`trackedWhen` at the content time: on or after the release's day, so a release in
+  development, which distro-info dates by its planned day, is never ruled out from, and within distro-info's support columns the data
+  covers, Ubuntu's standard, ESM and Legacy, Debian's security and LTS; after an interim release's end Ubuntu deletes almost all of its
+  data, yet the files still name it, so once Ubuntu 25.04 or 25.10 left support their silence decides nothing, whenever the CVE was
+  published); with no publication day known nothing is ruled out, nor a CVE whose id no listing holds (`core/cveset`: before 1999, or
+  more than 12 digits). Known limit: a CVE the distribution lists for the release only
+  more than 14 days after its publication, of which the box keeps no row, is ruled out until a file lists it; the parse that reads it
+  listed asks the pair again. An
   old CVE that came into the window or onto the CISA list after the last parse is decided by what the files list like any other. What
   the files list is read once per pass and again whenever a distribution feed pulls, fails or is switched (`distroFresh` in
   cmd/vedette, keyed by feeds' `DistroFreshStamp`). The sentence
@@ -1597,7 +1605,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   affected version reopens them.
 
 **Reading**
-- **INV-8** A finding's exploited-list facts come from feeds, never from mitigation's packs.
+- **INV-8** A finding's exploited-list facts come from feeds, never from mitigation's packs. The CVE rows of By device (and so of By fix's
+  devices and Home's first fixes) carry `ransomware` from the same entry (`markRansomware`, best-effort like `linkAdvisories`), a
+  device's row and a public target's alike.
 - **INV-12** A device is named as on the Devices page, never by an internal id.
 - **INV-22** Every finding row carries the CVE's base CVSS as feeds picks it (`Feeds.CVSS`).
 - **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's whenever `stale` is false (a stale answer is the
@@ -1609,14 +1619,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   newest such reason. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
-  `public` is External exposure's open issues that name an exploited CVE (`HomeSources.Public`, exposure INV-51), counted
-  apart from the findings like `possible` and never in `open`: read at every call, never from a kept answer, so a scan or a handling
-  shows at once; the first `PublicTop` of exposure's order; null while the exposure module is off or no source is wired
-  (`TestOverview_PublicExploitedReadAtEveryCall`). findings reads none of its fields.
+  The public targets' findings (INV-60) are in `open`, `by_status`, `by_severity`, `exploited`, `fixes`, `first`, `devices.affected`
+  (each target one device; `devices.by_status` stays the Devices page's badges) and the trend (by exposure's first seen, handled and
+  last seen times); their weak CVEs are `public_review`, apart from `open` like `possible`. A change of the public issues
+  (`PublicChanged`) makes the kept answer stale like a write of the findings (`TestPublic_OpenEqualsSumByDeviceEqualsSumByFix`,
+  `TestPublic_ChangeMakesHomeAndTheKeptListsStale`).
 - **INV-45** The Findings page's first lists (`GET /findings/devices` and `/fixes` first page with no filter, `/possible` and `/review`
   with limit 1 and read whole) answer from kept answers, never computing on a person's request once the box has one: each is computed
   again in the background after every change of the findings, every pull that moved the feeds and every change of a device inventory
-  announces, whether or not anyone looks, and replaces the kept answer when it is done (keptreads.go, `fnd_reads_kept`, across a
+  announces and every change of External exposure's public issues (`PublicChanged`), whether or not anyone looks, and replaces the
+  kept answer when it is done (keptreads.go, `fnd_reads_kept`, across a
   restart). After a system change a request gets the kept answer with `stale` true at once; after a person's own change (a write or
   device change made in a person's request) or a change of `ReadState`, the request gets the answer computed after it. An answer older
   than a minute is renewed silently; after 3 failed computations in a row a request gets the error. Only a box that never kept one of
@@ -1628,6 +1640,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 
+- **INV-60** A public target of External exposure (an IP address or a domain, exposure's `exp_target`) is one device of the lists
+  (`ext:<target id>`, `DeviceRef.public`), and each exploited CVE a strong issue of it names at one place is one open finding
+  (`ext:<target id>:<service id, or "-" and the port>:<CVE>`): open total = Σ By device = Σ By fix with them, on every page and for every
+  filter, the target ranked by urgency with the devices and, inside its layer, before them (reachable from the Internet). Exposure is
+  their one source of truth: findings stores none of them, reads every issue of the public targets through `PublicSource` once per
+  answer (totals, pages and cards from one read; publicset.go), and hands a person's handling and reopening back to it whole (one
+  request never names a target and a device). Exploited: findings' exploited layers with no device, the rule exposure's alerts use;
+  the layer: `Urgency` with the target reachable from the Internet and this network's attacks. Strong: exposure's rule
+  (`PublicIssue.Strong`); a weak issue's CVE is listed in Needs review (`GET /findings/public-review`), never open. Product: the
+  catalogue's product of the CPE the matcher compared, so a public fix shares its By fix block with a LAN line of the same product and
+  fix (`blockKey`); no CPE: `public:<name>`, never a LAN key; no product: no line. The Closed tab lists what a person handled and the
+  strong ones a later scan no longer found (patched, via `scan_clear`). A reader outside Findings and Home counts them as Home does by
+  giving its answer one read (`Service.WithPublic`): `Views` (the open ones, and without `OpenOnly` the Closed tab's; no history),
+  `View`, `ListedFixes` and `PublicCVEs` then read them from it; such a reader reads no CVE to review (a weak issue, open or closed
+  from Needs review: not in `Views`, `View` answers `ErrNotFound`), which the Findings page still opens. The report (its totals, rows, fixes and reasons from one read per
+  document; the PDPL risks), the assistant, the MCP tools and the History's count of exploited CVEs that matched nothing do; a reader of
+  devices never does (the Devices page's badges, `DeviceStatuses`, `ExploitedFindings`, a response, a mitigation, `DeviceUpdates`), and
+  notify's notice of a findings event never tells a public finding: exposure alerts on a new exploited public issue itself, once.
+  Tests: `TestPublic_*` (public_test.go, publicreaders_test.go), cmd/vedette `TestWiringReportOpenTotalEqualsHome`,
+  `TestWiringAssistantAndMCPCountAsHomeAndNoticesStayOnDevices`, `TestWiringUnmatchedExploitedLeavesOutAPublicTargetsCVE`.
 **Consistency**
 - **INV-7** Deleting a device deletes its findings and questions inside inventory's transaction (M-6).
 - **INV-9** The events findings reads come through the event log (core/events): the `findings.match` reader is durable, so an event a

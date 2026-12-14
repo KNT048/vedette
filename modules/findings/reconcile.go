@@ -296,8 +296,9 @@ type line struct {
 }
 
 // readRow is the row of line l the match compared at version ver: a line read twice (an older install beside the newer one) has a row
-// per reading under one id, and what decided a finding of the older one is read at its version, not at the line's effective reading
-// (.NET 6.0.16 beside 6.0.25: NVD's range holds 6.0.16, while a vendor's fix at 6.0.21 rules 6.0.25 out).
+// per reading under one id, and what decided a finding of the older one, and the release that fixes it, are read at its version, not
+// at the line's effective reading (.NET 6.0.16 beside 6.0.25: NVD's range holds 6.0.16 and its fix is 6.0.21, while a vendor's fix at
+// 6.0.21 rules 6.0.25 out).
 func readRow(a Asset, l line, ver string) Software {
 	if ver == "" || ver == l.sw.Version {
 		return l.sw
@@ -383,9 +384,9 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 	if !ok {
 		return
 	}
-	d.Fix = FixOf(a, l.sw, v)
+	sw := readRow(a, l, d.MatchedVersion) // the reading the match compared: a line read twice has a row per reading
+	d.Fix = FixOf(a, sw, v)
 	if d.Basis != DetectScan && d.Basis != DetectPackage {
-		sw := readRow(a, l, d.MatchedVersion) // the reading the match compared: a line read twice has a row per reading
 		in := swInfoOn(sw, a)
 		if lr := lineJudge(a, sw, in, v); lr.decides() { // a vendor's release-line statement or a reviewed database decided it (M-13)
 			d.RangeOrigin = lr.origin()

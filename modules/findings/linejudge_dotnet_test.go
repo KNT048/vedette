@@ -186,8 +186,8 @@ func nodeKey(t *testing.T) string {
 	return p.Key
 }
 
-// A line read twice (.NET 6.0.16 beside 6.0.25, one id): the finding of the older reading came from NVD's range, so its origin is NVD's,
-// even though Microsoft's fix at 6.0.21 rules the line's effective reading 6.0.25 out.
+// A line read twice (.NET 6.0.16 beside 6.0.25, one id): the finding of the older reading came from NVD's range, so its origin is NVD's
+// and its fix the update to 6.0.21, even though Microsoft's fix at 6.0.21 rules the line's effective reading 6.0.25 out.
 func TestResolve_OriginOfTheReadingCompared(t *testing.T) {
 	t.Parallel()
 	v := Vuln{CVE: "CVE-2023-38180", Published: time.Date(2023, 8, 8, 0, 0, 0, 0, time.UTC), NVDAnswered: true,
@@ -197,7 +197,7 @@ func TestResolve_OriginOfTheReadingCompared(t *testing.T) {
 	a := Asset{ID: "app", Name: "app-01", OS: "Windows Server 2022", Software: []Software{now, old}}
 	d := Detection{SoftwareID: now.ID, MatchedVersion: "6.0.16", RangeOrigin: RangeNVD}
 	resolve(&d, a, deviceLines(a), v)
-	if d.RangeOrigin != RangeNVD {
-		t.Errorf("origin %q, want NVD's", d.RangeOrigin)
+	if d.RangeOrigin != RangeNVD || d.Fix.Kind != FixUpdate || d.Fix.Version != "6.0.21" {
+		t.Errorf("origin %q, fix %+v, want NVD's and an update to 6.0.21", d.RangeOrigin, d.Fix)
 	}
 }

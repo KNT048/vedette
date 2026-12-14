@@ -12,6 +12,7 @@ import (
 // matchTables or productTables before it ships (TestMatchTablesCoverTheFeedsTables).
 var matchNotRead = map[string]string{
 	"feeds_cve_copy":      "the record copies a re-read starts from; entries read the rows written from them",
+	"feeds_distro_listed": "what the distribution files list, read whole through DistroFresh per DistroFreshStamp (every pull of its feeds changes it), not per CVE",
 	"feeds_line_cve":      "the line sources' word, read for every set (withLines, LineCVEs), never kept",
 	"feeds_line_status":   "the line sources' word, read for every set (withLines), never kept",
 	"feeds_line_support":  "the line sources' support, read for every set (withLines), never kept",

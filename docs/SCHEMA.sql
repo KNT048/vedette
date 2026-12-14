@@ -724,6 +724,16 @@ CREATE INDEX feeds_distro_fix_cve_idx ON feeds_distro_fix (cve);
 
 CREATE INDEX feeds_distro_fix_package_idx ON feeds_distro_fix (distro, package);
 
+CREATE TABLE feeds_distro_listed (
+    source_id  TEXT    NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    distro     TEXT    NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'rhel')),
+    release    TEXT    NOT NULL CHECK (release = '*' OR (length(release) BETWEEN 1 AND 8 AND release NOT GLOB '*[^0-9.]*')),
+    cves       BLOB    NOT NULL CHECK (length(cves) BETWEEN 1 AND 8388608),
+    cve_count  INTEGER NOT NULL CHECK (cve_count BETWEEN 0 AND 1000000),
+    content_at TEXT    NOT NULL CHECK (content_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (source_id, distro, release)
+);
+
 -- module inventory
 
 CREATE TABLE inv_observation (

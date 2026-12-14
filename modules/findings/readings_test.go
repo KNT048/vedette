@@ -10,12 +10,15 @@ import (
 func TestEveryReading_DecidesOnlyWhenAllAgree(t *testing.T) {
 	t.Parallel()
 	const (
-		decided = "not affected"
-		asked   = "question"
-		found   = "finding"
+		decided  = "not affected"
+		asked    = "question"
+		found    = "finding"
+		ruledOut = "ruled out" // later than every affected release, a fix stated: no question, no proof (INV-14y)
 	)
 	outcome := func(res MatchResult) string {
 		switch {
+		case len(res.Silenced) > 0:
+			return ruledOut
 		case len(res.New) > 0 && res.New[0].Basis == BasisVersion:
 			return found
 		case len(res.New) > 0 || len(res.Unchecked) > 0 || len(res.NameOnly) > 0:
@@ -88,7 +91,7 @@ func TestEveryReading_DecidesOnlyWhenAllAgree(t *testing.T) {
 			{"at the fix of a row from another train", "4.8.0", []Affected{fixed("2.1.0", "4.8.0")}, true, false, decided},
 			{"past the fix on the fix's train", "4.8.3", []Affected{fixed("2.1.0", "4.8.0")}, true, false, decided},
 			{"inside the row", "4.7.9", []Affected{fixed("2.1.0", "4.8.0")}, true, false, found},
-			{"on a later train than the fix", "4.9.1", []Affected{fixed("2.1.0", "4.8.0")}, true, false, asked},
+			{"on a later train than the fix", "4.9.1", []Affected{fixed("2.1.0", "4.8.0")}, true, false, ruledOut},
 			{"past an inclusive end: no fix stated", "4.8.3", []Affected{through}, true, false, asked},
 			{"a later row of the train starts above the version", "4.8.2", []Affected{fixed("2.1.0", "4.8.0"), fixed("4.8.5", "4.8.9")}, true, false, asked},
 			// a release of the train after the fix is listed affected: the fix did not hold, and no later fix is stated
@@ -98,9 +101,10 @@ func TestEveryReading_DecidesOnlyWhenAllAgree(t *testing.T) {
 				{CPE: "cpe:2.3:a:example:relay_agent:4.8.2:*:*:*:*:*:*:*"}}, true, false, asked},
 			{"a row from an older train through a release after the fix", "4.8.6", []Affected{fixed("2.1.0", "4.8.0"),
 				{CPE: agent, Range: VersionRange{StartIncl: "3.0.0", EndIncl: "4.8.4"}}}, true, false, asked},
-			{"exploited: only a person closes it", "4.8.0", []Affected{fixed("2.1.0", "4.8.0")}, true, true, asked},
+			// exploited: no reading closes it (only a person does), and at the stated fix nothing asks either
+			{"exploited: only a person closes it", "4.8.0", []Affected{fixed("2.1.0", "4.8.0")}, true, true, ruledOut},
 			{"a record row beside NVD rows of another product, at its fix", "4.8.0", besideNVD(), false, false, decided},
-			{"a record row beside NVD rows of another product, later train", "4.9.0", besideNVD(), false, false, asked},
+			{"a record row beside NVD rows of another product, later train", "4.9.0", besideNVD(), false, false, ruledOut},
 			// the catalogue keeps only the rows that name a product some device has: the record's row alone, still marked as read beside NVD's
 			{"the record's row alone, read beside NVD's", "4.8.0", besideNVD()[1:], true, false, decided},
 		} {

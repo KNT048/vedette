@@ -217,6 +217,87 @@ func (s *Store) Kept(ctx context.Context, cves []string, now time.Time) (map[str
 	return got, nil
 }
 
+// EvidenceAt is, of each of cves that has one, the latest date of its evidence of exploitation that the evidence itself states: the
+// day an exploited list added it (date_added, any list), the first_seen of a qualifying exploited signal (the day the vendor or
+// research team said so) or of a qualifying public exploit of a dated source (datedSignalSources: the day the exploit appeared), and the
+// latest intrusion alert of this network that named it (SignalAttackedHere, last_seen: the alert's own time). Never another signal's
+// last_seen (the day this box last read its feed) nor an undated source's dates. A CVE with no such date has no entry. findings stops
+// comparing an exploited CVE whose latest evidence is older than ten years (findings INV-14z); the 12-month window for every other CVE
+// is the window above (INV-34). Three primary-key reads per CVE.
+func (s *Store) EvidenceAt(ctx context.Context, cves []string) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+	if len(cves) == 0 {
+		return out, nil
+	}
+	ids, err := json.Marshal(cves)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: evidence dates: %w", err)
+	}
+	dated := `('` + strings.Join(datedSignalSources, `', '`) + `')`
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT j.value,
+ (SELECT max(k.date_added) FROM feeds_kev k WHERE k.cve = j.value),
+ (SELECT max(g.first_seen) FROM feeds_signal g WHERE g.cve = j.value AND g.qualifies = 1 AND (g.kind = '`+SignalExploited+`'
+   OR g.kind = '`+SignalPublicExploit+`' AND g.source IN `+dated+`)),
+ (SELECT max(g.last_seen) FROM feeds_signal g WHERE g.cve = j.value AND g.qualifies = 1 AND g.kind = '`+SignalAttackedHere+`')
+FROM json_each(?) j`, string(ids))
+	if err != nil {
+		return nil, fmt.Errorf("feeds: evidence dates: %w", err)
+	}
+	for rows.Next() {
+		var cve string
+		var added, first, alert sql.NullString
+		if err := rows.Scan(&cve, &added, &first, &alert); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: evidence dates: %w", err)
+		}
+		var latest time.Time
+		if added.Valid {
+			if t, err := time.Parse(time.DateOnly, added.String); err == nil && t.After(latest) {
+				latest = t
+			}
+		}
+		for _, x := range []sql.NullString{first, alert} {
+			if !x.Valid {
+				continue
+			}
+			if t, err := parseTS(x.String); err == nil && t.After(latest) {
+				latest = t
+			}
+		}
+		if !latest.IsZero() {
+			out[cve] = latest
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: evidence dates: %w", err)
+	}
+	return out, nil
+}
+
+// fixRefTags are the reference tags, in the CVE record's words (nvdTag), that point at a fix the vendor shipped: its patch, its own
+// advisory, its release notes.
+var fixRefTags = []string{"patch", "vendor-advisory", "release-notes"}
+
+// FixReferenced says which of cves have a reference the CVE record's own CNA tagged with one of fixRefTags (feeds_cve_ref of source
+// OriginCNA, kept while NVD lists none for the CVE). NVD's tags are its analysts' reading of any reference, a third party's fork's commit
+// included, so they are not read. findings reads it beside the rows of the product's own vendor's record: that vendor states a fix
+// exists (findings fixKnown). One primary-key range read per CVE.
+func (s *Store) FixReferenced(ctx context.Context, cves []string) (map[string]bool, error) {
+	if len(cves) == 0 {
+		return map[string]bool{}, nil
+	}
+	ids, err := json.Marshal(cves)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: fix references: %w", err)
+	}
+	got, err := stringSet(ctx, s.db.Reader(), `SELECT j.value FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM feeds_cve_ref r, json_each(r.tags) t
+WHERE r.cve = j.value AND r.source = '`+OriginCNA+`' AND lower(replace(trim(t.value), ' ', '-')) IN ('`+strings.Join(fixRefTags, `', '`)+`'))`, string(ids))
+	if err != nil {
+		return nil, fmt.Errorf("feeds: fix references: %w", err)
+	}
+	return got, nil
+}
+
 // unsupportedMark is how a CVE record's description carries the CVE Program's unsupported-when-assigned tag: the program has the
 // description of a tagged record begin with it.
 const unsupportedMark = "** UNSUPPORTED WHEN ASSIGNED **"

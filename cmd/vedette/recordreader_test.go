@@ -8,13 +8,15 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/modules/feeds"
+	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/inventory"
 )
 
 // What a version's answer becomes when the CVE record's reader keeps a statement it cannot read to the product it speaks of, and reads
 // "defaultStatus: affected" beside affected ranges that end at a version as the CNA writes it, end to end on the binary's wiring (record
 // parsed by feeds, stored, read by the match pass). Each case is the shape of a real record (named), cut to the fields that decide it:
-// open (a finding), question (possible), none (decided not affected).
+// open (a finding), question (possible), none (decided not affected), ruled out (later than every version the record states affected,
+// its fix stated: no question and no proof, ruledOutPastEveryAffected).
 func TestRecordReader_EndToEnd(t *testing.T) {
 	t.Parallel()
 	type nvdRow struct{ cpe, startIncl, endExcl string }
@@ -100,8 +102,8 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 			cna: hpe, vendor: "Hewlett Packard Enterprise (HPE)", product: "AOS-CX", version: "10.19.0002", want: "question",
 		},
 		{
-			name: "two lines before their fixes, no NVD rows: above every line, the record states nothing", assigner: "VulnCheck",
-			cna: lines, vendor: "Acme", product: "Gateway", version: "7.0.1", want: "question",
+			name: "two lines before their fixes, no NVD rows: above every line, past both fixes", assigner: "VulnCheck",
+			cna: lines, vendor: "Acme", product: "Gateway", version: "7.0.1", want: "ruled out",
 		},
 		{
 			name: "two lines before their fixes, no NVD rows: an older line", assigner: "VulnCheck",
@@ -193,10 +195,35 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 				got = "open"
 			case s.count(`SELECT count(*) FROM fnd_question WHERE asset_id = ? AND cve = ?`, r.ID, cve) > 0:
 				got = "question"
+			case ruledOutPastEveryAffected(t, s):
+				got = "ruled out"
 			}
 			if got != c.want {
 				t.Errorf("%s %s: %s, want %s (rows %s)", c.product, c.version, got, c.want, rowsText(rec.Ranges))
 			}
 		})
 	}
+}
+
+// ruledOutPastEveryAffected says the stack's last pass ruled its one pair out as later than every version the CVE states affected, a fix
+// stated (findings INV-14y): the coverage counts it unproved with that rule's cause, and decides nothing "not affected".
+func ruledOutPastEveryAffected(t *testing.T, s *stack) bool {
+	t.Helper()
+	cov, _, err := s.d.Findings.Coverage(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range cov.Decided {
+		if d.NotAffected != 0 {
+			return false
+		}
+	}
+	for _, c := range cov.Possible {
+		if c.Cause == findings.CoverageUnproved && slices.ContainsFunc(c.Details, func(d findings.CoverageDetail) bool {
+			return d.Detail == string(findings.CauseLineAfterFix) && d.Count > 0
+		}) {
+			return true
+		}
+	}
+	return false
 }

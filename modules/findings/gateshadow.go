@@ -103,6 +103,9 @@ var stopShadows = func() map[string]*gateShadow {
 		m[p] = &gateShadow{producer: p}
 	}
 	m[prodEdgeLegacy] = &gateShadow{producer: prodEdgeLegacy, identity: true}
+	for p, c := range silenceCauses { // the rules of what the match no longer opens: no proof, their own cause (silence.go)
+		m[p] = &gateShadow{producer: p, stop: c}
+	}
 	return m
 }()
 
@@ -1462,6 +1465,13 @@ func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []
 	dm.shadowGate()
 	var gs []*gateShadow
 	e := dm.read(0)
+	for _, o := range e.outs {
+		if o.fromMatch && storedLine(dm.sws[o.row].ID) == line {
+			// a reading of the line matched and a rule of what the match no longer opens ruled it out: no rule closes a finding, so
+			// another reading's proof does not either (held with the rule's cause)
+			return []*gateShadow{o.gate}
+		}
+	}
 	for _, x := range e.provedEach {
 		if storedLine(x.SoftwareID) == line && x.gate != nil {
 			gs = append(gs, x.gate)
@@ -1471,7 +1481,8 @@ func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []
 	for _, o := range e.outs {
 		switch {
 		case storedLine(dm.sws[o.row].ID) != line || o.out == outNotAffected:
-		case o.out == outRuledOut && o.gate != nil && o.gate.named != "":
+		case o.out == outRuledOut && o.gate != nil && (o.gate.named != "" || silenceStep(o.gate)):
+			// another product's rows, or a rule of what the match no longer opens: no proof, the step names why the finding is held
 			exits = append(exits, o.gate)
 		default:
 			return gs

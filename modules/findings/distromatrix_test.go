@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/cveset"
 )
 
 // Distribution package findings, end to end through the match pass and the stored lifecycle: what an agent reads from a Debian or
@@ -125,6 +127,36 @@ func onVulnCheck(vs []Vuln) []Vuln {
 	return out
 }
 
+// feedsOff is the pass's catalogue while the distribution feeds are off: NVD's upstream ranges judge every package.
+func feedsOff(vs []Vuln) []Vuln {
+	out := slices.Clone(vs)
+	for i := range out {
+		out[i].DistroOn = nil
+	}
+	return out
+}
+
+// freshUbuntu is the pass's catalogue while Ubuntu's data is fresh and every file lists 24.04 and 26.04, each CVE for the releases its
+// rows name (feeds' DistroFresh), the CVE published before the files' content.
+func freshUbuntu(vs []Vuln) []Vuln {
+	out := slices.Clone(vs)
+	for i := range out {
+		listed := map[string]cveset.Set{}
+		for _, r := range []string{"24.04", "26.04"} {
+			var keys []uint64
+			if k, ok := cveset.Key(out[i].CVE); ok && slices.ContainsFunc(out[i].Distro, func(f DistroFix) bool { return f.Distro == "ubuntu" && f.Release == r }) {
+				keys = append(keys, k)
+			}
+			listed[r] = cveset.Of(keys)
+		}
+		out[i].DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04", "26.04"}, ContentAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Listed: listed}}
+		if out[i].Published.IsZero() {
+			out[i].Published = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+	}
+	return out
+}
+
 func yes() *bool { b := true; return &b }
 func no() *bool  { b := false; return &b }
 
@@ -162,6 +194,7 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 	kevDebOpen := []Vuln{mxKernelKEV(DistroFix{Distro: "debian", Release: "13", Package: "linux", Status: "open", Reason: "postponed"})}
 	kevFeedsOff := []Vuln{mxKernelKEV()}
 	kevFeedsOff[0].DistroOn = nil
+	kevOlderRelease := []Vuln{mxKernelKEV(DistroFix{Distro: "ubuntu", Release: "24.04", Package: "linux", Status: "fixed", Fixed: "6.8.0-60.63"})}
 	chrome := Software{ID: "s-chrome", Display: "Google Chrome", Vendor: "Google", Product: "Chrome", Version: "131.0.6778.85", Source: "agent",
 		Packaged: true, PkgVersion: "131.0.6778.85-1", PkgSource: "google-chrome-stable", KevKeys: []string{"google|chromium v8"}}
 	chromeKEV := []Vuln{mxChromeKEV()}
@@ -297,10 +330,10 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 
 		// an exploited kernel CVE whose NVD rows give upstream ranges; the distribution's word decides the backported kernel
 		{"kernel/exploited/Ubuntu fixed it in an older kernel", "", cveKEV, k44.ID, []mxStep{mxRead(kevFixed, k44)}, mxWant{none: true}},
-		{"kernel/exploited/no word from Ubuntu yet: NVD's range raises it, not confirmed, saying why", "", cveKEV, k44.ID, []mxStep{mxRead(kevNoWord, k44)},
-			mxWant{open: yes(), verified: VerifiedNo, evidence: "Ubuntu has not published its answer yet; based on the upstream version ranges"}},
-		{"kernel/exploited/no word yet, then Ubuntu fixed it in an older kernel: closed", "", cveKEV, k44.ID,
-			[]mxStep{mxRead(kevNoWord, k44), mxRead(kevFixed, k44)}, mxWant{open: no()}},
+		// NVD's upstream ranges never judge the distribution's own build (INV-14): with no word from Ubuntu the pair is asked, never a finding
+		{"kernel/exploited/no word from Ubuntu yet: asked, never NVD's finding", "", cveKEV, k44.ID, []mxStep{mxRead(kevNoWord, k44)}, mxWant{none: true}},
+		{"kernel/exploited/no word yet, then Ubuntu fixed it in an older kernel: never a finding", "", cveKEV, k44.ID,
+			[]mxStep{mxRead(kevNoWord, k44), mxRead(kevFixed, k44)}, mxWant{none: true}},
 		{"kernel/exploited/no word yet, then Ubuntu says affected with no fix: confirmed", "", cveKEV, k44.ID,
 			[]mxStep{mxRead(kevNoWord, k44), mxRead(kevOpen, k44)}, mxWant{open: yes(), verified: VerifiedDevice, fix: FixNoneYet}},
 		{"kernel/exploited/upstream-range finding (feeds off), then Ubuntu's fix arrives", "", cveKEV, k44.ID,
@@ -313,18 +346,20 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 			[]mxStep{mxRead(kevDebOpen, k44)}, mxWant{open: yes(), fix: FixNoneYet, evidence: "a later point release"}},
 		{"kernel/exploited/Ubuntu's feeds off: NVD's range decides", "", cveKEV, k44.ID, []mxStep{mxRead(kevFeedsOff, k44)},
 			mxWant{open: yes()}},
-		{"package/exploited/epoch release, no word yet: NVD's range raises it, not confirmed", "", cveKEV, sshKEV.ID,
-			[]mxStep{mxRead(sshKEVVuln(), sshKEV)}, mxWant{open: yes(), verified: VerifiedNo}},
-		{"package/exploited/epoch release, no word yet, then Ubuntu says the installed release is fixed: closed by the data, not as an update", "", cveKEV,
-			sshKEV.ID, []mxStep{mxRead(sshKEVVuln(), sshKEV), mxRead(sshKEVVuln(mxUbuntu("openssh", "1:9.6p1-3ubuntu13.4", false)), sshKEV)},
+		{"package/exploited/epoch release, no word yet: asked, never NVD's finding", "", cveKEV, sshKEV.ID,
+			[]mxStep{mxRead(sshKEVVuln(), sshKEV)}, mxWant{none: true}},
+		// an upstream-range finding from before (the feeds off) of a release with an epoch: Ubuntu's word that the installed release is fixed
+		// closes it as a data correction, never as an update the device made (the upstream "9.6p1" against "1:9.6p1-3ubuntu13.4")
+		{"package/exploited/epoch release, feeds off, then Ubuntu says the installed release is fixed: closed by the data, not as an update", "", cveKEV,
+			sshKEV.ID, []mxStep{mxRead(feedsOff(sshKEVVuln()), sshKEV), mxRead(sshKEVVuln(mxUbuntu("openssh", "1:9.6p1-3ubuntu13.4", false)), sshKEV)},
 			mxWant{open: no(), via: ViaDataCorrected}},
 		{"package/exploited/a vendor's own .deb (plain revision): NVD's range decides", "", cveKEV, chrome.ID, []mxStep{mxRead(chromeKEV, chrome)},
 			mxWant{open: yes(), known: "131.0.6778.85-1"}},
 		// a new box: the distribution's data loads after NVD's; nothing opens on part of it, so nothing has to close again
 		{"first load/exploited kernel, Ubuntu's data still loading, then fixed in the installed release: never a finding", "", cveKEV, k43.ID,
 			[]mxStep{mxRead(loadingUbuntu(kevNoWord), k43), mxRead(kevFixed, k43)}, mxWant{none: true}},
-		{"first load/exploited kernel, Ubuntu's data still loading, then no word: NVD's range raises it once loaded", "", cveKEV, k43.ID,
-			[]mxStep{mxRead(loadingUbuntu(kevNoWord), k43), mxRead(kevNoWord, k43)}, mxWant{open: yes(), verified: VerifiedNo}},
+		{"first load/exploited kernel, Ubuntu's data still loading, then no word: asked once loaded, never a finding", "", cveKEV, k43.ID,
+			[]mxStep{mxRead(loadingUbuntu(kevNoWord), k43), mxRead(kevNoWord, k43)}, mxWant{none: true}},
 		{"first load/VulnCheck entry, Ubuntu's fixed rows in, its not-affected statements still loading, then not affected: never a finding", "",
 			cveKEV, sshKEV.ID, []mxStep{mxRead(statementsLoading(onVulnCheck(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "open"}))), sshKEV),
 				mxRead(onVulnCheck(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "not_affected"})), sshKEV)}, mxWant{none: true}},
@@ -332,7 +367,15 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 			cveKEV, sshKEV.ID, []mxStep{mxRead(statementsLoading(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "open"})), sshKEV)},
 			mxWant{open: yes()}},
 		{"first load/a finding open before the data loaded stays open while it loads", "", cveKEV, sshKEV.ID,
-			[]mxStep{mxRead(sshKEVVuln(), sshKEV), mxRead(loadingUbuntu(sshKEVVuln()), sshKEV)}, mxWant{open: yes()}},
+			[]mxStep{mxRead(feedsOff(sshKEVVuln()), sshKEV), mxRead(loadingUbuntu(sshKEVVuln()), sshKEV)}, mxWant{open: yes()}},
+		// dated: Ubuntu's data fresh, with rows of 26.04 (feeds' DistroFresh). A CVE it lists for older releases only is ruled out (INV-14);
+		// a finding open from before stays open, held with the rule's cause, never closed; stale data leaves it asked
+		{"fresh data/exploited kernel Ubuntu lists for an older release only: never a finding", "", cveKEV, k44.ID,
+			[]mxStep{mxRead(freshUbuntu(kevOlderRelease), k44)}, mxWant{none: true}},
+		{"fresh data/an upstream-range finding (feeds off), then Ubuntu's fresh data lists an older release only: held, not closed", "", cveKEV, k44.ID,
+			[]mxStep{mxRead(kevFeedsOff, k44), mxRead(freshUbuntu(kevOlderRelease), k44)}, mxWant{open: yes(), held: true}},
+		{"fresh data/the same with Ubuntu's data stale: held, not closed", "", cveKEV, k44.ID,
+			[]mxStep{mxRead(kevFeedsOff, k44), mxRead(kevOlderRelease, k44)}, mxWant{open: yes(), held: true}},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {

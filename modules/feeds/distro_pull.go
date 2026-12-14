@@ -8,12 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"net/http"
 	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -268,12 +271,15 @@ var distroZipBytes = map[Decoder]int64{DecoderAlpineOSV: alpineZipLimits.maxByte
 
 // buildDistro pulls one distribution file as a stream, conditional on the validators of the last good pull, and
 // keeps the rows of the CVEs of the CISA list and of the tier CVEs (the catalogue's last 12 months) for the source packages and
-// releases the devices run (DistroWant): what findings judges a package the distribution built by. A pull that
+// releases the devices run (DistroWant): what findings judges a package the distribution built by. A file that states rows of Ubuntu or
+// Debian (ubuntu-osv, ubuntu-vex, debian-tracker) is also read whole for what it lists for each release (DistroResult.Listed), kept with
+// the time of its content (contentAt), so findings knows which CVEs a release has at all. A pull that
 // keeps no row fails, so the stored rows are never replaced with nothing. A file that did not change (304) keeps the rows: a
 // CVE CISA added since gets its rows when the file changes, at most a day later. The validators are sent only when the stored
 // rows were kept for every package and release needed now (distro_packages): a device's new package needs the whole file once, and
 // so does a pull that kept no tier row because the catalogue's window or the devices' packages were not there yet (distroPartial).
 func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, dec Decoder) (pullPlan, error) {
+	started := s.now() // the content time of a file served with no Last-Modified (contentAt)
 	cves, err := s.st.kevCVEs(ctx)
 	if err != nil {
 		return p, err
@@ -351,6 +357,22 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 	p.out = outcome{OK: true, ETag: resp.ETag, LastModif: resp.LastModified}
 	p.out.fill(res.Stats, len(res.Rows))
 	p.distro, p.hasDistro, p.distroKEV, p.distroKeep = res.Rows, true, want.KEV, keep
+	if res.Listed != nil { // what the whole file lists for each release, stored with the rows (feeds_distro_listed)
+		sets, err := res.Listed.sets()
+		if err != nil {
+			return p, err
+		}
+		if res.Listed.drift > 0 {
+			// the scan read less than the decoder: what it read is not what the file lists, and the last listing may be as wrong now. The
+			// source's listing is deleted in the pull's transaction (an empty one), so its distribution's silence decides nothing
+			// (DistroFresh) until a pull reads the file cleanly, and the feed's status line says so with the count.
+			p.distroListed, p.distroContentAt = map[string]cveset.Set{}, time.Time{}
+			p.out.Note = strings.TrimSpace(p.out.Note + " " + driftNote(res.Listed.drift))
+			s.Log.WarnContext(ctx, "feeds: distribution file names releases its listing scan missed; its listing is cleared", "feed", src.ID, "entries", res.Listed.drift)
+		} else {
+			p.distroListed, p.distroContentAt = sets, listedAt(src, resp.LastModified, started, res.Listed)
+		}
+	}
 	if !ready { // kept for the catalogue as it is now: no record, so the pull after nvd-recent loads runs in full (distroWindowWaits)
 		p.distroKeep = nil
 	}
@@ -694,6 +716,250 @@ AND (s.last_success IS NOT NULL OR EXISTS (SELECT 1 FROM feeds_distro_fix d WHER
 		out[distroOfFeed[id]] = true
 	}
 	return out, rows.Err()
+}
+
+// DistroFreshAge is how old the last good pull of a distribution's feed may be for its silence to decide anything (findings INV-14):
+// Grype refuses to scan with a vulnerability database built more than five days ago (max-allowed-built-age, 120 h).
+const DistroFreshAge = 5 * 24 * time.Hour
+
+// distroRowFeeds are, per distribution whose silence may decide its own build (findings INV-14), the feeds that state its rows: the
+// fixed and affected rows (ubuntu-osv, debian-tracker) and Ubuntu's statements, the only feed that names a triage apart from "needed"
+// (ubuntu-vex: without it every needs-triage row would read as no row at all).
+var distroRowFeeds = map[string][]string{DistroUbuntu: {ubuntuOSVFeedID, ubuntuVEXFeedID}, DistroDebian: {debianTrackerFeedID}}
+
+// FreshDistro is a distribution's data DistroFresh reads as fresh: the releases every feed of it lists (sorted), the oldest time of
+// those feeds' files' content, and by release the CVEs any of the feeds lists for it, whatever the package and the status.
+type FreshDistro struct {
+	Releases  []string
+	ContentAt time.Time
+	Listed    map[string]cveset.Set
+}
+
+// DistroFresh is, per distribution of distroRowFeeds every feed of which is on, not given up (fewer than DistroGiveUpFailures
+// failures in a row) and had a good pull less than DistroFreshAge before now, what those feeds' files list (feeds_distro_listed, as
+// the last pull that parsed each file stored it: a pull answered "not modified" keeps it): the releases every one of the files lists
+// (Ubuntu's 24.10 that only ubuntu-osv lists is not one), the oldest of the files' content times, and for each such release the CVEs
+// any of the files lists for it, the CVEs of each file's unread entries (DistroListedEvery) included. A distribution with a feed that
+// is not fresh, or whose file was never parsed since the box kept this, has no entry. findings reads the silence of only such a
+// distribution's data, about a release it lists, for a CVE published before the content (findings INV-14).
+func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string]FreshDistro, error) {
+	type feedState struct {
+		enabled  bool
+		failures int
+		success  sql.NullString
+	}
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, enabled, failures, last_success FROM feeds_source WHERE builtin = 1 AND id IN (?, ?, ?)`,
+		ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+	}
+	state := map[string]feedState{}
+	for rows.Next() {
+		var id string
+		var f feedState
+		if err := rows.Scan(&id, &f.enabled, &f.failures, &f.success); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+		}
+		state[id] = f
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
+	}
+	fresh := func(id string) bool {
+		f, ok := state[id]
+		if !ok || !f.enabled || f.failures >= DistroGiveUpFailures || !f.success.Valid {
+			return false
+		}
+		t, err := parseTS(f.success.String)
+		return err == nil && now.Sub(t) < DistroFreshAge
+	}
+	out := map[string]FreshDistro{}
+next:
+	for _, d := range []string{DistroUbuntu, DistroDebian} {
+		feeds := distroRowFeeds[d]
+		for _, id := range feeds {
+			if !fresh(id) {
+				continue next
+			}
+		}
+		var fd FreshDistro
+		lists := make([]map[string]listedRow, len(feeds))
+		for i, id := range feeds {
+			if lists[i], err = s.listedRows(ctx, id, d); err != nil {
+				return nil, err
+			}
+			if len(lists[i]) == 0 {
+				continue next // never parsed since the box kept what it lists
+			}
+		}
+		for r := range lists[0] { // the releases every file lists
+			if r != DistroListedEvery && !slices.ContainsFunc(lists, func(l map[string]listedRow) bool { _, ok := l[r]; return !ok }) {
+				fd.Releases = append(fd.Releases, r)
+			}
+		}
+		slices.Sort(fd.Releases)
+		fd.Listed = make(map[string]cveset.Set, len(fd.Releases))
+		for _, r := range fd.Releases {
+			var sets []cveset.Set
+			for _, l := range lists {
+				for _, key := range []string{r, DistroListedEvery} {
+					row, ok := l[key]
+					if !ok {
+						continue
+					}
+					set, err := cveset.Decode(row.cves, distroListedMaxCVEs)
+					if err != nil {
+						return nil, fmt.Errorf("feeds: distro fresh: what %s lists for %s: %w", d, key, err)
+					}
+					sets = append(sets, set)
+				}
+			}
+			fd.Listed[r] = cveset.Union(sets...)
+		}
+		first := true
+		for _, l := range lists {
+			for _, row := range l {
+				if first || row.contentAt.Before(fd.ContentAt) {
+					fd.ContentAt, first = row.contentAt, false // a zero time (listedAt) stays the oldest
+				}
+			}
+		}
+		out[d] = fd
+	}
+	return out, nil
+}
+
+// listedRow is one row of feeds_distro_listed: the encoded CVEs and the file's content time.
+type listedRow struct {
+	cves      []byte
+	contentAt time.Time
+}
+
+// listedRows is what feed id's file lists for distribution d, by release (DistroListedEvery included): one primary-key range read.
+func (s *Store) listedRows(ctx context.Context, id, d string) (map[string]listedRow, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT release, cves, content_at FROM feeds_distro_listed WHERE source_id = ? AND distro = ?`, id, d)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: what %s lists: %w", id, err)
+	}
+	out := map[string]listedRow{}
+	for rows.Next() {
+		var r string
+		var row listedRow
+		var at string
+		if err := rows.Scan(&r, &row.cves, &at); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: what %s lists: %w", id, err)
+		}
+		if row.contentAt, err = parseTS(at); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: what %s lists: %w", id, err)
+		}
+		out[r] = row
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: what %s lists: %w", id, err)
+	}
+	return out, nil
+}
+
+// DistroFreshStamp changes whenever DistroFresh may answer otherwise, but for the clock: with any pull, failure, on/off or change of a
+// feed of distroRowFeeds (its last fetch, failures, last good pull and revision). The wiring keeps DistroFresh's answer per stamp.
+func (s *Store) DistroFreshStamp(ctx context.Context) (string, error) {
+	var stamp sql.NullString
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT group_concat(id || '=' || enabled || '/' || failures || '/' || COALESCE(last_fetch, '') || '/' ||
+COALESCE(last_success, '') || '/' || rev, ',') FROM (SELECT * FROM feeds_source WHERE id IN (?, ?, ?) ORDER BY id)`, ubuntuOSVFeedID, ubuntuVEXFeedID,
+		debianTrackerFeedID).Scan(&stamp)
+	if err != nil {
+		return "", fmt.Errorf("feeds: distro fresh stamp: %w", err)
+	}
+	return stamp.String, nil
+}
+
+// writeDistroListed replaces what feed id's file lists (feeds_distro_listed) with sets, each with the file's content time: in the
+// pull's transaction, beside the feed's rows.
+func writeDistroListed(ctx context.Context, tx *sql.Tx, id, distro string, sets map[string]cveset.Set, contentAt time.Time) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_distro_listed WHERE source_id = ?`, id); err != nil {
+		return fmt.Errorf("feeds: what %s lists: %w", id, err)
+	}
+	at := store.FormatTS(contentAt)
+	for _, r := range slices.Sorted(maps.Keys(sets)) {
+		set := sets[r]
+		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_listed (source_id, distro, release, cves, cve_count, content_at) VALUES (?, ?, ?, ?, ?, ?)`,
+			id, distro, r, set.Encode(), set.Len(), at); err != nil {
+			return fmt.Errorf("feeds: what %s lists for %s: %w", id, r, err)
+		}
+	}
+	return nil
+}
+
+// askListingParse asks, once per start, for a pull of each row-stating distribution feed (distroRowFeeds) that is on, pulled before
+// and has neither a stored listing nor validators (migration 0017 clears them on the upgrade that brings the listing): its next pull
+// downloads the file in full and writes what it lists at the lane's next turn, not when the schedule comes round up to a day later.
+// Without the listing the distribution's silence decides nothing (findings INV-14). A failure to read is logged: the schedule pulls it.
+func (s *Service) askListingParse(ctx context.Context) {
+	ids, err := s.st.listingOwed(ctx)
+	if err != nil {
+		s.Log.WarnContext(ctx, "reading which distribution feeds owe their listing failed", "error", err)
+		return
+	}
+	for _, id := range ids {
+		s.request(id, false)
+	}
+}
+
+// listingOwed is askListingParse's feeds.
+func (s *Store) listingOwed(ctx context.Context) ([]string, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source f WHERE builtin = 1 AND enabled = 1 AND id IN (?, ?, ?)
+AND last_success IS NOT NULL AND etag IS NULL AND last_modified IS NULL AND NOT EXISTS (SELECT 1 FROM feeds_distro_listed l WHERE l.source_id = f.id)
+ORDER BY id`, ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: listings owed: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("feeds: listings owed: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// driftNote is the status line's sentence of a pull whose scan of what the file lists missed releases in n decoded entries (drift).
+func driftNote(n int) string {
+	entries := "entries name releases"
+	if n == 1 {
+		entries = "entry names a release"
+	}
+	return fmt.Sprintf("%s %s Vedette's reading of what the file lists missed, so Vedette does not take a CVE missing from this file as a fact until a pull reads it cleanly.", grouped(n), entries)
+}
+
+// contentAt is when a distribution file's content was made: its Last-Modified, else the start of its download (started); a time after
+// the start (a clock ahead) reads as the start.
+func contentAt(lastModified string, started time.Time) time.Time {
+	if t, err := http.ParseTime(lastModified); err == nil && !t.After(started) {
+		return t.UTC()
+	}
+	return started
+}
+
+// listedAt is the content time stored with what a file lists (l): no later than contentAt, nor than the newest date its decoded entries
+// were last changed (Ubuntu's files date every entry), so a server whose clock or Last-Modified runs ahead of its content makes no CVE
+// look older than the file. A dated file none of whose decoded entries reads a date, and Debian's undated file at an address other than
+// its built-in one served with no Last-Modified (a mirror can serve an old copy), get the zero time: their silence rules nothing out
+// (findings INV-14 reads only CVEs published before the content).
+func listedAt(src sourceRow, lastModified string, started time.Time, l *distroListed) time.Time {
+	at := contentAt(lastModified, started)
+	switch {
+	case l.dated:
+		return minTime(at, l.newest) // l.newest is zero when no decoded entry reads a date
+	case lastModified == "" && (src.DefaultURL == nil || src.URL != *src.DefaultURL):
+		return time.Time{}
+	}
+	return at
 }
 
 // kevCanArrive is true while the CISA list the distribution feeds wait for (errDistroWaits) is on the box or can still come: its

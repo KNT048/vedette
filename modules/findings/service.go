@@ -780,8 +780,8 @@ func haveScope(a Asset, vulns []Vuln, m MatchResult, since map[string]Have, have
 		}
 		return out
 	}
-	out := MatchResult{New: keep(m.New), Existing: keep(m.Existing), NeedVersion: m.NeedVersion, NotAffected: m.NotAffected, Unlisted: m.Unlisted, Aged: m.Aged,
-		Unchecked: m.Unchecked, Asked: m.Asked}
+	out := m // every other part of the match as it is (the pairs a rule ruled out among them: a person's answer to one holds)
+	out.New, out.Existing, out.NameOnly = keep(m.New), keep(m.Existing), nil
 	taken := map[string]bool{}
 	for _, x := range append(append([]Match{}, out.New...), out.Existing...) {
 		taken[x.CVE] = true

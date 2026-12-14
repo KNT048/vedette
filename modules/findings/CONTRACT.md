@@ -159,7 +159,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   speaks for the build it decided. A person's correction of a source's version is a fact about the version, decided by the gate like a
   source's newer reading; a finding the AI's reading opened that went any other way (the version moved past the AI's bounds, the check
   settled, the matcher decides the pair) is asked of the gate too: the AI never closes. Otherwise the finding is held: it stays open
-  and detected with the gate's cause (`Evidence.Held`, `TrHeld`, one `held` event per new cause; a detection clears it), and a held
+  and detected with the gate's cause (`Evidence.Held`, `TrHeld`, one `held` event per new cause; a detection clears it; the rules of
+  what the match no longer opens, INV-14, INV-14y and INV-14z, state no proof and hold such a finding with their own cause; the words of
+  INV-14y and INV-14z wait for a person, never for the data, while INV-14's say a later statement of the distribution, which the gate
+  reads, may still close it: `HeldWords`, `movedWhy`; a line read twice is held so while one reading of it was ruled out after it matched,
+  whatever another reading proves, `gateStepsOf`, `TestSilence_AnotherReadingsProofDoesNotCloseARuledOutLine`), and a held
   finding whose CVE the pass no longer reads still ends when its software goes. An accepted risk whose last day is over and that
   nothing detects opens held (`no_proof`) for the next match to ask the gate. Research other boxes shared (P-14) is asked beside the
   steps (`communityShadow`: the line's reading of the shared feed that applies now, and an older one it holds open) and never closes:
@@ -377,8 +381,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   it lists is read with it) states every unlisted version unaffected; a release of the train listed above the version (or one whose
   place is not told: another notation, an update) needs that record and an exact list (two releases, or a range of the train). The
   CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
-  list past its rows, `eol_line_unlisted` for an older line). A release past every exact release is no candidate only on the vendor's
-  complete record (`newerThanListed`). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
+  list past its rows, `eol_line_unlisted` for an older line). A release later than every listed release is ruled out when a fix of the
+  product is known (INV-14y: the vendor's complete record is one such statement). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
   `TestCVE5Status_StoredBeforeTheReRead`.
 - **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
   by NVD's Oracle rows in the Java scheme; another product by its exact rows of the same major.minor, every one a release the generic
@@ -459,7 +463,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `ai_family`, `none`). Only the closing gate's decisions count as "not affected": a pair the matcher decided not affected or ruled
   out that the gate, asked with what the pass's steps state (every pass's match records them, `shadowGate`; `ShadowGate` only turns the
   in-memory report on), does not prove not affected is undecided under `unproved`, its detail the gate's cause (`no_proof`,
-  `line_not_stated`, `origin_other_build`, ..., `identity_rule` for a naming rule, `affected_stated` when the gate reads a statement
+  `line_not_stated`, `origin_other_build`, ..., `distro_unlisted`, `line_after_fix` and `evidence_aged` for a pair a rule of what the
+  match no longer opens ruled out (INV-14, INV-14y, INV-14z; `TestSilence_TheCoverageNamesTheRule`), `identity_rule` for a naming rule, `affected_stated` when the gate reads a statement
   that it is affected, `vendor_advisory` for a check the box settled from an advisory's text, `others_named` when the rows of a
   vendor-wide entry name only other products, INV-4i); a person's answer stays decided
   (`TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue`). Two measures say what the pairs cannot show
@@ -500,7 +505,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   through Transition as `not_relevant` via `outside_window` by Vedette (`closeOutside`, before the devices are matched; its event and
   audit row like any close), unless a safe check proved it or a person confirmed it (`proofHolds`: a flaw proved on the device is
   reported whatever its age). Nothing is deleted: the finding opens again when its CVE is back inside the window and the match detects
-  it. Its pin keeps the CVE's data in the catalogue, never inside the window. `TestWindow_AFindingOutsideTheWindowClosesAndOpensAgain`,
+  it. Its pin keeps the CVE's data in the catalogue, never inside the window. An exploited CVE whose evidence is more than ten years old
+  is inside the window and is no `outside_window` close: the matcher opens nothing for it and holds what is open (INV-14z).
+  `TestWindow_AFindingOutsideTheWindowClosesAndOpensAgain`,
   `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.
 
 ## Possible findings and the check of their advisories
@@ -761,8 +768,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   in `possible` or its `causes`; Home, the lists and the API carry both numbers. The device badge leaves it out (`possibleByDevice`: the
   main list and the older-build group only), and so does Needs your input and Home's `input` (`distroPendingQuestion`, the one
   definition of the group; the row carries it as `PossibleRow.distro_pending`, which the web groups by). It never alerts (P-1) and is
-  never read by the AI (`checkable`). Each row keeps the distribution's reason. It changes no decision.
-  `TestPossible_DistributionSilenceIsCountedApart`, `TestInput_DistributionSilenceIsNotAnInputItem`.
+  never read by the AI (`checkable`). Each row keeps the distribution's reason. It changes no decision. Of the group, the questions
+  whose distribution states it is still triaging the CVE (reason `distro_triage`) are also counted per distribution and release
+  (`PossibleCounts.distro_waiting`, `distroWaiting`): the CVEs once each, those on an exploited list, the devices, the software with
+  the most of them (at most 10, the most first, each with how many of its CVEs are exploited), each named as the device pages name its lines (the name most questions of its source
+  package give: "Linux kernel", never the source package "linux"; source packages whose lines go by one name are one) and how many
+  there are, read from the distribution's build the question records (`QuestionDetail.Distro`; a question stored before it was kept
+  counts from the next match), the most CVEs first: the page says "Ubuntu has not assessed 603 CVEs for 26.04 yet" in one line. Each
+  row of the group names the distribution and the device's release it waits for (`PossibleRow.distro`), so an exploited one can say
+  "Ubuntu is still assessing this exploited CVE for 26.04". A pair the distribution's data never lists for the release is no question
+  at all (INV-14). `TestPossible_DistributionSilenceIsCountedApart`, `TestInput_DistributionSilenceIsNotAnInputItem`,
+  `TestSilence_TriageWaitsByDistributionAndRelease`.
 - **P-12 The customer's AI researches what the box cannot decide.** What the box's own readers leave (P-4) goes to the research job
   once per (CVE, product, release line), every device and version on the line sharing it (`PossibleChecker.Research`, one call per
   line; `TestResearch_OneResearchPerLineSharedByDevices`), never per device. The request carries the CVE, a digest of what the box read
@@ -1111,7 +1127,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatchAsset_AnotherAlpineBranchsFixNeverPatches`, `TestMatchAsset_AnotherAlpineBranchsFixOfAnotherLineOpensNothing`). Alpine's data
   lists fixed releases only (secdb), so a CVE it names no fix of leaves its package to NVD's upstream ranges (`upstreamJudges`, as
   Grype's apk matcher; such a package whose upstream rows decide nothing is asked like any line). Ubuntu's and Debian's silence decides
-  nothing: the pair is a possible question with cause `distro_silent` and `distroSilence`'s reason (`distro_not_listed`,
+  nothing but the rule of a release their data never lists the CVE for (below): the pair is a possible question with cause `distro_silent` and `distroSilence`'s reason (`distro_not_listed`,
   `distro_triage` when the distribution states it is still triaging the CVE for the package and release, `distro_other_packages`,
   `distro_other_releases`, `distro_other_build`, `distro_no_data`; an agent's package row without its release or
   source asks for it, `package_unknown`), which no check of the vendor's advisory reads (`checkable`: the vendor does not speak for the
@@ -1141,8 +1157,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   hint is given on rpm (`installedKernel` reads Ubuntu's and Debian's images only); `TestRHELKernelOnceOnTheRunningKernel`. A build
   whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
   leaves out what Red Hat states not affected or will not fix, so its silence decides nothing (`distroData.silenceAsks`): such a pair
-  is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never NVD's suspected
-  finding (`awaitingDistro`) as on Ubuntu and Debian; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads
+  is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never judged by NVD's upstream
+  ranges and never ruled out by that silence either; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads
   its versions in `SchemeRPM`. Every CVE the distribution's data states anything about for the
   distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
   the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor
@@ -1162,18 +1178,59 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestDistroListedEntry_DecidedByTheDistributionsRowOfItsOwnPackage`, cmd/vedette `TestDistroWordReachesFindingsOfEveryExploitedList`. The rows of a package's release rank fixed, then not affected, then being triaged, then
   "affected, no fix yet" (`chooseInRelease`): a stated triage outranks an OSV record without a fixed event, which mixes "needed" and
   "needs triage"; a "not affected" stated only for an Ubuntu Pro pocket never outranks the public release's own "affected, no fix
-  yet" (`TestDistroStatus_ProPocketNotAffectedNeverOutranksThePublicReleasesAffected`). An exploited CVE being triaged is the suspected upstream finding of a package the distribution has not answered for
-  (`awaitingDistro`, its evidence names the triage), never the distribution's confirmed "affected"; where the upstream range does not
-  cover the version and the release's package is also stated "affected, no fix yet", it is still a suspected finding by that word
-  (`triagedAffected`): a triage, stale or not, never weakens a finding of an exploited CVE to nothing. "Affected, no fix yet" of a package
+  yet" (`TestDistroStatus_ProPocketNotAffectedNeverOutranksThePublicReleasesAffected`). An exploited CVE being triaged is asked
+  (`distro_triage`, in the group that waits for the distribution, P-11), never NVD's finding; where the release's package is also
+  stated "affected, no fix yet", it is a suspected finding by that word (`triagedAffected`), never the distribution's confirmed
+  "affected": a triage, stale or not, never weakens that word of an exploited CVE to nothing. "Affected, no fix yet" of a package
   Ubuntu tracks for the release only in an Ubuntu Pro pocket carries the fix channel `ubuntu_pro` (`none_yet`): its fix would come
   through Ubuntu Pro only, never a free update (`TestDistroStatus_*`).
   `TestMatchAsset_AlpineRowsDecideCatalogueCVEs`, `TestMatchAsset_UnfixedDistributionWordRaisesOnlyExploitedCVEs`. A package the
   distribution built (its revision carries the distribution's mark, or it is the distribution's kernel) is judged by that data alone
   while the distribution's feeds are on (`Vuln.DistroOn`, `distroDecides`): its word "affected, no fix yet" (status `open`) of an
-  exploited CVE is a finding with no fixed package yet (fix `none_yet`; Debian's reason when it publishes no security update), and with no word yet NVD's
-  upstream ranges still raise a finding, never confirmed, whose evidence says the distribution has not published its answer yet
-  (`awaitingDistro`): the distribution's word, when it comes, closes or confirms it. A person's patched mark on a fix only Ubuntu Pro
+  exploited CVE is a finding with no fixed package yet (fix `none_yet`; Debian's reason when it publishes no security update), and with
+  no word NVD's upstream ranges never raise a finding on it, exploited or not, nor prove it outside them (Grype and Trivy read a
+  distribution's package by its data alone): the pair is asked with the distribution's reason (`askRow`, `distroSilence`), and the
+  distribution's word, when it comes, decides it (`TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease`, the "no word"
+  rows of `TestDistroPackageFindingScenarios`). **A release the distribution's data never lists the CVE for** (`distroUnlisted`,
+  `silence.go`): Ubuntu and Debian track a CVE for every release it affects, and close it before a later release exists without ever
+  adding that release, so the pair of the distribution's own build of the device's release (`distroDecides`; not a build left from
+  another release, `otherReleaseBuild`; not while the data waits, `distroWaits`) is ruled out, no question and no finding, exploited or
+  not, when no file of the distribution lists the CVE for that release at all, in any package and any status, and the box keeps no row
+  of the CVE for that release (a row is the data's word whatever the listing read: one of any package keeps the rule off). That is read from the
+  whole files, not from the rows the box keeps (feeds keeps rows for the devices' packages only): each pull that parses ubuntu-osv,
+  ubuntu-vex or debian-tracker stores what the file lists for each release (feeds `feeds_distro_listed`, `Vuln.DistroFresh.Listed`), as
+  Grype keeps the whole namespace, so "not listed" is the files' fact. A CVE a file lists for the release in another package keeps the
+  pair asked with `distro_other_packages` (the package may be named otherwise there; OpenSSH beside libssh2 alone in 26.04), whether
+  the box kept that package's rows or not; a triage keeps it asked too. When the package is listed in other releases, the installed
+  build must be at or above every fixed release the package's rows name (as INV-14r reads them; another release's "affected" or triage
+  says nothing of this release's build): a build below one (a kernel 6.8.0-49 left from 24.04 on 26.04, unmarked) stays asked. Known
+  limit: a build left from an older release, without its release's mark and of a package the new release no longer ships, whose old
+  release states the CVE affected with no fix yet, is ruled out like any build of the release (the measured cases were the new
+  release's own builds, which Ubuntu states not affected). Three facts must hold, else the silence decides nothing: the distribution's
+  data is fresh, every feed of it that states rows on, not given up and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and
+  ubuntu-vex, debian-tracker; Grype refuses a database older than 120 hours; a pull answered "not modified" counts, the file did not
+  change); every such file lists the device's release (`DistroFresh.Releases`: a release too new for one file says nothing); and the
+  CVE was published at least `DistroTriageGrace` (14 days) before the oldest of those files' content (`DistroFresh.ContentAt`: the
+  file's Last-Modified, else the start of its download, never later than the newest date a decoded entry of Ubuntu's files was last
+  changed, and unknown, which rules nothing out, for Debian's undated file served with no Last-Modified from an address other than its
+  built-in one; kept from the last parse), so the files had the chance to list it and the distribution to triage it, while the data
+  still tracked the release when the files were made (`trackedWhen` at the content time: on or after the release's day, so a release in
+  development, which distro-info dates by its planned day, is never ruled out from, and within distro-info's support columns the data
+  covers, Ubuntu's standard, ESM and Legacy, Debian's security and LTS; after an interim release's end Ubuntu deletes almost all of its
+  data, yet the files still name it, so once Ubuntu 25.04 or 25.10 left support their silence decides nothing, whenever the CVE was
+  published); with no publication day known nothing is ruled out, nor a CVE whose id no listing holds (`core/cveset`: before 1999, or
+  more than 12 digits). Known limit: a CVE the distribution lists for the release only
+  more than 14 days after its publication, of which the box keeps no row, is ruled out until a file lists it; the parse that reads it
+  listed asks the pair again. An
+  old CVE that came into the window or onto the CISA list after the last parse is decided by what the files list like any other. What
+  the files list is read once per pass and again whenever a distribution feed pulls, fails or is switched (`distroFresh` in
+  cmd/vedette, keyed by feeds' `DistroFreshStamp`). The sentence
+  (`Evidence.Summary`, "The Ubuntu security data Vedette keeps has no entry for CVE-2010-3904 on Ubuntu 26.04 (it lists linux in other
+  releases only); Ubuntu tracks a CVE for every release it affects, so its build of linux … is not matched.") is no proof: the gate step
+  (`prodDistroUnlisted`) states nothing and names the cause `distro_unlisted`, an open finding of the pair is held with it, never closed
+  (M-3a), and the coverage counts the pair undecided under `unproved` with that cause (M-14); its held words say a later statement of
+  the distribution may still close it. The Red Hat family (data of fixed releases only) and Alpine are never ruled out by it
+  (`TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease`: an Alpine package keeps its finding). A person's patched mark on a fix only Ubuntu Pro
   has reopens saying so. While the distribution's data for the package is not on the box (`distroWaits`): its first download is still
   to come (`Vuln.DistroFirstLoad`, at most three hours after the feed was created; a CISA list entry waits for the fixed rows only, never
   for Ubuntu's "not affected" statements), or, for a CVE that is not a CISA list entry, the stored rows were kept for other packages or
@@ -1353,6 +1410,63 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   narrowed; `unreadLine` in cmd/vedette).
   `TestGateScheme_*`, `TestScope_VendorNotation`, `TestVendorText_RoundTrip`, `TestGateLine_StatementsInTheProductsScheme`,
   `TestGateSibling_*`.
+- **INV-14y** A version later than every version the CVE states affected, a fix of it known, is not matched (`pastAffected`,
+  `silence.go`). Once a vendor has shipped a fix, a release past every affected version is not one the CVE names, whatever the CVE,
+  exploited ones too (Java 8 Update 491 past rows of Java 1.4.2, 5 and 6; ESXi 8.0.3 past 6.0, 6.5 and 6.7; .NET 6.0.25 past .NET Core
+  2.1 and 3.1). It reads the rows that name the line (`rowEntries`) and holds only when every fact holds: every row has an upper bound
+  (the fix a record states above it, `LineFix`; one exact version; an excluded or included end) and the version is later than each in
+  the product's own scheme (`pastEveryAffected` through `laterThan`: Java's "1.6.0 update 18" is line 6, a SQL Server release name its
+  major, any other product its leading release numbers; never a raw string), at a fix counting as past it; no row is open (every
+  version, "-", a range with no end), a distribution's release (`distroRelease`: decide reads none as the version of the package it
+  shipped, so "Ubuntu Linux 22.04" keyed to the kernel stays a product match of CVE-2021-3493), or of a product name that does not read
+  (any vendor, a wildcard), and the record reader lost no row naming the line (`lostRow`, as the matcher reads it); a row limited to an
+  edition, platform or hardware the line's build is known not to have is about another build and not read (`installAttrs.judge`), one
+  the line may have must be past like any other, and a row of the other Mozilla edition where no row speaks for the line's own counts
+  only by the fix the line's release carries (`esrFixCarried`: ESR M.k ships beside the normal release M+k, so Firefox 160 is past ESR
+  140.9.0 and Firefox 145 is not); the version is a plain release (`notPlainRelease`) on no pre-release channel; the line is its
+  upstream release as the matcher reads it (`judgedUpstream`: a program, a vendor's or a PPA's package, `upstreamPackage`, and an
+  Alpine package its data names no fix of, `upstreamJudges`; never a package the distribution's question is about, `askRow`: its own
+  build, a build of unknown origin with its marks such as openjdk-17 `17.0.17+10-1~24.04.1`, one of a distribution whose feeds are off
+  or whose data Vedette does not read; never a Windows release, which INV-15 decides), and its version is one the match compares (a
+  reading from the network is not, for a CVE on no exploited list); no reading of the match puts the version inside (a finding with
+  version evidence: a vendor's scheme, a release line, NVD's description; the question of a platform-limited CVE, asked only then);
+  and a fix is known (`fixKnown`, the one place every statement of a fix is read, so a new source of fixes is one more case there): the
+  rows state a fix above every version they state affected (`rangeFix`: an excluded end or `LineFix` at or above every included end and
+  exact row; a fix below a later affected release did not hold), the vendor's own complete record states every other version
+  unaffected (`VendorList` with `VendorCNA`), feeds' fix bounds name the product (`Vuln.FixBounds`), a record the product's own vendor
+  assigned (`Affected.VendorCNA`) carries a reference that record's CNA tagged patch, vendor advisory or release notes (`Vuln.FixRefs`,
+  feeds `FixReferenced`; NVD's tags, its analysts' reading of any reference, a fork's commit included, are not read), or the exploited
+  list's entry whose key reaches the row tells to apply the vendor's updates and nothing else (`Vuln.RequiredAction`, exactly "Apply
+  updates per vendor instructions."; "… or discontinue use of the product if updates are unavailable" states no fix).
+  A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
+  and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
+  release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it
+  (`quieted`, in the row reader before any question, version item or finding is made of the reading: `uncheckedRow`, `askRow`, the
+  name-only and age rules, a line beside a finding, the device's own OS row, the chosen product's numbering). The sentence ("Java 8
+  Update 491 8.0.4910.10 is later than every version CVE-2010-0840 lists as affected (1.4.2_25, 1.5.0 update23, 1.6.0 update18), and the
+  vendor's own CVE record links its fix …") is no proof: the gate step (`prodPastAffected`) names the cause `line_after_fix`, an open
+  finding of the pair is held with it, never closed, and the coverage counts it undecided under `unproved` with that cause.
+  `TestSilence_AVersionPastEveryAffectedOneWithAFixKnown` (each case on a made-up product too),
+  `TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild` (a test per guard), `TestSilence_APlatformQuestionIsNeverRuledOut`,
+  `TestUnchecked_NewerThanListed_Class`, `TestEveryReading_DecidesOnlyWhenAllAgree`, `TestRecordShape_PartialRecordPastItsFix`, and
+  end to end on the binary's wiring `TestCVE5Status_EndToEnd`, `TestRecordReader_EndToEnd` (cmd/vedette).
+- **INV-14z** An exploited CVE whose latest evidence of exploitation is more than ten years old opens nothing (`evidenceAged`,
+  `EvidenceAge`). An exploited CVE, or one with a public exploit, is compared only while the later of its publication and its latest
+  evidence, by the evidence's own date (`Vuln.EvidenceAt`, feeds `EvidenceAt`: an exploited list's date added, a qualifying exploited
+  signal's or a dated public exploit's first day, this network's latest intrusion alert; never the day the box read a feed), is less
+  than ten years old: a CVE published this year with an old-dated exploit (AnyDesk 9.7.6 and CVE-2016-20094) is compared. With no dated
+  evidence or no publication day it is never aged. Past that, a reading of it on any row (a finding, a version item, a question, the
+  network OS a device states whose releases do not order, `TestSilence_ANetworkOSOpensNothingForAnAgedCVE`) is ruled out with a
+  sentence ("CVE-… was published on …, and the latest evidence that it is exploited or has a public exploit dates from …, both more than
+  10 years ago …") and a
+  gate step (`prodEvidenceAged`) that names the cause `evidence_aged`: an open finding stays open, held, never closed, and never through
+  the reporting window's close (M-15's `closeOutside` reads the window's mark only). A CVE on no exploited list and with no public
+  exploit keeps the 12 months of the reporting window (feeds INV-34). `TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld`,
+  `TestSilence_AnOpenFindingOfARuledOutPairIsHeldNeverClosed`. A person's answer holds against each of the rules of what the match no
+  longer opens (INV-14's unlisted release, INV-14y, INV-14z): a pair one of them rules out is listed apart (`MatchResult.Silenced`), and
+  the match pass keeps a question of it a person answered at the version (`answeredSilenced`, `answeredFor`), so its row, its answer
+  and who gave it stay and the answer keeps its effect (`checkedDetections`); an unanswered one goes. "I have this" on Home rebuilds a
+  declared device's match from it (`haveScope`) and keeps those pairs too. `TestSilence_APersonsAnswerHolds`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

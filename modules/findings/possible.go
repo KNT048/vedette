@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -290,10 +291,114 @@ type PossibleCounts struct {
 	Unchecked  int            `json:"unchecked"`
 	Settled    int            `json:"settled"`
 	Causes     map[string]int `json:"causes"` // the possible CVEs of Possible by cause (PossibleCause), every cause of the list present
+	// DistroWaiting is what the distributions have not assessed yet: of DistroPending, the questions whose distribution states that it is
+	// still triaging the CVE for the package (distro_triage), one entry per (distribution, release), the most CVEs first (P-11)
+	DistroWaiting []DistroWaiting `json:"distro_waiting"`
+}
+
+// DistroWaiting is contract.ts DistroWaiting: the CVEs one distribution has not assessed yet for its packages of one release, as the
+// questions waiting for it state (QuestionDetail.Distro, reason distro_triage).
+type DistroWaiting struct {
+	Distribution string `json:"distribution"`
+	Release      string `json:"release"`
+	Count        int    `json:"count"`        // the CVEs (each once, whatever the devices and packages)
+	Exploited    int    `json:"exploited"`    // of them, on an exploited list
+	DeviceCount  int    `json:"device_count"` // the devices with one of them
+	// Packages are the software with the most of them (at most distroWaitingPackages), the most first; PackagesTotal how many there are
+	Packages      []DistroWaitingPackage `json:"packages"`
+	PackagesTotal int                    `json:"packages_total"`
+}
+
+// DistroWaitingPackage is one software of a DistroWaiting, named as the device pages name its lines (the name most of the questions of
+// its source package give, QuestionDetail.Software: "Linux kernel", not the source package "linux"), how many of its CVEs it is waiting
+// on, and how many of those are exploited (each CVE once, a subset of Count). Source packages whose lines go by one name are one software.
+type DistroWaitingPackage struct {
+	Name      string `json:"name"`
+	Count     int    `json:"count"`
+	Exploited int    `json:"exploited"`
+}
+
+// mostNamed is the name the most questions give, the first in name order of those that tie.
+func mostNamed(names map[string]int) string {
+	best := ""
+	for n, c := range names {
+		if c > names[best] || c == names[best] && n < best {
+			best = n
+		}
+	}
+	return best
+}
+
+// distroWaitingPackages is how many packages a DistroWaiting names.
+const distroWaitingPackages = 10
+
+// distroWaiting groups the items waiting for their distribution's triage (DistroPending, reason distro_triage) by distribution and
+// release; a question stored before its distribution was kept (QuestionDetail.Distro nil) is left out until the next match writes it.
+func distroWaiting(items []PossibleItem) []DistroWaiting {
+	type group struct {
+		cves, exploited, devices map[string]bool
+		pkgs                     map[string]map[string]bool // source package: its CVEs
+		names                    map[string]map[string]int  // source package: the names of its lines, by question
+	}
+	groups := map[[2]string]*group{}
+	for _, it := range items {
+		q := it.Question
+		u, d := q.Detail.Undecided, q.Detail.Distro
+		if !it.DistroPending() || u == nil || u.Reason != DistroTriaging || d == nil {
+			continue
+		}
+		k := [2]string{d.Distribution, d.Release}
+		g := groups[k]
+		if g == nil {
+			g = &group{cves: map[string]bool{}, exploited: map[string]bool{}, devices: map[string]bool{}, pkgs: map[string]map[string]bool{},
+				names: map[string]map[string]int{}}
+			groups[k] = g
+		}
+		g.cves[it.CVE], g.devices[q.AssetID] = true, true
+		if it.Exploited {
+			g.exploited[it.CVE] = true
+		}
+		if g.pkgs[d.Package] == nil {
+			g.pkgs[d.Package], g.names[d.Package] = map[string]bool{}, map[string]int{}
+		}
+		g.pkgs[d.Package][it.CVE] = true
+		g.names[d.Package][cmpNonEmpty(strings.TrimSpace(q.Detail.Software), d.Package)]++
+	}
+	out := []DistroWaiting{}
+	for k, g := range groups {
+		named := map[string]map[string]bool{} // the software's name: its CVEs, every source package of that name's
+		for pkg, cves := range g.pkgs {
+			name := mostNamed(g.names[pkg])
+			if named[name] == nil {
+				named[name] = map[string]bool{}
+			}
+			maps.Copy(named[name], cves)
+		}
+		w := DistroWaiting{Distribution: k[0], Release: k[1], Count: len(g.cves), Exploited: len(g.exploited), DeviceCount: len(g.devices),
+			PackagesTotal: len(named), Packages: []DistroWaitingPackage{}}
+		for name, cves := range named {
+			p := DistroWaitingPackage{Name: name, Count: len(cves)}
+			for c := range cves {
+				if g.exploited[c] {
+					p.Exploited++
+				}
+			}
+			w.Packages = append(w.Packages, p)
+		}
+		slices.SortFunc(w.Packages, func(a, b DistroWaitingPackage) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Name, b.Name))
+		})
+		w.Packages = w.Packages[:min(len(w.Packages), distroWaitingPackages)]
+		out = append(out, w)
+	}
+	slices.SortFunc(out, func(a, b DistroWaiting) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Distribution, b.Distribution), strings.Compare(a.Release, b.Release))
+	})
+	return out
 }
 
 func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
-	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses))}
+	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items)}
 	for _, k := range PossibleCauses {
 		c.Causes[k] = 0
 	}
@@ -386,6 +491,15 @@ type PossibleRowJS struct {
 	// Choices are the answers of a platform question (kind platform, or not_comparable of attribute platform), each with what it decides,
 	// as the match that asked computed them (platformAnswersFor); absent for every other question and for one stored before they were.
 	Choices []UncheckedAnswer `json:"choices,omitempty"`
+	// Distro: a question that waits for the distribution's word on its own package, the distribution and the device's release
+	// (QuestionDetail.Distro); null otherwise, and on a question stored before it was kept.
+	Distro *PossibleDistroJS `json:"distro"`
+}
+
+// PossibleDistroJS is contract.ts PossibleDistro.
+type PossibleDistroJS struct {
+	Distribution string `json:"distribution"`
+	Release      string `json:"release"`
 }
 
 // DeferredJS is contract.ts PossibleDeferred.
@@ -544,6 +658,9 @@ func possibleRow(it PossibleItem, ref refs, rs ReadState) PossibleRowJS {
 		DistroPending: it.DistroPending(), Deferred: deferredJS(it.Deferred)}
 	if r.Fixes == nil {
 		r.Fixes = []string{}
+	}
+	if d := q.Detail.Distro; d != nil {
+		r.Distro = &PossibleDistroJS{Distribution: d.Distribution, Release: d.Release}
 	}
 	if c := PossibleCause(it, rs); c != "" {
 		r.Cause = &c

@@ -693,8 +693,8 @@ func TestDistroProofs_HandCases(t *testing.T) {
 		nvd             string
 		finding, closed bool
 	}{
-		{"a later public upload above a fix only Ubuntu Pro carries: no proof", noble, false, own("2.4.1-1ubuntu0.2", false),
-			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", true, false},
+		{"a later public upload above a fix only Ubuntu Pro carries: no proof, and NVD's upstream range never raises it", noble, false, own("2.4.1-1ubuntu0.2", false),
+			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", false, false},
 		{"the ESM upload at that fix: closed", noble, false, own("2.4.1-1ubuntu0.1+esm1", true),
 			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", false, true},
 		{"an ESM build past the public fix, the Pro pocket states it affected: stays a finding", noble, false, own("2.4.1-1ubuntu0.3~esm1", true),
@@ -706,8 +706,8 @@ func TestDistroProofs_HandCases(t *testing.T) {
 		{"Ubuntu's form from another party's archive: its upstream release, NVD's range", noble, false, lbShape{"2.4.1-1ubuntu0.3", lbUpstream, false, "", false, true},
 			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.2", false)}, "inside", true, false},
 		// in standard support a public upload may still sort above a Pro fix without the ESM mark: no proof for the main archive's build
-		{"24.04: the main archive's build above a Pro fix without the ESM mark: no proof", noble, false, own("2.4.1-1ubuntu0.3", false),
-			[]DistroFix{w24("fixed", "2.4.1-0ubuntu0.24.04.2", true)}, "inside", true, false},
+		{"24.04: the main archive's build above a Pro fix without the ESM mark: no proof, and NVD's upstream range never raises it", noble, false, own("2.4.1-1ubuntu0.3", false),
+			[]DistroFix{w24("fixed", "2.4.1-0ubuntu0.24.04.2", true)}, "inside", false, false},
 		// 20.04 is past standard support: Ubuntu Pro's updates are numbered as the release's own, and no public upload comes any more
 		{"20.04: the ESM kernel past Ubuntu Pro's fix, the public release still affected: closed", focal, true, own("5.4.0-216.236", false),
 			[]DistroFix{k20("fixed", "5.4.0-215.235", true), k20("open", "", false)}, "inside", false, true},
@@ -717,8 +717,8 @@ func TestDistroProofs_HandCases(t *testing.T) {
 			[]DistroFix{k20("fixed", "5.4.0-215.235", true), k20("open", "", false)}, "inside", true, false},
 		{"20.04: a package at Ubuntu Pro's fix numbered as the release's update: closed", focal, false, own("2.4.1-0ubuntu0.20.04.5", false),
 			[]DistroFix{w20("fixed", "2.4.1-0ubuntu0.20.04.5", true)}, "inside", false, true},
-		{"20.04: a public build above a Pro fix with the ESM mark: no proof", focal, false, own("2.4.1-0ubuntu0.20.04.5", false),
-			[]DistroFix{w20("fixed", "2.4.1-0ubuntu0.20.04.4+esm1", true)}, "inside", true, false},
+		{"20.04: a public build above a Pro fix with the ESM mark: no proof, and NVD's upstream range never raises it", focal, false, own("2.4.1-0ubuntu0.20.04.5", false),
+			[]DistroFix{w20("fixed", "2.4.1-0ubuntu0.20.04.4+esm1", true)}, "inside", false, false},
 	} {
 		pkg := "widget"
 		if c.kernel {

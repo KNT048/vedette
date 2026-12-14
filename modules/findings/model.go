@@ -497,6 +497,17 @@ type QuestionDetail struct {
 	// Answers: platform, and not_comparable of attribute platform, the answers with what each decides, computed by the match that asked
 	// (platformAnswersFor); nil otherwise.
 	Answers []UncheckedAnswer `json:"answers,omitempty"`
+	// Distro: a question that waits for the distribution's word on its own package (cause distro_silent), the distribution, the
+	// device's release and the source package as its data names them: the possible counts group what the distribution has not
+	// assessed by them (PossibleCounts.DistroWaiting). nil otherwise, and on a question stored before it was kept.
+	Distro *DistroWait `json:"distro,omitempty"`
+}
+
+// DistroWait is the distribution's build a question waits for the distribution's word on (QuestionDetail.Distro).
+type DistroWait struct {
+	Distribution string `json:"distribution"` // as the evidence names it ("Ubuntu", "Debian")
+	Release      string `json:"release"`      // the device's release as the distribution's data names it ("26.04", "12")
+	Package      string `json:"package"`      // the source package as the distribution's data names it ("linux", "openssl")
 }
 
 // CheckID is the identity of the evidence one question rests on (checkKey): no device data, so devices with the same software share it.

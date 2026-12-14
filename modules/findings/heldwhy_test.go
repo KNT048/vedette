@@ -24,8 +24,9 @@ func TestHeld_AnUpdateSaysWhatTheDeviceRunsNowAndWhy(t *testing.T) {
 			[]string{"past", "vendor", "does not state"}},
 		{"past the record's fix of its line", "10.5.7", nil, []string{"The device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line (Vedette found 10.5.3 affected). " + record},
 			[]string{"vendor", "does not state"}},
+		// past every release the record states affected, its fix stated (INV-14y): held by that rule, which no later data decides
 		{"another line", "10.6.1", nil, []string{"The device now runs FRRouting 10.6.1 (Vedette found 10.5.3 affected), and nothing proves 10.6.1 not affected:",
-			"until you confirm it is patched, or the data decides"}, []string{"CVE record states"}},
+			"later than every version the CVE lists as affected", "until you confirm it is patched."}, []string{"CVE record states", "or the data decides"}},
 		{"a range of its line affected again above it", "10.5.7", []Affected{frrBranch("10.5.0", "10.5.6"), frrBranch("10.5.8", "10.5.9")},
 			[]string{"The device now runs FRRouting 10.5.7 (Vedette found 10.5.3 affected), and nothing proves 10.5.7 not affected:"}, []string{"CVE record states", "past"}},
 	} {
@@ -51,7 +52,11 @@ func TestHeld_AnUpdateSaysWhatTheDeviceRunsNowAndWhy(t *testing.T) {
 		}
 		dev.Software[0].Version = tc.to
 		f := pass()
-		if f.State != StateOpen || f.held() != CauseNoProof {
+		want := CauseNoProof
+		if tc.name == "another line" {
+			want = CauseLineAfterFix
+		}
+		if f.State != StateOpen || f.held() != want {
 			t.Fatalf("%s: %s held %q", tc.name, f.State, f.held())
 		}
 		view, err := e.svc.View(t.Context(), f.ID)

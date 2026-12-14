@@ -248,8 +248,14 @@ func TestVendorBranch_UpdatePastItsFixHoldsTheFindingForAPerson(t *testing.T) {
 		if f.State != StateOpen || f.Resolution != "" {
 			t.Errorf("%s: the finding was handled by the update: state %s resolution %q", tc.name, f.State, f.Resolution)
 		}
-		if f.held() != GateCause("no_proof") {
-			t.Errorf("%s: held %q, want held (no_proof) for a person to confirm", tc.name, f.held())
+		// on another train or line, past every release the record states affected with its fix: no question asks about it any more,
+		// and the finding is held by that rule's cause (INV-14y), never closed
+		want := GateCause("no_proof")
+		if tc.name == "another train" || tc.name == "another line" {
+			want = CauseLineAfterFix
+		}
+		if f.held() != want {
+			t.Errorf("%s: held %q, want held (%s) for a person to confirm", tc.name, f.held(), want)
 		}
 		t.Logf("%s: held=%q events=%d summary=%q", tc.name, f.held(), e.heldEvents(t, f.ID), f.Evidence.Summary)
 	}

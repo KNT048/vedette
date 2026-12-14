@@ -203,20 +203,34 @@ func TestUnchecked_NewerThanListed_Class(t *testing.T) {
 			t.Errorf("%s: listed %v, want %v (%+v)", tc.name, got, tc.want, res.Unchecked)
 		}
 	}
-	// a range or every version is never "only older exact versions": the matcher's other rules decide those rows
+	// past every affected version (pastEveryAffected, INV-14y): an exact version or a range with an end is a bound; every version, a
+	// range with no end or a version on or before a bound is not past
 	every := Affected{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*"}
+	openEnded := Affected{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "1.5"}}
 	ranged := Affected{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "1.5", EndIncl: "1.9"}}
-	for name, own := range map[string][]Affected{"none": nil, "every version": append(exact("1.0"), every), "a range": append(exact("1.0"), ranged)} {
-		if newerThanListed(own, "2.0") {
-			t.Errorf("%s: newer than listed", name)
+	for name, tc := range map[string]struct {
+		own  []Affected
+		ver  string
+		want bool
+	}{
+		"none": {nil, "2.0", false}, "every version": {append(exact("1.0"), every), "2.0", false},
+		"a range with no end": {append(exact("1.0"), openEnded), "2.0", false}, "past a range's last affected release": {append(exact("1.0"), ranged), "2.0", true},
+		"inside the range": {[]Affected{ranged}, "1.9", false}, "no version": {exact("1.0", "1.1"), "", false}, "older": {exact("1.0", "1.1"), "0.9", false},
+		"older only": {exact("1.0", "1.1"), "2.0", true},
+	} {
+		if _, got := pastEveryAffected(swInfo{}, nil, tc.own, tc.ver); got != tc.want {
+			t.Errorf("%s: past every affected %v, want %v", name, got, tc.want)
 		}
 	}
 	complete := exact("1.0", "1.1") // the vendor's own complete record: every unlisted version unaffected
 	for i := range complete {
 		complete[i].VendorList = true
 	}
-	if newerThanListed(exact("1.0", "1.1"), "2.0") || !newerThanListed(complete, "2.0") || newerThanListed(complete, "") || newerThanListed(complete, "0.0") {
-		t.Error("newerThanListed: only the vendor's complete record says a later release is not listed, never one with no version")
+	if _, ok := fixKnown(Vuln{}, exact("1.0", "1.1"), false); ok {
+		t.Error("fixKnown: the vendor's enumeration alone states no fix")
+	}
+	if _, ok := fixKnown(Vuln{}, complete, false); !ok {
+		t.Error("fixKnown: the vendor's complete record states every other version unaffected")
 	}
 }
 

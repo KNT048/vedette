@@ -1163,7 +1163,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   distribution's (`shadowDistro`). Such a statement is never about a module stream's build (`rpmStatementSpeaksFor`: no word from it, no
   disagreement with the stream's fix, no blocker of the gate), and a fixed build stays stronger than it (a build below the fix is a
   finding whatever "not affected" says; one at or above a fix beside Red Hat's "affected" of the release keeps the cautious word,
-  `disagreeing`). `TestRHELStatements_ThroughTheMatchAndTheGate`, `TestRHELStatements_AlmaLinux`,
+  `disagreeing`). A statement does not go through `extendedSupport`: a Red Hat Enterprise Linux box pinned to an extended support
+  minor release takes the mainline stream's "affected" or "not affected" of the release's package (the feed reads no extended support
+  stream); the cost is that such a box whose package differs from the mainline one is judged by the mainline word. A "not affected"
+  names the release's package with no build, so it holds for every build of the release, whatever Red Hat's justification flag
+  (`vulnerable_code_not_in_execute_path` included: the code is in the package, and Red Hat states it cannot be reached).
+  `TestRHELStatements_ThroughTheMatchAndTheGate`, `TestRHELStatements_AlmaLinux`,
   `TestChooseRPM_StatementsWhenNoFixOfTheBuildsKind`. Red Hat states nothing for many CVEs and releases, so its silence decides nothing
   (`distroData.silenceAsks`): such a pair
   is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never judged by NVD's upstream

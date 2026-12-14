@@ -241,8 +241,9 @@ func chooseRPM(rows []DistroFix, osName, release, installed string) (DistroFix, 
 
 // rpmStatement is Red Hat's word on the release's package that has no fixed build to compare (feeds' redhat-vex): "affected, no fix
 // yet" (status open, with Red Hat's reason) before "not affected", the cautious word first. Those statements are about the release's own
-// package, never a module stream's (the feed keeps none of a stream's), so a module build gets no word from them. ok is false when the
-// release has no such statement.
+// package, never a module stream's (the feed keeps none of a stream's), so a module build gets no word from them. A statement names no
+// build: it holds for every plain build of the release, an extended support box's too (no extendedSupport here: the feed reads no
+// extended support stream). ok is false when the release has no such statement.
 func rpmStatement(rows []DistroFix, release string, module bool) (DistroFix, bool) {
 	if module {
 		return DistroFix{}, false

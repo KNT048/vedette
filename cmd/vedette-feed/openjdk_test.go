@@ -136,17 +136,17 @@ func TestOpenJDK_Facts(t *testing.T) {
 			t.Errorf("the report has no %q:\n%s", want, s)
 		}
 	}
-	if bytes.Contains(must(os.ReadFile(out)), []byte("area")) || bytes.Contains(must(os.ReadFile(out)), []byte("XXXX")) {
+	if bytes.Contains(must(os.ReadFile(out)), []byte("area")) || bytes.Contains(must(os.ReadFile(out)), []byte("XXXX")) { //nolint:gosec // a file this test made in its own temporary directory
 		t.Error("page text reached the facts file")
 	}
 
 	// the same pages again: the file is not rewritten
-	before := must(os.ReadFile(out))
+	before := must(os.ReadFile(out)) //nolint:gosec // a file this test made in its own temporary directory
 	stdout.Reset()
 	if err := runOpenJDK(dir, out, ojNow.Add(time.Hour), &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(before, must(os.ReadFile(out))) || !strings.Contains(stdout.String(), "version 2026.12.14.1 (unchanged)") {
+	if !bytes.Equal(before, must(os.ReadFile(out))) || !strings.Contains(stdout.String(), "version 2026.12.14.1 (unchanged)") { //nolint:gosec // a file this test made in its own temporary directory
 		t.Fatalf("unchanged pages rewrote the file:\n%s", stdout.String())
 	}
 	// a new row: a newer version
@@ -195,7 +195,7 @@ func TestOpenJDK_AnyBadPageWritesNothing(t *testing.T) {
 		{"nested table", func(t *testing.T, d string) { ojEdit(t, d, "2019-04-16.html", bullet, "<td><table></table></td>") }, "a table inside a table"},
 		{"oversized page", func(t *testing.T, d string) {
 			p := filepath.Join(d, "2019-04-16.html")
-			if err := os.WriteFile(p, append(must(os.ReadFile(p)), bytes.Repeat([]byte(" "), ojMaxPageBytes)...), 0o600); err != nil {
+			if err := os.WriteFile(p, append(must(os.ReadFile(p)), bytes.Repeat([]byte(" "), ojMaxPageBytes)...), 0o600); err != nil { //nolint:gosec // a file this test made in its own temporary directory
 				t.Fatal(err)
 			}
 		}, "2019-04-16.html: larger than"},
@@ -252,7 +252,7 @@ func TestOpenJDK_AnyBadPageWritesNothing(t *testing.T) {
 			t.Parallel()
 			dir, out := ojDir(t), filepath.Join(t.TempDir(), "openjdk.json")
 			const current = "{\"schema\":\"vedette.openjdk.v1\",\"version\":\"2026.12.01.1\",\"advisories\":[]}\n"
-			if err := os.WriteFile(out, []byte(current), 0o600); err != nil {
+			if err := os.WriteFile(out, []byte(current), 0o600); err != nil { //nolint:gosec // a file this test made in its own temporary directory
 				t.Fatal(err)
 			}
 			c.edit(t, dir)
@@ -260,7 +260,7 @@ func TestOpenJDK_AnyBadPageWritesNothing(t *testing.T) {
 			if err := runOpenJDK(dir, out, ojNow, &stdout, &stderr); !errors.Is(err, errOpenJDK) {
 				t.Fatalf("err %v, want errOpenJDK\n%s", err, stdout.String())
 			}
-			if got := string(must(os.ReadFile(out))); got != current {
+			if got := string(must(os.ReadFile(out))); got != current { //nolint:gosec // a file this test made in its own temporary directory
 				t.Fatalf("the facts file changed:\n%s", got)
 			}
 			if !strings.Contains(stderr.String(), c.want) {
@@ -318,7 +318,7 @@ func TestOpenJDK_TrainsOnlyOneSideNames(t *testing.T) {
 func TestOpenJDK_CurrentFileUnreadable(t *testing.T) {
 	t.Parallel()
 	dir, out := ojDir(t), filepath.Join(t.TempDir(), "openjdk.json")
-	if err := os.WriteFile(out, []byte("{not json"), 0o600); err != nil {
+	if err := os.WriteFile(out, []byte("{not json"), 0o600); err != nil { //nolint:gosec // a file this test made in its own temporary directory
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
@@ -354,7 +354,7 @@ func TestRun_OpenJDKOnly(t *testing.T) {
 // The page reader never panics, never runs past its caps, and what it returns always holds together.
 func FuzzAdvisoryPage(f *testing.F) {
 	for _, n := range []string{"2019-04-16.html", "2020-04-14.html", "2021-01-19.html", "2026-10-21.html"} {
-		b, err := os.ReadFile(filepath.Join("testdata", "openjdk", "good", n))
+		b, err := os.ReadFile(filepath.Join("testdata", "openjdk", "good", n)) //nolint:gosec // a sample page of this package's testdata
 		if err != nil {
 			f.Fatal(err)
 		}

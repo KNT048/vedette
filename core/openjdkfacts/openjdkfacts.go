@@ -33,11 +33,14 @@ const (
 	// AdvisoryBase is where the OpenJDK Vulnerability Group publishes its advisories: an advisory is AdvisoryBase + its date.
 	AdvisoryBase = "https://openjdk.org/groups/vulnerability/advisories/"
 
-	// MaxBytes bounds a facts file a box reads; MaxAdvisories, MaxCVEs and MaxTrains bound what it holds.
-	MaxBytes      = 4 << 20 // bytes of the file
-	MaxAdvisories = 2000    // advisories in the file
-	MaxCVEs       = 100_000 // CVEs over every advisory
-	MaxTrains     = 20      // release trains one advisory names
+	// MaxBytes bounds the bytes of a facts file a box reads.
+	MaxBytes = 4 << 20
+	// MaxAdvisories bounds the advisories in the file.
+	MaxAdvisories = 2000
+	// MaxCVEs bounds the CVEs over every advisory of the file.
+	MaxCVEs = 100_000
+	// MaxTrains bounds the release trains one advisory names.
+	MaxTrains = 20
 )
 
 // ErrInvalid is the error of a file that does not read: every error of Parse and Statement wraps it.

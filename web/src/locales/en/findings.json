@@ -657,8 +657,10 @@
     "countLink_other": "{{count}} maybe affected",
     "countLinkOlder_one": "{{count}} older-build only",
     "countLinkOlder_other": "{{count}} older-build only",
-    "countLinkDistro_one": "{{count}} distro pending",
-    "countLinkDistro_other": "{{count}} distro pending",
+    "countLinkDistro_one": "{{count}} CVE waiting on {{distro}} {{release}}",
+    "countLinkDistro_other": "{{count}} CVEs waiting on {{distro}} {{release}}",
+    "countLinkDistroAny_one": "{{count}} CVE waiting on its distribution",
+    "countLinkDistroAny_other": "{{count}} CVEs waiting on its distribution",
     "summary_one": "{{count}} maybe-affected CVE on {{devices}}",
     "summary_other": "{{count}} maybe-affected CVEs on {{devices}}",
     "search": "Search devices, software or CVEs",
@@ -1579,6 +1581,19 @@
       "covered": "Covered by an update",
       "coveredTo": "Covered by the update to {{version}}",
       "coveredMove": "Needs a supported release"
+    },
+    "distro": {
+      "toggle": "Show the devices and packages of {{distro}} {{release}}",
+      "cves_one": "{{n}} CVE",
+      "cves_other": "{{n}} CVEs",
+      "devices_one": "{{count}} device",
+      "devices_other": "{{count}} devices",
+      "line": "{{distro}} has not assessed {{cves}} for {{release}} yet. Vedette downloads {{distro}}'s security data once a day for as long as a device runs it.",
+      "across": "{{distro}} {{release}}: {{cves}} not assessed on {{devices}}",
+      "daily": "Vedette downloads {{distro}}'s security data once a day for as long as a device runs it.",
+      "more": "and {{n}} more",
+      "exploited": "{{distro}} is still assessing this exploited CVE for {{release}}",
+      "exploitedAny": "The distribution is still assessing this exploited CVE for this release"
     },
     "ai": {
       "running": "Your AI is checking {{done}} of {{total}}",

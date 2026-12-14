@@ -1474,7 +1474,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   data disagrees), and a "not affected" beside a triage of its build decides nothing. A package the device's package manager says
   another party's archive gave (`Software.PkgOrigin` = `vendor`) is its upstream product whatever its version looks like. The matcher never takes the device release's fix or "not affected" as a word on a build
   marked for another release (no word: `distro_other_build`; a build below the fix still opens). Ubuntu's own revision form includes
-  its ESM uploads in either form and order (`3.9.2-1ubuntu0.1~esm1`, `2.7.12-1ubuntu0~16.04.18+esm1`). The generated layer
+  its ESM uploads in either form and order (`3.9.2-1ubuntu0.1~esm1`, `2.7.12-1ubuntu0~16.04.18+esm1`). **Ubuntu Pro's streams of other
+  builds** (`ubuntustream.go`): a build that carries a stream's mark (`ubuntuFamilyOf`: Ubuntu's own revision form with the FIPS mark
+  after it, `.fips.N` or `+fipsN`; a kernel whose source package names the stream, `linux-fips`, `linux-aws-fips`, `linux-realtime…`,
+  `linux-bluefield`, built by Ubuntu) is read by its family's streams' rows alone (feeds keeps them under the package key
+  `<package>:<stream>`, `streamPackage`; the FIPS family is fips, fips-updates and fips-preview, whose builds carry one mark), never by
+  the release's own word (a FIPS revision is no own build of the release, `TestDistroFIPSBuildIsNotThePlainPackage`); a stream's word
+  never decides the release's own package (no reader of a package by its name sees a stream's rows). The members (each stream with a
+  row of the package for the device's release, and for a kernel the release's own rows of that kernel, which the release may ship too)
+  are read each as a release's rows are (`chooseInRelease`, `rowVerdict`) and decide only when they agree: not affected when every
+  member that speaks for the build proves it, affected when every one says so (the highest fix named; fix channel `ubuntu_pro` for
+  FIPS and Real-time); members that disagree, or a triage beside a proof, leave the pair asked (`distro_other_build`,
+  `distro_triage`). With no member, the build reads as before (a FIPS build: NVD's ranges; a kernel: its release's rows). The gate
+  reads the same scope: a FIPS build is of its release's `fips` pocket (`packageBuild`), a stream's row of a userland package speaks
+  for that pocket only and a stream kernel's for the kernel of its name (`rowBuilds`). `TestUbuntuStream_TheBuildsMark`,
+  `TestUbuntuStream_AFIPSBuildReadsItsStreamsAndThePlainPackageItsRelease`, `TestUbuntuStream_AStreamsWordNeverDecidesTheReleasesPackage`,
+  `TestUbuntuStream_TheFIPSStreamsDecideTogether`, `TestUbuntuStream_KernelsOfAStreamAreToldByTheirName`,
+  `TestUbuntuStream_ACVEOnlyAStreamListsReachesItsBuilds`, `TestUbuntuStream_TheGateClosesAFIPSBuildOnItsStreamsWordOnly`. The generated layer
   (`TestDistroProofs_EveryClosureIsStatedForItsBuild`: Ubuntu with its Pro pocket, Debian, Alpine × package, binary of another name,
   kernel × every row combination × installed revision shape × NVD's rows × exploited, through the real match and `gateStepsOf`)
   checks that every pair the gate closes, and every pair the matcher closes by a distribution's word, is stated not affected by the

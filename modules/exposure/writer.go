@@ -1249,9 +1249,12 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	for _, u := range c.WebActiveAjaxPages {
 		activeAjaxPages[siteOf(u)] = true
 	}
-	skippedRules := map[string]bool{}
+	skippedRules, roughRules := map[string]bool{}, map[string]bool{}
 	for _, k := range c.WebSkippedRules {
 		skippedRules[k] = true
+	}
+	for _, k := range c.WebRoughRules {
+		roughRules[k] = true
 	}
 	skippedPaths := map[string][]string{} // the web paths each site's passes left out
 	for _, k := range c.WebSkippedPaths {
@@ -1315,7 +1318,9 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 		}
 		// One found with the AJAX spider only when the same pass ran it again: a run without it never looked at the pages it found.
 		if x.pass == passActive { // and one of a disruptive rule only when that scan ran the disruptive rules, and never one of a rule the settings left out
-			return ok && activePages[siteOf(site)] && (!x.disruptive || disruptivePages[siteOf(site)]) && (!x.ajax || activeAjaxPages[siteOf(site)]) &&
+			// (a rule only the disruptive rules run counts whatever the issue was stored with: it may have joined that class since)
+			rough := x.disruptive || roughRules[plugin+"@"+siteOf(site)]
+			return ok && activePages[siteOf(site)] && (!rough || disruptivePages[siteOf(site)]) && (!x.ajax || activeAjaxPages[siteOf(site)]) &&
 				!skippedRules[plugin+"@"+siteOf(site)]
 		}
 		return ok && pages[siteOf(site)] && (!x.ajax || ajaxPages[siteOf(site)])

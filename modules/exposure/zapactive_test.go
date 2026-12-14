@@ -25,6 +25,7 @@ type activeWeb struct {
 	hook    func()
 	logRows []int    // rows in the probe log at each active call
 	skipped []string // the rules the host says the settings left out of each page (WebScan.SkippedRules)
+	rough   []string // the rules the host runs only with the disruptive rules by their class (WebScan.RoughRules)
 	ajax    string   // what the host says became of the AJAX spider (WebScan.Ajax)
 	mem     [4]int64 // the memory it read and its thresholds (WebScan.MemAvailableMB, MemTotalMB, AjaxMinAvailableMB, AjaxMinTotalMB)
 }
@@ -42,7 +43,7 @@ func (a *activeWeb) Active(_ context.Context, st ScanTarget, p WebPage) (WebScan
 	}
 	a.calls, a.urls = append(a.calls, st), append(a.urls, p.URL)
 	a.logRows = append(a.logRows, len(a.log.rows))
-	return a.ajaxOf(WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, SkippedRules: a.skipped}), nil
+	return a.ajaxOf(WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, RoughRules: a.rough, SkippedRules: a.skipped}), nil
 }
 
 // zapTestDisruptiveRules are the rules the host names as run only with the disruptive rules (ZapActiveResult.DisruptiveRules).
@@ -406,6 +407,51 @@ func TestZapActive_APassWithoutTheDisruptiveRulesClosesNoIssueOfThem(t *testing.
 	}
 	if n := e.count(`SELECT count(*) FROM exp_issue WHERE key LIKE '40014@%' AND state = 'gone'`); n != 3 {
 		t.Fatalf("%d issues of 40014 gone after a disruptive pass no longer found them, want 3", n)
+	}
+}
+
+// An issue of a rule that joined the disruptive class after it was stored (the time-based SQL injection rules, whose sleep runs once
+// per row a query reads) keeps its stored detail.zap.disruptive false: a pass without the disruptive rules, which no longer runs the
+// rule, must not close it; a pass that ran the disruptive rules and no longer finds it does.
+func TestZapActive_ARuleThatJoinedTheDisruptiveClassKeepsItsIssueOpen(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	timeBased := func(page string) []byte {
+		return []byte(fmt.Sprintf(`{"site":[{"@name":%q,"alerts":[{"pluginid":"40019","alert":"SQL Injection - MySQL (Time Based)","riskcode":"3","confidence":"2","cweid":"89","instances":[{"uri":%q}]}]}]}`,
+			strings.TrimSuffix(page, "/"), page+"search"))
+	}
+	w := e.wireActive(timeBased) // an older host: 40019 ran on every page and is in no rule list
+	id := e.committedIP(ipA).ID
+	e.acceptTerms(id, false)
+	open := func() int {
+		return e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'zap' AND key LIKE '40019@%' AND state = 'open'`)
+	}
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	if open() != 3 || e.count(`SELECT count(*) FROM exp_issue WHERE key LIKE '40019@%' AND coalesce(json_extract(detail, '$.zap.disruptive'), 0) = 1`) != 0 {
+		t.Fatalf("after the first pass: %d open, want 3 stored as found by a rule of every pass", open())
+	}
+	// The host now runs 40019 only with the disruptive rules: a pass without them does not look at it again.
+	w.active, w.rough = emptyReport, []string{"40019", "40020", "40021", "40022"}
+	e.advance(ScanEvery)
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	if c := w.calls[len(w.calls)-1]; c.Mode.Disruptive {
+		t.Fatal("the pass with the disruptive groups off ran the disruptive rules")
+	}
+	if open() != 3 {
+		t.Fatalf("a pass that no longer runs the rule closed %d of its issues", 3-open())
+	}
+	// A pass with the disruptive rules that no longer finds them closes them.
+	e.acceptTerms(id, true)
+	e.advance(ScanEvery)
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM exp_issue WHERE key LIKE '40019@%' AND state = 'gone'`); n != 3 {
+		t.Fatalf("%d issues of 40019 gone after a pass with the disruptive rules no longer found them, want 3", n)
 	}
 }
 

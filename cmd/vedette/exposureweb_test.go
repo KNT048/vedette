@@ -226,7 +226,7 @@ func TestExposureWeb_ActiveSendsTheDisruptiveRulesTheModeAllows(t *testing.T) {
 	ok := func() *fakeZapHost {
 		r := zapRun(t, api.StatusSucceeded, "", nil)
 		r.Command = api.CmdZapActive
-		r.Result, _ = json.Marshal(api.ZapActiveResult{ReportID: rid, Size: 11, CutShort: true, DisruptiveRules: []int{7, 40018}})
+		r.Result, _ = json.Marshal(api.ZapActiveResult{ReportID: rid, Size: 11, CutShort: true, DisruptiveRules: []int{7, 40018, 40019}, RoughRules: []int{7, 40019}})
 		return &fakeZapHost{run: r, report: []byte(`{"site":[]}`)}
 	}
 	deep := modeAllGroups
@@ -235,7 +235,8 @@ func TestExposureWeb_ActiveSendsTheDisruptiveRulesTheModeAllows(t *testing.T) {
 	h := ok()
 	w := exposureWebScan{host: h}
 	got, err := w.Active(t.Context(), ipT, webIPPage)
-	if err != nil || !got.CutShort || h.reportID != rid || !slices.Equal(got.DisruptiveRules, []string{"7", "40018"}) {
+	if err != nil || !got.CutShort || h.reportID != rid || !slices.Equal(got.DisruptiveRules, []string{"7", "40018", "40019"}) ||
+		!slices.Equal(got.RoughRules, []string{"7", "40019"}) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if len(h.active) != 1 || !h.active[0].Disruptive || h.active[0].URL != webIPPage.URL || h.active[0].Kind != api.ZapKindIP {

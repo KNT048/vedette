@@ -151,6 +151,10 @@ type ZapActiveResult struct {
 	// does (the disruptive rules, and SQL Injection, whose stronger payloads need Disruptive): an alert of one of them found with
 	// Disruptive is closed by core only after another run with Disruptive. The same list for every run of a host version.
 	DisruptiveRules []int `json:"disruptive_rules"`
+	// RoughRules are the rules of DisruptiveRules that run only with Disruptive (SQL Injection, whose stronger payloads alone need it, is
+	// not one): an alert of one of them is closed by core only after a run with Disruptive whatever it was stored with, so an alert
+	// stored before its rule joined the class (the time-based SQL injection rules) is not closed by a run that never ran the rule.
+	RoughRules []int `json:"rough_rules,omitempty"`
 	// SkippedRules are the ZAP plugin ids of the rule split that this page did not run, or ran with weaker payloads, because of the
 	// settings of the run (ZapSettings) where the same run without them would have: core closes no issue of one of them with this
 	// page.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/rpmver"
 )
 
@@ -265,6 +266,8 @@ func rhelUnlisted(a Asset, in swInfo, v Vuln) (string, bool) {
 // naming the line the record reader lost (lostRow: the record's rows are not its whole word), nor a match some reading puts the version
 // inside: a finding with version evidence (a vendor's scheme, a release line, NVD's description, a range), or the question of a
 // platform-limited CVE, which the matcher asks only then. A verdict of the vendor's own rows in its scheme is such a finding or a proof.
+// Nor where a source above NVD names a fix above the version on its own release line (laterFixStated: Microsoft's .NET releases fix
+// 8.0 at 8.0.34 while NVD's rows end at 8.0.2).
 func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, out outcome) (string, bool) {
 	switch {
 	case out == outMatch && versionBacked(m), out == outQuestion, out == outNeedVersion:
@@ -276,6 +279,9 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	}
 	if _, win := winDevice(in); win {
 		return "", false
+	}
+	if laterFixStated(s, in, v) {
+		return "", false // a source above NVD names a fix above the version on its own release line
 	}
 	var key []identity
 	if keyed {
@@ -298,6 +304,32 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	}
 	return fmt.Sprintf("%s is later than every version %s lists as affected (%s), and %s, so it is not matched.",
 		withVersion(s.Display, in.ver), v.CVE, strings.Join(bounds, ", "), how), true
+}
+
+// laterFixStated says a line source states, on the version's own release line of the product, a release that fixes v above the version
+// (or one it cannot compare): a source above NVD in the source precedence then says the version may still be affected, whatever NVD's
+// rows end at (the source precedence, M-13a: a lower source never closes what a higher one leaves open). A one-way fixed release (ListedFixedRelease) states
+// no verdict below its fix, so only this keeps the rule off such a pair.
+func laterFixStated(s Software, in swInfo, v Vuln) bool {
+	if len(v.Lines) == 0 {
+		return false
+	}
+	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
+	if !ok {
+		return false
+	}
+	ver := p.Canonical(in.ver)
+	line := p.Line(ver)
+	if line == "" {
+		return false
+	}
+	return slices.ContainsFunc(v.Lines, func(r LineRow) bool {
+		if r.Product != p.Key || r.Line != line || r.Fixed == "" || r.Status != "fixed" && r.Status != "affected" {
+			return false
+		}
+		c, ok := compareBound(ver, r.Fixed)
+		return !ok || c < 0
+	})
 }
 
 // unreadRow says a row of an entry does not read as a product: its CPE does not parse, or its vendor or product is no literal name (any

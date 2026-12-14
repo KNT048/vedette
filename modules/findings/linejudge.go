@@ -44,6 +44,9 @@ type LineCover struct {
 	// Java plugin, JavaFX in Java 8). For another build the source says nothing about the CVE. Empty: every build.
 	OnlyBuilds []string
 	Stale      bool
+	// NeedsRanges: the source's convention rows hold only where NVD's or the CVE record's rows name the product (none of them covering
+	// the version): a CVE nobody else has assessed is not decided by the convention alone (line-sources.json convention_needs_ranges).
+	NeedsRanges bool
 }
 
 // LineSupport is one release line of a product: released, and assessed by its vendor until AssessedUntil (zero: still assessed).
@@ -65,6 +68,11 @@ const AbsentUnaffectedIfAssessed = "unaffected_if_assessed"
 // ListedOSVRanges says a line source's rows are the affected ranges an OSV record states for the product's package (feeds
 // line-sources.json): one row per range, its Line the range's first release, never a release line of the product.
 const ListedOSVRanges = "osv_ranges"
+
+// ListedFixedRelease says a line source's rows state one way that a release line is fixed from a release on (feeds line-sources.json):
+// a version of the line at or past the row's Fixed is fixed, one below it is not stated affected (a vendor's list of a release's
+// fixes also holds the CVEs of other components: Microsoft's .NET releases list the SDK's). Its convention comes as rows of its own.
+const ListedFixedRelease = "fixed_release"
 
 // RangeVendorLine is the range origin of a finding a vendor's release-line statement decided (fnd_finding.range_origin).
 const RangeVendorLine = "vendor_line"
@@ -222,6 +230,11 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 			}
 		case r.Status == "unaffected":
 			got = lineUnaffected
+		case c.Listed == ListedFixedRelease: // one way: at or past the release fixed, below it nothing stated (the line is listed)
+			if r.Status == "fixed" && r.Fixed != "" && plainNumeric(ver) && lineContains(p, r, ver) == No &&
+				(len(c.Builds) == 0 || slices.Contains(c.Builds, p.Distribution)) {
+				got = lineFixed
+			}
 		default: // affected, fixed: the line's affected releases
 			switch lineContains(p, r, ver) {
 			case Yes:
@@ -247,11 +260,11 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 	}
 	switch {
 	case best.convention:
-		if nvdCovers(in, v) {
+		if nvdCovers(in, v) || best.cover.NeedsRanges && !productRows(in, v) {
 			return lineRead{}
 		}
 		return best
-	case (best.verdict == lineFixed || best.verdict == lineUnaffected) && best.cover.Listed == ListedOSVRanges:
+	case (best.verdict == lineFixed || best.verdict == lineUnaffected) && (best.cover.Listed == ListedOSVRanges || best.cover.Listed == ListedFixedRelease):
 		if nvdCovers(in, v) {
 			return held()
 		}
@@ -296,6 +309,19 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 		return assessed
 	}
 	return notAssessed
+}
+
+// productRows says NVD's rows, or the CVE record's where NVD has none, name the line's product for v: someone besides the line source
+// assessed the CVE for it.
+func productRows(in swInfo, v Vuln) bool {
+	return slices.ContainsFunc(v.Affected, func(af Affected) bool {
+		c, err := af.cpe()
+		if err != nil {
+			return false
+		}
+		own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids)
+		return own
+	})
 }
 
 // rangeVerdict reads a reviewed database's affected ranges of the product (a source listing osv_ranges) for version ver, a plain

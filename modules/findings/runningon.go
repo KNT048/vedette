@@ -55,7 +55,8 @@ func runningOnFamily(p string) string {
 //   - every NVD row of the CVE that names the row's product or the line is about other systems too (this reading, or its target_sw:
 //     otherSystem): where NVD gives a row for the device's system, its configurations for other systems may name release lines that
 //     row lacks (".NET 10" on macOS and Linux only, beside ".NET 8 and 9" on Windows), and every row reads as before;
-//   - the product's own CNA does not speak for the product apart from that condition (vendorSpeaks): its word ranks above NVD's.
+//   - the product's own CNA does not speak for the product apart from that condition (vendorSpeaks): its word ranks above NVD's, and
+//     where it wrote the CVE's record, a record of which no row names the product is a word left out, not silence.
 func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok bool) {
 	if !in.runsElsewhereAlone(af, v) {
 		return nil, false
@@ -78,7 +79,7 @@ func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok boo
 			return nil, false
 		}
 	}
-	if in.vendorSpeaks(c, v) {
+	if in.vendorSpeaks(af, c, v) {
 		return nil, false
 	}
 	for _, p := range af.Platforms {
@@ -125,13 +126,16 @@ func runningOnNames(af Affected) string {
 	return strings.Join(names, ", ")
 }
 
-// vendorSpeaks says a CVE record row of v that its product's own CNA wrote (Affected.VendorCNA) states a product of NVD row c, of the
-// line, or near either, beside NVD's condition: a row that was lost (it may name any system), or one not limited to a system the device
-// does not run (otherSystem: a row of every system, or of the device's). Near is nearRowsApart's rule: the same vendor and a product
-// name that extends the other's or that the other's extends (".NET 10.0 runtime" beside NVD's ".net"), or the same product name under
-// another vendor. A record that names no such product says nothing of it: NVD's condition then decides. NVD's own rows (PlatformsRead,
-// written with the row read here) are not the record's. The vendor's rows the match does not compare (Vuln.VendorRecord) count too.
-func (in swInfo) vendorSpeaks(c CPE, v *Vuln) bool {
+// vendorSpeaks says a CVE record row of v that its product's own CNA wrote (Affected.VendorCNA) states a product of NVD row af (parsed
+// c), of the line, or near either, beside NVD's condition: a row that was lost (it may name any system), or one not limited to a system
+// the device does not run (otherSystem: a row of every system, or of the device's). Near is nearRowsApart's rule: the same vendor and a
+// product name that extends the other's or that the other's extends (".NET 10.0 runtime" beside NVD's ".net"), or the same product name
+// under another vendor. NVD's own rows (PlatformsRead, written with the row read here) are not the record's. The vendor's rows the
+// match does not compare (Vuln.VendorRecord) count too. A record that names no such product says nothing of it, NVD's condition then
+// deciding, unless the product's own vendor wrote it (af.VendorCNA: the record's assigner is the vendor of NVD's product): its record
+// names the product, so no row of it naming one is a word the record reader left out (a group of more rows than it keeps, or of
+// versions it cannot read on entries each limited to some systems), which may be the device's system.
+func (in swInfo) vendorSpeaks(af Affected, c CPE, v *Vuln) bool {
 	names := slices.Clone(in.ids)
 	if cv, cp, ok := c.normNames(); ok {
 		names = append(names, identity{vendor: cv, product: cp})
@@ -141,11 +145,12 @@ func (in swInfo) vendorSpeaks(c CPE, v *Vuln) bool {
 			names = append(names, identity{vendor: cv, product: cp})
 		}
 	}
-	for _, af := range slices.Concat(v.Affected, v.VendorLists, v.VendorRecord) {
-		if !af.VendorCNA || af.PlatformsRead {
+	seen := false
+	for _, r := range slices.Concat(v.Affected, v.VendorLists, v.VendorRecord) {
+		if !r.VendorCNA || r.PlatformsRead {
 			continue
 		}
-		rc, err := af.cpe()
+		rc, err := r.cpe()
 		if err != nil {
 			return true // which product the vendor's row names is not known
 		}
@@ -156,11 +161,12 @@ func (in swInfo) vendorSpeaks(c CPE, v *Vuln) bool {
 		if !slices.ContainsFunc(names, func(i identity) bool { return i.ok() && nearName(i, rv, rp) }) {
 			continue
 		}
-		if af.Lost || !otherSystem(in, rc) {
+		seen = true
+		if r.Lost || !otherSystem(in, rc) {
 			return true
 		}
 	}
-	return false
+	return af.VendorCNA && !seen
 }
 
 // nearName says vendor and product (productid.Norm) name i's product or one near it (nearRowsApart's rule).

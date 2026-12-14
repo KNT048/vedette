@@ -181,7 +181,9 @@ func TestRunsElsewhere_ADistributionKernelIsJudgedByItsData(t *testing.T) {
 
 // More of INV-14vr's guards and readings, each through the real matcher and gate: a CVE only signalled as exploited reads as before;
 // the vendor's own rows the match does not compare (VendorRecord: a vendor findings reads with its own rules) or its complete lists
-// (VendorLists) speak for the product as its compared rows do, and a vendor row whose name does not read keeps the row too; a line
+// (VendorLists) speak for the product as its compared rows do, and a vendor row whose name does not read keeps the row too; a record
+// the product's vendor wrote with no row naming the product keeps it (the reader left that word out), one naming it on Android only
+// does not; a line
 // with no version is asked for it first, as with a target_sw row; a Firefox ESR line is ruled out by a normal-release row
 // of other systems even where the rows say nothing of its edition (the system comes first); the closing note says why.
 func TestGateShadow_NVDRunningOnMore(t *testing.T) {
@@ -197,6 +199,13 @@ func TestGateShadow_NVDRunningOnMore(t *testing.T) {
 	lists.VendorLists = []Affected{{CPE: near.CPE, VendorList: true, VendorCNA: true, DefaultUnaffected: true, Range: VersionRange{StartIncl: "5.0.0", EndExcl: "6.0.0"}}}
 	badName := gpVuln(false, android)
 	badName.VendorRecord = []Affected{{CPE: "not a cpe", AffectedOnly: true, VendorCNA: true}}
+	// the record's assigner is the product's vendor (NVD's row VendorCNA): a record of which no row names the product is a word the
+	// reader left out; a row of it naming the product on Android only lets NVD's condition rule the line out
+	ownAndroid := android
+	ownAndroid.VendorCNA = true
+	vendorWrote := gpVuln(false, ownAndroid)
+	vendorSaid := gpVuln(false, ownAndroid)
+	vendorSaid.VendorRecord = []Affected{{CPE: "cpe:2.3:*:larkspur:pocketnote:*:*:*:*:*:android:*:*", AffectedOnly: true, VendorCNA: true}}
 	noVersion := gpDevice(gpWin, "Larkspur Pocketnote", false)
 	noVersion.Software[0].Version = ""
 	esr := Asset{ID: "a-1", Name: "pc01", OS: gpWin, AgentOS: gpWin, Software: []Software{
@@ -213,6 +222,8 @@ func TestGateShadow_NVDRunningOnMore(t *testing.T) {
 		{"the vendor's rows the match does not compare", win, record, false, ""},
 		{"the vendor's complete list", win, lists, false, ""},
 		{"a vendor row whose name does not read", win, badName, false, ""},
+		{"the vendor wrote the record, no row of it names the product", win, vendorWrote, false, ""},
+		{"the vendor wrote the record, its row names the product on Android", win, vendorSaid, true, "not_affected"},
 		// asked for its version first, as with a target_sw row of another system
 		{"a line with no version", noVersion, gpVuln(false, android), false, ""},
 		{"a line with no version, a target_sw row", noVersion, gpVuln(false, gpRow(gpAndroid, "", "6.0.0")), false, ""},

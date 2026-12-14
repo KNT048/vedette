@@ -69044,6 +69044,29 @@
                         "additionalProperties": false
                       }
                     },
+                    "options": {
+                      "type": "object",
+                      "properties": {
+                        "logger_tls_max_linesize": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "osquery flag: the longest log line (one query's snapshot) the TLS logger sends, bytes; a longer one is dropped whole. Large enough for a package list of the inventory's size"
+                        },
+                        "logger_tls_max_lines": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "osquery flag: the most log lines in one log request, so that lines of the longest size still fit the log body limit"
+                        }
+                      },
+                      "required": [
+                        "logger_tls_max_linesize",
+                        "logger_tls_max_lines"
+                      ],
+                      "additionalProperties": false,
+                      "description": "osquery flags the box sets on every node through its config (osquery applies them at run time: none is a startup-only flag)"
+                    },
                     "node_invalid": {
                       "type": "boolean"
                     }

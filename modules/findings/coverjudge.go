@@ -281,22 +281,24 @@ func distroMissedOf(dm *devMatch, state map[string]pairState, ji judgeInputs) (o
 			continue
 		}
 		line := storedLine(s.ID)
-		for _, r := range rows[d.id+"|"+pkg] {
-			if r.release != in.pkgRel {
-				continue
-			}
-			v := ji.set.vulns[r.v]
-			key := lineKey(v.CVE, line)
-			if _, ok := state[key]; ok || seen[key] {
-				continue
-			}
-			seen[key] = true
-			if out == nil {
-				out = map[missedPackage]int{}
-			}
-			out[missedPackage{d.id, in.pkgRel, pkg}]++
-			if v.exploited() {
-				exploited++
+		for _, n := range in.pkgNames() { // every binary of the source rpm the row stands for, counted under the row's own name
+			for _, r := range rows[d.id+"|"+d.source(n)] {
+				if r.release != in.pkgRel {
+					continue
+				}
+				v := ji.set.vulns[r.v]
+				key := lineKey(v.CVE, line)
+				if _, ok := state[key]; ok || seen[key] {
+					continue
+				}
+				seen[key] = true
+				if out == nil {
+					out = map[missedPackage]int{}
+				}
+				out[missedPackage{d.id, in.pkgRel, pkg}]++
+				if v.exploited() {
+					exploited++
+				}
 			}
 		}
 	}

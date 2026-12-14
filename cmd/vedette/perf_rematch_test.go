@@ -34,7 +34,8 @@ import (
 // write stamps. Two builds that decide alike write the same file. VEDETTE_PERF_PASSES runs the pass more than once (the later passes
 // find the kept entries warm). VEDETTE_PERF_NOW (unix seconds) starts the clock at that moment, the time the copy was taken, so a
 // match reads the copy as on that day (which reading is the latest, whether a feed is fresh) and a run on a later day decides the same.
-// Measurement only.
+// Before the match, the stored CVE records another reader read are read again with this build's (RereadStoredRecords), so a change of
+// the reader shows in the dump. Measurement only.
 // perfClock is time.Now with no setting, else a clock that starts at the given unix second and runs on from there.
 func perfClock(setting string) (func() time.Time, error) {
 	if setting == "" {
@@ -86,6 +87,19 @@ func TestPerfRematchAll(t *testing.T) {
 	}
 	// as buildServices does before findings: the Windows releases the feed stored (newer than core/winrel's table) are known to the
 	// match, or a device on such a release reads as an unknown build
+	if err := fs.LearnWindowsReleases(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// as the pull does after a reader change: the stored CVE records read again with this build's reader from the copies the box keeps
+	// (no download), so a build that reads records differently shows what that does to the findings; a copy whose records were all read
+	// by this build's reader is left alone. The releases are learned first, as the box does at start, and again after, as after a pull.
+	t0 := time.Now()
+	before, reread, missing, err := fs.RereadStoredRecords(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("re-read: %d stored records read again in %v; readers before: %v; %d records without a copy (not read again)",
+		reread, time.Since(t0).Round(time.Second), before, missing)
 	if err := fs.LearnWindowsReleases(ctx); err != nil {
 		t.Fatal(err)
 	}

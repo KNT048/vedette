@@ -45,7 +45,7 @@ import { useDeviceFindingsSummary, type DeviceFindingsSummary } from '@/features
 import { OpenList, type OpenState } from '@/features/findings/OpenList'
 import { FindingDrawer } from '@/features/findings/FindingDrawer'
 import { DevicePossible, usePossibleCheckWatch } from '@/features/findings/Possible'
-import { useDeviceCards, useHandledList } from '@/features/findings/api'
+import { reviewRows, useDeviceCards, useHandledList, usePossibleCounts } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { CheckWithAiButton } from '@/features/findings/CheckWithAi'
@@ -624,7 +624,7 @@ function Approval({ d }: { d: DeviceDetail }) {
 
 /** The device's findings, first on its page: the same fix rows and CVE rows as Findings › Open by device (a CVE row opens the finding's
  *  drawer here, `?finding=`), then the CVEs Vedette cannot decide for it and the way to what was handled. */
-function FindingsTab({ id, summary, onOpen, activeId }: { id: string; summary: DeviceFindingsSummary | undefined; onOpen: (f: string) => void; activeId: string }) {
+function FindingsTab({ id, summary, review, onOpen, activeId }: { id: string; summary: DeviceFindingsSummary | undefined; review: number; onOpen: (f: string) => void; activeId: string }) {
   const { t } = useTranslation(['inventory', 'findings'])
   const [params, setParams] = useSearchParams()
   const q = params.get(FINDINGS_Q) ?? ''
@@ -643,8 +643,8 @@ function FindingsTab({ id, summary, onOpen, activeId }: { id: string; summary: D
   return (
     <section id="device-findings" aria-label={t('findings:device.title')} className="grid gap-6">
       {/* nothing open: a full empty state only when nothing waits below either (the CVEs maybe affected carry the tab then) */}
-      {none && (summary.possible || summary.olderBuild || summary.distroPending) ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}
-          {summary.possible ? <TextLink to={tabSearch(params, 'possible')}>{t('findings:device.reviewNote', { count: summary.possible })}</TextLink> : null}</p>
+      {none && review ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}
+          <TextLink to={tabSearch(params, 'possible')}>{t('findings:device.reviewNote', { count: review })}</TextLink></p>
         : none ? <EmptyState icon={ShieldCheck} title={t('findings:device.none')}>{t('detail.noFindingsBody')}</EmptyState>
         : <OpenList own pending={!params.get('status') && auto === undefined} state={{ group: 'device', status, q, device: id }} set={set} activeId={activeId} onOpen={onOpen} />}
       {handled ? <p className="text-meta"><TextLink to={`/findings?tab=closed&show=handled&device=${encodeURIComponent(id)}`}>{t('findings:device.handled', { count: handled })}</TextLink></p> : null}
@@ -678,6 +678,9 @@ function Body() {
   const admin = useCan('admin')
   const findingsOn = useModuleEnabled('findings') === true
   const summary = useDeviceFindingsSummary(id)
+  // the rows the Needs review tab lists (the same query the summary reads): its badge and the Findings tab's note say this number
+  const possibleCounts = usePossibleCounts(id, findingsOn).data
+  const review = possibleCounts ? reviewRows(possibleCounts) : 0
   const first = useFirstFix(id, findingsOn)
   const listRow = useQueryClient().getQueryData<DevicesResponse>(['inventory', 'devices'])?.items.find((x) => x.id === id)
   const finding = params.get('finding') ?? ''
@@ -746,8 +749,8 @@ function Body() {
   // checks (slot device.panels: Last checks, trap hits).
   const tabs = [
     ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary?.open ? tabCount(summary.open, t('findings:device.tabCount')) : undefined,
-      panel: <FindingsTab id={a.id} summary={summary} activeId={finding} onOpen={openFinding} /> }] : []),
-    ...(findingsOn ? [{ id: 'possible', label: t('findings:tabs.review'), badge: tabCount(summary?.possible ?? 0, t('findings:tabs.reviewBadge')),
+      panel: <FindingsTab id={a.id} summary={summary} review={review} activeId={finding} onOpen={openFinding} /> }] : []),
+    ...(findingsOn ? [{ id: 'possible', label: t('findings:tabs.review'), badge: tabCount(review, t('findings:tabs.reviewBadge')),
       panel: <DevicePossible assetId={a.id} /> }] : []),
     { id: 'software', label: t('detail.tabs.software'), badge: tabCount(a.software.length, t('detail.tabs.softwareCount')), panel: (
       <section id="software" aria-label={t('software.title')}>

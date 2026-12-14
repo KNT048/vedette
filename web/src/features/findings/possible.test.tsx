@@ -47,9 +47,10 @@ const drawerOf = async (root: HTMLElement, cve: string) => {
 }
 
 describe('Possible findings under Needs review', () => {
-  it('each CVE is in exactly one of four states, counted on its chip; Needs review counts the CVEs to decide, the open total unchanged', async () => {
-    const n = possibleCounts().possible - reviewCount()
-    expect(n).toBeGreaterThan(30)
+  it('each CVE is in exactly one of four states, counted on its chip; the tab counts the rows it lists, the open total unchanged', async () => {
+    const c = possibleCounts()
+    expect(c.possible - reviewCount()).toBeGreaterThan(30)
+    expect(c.deferred + c.distro_pending + c.older_build).toBeGreaterThan(0) // rows waiting for data the possible count leaves out
     renderApp('/findings?tab=review&show=undecided')
     // an old "Maybe affected" (now Maybe affected) link opens the first state with something in it: Needs you
     await waitFor(() => expect(stateChip(/^Needs you/)).toHaveAttribute('aria-checked', 'true'), T)
@@ -63,13 +64,27 @@ describe('Possible findings under Needs review', () => {
       for (const r of page.items) if (!(r.state === 'proposal' && r.check?.verdict === 'not_affected')) listed.add(`${r.id}|${r.cve}`)
       if (offset + 100 >= page.total) break
     }
-    expect(chips.reduce((a, b) => a + b, 0)).toBe(listed.size + reviewCount())
-    // one count on the tab: the AI suggestions, the CVEs maybe affected and the public targets' CVEs not proved together
+    const rows = chips.reduce((a, b) => a + b, 0)
+    expect(rows).toBe(listed.size + reviewCount())
+    // the tab's count is the rows it lists: the four states together and the public targets' CVEs not proved, never fewer
     const unproved = records.get().filter((r) => r.state === 'open' && isWeak(r.id)).length
-    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${n + reviewCount() + unproved}`) }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${rows + unproved}`) }, T)).toBeInTheDocument()
     const open = records.get().filter((r) => r.state === 'open').length - unproved
     await userEvent.click(screen.getByRole('tab', { name: 'Open' }))
     expect(await screen.findByRole('radio', { name: new RegExp(`^All ${open}$`) }, T)).toBeInTheDocument()
+  })
+
+  it('a device page counts on its Needs review tab the rows the tab lists, those waiting for data too', async () => {
+    renderApp('/devices/a-web01?tab=possible')
+    const s = await section()
+    const chips = await waitFor(() => {
+      const all = within(within(s).getByRole('radiogroup', { name: 'State' })).getAllByRole('radio')
+      if (!all.some((c) => /^Waiting for data/.test(c.textContent ?? ''))) throw new Error('chips')
+      return all.map(countOf)
+    }, T)
+    const rows = chips.reduce((a, b) => a + b, 0)
+    expect(rows).toBeGreaterThan(possibleCounts('a-web01').possible) // its covered CVEs wait for data in the list
+    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${rows}`) }, T)).toBeInTheDocument()
   })
 
   it('a device is one closed row with its states, Check with AI and Accept N suggestions; it opens onto its lines, a line onto its CVEs', async () => {

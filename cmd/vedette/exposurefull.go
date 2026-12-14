@@ -22,11 +22,13 @@ import (
 // the pack's templates only:
 //   - a web port (scheme http or https): the pack's technologies templates first; what they matched (their tags that their id
 //     contains, and the matcher name, as -as reads them) plus the product and service words of nmap's -sV and its CPE, kept when they
-//     are product tags of the pack (pack.ProductTags), are the tags; then the deep templates with one of those tags, the generic
-//     exposure, misconfiguration, panel and miscellaneous templates that name no product, the checks of every web port that core
-//     chooses itself (everyWebPort: the exposure checks of database web consoles, and nuclei's generic GET attack checks), the KEV
-//     templates of the port's exploited CVEs, and on https the TLS checks (ssl/). At most exposure.FullTemplatesPerPort templates a
-//     port, in that order of priority.
+//     are product tags of the pack (pack.ProductTags), are the tags; then the KEV templates of the port's exploited CVEs, the deep
+//     templates with one of those tags, the checks of every web port that core chooses itself (everyWebPort: the exposure checks of
+//     database web consoles, and nuclei's generic GET attack checks), and on https the TLS checks (ssl/). Once every port ran that,
+//     a second pass (laterPlan) sends each web port the checks every web port gets: the generic exposure, misconfiguration, panel
+//     and miscellaneous templates, and with the disruptive checks and the data-change group the checks of products' flaws that
+//     nothing on the port names (undetectedCheck); a long second pass never costs a later port its exploited CVEs' templates. At
+//     most exposure.FullTemplatesPerPort templates a port, in that order of priority.
 //   - any other port: the KEV templates of its exploited CVEs, the network templates with a tag of the -sV service name or product,
 //     and the TLS checks when nmap saw TLS.
 //
@@ -41,6 +43,12 @@ const (
 	// fullSlow and fullFailed are the lines of the runs that were not reported after earlier ones were kept.
 	fullSlow   = "Deep templates did not finish in the time of the step, so the ports that had not finished are not reported (%s)."
 	fullFailed = "Deep templates on port %d and after did not run: %s"
+	// fullLaterCapped, fullLaterSlow, fullLaterFailed and fullLaterNotSent are the lines of the second pass (laterPlan): the checks
+	// every web port gets.
+	fullLaterCapped  = "Deep templates on port %d: %d of the checks every web port gets were not sent, over the limit of %d a port."
+	fullLaterSlow    = "The checks every web port gets did not finish in the time of the step on %s: those not sent are not checked."
+	fullLaterFailed  = "The checks every web port gets did not run on port %d and after: %s"
+	fullLaterNotSent = "The checks every web port gets were not sent to %s: the step stopped before them."
 )
 
 // fullPort is what a full scan knows of one port: the address to send to, the exploited CVEs matched there and what nmap read.
@@ -83,8 +91,11 @@ func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarge
 		meter.plan += bounds[i]
 	}
 	meter.s = progress.NewSeries(ctx, progress.PhaseVulns, meter.plan)
+	runs := make([]*fullRun, 0, len(ports))
 	for i, p := range ports {
-		err := a.fullPortScan(ctx, t, ip, ix, products, p, &out, meter, bounds[i])
+		r := &fullRun{p: p, sent: map[string]bool{}, bound: bounds[i], line: -1}
+		runs = append(runs, r)
+		err := a.fullPortScan(ctx, t, ip, ix, products, r, &out, meter)
 		if err == nil {
 			continue
 		}
@@ -104,7 +115,47 @@ func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarge
 			a.log.ErrorContext(ctx, "exposure: a run of the deep templates failed, the ones before it are kept", "ip", ip.String(), "port", p.port, "error", err)
 			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullFailed, p.port, templatesFailed))
 		}
+		// the ports before it ran their own plan; their second pass is not sent either
+		var waiting []string
+		for _, q := range runs[:i] {
+			if len(q.later) > 0 {
+				waiting = append(waiting, fmt.Sprintf("port %d", q.p.port))
+			}
+		}
+		if len(waiting) > 0 {
+			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullLaterNotSent, namesOf(waiting)))
+		}
 		return out, nil // the ports after it are not sent (the page says so)
+	}
+	// the second pass: the checks of products no detection found (undetectedCheck), once every port's own plan ran, so a long pass
+	// never costs a later port its exploited CVEs' templates
+	for i, r := range runs {
+		if len(r.later) == 0 {
+			continue
+		}
+		err := a.fullLater(ctx, t, ip, ix, r, &out, meter)
+		if err == nil {
+			continue
+		}
+		reason, notRan := exposureReason(err)
+		switch {
+		case errors.Is(ctx.Err(), context.Canceled): // stopped, as in the first pass: exposure says why
+			return exposure.TemplateScan{}, err
+		case errors.Is(err, context.DeadlineExceeded):
+			var left []string
+			for _, q := range runs[i:] {
+				if len(q.later) > 0 {
+					left = append(left, fmt.Sprintf("port %d", q.p.port))
+				}
+			}
+			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullLaterSlow, namesOf(left)))
+		case notRan:
+			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullLaterFailed, r.p.port, reason))
+		default:
+			a.log.ErrorContext(ctx, "exposure: a run of the checks of undetected products failed, the ones before it are kept", "ip", ip.String(), "port", r.p.port, "error", err)
+			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullLaterFailed, r.p.port, templatesFailed))
+		}
+		return out, nil
 	}
 	return out, nil
 }
@@ -138,7 +189,8 @@ func portBound(ix *pack.Index, products map[string]bool, p fullPort, f tplFilter
 		}
 	}
 	plan, _ := webPlan(ix, products, p, reachableTags(ix, products, p), f, exposure.FullTemplatesPerPort-tech)
-	return int64(tech + len(plan))
+	later, _ := laterPlan(ix, products, p, f, plan, exposure.FullTemplatesPerPort-tech-len(plan))
+	return int64(tech + len(plan) + len(later))
 }
 
 // reachableTags are the product tags foundTags can give a web port whatever its technologies templates match (review r1 #2): every
@@ -164,42 +216,55 @@ func reachableTags(ix *pack.Index, products map[string]bool, p fullPort) []strin
 	return tags
 }
 
-// fullPortScan runs the deep templates of one port, appending to out what was sent and found. meter counts its checks, bound
-// being what it planned for this port (#830).
-func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ix *pack.Index, products map[string]bool, p fullPort, out *exposure.TemplateScan, meter *fullMeter, bound int64) error {
-	sent := map[string]bool{}
-	var silent []string // review r1 M1: handed to nuclei, no line printed: not run
-	handed := 0
-	run := func(tmpls []pack.Template) (map[string][]string, error) { // template id -> matcher names of its matching lines
-		found := map[string][]string{}
-		for c := range slices.Chunk(tmpls, nucleiargv.MaxFullTemplates) {
-			m := t.Mode
-			c = slices.DeleteFunc(slices.Clone(c), func(tp pack.Template) bool {
-				return sent[tp.ID] || !tp.RunsAt(true, m.Disruptive) || !groupAllows(m, tp) || templatePathOf(tp, t.SkipPaths) != tplPathRuns
-			})
-			if len(c) == 0 {
-				continue
-			}
-			jctx, end := meter.s.Job(ctx)
-			res, o, quiet, err := a.send(jctx, ip, ix, templateRun{port: p.port, target: p.target, tmpls: c, disruptive: m.Disruptive, gentle: t.Gentle})
-			end(int64(len(c)))
-			if err != nil {
-				return nil, err
-			}
-			out.Results = append(out.Results, res...)
-			silent, handed = append(silent, quiet...), handed+len(c)
-			for _, tp := range c {
-				sent[tp.ID] = true
-				out.Sent = append(out.Sent, tp.ID)
-			}
-			for _, l := range o.Results {
-				if l.Matched {
-					found[l.Template] = append(found[l.Template], l.MatcherName)
-				}
+// fullRun is one port of a deep scan across its two passes: what was sent there, the templates nuclei printed nothing for, the
+// checks of the second pass (later) and the port's planned count (bound, #830).
+type fullRun struct {
+	p      fullPort
+	sent   map[string]bool
+	silent []string // review r1 M1: handed to nuclei, no line printed: not run
+	handed int
+	line   int // the index in out.NotChecked of the port's notRunFull line, -1 while it has none
+	later  []pack.Template
+	bound  int64
+}
+
+// sendFull sends tmpls to the port in runs of at most nucleiargv.MaxFullTemplates, each through the mode the scan started with, its
+// groups and the paths to skip, appending to out what was sent and found; it returns the matcher names of each matched template.
+func (a exposureTemplateScan) sendFull(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ix *pack.Index, r *fullRun, tmpls []pack.Template, out *exposure.TemplateScan, meter *fullMeter) (map[string][]string, error) {
+	found := map[string][]string{}
+	for c := range slices.Chunk(tmpls, nucleiargv.MaxFullTemplates) {
+		m := t.Mode
+		c = slices.DeleteFunc(slices.Clone(c), func(tp pack.Template) bool {
+			return r.sent[tp.ID] || !tp.RunsAt(true, m.Disruptive) || !groupAllows(m, tp) || templatePathOf(tp, t.SkipPaths) != tplPathRuns
+		})
+		if len(c) == 0 {
+			continue
+		}
+		jctx, end := meter.s.Job(ctx)
+		res, o, quiet, err := a.send(jctx, ip, ix, templateRun{port: r.p.port, target: r.p.target, tmpls: c, disruptive: m.Disruptive, gentle: t.Gentle})
+		end(int64(len(c)))
+		if err != nil {
+			return nil, err
+		}
+		out.Results = append(out.Results, res...)
+		r.silent, r.handed = append(r.silent, quiet...), r.handed+len(c)
+		for _, tp := range c {
+			r.sent[tp.ID] = true
+			out.Sent = append(out.Sent, tp.ID)
+		}
+		for _, l := range o.Results {
+			if l.Matched {
+				found[l.Template] = append(found[l.Template], l.MatcherName)
 			}
 		}
-		return found, nil
 	}
+	return found, nil
+}
+
+// fullPortScan runs the first pass of one port: its technologies templates, then its plan; it keeps the port's second pass in
+// r.later. meter counts its checks, r.bound being what it planned for this port (#830).
+func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ix *pack.Index, products map[string]bool, r *fullRun, out *exposure.TemplateScan, meter *fullMeter) error {
+	p := r.p
 	// the mode the scan started with
 	m := t.Mode
 	var plan []pack.Template
@@ -208,29 +273,55 @@ func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanT
 		plan = otherPlan(ix, p, f)
 	} else {
 		tech := filterTemplates(ix, func(tp pack.Template) bool { return tp.Tech() && f.runs(tp) })
-		found, err := run(tech)
+		found, err := a.sendFull(ctx, t, ip, ix, r, tech, out, meter)
 		if err != nil {
 			return err
 		}
 		tags := foundTags(ix, products, found, p)
-		var capped int
+		var capped, laterCapped int
 		plan, capped = webPlan(ix, products, p, tags, f, exposure.FullTemplatesPerPort-len(tech))
 		if capped > 0 {
 			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullCapped, p.port, capped, exposure.FullTemplatesPerPort))
 		}
+		r.later, laterCapped = laterPlan(ix, products, p, f, plan, exposure.FullTemplatesPerPort-len(tech)-len(plan))
+		if laterCapped > 0 {
+			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullLaterCapped, p.port, laterCapped, exposure.FullTemplatesPerPort))
+		}
 	}
-	bound = meter.reckon(bound, int64(handed+len(plan))) // the port's templates are chosen: its count is exact from here
-	_, err := run(plan)
+	r.bound = meter.reckon(r.bound, int64(r.handed+len(plan)+len(r.later))) // the port's templates are chosen: its count is exact from here
+	_, err := a.sendFull(ctx, t, ip, ix, r, plan, out, meter)
 	if err == nil {
-		meter.reckon(bound, int64(handed)) // what was sent, the ones the mode no longer allowed left out
+		r.bound = meter.reckon(r.bound, int64(r.handed+len(r.later))) // what was sent, the ones the mode no longer allowed left out
 	}
-	if len(silent) > 0 {
-		out.NotChecked = append(out.NotChecked, fmt.Sprintf(notRunFull, p.port, len(silent), handed))
-	}
+	r.silentLine(out)
 	if l := pathsLine(f.left, p.port, t.SkipPaths); l != "" {
 		out.NotChecked = append(out.NotChecked, l)
 	}
 	return err
+}
+
+// fullLater runs the second pass of one port (r.later), once every port's first pass ran.
+func (a exposureTemplateScan) fullLater(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ix *pack.Index, r *fullRun, out *exposure.TemplateScan, meter *fullMeter) error {
+	_, err := a.sendFull(ctx, t, ip, ix, r, r.later, out, meter)
+	if err == nil {
+		r.bound = meter.reckon(r.bound, int64(r.handed))
+	}
+	r.silentLine(out)
+	return err
+}
+
+// silentLine writes or updates the port's one line of the templates nuclei printed nothing for, over both passes.
+func (r *fullRun) silentLine(out *exposure.TemplateScan) {
+	if len(r.silent) == 0 {
+		return
+	}
+	l := fmt.Sprintf(notRunFull, r.p.port, len(r.silent), r.handed)
+	if r.line >= 0 {
+		out.NotChecked[r.line] = l
+		return
+	}
+	r.line = len(out.NotChecked)
+	out.NotChecked = append(out.NotChecked, l)
 }
 
 func filterTemplates(ix *pack.Index, keep func(pack.Template) bool) []pack.Template {
@@ -292,9 +383,9 @@ func webCandidate(tp pack.Template, p fullPort, f tplFilter) bool {
 	return !tp.Tech() && f.runs(tp) && !strings.HasPrefix(tp.Path, "network/") && (!strings.HasPrefix(tp.Path, "ssl/") || p.target.Scheme == "https")
 }
 
-// webPlan is the second step of a web port: the KEV templates of its CVEs, the deep templates with a found tag, the generic ones,
-// the checks of every web port (everyWebPort), then on https the TLS checks; no technologies template (they ran first), none twice,
-// at most room. capped is how many were left out. products are the pack's product tags (pack.ProductTags).
+// webPlan is the second step of a web port: the KEV templates of its CVEs, the deep templates with a found tag, the checks of every
+// web port that core chooses (everyWebPort), then on https the TLS checks; no technologies template (they ran first), none twice,
+// at most room. The generic templates come in the port's second pass (laterPlan). capped is how many were left out. products are the pack's product tags (pack.ProductTags).
 func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string, f tplFilter, room int) (plan []pack.Template, capped int) {
 	seen := map[string]bool{}
 	add := func(tp pack.Template) {
@@ -323,11 +414,6 @@ func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string
 		}
 	}
 	for _, tp := range ix.Templates {
-		if tp.Generic {
-			add(tp)
-		}
-	}
-	for _, tp := range ix.Templates {
 		if everyWebPort(tp, products) {
 			add(tp)
 		}
@@ -340,6 +426,39 @@ func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string
 		}
 	}
 	return plan, capped
+}
+
+// undetectedCheck says whether tp is a deep check of a product's flaw (not generic, not a technologies template) that no detection
+// can choose (none of its tags a product tag): the pack's checks of a product nothing on a port names. They send what a flaw of
+// that product needs (a path traversal, a bypass of its login, a command), so like nuclei's generic attack checks they go to every
+// web port only with the disruptive checks and the data-change group on, and only when every request they can send is a GET or a
+// HEAD (getOnly).
+func undetectedCheck(tp pack.Template, products map[string]bool, m exposure.ScanMode) bool {
+	return m.Disruptive && m.Change && strings.HasPrefix(tp.Path, "http/") && !tp.Tech() && tp.FullSet() == pack.SetDeep &&
+		!tp.Generic && !slices.ContainsFunc(tp.Tags, func(t string) bool { return products[t] }) && getOnly(tp)
+}
+
+// laterPlan is the second pass of a web port, once every port's plan ran: the checks every web port gets whatever runs there, the
+// generic templates and then the undetected checks (undetectedCheck), but those webPlan chose (plan), at most room. capped is how
+// many were left out.
+func laterPlan(ix *pack.Index, products map[string]bool, p fullPort, f tplFilter, plan []pack.Template, room int) (later []pack.Template, capped int) {
+	inPlan := make(map[string]bool, len(plan))
+	for _, tp := range plan {
+		inPlan[tp.ID] = true
+	}
+	for _, generic := range []bool{true, false} {
+		for _, tp := range ix.Templates {
+			if tp.Generic != generic || !generic && !undetectedCheck(tp, products, f.m) || inPlan[tp.ID] || !webCandidate(tp, p, f) {
+				continue
+			}
+			if len(later) >= room {
+				capped++
+				continue
+			}
+			later = append(later, tp)
+		}
+	}
+	return later, capped
 }
 
 // The checks core sends to every web port beyond the pack's generic ones. pack.Template.Generic marks deep templates only (the

@@ -835,7 +835,7 @@ func (s *Service) planOpenVAS(ctx context.Context, t Target, set ScanSet, mode S
 func (s *Service) save(ctx context.Context, runID, user string, t Target, c Content, steps *stepLog) (written, error) {
 	at := s.clock()
 	answered := c.Answered // the runner's report of resets: a probe of this run, not text from a target
-	c = unresolvedLine(sanitize(c))
+	c = guardLine(unresolvedLine(sanitize(c)))
 	c.Answered = answered
 	c.AdminPanels = applianceAdmins(c.AdminPanels, c.Ports, c.Services) // an appliance's admin page on any port
 	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)

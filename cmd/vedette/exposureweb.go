@@ -178,12 +178,27 @@ type zapRunOut struct {
 	ajax       string
 	mem        [4]int64 // MemAvailableMB, MemTotalMB, AjaxMinAvailableMB, AjaxMinTotalMB
 	beforeAjax []byte
+	// guard and guardSkipped are what the run's link guard did (exposure.WebScan.Guard): one guard for both reports of a run
+	guard        string
+	guardSkipped []exposure.WebGuardSkip
 }
 
-// setAjax writes what became of the AJAX spider into a scan of the run.
+// setAjax writes what became of the AJAX spider, and what the run's link guard did, into a scan of the run.
 func setAjax(s *exposure.WebScan, out zapRunOut) {
 	s.Ajax = out.ajax
 	s.MemAvailableMB, s.MemTotalMB, s.AjaxMinAvailableMB, s.AjaxMinTotalMB = out.mem[0], out.mem[1], out.mem[2], out.mem[3]
+	s.Guard, s.GuardSkipped = out.guard, out.guardSkipped
+}
+
+// zapGuardOf is the host's word for its link guard in exposure's, and the URLs it left out; "" for anything else (an older host).
+func zapGuardOf(v string, skipped []api.ZapGuardSkip) (string, []exposure.WebGuardSkip) {
+	g := map[string]string{api.ZapGuardArmed: exposure.GuardArmed, api.ZapGuardFailed: exposure.GuardFailed, api.ZapGuardError: exposure.GuardError,
+		api.ZapGuardOverflow: exposure.GuardOverflow, api.ZapGuardIncomplete: exposure.GuardIncomplete}[v]
+	var out []exposure.WebGuardSkip
+	for _, s := range skipped {
+		out = append(out, exposure.WebGuardSkip{Path: s.Path, Word: s.Word, Partial: s.Partial})
+	}
+	return g, out
 }
 
 // zapAjaxOf is the host's word for the AJAX spider in exposure's; "" for anything else (not asked, or a value it does not know).
@@ -288,6 +303,7 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 		}
 		reportID, cut = res.ReportID, res.CutShort
 		out.ajax = zapAjaxOf(res.Ajax)
+		out.guard, out.guardSkipped = zapGuardOf(res.Guard, res.GuardSkipped)
 		out.mem = [4]int64{max(res.MemAvailableMB, 0), max(res.MemTotalMB, 0), max(res.AjaxMinAvailableMB, 0), max(res.AjaxMinTotalMB, 0)}
 		if combined {
 			if res.PassiveReportID == "" { // a run asked for its passive pass without its report: nothing of the page is known
@@ -326,6 +342,7 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 			return zapRunOut{}, err
 		}
 		reportID = res.ReportID
+		out.guard, out.guardSkipped = zapGuardOf(res.Guard, res.GuardSkipped)
 	}
 	if out.activeErr != nil {
 		return out, nil

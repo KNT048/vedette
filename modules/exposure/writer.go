@@ -1256,6 +1256,14 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	for _, k := range c.WebRoughRules {
 		roughRules[k] = true
 	}
+	// where the link guard ran, what it left out, where it did not keep working
+	guardSites, guardSkips, guardFailed := map[string]bool{}, guardSkipsBySite(c.WebGuardSkips), map[string]bool{}
+	for _, site := range c.WebGuardSites {
+		guardSites[site] = true
+	}
+	for _, site := range c.WebGuardFailed {
+		guardFailed[site] = true
+	}
 	skippedPaths := map[string][]string{} // the web paths each site's passes left out
 	for _, k := range c.WebSkippedPaths {
 		if site, prefix, ok := strings.Cut(k, " "); ok {
@@ -1311,9 +1319,28 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			on(host, port, pathsLeft, "")
 		}
 	}
+	for site := range guardFailed { // and where the link guard did not keep working or left a URL out
+		if host, port, ok := siteHostPort(site); ok {
+			on(host, port, pathsLeft, "")
+		}
+	}
+	for site := range guardSkips {
+		if host, port, ok := siteHostPort(site); ok {
+			on(host, port, pathsLeft, "")
+		}
+	}
 	zapCover := func(x issueWhere) bool { // an alert of the active rules goes only when the active scan looked at its page again
 		plugin, site, ok := strings.Cut(x.key, "@")
 		if skip := skippedPaths[siteOf(site)]; ok && len(skip) > 0 && (x.evidenceBad || underSkippedPath(x.evidence, skip)) { // seen where this run's passes never requested
+			return false
+		}
+		if ok && guardFailed[siteOf(site)] { // the link guard did not keep working there, or left out URLs it could not name
+			return false
+		}
+		if g := guardSkips[siteOf(site)]; ok && len(g) > 0 && (x.evidenceBad || underGuardSkip(x.evidence, g, x.pass == passActive)) { // seen at a link the guard left out
+			return false
+		}
+		if ok && guardSites[siteOf(site)] && underGuardWord(x.evidence) { // seen at a path with a word the guard never requests
 			return false
 		}
 		// One found with the AJAX spider only when the same pass ran it again: a run without it never looked at the pages it found.

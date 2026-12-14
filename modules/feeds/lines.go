@@ -46,7 +46,12 @@ const (
 	ListedSemverRange = "semver_range"
 	// ListedOSVRanges says the rows are the affected ranges an OSV record states for a package (lines_osv.go): each row is one range
 	// (its line is the range's first affected release, "0" from the first release), not a release line of the product.
-	ListedOSVRanges             = "osv_ranges"
+	ListedOSVRanges = "osv_ranges"
+	// ListedFixedRelease says a row states one way that a release line is fixed from a release on (status fixed, explicit): a version
+	// of the line at or past it is not affected, one below it is not stated affected (the vendor's list of a release's fixes also holds
+	// the CVEs of other components). The source's convention for lines it does not list comes as rows of its own (status unaffected,
+	// explicit false), so its absent is unknown (lines_dotnet.go).
+	ListedFixedRelease          = "fixed_release"
 	AbsentUnaffectedIfSupported = "unaffected_if_supported"
 	AbsentUnknown               = "unknown"
 )
@@ -76,7 +81,10 @@ type LineSourceDef struct {
 	// Rank is where the source stands in the order of authority of findings' source precedence: vendor (the product's vendor states it:
 	// the default) or reviewed_database (a reviewed ecosystem database: below the vendor, above NVD).
 	Rank string `json:"rank"`
-	Ref  string `json:"ref"`
+	// ConventionNeedsRanges: the source's convention rows hold only where NVD or the CVE record states ranges of the product for the
+	// CVE (none of them covering the version): a CVE no one else has assessed yet is not decided by the convention alone.
+	ConventionNeedsRanges bool   `json:"convention_needs_ranges"`
+	Ref                   string `json:"ref"`
 }
 
 type lineSourcesFile struct {
@@ -150,7 +158,7 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 	}
 	for _, s := range f.Sources {
 		if _, ok := BuiltinByID(s.Source); !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 ||
-			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges ||
+			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges && s.Listed != ListedFixedRelease ||
 			s.Absent != AbsentUnaffectedIfSupported && s.Absent != AbsentUnaffectedIfAssessed && s.Absent != AbsentUnknown ||
 			s.Rank != "" && s.Rank != RankVendor && s.Rank != RankReviewedDatabase {
 			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: unknown feed, no product, unknown convention or rank", s.Source)
@@ -158,6 +166,10 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		// an OSV record lists the affected ranges of a package: a version it does not list is not stated, so no convention reads it
 		if (s.Listed == ListedOSVRanges) != (len(s.OSV) > 0) || s.Listed == ListedOSVRanges && s.Absent != AbsentUnknown {
 			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: osv packages go with listed osv_ranges and absent unknown", s.Source)
+		}
+		// a fixed release says nothing of a line it does not list: the source states its convention as rows, never by absence
+		if s.Listed == ListedFixedRelease && (s.Absent != AbsentUnknown || len(s.CSAF) > 0) || s.ConventionNeedsRanges && s.Listed != ListedFixedRelease {
+			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: listed fixed_release goes with absent unknown and no csaf; convention_needs_ranges with fixed_release only", s.Source)
 		}
 		if err := c.addOSV(s); err != nil {
 			return lineCatalogue{}, err
@@ -486,6 +498,8 @@ func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec
 		return s.buildOracleLines(ctx, src, p)
 	case DecoderOSVGo:
 		return s.buildOSVLines(ctx, src, p)
+	case DecoderDotnet:
+		return s.buildDotnetLines(ctx, src, p)
 	}
 	cat, err := lineCat()
 	if err != nil {
@@ -678,6 +692,7 @@ type LineCover struct {
 	Builds                    []string // the product's builds whose releases the source numbers (line-sources.json); empty: every build
 	OnlyBuilds                []string // the builds the statement is limited to (a part only they ship); empty: every build
 	Stale                     bool
+	NeedsRanges               bool // line-sources.json convention_needs_ranges
 }
 
 // LineSupport is one release line of a product with when its vendor assessed it (feeds_line_support); zero times for none.
@@ -687,7 +702,8 @@ type LineSupport struct {
 }
 
 // LineData is what the line sources that are on say about cves: their rows, their covers, and the support of every line of the
-// products they cover. A source switched off says nothing.
+// products they cover. A source switched off says nothing, and so does one line-sources.json does not name: rows a later build stored
+// (a box moved back to an older release) are not read by rules that do not know what they state.
 func (s *Store) LineData(ctx context.Context, cves []string, now time.Time) ([]LineRow, []LineCover, []LineSupport, error) {
 	if len(cves) == 0 {
 		return nil, nil, nil, nil
@@ -724,7 +740,8 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 			_ = q.Close()
 			return nil, nil, nil, fmt.Errorf("feeds: read line covers: %w", err)
 		}
-		if !on[c.Source] {
+		def, known := cat.sources[c.Source]
+		if !on[c.Source] || !known { // a source line-sources.json does not name (a later build's) cannot be read: it says nothing
 			continue
 		}
 		if only != "" {
@@ -733,9 +750,8 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 			}
 		}
 		c.StatedAt, _ = time.Parse(time.DateOnly, day)
-		def := cat.sources[c.Source]
 		c.Absent, c.Name, c.Builds, c.Stale = def.Absent, def.Name, def.Builds, stale[c.Source]
-		c.Rank, c.Listed = cmpOrStr(def.Rank, RankVendor), def.Listed
+		c.Rank, c.Listed, c.NeedsRanges = cmpOrStr(def.Rank, RankVendor), def.Listed, def.ConventionNeedsRanges
 		if c.Absent == "" {
 			c.Absent = AbsentUnknown
 		}
@@ -762,7 +778,7 @@ FROM feeds_line_status WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cv
 		if plat != "" {
 			_ = json.Unmarshal([]byte(plat), &r.Platforms)
 		}
-		if on[r.Source] {
+		if _, known := cat.sources[r.Source]; on[r.Source] && known {
 			rowsOut = append(rowsOut, r)
 		}
 	}

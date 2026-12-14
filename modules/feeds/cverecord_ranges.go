@@ -118,17 +118,6 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					if names := cpeProducts(a.CPEs); len(names) > 0 {
 						for _, n := range names { // its CPEs name the products (CPE 2.2, or more than one): only theirs are lost
 							lost[lostKey(n[0], n[1])] = true
-							if origin != OriginCNA {
-								continue
-							}
-							// and the CNA's word on them was left out: an unread row per system the entry names (leftOutSystems)
-							for _, sys := range leftOutSystems([]cnaAffected{a}) {
-								r := Range{CVE: cve, Origin: origin, Vendor: n[0], Product: n[1], VersionType: UnreadNotation, DefaultStatus: DefaultUnknown}
-								if sys != "" {
-									r.Platforms = []string{sys}
-								}
-								rows = append(rows, r)
-							}
 						}
 						lostIn[origin] = true
 					} else {

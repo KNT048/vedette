@@ -55,23 +55,6 @@ func TestParseCVERecord_ALeftOutProductKeepsItsSystems(t *testing.T) {
 			}
 		}
 	}
-	// an entry whose CPEs name its products (more than one, or CPE 2.2) but no product the reader can key: each named product's unread
-	// row, on the entry's systems
-	for name, cpes := range map[string]string{
-		"two products": `"cpe:2.3:a:acme:pdf_reader:*:*:*:*:*:*:*:*","cpe:2.3:a:acme:pdf_editor:*:*:*:*:*:*:*:*"`,
-		"CPE 2.2":      `"cpe:/a:acme:pdf_reader"`,
-	} {
-		got, err := ParseCVERecord(record(`{"cpes":[`+cpes+`],"platforms":["MacOS"],"versions":[{"version":"0","lessThan":"2026.3","status":"affected"}]}`), "CVE-2026-1000")
-		var named []string
-		for _, r := range got.Ranges {
-			if r.Unread() && slices.Equal(r.Platforms, []string{"macos"}) {
-				named = append(named, r.Product)
-			}
-		}
-		if err != nil || !slices.Contains(named, "pdf_reader") || name == "two products" && !slices.Contains(named, "pdf_editor") {
-			t.Errorf("%s: unread rows of %v (%+v) %v, want each product the CPEs name, on macOS", name, named, got.Ranges, err)
-		}
-	}
 	// a third party's entry it leaves out says nothing of the vendor's word
 	adp := `{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"CVE-2026-1000","state":"PUBLISHED","assignerShortName":"mitre",` +
 		`"datePublished":"2026-11-01T10:00:00.000Z","dateUpdated":"2026-11-01T12:00:00.000Z"},"containers":{"cna":{"affected":[` +

@@ -456,6 +456,9 @@ func distroDecides(in swInfo, v Vuln) bool {
 // distribution the feeds supply; ok is false when the distribution has no word on it (no row of the package for the release, a fixed
 // release about another build, a build that is not the distribution's own).
 func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
+	if len(in.pkgAlso) > 0 { // a row that stands for the binaries of one source rpm (sourcenames.go)
+		return groupVerdict(in, v)
+	}
 	d := in.pkgDistro
 	if d == nil || in.pkgVer == "" || in.pkgSrc == "" || len(v.Distro) == 0 || in.pkgRel == "" && !d.anyRelease {
 		return distroAnswer{}, false
@@ -748,6 +751,9 @@ var DistroSilences = []string{DistroOtherPackages, DistroOtherReleases, DistroOt
 // related to the line even when no CVE record or NVD row names the product (a CVE only the distribution lists for its package): its
 // statement decides it, or names why it does not (distroSilence). A build the distribution did not make is never spoken for.
 func distroSpeaks(in swInfo, v Vuln) bool {
+	if len(in.pkgAlso) > 0 { // a row that stands for the binaries of one source rpm (sourcenames.go)
+		return groupSpeaks(in, v)
+	}
 	d, pkg, ok := ownPackage(in)
 	if !ok || len(v.Distro) == 0 {
 		return false
@@ -785,6 +791,9 @@ func ownPackage(in swInfo) (d *distroData, pkg string, ok bool) {
 // rows whatever the packages). Only the distribution's word decides its own packages: until it is in, no finding opens from NVD's
 // upstream ranges or from part of its data, and none is proved gone.
 func distroWaits(in swInfo, v Vuln) (string, bool) {
+	if len(in.pkgAlso) > 0 { // a row that stands for the binaries of one source rpm (sourcenames.go)
+		return groupWaits(in, v)
+	}
 	d := in.pkgDistro
 	src := strings.TrimSpace(in.pkgSrc)
 	if d == nil || !in.packaged || src == "" || d.release(in.pkgVer) == "" { // the rows the data names, as feeds keeps them (pkgOf)
@@ -834,6 +843,9 @@ func distroLoaded(d *distroData, v Vuln) bool {
 // package (Vuln.DistroFresh), is DistroOtherPackages. A CVE outside the reporting window never gets here: the matcher does not read it
 // (window.go, M-15). A new way for an entry to reach a row here goes into speakRows too (match.go).
 func distroSilence(in swInfo, v Vuln) string {
+	if len(in.pkgAlso) > 0 { // a row that stands for the binaries of one source rpm (sourcenames.go)
+		return groupSilence(in, v)
+	}
 	d := in.pkgDistro
 	switch {
 	case !in.packaged:

@@ -279,7 +279,7 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 	}
 	var reportID string
 	cut := false
-	var disruptiveRules, skippedRules, rules []string
+	var disruptiveRules, roughRules, skippedRules, rules []string
 	var out zapRunOut
 	if active {
 		res, err := hostclient.ResultOf[api.ZapActiveResult](run)
@@ -317,6 +317,9 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 		for _, r := range res.SkippedRules {
 			skippedRules = append(skippedRules, strconv.Itoa(r))
 		}
+		for _, r := range res.RoughRules {
+			roughRules = append(roughRules, strconv.Itoa(r))
+		}
 	} else {
 		res, err := hostclient.ResultOf[api.ZapBaselineResult](run)
 		if err != nil {
@@ -335,7 +338,7 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 		}
 		return zapRunOut{}, err
 	}
-	out.scan = exposure.WebScan{Report: b, CutShort: cut, DisruptiveRules: disruptiveRules, SkippedRules: skippedRules, Rules: rules}
+	out.scan = exposure.WebScan{Report: b, CutShort: cut, DisruptiveRules: disruptiveRules, RoughRules: roughRules, SkippedRules: skippedRules, Rules: rules}
 	setAjax(&out.scan, out)
 	return out, nil
 }

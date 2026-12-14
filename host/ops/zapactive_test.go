@@ -200,6 +200,64 @@ func TestZapActive_DisruptiveRulesOnlyWithDisruptive(t *testing.T) {
 	}
 }
 
+// The time-based SQL injection rules whose payload is an expression in the query (the database runs their sleep once per row it
+// reads: an hour and more of a held query on a table of a few hundred rows) run only with the denial-of-service checks; MsSQL's
+// (a WAITFOR statement) and the time-based OS command injection sleep once per request and run on every page.
+func TestZapActive_PerRowTimeBasedRulesRunOnlyWithDenialOfService(t *testing.T) {
+	t.Parallel()
+	p := zapActivePage(t, api.ZapKindIP)
+	perRow := []int{40019, 40020, 40021, 40022}
+	once := []int{40027, 90037}
+	for name, c := range map[string]struct {
+		o  zapActiveOpts
+		on bool
+	}{
+		"without the disruptive rules":      {zapActiveOpts{}, false},
+		"disruptive, denial of service off": {zapActiveOpts{disruptive: true, noDoS: true}, false},
+		"disruptive, data changes off":      {zapActiveOpts{disruptive: true, noChange: true}, true},
+		"disruptive, every group":           {zapActiveOpts{disruptive: true}, true},
+	} {
+		rules := planRules(t, zapPlanActive(p, c.o))
+		for _, id := range perRow {
+			if _, on := rules[id]; on != c.on {
+				t.Errorf("%s: rule %d runs %v, want %v", name, id, on, c.on)
+			}
+		}
+		for _, id := range once {
+			if _, on := rules[id]; !on {
+				t.Errorf("%s: rule %d does not run", name, id)
+			}
+		}
+	}
+	// a page whose denial-of-service checks are off says so: core keeps the rule's issue there open
+	if skipped := zapSkippedRules(p, zapActiveOpts{disruptive: true, noDoS: true}); !containsAll(skipped, perRow) {
+		t.Errorf("skipped rules with denial of service off %v, want %v among them", skipped, perRow)
+	}
+	// core keeps an issue of these rules open until a pass that ran them, also one stored before they joined the class
+	rough := zapRoughRuleIDs()
+	if !containsAll(rough, perRow) || slices.Contains(rough, zapSQLi) || slices.Contains(rough, 40027) || slices.Contains(rough, 90037) {
+		t.Errorf("rough rules %v: want the per-row time-based rules, not SQL Injection, 40027 or 90037", rough)
+	}
+	w := newZapWorld(t, Deps{})
+	w.report = cleanZapReport()
+	res, err := w.o.zapRun(t.Context(), nolog, zapActivePage(t, api.ZapKindIP), zapPass{active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.(api.ZapActiveResult).RoughRules; !slices.Equal(got, rough) {
+		t.Errorf("the result's rough rules %v, want %v", got, rough)
+	}
+}
+
+func containsAll(list, want []int) bool {
+	for _, id := range want {
+		if !slices.Contains(list, id) {
+			return false
+		}
+	}
+	return true
+}
+
 // Every rule of the pinned image is classified, and only those: an image update must come with the table read again.
 func TestZapActiveRulesCoverTheImage(t *testing.T) {
 	t.Parallel()

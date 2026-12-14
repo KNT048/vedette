@@ -377,6 +377,9 @@ type Content struct {
 	// WebSkippedRules are "<plugin id>@<site>" of the rules the active scan left out of a page this run because of the target's
 	// settings (WebScan.SkippedRules): an alert of that rule on that page is not "gone".
 	WebSkippedRules []string `json:"-"`
+	// WebRoughRules are "<plugin id>@<site>" of the rules the host runs on a page only with the disruptive rules (WebScan.RoughRules):
+	// an alert of one of them on that page goes only after a pass of this run that ran them.
+	WebRoughRules []string `json:"-"`
 	// WebSkippedPaths are "<site> <path prefix>" of the web paths a pass of this run left out of a page because of the target's
 	// settings (ZAP never requested them): an alert of that site seen under one of them is not "gone".
 	WebSkippedPaths []string `json:"-"`

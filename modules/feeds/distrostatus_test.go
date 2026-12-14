@@ -2,6 +2,7 @@ package feeds
 
 import (
 	"bytes"
+	"cmp"
 	"database/sql"
 	"maps"
 	"slices"
@@ -14,7 +15,8 @@ import (
 // The statements here are written for these tests about a made-up source package (quillpad): no distribution data is copied.
 
 // vexPocketDoc states, for one CVE each, what Canonical's VEX writes for a universe package of an LTS release: the release is named only
-// under its Ubuntu Pro pocket (esm-apps/noble). A fips pocket and a binary product are other builds and are never read.
+// under its Ubuntu Pro pocket (esm-apps/noble). A fips pocket is another build: kept under the stream's own key, never as the
+// release's package. A binary product is never read.
 func vexPocketDoc(status string) string {
 	return `{"statements":[{"status":"` + status + `","products":[
   {"@id":"pkg:deb/ubuntu/quillpad@2.4.1-3?arch=source&distro=esm-apps/noble"},
@@ -41,12 +43,18 @@ func TestParseUbuntuVEXReadsTheUbuntuProPockets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	slices.SortFunc(res.Rows, func(a, b DistroFix) int { return strings.Compare(a.CVE, b.CVE) })
+	slices.SortFunc(res.Rows, func(a, b DistroFix) int {
+		return cmp.Or(strings.Compare(a.CVE, b.CVE), strings.Compare(a.Package, b.Package))
+	})
 	q := func(cve, release, status string, pro bool) DistroFix {
 		return DistroFix{Distro: "ubuntu", Release: release, Package: "quillpad", CVE: cve, Status: status, Pro: pro}
 	}
-	exp := []DistroFix{q("CVE-2026-71001", "24.04", DistroNotAffected, true), q("CVE-2026-71002", "24.04", DistroTriage, true),
-		q("CVE-2026-71003", "24.04", DistroOpen, true), q("CVE-2026-71005", "26.04", DistroOpen, false)}
+	fips := func(cve, status string) DistroFix {
+		return DistroFix{Distro: "ubuntu", Release: "24.04", Package: "quillpad:fips", CVE: cve, Status: status}
+	}
+	exp := []DistroFix{q("CVE-2026-71001", "24.04", DistroNotAffected, true), fips("CVE-2026-71001", DistroNotAffected),
+		q("CVE-2026-71002", "24.04", DistroTriage, true), fips("CVE-2026-71002", DistroTriage),
+		q("CVE-2026-71003", "24.04", DistroOpen, true), fips("CVE-2026-71003", DistroOpen), q("CVE-2026-71005", "26.04", DistroOpen, false)}
 	if !slices.Equal(res.Rows, exp) {
 		t.Fatalf("rows\n%+v\nwant\n%+v", res.Rows, exp)
 	}

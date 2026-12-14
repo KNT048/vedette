@@ -80,6 +80,8 @@ func TestParseUbuntuOSV(t *testing.T) {
 	slices.SortFunc(res.Rows, func(a, b DistroFix) int { return strings.Compare(a.Release, b.Release) })
 	want := []DistroFix{
 		{Distro: "ubuntu", Release: "20.04", Package: "sudo", CVE: "CVE-2026-10001", Status: "fixed", Fixed: "1.8.31-1ubuntu1.5+esm2", Pro: true},
+		// the FIPS stream's fix is its own build's: kept under the stream's key, never as the release's sudo
+		{Distro: "ubuntu", Release: "22.04", Package: "sudo:fips", CVE: "CVE-2026-10001", Status: "fixed", Fixed: "1.9.9-1ubuntu2.4+fips1"},
 		{Distro: "ubuntu", Release: "24.04", Package: "sudo", CVE: "CVE-2026-10001", Status: "fixed", Fixed: "1.9.15p5-3ubuntu5.24.04.1"},
 		{Distro: "ubuntu", Release: "26.10", Package: "sudo", CVE: "CVE-2026-10001", Status: "fixed", Fixed: "1.9.17-1ubuntu2"}, // the higher of two fixes
 	}

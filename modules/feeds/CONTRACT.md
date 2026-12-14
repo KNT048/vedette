@@ -265,7 +265,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges
   reads a third-party CNA's `unaffected` on a generic or model-limited row as `unknown` (`trustRow`: `readRanges`, `MatchReads`, `Catalogue`'s
-  `RangesComplete`, `RecordStamps`; reader `ranges-18`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
+  `RangesComplete`, `RecordStamps`; reader `ranges-18`; a range a third party states unaffected is not read either: `StatementScheme`,
+  `Range.UnaffectedRow`, reader `ranges-20`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
   rows an older reader stored carry no assigner: migration `0003_feeds_record_trust` stores their generic `unaffected` as `unknown`
   until the whole list is read again with reader `ranges-6`, so no stale third-party list decides "not affected" in between
   (`TestCVE5Status_StoredBeforeTheReRead`). An entry whose
@@ -401,6 +402,71 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   opened is held (`held`, cause `no_proof`: "nothing states this version is not affected") for a person to confirm; nothing here closes it. The rows reach
   only CVEs read through the catalogue entry, not the exploited lists' record view (`kevRecordView` reads generic rows only), so no
   exploited-list path is touched. `TestOpensOnly_Guards`, `TestMatchRows_VendorBranchOnlyOpens`, findings `TestVendorBranch_*`.
+  A record is read as CVE JSON 5 states a version's status (cve-schema `versions.md`), for every CNA, before the rules above
+  (`cverecord_statements.go`, reader `ranges-20`). An entry whose unlisted versions are affected (`defaultStatus: affected`) and that
+  states ranges unaffected ("0" lessThan "6.19", "6.19.4" lessThanOrEqual "6.19.*", "7.0" lessThanOrEqual "*", Jenkins's "2.568.3"
+  lessThan "2.568.*") is read as the same statement written the other way (`complementEntry`): its affected versions are the stretches
+  between the unaffected ranges, each from the end of one (or from the first version) to the start of the next, excluded (where the
+  flaw stops on the way up: the stretch's fix), with `defaultStatus` unaffected, beside the unaffected ranges themselves. A version named
+  affected alone ("2.6.12", "7.1": where the flaw came in or came back) lies inside a stretch, so the kernel's "2.6.12" affected, "6.9"
+  lessThan "7.1" unaffected, "7.1" affected is affected from 2.6.12 to 6.9 and again from 7.1, never from version 0 up to a later fix. A
+  wildcard of a line ("6.19.*", lessThan or lessThanOrEqual alike: the schema's arbitrarily large number at the star) ends the range
+  before the next line ("6.20"); an end that meets that line's first release candidate ("7.3.*" then "7.4-rc1") touches it, and any other
+  pre-release of it ("7.4-rc3", "7.4-beta1": earlier ones may lie between) leaves the bounds unordered. The
+  entry stays as written (`exceptRows`, as before) when a version does not read so: an unaffected version alone (a vendor's fixed
+  release by habit), an included end that names one version (the stretch after it would start after a version), a status change, a
+  version of another status, an affected version inside an unaffected range, or bounds that do not order (`cmpLead`). The trust rules
+  hold as for any entry: a third party's stretches only say "affected", its unaffected ranges are read as nothing (`trustRow`,
+  `StatementScheme`, `Range.UnaffectedRow`). An affected range of the entry that ends where it starts ("148.0.7778.216" lessThan
+  "148.0.7778.216") names no version by the schema's letter; Chrome's CNA means the versions before it ("prior to" in its description),
+  Elastic and Microsoft that one release (Kibana's "9.2.0" lessThan "9.2.0" beside its ranges, which NVD reads as exactly 9.2.0;
+  "Azure CycleCloud 8.9.2"). It is read as the versions before it (`degenerateRead`) only where nothing in the record says otherwise:
+  every affected version of the entry is written so; the entry states no `defaultStatus` (a CNA that says what its unlisted versions
+  are writes the form for that release: read as the versions before X, Elastic's single "9.2.0" lessThan "9.2.0" with `defaultStatus`
+  unaffected would prove 9.2.0 itself not affected, X past the end of a partial list being its fix; Chrome's CNA writes none, so a
+  described row never makes a complete list); the product has no version scheme (its scheme reads the form itself: Synology's "7.2.1"
+  lessThan "7.2.1" is that line not affected); for one item, no other entry of the container states a version or range written
+  otherwise and the product's name names no release (`rangesBeside`, `namesRelease`); several items are one fixed release per train,
+  each before its own, in the order written (`trainEnds`, Tanium's "5.29.251", "5.37.156"; two items newest first or a list in no order
+  stay unread). The systems the description names right after the product and before "prior to" ("Google Chrome on Android prior to
+  …", `describedSystems`) become the entry's platforms when it names none, so its rows hold only there (`recordSystems`, the CPE's
+  target_sw); where no system follows the name, the component named right before it says which builds have it (`componentSystems`:
+  "WebView" is Android's, "Linux Toolkit Theming" and "Ozone" the Linux builds', "Chrome for iOS" iOS's, "Mobile" Android's and iOS's).
+  A system outside the vocabulary ("on ChromeOS", a component of ChromeOS) leaves the entry unread. Such rows are `DescribedNotation`
+  (`Range.Described`, lost or not): beside NVD's rows of the CVE they are set aside, with the product's other generic rows of that
+  container marked lost and its generic stated ranges dropped, so NVD's analysis decides (`describedAside`, in `matchRows`,
+  `MatchReads` and the exploited-list view): Node.js's "24.12.0" lessThan "24.12.0" never calls 22.x affected where NVD reads [24.0.0,
+  24.12.0). Beside an affected version written otherwise in the entry the item is passed over and the entry has left out an affected
+  statement: its product is lost, so its list proves nothing (Kibana's 9.2.0, `TestParseCVERecord_DescribedAndPassedOver`). Otherwise
+  the entry stays as written (no rows, as before). A status change inside a range stays unread, as before. An entry that states only
+  unaffected ranges drops no affected statement: it makes its product's list not complete, never the product lost (`onlyUnaffected`);
+  an unaffected version alone is the vendor's fixed release, so an entry with one is not of that kind. A product without a version
+  scheme that is lost (an entry of it, or of a product the reader cannot tell in the same container, could not be read: "2.x", words,
+  a status change inside a range) keeps none of its ranges stated unaffected for the generic comparison (`statedOfLost`): nothing would
+  show that the statement left out calls a version inside one affected; a scheme's product keeps them beside its unread row. A
+  record's versionType that names one of the reader's own marks ("record-lost") is no type. An entry naming a Windows release in Microsoft's words ("Windows 11 Version 26H2", "Windows Server 2025
+  (Server Core installation)") is that release's NVD product (o:microsoft:windows_11_26h2, `windowsRelease` through core/winrel, the
+  learned releases too), read by the generic comparison and findings' Windows rules although Microsoft is one of `recordSkipVendors`
+  (`windowsReleaseRow`), and an exploited-list entry of Microsoft's Windows reads the record's rows of every Windows release
+  (`KEVRecordRows`). An entry that names a package of a collection in place of a vendor and product ("collectionURL":
+  "https://github.com/util-linux/util-linux", "packageName": "util-linux") is the package's project when the collection is its own
+  source repository (`sourceRepository`: a code host's owner/repository, github.com, gitlab.com, a GitLab of its own, bitbucket.org,
+  codeberg.org, or a git repository's address ending in the name and ".git"): the catalogue's product of that source package name, by
+  its NVD CPE (`packageIdentity`); a package of a distribution's or an ecosystem's collection ("https://hackage.haskell.org/package/zlib",
+  whose names are the ecosystem's own) names no product the reader can tell, as before.
+  The exploited-list view names a product the catalogue knows as the catalogue's view does (`MatchName`), so a line named only by NVD's
+  CPE ("cpe:2.3:a:apache:http_server:2.4.62", a scanned service) reads the vendor's record as its own product's
+  (`TestCVE5Golden_ExploitedListRowsReachALineNamedByItsCPE`). `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`,
+  `TestCVE5Golden_TheVendorsUnaffectedRangeClosesAWrongFinding`, `TestCVE5Gate_TheVendorsStatedRangeCloses` (cmd/vedette),
+  `TestParseCVERecord_Ranges`, `TestParseCVERecord_VendorRows`, `TestComplementEntry_Refuses`, `TestMergeUnaffected_OnlyTheFirstReleaseCandidate`,
+  `TestDegenerateRead`, `TestDescribedSystems`, `TestDescribedAside`, `TestParseCVERecord_ASchemeKeepsXLessThanX`, `TestOnlyUnaffected`, `TestPackageIdentity_SourceRepositoryOnly`,
+  `TestParseCVERecord_StatedRangesOfALostProduct`.
+  Every product's record keeps the ranges its entries state unaffected as rows of their own (`unaffectedRows`), which no reader of
+  affected ranges reads: for a product with a version scheme the scheme reads them (`StatementScheme`), for any other the generic
+  comparison as the vendor's stated ranges (`Range.UnaffectedRow`, `MatchRead.Unaffected`, findings `Vuln.StatedUnaffected`), each only
+  from the vendor's own CNA (`Range.VendorCNA` as `trustRow` reads it): a third party's states what it looked at. An entry whose
+  unlisted versions are unaffected and that states no version of another status (Palo Alto's "Cloud NGFW", "All" unaffected) keeps one
+  such row of every version (from "0": no version of the product is affected).
   For a product with a version scheme, a record also keeps two kinds of rows that can only support "not affected", never "affected",
   and that no reader of affected ranges reads (`RangeScheme` refuses them; `StatementScheme` reads them): a range the vendor states
   unaffected ("0 before 24.4R1": version_type `vendor:unaffected`, `unaffectedRows`; a start written as words that name no release,

@@ -105,7 +105,7 @@ func TestDistroOn(t *testing.T) {
 		}
 		return l
 	}
-	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID, redhatOSVFeedID, almaOSVFeedID} {
+	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID, redhatOSVFeedID, almaOSVFeedID, redhatVEXFeedID} {
 		set(id, `enabled = 0`)
 	}
 	if got := on(); len(got) != 0 {
@@ -133,6 +133,11 @@ func TestDistroOn(t *testing.T) {
 	set(redhatOSVFeedID, `enabled = 0`)
 	if got := on(); got[DistroRHEL] {
 		t.Fatalf("redhat-osv off, alma-osv given up: %v", got)
+	}
+	// Red Hat's VEX documents give fixed builds too: on and loaded, they decide the family's packages alone
+	set(redhatVEXFeedID, `enabled = 1, last_success = '2026-11-05T11:00:00.000Z', status = 'ok', failures = 0`)
+	if got := on(); !got[DistroRHEL] {
+		t.Fatalf("redhat-vex loaded, the OSV.dev files off or given up: %v", got)
 	}
 }
 

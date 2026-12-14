@@ -156,9 +156,10 @@ func (s *Service) FetchAll(ctx context.Context, actor string) (int, []FetchAllSk
 // failure is a stale feed (the Feeds page, the CISA list's watch), never "still loading" again.
 const firstLoadKey = "feeds.first_load_done_at"
 
-// backgroundFeeds are the long loads that never hold findings back: the NVD catalogue of the last 12 months and NVD's fix dates.
-// cve-org belongs to the first load for its records by ID; its whole-list download shows here while it runs.
-var backgroundFeeds = map[string]bool{recentFeedID: true, fixHistoryFeedID: true}
+// backgroundFeeds are the long loads that never hold findings back: the NVD catalogue of the last 12 months, NVD's fix dates and Red
+// Hat's VEX documents (read up to vexDocsPerPull a check; Red Hat's fixed builds come with redhat-osv). cve-org belongs to the first
+// load for its records by ID; its whole-list download shows here while it runs.
+var backgroundFeeds = map[string]bool{recentFeedID: true, fixHistoryFeedID: true, redhatVEXFeedID: true}
 
 // mustLoad are the feeds whose first good pull findings need: the exploited lists and their NVD and CVE records. The distribution
 // feeds of the distributions the devices run join them (Readiness).
@@ -292,6 +293,8 @@ func (s *Service) loading(ctx context.Context, r sourceRow) bool {
 		owed, err = s.st.recentOwed(ctx, r.URL)
 	case cveOrgFeedID:
 		owed, err = s.st.recordsOwed(ctx, r.URL)
+	case redhatVEXFeedID:
+		owed = s.st.vexOwed(ctx, r) > 0
 	}
 	return err == nil && owed
 }

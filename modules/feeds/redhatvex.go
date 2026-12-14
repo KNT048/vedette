@@ -1,0 +1,980 @@
+package feeds
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/core/productid"
+	corerun "github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/coredb"
+)
+
+// Red Hat's CSAF VEX files (redhat-vex). Red Hat publishes one CSAF 2.0 document per CVE (profile VEX) that states, for each of its
+// products and each binary package, whether the package is fixed (with the fixed build), affected (with why no fix comes) or not
+// affected. OSV.dev's Red Hat archive (redhat-osv) carries the fixed builds only; these documents add Red Hat's "not affected" and
+// "affected, no fix yet", the words findings needs to decide a Red Hat family package for a CVE no advisory fixed.
+//
+// What is read, through the document's relationships only (a statement names a product id; its relationship names the platform, whose
+// CPE says which product, and the component, whose purl says which rpm package): the mainline streams of Red Hat Enterprise Linux 8
+// and 9 (cpe:/o:redhat:enterprise_linux:9, cpe:/a:redhat:enterprise_linux:9::appstream, …; extended support streams such as rhel_eus,
+// rhel_e4s and rhel_aus, Red Hat Enterprise Linux 10 and every other product are skipped). Source packages (arch src) and debug
+// packages are skipped. A fixed statement keeps the build's epoch:version-release; a "not affected" or "affected" statement keeps the
+// binary package of the release with no version (a statement naming one build, or a module stream's package, is about that build or
+// stream only and is skipped). "Under investigation" keeps nothing. Where the release's own (non-module) statements of one package
+// disagree (fixed beside affected or not affected, a triage beside a word, two reasons), the package's statements of that release are
+// dropped: Red Hat's data does not say which one holds for a build.
+//
+// Which documents are read never depends on the devices: the CVEs every box with the same public lists keeps (vexWanted). Red Hat's
+// changes.csv lists every document with its last change; a document is asked for when it is new or changed since the copy the box
+// read, at most vexDocsPerPull a pull, vexPause apart, and what the box read of each one is remembered (vexMemory) with the rows, so a
+// restart reads nothing again. The weekly archive of every document (hundreds of megabytes, zstd) is not read.
+
+const (
+	redhatVEXFeedID = "redhat-vex"
+	// redhatVEXMemoryKey is the core_setting row of what the box read of each document (vexMemory).
+	redhatVEXMemoryKey = "feeds.redhat_vex"
+	// vexKernelProduct is the catalogue's Linux kernel: its CVEs (thousands a year) are not asked for unless an exploited list names
+	// them (vexWanted).
+	vexKernelProduct = "linux-kernel"
+
+	vexListMaxRows = 1_000_000
+	// The bounds of one document, together: the nodes of its product tree, its relationships, the product ids its statuses and
+	// remediations name, its remediations and its vulnerabilities (one: a per-CVE document).
+	vexMaxNodes         = 200_000
+	vexMaxRelationships = 200_000
+	vexMaxIDs           = 400_000
+	vexMaxRemediations  = 20_000
+	vexMaxVulns         = 4
+	// vexMaxIDLen bounds a product id, CPE or purl read.
+	vexMaxIDLen = 2_000
+)
+
+// The pace and the byte bounds of a pull. vars: the tests set them.
+var (
+	// vexListMaxBytes bounds changes.csv after the transport's decoding (4.5 MB, 81,843 documents on 2026-12-11).
+	vexListMaxBytes int64 = 32 << 20
+	// vexDocMaxBytes bounds one document after the transport's decoding: most are under 1 MB, OpenShift's container images make some
+	// a few MB, and the largest a lab box keeps was 34.2 MB on 2026-12-11 (CVE-2023-44487, HTTP/2 Rapid Reset, on the CISA list).
+	vexDocMaxBytes int64 = 64 << 20
+	// vexDocsPerPull is how many documents one pull asks for at most; the rest go on at the next check (vexMemory.Owed).
+	vexDocsPerPull = 1_000
+	// vexPause is the least time between the starts of two document requests: at most four a second.
+	vexPause = 250 * time.Millisecond
+	// vexReadBudget bounds the time one pull reads documents, well inside pullBudget (the list, the CVEs to read and the write take the
+	// rest): what is read by then is kept, the rest goes on at the next check. About 900 documents fit on a lab box (2026-12-11).
+	vexReadBudget = 6 * time.Minute
+	// vexDocTimeout bounds one document's request (the largest, 34 MB unpacked, took 1.5 s).
+	vexDocTimeout = 2 * time.Minute
+)
+
+var (
+	// vexPlatformRE is the CPE of a mainline stream of Red Hat Enterprise Linux 8 or 9 (submatch 1 the major release): the release
+	// itself (cpe:/o:redhat:enterprise_linux:9, the product unfixed statements name) or one of its repositories (…:9::baseos,
+	// …:9::appstream, …:8::crb). Extended support (rhel_eus, rhel_e4s, rhel_aus, enterprise_linux_eus), RHEL 10 (named by minor
+	// release) and every other product are not.
+	vexPlatformRE = regexp.MustCompile(`^cpe:/[oa]:redhat:enterprise_linux:(8|9)(?:::[a-z0-9_]+)?$`)
+	// vexListPathRE is a document of changes.csv: "2024/cve-2024-6387.json" (submatch 1 the folder's year, 2 the file's CVE).
+	vexListPathRE = regexp.MustCompile(`^([0-9]{4})/(cve-[0-9]{4}-[0-9]{4,19})\.json$`)
+	// vexEpochRE is an rpm epoch as a purl qualifier writes it.
+	vexEpochRE = regexp.MustCompile(`^[0-9]{1,9}$`)
+)
+
+// csafVEXStatuses maps the CSAF product status lists read to the row each keeps; another list (first_affected, recommended, …) is not
+// read. under_investigation keeps no row (feeds_distro_triage holds no Red Hat family row) but takes part in a release's agreement.
+var csafVEXStatuses = map[string]string{
+	"fixed":               DistroFixed,
+	"known_not_affected":  DistroNotAffected,
+	"known_affected":      DistroOpen,
+	"under_investigation": DistroTriage,
+}
+
+// vexReason is the reason an "affected" statement keeps, by its remediation (category and details as Red Hat writes them; Red Hat's
+// own words, https://access.redhat.com/security/updates/classification): "Fix deferred" (a fix may come later), "Will not fix", "Out
+// of support scope" (the release's support phase no longer covers it), and plain "Affected" (a fix is expected). Any other affected
+// statement keeps no reason.
+var vexReason = map[[2]string]string{
+	{"none_available", "Fix deferred"}:         DistroReasonPostponed,
+	{"none_available", "Affected"}:             "",
+	{"no_fix_planned", "Will not fix"}:         DistroReasonIgnored,
+	{"no_fix_planned", "Out of support scope"}: DistroReasonEndOfLife,
+}
+
+// vexProduct is a node of the product tree that names a product: its id and how it is identified.
+type vexProduct struct{ cpe, purl string }
+
+// vexRel is a relationship: product id → (component, platform).
+type vexRel struct{ component, platform string }
+
+// vexRemedy is a remediation's category and details, and the product ids it names.
+type vexRemedy struct {
+	category, details string
+	ids               []string
+}
+
+// vexRead is what the parser keeps of a document.
+type vexRead struct {
+	category, trackingID string
+	products             map[string]vexProduct
+	rels                 map[string]vexRel
+	cves                 []string
+	status               map[string][]string // CSAF status list → product ids
+	remedies             []vexRemedy
+}
+
+// readVEXDocument reads the parts of a CSAF VEX document the feed uses, every list bounded while it is read (jsonStream).
+func readVEXDocument(r io.Reader) (vexRead, error) {
+	j := newJSONStream(r, "The Red Hat VEX document")
+	d := vexRead{products: map[string]vexProduct{}, rels: map[string]vexRel{}, status: map[string][]string{}}
+	var nodes, rels, ids, remedies int
+	str := func() (string, error) { return j.str(vexMaxIDLen) }
+	var branches func() error
+	branches = func() error {
+		return j.array(vexMaxNodes, &nodes, "product tree nodes", func() error {
+			_, err := j.object(func(k string) error {
+				switch k {
+				case "branches":
+					return branches()
+				case "product":
+					var id string
+					var p vexProduct
+					_, err := j.object(func(k string) (err error) {
+						switch k {
+						case "product_id":
+							id, err = str()
+						case "product_identification_helper":
+							_, err = j.object(func(k string) (err error) {
+								switch k {
+								case "cpe":
+									p.cpe, err = str()
+								case "purl":
+									p.purl, err = str()
+								default:
+									err = j.skip()
+								}
+								return err
+							})
+						default:
+							err = j.skip()
+						}
+						return err
+					})
+					if id != "" {
+						d.products[id] = p
+					}
+					return err
+				}
+				return j.skip()
+			})
+			return err
+		})
+	}
+	relationships := func() error {
+		return j.array(vexMaxRelationships, &rels, "relationships", func() error {
+			var full, comp, plat, category string
+			_, err := j.object(func(k string) (err error) {
+				switch k {
+				case "category":
+					category, err = j.str(64)
+				case "full_product_name":
+					_, err = j.object(func(k string) (err error) {
+						if k == "product_id" {
+							full, err = str()
+							return err
+						}
+						return j.skip()
+					})
+				case "product_reference":
+					comp, err = str()
+				case "relates_to_product_reference":
+					plat, err = str()
+				default:
+					err = j.skip()
+				}
+				return err
+			})
+			// a component that is part of a platform by default is what the release ships; the other relationships (installed on, …)
+			// are not read
+			if category == "default_component_of" && full != "" && comp != "" && plat != "" {
+				d.rels[full] = vexRel{component: comp, platform: plat}
+			}
+			return err
+		})
+	}
+	idList := func(into *[]string) error {
+		return j.array(vexMaxIDs, &ids, "product ids", func() error {
+			s, err := str()
+			if s != "" {
+				*into = append(*into, s)
+			}
+			return err
+		})
+	}
+	vuln := func() error {
+		_, err := j.object(func(k string) (err error) {
+			switch k {
+			case "cve":
+				var c string
+				c, err = j.str(64)
+				d.cves = append(d.cves, c)
+			case "product_status":
+				_, err = j.object(func(list string) error {
+					var got []string
+					err := idList(&got)
+					d.status[list] = append(d.status[list], got...)
+					return err
+				})
+			case "remediations":
+				err = j.array(vexMaxRemediations, &remedies, "remediations", func() error {
+					var rm vexRemedy
+					_, err := j.object(func(k string) (err error) {
+						switch k {
+						case "category":
+							rm.category, err = j.str(64)
+						case "details":
+							rm.details, err = j.str(200)
+						case "product_ids":
+							err = idList(&rm.ids)
+						default:
+							err = j.skip()
+						}
+						return err
+					})
+					d.remedies = append(d.remedies, rm)
+					return err
+				})
+			default:
+				err = j.skip()
+			}
+			return err
+		})
+		return err
+	}
+	ok, err := j.object(func(k string) error {
+		switch k {
+		case "document":
+			_, err := j.object(func(k string) (err error) {
+				switch k {
+				case "category":
+					d.category, err = j.str(64)
+				case "tracking":
+					_, err = j.object(func(k string) (err error) {
+						if k == "id" {
+							d.trackingID, err = j.str(64)
+							return err
+						}
+						return j.skip()
+					})
+				default:
+					err = j.skip()
+				}
+				return err
+			})
+			return err
+		case "product_tree":
+			_, err := j.object(func(k string) error {
+				switch k {
+				case "branches":
+					return branches()
+				case "relationships":
+					return relationships()
+				}
+				return j.skip()
+			})
+			return err
+		case "vulnerabilities":
+			return j.array(vexMaxVulns, nil, "vulnerabilities", vuln)
+		}
+		return j.skip()
+	})
+	if err != nil {
+		return vexRead{}, err
+	}
+	if !ok {
+		return vexRead{}, fail(ErrBadSample, "The Red Hat VEX document is not a JSON object.")
+	}
+	if err := j.end(); err != nil {
+		return vexRead{}, err
+	}
+	return d, nil
+}
+
+// vexPackage is an rpm package as a component's purl names it: "pkg:rpm/redhat/openssh@8.7p1-38.el9_4.1?arch=x86_64",
+// "pkg:rpm/redhat/nodejs@22.23.5-1.module%2Bel9.9.0%2B25405%2Bf3e7a8c4?arch=x86_64&epoch=1&rpmmod=nodejs:22:…", or a package with no
+// version ("pkg:rpm/redhat/openssh-clients", the unfixed statements' form).
+type vexPackage struct {
+	name, version, arch string // version is epoch:version-release, "" for none
+	module              bool   // rpmmod: a module stream's package
+}
+
+// vexPurl reads a component's purl; rpm is false for another kind of package (a container image, a product of another vendor), bad
+// is true for an rpm purl Vedette cannot read (counted).
+func vexPurl(purl string) (p vexPackage, rpm, bad bool) {
+	rest, ok := strings.CutPrefix(purl, "pkg:rpm/redhat/")
+	if !ok {
+		return p, false, false
+	}
+	if strings.Contains(rest, "#") {
+		return p, true, true
+	}
+	rest, query, _ := strings.Cut(rest, "?")
+	name, ver, hasVer := strings.Cut(rest, "@")
+	var err error
+	if p.name, err = url.PathUnescape(name); err != nil || strings.Contains(p.name, "/") {
+		return p, true, true
+	}
+	q, err := url.ParseQuery(query)
+	if err != nil {
+		return p, true, true
+	}
+	p.arch, p.module = q.Get("arch"), q.Has("rpmmod")
+	if hasVer {
+		v, err := url.PathUnescape(ver)
+		epoch := cmp.Or(q.Get("epoch"), "0")
+		if err != nil || v == "" || !vexEpochRE.MatchString(epoch) {
+			return p, true, true
+		}
+		p.version = epoch + ":" + v
+	}
+	return p, true, false
+}
+
+// vexDebug says a binary package is a debug package (-debuginfo, -debugsource, -debuginfo-common…): no server runs one.
+func vexDebug(name string) bool {
+	return strings.HasSuffix(name, "-debuginfo") || strings.HasSuffix(name, "-debugsource") || strings.Contains(name, "-debuginfo-")
+}
+
+// ParseRedHatVEX reads Red Hat's CSAF VEX document of cve and keeps its statements about the binary packages of Red Hat Enterprise
+// Linux 8 and 9's mainline streams (see the top of this file): fixed with the build, not affected, and affected with Red Hat's reason
+// (vexReason), under distro DistroRHEL and the major release. A document that is not CSAF VEX, or not cve's own document, is rejected
+// whole (ErrBadSample); a statement whose package name or fixed build rpm would not write drops that row only, counted. A document with
+// no statement about those streams keeps no row: most of Red Hat's documents are about other products.
+func ParseRedHatVEX(r io.Reader, cve string) (DistroResult, error) {
+	tl := newTally()
+	rows, err := parseRedHatVEX(r, cve, tl)
+	if err != nil {
+		return DistroResult{}, err
+	}
+	return DistroResult{Rows: rows, Stats: tl.stats()}, nil
+}
+
+// parseRedHatVEX is ParseRedHatVEX counting into the pull's tally.
+func parseRedHatVEX(r io.Reader, cve string, tl *tally) ([]DistroFix, error) {
+	d, err := readVEXDocument(r)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case d.category != "csaf_vex":
+		return nil, fail(ErrBadSample, "%s: the document is not CSAF VEX (category %q).", cve, d.category)
+	case d.trackingID != cve || len(d.cves) != 1 || d.cves[0] != cve:
+		return nil, fail(ErrBadSample, "%s: the document is not this CVE's.", cve)
+	}
+	reasons := map[string]map[string]bool{} // product id → the reasons of its "affected" statement (vexReason)
+	for _, rm := range d.remedies {
+		reason, ok := vexReason[[2]string{rm.category, rm.details}]
+		if !ok {
+			continue // a vendor fix, a workaround, or remediation words this reader does not know: no reason
+		}
+		for _, id := range rm.ids {
+			if reasons[id] == nil {
+				reasons[id] = map[string]bool{}
+			}
+			reasons[id][reason] = true
+		}
+	}
+	type key struct{ release, pkg string }
+	type word struct{ status, fixed, reason string }
+	plain := map[key]map[word]bool{} // the release's own statements of a package (no module stream)
+	module := map[key]map[string]bool{}
+	var order []key
+	for list, ids := range d.status {
+		status, ok := csafVEXStatuses[list]
+		if !ok {
+			continue
+		}
+		for _, id := range ids {
+			rel, ok := d.rels[id]
+			if !ok {
+				continue // a statement about a product itself, not a component of one
+			}
+			m := vexPlatformRE.FindStringSubmatch(d.products[rel.platform].cpe)
+			if m == nil {
+				continue // another product, an extended support stream, Red Hat Enterprise Linux 10
+			}
+			p, rpm, bad := vexPurl(d.products[rel.component].purl)
+			switch {
+			case bad:
+				tl.reject(0, "%s: a component has a package address Vedette cannot read", cve)
+				continue
+			case !rpm || p.arch == "src" || vexDebug(p.name):
+				continue
+			case !rpmPackageRE.MatchString(p.name):
+				tl.reject(0, "%s: package %s is not an rpm package name", cve, p.name)
+				continue
+			}
+			k := key{m[1], p.name}
+			if plain[k] == nil && module[k] == nil {
+				order = append(order, k)
+			}
+			if status == DistroFixed {
+				switch {
+				case p.version == "":
+					continue // a fixed statement names its build
+				case !rpmFixed(p.version) || p.module != rpmModuleMarkRE.MatchString(p.version):
+					tl.reject(0, "%s: version %s is not an rpm epoch:version-release", cve, p.version)
+					continue
+				case p.module:
+					if module[k] == nil {
+						module[k] = map[string]bool{}
+					}
+					module[k][p.version] = true
+					continue
+				}
+			} else if p.module || p.version != "" {
+				continue // about one module stream's package, or one build: not the release's package
+			}
+			w := word{status: status}
+			switch status {
+			case DistroFixed:
+				w.fixed = p.version
+			case DistroOpen:
+				rs := reasons[id]
+				if len(rs) == 1 {
+					for r := range rs {
+						w.reason = r
+					}
+				} else if len(rs) > 1 {
+					w.reason = "?" // two reasons for one statement: the release disagrees with itself (below)
+				}
+			}
+			if plain[k] == nil {
+				plain[k] = map[word]bool{}
+			}
+			plain[k][w] = true
+		}
+	}
+	var out []DistroFix
+	for _, k := range order {
+		ws := plain[k]
+		statuses := map[string]bool{}
+		reasonsOf := map[string]bool{}
+		for w := range ws {
+			statuses[w.status] = true
+			if w.status == DistroOpen {
+				reasonsOf[w.reason] = true
+			}
+		}
+		// the release's word on this package must be one word: else none is kept (a triage keeps none of its own either)
+		if agree := len(statuses) == 1 && !statuses[DistroTriage] && len(reasonsOf) <= 1 && !reasonsOf["?"]; agree {
+			for w := range ws {
+				out = append(out, DistroFix{Distro: DistroRHEL, Release: k.release, Package: k.pkg, CVE: cve, Status: w.status, Fixed: w.fixed,
+					Reason: w.reason})
+			}
+		}
+		for v := range module[k] { // a module stream's fix is about that stream's builds (findings reads the stream)
+			out = append(out, DistroFix{Distro: DistroRHEL, Release: k.release, Package: k.pkg, CVE: cve, Status: DistroFixed, Fixed: v})
+		}
+	}
+	if len(out) > distroMaxRowsPerCVE {
+		return nil, fail(ErrBadSample, "%s: the document states more than %s rows.", cve, grouped(distroMaxRowsPerCVE))
+	}
+	slices.SortFunc(out, func(a, b DistroFix) int {
+		return cmp.Or(cmp.Compare(a.Release, b.Release), cmp.Compare(a.Package, b.Package), cmp.Compare(a.Status, b.Status), cmp.Compare(a.Fixed, b.Fixed))
+	})
+	tl.Accepted++
+	return out, nil
+}
+
+// rpmModuleMarkRE is the mark a module stream's build carries in its release ("1.module+el9.9.0+25405+f3e7a8c4"): findings tells a
+// module build from a plain one by it, so a fixed build of a module stream must carry it.
+var rpmModuleMarkRE = regexp.MustCompile(`(?i)module[+_]el[0-9]`)
+
+// parseVEXChanges reads changes.csv: one row per document, its path and its last change ("2026/cve-2026-33818.json",
+// "2026-12-11T06:58:06+00:00"). It returns each CVE's last change (UTC, RFC 3339); a row Vedette cannot read is counted, and a list
+// with no row it can read fails.
+func parseVEXChanges(r io.Reader) (map[string]string, Stats, error) {
+	tl := newTally()
+	cr := csv.NewReader(r)
+	cr.FieldsPerRecord = 2
+	cr.ReuseRecord = true
+	out := map[string]string{}
+	row := 0
+	for {
+		rec, err := cr.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, Stats{}, readFail(err, "Red Hat's list of VEX documents could not be read: %v.", err)
+		}
+		if row++; row > vexListMaxRows {
+			return nil, Stats{}, fail(ErrBadSample, "Red Hat's list of VEX documents has more than %s rows.", grouped(vexListMaxRows))
+		}
+		m := vexListPathRE.FindStringSubmatch(rec[0])
+		at, terr := time.Parse(time.RFC3339, rec[1])
+		if m == nil || terr != nil {
+			tl.reject(row, "a row of the list is not a document and its change time")
+			continue
+		}
+		cve := strings.ToUpper(m[2])
+		if cve[4:8] != m[1] || !cveIDRE.MatchString(cve) {
+			tl.reject(row, "a document is in another year's folder")
+			continue
+		}
+		t := at.UTC().Format(time.RFC3339)
+		if old, ok := out[cve]; !ok || t > old {
+			out[cve] = t
+		}
+		tl.Accepted++
+	}
+	if len(out) == 0 {
+		return nil, Stats{}, fail(ErrBadSample, "Red Hat's list of VEX documents names no document; Red Hat may have changed its format.")
+	}
+	return out, tl.stats(), nil
+}
+
+// vexMemory is what the box remembers of Red Hat's documents (core_setting redhatVEXMemoryKey), written in the transaction that
+// writes the rows read: for each CVE the feed keeps, the list's change time of the copy read, and of a document that was gone (404,
+// 410) or could not be read, so it is not asked again until it changes; and how many documents were still to read after the pull.
+// A memory of another address is not used: the documents are read again.
+type vexMemory struct {
+	URL  string            `json:"url"`
+	Read map[string]string `json:"read"`
+	Skip map[string]string `json:"skip"`
+	Owed int               `json:"owed"`
+}
+
+// vexMemoryOf reads the memory; an empty one when there is none or it cannot be read.
+func vexMemoryOf(ctx context.Context, q coredb.DBTX) (vexMemory, error) {
+	m := vexMemory{Read: map[string]string{}, Skip: map[string]string{}}
+	raw, err := coredb.New(q).GetSetting(ctx, redhatVEXMemoryKey)
+	if errors.Is(err, sql.ErrNoRows) {
+		return m, nil
+	}
+	if err != nil {
+		return m, fmt.Errorf("feeds: read what was read of Red Hat's documents: %w", err)
+	}
+	if json.Unmarshal([]byte(raw), &m) != nil {
+		return vexMemory{Read: map[string]string{}, Skip: map[string]string{}}, nil // unreadable: every document is read again
+	}
+	if m.Read == nil {
+		m.Read = map[string]string{}
+	}
+	if m.Skip == nil {
+		m.Skip = map[string]string{}
+	}
+	return m, nil
+}
+
+// saveVEXMemory writes the memory in the pull's transaction.
+func saveVEXMemory(ctx context.Context, tx *sql.Tx, m vexMemory, now time.Time) error {
+	b, err := json.Marshal(m)
+	if err != nil {
+		return fmt.Errorf("feeds: keep what was read of Red Hat's documents: %w", err)
+	}
+	if err := coredb.New(tx).UpsertSetting(ctx, coredb.UpsertSettingParams{Key: redhatVEXMemoryKey, Value: string(b), UpdatedAt: store.FormatTS(now),
+		UpdatedBy: corerun.System}); err != nil {
+		return fmt.Errorf("feeds: keep what was read of Red Hat's documents: %w", err)
+	}
+	return nil
+}
+
+// vexListing is changes.csv as the last good pull read it, kept in memory with its validators: a list that did not change (304) is
+// read from it. After a restart the list is downloaded again.
+type vexListing struct {
+	url, etag, lastModified string
+	docs                    map[string]string
+}
+
+// vexNames is the (vendor, product) names of the ranges whose product a Linux distribution ships as its own package (the catalogue's
+// DistroPackaged), the kernel aside, as the ranges store them: NVD's CPE names and the CVE records' names (productid.ByRangeName).
+func (s *Store) vexNames(ctx context.Context) ([][2]string, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT vendor, product FROM feeds_cve_range`)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: Red Hat VEX names: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out [][2]string
+	for rows.Next() {
+		var v, p string
+		if err := rows.Scan(&v, &p); err != nil {
+			return nil, fmt.Errorf("feeds: Red Hat VEX names: %w", err)
+		}
+		for _, part := range []string{"a", "o", "h", ""} {
+			if prod, ok := productid.ByRangeName(part, v, p); ok && prod.DistroPackaged && prod.ID != vexKernelProduct {
+				out = append(out, [2]string{v, p})
+				break
+			}
+		}
+	}
+	return out, rows.Err()
+}
+
+// vexWanted is the CVEs whose Red Hat document the feed keeps, the same on every box that holds the same public data: every CVE of the
+// exploited lists (the CISA list, VulnCheck KEV), and the catalogue's CVEs every box keeps for a public reason (a public list or signal
+// names it, or it was published since the window's start: the CVEs the CVE records feed asks for by ID, INV-37) whose ranges name a
+// product a Linux distribution ships as its own package, the kernel aside. kev is the exploited lists' CVEs: they are read first.
+func (s *Store) vexWanted(ctx context.Context, now time.Time) (want []string, kev map[string]bool, err error) {
+	names, err := s.vexNames(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	w, err := s.Window(ctx, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	pairs, err := json.Marshal(names)
+	if err != nil {
+		return nil, nil, fmt.Errorf("feeds: Red Hat VEX CVEs: %w", err)
+	}
+	kev, err = stringSet(ctx, s.db.Reader(), missingKEVSQL)
+	if err != nil {
+		return nil, nil, err
+	}
+	// the named CVEs through the ranges' product index (each name a seek), then those every box keeps for a public reason: one join of
+	// both made the planner scan the ranges of every public CVE against the names (90 s on a lab box's copy)
+	named, err := stringSet(ctx, s.db.Reader(), `SELECT DISTINCT r.cve FROM json_each(?) j
+CROSS JOIN feeds_cve_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]')`, string(pairs))
+	if err != nil {
+		return nil, nil, err
+	}
+	public, err := stringSet(ctx, s.db.Reader(), w.publicListedSQL()+` UNION SELECT cve FROM feeds_cve WHERE published >= ?`, store.FormatTS(w.Cutoff))
+	if err != nil {
+		return nil, nil, err
+	}
+	got := map[string]bool{}
+	for c := range named {
+		if public[c] {
+			got[c] = true
+		}
+	}
+	for c := range kev {
+		got[c] = true
+	}
+	for c := range got {
+		if cveIDRE.MatchString(c) {
+			want = append(want, c)
+		}
+	}
+	slices.Sort(want)
+	return want, kev, nil
+}
+
+// vexStoredRows is the feed's stored rows, by CVE.
+func vexStoredRows(ctx context.Context, q queryer, sourceID string) (map[string][]DistroFix, error) {
+	rows, err := q.QueryContext(ctx, `SELECT distro, release, package, cve, status, COALESCE(fixed_version, ''), pro, reason, alma_own FROM feeds_distro_fix
+WHERE source_id = ?`, sourceID)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: Red Hat VEX rows: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]DistroFix{}
+	for rows.Next() {
+		var f DistroFix
+		if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason, &f.AlmaOwn); err != nil {
+			return nil, fmt.Errorf("feeds: Red Hat VEX rows: %w", err)
+		}
+		out[f.CVE] = append(out[f.CVE], f)
+	}
+	return out, rows.Err()
+}
+
+// vexDue is the documents of want to ask for, in order: the exploited lists' CVEs first, then the newest IDs. A document is due when
+// the list names it and the copy the box read, or the answer it got (gone, unreadable), is of another change.
+func vexDue(want []string, listed map[string]string, mem vexMemory, kev map[string]bool) []string {
+	var due []string
+	for _, c := range want {
+		t, ok := listed[c]
+		if !ok || mem.Read[c] == t || mem.Skip[c] == t {
+			continue
+		}
+		due = append(due, c)
+	}
+	slices.SortFunc(due, func(a, b string) int {
+		if kev[a] != kev[b] {
+			if kev[a] {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(-cmp.Compare(a[4:8], b[4:8]), -cmp.Compare(len(a), len(b)), -cmp.Compare(a, b))
+	})
+	return due
+}
+
+// vexDocURL is the address of cve's document beside the list: "<the list's folder>/2024/cve-2024-6387.json" on the list's host (the
+// CVE is checked: cveIDRE).
+func vexDocURL(list *url.URL, cve string) string {
+	u := *list
+	u.Path = path.Join(path.Dir(list.Path), cve[4:8], strings.ToLower(cve)+".json")
+	u.RawPath, u.RawQuery, u.Fragment = "", "", ""
+	return u.String()
+}
+
+// The answer to a document's request.
+type vexAnswer int
+
+const (
+	vexReadOK vexAnswer = iota
+	vexGone             // 404, 410: not asked again until the list shows another change
+	vexBad              // too large, or not a document Vedette can read: the same
+	vexBroken           // the connection or the source failed: the pull stops reading and keeps what it read
+)
+
+// readVEXDoc asks for cve's document and reads it.
+func (s *Service) readVEXDoc(ctx context.Context, list *url.URL, cve string, tl *tally) ([]DistroFix, int, vexAnswer, error) {
+	var (
+		res     []DistroFix
+		perr    error
+		size    int
+		parseOK bool
+	)
+	req := Request{URL: vexDocURL(list, cve), MaxBytes: vexDocMaxBytes}
+	req.Stream = func(r io.Reader) error {
+		c := &countReader{r: &transportReader{r: r}}
+		res, perr = parseRedHatVEX(c, cve, tl)
+		size = c.n
+		var te transportErr
+		switch {
+		case perr == nil:
+			parseOK = true
+			return nil
+		case errors.Is(perr, ErrTooLarge):
+			return perr
+		case errors.As(perr, &te):
+			return te.err // the connection failed, not the document
+		}
+		return nil // a bad document is counted, not a failed pull
+	}
+	_, err := s.Fetcher.Fetch(ctx, req)
+	var se *StatusError
+	switch {
+	case errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone):
+		return res, size, vexGone, nil
+	case errors.Is(err, ErrTooLarge):
+		return res, size, vexBad, err
+	case err != nil:
+		return res, size, vexBroken, err
+	case !parseOK:
+		return res, size, vexBad, perr
+	}
+	return res, size, vexReadOK, nil
+}
+
+// vexListingOf reads changes.csv: the list the box keeps in memory when the source says it did not change (304), else the new one.
+func (s *Service) vexListingOf(ctx context.Context, src sourceRow) (*vexListing, Stats, int, error) {
+	s.advMu.Lock()
+	kept := s.vexList
+	s.advMu.Unlock()
+	req := Request{URL: src.URL, MaxBytes: vexListMaxBytes}
+	if kept != nil && kept.url == src.URL && kept.etag == orEmpty(src.ETag) && kept.lastModified == orEmpty(src.LastModified) {
+		req.ETag, req.LastModified = kept.etag, kept.lastModified
+	}
+	var (
+		docs map[string]string
+		st   Stats
+		size int
+	)
+	req.Stream = func(r io.Reader) error {
+		c := &countReader{r: r}
+		var err error
+		docs, st, err = parseVEXChanges(c)
+		size = c.n
+		return err
+	}
+	resp, err := s.Fetcher.Fetch(ctx, req)
+	if err != nil {
+		return nil, Stats{}, 0, err
+	}
+	if resp.NotModified {
+		return kept, Stats{}, 0, nil
+	}
+	return &vexListing{url: src.URL, etag: resp.ETag, lastModified: resp.LastModified, docs: docs}, st, size, nil
+}
+
+// keepVEXListing keeps the list a good pull read, for the next pull's conditional request.
+func (s *Service) keepVEXListing(l *vexListing) {
+	s.advMu.Lock()
+	defer s.advMu.Unlock()
+	s.vexList = l
+}
+
+// buildRedHatVEX pulls Red Hat's VEX documents: the list (changes.csv), then each document of the CVEs the feed keeps (vexWanted) that
+// is new or changed since the copy the box read (vexDue), at most vexDocsPerPull, vexPause apart, within vexReadBudget. The rows of the
+// documents read replace their CVE's rows; every other kept CVE keeps its stored rows, and a CVE the feed no longer keeps loses them.
+// Like the other rpm feeds it waits for the CISA list and is fetched only while a device states Red Hat Enterprise Linux, Rocky Linux
+// or AlmaLinux (statedOnly). A document that is gone or cannot be read keeps its CVE's rows and is not asked again until it changes; a
+// failed connection ends the reading (what was read is kept, the rest goes on at the next check), and fails the pull when nothing was
+// read at all.
+func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan) (pullPlan, error) {
+	cisa, err := s.st.kevCVEs(ctx)
+	if err != nil {
+		return p, err
+	}
+	if len(cisa) == 0 {
+		return p, errDistroWaits
+	}
+	need, _ := s.distroNeeds(ctx, src.ID)
+	s.setDistroIdle(src.ID, !need)
+	if !need {
+		return p, errDistroNoDevice
+	}
+	list, err := url.Parse(src.URL)
+	if err != nil {
+		return p, fmt.Errorf("feeds: Red Hat VEX: %w", err)
+	}
+	mem, err := vexMemoryOf(ctx, s.st.db.Reader())
+	if err != nil {
+		return p, err
+	}
+	if mem.URL != src.URL {
+		mem = vexMemory{URL: src.URL, Read: map[string]string{}, Skip: map[string]string{}}
+	}
+	listing, st, bytes, err := s.vexListingOf(ctx, src)
+	if err != nil {
+		return p, err
+	}
+	if listing == nil { // a 304 with no list kept: cannot happen (the validators are sent only with one), read it whole next time
+		return p, fail(ErrBadSample, "Red Hat's list of VEX documents did not change, but the box keeps no copy of it.")
+	}
+	want, kev, err := s.st.vexWanted(ctx, s.now())
+	if err != nil {
+		return p, err
+	}
+	stored, err := vexStoredRows(ctx, s.st.db.Reader(), src.ID)
+	if err != nil {
+		return p, err
+	}
+	due := vexDue(want, listing.docs, mem, kev)
+	tl := newTally() // a row of the list, a document, a statement Vedette cannot read: counted, never stored
+	tl.Rejected, tl.Accepted = st.Rejected, st.Accepted
+	for _, r := range st.Reasons {
+		tl.order, tl.counts[r.Reason], tl.examples[r.Reason] = append(tl.order, r.Reason), r.Count, r.Example
+	}
+	read := map[string][]DistroFix{}
+	learned, asked := 0, 0
+	var stop error
+	rctx, cancel := context.WithTimeout(ctx, vexReadBudget) // the reading's own budget: when it ends, what was read is kept
+	defer cancel()
+	var last time.Time
+	for _, c := range due {
+		if asked == vexDocsPerPull {
+			break
+		}
+		if asked > 0 { // at most four requests a second, counted from the start of the last one
+			if err := s.sleep(rctx, vexPause-s.now().Sub(last)); err != nil {
+				if ctx.Err() != nil {
+					return p, err
+				}
+				break // the reading's budget is spent
+			}
+		}
+		if rctx.Err() != nil {
+			break
+		}
+		asked++
+		last = s.now()
+		dctx, dcancel := context.WithTimeout(rctx, vexDocTimeout)
+		res, n, answer, err := s.readVEXDoc(dctx, list, c, tl)
+		dcancel()
+		if answer == vexBroken && ctx.Err() == nil && rctx.Err() != nil { // the budget ended during this document: it goes on next time
+			asked--
+			break
+		}
+		bytes += n
+		switch answer {
+		case vexReadOK:
+			read[c] = res
+			mem.Read[c] = listing.docs[c]
+			delete(mem.Skip, c)
+		case vexGone:
+			mem.Skip[c] = listing.docs[c]
+			tl.reject(0, "%s: Red Hat's list names the document, but it is not there", c)
+		case vexBad:
+			mem.Skip[c] = listing.docs[c]
+			if errors.Is(err, ErrTooLarge) {
+				tl.reject(0, "%s: the document is larger than Vedette reads", c)
+			} else {
+				tl.reject(0, "%s: the document could not be read: %s", c, userError(err, ""))
+			}
+		case vexBroken:
+			stop = err
+			asked--
+		}
+		if stop != nil {
+			break
+		}
+		learned++
+	}
+	if stop != nil && learned == 0 {
+		return p, stop
+	}
+	if stop != nil {
+		tl.reject(0, "Stopped reading the documents: %s; the rest are read at the next check", userError(stop, ""))
+	}
+	keep := make(map[string]bool, len(want))
+	var rows []DistroFix
+	for _, c := range want {
+		keep[c] = true
+		if r, ok := read[c]; ok {
+			rows = append(rows, r...)
+		} else {
+			rows = append(rows, stored[c]...)
+		}
+	}
+	for c := range mem.Read {
+		if !keep[c] {
+			delete(mem.Read, c)
+		}
+	}
+	for c := range mem.Skip {
+		if !keep[c] {
+			delete(mem.Skip, c)
+		}
+	}
+	mem.Owed = len(due) - asked
+	kevSet := make(map[string]bool, len(cisa))
+	for _, c := range cisa {
+		kevSet[c] = true
+	}
+	p.out = outcome{OK: true, ETag: listing.etag, LastModif: listing.lastModified}
+	p.out.fill(tl.stats(), len(rows))
+	p.out.Bytes = bytes
+	p.distro, p.hasDistro, p.distroKEV, p.distroKeep = rows, true, kevSet, nil
+	p.vexMem, p.vexList = &mem, listing
+	s.Log.InfoContext(ctx, "feeds: Red Hat VEX pull read", "feed", src.ID, "wanted", len(want), "due", len(due), "asked", asked, "read", len(read),
+		"owed", mem.Owed, "rows", len(rows))
+	return p, nil
+}
+
+// vexOwed is how many documents the last pull of the feed left to read (vexMemory.Owed); 0 when none or unknown.
+func (s *Store) vexOwed(ctx context.Context, src sourceRow) int {
+	m, err := vexMemoryOf(ctx, s.db.Reader())
+	if err != nil || m.URL != src.URL {
+		return 0
+	}
+	return m.Owed
+}
+
+// vexOwedNote is the Feeds page line of the feed while documents are still to read.
+func vexOwedNote(n int) string {
+	d := "documents are"
+	if n == 1 {
+		d = "document is"
+	}
+	return fmt.Sprintf("Partly loaded: %s of Red Hat's VEX %s still to read. Vedette reads up to %s at each check.", grouped(n), d, grouped(vexDocsPerPull))
+}

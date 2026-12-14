@@ -1136,7 +1136,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   row not marked a vendor's build) is never judged by NVD's upstream ranges either: they do not see the fixes it backports (glibc
   2.34-60.el9_2.7 carries fixes NVD names for 2.39), so the pair is asked with `distro_no_data`, also for an exploited CVE;
   `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`. The Red Hat family (`rpmdistro.go`, distro id `rhel`, release the
-  major "8" or "9") reads Red Hat's and AlmaLinux's fixed releases (feeds `redhat-osv`, `alma-osv`) for an agent's rpm row (its full
+  major "8" or "9") reads Red Hat's and AlmaLinux's fixed releases (feeds `redhat-osv`, `alma-osv`, and the fixed builds of Red Hat's
+  VEX documents, `redhat-vex`) for an agent's rpm row (its full
   version `epoch:version-release` and binary package name), compared in rpm's order (`core/rpmver`; AlmaLinux's rebuild mark
   `.alma[.N]` compared away when only the installed build carries it, while a fix only the mark names is above the plain build:
   `rpmCompare`; two module builds without the build id and context hash each builder counts on its own, `rpmModuleKey`). One CVE can
@@ -1155,8 +1156,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   package of the kernel's source (kernel, kernel-*, perf, bpftool and the kernel's other tools: `rpmKernelPart`) is a part, never
   matched, as on Ubuntu and Debian (whose rule reads source packages, `kernelSource`, so Debian's kernel-wedge is no part); no restart
   hint is given on rpm (`installedKernel` reads Ubuntu's and Debian's images only); `TestRHELKernelOnceOnTheRunningKernel`. A build
-  whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
-  leaves out what Red Hat states not affected or will not fix, so its silence decides nothing (`distroData.silenceAsks`): such a pair
+  whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. With no fixed build of the
+  installed build's kind at all (no plain fix for a plain build, none of its own stream for a module build), Red Hat's VEX statement of
+  the release's package decides a plain build (`rpmStatement`): "affected, no fix yet" first (with Red Hat's reason: Fix deferred, Will
+  not fix, Out of support scope, in `noUpdateWords`' Red Hat words), else "not affected", a proof the closing gate reads like any
+  distribution's (`shadowDistro`). Such a statement is never about a module stream's build (`rpmStatementSpeaksFor`: no word from it, no
+  disagreement with the stream's fix, no blocker of the gate), and a fixed build stays stronger than it (a build below the fix is a
+  finding whatever "not affected" says; one at or above a fix beside Red Hat's "affected" of the release keeps the cautious word,
+  `disagreeing`). `TestRHELStatements_ThroughTheMatchAndTheGate`, `TestRHELStatements_AlmaLinux`,
+  `TestChooseRPM_StatementsWhenNoFixOfTheBuildsKind`. Red Hat states nothing for many CVEs and releases, so its silence decides nothing
+  (`distroData.silenceAsks`): such a pair
   is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never judged by NVD's upstream
   ranges and never ruled out by that silence either; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads
   its versions in `SchemeRPM`. Every CVE the distribution's data states anything about for the
@@ -1164,8 +1173,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor
   the CVE's rows name: `matchSet.byPkg`; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or
   above it), not affected proves it, being triaged leaves it undecided with `distro_triage` (asked, in the group that waits for the
-  distribution), and "affected, no fix yet" (Ubuntu needed, deferred, pending; Debian open, postponed, ignored, end-of-life, and the
-  lowest priorities Debian unimportant and Ubuntu negligible) decides it affected with no fix (affected_no_fix). Of a CVE no
+  distribution), and "affected, no fix yet" (Ubuntu needed, deferred, pending; Debian open, postponed, ignored, end-of-life; Red Hat
+  Affected, Fix deferred, Will not fix, Out of support scope; and the lowest priorities Debian unimportant and Ubuntu negligible) decides it affected with no fix (affected_no_fix). Of a CVE no
   exploitation signal names (`Vuln.Signalled`, feeds' `ExploitationSignalled`, and the exploited lists) it raises no finding (it would ask
   for an update that does not exist) until the fix or a signal comes; it is never a proof, so nothing closes by it and an upstream range
   never turns it into "not affected"; the coverage counts it decided affected (`distro_no_fix`) and by the distribution's reason, the
@@ -1211,7 +1220,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   releases only); Ubuntu tracks a CVE for every release it affects, so its build of linux … is not matched.") is no proof: the gate step
   (`prodDistroUnlisted`) states nothing and names the cause `distro_unlisted`, an open finding of the pair is held with it, never closed
   (M-3a), and the coverage counts the pair undecided under `unproved` with that cause (M-14); its held words say a later statement of
-  the distribution may still close it. The Red Hat family (data of fixed releases only) and Alpine are never ruled out by it
+  the distribution may still close it. The Red Hat family (its data is not read as tracking every release a CVE affects) and Alpine are never ruled out by it
   (`TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease`: an Alpine package keeps its finding). A person's patched mark on a fix only Ubuntu Pro
   has reopens saying so. While the distribution's data for the package is not on the box (`distroWaits`): its first download is still
   to come (`Vuln.DistroFirstLoad`, at most three hours after the feed was created; a CISA list entry waits for the fixed rows only, never

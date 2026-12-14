@@ -116,8 +116,8 @@ func DistroSource(name string) string {
 		return "Debian Security Tracker"
 	case "Alpine Linux":
 		return "Alpine Linux security database"
-	case "Red Hat Enterprise Linux":
-		return "Red Hat security data (© Red Hat, Inc., CC BY 4.0) and AlmaLinux errata, via OSV.dev" // the attribution CC BY asks for (THIRD_PARTY_NOTICES.md)
+	case "Red Hat Enterprise Linux": // Red Hat's VEX documents and its advisories through OSV.dev; AlmaLinux's errata through OSV.dev
+		return "Red Hat security data (© Red Hat, Inc., CC BY 4.0) and AlmaLinux errata via OSV.dev" // the attribution CC BY asks for (THIRD_PARTY_NOTICES.md)
 	}
 	return "Ubuntu security data"
 }
@@ -536,6 +536,9 @@ func speaksFor(f DistroFix, rows []DistroFix, d *distroData, rel, ver string) bo
 	if d.anyRelease {
 		return true
 	}
+	if !rpmStatementSpeaksFor(f, ver) { // Red Hat's word on the release's package is not about a module stream's build
+		return false
+	}
 	t, _ := OriginSet{Builds: rowBuilds(f, rows)}.contains(packageBuild(Origin{Kind: OriginDistro, Distro: d.id, Release: rel}, ver))
 	return t == Yes
 }
@@ -606,8 +609,20 @@ func kernelSeries(v string) (string, bool) {
 	return fmt.Sprintf("%d.%d", nums[0], nums[1]), true
 }
 
-// noUpdateWords says why Debian publishes no security update for an entry it lists as affected (DistroFix.Reason), "" for none.
-func noUpdateWords(reason string) string {
+// noUpdateWords says why the distribution named publishes no security update for an entry it lists as affected (DistroFix.Reason:
+// Debian's reasons, Ubuntu's negligible, Red Hat's remediation), "" for none.
+func noUpdateWords(name, reason string) string {
+	if name == "Red Hat Enterprise Linux" { // Red Hat's words (feeds' vexReason): "Fix deferred", "Will not fix", "Out of support scope"
+		switch reason {
+		case "postponed":
+			return "has deferred the fix (no update is planned yet; one may come later)"
+		case "ignored":
+			return "will not fix it"
+		case "end_of_life":
+			return "rates it outside the release's support scope, so no update is planned"
+		}
+		return ""
+	}
 	switch reason {
 	case "postponed":
 		return "will fix it in a later point release, not in a security update"
@@ -657,7 +672,7 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 	if d.fixed == "" { // the distribution's word "affected, no fix yet"
 		said = fmt.Sprintf("%s lists its %s package as affected by %s, with no fixed release yet (%s)", d.name, clean(d.pkg), v.CVE, src)
 		until = fmt.Sprintf("so this device has the flaw until %s publishes a fixed package and the device installs it.", d.name)
-		if w := noUpdateWords(d.reason); w != "" {
+		if w := noUpdateWords(d.name, d.reason); w != "" {
 			said = fmt.Sprintf("%s lists its %s package as affected by %s and %s (%s)", d.name, clean(d.pkg), v.CVE, w, src)
 			until = "so this device has the flaw until a fixed package comes; watch for it or accept the risk."
 		}

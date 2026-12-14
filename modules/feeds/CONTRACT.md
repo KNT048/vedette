@@ -22,7 +22,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 
 **Outbound traffic**
 - **INV-1** The box pulls only declared sources that are on: the built-in list (`sources.go`) and custom feeds. A pull is a GET to
-  exactly the feed's URL and sends no customer data. Feed data never comes through the project's own repository or a central
+  exactly the feed's URL and sends no customer data (a built-in feed of documents asks, on the same host, for the documents its list or
+  its own rule names: the CVE records, Red Hat's VEX documents beside `changes.csv`, INV-22c). Feed data never comes through the project's own repository or a central
   server. `TestContract_INV1_OnlyDeclaredSources`.
 - **INV-2** A feed URL is `https`; `http` only to an internal host. Limits of a pull: 5,000,000 bytes, 50,000 rows (a built-in
   source may set its own byte and row caps, counted after the transport's decoding: Oracle's CSAF documents 16 MB each, read as a stream),
@@ -37,9 +38,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ignored cursor, an empty page, fewer entries than `total_documents`, more than 500 pages) fails the pull and keeps the rows
   loaded before. A refused key (401, 403), a rate limit (429, with VulnCheck's `Retry-After`) and a plan without the list (402)
   each say so in the feed's error.
-- **INV-22** After its first fill, a distribution feed is pulled only while a device runs that distribution. alpine-osv, redhat-osv
-  and alma-osv (`statedOnly`) are pulled only while a device's agent, SNMP answer or a person states the distribution (Alpine;
-  Red Hat Enterprise Linux, Rocky Linux or AlmaLinux for the two rpm feeds), with no first fill, and never when the inventory cannot
+- **INV-22** After its first fill, a distribution feed is pulled only while a device runs that distribution. alpine-osv, redhat-osv,
+  alma-osv and redhat-vex (`statedOnly`) are pulled only while a device's agent, SNMP answer or a person states the distribution (Alpine;
+  Red Hat Enterprise Linux, Rocky Linux or AlmaLinux for the three Red Hat family feeds), with no first fill, and never when the inventory cannot
   be read (`TestAlpinePullOnlyWhileADeviceStatesAlpine`, `TestRHELPullOnlyWhileADeviceStatesRHEL`).
 - **INV-22a** A distribution feed keeps, for every CVE of the CISA list, the distribution's stated word fixed, not affected, "affected, no
   fix yet" (`open`) and "being triaged" (`under_investigation`: Ubuntu VEX's under_investigation, Debian's undetermined), and for the
@@ -59,7 +60,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   open, being triaged), reaches findings' match pass (`DistroCVEs`, `TestDistroCVEs_EveryStatedStatusReachesTheMatchPass`): a CVE only
   the distribution lists for the package is a pair all the same. Findings reads them all (`DistroFixes`, `DistroFixesFor`) and judges a package the
   distribution built by that word alone while the distribution's feed of fixed and affected rows (debian-tracker, ubuntu-osv,
-  redhat-osv or alma-osv; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). Its silence decides only
+  redhat-osv, alma-osv or redhat-vex; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). Its silence decides only
   while its data is fresh (`DistroFresh`, findings INV-14): every feed of the distribution that states rows (ubuntu-osv and ubuntu-vex
   for Ubuntu, debian-tracker for Debian) is on, has failed fewer than `DistroGiveUpFailures` pulls in a row and had a good pull less than
   `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now; its entry then lists the releases every such
@@ -96,6 +97,34 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   page and is pulled again at the next check, not a day later; a device's new package or release pulls it again at the next check
   after 6 hours (`distroBehind`). A pull whose rows of a CVE on no exploited list changed runs findings' match pass now
   (`RangesUpdatedEvent.Catalogue`), as does turning a distribution feed on or off. `TestDistroPullRunsAgainWhenTheWindowAppears`.
+- **INV-22c** Red Hat's VEX documents (`redhat-vex`, `redhatvex.go`) are read document by document, never chosen by the devices: the
+  documents of the CVEs every box with the same public data keeps (`vexWanted`: every CVE of the CISA list and VulnCheck KEV, and the
+  catalogue's CVEs kept for a public reason, a public list or signal or a publication since the window's start as INV-37 reads them,
+  whose ranges name a product a Linux distribution ships as its own package, `productid.Product.DistroPackaged`; a vendor's own package
+  and the Linux kernel aside) that Red Hat's `changes.csv` lists and that are new or changed since the copy read (`vexDue`: the
+  exploited lists' first, then the newest IDs), at most `vexDocsPerPull` (1,000) a pull, `vexPause` (250 ms) apart, within
+  `vexReadBudget`; the rest goes on at the next check (`distroBehind`, the Feeds page's "Partly loaded" line, a background load of the
+  readiness panel). Each document is a GET on the list's host, beside it (`<year>/<cve>.json`, the CVE checked); the list (32 MB) and
+  each document (64 MB: the largest, CVE-2023-44487's, was 34.2 MB on 2026-12-11) are bounded after the transport's decoding, and the list is asked conditionally on the copy kept in memory.
+  A document is read through its relationships only (`ParseRedHatVEX`): a statement's product id names a relationship, whose platform's
+  CPE must be a mainline stream of Red Hat Enterprise Linux 8 or 9 (`vexPlatformRE`: extended support streams, RHEL 10 and other
+  products are skipped) and whose component's purl an rpm binary package (source and debug packages skipped). It keeps, under distro
+  `rhel` and the major release, fixed with the build's epoch:version-release (a module stream's build keeps its stream's mark), not
+  affected and affected (`open`) of the release's package with no version, with Red Hat's reason in `DistroReasons`'s words (`vexReason`:
+  Fix deferred `postponed`, Will not fix `ignored`, Out of support scope `end_of_life`, Affected none); under investigation keeps
+  nothing, nor does an unfixed statement of a module stream's package or of one build. Every binary package's rows of a document read
+  are kept, not only the devices' packages: a device's new package then needs no document read again (about 25 rows a document; about
+  60,000 for the 2,400 documents a lab box keeps, 2026-12-11). Its rows are kept for no package, so it takes no part in `DistroKept`,
+  `distroPartial` or `distroWindowWaits`, and its first load holds back no finding (`DistroFirstLoad`: Red Hat's fixed builds come with
+  redhat-osv); it is a feed of fixed and affected rows for `DistroOn` and `DistroLoading`. Where the release's own statements of one package
+  disagree (fixed beside affected or not affected, a triage beside a word, two reasons) none of them is kept (`TestParseRedHatVEX_*`,
+  the real `dotnet-host` case). A document that is not the CVE's own CSAF VEX document, breaks a bound or cannot be read keeps its CVE's
+  stored rows and is not asked for again until the list shows another change, nor is one that is gone (404, 410); a failed connection
+  ends the reading, keeps what was read and fails the pull only when nothing was. Every kept CVE's stored rows stay until its document
+  is read again, and a CVE the feed no longer keeps loses them. What was read of each document (the list's change time of the copy, or
+  of the answer that skipped it) and how many are still to read are kept in `core_setting` (`feeds.redhat_vex`, `vexMemory`), written in
+  the transaction that writes the rows, so a restart reads nothing again. `TestRedHatVEXPull`, `TestRedHatVEXPullInParts`,
+  `FuzzParseRedHatVEX`.
 - **INV-38** Spamhaus DROP (`spamhaus-drop`) is on on a new box and, by migration 0014, on a box that holds the row off and never
   attempted a pull; an administrator can turn it off (Settings → Feeds, the first-run setup) and the box then asks `www.spamhaus.org` nothing. While on, it reads Spamhaus's
   `drop_v4.json` once a day by default, conditional on the last file. Spamhaus asks that the list be downloaded at most once a day,
@@ -559,7 +588,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 | `feeds.sync.baseline` | the first fill of an exploited list | inventory (re-match every device as a baseline, so notify does not alert per CVE) |
 
 Feeds listens to inventory's device discovered/updated events only to wake the feeds fetched only while a device states their
-distribution (`statedOnly`: alpine-osv; redhat-osv and alma-osv) for the first such device.
+distribution (`statedOnly`: alpine-osv; redhat-osv, alma-osv and redhat-vex) for the first such device.
 
 ## Dependencies
 

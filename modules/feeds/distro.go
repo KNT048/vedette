@@ -42,6 +42,9 @@ import (
 //     ALSA/ALBA/ALEA), the mainline RHEL 8 and 9 streams and AlmaLinux 8 and 9: a "fixed" event is the binary package's fixed
 //     epoch:version-release in that major release (ParseRedHatOSV). Both answer for the one distribution id DistroRHEL (Red Hat
 //     Enterprise Linux and its rebuilds Rocky Linux and AlmaLinux), and are pulled only while a device states one of them.
+//   - redhat-vex: Red Hat's per-CVE CSAF VEX documents (redhatvex.go), for the same distribution id and on the same gate: fixed,
+//     not affected, and affected with Red Hat's reason, of the binary packages of RHEL 8 and 9's mainline streams. Unlike the files
+//     above it is read document by document, for CVEs chosen without the devices (vexWanted), and keeps every package's row.
 //
 // Each file covers every release, so a pull names none of the releases the customer runs. A row is only ever a status token the
 // source states for that release and source package; silence (no statement) is never read as "not affected".

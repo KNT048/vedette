@@ -153,6 +153,8 @@ type pullPlan struct {
 	distroKEV  map[string]bool // the CISA list's CVEs: only their changed rows are news for findings
 	distroKeep []string        // the packages and releases the tier rows were kept for (distroKeep); nil: no tier row
 	hasDistro  bool
+	vexMem     *vexMemory  // redhat-vex: what the box read of each document, written with the rows
+	vexList    *vexListing // redhat-vex: the list the pull read, kept in memory once the rows are written
 
 	epssAll    []EPSSAllScore // epss-all: every CVE's score, written in chunks (applyEPSSAll)
 	hasEPSSAll bool
@@ -317,6 +319,8 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildVulnCheck(ctx, src, p)
 	case DecoderUbuntuOSV, DecoderUbuntuVEX, DecoderDebianTracker, DecoderAlpineOSV, DecoderRedHatOSV, DecoderAlmaOSV:
 		return s.buildDistro(ctx, src, p, dec)
+	case DecoderRedHatVEX:
+		return s.buildRedHatVEX(ctx, src, p)
 	case DecoderEPSSAll:
 		return s.buildEPSSAll(ctx, src, p)
 	case DecoderNVDRecent:
@@ -648,6 +652,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if _, err = tx.ExecContext(ctx, `UPDATE feeds_source SET distro_packages = ? WHERE id = ?`, kept, src.ID); err != nil {
 					return fmt.Errorf("feeds: distro print: %w", err)
 				}
+				if p.vexMem != nil { // what was read of each document, with the rows it gave
+					if err := saveVEXMemory(ctx, tx, *p.vexMem, p.out.Finished); err != nil {
+						return err
+					}
+				}
 			case p.hasSignals:
 				if err := applyPublicSignals(ctx, tx, p.out.Finished, src.ID, p.signals); err != nil {
 					return err
@@ -719,6 +728,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	}
 	if p.lineMem != nil && p.out.OK && !stale {
 		s.keepOracle(p.lineMem)
+	}
+	if p.vexList != nil && p.out.OK && !stale {
+		s.keepVEXListing(p.vexList)
 	}
 	// the identity index follows what it is derived from: the CNA list's domains and organizations, the CVE records' rows (rebuilt
 	// once the pull's events are out: identityAfterPull)

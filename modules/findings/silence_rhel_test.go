@@ -120,7 +120,13 @@ func TestSilence_RedHatDocumentRuleNeedsEveryFact(t *testing.T) {
 		want string
 	}{
 		{"every fact holds", ssl, base, "ruled out distro_unlisted"},
-		{"the document names the device's release", ssl, rhelHeartbleed(true, "6", "7", "9"), "asked distro_other_packages"},
+		// the document names release 9, maybe in a statement of this very package the feed keeps no row of (a module stream's, one
+		// build's): asked, and never said to be about other packages only
+		{"the document names the device's release", ssl, rhelHeartbleed(true, "6", "7", "9"), "asked distro_not_listed"},
+		{"the document names the device's release, the package listed in another release", ssl, with(func(v *Vuln) {
+			*v = rhelHeartbleed(true, "6", "7", "9")
+			v.Distro = row("8", "openssl", "fixed", "1:1.1.1k-9.el8")
+		}), "asked distro_other_releases"},
 		{"the document names no release of Red Hat Enterprise Linux", ssl, rhelHeartbleed(true), "asked distro_not_listed"},
 		{"the document is not held (not read, or its newer copy not read)", ssl, rhelHeartbleed(false, "6", "7"), "asked distro_not_listed"},
 		{"the feed is not fresh", ssl, with(func(v *Vuln) { delete(v.DistroFresh, DistroRHEL) }), "asked distro_not_listed"},

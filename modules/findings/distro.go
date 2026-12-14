@@ -877,7 +877,9 @@ func distroSilence(in swInfo, v Vuln) string {
 		return DistroTriaging
 	case mine:
 		return DistroOtherBuild
-	case sameRelease, !d.anyRelease && v.listedHere(d.id, in.pkgRel): // the whole files list it for the release in another package
+	case sameRelease, !d.anyRelease && d != rhelData && v.listedHere(d.id, in.pkgRel):
+		// the whole files list it for the release in another package; Red Hat's documents name a release in statements the feed does
+		// not keep as rows (a module stream's package, one build), maybe of this very package, so theirs does not say "another package"
 		return DistroOtherPackages
 	case samePkg:
 		return DistroOtherReleases

@@ -242,6 +242,21 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 			// also when the group keeps no row, so that the product's rows under another identity (a CPE-named entry beside one in words)
 			// are not read as the vendor's whole list either
 			unread := func() Range { return Range{VersionType: UnreadNotation, DefaultStatus: DefaultUnknown} }
+			// a product without one that the CNA's list names and of which the group keeps no row: one unread row per system its
+			// entries are limited to, so a reader of the record's systems (findings' running-on rule, vendorSpeaks) sees the product
+			// named and which systems the left-out word was about (Foxit's "Versions 2026.2 and earlier" on macOS)
+			leftOut := func() {
+				if origin != OriginCNA {
+					return
+				}
+				for _, sys := range leftOutSystems(g.entries) {
+					r := unread()
+					if sys != "" {
+						r.Platforms = []string{sys}
+					}
+					own([]Range{r})
+				}
+			}
 			switch {
 			case g.unusable:
 				skipped++
@@ -250,8 +265,13 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					statedDropped++
 					if schemed {
 						own([]Range{unread()})
+					} else {
+						leftOut()
 					}
 					continue
+				}
+				if partial && len(got) == 0 && !schemed {
+					leftOut()
 				}
 				if partial && (len(got) > 0 || schemed) { // an affected version left out: the rows kept are not the vendor's whole list
 					for i := range got {
@@ -267,8 +287,11 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				continue
 			case len(g.rows) == 0:
 				unaffected()
-				if dropped && schemed {
+				switch {
+				case dropped && schemed:
 					own([]Range{unread()})
+				case dropped:
+					leftOut()
 				}
 				continue
 			}
@@ -422,6 +445,25 @@ func cpeProducts(cpes []string) [][2]string {
 // lostKey names a product the same way whether an entry names it by its CPE ("acme", "meeting_app") or by its own words ("Acme",
 // "Meeting App"): a lost entry of either form marks the rows of both (markLost).
 func lostKey(vendor, product string) ProductKey { return RecordProductKey(vendor, product) }
+
+// leftOutSystems are the operating systems (target_sw words, recordSystems) a product's entries are limited to, once each: one ""
+// (every system) when an entry is limited to none or names a platform that is not one the reader can tell.
+func leftOutSystems(entries []cnaAffected) []string {
+	var out []string
+	for _, a := range entries {
+		systems, _, ok := recordSystems(a.Platforms, a.Vendor, a.Product)
+		if !ok || len(systems) == 0 {
+			return []string{""}
+		}
+		for _, s := range systems {
+			if !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 // dropsVersion says an affected version of entry a names no version and no range ("unspecified", "n/a" alone): the reader drops it,
 // so the entry's rows are not its whole word.

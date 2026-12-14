@@ -79,7 +79,7 @@ func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok boo
 			return nil, false
 		}
 	}
-	if in.vendorSpeaks(af, c, v) {
+	if in.vendorSpeaks(c, v) {
 		return nil, false
 	}
 	for _, p := range af.Platforms {
@@ -126,16 +126,15 @@ func runningOnNames(af Affected) string {
 	return strings.Join(names, ", ")
 }
 
-// vendorSpeaks says a CVE record row of v that its product's own CNA wrote (Affected.VendorCNA) states a product of NVD row af (parsed
+// vendorSpeaks says a CVE record row of v that its product's own CNA wrote (Affected.VendorCNA) states a product of NVD's row (parsed
 // c), of the line, or near either, beside NVD's condition: a row that was lost (it may name any system), or one not limited to a system
 // the device does not run (otherSystem: a row of every system, or of the device's). Near is nearRowsApart's rule: the same vendor and a
 // product name that extends the other's or that the other's extends (".NET 10.0 runtime" beside NVD's ".net"), or the same product name
 // under another vendor. NVD's own rows (PlatformsRead, written with the row read here) are not the record's. The vendor's rows the
-// match does not compare (Vuln.VendorRecord) count too. A record that names no such product says nothing of it, NVD's condition then
-// deciding, unless the product's own vendor wrote it (af.VendorCNA: the record's assigner is the vendor of NVD's product): its record
-// names the product, so no row of it naming one is a word the record reader left out (a group of more rows than it keeps, or of
-// versions it cannot read on entries each limited to some systems), which may be the device's system.
-func (in swInfo) vendorSpeaks(af Affected, c CPE, v *Vuln) bool {
+// match does not compare (Vuln.VendorRecord) count too, the unread row the record reader keeps for a product whose statement it left
+// out among them (feeds.UnreadNotation, with the systems the left-out entries are limited to: Foxit's "Versions 2026.2 and earlier" on
+// macOS). A record that names no such product says nothing of it, NVD's condition then deciding.
+func (in swInfo) vendorSpeaks(c CPE, v *Vuln) bool {
 	names := slices.Clone(in.ids)
 	if cv, cp, ok := c.normNames(); ok {
 		names = append(names, identity{vendor: cv, product: cp})
@@ -145,7 +144,6 @@ func (in swInfo) vendorSpeaks(af Affected, c CPE, v *Vuln) bool {
 			names = append(names, identity{vendor: cv, product: cp})
 		}
 	}
-	seen := false
 	for _, r := range slices.Concat(v.Affected, v.VendorLists, v.VendorRecord) {
 		if !r.VendorCNA || r.PlatformsRead {
 			continue
@@ -161,12 +159,11 @@ func (in swInfo) vendorSpeaks(af Affected, c CPE, v *Vuln) bool {
 		if !slices.ContainsFunc(names, func(i identity) bool { return i.ok() && nearName(i, rv, rp) }) {
 			continue
 		}
-		seen = true
 		if r.Lost || !otherSystem(in, rc) {
 			return true
 		}
 	}
-	return af.VendorCNA && !seen
+	return false
 }
 
 // nearName says vendor and product (productid.Norm) name i's product or one near it (nearRowsApart's rule).

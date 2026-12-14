@@ -358,7 +358,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ("unaffected", "unread", "record-text" read as "text": `markWords`): the match reads it as an unread row of the product's scheme
   (findings `SchemedRange.Unread`), so neither the matcher nor the closing gate takes the rest as the vendor's whole word, and the gate
   holds the pair (`row_unread`). `TestParseCVERecord_StatedRowsLeftOutMakeTheListIncomplete`,
-  `TestWithSchemed_ALeftOutEntryIsAnUnreadRow` (cmd/vedette).
+  `TestWithSchemed_ALeftOutEntryIsAnUnreadRow` (cmd/vedette). A product without a version scheme that the CNA's list names, and of
+  which the reader keeps no row while it left a statement of it out (more rows than it keeps, versions it cannot read, an affected
+  version that names none, models it cannot keep), gets the unread row too, one per operating system its entries are limited to
+  (`leftOutSystems`; every system when an entry is limited to none or names a platform the reader cannot tell), reader `ranges-21`:
+  it reaches findings among the vendor's rows the match does not compare (`MatchRead.VendorUnread`, its system as target_sw), so
+  NVD's running-on condition never outranks a vendor's word the reader left out on the device's system (findings `vendorSpeaks`).
+  It is no row of the generic comparison; it names the product (`RangeCVEs`). A third party's left-out entry gets none.
+  `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Juniper's fixed release of each maintenance branch after lessThan ("22.3 before 22.3R2-S2, 22.3R3-S1") is one row per branch
   (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; a plain R fix starts its branch fixed and has none), so the Junos scheme reads
   the vendor's word; a list in another form stays as written and decides nothing. Two such rows of one train are not a conflict

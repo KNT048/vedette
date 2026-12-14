@@ -992,7 +992,7 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 func vendorUnread(rows []Range, nvd bool) []AffectedRow {
 	var out []AffectedRow
 	for _, r := range rows {
-		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) && !(nvd && r.Described()) {
+		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) && (!nvd || !r.Described()) {
 			continue
 		}
 		if row, ok := r.RecordRow(); ok {

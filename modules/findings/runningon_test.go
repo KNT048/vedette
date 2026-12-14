@@ -95,7 +95,7 @@ func TestGateShadow_NVDRunningOnOtherSystems(t *testing.T) {
 		// a row of the product for every system, or for the device's: NVD's other rows read as before (they may name lines it lacks)
 		{"beside a row for every system the version is past", win, false, []Affected{roRow(false, "google:android"), roNVD(gpLast(gpAny, "4.0.0"))}, false, "", ""},
 		{"beside a row for Windows of other release lines", win, false, []Affected{roRow(false, "apple:macos", "linux:linux_kernel"), roRange("4.0.0", "4.1.0", "microsoft:windows")}, false, "", ""},
-		{"beside a target_sw row for Windows", win, false, []Affected{roRow(false, "google:android"), roNVD(gpLast(cpeWinBuild, "4.0.0"))}, false, "", ""},
+		{"beside a target_sw row for Windows", win, false, []Affected{roRow(false, "google:android"), roNVD(gpLast(cpeWinBuild, "4.9.0"))}, false, "", ""},
 		{"the vendor's record names the product near its name", win, false,
 			[]Affected{roRow(false, "google:android"), roVendor("cpe:2.3:*:larkspur:pocketnote_runtime:*:*:*:*:*:*:*:*")}, false, "", ""},
 		{"the vendor's record names the product for Windows", win, false,

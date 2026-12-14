@@ -105,7 +105,7 @@ func TestNVDPlatforms_StoredAndReadWithTheRow(t *testing.T) {
 		Affected: []AffectedRow{row}, Platforms: [][]string{{"google:android"}}, Hardware: [][]string{{}}}
 	store := func(r NVDRecord) {
 		t.Helper()
-		write(t, db, func(tx *sql.Tx) error { return storeRecords(ctx, tx, []NVDRecord{r}, epoch0) })
+		write(t, db, func(tx *sql.Tx) error { return storeRecords(t.Context(), tx, []NVDRecord{r}, epoch0) })
 	}
 	read := func() Range {
 		t.Helper()

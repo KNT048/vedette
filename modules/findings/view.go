@@ -932,7 +932,9 @@ type ViewFilter struct {
 // The urgency reasons and the other findings of the CVE are only on Service.View. The readers that talk about findings (the assistant,
 // the MCP tools, response) read this, never the columns of fnd_finding. The findings of a device a person ignored are left out, as on
 // every list (Service.View still reads one: its page stays reachable from the Ignored tab; a reader of one finding checks
-// View.Device.Ignored).
+// View.Device.Ignored). With a read of the public issues in ctx (WithPublic) the public targets' findings are in too, as the lists
+// count them: the open ones, and without OpenOnly the Closed tab's (no history: External exposure keeps it); a CVE to review is not a
+// finding.
 func (s *Service) Views(ctx context.Context, f ViewFilter) ([]View, error) {
 	q := s.cfg.DB.Reader()
 	where := eqOrAll("asset_id", "?1", f.AssetID) + " AND " + eqOrAll("cve", "?2", f.CVE)
@@ -940,12 +942,23 @@ func (s *Service) Views(ctx context.Context, f ViewFilter) ([]View, error) {
 		where += ` AND state = 'open'`
 	}
 	fs, err := queryFindings(ctx, q, where, f.AssetID, f.CVE)
-	if err != nil || len(fs) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	pub, err := s.publicViews(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	if len(fs)+len(pub) == 0 {
+		return nil, nil
 	}
 	evs, err := eventsOf(ctx, q, strings.ReplaceAll(where, "asset_id", "f.asset_id"), f.AssetID, f.CVE)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading the history: %w", err)
+	}
+	if len(pub) > 0 { // newest first with the LAN's, as queryFindings orders them
+		fs = append(fs, pub...)
+		slices.SortStableFunc(fs, func(a, b Finding) int { return b.FirstSeen.Compare(a.FirstSeen) })
 	}
 	vs, err := s.views(ctx, fs)
 	if err != nil {
@@ -956,6 +969,26 @@ func (s *Service) Views(ctx context.Context, f ViewFilter) ([]View, error) {
 		vs[i].Events = evs[vs[i].Finding.ID]
 	}
 	return vs, nil
+}
+
+// publicViews is the public targets' findings of ctx's read that f selects: the open ones counted open (strong), and without OpenOnly
+// the closed ones the Closed tab lists. None without a read.
+func (s *Service) publicViews(ctx context.Context, f ViewFilter) ([]Finding, error) {
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	units := ps.open()
+	if !f.OpenOnly {
+		units = append(units, ps.closed()...)
+	}
+	var out []Finding
+	for _, u := range units {
+		if (f.AssetID == "" || u.f.AssetID == f.AssetID) && (f.CVE == "" || u.f.CVE == f.CVE) {
+			out = append(out, u.f)
+		}
+	}
+	return out, nil
 }
 
 // Confirmation is how sure Vedette is that the device is affected, and who or what said so: the one answer every reader gives to

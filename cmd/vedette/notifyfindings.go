@@ -38,8 +38,10 @@ func (n notifyFindings) Finding(ctx context.Context, id string) (notify.FindingI
 	if n.d.Findings == nil { // not built yet: an error, so the event is handed again, never "no such finding" (the bus starts after buildServices)
 		return notify.FindingInfo{}, false, errFindingsNotBuilt
 	}
+	// No read of the public issues (findings.Service.WithPublic): a public target's finding is never told here. External exposure
+	// alerts on a new exploited issue of a public target itself (exposure alerts.go); a notice from findings would be a second alert.
 	v, err := n.d.Findings.View(ctx, id)
-	if errors.Is(err, findings.ErrNotFound) { // deleted between the event and now (the device went away)
+	if errors.Is(err, findings.ErrNotFound) { // deleted between the event and now (the device went away), or a public target's
 		return notify.FindingInfo{}, false, nil
 	}
 	if err != nil {
@@ -141,7 +143,7 @@ func lineName(v findings.View) string {
 }
 
 // notifySignals implements notify.SignalDirectory over feeds' signals and the findings' table: the CVEs a source reports as exploited
-// that no device has a finding for.
+// that no device and no public target of External exposure has a finding for (exposure alerted on a public one: it was not held back).
 type notifySignals struct{ d *deps }
 
 // unmatchedChunk is how many CVEs one read of the facts takes.
@@ -169,6 +171,16 @@ WHERE s.kind = 'exploited' AND s.qualifies = 1 AND s.stored_at >= ? AND NOT EXIS
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil || len(cves) == 0 {
 		return 0, err
+	}
+	if fnd := n.d.Findings; fnd != nil { // a CVE External exposure matched to a public target matched an asset
+		pub, err := fnd.PublicCVEs(fnd.WithPublic(ctx))
+		if err != nil {
+			return 0, err
+		}
+		cves = slices.DeleteFunc(cves, func(c string) bool { _, ok := slices.BinarySearch(pub, c); return ok })
+		if len(cves) == 0 {
+			return 0, nil
+		}
 	}
 	// The urgency reader drops the sources that are switched off, and marks what came with a source's first load: a first load is not news.
 	// Every candidate is read (in chunks), so what the filter drops can never hide a CVE behind a cap.

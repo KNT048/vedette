@@ -125,6 +125,7 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 	sec := def.Options.Sections
 	var err error
 	if sec.Summary || sec.Handled || sec.Open || sec.New {
+		ctx := s.cfg.Views.Read(ctx) // one read of the findings for the document: its rows and their reasons
 		if in.findings, err = s.cfg.Views.Views(ctx); err != nil {
 			return Document{}, fmt.Errorf("reports: reading findings: %w", err)
 		}

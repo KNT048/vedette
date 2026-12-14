@@ -96,6 +96,7 @@ type Service struct {
 	cfg       ServiceConfig
 	now       func() time.Time
 	gen       atomic.Uint64                         // counts committed writes: GET /findings/overview computes a new answer when it moves (overview.go)
+	pub       atomic.Pointer[publicHolder]          // External exposure's public issues (FindingHandlers.SetPublic, WithPublic); nil: none
 	onChange  atomic.Pointer[func(context.Context)] // asks the overview for a new answer after each write (changed); nil until Home is served
 	stamps    stamps                                // each device's match stamp of its last full match (matchstamp.go)
 	covers    covers                                // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)

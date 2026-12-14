@@ -49,8 +49,52 @@ func withPublic(ctx context.Context, src PublicSource) context.Context {
 	return context.WithValue(ctx, publicKey{}, r)
 }
 
-// public is the public findings of ctx's read (withPublic); none without one (a reader outside the Findings page and Home: the
-// report, the assistant, the badges of the Devices page).
+// WithPublic gives ctx one new read of External exposure's public issues (the source FindingHandlers.SetPublic registered; none
+// before or without one) for one answer of a reader outside the Findings page and Home: Views, View, ListedFixes and PublicCVEs called
+// with it count the public targets' findings as the lists do, every part of the answer from that one read (INV-60). The report, the
+// assistant and the MCP tools call it; a reader of devices (the badges, a response, a mitigation, a notice of a findings event) never
+// does, so it reads the LAN's findings only.
+func (s *Service) WithPublic(ctx context.Context) context.Context {
+	return withPublic(ctx, s.publicSource())
+}
+
+// publicHolder carries the registered PublicSource in an atomic pointer.
+type publicHolder struct{ src PublicSource }
+
+// setPublicSource registers src (FindingHandlers.SetPublic); nil removes it.
+func (s *Service) setPublicSource(src PublicSource) {
+	if src == nil {
+		s.pub.Store(nil)
+		return
+	}
+	s.pub.Store(&publicHolder{src: src})
+}
+
+// publicSource is the registered source of the public issues; nil when none.
+func (s *Service) publicSource() PublicSource {
+	if h := s.pub.Load(); h != nil {
+		return h.src
+	}
+	return nil
+}
+
+// PublicCVEs is the CVEs of ctx's read (WithPublic) that a public target has a finding or a CVE to review of, in any state, sorted:
+// a CVE External exposure matched to an asset of the customer. None without a read.
+func (s *Service) PublicCVEs(ctx context.Context) ([]string, error) {
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, u := range ps.units {
+		out = append(out, u.f.CVE)
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
+}
+
+// public is the public findings of ctx's read (withPublic, WithPublic); none without one (a reader of devices: the badges of the
+// Devices page, a response, a mitigation, a notice of a findings event).
 func (s *Service) public(ctx context.Context) (*publicSet, error) {
 	r, _ := ctx.Value(publicKey{}).(*publicRead)
 	if r == nil {

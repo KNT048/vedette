@@ -156,7 +156,6 @@ type keptReads struct {
 	m       map[string]*keptEntry // the defaults, by key
 	order   []*keptEntry          // the defaults in keptDefaults' order
 	outside uint64                // FeedsMoved, DevicesChanged and PublicChanged calls
-	public  PublicSource          // External exposure's public issues (SetPublic); nil: none
 	person  uint64                // changes made in a person's request
 	seq     uint64                // computations started
 
@@ -547,16 +546,12 @@ func keptRead[T any, P interface {
 func (k *keptReads) setPublic(src PublicSource) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.public = src
+	k.svc.setPublicSource(src)
 	k.outside++
 }
 
-// publicSource is the registered source of the public issues; nil when none.
-func (k *keptReads) publicSource() PublicSource {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	return k.public
-}
+// publicSource is the registered source of the public issues (the service keeps it: its other readers read it too); nil when none.
+func (k *keptReads) publicSource() PublicSource { return k.svc.publicSource() }
 
 // PublicChanged says External exposure's public issues changed (a scan wrote them, a person handled or reopened one, an accepted
 // risk ran out, a target was deleted, the module was switched on or off): every kept answer is computed again, as after a pull

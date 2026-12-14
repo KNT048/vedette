@@ -443,7 +443,7 @@ type osvMemory struct {
 func osvSig(pkgs map[string]string) string {
 	h := sha256.New()
 	for _, k := range slices.Sorted(maps.Keys(pkgs)) {
-		fmt.Fprintf(h, "%s=%s\n", k, pkgs[k])
+		_, _ = fmt.Fprintf(h, "%s=%s\n", k, pkgs[k])
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

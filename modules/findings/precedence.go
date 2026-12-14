@@ -50,21 +50,6 @@ func (c LineCover) rank() sourceRank {
 	return rankVendor
 }
 
-// rankWho names a rank in a sentence.
-func rankWho(r sourceRank) string {
-	switch r {
-	case rankVendor:
-		return "the vendor's own statement"
-	case rankReviewedDatabase:
-		return "a reviewed advisory database"
-	case rankNVD:
-		return "NVD"
-	case rankThirdParty:
-		return "a third party's CVE record"
-	}
-	return "research"
-}
-
 // clashNote is the sentence of a pair the exception holds: higher states version ver not affected, lower (a source of a lower rank:
 // its name, or the CVE's ranges) states it affected. Nothing closes; a person decides.
 func clashNote(higher, lower, ver, cve string) string {

@@ -127,7 +127,10 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 		{"status unknown only", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unknown","versions":[{"version":"n/a","status":"unknown"}]}`, nil, 0},
 		{"package without vendor or product", `{"packageName":"gateway","collectionURL":"https://pypi.org","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]}`, nil, 0},
 		{"git commits", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`, nil, 1},
-		{"a change inside the range (a hotfix)", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"10.2.0","lessThan":"10.2.9","status":"affected","changes":[{"at":"10.2.5-h6","status":"unaffected"}]}]}`, nil, 1},
+		// a fix inside the range the range does not leave (a fix per release line, changeRows): the stretch before it, a row that only
+		// says "affected" (Range.Lost)
+		{"a change inside the range (a hotfix)", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"10.2.0","lessThan":"10.2.9","status":"affected","changes":[{"at":"10.2.5-h6","status":"unaffected"}]}]}`,
+			[]span{{si: "10.2.0", ee: "10.2.5-h6", fixed: "10.2.5-h6", def: k}}, 0},
 		// CVE JSON 5: the unaffected range is not affected, every other version is (complementEntry)
 		{"default affected with an unaffected range", `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"0","lessThan":"5.10","status":"unaffected"}]}`,
 			[]span{{si: "5.10", def: u}}, 0},
@@ -210,7 +213,7 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 			[]vspan{{span{si: "5.x, 4.5.x", ei: "5.x, 4.5.x", def: u}, "vendor:text"}}},
 		{"a wildcard end", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"5.15","lessThanOrEqual":"5.15.*","status":"affected","versionType":"semver"}]}`,
 			[]vspan{{span{si: "5.15", ei: "5.15.*", def: k}, "vendor:semver"}}},
-		{"hotfixes split the range", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"12.1.0","lessThan":"12.1.10-h2","status":"affected","changes":[{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.5","status":"affected"},{"at":"12.1.6-h3","status":"unaffected"},{"at":"12.1.7","status":"affected"}]}]}`,
+		{"hotfixes split the range (a WordPress add-on: the generic rules leave its changes)", `{"vendor":"Acme","product":"Gateway","collectionURL":"https://wordpress.org/plugins","packageName":"gateway","defaultStatus":"unaffected","versions":[{"version":"12.1.0","lessThan":"12.1.10-h2","status":"affected","changes":[{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.5","status":"affected"},{"at":"12.1.6-h3","status":"unaffected"},{"at":"12.1.7","status":"affected"}]}]}`,
 			[]vspan{{span{si: "12.1.0", ee: "12.1.4-h12", fixed: "12.1.4-h12", def: u}, "vendor:text"}, {span{si: "12.1.5", ee: "12.1.6-h3", fixed: "12.1.6-h3", def: u}, "vendor:text"},
 				{span{si: "12.1.7", ee: "12.1.10-h2", fixed: "12.1.10-h2", def: u}, "vendor:text"}}},
 		// affected except the unaffected ranges: the stretches between them (complementEntry), each to the start of the next range (its
@@ -225,7 +228,9 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 		{"one bad entry: the product's rows kept as stated", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.x","status":"affected"}]}`,
 			[]vspan{{span{si: "1.0", ee: "1.5", def: k}, "vendor:text"}, {span{si: "2.x", ei: "2.x", def: k}, "vendor:text"}}},
 		{"git commits only", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`, []vspan{}},
-		{"only some models", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, []vspan{}},
+		// the models' range is left out: the unread row names the product, of every system (a model is none the reader can tell)
+		{"only some models", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`,
+			[]vspan{{span{def: k}, UnreadNotation}}},
 		{"quotes and semicolons", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0') DROP TABLE x;--","status":"affected"},{"version":"3.x","status":"affected"}]}`,
 			// the first version is left out: the row kept is not the whole list, the unread row says so
 			[]vspan{{span{si: "3.x", ei: "3.x", def: k}, "vendor:text"}, {span{def: k}, UnreadNotation}}},
@@ -254,7 +259,8 @@ func TestParseCVERecord_StatedRowsBounded(t *testing.T) {
 	}
 	start := time.Now()
 	got, err := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"9.9","status":"affected","changes":[`+changes.String()+`]}]}`), "CVE-2026-1000")
-	if err != nil || len(got.Ranges) != 0 || got.Skipped != 1 || got.StatedDropped != 1 || time.Since(start) > 5*time.Second {
+	// only the unread row that says the vendor's word on the product was left out
+	if err != nil || len(got.Ranges) != 1 || !got.Ranges[0].Unread() || got.Skipped != 1 || got.StatedDropped != 1 || time.Since(start) > 5*time.Second {
 		t.Fatalf("hotfix flood: %d rows, skipped %d, dropped %d, %v", len(got.Ranges), got.Skipped, got.StatedDropped, err)
 	}
 	var products []string
@@ -266,7 +272,8 @@ func TestParseCVERecord_StatedRowsBounded(t *testing.T) {
 		products = append(products, fmt.Sprintf(`{"vendor":"Acme","product":"P%d","versions":[%s]}`, p, strings.Join(vs, ",")))
 	}
 	got, err = ParseCVERecord(record(strings.Join(products, ",")), "CVE-2026-1000")
-	if err != nil || len(got.Ranges) != 1800 || got.Skipped != 5 || got.StatedDropped != 1 {
+	// the fifth product keeps only the unread row that says its word was left out
+	if err != nil || len(got.Ranges) != 1801 || !got.Ranges[1800].Unread() || got.Ranges[1800].Product != "p4" || got.Skipped != 5 || got.StatedDropped != 1 {
 		t.Fatalf("record bound: %d rows, skipped %d, dropped %d, %v", len(got.Ranges), got.Skipped, got.StatedDropped, err)
 	}
 }
@@ -353,12 +360,16 @@ func TestParseCVERecord_Hostile(t *testing.T) {
 		t.Errorf("rejected: %+v %v", got, err)
 	}
 	h, err := ParseCVERecord(fixture(t, "cveorg/CVE-2026-0002-hostile.json"), "CVE-2026-0002")
-	if err != nil || len(h.Ranges) != 1 || h.Ranges[0].Vendor != "evil" || h.Skipped != 1 { // the gateway's NUL and SQL are refused, kept in no form
+	// the gateway's NUL and SQL are refused, kept in no form: its product only has the unread row that says its word was left out
+	if err != nil || len(h.Ranges) != 2 || !slices.ContainsFunc(h.Ranges, func(r Range) bool { return r.Vendor == "evil" }) ||
+		!slices.ContainsFunc(h.Ranges, func(r Range) bool {
+			return r.Unread() && r.Product == "gateway" && r.EndExcl == "" && r.StartIncl == ""
+		}) || h.Skipped != 1 {
 		t.Fatalf("hostile: %+v %v", h, err)
 	}
 	many := strings.TrimSuffix(strings.Repeat(`{"version":"1.0","status":"affected"},`, recordMaxVersions+1), ",")
-	if got, _ := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[`+many+`]}`), "CVE-2026-1000"); len(got.Ranges) != 0 || got.Skipped != 1 {
-		t.Errorf("too many versions: %+v", got)
+	if got, _ := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[`+many+`]}`), "CVE-2026-1000"); len(got.Ranges) != 1 || !got.Ranges[0].Unread() || got.Skipped != 1 {
+		t.Errorf("too many versions: %+v", got) // only the unread row that says the product's word was left out
 	}
 	long := `{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"CVE-2026-1000","state":"PUBLISHED"},"containers":{"cna":{"title":"` + strings.Repeat("é", 400) +
 		`","descriptions":[{"lang":"en","value":"a\u0000b` + strings.Repeat("x", 5000) + `"}],"references":[{"url":"javascript:alert(1)"},{"url":"https://example.com/a","tags":["Patch","x y","vendor-advisory"]}],` +

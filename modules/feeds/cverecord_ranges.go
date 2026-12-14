@@ -118,6 +118,17 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					if names := cpeProducts(a.CPEs); len(names) > 0 {
 						for _, n := range names { // its CPEs name the products (CPE 2.2, or more than one): only theirs are lost
 							lost[lostKey(n[0], n[1])] = true
+							if origin != OriginCNA {
+								continue
+							}
+							// and the CNA's word on them was left out: an unread row per system the entry names (leftOutSystems)
+							for _, sys := range leftOutSystems([]cnaAffected{a}) {
+								r := Range{CVE: cve, Origin: origin, Vendor: n[0], Product: n[1], VersionType: UnreadNotation, DefaultStatus: DefaultUnknown}
+								if sys != "" {
+									r.Platforms = []string{sys}
+								}
+								rows = append(rows, r)
+							}
 						}
 						lostIn[origin] = true
 					} else {
@@ -1187,7 +1198,11 @@ func entryRows(a cnaAffected, reads func(start, end string, incl bool) bool) (ro
 
 // entryVersions is entryRows for every platform of the entry.
 func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool) (rows []Range, complete, ok bool) {
-	if len(a.Versions) > recordMaxVersions {
+	changes := 0 // an entry's status changes, all its versions together: the work on them grows with their number and the rows'
+	for _, v := range a.Versions {
+		changes += len(v.Changes)
+	}
+	if len(a.Versions) > recordMaxVersions || changes > recordMaxVersions {
 		return nil, false, false
 	}
 	if cnaDefault(a.DefaultStatus) == DefaultAffected { // versions not listed are affected
@@ -1232,9 +1247,6 @@ func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool)
 		}
 		noted, ok := recordNotation(a, v, reads) // a CNA's own notation inside the fields (cverecord_notation.go)
 		if !ok {
-			return nil, false, false
-		}
-		if len(v.Changes) > recordMaxVersions {
 			return nil, false, false
 		}
 		for _, n := range noted {

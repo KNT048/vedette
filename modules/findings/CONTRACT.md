@@ -1493,7 +1493,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
     "X lessThan X" rows feeds sets aside beside NVD's), the unread row feeds keeps for a product whose statement it left out among
     them (`feeds.UnreadNotation`, one per system the left-out entries are limited to, every system when one is not: Foxit's
     "Versions 2026.2 and earlier" on macOS rules out no line on Windows). A record that names no such product says nothing of it,
-    and NVD's condition decides (a CNA container with more entries than the reader keeps names no product: one record in 122,000).
+    and NVD's condition decides, unless the product's own vendor wrote it (NVD's row `VendorCNA`) and the box keeps no row of the
+    record's CNA at all (none compared, `CNARow`, none set aside, none of a complete list): the reader could then tie none of its
+    words to a product (an entry naming none it can tell, a container of more entries than it reads), and the row reads as before.
     `TestGateShadow_NVDRunningOnMore`, feeds `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Then the matcher reads the row as not applying (No), whatever versions it lists: such rows reach the line through NVD's list
   (`nvdReaches`, `viaNVD`: `ruledOutByRunningOn`) even when they name exact releases only, and `decide` does not read them as a list

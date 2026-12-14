@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A range's status changes before its end (CVE JSON 5 changes[]) are read where both of the ways CNAs write them agree (changeRows):
@@ -63,9 +64,22 @@ func TestParseCVERecord_RangeChanges(t *testing.T) {
 	}
 }
 
-// A range of more changes than an entry may have versions is not read by the generic comparison (the work stays bounded).
+// An entry of more changes than it may have versions, in one range or spread over many, is not read by the generic comparison (the
+// work stays bounded: every change after an included end is compared with every row).
 func TestParseCVERecord_RangeChangesBounded(t *testing.T) {
 	t.Parallel()
+	var spread strings.Builder
+	for i := range recordMaxVersions {
+		if i > 0 {
+			spread.WriteString(",")
+		}
+		fmt.Fprintf(&spread, `{"version":"0","lessThanOrEqual":"1.%d","status":"affected","changes":[{"at":"9.1","status":"unaffected"},{"at":"9.2","status":"unaffected"}]}`, i)
+	}
+	start := time.Now()
+	got, err := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[`+spread.String()+`]}`), "CVE-2026-1000")
+	if err != nil || len(genericRows(got.Ranges)) != 0 || time.Since(start) > 10*time.Second {
+		t.Errorf("changes spread over every version: %d generic rows %v, want none", len(genericRows(got.Ranges)), err)
+	}
 	var b strings.Builder
 	for i := range recordMaxVersions + 1 {
 		if i > 0 {
@@ -77,7 +91,7 @@ func TestParseCVERecord_RangeChangesBounded(t *testing.T) {
 		}
 		fmt.Fprintf(&b, `{"at":"1.%d","status":"%s"}`, i+1, st)
 	}
-	got, err := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"9.0","status":"affected","changes":[`+b.String()+`]}]}`), "CVE-2026-1000")
+	got, err = ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"9.0","status":"affected","changes":[`+b.String()+`]}]}`), "CVE-2026-1000")
 	if err != nil || len(genericRows(got.Ranges)) != 0 {
 		t.Errorf("%d generic rows %v, want none", len(genericRows(got.Ranges)), err)
 	}

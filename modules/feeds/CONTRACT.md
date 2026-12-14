@@ -364,7 +364,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`leftOutSystems`; every system when an entry is limited to none or names a platform the reader cannot tell), reader `ranges-21`:
   it reaches findings among the vendor's rows the match does not compare (`MatchRead.VendorUnread`, its system as target_sw), so
   NVD's running-on condition never outranks a vendor's word the reader left out on the device's system (findings `vendorSpeaks`).
-  It is no row of the generic comparison; it names the product (`RangeCVEs`). A third party's left-out entry gets none.
+  An entry whose CPEs name its products but none the reader can key (CPE 2.2, or more than one: `cpeProducts`) gives each of those
+  products the unread row on the entry's systems. It is no row of the generic comparison; it names the product (`RangeCVEs`). A third
+  party's left-out entry gets none.
   `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Juniper's fixed release of each maintenance branch after lessThan ("22.3 before 22.3R2-S2, 22.3R3-S1") is one row per branch
   (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; a plain R fix starts its branch fixed and has none), so the Junos scheme reads
@@ -477,7 +479,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   included end ("0" lessThanOrEqual "6.5.5", "6.5.6" unaffected) a change to unaffected is read as an unaffected version alone
   (`highestAbove`, `lineFixOf`). A change of another status, a change to affected while the range is affected, changes that do not
   order strictly inside the range by their leading numbers (a hotfix build "3.0.5-h2" beside "3.0.5", a commit), a product with a
-  version scheme, or more changes than `recordMaxVersions` leave the entry unread, as before (its product's rows `record-lost`). A
+  version scheme, or more changes than `recordMaxVersions` in the whole entry (its versions together) leave the entry unread, as before (its product's rows `record-lost`). A
   WordPress add-on's entry (a CNA that writes them, Patchstack, WPScan or Wordfence, or a collection on wordpress.org, ThemeForest or
   CodeCanyon, `wordpressEntry`) keeps the reading of reader `ranges-20`: its product's name can be a device's software's ("Brave"),
   and only a fix at its end is read. `TestParseCVERecord_RangeChanges`, `TestParseCVERecord_RangeChangesBounded`,

@@ -13,9 +13,9 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useOutcomeWords } from '@/components/common/ActionResult'
-import { ChevronRight, Inbox, Search } from 'lucide-react'
+import { Inbox, Search } from 'lucide-react'
 import { CveRow, DeviceRow, FixRow, ListActions, ListHead, ListSkeleton, ListTable, ShowMore } from '@/components/common/ListTable'
-import { ListToolbar } from '@/components/common/ListParts'
+import { ExpandToggle, ListToolbar } from '@/components/common/ListParts'
 import { FilterChips } from '@/components/common/FilterChips'
 import { Drawer, DrawerSection } from '@/components/common/Drawer'
 import { EmptyState, QueryState } from '@/components/common/States'
@@ -66,6 +66,8 @@ type Device = { device: DeviceRef; items: Item[]; all: Item[]; lines: Line[] }
 const EMPTY_GROUPS: DistroGroup[] = []
 const BANDS = ['critical', 'high', 'medium', 'low', 'none'] as const
 const worstOf = (rows: PossibleRow[]) => BANDS.find((b) => rows.some((r) => r.severity?.band === b)) ?? null
+/** The worst severity of a group of items: of the rows that are not waiting when it has any, else of the waiting rows (which have scores too). */
+export const severityOf = (items: Item[]) => worstOf((items.some((i) => i.state !== 'waiting') ? items.filter((i) => i.state !== 'waiting') : items).map((i) => i.r))
 const fmt = (n: number) => n.toLocaleString('en-US')
 /** CVE rows a line shows before "Show all". */
 const FIRST = 8
@@ -227,13 +229,17 @@ function DistroCountLines({ groups, devices }: { groups: DistroGroup[]; devices:
         const cves = t('nr.distro.cves', { count: left, n: fmt(left) })
         return (
           <div key={key} className="rounded-md border border-rule px-3 py-2 text-sm" data-testid="distro-waiting-line">
-            <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={isOpen} onClick={() => toggle(key)}>
-              <ChevronRight aria-hidden className={cn('size-4 shrink-0 text-faint transition-transform', isOpen && 'rotate-90')} />
-              <span>{devices ? t('nr.distro.across', { distro: g.distribution, release: g.release, cves, devices: t('nr.distro.devices', { count: g.device_count }) })
+            <div className="flex items-start gap-1">
+              <ExpandToggle open={isOpen} onToggle={() => toggle(key)} label={t('nr.distro.toggle', { distro: g.distribution, release: g.release })} />
+              <span className="min-w-0 py-1">{devices ? t('nr.distro.across', { distro: g.distribution, release: g.release, cves, devices: t('nr.distro.devices', { count: g.device_count }) })
                 : t('nr.distro.line', { distro: g.distribution, release: g.release, cves })}</span>
-            </button>
+            </div>
             {isOpen ? (
-              <div className="mt-2 grid gap-1 pl-6 text-meta text-muted">
+              <div className="mt-1 grid gap-1 pl-9 text-meta text-muted">
+                {devices && g.devices.length ? (
+                  <p>{g.devices.map((d, i) => <Fragment key={d.id}>{i ? ' · ' : ''}<Link to={`/devices/${encodeURIComponent(d.id)}?tab=possible`} className="link">{d.name}</Link></Fragment>)}
+                    {g.devices_more ? ` · ${t('nr.distro.more', { n: fmt(g.devices_more) })}` : ''}</p>
+                ) : null}
                 {devices ? <p>{t('nr.distro.daily', { distro: g.distribution })}</p> : null}
                 <p>{packages.map((p) => `${p.name} ${fmt(p.left)}`).join(' · ')}{g.packages_total > g.packages.length ? ` · ${t('nr.distro.more', { n: fmt(g.packages_total - g.packages.length) })}` : ''}</p>
               </div>
@@ -260,14 +266,13 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
   const asks = l.items.filter((i) => i.state === 'you').map((i) => i.r)
   const need = asks.length ? inputOf({ ...l.line, rows: asks }) : null
   // the severity comes from the rows that are not waiting; an exploited row marks its line wherever it waits
-  const decided = l.items.filter((i) => i.state !== 'waiting').map((i) => i.r)
   const exploited = l.items.filter((i) => i.r.exploited).length
   // a platform question opens in the list's host: the line leaves the list once it is answered, the dialog stays on the result
   const ask = usePlatformAsk()
   const askFor = (n: Exclude<LineInput, null>) => (n === 'platform' && ask ? ask.ask(l.line.rows) : setInput(n))
   return (
     <FixRow title={title} note={<span title={full}>{[full !== title ? full : '', exploited ? t('possible.line.exploited', { count: exploited }) : ''].filter(Boolean).join(' · ')}</span>}
-      status={exploited ? 'exploited' : 'update_recommended'} severity={worstOf(decided)} count={l.items.length} open={open} onToggle={onToggle}>
+      status={exploited ? 'exploited' : 'update_recommended'} severity={severityOf(l.items)} count={l.items.length} open={open} onToggle={onToggle}>
       {l.items.slice(0, shown).map((it) => (
         <CveRow key={rowKey(it.r)} cve={it.r.cve} label={t('nr.openOf', { cve: it.r.cve })} status={it.r.exploited ? 'exploited' : 'update_recommended'} severity={it.r.severity}
           note={it.r.distro_pending && it.r.exploited ? <span className="whitespace-normal">{short(it.r, it.state)}</span> : short(it.r, it.state)} active={openId === rowKey(it.r)} onOpen={() => onOpen(it)} action={<RowAction it={it} onConfirm={onConfirm} />} />
@@ -297,11 +302,10 @@ function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onS
   const answers = d.all.filter((i) => i.state === 'confirm').map((i) => i.r)
   const checkable = d.all.filter((i) => i.state !== 'confirm' && i.r.checkable).length
   const key = `device:${d.device.id}`
-  const decided = d.items.filter((i) => i.state !== 'waiting').map((i) => i.r)
   const exploited = d.items.filter((i) => i.r.exploited).length
   return (
     <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
-      status={exploited ? 'exploited' : undefined} severity={worstOf(decided)} count={d.items.length}
+      status={exploited ? 'exploited' : undefined} severity={severityOf(d.items)} count={d.items.length}
       aside={<StateBar items={d.all} />}
       actions={<>
         <CheckWithAiButton device={d.device.id} count={checkable} />

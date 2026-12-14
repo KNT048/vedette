@@ -9,6 +9,7 @@ import { server } from '@/test/server'
 import { renderApp } from '@/test/render'
 import { DeviceFindingsLine } from './DevicePanel'
 import { reviewRows } from './api'
+import { severityOf } from './NeedsReview'
 import { possibleCounts } from './possibleMocks'
 import type { PossibleCounts, PossibleRow } from './types'
 
@@ -22,6 +23,7 @@ const row = (cve: string, over: Partial<PossibleRow> = {}): PossibleRow => ({
 const ubuntu = (over: Partial<PossibleCounts['distro_waiting'][number]> = {}): PossibleCounts['distro_waiting'][number] => {
   const g = {
   distribution: 'Ubuntu', release: '26.04', count: 603, exploited: 2, device_count: 3,
+  devices: [{ id: 'a-web01', name: 'WEB-01' }, { id: 'a-web02', name: 'WEB-02' }, { id: 'a-web03', name: 'WEB-03' }], devices_more: 0,
   packages: [{ name: 'linux', count: 419, exploited: 1 }, { name: 'busybox', count: 36, exploited: 0 }, { name: 'python3.14', count: 22, exploited: 0 }, { name: 'curl', count: 1, exploited: 1 }], packages_total: 14, ...over,
   }
   return { rows: g.count - g.exploited, exploited_rows: g.exploited, ...g }
@@ -59,10 +61,17 @@ describe('CVEs the distribution has not assessed', () => {
     renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     const header = (await within(s).findByText('Kernel 7.0.0', {}, T)).closest('button')!
-    // one exploited, critical CVE is in the line, but it waits: the line is marked exploited (its row stays apart because it is), and the
-    // severity comes from the rows that are not waiting
+    // one exploited, critical CVE is in the line, but it waits: the line is marked exploited (its row stays apart because it is), and a line
+    // of waiting rows only takes their worst severity, never "No score"
     expect(header).toHaveTextContent(/1 exploited/i)
-    expect(header).not.toHaveTextContent(/critical/i)
+    expect(header).toHaveTextContent(/critical/i)
+    expect(header).not.toHaveTextContent(/no score/i)
+  })
+
+  it('a group of waiting rows only takes their worst severity; a mixed one takes the severity of the rows that are not waiting', () => {
+    const low = { band: 'low', score: 3.1, version: '3.1', vector: 'v' } as const
+    expect(severityOf([{ r: row('CVE-1', { severity: low }), state: 'waiting' }, { r: row('CVE-2'), state: 'waiting' }])).toBe('critical')
+    expect(severityOf([{ r: row('CVE-1', { severity: low }), state: 'you' }, { r: row('CVE-2'), state: 'waiting' }])).toBe('low')
   })
 
   it('with only the count line in Waiting, the default chip is not Waiting: Nothing needs you, with the count line', async () => {
@@ -105,10 +114,14 @@ describe('CVEs the distribution has not assessed', () => {
   })
 
   it('Needs review across devices: one line per distribution and release with the devices it is on', async () => {
-    serve(waitingRows, [ubuntu(), ubuntu({ distribution: 'Debian', release: '12', count: 20, exploited: 0, device_count: 1, packages: [{ name: 'openssl', count: 20, exploited: 0 }], packages_total: 1 })])
+    serve(waitingRows, [ubuntu({ device_count: 5, devices_more: 2 }), ubuntu({ distribution: 'Debian', release: '12', count: 20, exploited: 0, device_count: 1, packages: [{ name: 'openssl', count: 20, exploited: 0 }], packages_total: 1 })])
     renderApp('/findings?tab=review&show=waiting')
     const lines = await screen.findAllByTestId('distro-waiting-line', {}, T)
-    expect(lines.map((l) => l.textContent)).toEqual(['Ubuntu 26.04: 601 CVEs not assessed on 3 devices', 'Debian 12: 20 CVEs not assessed on 1 device'])
+    expect(lines.map((l) => l.textContent)).toEqual(['Ubuntu 26.04: 601 CVEs not assessed on 5 devices', 'Debian 12: 20 CVEs not assessed on 1 device'])
+    // one click on the first line names its devices, each linking to its maybe-affected tab, and how many more there are
+    await userEvent.click(within(lines[0]!).getByRole('button'))
+    expect(within(lines[0]!).getByRole('link', { name: 'WEB-01' })).toHaveAttribute('href', '/devices/a-web01?tab=possible')
+    expect(lines[0]).toHaveTextContent('and 2 more')
   })
 
   it('an exploited CVE names the distribution and release of its own row; the device page link says what the CVEs wait on', async () => {

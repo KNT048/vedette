@@ -1582,6 +1582,7 @@
       "coveredMove": "Needs a supported release"
     },
     "distro": {
+      "toggle": "Show the devices and packages of {{distro}} {{release}}",
       "cves_one": "{{n}} CVE",
       "cves_other": "{{n}} CVEs",
       "devices_one": "{{count}} device",

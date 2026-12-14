@@ -346,6 +346,9 @@ func (r *wpReader) read(ctx, wctx context.Context, j fetchJob, page *wpPage, com
 	get := func(path string) (wpAnswer, error) { return r.get(ctx, wctx, j, path, every, &fails) }
 	var ask []WPComponent
 	for _, c := range comps {
+		if c.OnlyIfLinked && !page.seen(c) {
+			continue // known only from a CVE record: not asked unless the page links to it
+		}
 		if skipsPath(o, c.path()) {
 			site.SkippedByPath++
 		} else {

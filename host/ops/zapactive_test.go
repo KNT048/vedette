@@ -87,8 +87,9 @@ func TestZapActive_NeverAnotherHost(t *testing.T) {
 				t.Errorf("%s: %s is in scope", re, u)
 			}
 		}
-		// "http": the context's URL, its include path, the consoles' exclude (zapNeverRE), the spider's URL
-		if strings.Count(plan, "context: page") != 2 || strings.Count(plan, "- name: ") != 1 || strings.Count(plan, "http") != 4 {
+		// "http": the context's URL, its include path, the URL words' exclude (zapGuardURLRE), the consoles' exclude (zapNeverRE),
+		// the spider's URL (and the link guard's script type, httpsender)
+		if strings.Count(plan, "context: page") != 2 || strings.Count(plan, "- name: ") != 1 || strings.Count(plan, "http")-strings.Count(plan, "httpsender") != 5 {
 			t.Fatalf("the spider and the active scan must run in the page's one context, on its one URL: %s", plan)
 		}
 	}

@@ -317,6 +317,9 @@ func briefRanges(rows []Range) (out []BriefRange, from string, complete bool) {
 		if counts && r.Origin != OriginNVD && r.DefaultStatus != DefaultAffected && r.DefaultStatus != DefaultUnaffected {
 			complete = false
 		}
+		if r.Origin == OriginNVD { // the operating systems alone: the reader's mark of a condition with more (PlatformsMore) names none
+			r.Platforms = slices.DeleteFunc(slices.Clone(r.Platforms), func(p string) bool { return p == PlatformsMore })
+		}
 		out = append(out, BriefRange{Range: r, Counts: counts, Versions: rangeVersions(r)})
 	}
 	schemeWords(out)

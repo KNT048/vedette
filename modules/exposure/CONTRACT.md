@@ -482,7 +482,18 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   build are attacked too) only when its spider posts forms (the disruptive rules with the data-change group) and the target is not
   gentle (`ScanTarget.WebAjax`): it clicks links, buttons and form fields, never an element whose label, link, class or icon names
   a destructive word; the host runs it only on a box with the memory for it, read right before the run (host INV-31a), and says
-  what became of it (`WebScan.Ajax`); the probe log's tool says whether it may run before anything is sent. A page attacked
+  what became of it (`WebScan.Ajax`); the probe log's tool says whether it may run before anything is sent. Every pass, passive
+  and active, runs the host's link guard (host spec §6.15): no spider, AJAX spider or active rule requests a link or form whose
+  label or address says it deletes, resets or signs out, nor any URL with an address word (`GuardURLWords`, the host's own)
+  (measured: the passive pass alone followed a test app's "Reset DB" link and dropped its database), and a guard that did not keep
+  working stops the run's requests. Core keeps open an issue seen at a URL the guard left out (`WebScan.GuardSkipped`,
+  `Content.WebGuardSkips`: the issue's path is the skip's path in any case; the host keeps a skip with a query only when ZAP never
+  requested its path; a partial skip, the root or the page whose destructive form's submission was blocked, keeps only an active
+  rule's issue) or, on a site whose pass ran the guard (`WebGuardSites`), at a path with an address word; closes no web issue
+  of a page whose guard is not `armed` (`WebGuardFailed`, with the page's line: it did not start, failed, stopped, or left out more
+  than it can list); and says in one line of the run how many links were left out with at most three of their paths, never a query
+  or a segment that may be a token (`TestWebGuard_ALinkTheGuardLeftOutKeepsItsIssueOpen`,
+  `TestWebGuard_APathWithAnAddressWordKeepsItsIssueOpen`, `TestWebGuard_OneLineSaysWhatWasLeftOut`). A page attacked
   without it says why in one line, with the memory the host read and the least it runs it with (its own numbers), or that its
   browser loaded nothing. Every active alert of a pass that ran it, and every passive alert of a one-run page that the passive
   report written before the browser started does not have (`markAjax`: all of them when that report is missing), carries

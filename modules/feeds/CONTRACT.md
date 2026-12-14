@@ -416,6 +416,24 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   started and this one finished marks nothing, so the next pull walks again; a box whose rows this reader wrote owes none.
   `TestParseNVD_KeepsTheHardwareOfARunningOnCondition`, `TestNVDHardware_StoredAndReadWithTheRow`,
   `TestNVDHardware_AWalkIsOwedOnceForRowsWrittenBefore`, `TestNVDHardware_AWalkAnOlderBuildStartedIsReadAgain`.
+  NVD's operating systems of a configuration's "running on" condition (`NVDRecord.Platforms`, `feeds_cve_range.platforms`: the
+  vendor:product of each operating-system CPE, at most `nvdMaxPlatforms`) end with `PlatformsMore` ("*") when the condition holds
+  anything else: an application the product runs with, a negated node, a name the reader cannot read, more systems than it keeps, or
+  hardware in the systems' own node ("on Windows or on device H"), so a list of systems is never read as the whole environment when it is not; hardware is kept apart, as above. A row this reader
+  wrote has `platforms_read` 1 (`Range.PlatformsRead`, `AffectedRow.PlatformsRead`, `KevAffected`, `Range.MatchRow`); a row
+  written before reads it NULL (its systems may lack the condition's applications), and a stored value that does not read is
+  `["*"]` for a row read whole and none for one written before. Findings rules out a row whose condition names only systems of other
+  families than the device's agent reports (findings INV-14vr). A record whose condition's systems changed is news
+  (`sameNVDRanges`), and so is one read again whose row was written before with systems in its condition; neither the mark nor the
+  flag stamps the row (`readChunkRanges`), so the reader's change does not make every kept match and research look changed (the
+  match reads the rows themselves). The brief lists the systems without the mark. `nvdReader` is "nvd-3": a box with an NVD row
+  written before (`hardware` or `platforms_read` NULL) reads NVD's whole set once (`walkReaderOwed`), as for the hardware. So that
+  the vendor's word on its product's systems still ranks above NVD's condition, `MatchReads` hands findings the rows of the
+  product's own CNA that the generic comparison does not read (`MatchRead.VendorUnread`, as `Range.RecordRow` names them: a vendor
+  findings reads with rules of its own, a range in the vendor's notation, and beside NVD's rows the "X lessThan X" rows
+  `describedAside` sets aside), for their names and systems only.
+  `TestParseNVD_MarksARunningOnConditionWithMoreThanSystems`, `TestNVDPlatforms_StoredAndReadWithTheRow`,
+  `TestNVDPlatforms_AWholeReadIsOwedForRowsWrittenBefore`, `TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead`.
   When the reader cannot keep an entry of a product (it gives no generic row: an "unspecified", "n/a" or unknown-status version and no
   defaultStatus, or the product's entries do not read; or an affected version of it names no version beside its ranges), every
   generic row of that product in the record, named by its CPE or by its own words (`lostKey`), is stored with version_type

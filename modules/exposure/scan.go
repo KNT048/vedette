@@ -238,7 +238,7 @@ func sanitize(c Content) Content {
 		Services: sanitizeServices(c.Services), Templates: sanitizeTemplates(c.Templates, sanitizeServices(c.Services)), Checks: sanitizeChecks(c.Checks), NotChecked: sanitizeNotChecked(c.NotChecked), WebFindings: sanitizeWeb(c.WebFindings),
 		Greenbone: sanitizeGreenbone(c.Greenbone), Scripts: sanitizeScripts(c.Scripts), WebPages: sanitizeWebPages(c.WebPages), WebActivePages: sanitizeWebPages(c.WebActivePages), WebDisruptivePages: sanitizeWebPages(c.WebDisruptivePages),
 		WebAjaxPages: sanitizeWebPages(c.WebAjaxPages), WebActiveAjaxPages: sanitizeWebPages(c.WebActiveAjaxPages), WebNoAjaxPages: sanitizeWebPages(c.WebNoAjaxPages),
-		WebSkippedRules: slices.Clone(c.WebSkippedRules), WebRoughRules: slices.Clone(c.WebRoughRules), WebSkippedPaths: slices.Clone(c.WebSkippedPaths), TemplatesRan: boundedKeys(c.TemplatesRan), ScriptsRan: boundedKeys(c.ScriptsRan), Probed: probed,
+		WebSkippedRules: slices.Clone(c.WebSkippedRules), WebRoughRules: slices.Clone(c.WebRoughRules), WebSkippedPaths: slices.Clone(c.WebSkippedPaths), WebGuardSites: slices.Clone(c.WebGuardSites), WebGuardSkips: slices.Clone(c.WebGuardSkips), WebGuardFailed: slices.Clone(c.WebGuardFailed), TemplatesRan: boundedKeys(c.TemplatesRan), ScriptsRan: boundedKeys(c.ScriptsRan), Probed: probed,
 		WebComponents: webComponents, WordPressSites: wpSites, Blocked: sanitizeBlocked(c.Blocked), PagesRead: sanitizePagesRead(c.PagesRead)}
 }
 

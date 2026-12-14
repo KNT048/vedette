@@ -36,6 +36,7 @@ const DEFS: Def[] = [
   { id: 'windows-releases', name: 'Windows releases', kind: 'vulnerabilities', format: 'lines', url: 'https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information', license: "Facts from Microsoft's public Windows release information pages, Microsoft Terms of Use. Not endorsed by Microsoft.", records: 6 },
   // Vendor statements per release line (which lines a CVE affects), and release-line support and first release dates (never a CVE verdict on their own)
   { id: 'oracle-cpu-csaf', name: 'Oracle release lines', kind: 'vulnerabilities', format: 'json', url: 'https://www.oracle.com/a/tech/docs/security-alerts/oracle-cpu-csaf-rss.xml', license: 'Oracle Critical Patch Update, Critical Security Patch Update and Security Alert CSAF documents (TLP:WHITE), Oracle Terms of Use. Facts only: CVE ids, release lines and the newest affected release; no text is kept.', records: 348 },
+  { id: 'openjdk-advisories', name: 'OpenJDK release lines', kind: 'vulnerabilities', format: 'json', url: 'https://github.com/KNT048/vedette-feed/releases/latest/download/openjdk.json', license: "Facts from the OpenJDK Vulnerability Group's advisories (openjdk.org), read by the Vedette project from pages it saves by hand and published signed in its feed releases on GitHub; the box never reads openjdk.org. Facts only: CVE ids, release trains and the newest affected release of each; no text is kept.", records: 261 },
   { id: 'nodejs-security-wg', name: 'Node.js release lines', kind: 'vulnerabilities', format: 'json', url: 'https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json', license: 'MIT, Node.js security working group (nodejs/security-wg). Facts only: CVE ids and the affected and patched release lines.', records: 186 },
   // Reviewed ecosystem databases (below the vendor's word, above NVD): GitHub's reviewed advisories and the Go vulnerability database, per Go module of a catalogue product
   { id: 'dotnet-releases', name: '.NET releases', kind: 'vulnerabilities', format: 'json', url: 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json', license: 'MIT, .NET release metadata (github.com/dotnet/core), Copyright (c) .NET Foundation and Contributors. Facts only: release lines, releases, their dates and the CVE ids each release fixes.', records: 294 },
@@ -91,6 +92,7 @@ const HELD: Record<string, string> = {
   'alma-osv': 'Counts one record per package, release and CVE: 236 exploited CVEs.',
   'redhat-vex': 'Counts one record per package, release and CVE: 119 exploited CVEs and 1,761 other CVEs.',
   'oracle-cpu-csaf': 'Per release line, 186 catalogue CVEs (1,216 line statements).',
+  'openjdk-advisories': 'Per release line, 214 catalogue CVEs (1,180 line statements).',
   'nodejs-security-wg': 'Per release line, 160 catalogue CVEs (412 line statements).',
   'dotnet-releases': 'Per release line, 147 catalogue CVEs (816 line statements).',
   'osv-go': 'Reviewed affected ranges of 24 catalogue CVEs (24 ranges).',

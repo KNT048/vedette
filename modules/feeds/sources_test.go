@@ -19,7 +19,7 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 		"learn.microsoft.com":                        true, // Microsoft's Windows release information pages
 		"osv-vulnerabilities.storage.googleapis.com": true, // OSV.dev's Alpine all.zip, only while a device states Alpine
 		"security.access.redhat.com":                 true, // Red Hat's CSAF VEX documents and their list, only while a device states the Red Hat family
-		"github.com":                                 true, // the CVE Program's cvelistV5 release files (which redirect to GitHub's file host) and record files
+		"github.com":                                 true, // the CVE Program's cvelistV5 release files and record files, the project's signed OpenJDK facts (release files redirect to GitHub's file host)
 		"gitlab.com":                                 true, // the Exploit-DB index (OffSec's public exploitdb repository)
 		"codeload.github.com":                        true, // the PoC-in-GitHub index as one archive
 		"api.msrc.microsoft.com":                     true, // Microsoft's list of the CVEs it flags exploited (Security Update Guide)
@@ -59,6 +59,9 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 		if s.ID == oracleLineFeedID { // Oracle's documents: an RSS and a conditional GET per document (304 when unchanged) every 6 hours
 			want = 6
 		}
+		if s.ID == openjdkFeedID { // the OpenJDK facts (about 50 kB and a signature), only while a device runs Java: an out-of-band advisory within hours
+			want = 6
+		}
 		if s.ID == dropFeedID { // Spamhaus asks for at most one download a day
 			want = 24
 		}
@@ -83,8 +86,8 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 			t.Errorf("%s: dedicated decoder must not carry a parser", s.ID)
 		}
 	}
-	if len(seenID) != 38 {
-		t.Fatalf("expected the 38 built-ins of sourcesMock.ts, got %d", len(seenID))
+	if len(seenID) != 39 {
+		t.Fatalf("expected the 39 built-ins of sourcesMock.ts, got %d", len(seenID))
 	}
 }
 

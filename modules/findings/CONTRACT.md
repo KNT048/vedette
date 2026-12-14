@@ -453,17 +453,27 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the source is fresh and its statement not older than the CVE, and no NVD row covers the version; a convention row of the source (`explicit` false: Oracle's "a line the document assessed and does not list") holds
   under the same freshness, date and NVD conditions. A version past the vendor's affected releases of the line is fixed only for the builds
   the source numbers (`LineCover.Builds`: Oracle's own Java, not Temurin's 8u492); for another build it decides nothing. A statement
-  limited to some builds (`LineCover.OnlyBuilds`: a CVE in Oracle's installer or JavaFX in Java 8) says nothing about another build. A version the
-  product's version scheme does not read after its `version_map` decides nothing. Where the scheme reads the version and a row's bound, they
-  are compared in it, and a patch build the bound states counts (`versionscheme.ComparePatch`: Oracle's 8u511b33 is after 8u511 with no
-  or an earlier build, before 8u521; a bound with no build is the whole release). A line the vendor no longer assessed, a status that is
+  limited to some builds (`LineCover.OnlyBuilds`: a CVE in Oracle's installer or JavaFX in Java 8; every statement of the OpenJDK
+  advisories, which speak for the builds of OpenJDK's source but not Oracle's own) says nothing about another build, nor about a build
+  no name tells. The build is the one the row's display names by the catalogue's patterns, else the one its package's name names
+  (`lineProduct`, `productid.BuildOf`: an agent's package row keeps the product's name as its display, Temurin's `temurin-17-jre` reads
+  "Java SE"). The OpenJDK advisories' fix holds only for the builds that number their releases as OpenJDK does (line-sources.json
+  `builds`: Temurin, Zulu, Microsoft, Liberica, Semeru, Red Hat, OpenJDK; Corretto writes its build in the fourth number,
+  1:17.0.20.8-1, so it is affected below a train's release and never fixed past it). A version the product's version scheme does not
+  read after its `version_map` decides nothing (Java reads up to five numbers, JEP 322: OpenJDK's out-of-band 17.0.21.0.3, Temurin's
+  17.0.21.1.0). Where the scheme reads the version and a row's bound, they are compared in it, and a patch build the bound states counts
+  (`versionscheme.ComparePatch`: Oracle's 8u511b33 is after 8u511 with no or an earlier build, before 8u521; a bound with no build is
+  the whole release). A version written with fewer numbers than a bound and equal to it on every number it has (`shortOf`: 17.0.20
+  against 17.0.20.1, as Temurin's Windows name "… 17.0.20.1+1" reads through the catalogue's three-number pattern) is not placed
+  against that bound: outside the row's other bounds it is outside, otherwise nothing is decided, for every line source. A line the vendor no longer assessed, a status that is
   not public yet, and a row limited to some platforms decide nothing: the CVE record's own statement decides as before. A distribution's
   package is read here only where the matcher reads it as its upstream release (`judgedUpstream`: Alpine's package of a CVE its data
   names no fix of, compared by its upstream version as NVD's ranges compare it): the match reads the line source for it as for NVD's
   ranges (a finding, or no question), but the line source's proof speaks for the upstream build only, so the closing gate holds the
   package's pair (`origin_other_build`), as it holds NVD's; the fix named is the distribution's update of the package
   (`distro_update`, never the upstream release) and the evidence says so. Any other distribution's build is never read here. `TestLineJudge_EveryVerdict`, `TestLineJudge_EvidenceFixAndOrigin`, `TestLineJudge_OracleJava`,
-  `TestLineJudge_OracleTexts`, `TestLineJudge_OracleOwnBuildPart`, `TestConventionClears_NeverALineOutOfSupport`.
+  `TestLineJudge_OracleTexts`, `TestLineJudge_OracleOwnBuildPart`, `TestConventionClears_NeverALineOutOfSupport`,
+  `TestLineJudge_OpenJDKAdvisories`, `TestLineJudge_OpenJDKBesideOracle`, `TestLineContains_ShortVersion`.
   The line sources are read by rank (M-13a): the sources of the highest rank that state something about the version decide, the
   rules above applying within a rank. A source listing `osv_ranges` (a reviewed ecosystem database: GitHub's reviewed advisories and the
   Go vulnerability database, feeds `osv-go`) states the affected ranges of the product's module, not release lines (`rangeVerdict`): a

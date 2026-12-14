@@ -581,8 +581,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   whole list again as before (`TestCVERecords_ReaderChangeWithoutCopiesReadsTheWholeList`); that read keeps the copies.
 - **INV-40** Vendor statements per release line come from line sources declared in `content/catalog/line-sources.json` (the feed, its
   catalogue products, what a listed row states (`semver_range`, `last_affected`) and what a line it does not list means:
-  `unaffected_if_supported`, `unaffected_if_assessed` or `unknown`; the builds whose releases it numbers; how a CSAF document names the
-  product), never from per-product code. The Node.js security working group's index (`nodejs-security-wg`) is read into `feeds_line_cve` (the source
+  `unaffected_if_supported`, `unaffected_if_assessed` or `unknown`; the builds whose releases it numbers and the builds it speaks for at
+  all (`only_builds`); how a CSAF document names the product), never from per-product code. The Node.js security working group's index (`nodejs-security-wg`) is read into `feeds_line_cve` (the source
   speaks about the CVE for the product, with the day of its statement and the advisory link) and `feeds_line_status` (one row per
   release line its vulnerable range names: from the start it gives, up to the release its patched range gives for that line; limited to
   the platforms the entry names). An entry whose ranges do not read, name one line twice or disagree is dropped whole and counted, never
@@ -659,6 +659,22 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   D (9.0.23, 9.0's last release, did not list CVE-2026-118747, which affected 9.0) and no channel not read has a release on or after D.
   A statement is dated D and links the release notes of the first release that lists the CVE. `TestDotnetStatements_RealDays`,
   `TestDotnetParse_FailsClosed`, `TestDotnetPull`.
+  The OpenJDK Vulnerability Group's advisories (`openjdk-advisories`, on by default, every 6 hours, rank `vendor`, listed
+  `last_affected`, absent `unknown`; `lines_openjdk.go`) are never read from openjdk.org (its terms of use allow no automated access):
+  the project's aggregator reads the pages a person saved (`cmd/vedette-feed aggregate --openjdk-dir`) into `openjdk.json`
+  (`core/openjdkfacts`: per advisory its day and the newest affected release of each train it names, per CVE the trains it affects; a
+  CVE several advisories list, a row that marks no train and a train only the sentence or only the matrix names are left out), which
+  the release key signs (statement header `vedette openjdk facts v1`, the version, the SHA-256 of the file) and the feed repository's
+  latest GitHub release carries. The box fetches the file and its `.minisig` only while a device runs (yes or maybe) a product the
+  source speaks for (`osvNeeds`, `deviceLineFeeds`: otherwise nothing is fetched, the rows stay, the Feeds page and the readiness panel
+  say it is not needed), each read whole under its cap (4 MiB, 4 KiB; GitHub's release download may redirect to its asset host), and
+  reads the file only after `Deps.VerifyRelease` (the release keys pinned in the build) accepts the signature over its statement; a
+  missing or other signature, a file that does not parse whole (`openjdkfacts.Parse`: unknown fields, caps, order, a CVE twice), or a
+  version older than the one applied (`feeds_source.catalog_version`) fails the pull and keeps what is stored. Each CVE is one
+  statement dated by its advisory and linking it, limited to line-sources.json `only_builds` (every build of OpenJDK's source but
+  Oracle's own, which Oracle's CSAF speaks for), with one explicit row per train the advisory names: `affected` up to the train's
+  release read through the product's `version_map` ("8u512" = 1.8.0_512), or `unaffected`; a train whose release the product's
+  scheme does not read, or reads as another release line, gives no row (counted). `TestOpenJDKStatements`, `TestOpenJDKLinesPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

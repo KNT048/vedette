@@ -113,6 +113,10 @@ type Deps struct {
 	// is running already, which then picks the request up at its next turn (lanes.go). nil: the jobs run on their timers only, and a
 	// CISA list load pulls the NVD and CVE records of its new entries itself (tests).
 	Wake func(job string)
+	// VerifyRelease checks a detached minisign signature over a statement the module built from a file it downloaded, with the release
+	// keys pinned in the build (wiring: internal/release's VerifyContent): the OpenJDK facts (lines_openjdk.go) are read only after it
+	// accepts their signature. nil: such a source is refused (tests that do not read it).
+	VerifyRelease func(msg, sig []byte) error
 }
 
 // Service is the module: the pull logic, the jobs and the data the handlers read. Build it with NewService,

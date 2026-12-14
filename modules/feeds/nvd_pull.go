@@ -134,7 +134,7 @@ func (s *Service) live(ctx context.Context, r sourceRow) sourceRow {
 		}
 		return r
 	}
-	if r.ID == osvGoFeedID && r.Enabled { // fetched only while a device runs a product it is read for
+	if deviceLineFeeds[r.ID] && r.Enabled { // fetched only while a device runs a product it is read for
 		if note := s.distroNote(r.ID); note != "" {
 			switch {
 			case r.Status == "error" && r.Error != nil:

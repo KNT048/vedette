@@ -223,6 +223,23 @@ func TestJava(t *testing.T) {
 		{"17 before", "17.0.13+11", "", Affected, "17.0.14", "same train"},
 		{"21", "21.0.2", "", NotAffected, "", "a later train"},
 	})
+	// five numbers (JEP 322): OpenJDK's out-of-band releases, a vendor's own patch release
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{{"17.0.21.1.0", "17.0.21.0.3", 1}, {"17.0.21.1.0", "17.0.20.1", 1}, {"17.0.21.0.3", "17.0.21", 1}, {"17.0.21.1.0", "17.0.21.1", 0}} {
+		va, okA := Java.Parse(c.a)
+		vb, okB := Java.Parse(c.b)
+		if !okA || !okB {
+			t.Fatalf("%s or %s does not read", c.a, c.b)
+		}
+		if got, ok := Compare(va, vb); !ok || got != c.want {
+			t.Errorf("%s vs %s = %d, %v; want %d", c.a, c.b, got, ok, c.want)
+		}
+	}
+	if _, ok := Java.Parse("17.0.21.1.0.1"); ok {
+		t.Error("six numbers read as a Java release")
+	}
 }
 
 // Every scheme reads only its own notation: a version written another way is not placed, never compared by its numbers.

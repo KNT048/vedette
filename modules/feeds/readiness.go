@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
@@ -158,7 +159,7 @@ const firstLoadKey = "feeds.first_load_done_at"
 
 // deviceFeeds are the feeds fetched only while a device needs them (distroNeeds, osvNeeds): "not needed" otherwise (distroNote).
 var deviceFeeds = func() map[string]bool {
-	m := map[string]bool{osvGoFeedID: true}
+	m := maps.Clone(deviceLineFeeds)
 	for id := range distroFeeds {
 		m[id] = true
 	}
@@ -220,8 +221,8 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	needs := s.distroNeedSet(ctx)
 	out := Readiness{Waiting: []ReadinessFeed{}, Background: []ReadinessFeed{}, Recent: []ReadinessLine{}}
 	for _, r := range rows {
-		if !r.Enabled || r.Kind != KindVulnerabilities || distroFeeds[r.ID] && !needs(r.ID) || r.ID == osvGoFeedID && s.distroNote(r.ID) != "" {
-			continue // a distribution feed no device needs decides nothing yet (it is still pulled once on a new box), nor the Go advisories
+		if !r.Enabled || r.Kind != KindVulnerabilities || distroFeeds[r.ID] && !needs(r.ID) || deviceLineFeeds[r.ID] && s.distroNote(r.ID) != "" {
+			continue // a distribution feed no device needs decides nothing yet (it is still pulled once on a new box), nor a line source no device needs
 		}
 		state, next := s.feedState(ctx, r, now, scheds[r.ID])
 		item := func() ReadinessFeed {

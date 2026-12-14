@@ -9,6 +9,7 @@ import (
 
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/internal/release"
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 	idsmodule "github.com/knt048/vedette/modules/ids"
@@ -36,6 +37,8 @@ func feedsService(d deps) (*feeds.Service, error) {
 		Fetcher: feeds.Fetcher{Client: feedsClient, Version: version}, Clock: d.Clock, Zone: orgTimeZone(&d), DataDir: d.DataDir} // built after core (buildServices)
 	fd.Fetcher.BoxAddrs = machineAddrs(&d) // Never Vedette itself; unknown host addresses allow only global unicast pulls
 	fd.Fetcher.Self = vedetteSelf(&d)      // the honeypot's decoys: every port
+	// the OpenJDK facts are read only under a signature of the release keys
+	fd.VerifyRelease = releaseVerifier(d.PackTrust)
 	if d.Inventory != nil {
 		fd.Inventory = feedsInventory{d.Inventory}
 	}
@@ -154,4 +157,19 @@ func attacksSeen(ctx context.Context, db *store.DB, since time.Time) ([]feeds.At
 		}
 	}
 	return out, nil
+}
+
+// releaseVerifier checks a detached minisign signature over a statement with the release keys (trust; nil: the keys pinned in the
+// build, release.Embedded), as the shared research feed and the mitigation packs are checked.
+func releaseVerifier(trust func() (release.Trust, error)) func(msg, sig []byte) error {
+	if trust == nil {
+		trust = release.Embedded
+	}
+	return func(msg, sig []byte) error {
+		t, err := trust()
+		if err != nil {
+			return err
+		}
+		return release.VerifyContent(msg, sig, t)
+	}
 }

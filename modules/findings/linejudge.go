@@ -138,7 +138,7 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 	if len(v.LineCovers) == 0 || !in.given || !versionKnown(in.ver) || !judgedUpstream(in, v) || !in.packaged && distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
 		return lineRead{}
 	}
-	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
+	p, ok := lineProduct(s)
 	if !ok {
 		return lineRead{}
 	}
@@ -182,6 +182,17 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 		}
 	}
 	return silent
+}
+
+// lineProduct is the catalogue product of software line s as the line verdicts read it, with its build: the one its display names, else
+// the one its package's name names (a package row keeps the product's own name as its display: Temurin's temurin-17-jre reads "Java
+// SE"). A build no name gives stays unknown, and a source limited to some builds (LineCover.OnlyBuilds) says nothing about it.
+func lineProduct(s Software) (productid.Product, bool) {
+	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
+	if ok && p.Distribution == "" && strings.TrimSpace(s.PkgSource) != "" {
+		p.Distribution = productid.BuildOf(p.Key, strings.TrimSpace(s.PkgSource))
+	}
+	return p, ok
 }
 
 // lowerWho is a source's name inside a sentence: "The Node.js security team" -> "the Node.js security team".
@@ -428,9 +439,41 @@ func conventionClears(c LineCover, sup LineSupport, published time.Time) (held, 
 
 // lineContains says ver is inside a vendor row's affected releases of its line. In the product's version scheme where it reads the
 // version and the bound, a patch build the bound states counts (versionscheme.ComparePatch: Oracle's 8u511b33 is after 8u511 and before
-// 8u521); a bound the scheme does not read ("11.0.33.0.3") is compared as any version is.
+// 8u521); a bound the scheme does not read is compared as any version is. A version written with fewer numbers than a bound and equal
+// to it on every number it has is not placed against that bound (shortOf: "17.0.20" against 17.0.20.1): outside the other bounds it is
+// outside, otherwise unknown, never inside or past it.
 func lineContains(p productid.Product, r LineRow, ver string) Tri {
 	rng := VersionRange{StartIncl: r.Introduced, EndIncl: r.LastAffected, EndExcl: r.Fixed}
+	short := false
+	for _, b := range []*string{&rng.StartIncl, &rng.EndIncl, &rng.EndExcl} {
+		if *b != "" && shortOf(ver, *b) {
+			*b, short = "", true
+		}
+	}
+	if !short {
+		return rangeContains(p, rng, ver)
+	}
+	if rng.IsZero() || rangeContains(p, rng, ver) != No {
+		return Unknown
+	}
+	return No
+}
+
+// shortOf says version ver is written with fewer numbers than bound and equal to it on every number it has ("17.0.20" of "17.0.20.1",
+// "17.0.21" of "17.0.21.0.3"). A name that keeps only some numbers of a release reads the same for several releases (the display name
+// of Temurin 17.0.20.1, "Eclipse Temurin JDK with Hotspot 17.0.20.1+1", gives 17.0.20 through the catalogue's pattern; so would
+// 17.0.20.2), so such a version is neither before nor after the bound. Plain numbers only.
+func shortOf(ver, bound string) bool {
+	if !plainNumeric(ver) || !plainNumeric(bound) {
+		return false
+	}
+	a, okA := leadingRelease(ver)
+	b, okB := leadingRelease(bound)
+	return okA && okB && len(a) < len(b) && slices.Equal(a, b[:len(a)])
+}
+
+// rangeContains is lineContains for a range none of whose bounds ver is short of.
+func rangeContains(p productid.Product, rng VersionRange, ver string) Tri {
 	sc, ok := versionscheme.Lookup(p.Scheme)
 	if !ok || p.Scheme == "" {
 		return rng.Contains(ver)
@@ -648,7 +691,7 @@ func lineFixStated(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 	if len(v.LineCovers) == 0 || !in.given {
 		return "", false
 	}
-	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
+	p, ok := lineProduct(s)
 	if !ok {
 		return "", false
 	}

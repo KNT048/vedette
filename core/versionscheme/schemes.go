@@ -102,11 +102,12 @@ var LinuxKernel = register(&Scheme{
 })
 
 // Java SE. Java 8 and earlier write "1.8.0_491" (or "8u491"), Java 9 on "17.0.10" (with "+7" for the build); a feature release is a
-// train (8, 17), its updates the places inside it.
+// train (8, 17), its updates the places inside it. From Java 9 a release has up to five numbers (JEP 322: feature, interim, update,
+// patch, and one a vendor numbers its own patch releases with): OpenJDK's out-of-band "17.0.21.0.3", Temurin's "17.0.21.1.0".
 var (
 	javaOld = regexp.MustCompile(`^1\.([1-8])\.0(?:_([0-9]{1,4}))?(?:-b([0-9]{1,3}))?$`)
 	javaU   = regexp.MustCompile(`^([1-8])u([0-9]{1,4})(?:-?b([0-9]{1,3}))?$`)
-	javaNew = regexp.MustCompile(`^([0-9]{1,3})((?:\.[0-9]{1,4}){0,3})(?:\+[0-9]{1,4})?$`)
+	javaNew = regexp.MustCompile(`^([0-9]{1,3})((?:\.[0-9]{1,4}){0,4})(?:\+[0-9]{1,4})?$`)
 )
 
 // Java is the Java SE scheme.

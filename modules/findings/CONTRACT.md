@@ -115,9 +115,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   a finding on a part goes to that line, folded with its own, before the device's findings are read (`foldSourceParts`), so no exit
   or gate ever reads it on the part; and when the binary that holds a finding is updated alone, the binary that still has the flaw
   takes it (`applyMatch`, `sourceLines`) rather than one closing and another opening. A vendor's or another party's package (read as
-  its upstream product), a row whose product was chosen (`AIProduct`), a catalogue product's row, a kernel's parts and the Red Hat
-  family (fixes by binary package) are never grouped. Known limit: when the binary that stands for the others is uninstalled alone,
-  its finding closes as `software_removed` and the next binary's opens. `TestSourceParts_*`.
+  its upstream product), a row whose product was chosen (`AIProduct`), a catalogue product's row and a kernel's parts are never
+  grouped; the Red Hat family, whose data names a fix by binary package, groups the binaries of one source rpm (INV-61). Known limit:
+  when the binary that stands for the others is uninstalled alone, its finding closes as `software_removed` and the next binary's opens. `TestSourceParts_*`.
 - **M-2 Three facts, one writer each.** Detection (`detected` … `evidence`) is written by the match pass and safe checks; handling
   (`state` … `to_version`) only through `Transition`; urgency (`urgency`, `urgency_at`) only by the urgency pass. `evidence` and
   event `detail` are for display; no logic reads them, except the closing gate's two stored-only marks in `evidence` (`held`, `recheck`,
@@ -1852,6 +1852,28 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   notify's notice of a findings event never tells a public finding: exposure alerts on a new exploited public issue itself, once.
   Tests: `TestPublic_*` (public_test.go, publicreaders_test.go), cmd/vedette `TestWiringReportOpenTotalEqualsHome`,
   `TestWiringAssistantAndMCPCountAsHomeAndNoticesStayOnDevices`, `TestWiringUnmatchedExploitedLeavesOutAPublicTargetsCVE`.
+- **INV-61** **One flaw of a source rpm is one finding on the Red Hat family.** On a device of the Red Hat family the agent's rpm rows
+  the family built (its el mark, no vendor's origin) that name their source rpm (inventory INV-61, agent-intake INV-32) are, at one
+  binary release, one software (`rpmGroups`, `rpmStand`): the catalogue product's row built from that source stands for its unnamed
+  siblings (OpenSSL for openssl-devel), else the binary named as the source rpm (case aside), else the shortest name, then the first by
+  name; another catalogue product's row, a kernel's packages, a row whose product was chosen (`AIProduct`), a binary at another release
+  and a row without its source rpm (an older agent, Wazuh) keep their own rows. The family's data lists each binary under its own
+  name, so the row that stands is read under every binary's name (`swInfo.pkgAlso`, set by `swInfoOn` from `sourceNames`; `pkgNames`):
+  `distroVerdict`, `distroSpeaks`, `distroWaits` and `distroSilence` read each binary alone (`withPkg`) and take one word for the group
+  (`groupVerdict`: a binary affected makes the group affected, "affected, no fix yet" over a fix, else the highest fix; else a binary
+  still being triaged leaves the group without a word; else fixed here, else not affected; `groupSilence`: the most telling cause of the
+  binaries'); the candidate indexes (`distroCandidates`, `speakIndex`), the missed pairs (`distroMissedOf`) and the closing gate's
+  installation (`installationOf`: one product per binary) name every binary, so a fix listed only under a part opens and closes the
+  group's finding. The evidence names the binary whose word decided; `DistroWait.Package` keeps the row's own name (one wait per
+  group). `TestDistroPackageReadsKnowTheGroup` lists every function that reads a package name with the reads it makes, each with why
+  it reads one name or all. Rows that stop naming their source rpm (a list from an agent without the column: an older one, Wazuh, the
+  package reporter) undo the group: the group's finding goes to the binary of the same release that now finds the flaw (`sourceLines`
+  keys such a row by its binary release), never left open on the row that stood for it beside a new one. A finding on a part folds into the row that stands as M-1 says; of findings that rank the same, the newest decision of a
+  person keeps its id, else the finding already on that row, else the oldest (`foldOrder`); a person's answered question on a part
+  moves to that row, the newest answer of each CVE and kind staying (`moveAnswers`). Known limit: a person's decision on a finding still
+  detected covers the folded findings of its siblings. `TestSourceParts_RedHat*`, `TestSourceParts_FoldKeepsThePersonsDecision`,
+  `TestSourceParts_AnAnswerOnAPartMovesToTheLineThatStands`, `TestDevicePackages_RedHatNamesEveryBinary`, `TestDistroPackageReadsCatchANewRead`,
+  `TestRpmSourcePackage_OneFindingPerSourceRPM` (cmd/vedette).
 **Consistency**
 - **INV-7** Deleting a device deletes its findings and questions inside inventory's transaction (M-6).
 - **INV-9** The events findings reads come through the event log (core/events): the `findings.match` reader is durable, so an event a

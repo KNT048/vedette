@@ -166,6 +166,14 @@ detail is in its doc comment.
   distribution's build by its data and a third party's by its upstream ranges). `TestReadViewCoversTheMatchInput` fails when a
   MatchSoftware field is placed nowhere. `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputCarriesWhoBuiltThePackage`,
   `TestContract_AnotherBuilderOfTheSameReleaseMatchesTheDeviceAgain`.
+- **INV-61** **An rpm's source package is a fact of the line.** `pkg_meta` keeps an agent reading's `source_package` (the source rpm the
+  package was built from, agent-intake INV-32; INV-28's rules: cleaned at the boundary by `PkgMeta.Clean` to a package name, moves with
+  the reading, cleared by a list without it, stays on the box). The matcher's input carries, on each packaged row of an agent's
+  reading, the name the line's agent readings at the same package version state (`lineSourcePackage`), so a line two agents read
+  (osquery states it, Wazuh does not) keeps it whichever reading is the effective one; none when none states one or two state different
+  ones. The first list that carries it keeps every line and installation and writes no software event of a release; it matches the
+  device again (INV-28). `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputKeepsTheSourcePackageOfTheLine`,
+  `TestAListWithTheSourcePackageKeepsItsLines`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
   lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark.
 - **INV-60** A person's answer about the system one software line runs on (findings' platform questions: `PATCH …/software/{sid}

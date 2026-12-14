@@ -23,17 +23,19 @@ func metaOf(text string) observe.PkgMeta {
 	return observe.PkgMeta(d).Clean()
 }
 
-// pkgMetaDoc is the stored form: one key per field, absent when empty.
+// pkgMetaDoc is the stored form: one key per field, absent when empty. Its fields are observe.PkgMeta's in the same order (the
+// conversions between the two fail to compile otherwise).
 type pkgMetaDoc struct {
-	Origin  string `json:"origin,omitempty"`
-	Archive string `json:"archive,omitempty"`
-	Repo    string `json:"repo_host,omitempty"`
-	Maint   string `json:"maintainer_domain,omitempty"`
-	Vendor  string `json:"vendor,omitempty"`
-	Home    string `json:"homepage_host,omitempty"`
+	Origin        string `json:"origin,omitempty"`
+	Archive       string `json:"archive,omitempty"`
+	Repo          string `json:"repo_host,omitempty"`
+	Maint         string `json:"maintainer_domain,omitempty"`
+	Vendor        string `json:"vendor,omitempty"`
+	Home          string `json:"homepage_host,omitempty"`
+	SourcePackage string `json:"source_package,omitempty"` // an rpm's source package (INV-61)
 }
 
-// maxPkgMeta bounds the stored text (the column is plain, so the bound is kept here): the six bounded fields fit with room to spare.
+// maxPkgMeta bounds the stored text (the column is plain, so the bound is kept here): the seven bounded fields fit with room to spare.
 const maxPkgMeta = 1200
 
 // metaJSON is the stored text of m, "" (NULL) when it holds nothing. m is cleaned again, so no caller stores more than Clean keeps.
@@ -47,4 +49,21 @@ func metaJSON(m observe.PkgMeta) string {
 		return ""
 	}
 	return string(b)
+}
+
+// lineSourcePackage is the source package of a line's packaged release pkgVersion (INV-61): the name its agent readings of that release
+// state, when at least one states one and none states another; "" otherwise. Only osquery's list carries the source rpm, so the name
+// stays when the resolver takes another agent's reading of the same release (Wazuh's, when it is newer).
+func lineSourcePackage(readings []Reading, pkgVersion string) string {
+	name := ""
+	for _, r := range readings {
+		if !agentSource(r.Source) || !r.Packaged || r.PkgVersion != pkgVersion || r.pkgMeta.SourcePackage == "" {
+			continue
+		}
+		if name != "" && name != r.pkgMeta.SourcePackage {
+			return ""
+		}
+		name = r.pkgMeta.SourcePackage
+	}
+	return name
 }

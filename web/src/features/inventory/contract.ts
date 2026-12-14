@@ -383,7 +383,11 @@ export const OsqueryNodeBody = z.looseObject({
   reporter: z.string().max(16).optional().describe('Sent only by the Vedette package reporter (the install script\'s reporter for systems osquery does not run on): its version, digits. A node that sends it fetches its config every 5 minutes like osquery; anything that is not a version is ignored'),
 })
 export const OsquerySchedule = z.object({ query: z.string(), interval: z.number().int(), snapshot: z.boolean().optional(), platform: z.string().optional() })
-export const OsqueryConfig = z.object({ schedule: z.record(z.string(), OsquerySchedule).optional(), node_invalid: z.boolean().optional() })
+export const OsqueryOptions = z.object({
+  logger_tls_max_linesize: z.number().int().describe('osquery flag: the longest log line (one query\'s snapshot) the TLS logger sends, bytes; a longer one is dropped whole. Large enough for a package list of the inventory\'s size'),
+  logger_tls_max_lines: z.number().int().describe('osquery flag: the most log lines in one log request, so that lines of the longest size still fit the log body limit'),
+}).describe('osquery flags the box sets on every node through its config (osquery applies them at run time: none is a startup-only flag)')
+export const OsqueryConfig = z.object({ schedule: z.record(z.string(), OsquerySchedule).optional(), options: OsqueryOptions.optional(), node_invalid: z.boolean().optional() })
 export const OsqueryLogBody = z.looseObject({
   node_key: z.string().max(128), log_type: z.enum(['result', 'status']),
   data: z.array(z.looseObject({})).describe('Events: scheduled-query snapshots (result) or osquery own log lines (status, read for size and dropped)'),

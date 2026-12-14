@@ -140,24 +140,65 @@ func debMeta(r row, id string) observe.PkgMeta {
 	return m
 }
 
-// rpmMeta is who built an rpm row: its Vendor, the domain of its Packager's address, the host of its URL.
+// rpmMeta is who built an rpm row: its Vendor, the domain of its Packager's address, the host of its URL; and the source package it
+// was built from (sourceRPMName).
 func rpmMeta(r row, id string) observe.PkgMeta {
-	m := observe.PkgMeta{Vendor: r["vendor"], Maint: observe.MailDomain(r["packager"]), Home: observe.URLHost(r["url"])}.Clean()
+	m := observe.PkgMeta{Vendor: r["vendor"], Maint: observe.MailDomain(r["packager"]), Home: observe.URLHost(r["url"]),
+		SourcePackage: sourceRPMName(r["source"])}.Clean()
 	m.Origin = originOf(m, id)
 	return m
 }
 
+// sourceRPMName is the name of the source package an rpm row's source column names: the column as osquery's query cuts it ("rpm"), or
+// a source rpm's whole file name ("perl-5.32.1-481.el9.src.rpm" is "perl", a .nosrc.rpm too), whose version and release are cut off;
+// "" for rpm's "(none)" (gpg-pubkey), an empty column, or a file name without a version and a release. Clean keeps the result only
+// when it is a package name.
+func sourceRPMName(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "(none)" {
+		return ""
+	}
+	base, ok := strings.CutSuffix(s, ".src.rpm")
+	if !ok {
+		if base, ok = strings.CutSuffix(s, ".nosrc.rpm"); !ok {
+			return s
+		}
+	}
+	rest, release, ok1 := cutLast(base, "-")
+	name, version, ok2 := cutLast(rest, "-")
+	if !ok1 || !ok2 || release == "" || version == "" {
+		return ""
+	}
+	return name
+}
+
+// cutLast is s around the last sep: before, after, and whether sep was there.
+func cutLast(s, sep string) (before, after string, found bool) {
+	if i := strings.LastIndex(s, sep); i >= 0 {
+		return s[:i], s[i+len(sep):], true
+	}
+	return s, "", false
+}
+
 // joinMeta is the metadata of one row two packages give (binaries of one source at one release): the first's, with the second's origin
-// when the first knows none, and no origin when the two say different ones (one build is the distribution's, the other is not).
+// when the first knows none, and no origin when the two say different ones (one build is the distribution's, the other is not). The
+// row keeps a source package only when both name the same one: packages of two source rpms in one row are of no single source.
 func joinMeta(kept, other observe.PkgMeta) observe.PkgMeta {
+	src := kept.SourcePackage
+	if other.SourcePackage != src {
+		src = ""
+	}
+	who := kept
+	who.SourcePackage = ""
 	switch {
-	case kept.IsZero():
-		return other
+	case who.IsZero(): // the first says nothing of who built it
+		kept = other
 	case kept.Origin == "":
 		kept.Origin = other.Origin
 	case other.Origin != "" && other.Origin != kept.Origin:
 		kept.Origin = ""
 	}
+	kept.SourcePackage = src
 	return kept
 }
 

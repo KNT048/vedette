@@ -56,12 +56,11 @@ var (
 		"realtime": familyPocket[familyRealtime], "bluefield": familyPocket[familyBlueField]}
 )
 
-// streamWords name a stream in a finding's evidence; streamPro are those Ubuntu Pro ships (the fix channel ubuntu_pro).
-var (
-	streamWords = map[string]string{"fips": "Ubuntu Pro FIPS", "fips-updates": "Ubuntu Pro FIPS-updates", "fips-preview": "Ubuntu Pro FIPS-preview",
-		"realtime": "Real-time Ubuntu", "bluefield": "Ubuntu for NVIDIA BlueField"}
-	streamPro = map[string]bool{"fips": true, "fips-updates": true, "fips-preview": true, "realtime": true}
-)
+// streamWords name a stream in a finding's evidence. A stream's fix is the stream's own update, not the ubuntu_pro channel's "attach
+// Ubuntu Pro (ESM) and install the updates": a certified FIPS machine takes a fix only by enabling fips-updates, a compliance decision,
+// so the finding names the stream and the fixed release and leaves the channel unset.
+var streamWords = map[string]string{"fips": "Ubuntu Pro FIPS", "fips-updates": "Ubuntu Pro FIPS-updates", "fips-preview": "Ubuntu Pro FIPS-preview",
+	"realtime": "Real-time Ubuntu", "bluefield": "Ubuntu for NVIDIA BlueField"}
 
 // streamPackage is the package key of source package pkg's rows in stream s ("openssl:fips-updates"), as feeds keeps them
 // (feeds.UbuntuStreamPackage: the two are checked equal by a test).
@@ -210,7 +209,7 @@ func streamJudge(in swInfo, v Vuln) streamRead {
 		case ok:
 			a.stream = m.stream
 			if m.stream != "" {
-				a.pro = streamPro[m.stream]
+				a.pro = false // not the ESM channel: the stream's own update (streamWords)
 			}
 			if a.kind == distroNeeded {
 				affects = append(affects, a)

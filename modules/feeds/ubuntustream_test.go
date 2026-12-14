@@ -52,6 +52,8 @@ func TestParseUbuntuOSV_KeepsEachUbuntuProStreamUnderItsOwnKey(t *testing.T) {
 		row("16.04", "openssh", "1:7.2p2-4ubuntu2.7"),
 		row("16.04", "openssh:fips", "1:7.2p2-4ubuntu2.fips.2.8.1"),
 		row("20.04", "linux-aws-fips:fips", "5.4.0-1101.109"),
+		// a stream's entry with no fix is that stream's "affected, no fix yet", under its own key only
+		{Distro: DistroUbuntu, Release: "22.04", Package: "gnutls28:fips-updates", CVE: "CVE-2026-72001", Status: DistroOpen},
 		row("22.04", "linux-bluefield:bluefield", "5.15.0-1060.62"),
 		row("22.04", "openssl:fips-preview", "3.0.5-0ubuntu0.1+fips2"),
 		row("22.04", "openssl:fips-updates", "3.0.2-0ubuntu1.12+fips1"),

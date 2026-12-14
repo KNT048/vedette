@@ -429,11 +429,20 @@ func FuzzParseUbuntuEntry(f *testing.F) {
 	})
 }
 
-// checkDistroRows holds every row to what feeds_distro_fix accepts.
+// checkDistroRows holds every row to what feeds_distro_fix accepts: a package is a Debian source package, or on Ubuntu one under an
+// Ubuntu Pro stream's key ("sudo:fips", UbuntuStreamPackage).
 func checkDistroRows(t *testing.T, res DistroResult) {
 	t.Helper()
+	pkgOK := func(r DistroFix) bool {
+		if debPackageRE.MatchString(r.Package) {
+			return true
+		}
+		pkg, stream, ok := strings.Cut(r.Package, ":")
+		k, fits := UbuntuStreamPackage(pkg, stream)
+		return ok && r.Distro == DistroUbuntu && debPackageRE.MatchString(pkg) && stream != "" && fits && k == r.Package
+	}
 	for _, r := range res.Rows {
-		if !wantKEV.KEV[r.CVE] || (r.Distro != DistroUbuntu && r.Distro != DistroDebian) || !debPackageRE.MatchString(r.Package) ||
+		if !wantKEV.KEV[r.CVE] || (r.Distro != DistroUbuntu && r.Distro != DistroDebian) || !pkgOK(r) ||
 			r.Release == "" || len(r.Release) > 8 || strings.Trim(r.Release, "0123456789.") != "" ||
 			(r.Status == DistroFixed) == (r.Fixed == "") || (r.Status != DistroFixed && r.Status != DistroNotAffected && r.Status != DistroOpen && r.Status != DistroTriage) ||
 			r.Reason != "" && (r.Status != DistroOpen || !slices.Contains(DistroReasons, r.Reason)) {

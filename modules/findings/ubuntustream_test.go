@@ -138,14 +138,14 @@ func TestUbuntuStream_AFIPSBuildReadsItsStreamsAndThePlainPackageItsRelease(t *t
 
 	// between the plain fix and the FIPS fix: affected, the FIPS fix named (the build sorts above the plain fix, which is not its fix)
 	j := judgeStream(xenial, fipsSSHRow("1:7.2p2-4ubuntu2.fips.2.8"), v, true)
-	if !j.ok || j.a.kind != distroNeeded || j.a.fixed != "1:7.2p2-4ubuntu2.fips.2.8.1" || j.a.stream != "fips" || !j.a.pro || !j.finding() || j.closed() {
+	if !j.ok || j.a.kind != distroNeeded || j.a.fixed != "1:7.2p2-4ubuntu2.fips.2.8.1" || j.a.stream != "fips" || j.a.pro || !j.finding() || j.closed() {
 		t.Fatalf("a FIPS build below its stream's fix: %+v ok %v; %+v", j.a, j.ok, j.result)
 	}
 	if m := append(j.result.New, j.result.Existing...)[0]; !strings.Contains(m.Evidence.Summary, "1:7.2p2-4ubuntu2.fips.2.8.1 (Ubuntu Pro FIPS)") {
 		t.Errorf("the evidence does not name the stream's fix: %s", m.Evidence.Summary)
 	}
 	if f := FixOf(Asset{ID: "a-1", OS: xenial, Software: []Software{fipsSSHRow("1:7.2p2-4ubuntu2.fips.2.8")}}, fipsSSHRow("1:7.2p2-4ubuntu2.fips.2.8"), v); f.Kind != FixDistroUpdate ||
-		f.Version != "1:7.2p2-4ubuntu2.fips.2.8.1" || f.Channel != ChannelUbuntuPro {
+		f.Version != "1:7.2p2-4ubuntu2.fips.2.8.1" || f.Channel != "" { // the stream's own update, not the ESM channel
 		t.Errorf("the fix: %+v", f)
 	}
 	// at the FIPS fix: not affected

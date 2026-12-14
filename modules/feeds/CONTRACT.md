@@ -56,7 +56,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `Ubuntu:[Pro:]<stream>:<release>[:LTS]` (`ubuntuOSVStreams`: BlueField written either way; a stream word it does not list is left
   out) and a VEX pocket `distro=<stream>/<codename>` (`ubuntuVEXStreams`), and kept under the stream's package key `<package>:<stream>`
   (`UbuntuStreamPackage`: no source package name has a ":", a key over 100 characters is not kept), for the devices' packages of its
-  name, by the release's own rules (one row per key; an OSV stream entry with no fixed event keeps no row, as an Ubuntu Pro release's);
+  name, by the release's own rules (one row per key; an OSV stream entry with no fixed event is the stream's open row under its key, unlike an Ubuntu Pro release's,
+  which keeps none: it never reaches the plain package and makes a stream build another stream calls fixed a question);
   findings reads them only for a build that carries the stream's mark (findings INV-14u). No migration: a release that does not know the
   keys reads them as packages no device runs. `TestParseUbuntuOSV_KeepsEachUbuntuProStreamUnderItsOwnKey`,
   `TestParseUbuntuVEX_KeepsEachStreamPocketApart`, `TestUbuntuStreamPackage`, `TestDistroCVEs_AStreamsRowsReachOnlyItsKey`. A

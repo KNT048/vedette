@@ -1483,8 +1483,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   never decides the release's own package (no reader of a package by its name sees a stream's rows). The members (each stream with a
   row of the package for the device's release, and for a kernel the release's own rows of that kernel, which the release may ship too)
   are read each as a release's rows are (`chooseInRelease`, `rowVerdict`) and decide only when they agree: not affected when every
-  member that speaks for the build proves it, affected when every one says so (the highest fix named; fix channel `ubuntu_pro` for
-  FIPS and Real-time); members that disagree, or a triage beside a proof, leave the pair asked (`distro_other_build`,
+  member that speaks for the build proves it, affected when every one says so (the highest fix named, with no fix channel: a stream's fix is
+  its own update, not the ESM channel's "attach Ubuntu Pro"; a certified FIPS machine takes it by enabling fips-updates); members that disagree, or a triage beside a proof, leave the pair asked (`distro_other_build`,
   `distro_triage`). With no member, the build reads as before (a FIPS build: NVD's ranges; a kernel: its release's rows). The gate
   reads the same scope: a FIPS build is of its release's `fips` pocket (`packageBuild`), a stream's row of a userland package speaks
   for that pocket only and a stream kernel's for the kernel of its name (`rowBuilds`). `TestUbuntuStream_TheBuildsMark`,

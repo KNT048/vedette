@@ -1049,11 +1049,20 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 					fixed = fixed || e.Fixed != ""
 				}
 			}
-			// Known limit: an unfixed package is kept as open only from a public release's entry. Whether Canonical's OSV lists an
-			// unfixed package of a release in ESM (only "Ubuntu:Pro:<release>" entries) or of a stream is not confirmed, so such a
-			// release or stream gives no open row (the VEX file's "affected" of a pocket does); findings then has no word from it.
-			if !fixed && !pro && stream == "" && debPackageRE.MatchString(a.Package.Name) && want.Row(cve, rel, a.Package.Name) {
-				open = append(open, key{rel, a.Package.Name})
+			// Known limit: an unfixed package is kept as open only from a public release's or a stream's entry. Whether Canonical's
+			// OSV lists an unfixed package of a release in ESM (only "Ubuntu:Pro:<release>" entries) is not confirmed, so such a release
+			// gives no open row (the VEX file's "affected" of a pocket does). A stream's unfixed entry is kept under the stream's key: it
+			// never reaches the plain package and only makes a build of the stream family that another stream calls fixed a question.
+			if !fixed && !pro && debPackageRE.MatchString(a.Package.Name) && want.Row(cve, rel, a.Package.Name) {
+				pkg := a.Package.Name
+				if stream != "" {
+					sk, ok := UbuntuStreamPackage(pkg, stream)
+					if !ok {
+						continue
+					}
+					pkg = sk
+				}
+				open = append(open, key{rel, pkg})
 			}
 			for _, rg := range a.Ranges {
 				for _, e := range rg.Events {

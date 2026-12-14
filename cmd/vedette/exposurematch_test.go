@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/netip"
 	"os"
@@ -179,7 +180,8 @@ func TestExposureMatcher_PlatformLimitedCVE(t *testing.T) {
 		!strings.Contains(reasons[22222], "nothing Vedette reads says which system or build") {
 		t.Fatalf("ruled out = %+v", got.RuledOut)
 	}
-	// Review r1 #11: two OpenSSH ports on one IP, one Ubuntu's build and one with no platform: one row per CVE and address.
+	// Two OpenSSH ports on one IP, one Ubuntu's build and one with no platform: each port is asked about with its own reason (each
+	// port is its own asset to the comparison, INV-20), and the CVE is held on both.
 	got, err = m.Match(t.Context(), []exposure.ServiceRow{
 		{IP: "203.0.113.10", Port: 10022, Name: "ssh", Product: "OpenSSH", Version: "9.6p1 Ubuntu 3ubuntu13.20", Extra: "Ubuntu Linux; protocol 2.0", CPE: "cpe:/a:openbsd:openssh:9.6p1"},
 		{IP: "203.0.113.10", Port: 2222, Name: "ssh", Product: "OpenSSH", Version: "10.2", Extra: "protocol 2.0", CPE: "cpe:/a:openbsd:openssh:10.2"},
@@ -193,9 +195,19 @@ func TestExposureMatcher_PlatformLimitedCVE(t *testing.T) {
 			ports = append(ports, v.Port)
 		}
 	}
-	// Both ports are asked, not listed; one row per CVE and address, on the first port read
-	if len(ports) != 0 || len(got.RuledOut) != 1 || got.RuledOut[0].Port != 10022 {
-		t.Fatalf("one IP, two ports: CVE on %v, ruled out %+v", ports, got.RuledOut)
+	reasons = map[int]string{}
+	for _, r := range got.RuledOut {
+		reasons[r.Port] = r.Reason
+	}
+	held := map[int]bool{}
+	for _, h := range got.Held {
+		if h.CVE == "CVE-2026-123158" {
+			held[h.Port] = true
+		}
+	}
+	if len(ports) != 0 || len(reasons) != 2 || !strings.Contains(reasons[10022], "Ubuntu") || !strings.Contains(reasons[2222], "nothing Vedette reads says which system or build") ||
+		!held[10022] || !held[2222] {
+		t.Fatalf("one IP, two ports: CVE on %v, ruled out %+v, held %+v", ports, got.RuledOut, got.Held)
 	}
 }
 
@@ -412,6 +424,11 @@ func TestExposureMatcher_SameCVEsAndFixAsADevice(t *testing.T) {
 	if !maps.Equal(seen, device) {
 		t.Errorf("exposure: %+v, the device: %+v", seen, device)
 	}
+	// The row keeps what findings needs to key the fix as the device's line is keyed: the CPE base and the whole fix.
+	if len(got.Vulns) != 1 || got.Vulns[0].CPE != "a:apache:http_server" || got.Vulns[0].Fix == nil ||
+		*got.Vulns[0].Fix != (exposure.IssueFix{Kind: "update", Version: "2.4.50", Channel: "public"}) {
+		t.Errorf("the row's CPE and fix: %+v", got.Vulns)
+	}
 	if len(got.Gaps) != 0 || len(got.RuledOut) != 0 {
 		t.Errorf("the catalogue CVE is silent, not a gap or a ruled-out line: %+v %+v", got.Gaps, got.RuledOut)
 	}
@@ -567,5 +584,146 @@ func TestExposureMatcher_OutsideTheWindowIsNotListed(t *testing.T) {
 	}
 	if !slices.Contains(cves, "CVE-2021-41773") || slices.Contains(cves, "CVE-2021-42013") {
 		t.Fatalf("listed %v: want CVE-2021-41773 and never the CVE outside the window", cves)
+	}
+}
+
+// INV-20: one address with Apache 2.4.7 on 8880 and Apache 2.4.38 on 8888, both inside CVE-2021-40438's range, and Apache 2.2.20 on
+// 8000 inside the 2.2 line's range. findings gives one match per address and CVE, the other ports in its Lines; each port is a row
+// with its own version, evidence and fix. Only the best port was listed before, so another port's open issue went "gone" while that
+// port still ran the affected version.
+func TestExposureMatcher_EveryPortOfAnAddress(t *testing.T) {
+	t.Parallel()
+	vulns := []findings.Vuln{{CVE: "CVE-2021-40438", Vendor: "Apache", Product: "HTTP Server", Name: "Apache HTTP Server-Side Request Forgery (SSRF)",
+		DateAdded: time.Date(2021, 12, 1, 0, 0, 0, 0, time.UTC),
+		Affected: []findings.Affected{
+			{CPE: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", Range: findings.VersionRange{StartIncl: "2.2.0", EndExcl: "2.2.35"}},
+			{CPE: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", Range: findings.VersionRange{StartIncl: "2.4.0", EndExcl: "2.4.49"}},
+		}}}
+	m := exposureMatcher{vulns: func(context.Context) ([]findings.Vuln, error) { return vulns, nil }, now: func() time.Time { return time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC) }}
+	svcs := []exposure.ServiceRow{
+		{IP: "203.0.113.10", Port: 8000, Name: "http", Product: "Apache httpd", Version: "2.2.20", CPE: "cpe:/a:apache:http_server:2.2.20"},
+		{IP: "203.0.113.10", Port: 8880, Name: "http", Product: "Apache httpd", Version: "2.4.7", CPE: "cpe:/a:apache:http_server:2.4.7", Extra: "(Ubuntu)"},
+		{IP: "203.0.113.10", Port: 8888, Name: "http", Product: "Apache httpd", Version: "2.4.38", CPE: "cpe:/a:apache:http_server:2.4.38", Extra: "(Debian)"},
+		{IP: "203.0.113.10", Port: 9443, Name: "http", Product: "Apache httpd", Version: "2.4.62", CPE: "cpe:/a:apache:http_server:2.4.62"},
+	}
+	want := map[int][2]string{8000: {"2.2.20", "2.2.35"}, 8880: {"2.4.7", "2.4.49"}, 8888: {"2.4.38", "2.4.49"}} // port -> version, fixed in
+	// Whichever order nmap printed the ports in: no port's row depends on which one findings picked as the best.
+	for _, order := range []string{"as printed", "reversed"} {
+		if order == "reversed" {
+			slices.Reverse(svcs)
+		}
+		got, err := m.Match(t.Context(), svcs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ports := map[int]exposure.VulnRow{}
+		for _, v := range got.Vulns {
+			if _, dup := ports[v.Port]; dup || v.CVE != "CVE-2021-40438" {
+				t.Fatalf("%s: vulns = %+v", order, got.Vulns)
+			}
+			ports[v.Port] = v
+		}
+		if len(ports) != len(want) {
+			t.Fatalf("%s: one row per affected port, none on 2.4.62: %+v", order, got.Vulns)
+		}
+		for port, w := range want {
+			v := ports[port]
+			if v.IP != "203.0.113.10" || v.Basis != "version" || v.Product != "Apache httpd" || v.Version != w[0] || v.FixedIn != w[1] ||
+				!strings.Contains(v.Summary, "runs Apache httpd "+w[0]+".") || v.Name == "" || v.DateAdded == nil {
+				t.Errorf("%s: port %d: %+v", order, port, v)
+			}
+		}
+	}
+}
+
+// INV-53: an exploited CVE about what a port runs that the comparison neither matched nor proved not to apply is held on that port,
+// with why, whatever kind of "could not tell" it was; a proof, another product or a match is not held.
+func TestExposureMatcher_HeldPairs(t *testing.T) {
+	t.Parallel()
+	vulns := slices.Concat(exposureGolden(t), []findings.Vuln{
+		{CVE: "CVE-2021-40438", Vendor: "Apache", Product: "HTTP Server", Name: "Apache HTTP Server-Side Request Forgery (SSRF)",
+			DateAdded: time.Date(2021, 12, 1, 0, 0, 0, 0, time.UTC),
+			Affected:  []findings.Affected{{CPE: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", Range: findings.VersionRange{EndExcl: "2.4.49"}}}},
+		{CVE: "CVE-2099-0002", Vendor: "Apache", Product: "HTTP Server", Name: "made up: no NVD data yet", DateAdded: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)},
+	})
+	m := exposureMatcher{vulns: func(context.Context) ([]findings.Vuln, error) { return vulns, nil }, now: func() time.Time { return time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC) }}
+	got, err := m.Match(t.Context(), []exposure.ServiceRow{
+		{IP: "203.0.113.10", Port: 8880, Name: "http", Product: "Apache httpd", Version: "2.4.49", CPE: "cpe:/a:apache:http_server:2.4.49"},
+		{IP: "203.0.113.10", Port: 8888, Name: "http", Product: "Apache httpd", Version: "2.4.62", CPE: "cpe:/a:apache:http_server:2.4.62"},
+		{IP: "203.0.113.10", Port: 443, Name: "http", Product: "nginx", Version: "1.25.3", CPE: "cpe:/a:igor_sysoev:nginx:1.25.3"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := map[string]string{}
+	for _, h := range got.Held {
+		held[fmt.Sprintf("%d|%s", h.Port, h.CVE)] = h.Reason
+	}
+	found := map[string]bool{}
+	for _, v := range got.Vulns {
+		found[fmt.Sprintf("%d|%s", v.Port, v.CVE)] = true
+	}
+	// 2.4.49 is listed exactly (CVE-2021-41773, CVE-2021-42013): found, not held.
+	for _, k := range []string{"8880|CVE-2021-41773", "8880|CVE-2021-42013"} {
+		if !found[k] || held[k] != "" {
+			t.Errorf("%s: found %v, held %q", k, found[k], held[k])
+		}
+	}
+	// 2.4.62: NVD lists only exact releases of the two path traversals, so nothing proves it safe; the line names them.
+	for _, k := range []string{"8888|CVE-2021-41773", "8888|CVE-2021-42013"} {
+		if found[k] || !strings.Contains(held[k], "NVD lists only the exact release") || !strings.Contains(held[k], "2.4.49") || !strings.Contains(held[k], "Apache httpd 2.4.62") {
+			t.Errorf("%s: found %v, held %q", k, found[k], held[k])
+		}
+	}
+	// 2.4.49 and 2.4.62 are outside CVE-2021-40438's range (fixed in 2.4.49): a proof on each port, not held.
+	for _, k := range []string{"8880|CVE-2021-40438", "8888|CVE-2021-40438"} {
+		if _, ok := held[k]; ok || found[k] {
+			t.Errorf("%s: a proof was held (%q) or found (%v)", k, held[k], found[k])
+		}
+	}
+	// A CVE with no NVD data, named by the list's key only: held on each Apache port alike (never only on the first one read).
+	if held["8880|CVE-2099-0002"] == "" || held["8888|CVE-2099-0002"] == "" {
+		t.Errorf("no-data CVE held on %q / %q", held["8880|CVE-2099-0002"], held["8888|CVE-2099-0002"])
+	}
+	// nginx runs none of Apache's CVEs: nothing about them is held there.
+	for k := range held {
+		if strings.HasPrefix(k, "443|") && k != "443|CVE-2099-0001" {
+			t.Errorf("held on nginx: %s %q", k, held[k])
+		}
+	}
+	if len(got.ComparedPorts) != 3 {
+		t.Errorf("compared ports = %+v", got.ComparedPorts)
+	}
+}
+
+// INV-53: an entry the list keys under another name than the line's (a VulnCheck-only entry, "asf|httpd") whose only rows are the CVE
+// record's ("cpe:2.3:*:apache:http_server", no part), with no NVD analysis yet: about what the port runs all the same. Inside the
+// record's range it is found; outside, a record row proves nothing (AffectedOnly), so it is held, never "not affected".
+func TestExposureMatcher_HeldByTheRecordsRows(t *testing.T) {
+	t.Parallel()
+	vulns := slices.Concat(exposureGolden(t), []findings.Vuln{{CVE: "CVE-2099-0003", Vendor: "ASF", Product: "httpd", Name: "made up: record rows only",
+		DateAdded: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+		Affected:  []findings.Affected{{CPE: "cpe:2.3:*:apache:http_server:*:*:*:*:*:*:*:*", Range: findings.VersionRange{StartIncl: "2.4.0", EndExcl: "2.4.50"}, AffectedOnly: true}}}})
+	m := exposureMatcher{vulns: func(context.Context) ([]findings.Vuln, error) { return vulns, nil }, now: func() time.Time { return time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC) }}
+	got, err := m.Match(t.Context(), []exposure.ServiceRow{
+		{IP: "203.0.113.10", Port: 8880, Name: "http", Product: "Apache httpd", Version: "2.4.49", CPE: "cpe:/a:apache:http_server:2.4.49"},
+		{IP: "203.0.113.10", Port: 8888, Name: "http", Product: "Apache httpd", Version: "2.4.62", CPE: "cpe:/a:apache:http_server:2.4.62"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, held := map[int]bool{}, map[int]bool{}
+	for _, v := range got.Vulns {
+		if v.CVE == "CVE-2099-0003" {
+			found[v.Port] = true
+		}
+	}
+	for _, h := range got.Held {
+		if h.CVE == "CVE-2099-0003" {
+			held[h.Port] = true
+		}
+	}
+	if !found[8880] || held[8880] || found[8888] || !held[8888] {
+		t.Fatalf("found %v, held %v (vulns %+v, held rows %+v)", found, held, got.Vulns, got.Held)
 	}
 }

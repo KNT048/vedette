@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -112,8 +113,8 @@ func splitCPE(s string) []string {
 }
 
 // applyReleaseLines replaces the release lines a source states with rows, a line given twice keeping its earliest day, and writes
-// only the difference: findings reads the table whole, so a row written again unchanged would read as a change of every product.
-// changed says whether any row changed.
+// only the difference: the kept match entries follow the products whose rows a commit wrote (MatchChanges), so a row written again
+// unchanged would build again every entry that names its product. changed says whether any row changed.
 func applyReleaseLines(ctx context.Context, tx *sql.Tx, sourceID string, rows []releaseLine) (changed bool, err error) {
 	type lineKey struct{ vendor, product, line string }
 	want := make(map[lineKey]string, len(rows))
@@ -174,18 +175,48 @@ type ReleaseLine struct {
 }
 
 // ReleaseLines is, for each of keys (a CPE's vendor and product) that a release-date source which is on names, its release lines with
-// the day each was first released, by line; the earliest day when two sources date one line. A source switched off says nothing.
+// the day each was first released, by line; the earliest day when two sources date one line. A key is matched by its normalised names
+// (productid.NormKey, as findings compares products), so what a key gets never depends on which spelling of it was asked or on the
+// other keys asked with it: the lines of every product the table names by the same normalised names come under one key, the first of
+// those spellings in the table's order, each line once at its earliest day. A source switched off says nothing.
 func (s *Store) ReleaseLines(ctx context.Context, keys []ProductKey) (map[ProductKey][]ReleaseLine, error) {
 	if len(keys) == 0 {
 		return nil, nil
 	}
-	pairs := make([][2]string, 0, len(keys))
+	asked := make(map[string]bool, len(keys))
 	for _, k := range keys {
-		pairs = append(pairs, [2]string{strings.ToLower(k.Vendor), strings.ToLower(k.Product)})
+		asked[productid.NormKey(k.Vendor, k.Product)] = true
 	}
-	slices.SortFunc(pairs, func(a, b [2]string) int { return cmp.Or(strings.Compare(a[0], b[0]), strings.Compare(a[1], b[1])) })
-	pairs = slices.Compact(pairs)
-	out := map[ProductKey][]ReleaseLine{}
+	// the table's spellings of the asked products, and the one each normalised key is answered under (the table names a few hundred)
+	q, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT vendor, product FROM feeds_release_line ORDER BY vendor, product`)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: release lines: %w", err)
+	}
+	var pairs [][2]string
+	under := map[[2]string]ProductKey{}
+	first := map[string]ProductKey{}
+	for q.Next() {
+		var p [2]string
+		if err := q.Scan(&p[0], &p[1]); err != nil {
+			_ = q.Close()
+			return nil, fmt.Errorf("feeds: release lines: %w", err)
+		}
+		nk := productid.NormKey(p[0], p[1])
+		if !asked[nk] {
+			continue
+		}
+		k, ok := first[nk]
+		if !ok {
+			k = ProductKey{Vendor: p[0], Product: p[1]}
+			first[nk] = k
+		}
+		pairs, under[p] = append(pairs, p), k
+	}
+	_ = q.Close()
+	if err := q.Err(); err != nil {
+		return nil, fmt.Errorf("feeds: release lines: %w", err)
+	}
+	days := map[ProductKey]map[string]time.Time{}
 	for chunk := range slices.Chunk(pairs, 500) {
 		list, err := json.Marshal(chunk)
 		if err != nil {
@@ -194,14 +225,14 @@ func (s *Store) ReleaseLines(ctx context.Context, keys []ProductKey) (map[Produc
 		q, err := s.db.Reader().QueryContext(ctx, `SELECT r.vendor, r.product, r.line, min(r.released) FROM feeds_release_line r
 JOIN feeds_source s ON s.id = r.source_id AND s.enabled = 1
 WHERE (r.vendor, r.product) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))
-GROUP BY r.vendor, r.product, r.line ORDER BY r.vendor, r.product, r.line`, string(list))
+GROUP BY r.vendor, r.product, r.line`, string(list))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: release lines: %w", err)
 		}
 		for q.Next() {
-			var k ProductKey
+			var p [2]string
 			var line, day string
-			if err := q.Scan(&k.Vendor, &k.Product, &line, &day); err != nil {
+			if err := q.Scan(&p[0], &p[1], &line, &day); err != nil {
 				_ = q.Close()
 				return nil, fmt.Errorf("feeds: release lines: %w", err)
 			}
@@ -209,12 +240,26 @@ GROUP BY r.vendor, r.product, r.line ORDER BY r.vendor, r.product, r.line`, stri
 			if err != nil {
 				continue // a day the table's check let through but no calendar has: no release day
 			}
-			out[k] = append(out[k], ReleaseLine{Line: line, Released: t})
+			k := under[p]
+			if days[k] == nil {
+				days[k] = map[string]time.Time{}
+			}
+			if d, ok := days[k][line]; !ok || t.Before(d) {
+				days[k][line] = t
+			}
 		}
 		_ = q.Close()
 		if err := q.Err(); err != nil {
 			return nil, fmt.Errorf("feeds: release lines: %w", err)
 		}
+	}
+	out := make(map[ProductKey][]ReleaseLine, len(days))
+	for k, byLine := range days {
+		ls := make([]ReleaseLine, 0, len(byLine))
+		for _, line := range slices.Sorted(maps.Keys(byLine)) {
+			ls = append(ls, ReleaseLine{Line: line, Released: byLine[line]})
+		}
+		out[k] = ls
 	}
 	return out, nil
 }

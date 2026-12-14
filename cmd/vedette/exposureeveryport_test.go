@@ -17,7 +17,7 @@ import (
 // pack: nuclei's generic GET attack checks only with the disruptive checks and the data-change group on, and the exposure checks of the
 // database web consoles the active web scan never enters, each at its own set.
 
-// The pinned lists of pack 2026.11.5. A pack that changes them turns this red: read the new templates before raising the numbers.
+// The pinned lists of pack 2026.12.1 (as of 2026.11.5). A pack that changes them turns this red: read the new templates before raising the numbers.
 var (
 	wantGenericAttacks = []string{"crlf-injection-generic", "error-based-sql-injection", "generic-env", "generic-j2ee-lfi", "generic-linux-lfi",
 		"host-header-injection", "top-xss-params", "xss-fuzz", "xss-uri-reflected"}
@@ -118,9 +118,11 @@ func TestExposureEveryPort_TheChecksArePinned(t *testing.T) {
 	}
 }
 
-// The budget the two classes add to one web port: 9 generic attack checks of 114 request lines, and 8 console checks of 63 lines
-// (pgadmin-exposure, 1 line, ran before as a generic template). At FullRate (20 a second) the 177 lines take about 9 seconds a port,
-// at the gentle rate (4 a second) about 45; without the disruptive checks only the 4 deep console checks (16 lines) are added.
+// The budget the two classes add to one web port beyond the pack's generic templates: 9 generic attack checks of 114 request
+// lines, and 5 console checks of 49 lines (pgadmin-exposure, adminer-panel, webmin-panel and unauthenticated-mongo-express are
+// generic templates of pack 2026.12.1: no technologies template detects their product). At FullRate (20 a second) the 163 lines
+// take about 8 seconds a port, at the gentle rate (4 a second) about 41; without the disruptive checks only the one deep console
+// check left (2 lines) is added.
 func TestExposureEveryPort_Budget(t *testing.T) {
 	t.Parallel()
 	ix, err := nucleipack.Index()
@@ -131,7 +133,7 @@ func TestExposureEveryPort_Budget(t *testing.T) {
 	attacks, attackLines := everyPortIDs(t, ix, func(tp pack.Template) bool { return genericAttack(tp, products) })
 	added, addedLines := everyPortIDs(t, ix, func(tp pack.Template) bool { return consoleCheck(tp) && !tp.Generic })
 	deepAdded, deepLines := everyPortIDs(t, ix, func(tp pack.Template) bool { return consoleCheck(tp) && !tp.Generic && tp.FullSet() == pack.SetDeep })
-	if len(attacks) != 9 || attackLines != 114 || len(added) != 8 || addedLines != 63 || len(deepAdded) != 4 || deepLines != 16 {
+	if len(attacks) != 9 || attackLines != 114 || len(added) != 5 || addedLines != 49 || len(deepAdded) != 1 || deepLines != 2 {
 		t.Fatalf("attacks %d/%d lines, consoles %d/%d lines, of the deep set %d/%d lines", len(attacks), attackLines, len(added), addedLines, len(deepAdded), deepLines)
 	}
 	if secs := (attackLines + addedLines) / nucleiargv.FullRate; secs > 10 {

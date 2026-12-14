@@ -27,7 +27,7 @@ function ScansTable({ node, scans }: { node: TargetNode; scans: Scan[] }) {
       const s = row.original
       return <span className="grid gap-0.5"><Link className={link} to={runHref(s.run_id)}>{fmtDateTime(when(s))}</Link>{s.ended_at && s.started_at ? <span className="text-caption text-muted">{t('scans.ended', { end: fmtEnd(s.started_at, s.ended_at) })}</span> : null}</span>
     } },
-    { id: 'trigger', header: t('scans.col.trigger'), accessorFn: (s) => s.trigger, cell: ({ row }) => <span className="text-meta">{row.original.trigger === 'manual' ? t('scans.by', { who: row.original.requested_by }) : t(`scans.trigger.${row.original.trigger}`)}</span> },
+    { id: 'trigger', header: t('scans.col.trigger'), accessorFn: (s) => s.trigger, cell: ({ row }) => <span className="grid gap-0.5 text-meta"><span>{row.original.trigger === 'manual' ? t('scans.by', { who: row.original.requested_by }) : t(`scans.trigger.${row.original.trigger}`)}</span><span className="text-caption text-muted">{t(`scans.set.${row.original.set}`)}</span></span> },
     // the depth only when the runs differ in it (every scan of a proven target is a deep scan): no column that repeats one word
     ...(new Set(scans.map((s) => s.mode)).size > 1 ? [{ id: 'mode', header: t('scans.col.mode'), accessorFn: (s: Scan) => s.mode, cell: ({ row }: { row: { original: Scan } }) => <span className="text-meta">{t(`run.mode.${row.original.mode}`)}</span> } satisfies ColumnDef<Scan>] : []),
     { id: 'status', header: t('scans.col.status'), accessorFn: (s) => s.status, cell: ({ row }) => <RunState scan={row.original} /> },
@@ -39,7 +39,7 @@ function ScansTable({ node, scans }: { node: TargetNode; scans: Scan[] }) {
       mobileRow={(s) => (
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center gap-2"><Link className={link} to={runHref(s.run_id)}>{fmtDateTime(when(s))}</Link><RunState scan={s} /></div>
-          <span className="text-meta text-muted">{s.trigger === 'manual' ? t('scans.by', { who: s.requested_by }) : t(`scans.trigger.${s.trigger}`)} · {t(`run.mode.${s.mode}`)}</span>
+          <span className="text-meta text-muted">{s.trigger === 'manual' ? t('scans.by', { who: s.requested_by }) : t(`scans.trigger.${s.trigger}`)} · {t(`scans.set.${s.set}`)} · {t(`run.mode.${s.mode}`)}</span>
           <Result s={s} />
         </div>
       )}

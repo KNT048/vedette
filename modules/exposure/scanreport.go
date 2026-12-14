@@ -70,7 +70,9 @@ type ScanReport struct {
 	TargetID string `json:"target_id"`
 	Target   string `json:"target"`
 	Mode     string `json:"mode"`
-	EndedAt  string `json:"ended_at"`
+	// Set is the settings the scan used, "automatic" or "manual" (ScanView.Set); read with the report, never kept in it.
+	Set     string `json:"set"`
+	EndedAt string `json:"ended_at"`
 	// Outcome is how the scan ended: done, partial (it did not check everything: an engine did not finish, a step was refused or
 	// blocked), stopped (a person or the box stopped it) or failed; OutcomeReason says why when it is not done. A report of a scan
 	// that is not done says so first, with what it did not check, so it never reads as a clean result.
@@ -395,7 +397,9 @@ func serviceWords(name, product, version string) string {
 // ReportOf is GET /exposure/scans/{run_id}/report: the report kept with a scan; 404 while the scan runs or when it wrote nothing.
 func (s *Service) ReportOf(ctx context.Context, runID string) (ScanReport, error) {
 	var doc string
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT summary FROM exp_scan WHERE run_id = ?`, runID).Scan(&doc)
+	var auto sql.NullInt64
+	var trigger string
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT x.summary, x.auto, r.trigger FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.run_id = ?`, runID).Scan(&doc, &auto, &trigger)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ScanReport{}, apiErr(404, "not_found", "There is no external scan with this id.")
 	}
@@ -406,7 +410,9 @@ func (s *Service) ReportOf(ctx context.Context, runID string) (ScanReport, error
 	if err := json.Unmarshal([]byte(doc), &sum); err != nil || sum.Report == nil {
 		return ScanReport{}, apiErr(404, "no_report", "This scan has no report: it is still running, it saved nothing, or it ran before reports were kept.")
 	}
-	return *sum.Report, nil
+	rep := *sum.Report
+	rep.Set = scanSetOf(auto, trigger).String()
+	return rep, nil
 }
 
 // reportMail words a report as an email: the numbers in its text, the risky services and the new issues as its lines (the most

@@ -647,6 +647,9 @@ func contentOf(r surface.Result) exposure.Content {
 	if r.NamesCut {
 		c.NotChecked = append(c.NotChecked, exposure.NotCheckedRow{Kind: "names", Text: exposure.NotNamesCut})
 	}
+	for _, p := range r.Read { // the pages read, at the address asked: an admin page goes only where its own URL was read (exposure INV-53)
+		c.PagesRead = append(c.PagesRead, exposure.PageRead{URL: p.URL, IP: p.IP.Unmap().String()})
+	}
 	for _, b := range r.Blocked { // a firewall answered the box with its block or challenge page there (exposure INV-48)
 		c.Blocked = append(c.Blocked, exposure.BlockedPage{URL: b.URL, Host: b.Host, IP: b.IP.Unmap().String(), Port: b.Port, Status: b.Status, WAF: b.WAF})
 	}

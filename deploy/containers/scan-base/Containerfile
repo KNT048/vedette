@@ -74,18 +74,17 @@ RUN set -eu; \
     [ -n "${SCAN_PACK_VERSION}" ] || exit 1; \
     grep -Fq "\"version\": \"${SCAN_PACK_VERSION}\"" /usr/local/share/vedette/nuclei-pack/index.json || { echo "index.json is not pack version ${SCAN_PACK_VERSION}: a stale pack (make scan-pack)" >&2; exit 1; }
 
-# The base of the target architecture, read only for its dpkg status (no RUN, so no emulation).
+# The base of the target architecture, only read by the security stage (no RUN, so no emulation).
 FROM ${DEBIAN_IMAGE} AS base
 
 # The Debian security updates the pinned base does not carry yet, pinned by version and SHA-256 in deploy/containers/security-debs.lock,
 # unpacked on the build machine for the target architecture with the base's dpkg status updated (security-deb.sh says how; the honeypot
-# does the same).
+# does the same). The base is bind-mounted read-only: the script compares what a package ships outside /usr with the base's own files.
 FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS security
 ARG TARGETARCH
-COPY --from=base /var/lib/dpkg/status /target/status
 COPY deploy/containers/security-deb.sh /usr/local/bin/security-deb.sh
 COPY deploy/containers/security-debs.lock /target/security-debs.lock
-RUN sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/status /overlay
+RUN --mount=type=bind,from=base,target=/target/base sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/base /overlay
 
 FROM base
 ARG VERSION

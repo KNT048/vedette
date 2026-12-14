@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/orgtime"
@@ -158,6 +159,10 @@ type pullPlan struct {
 	// redhat-vex: the pull is part of the first load (no pull read every due document yet): its changed rows rematch as a baseline,
 	// as the first pull's do, so the load's later parts send no alert either
 	vexFirstLoad bool
+	// distroListed is what the whole file lists for each release (DistroResult.Listed), stored with distroContentAt; nil for a feed
+	// whose file states no rows of a release (feeds_distro_listed keeps what it had)
+	distroListed    map[string]cveset.Set
+	distroContentAt time.Time
 
 	epssAll    []EPSSAllScore // epss-all: every CVE's score, written in chunks (applyEPSSAll)
 	hasEPSSAll bool
@@ -658,6 +663,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				}
 				if p.vexMem != nil { // what was read of each document, with the rows it gave
 					if err := saveVEXMemory(ctx, tx, *p.vexMem, p.out.Finished); err != nil {
+						return err
+					}
+				}
+				if p.distroListed != nil {
+					if err := writeDistroListed(ctx, tx, src.ID, distroOfFeed[src.ID], p.distroListed, p.distroContentAt); err != nil {
 						return err
 					}
 				}

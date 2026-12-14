@@ -477,7 +477,7 @@ CREATE TABLE feeds_cve (
     ssvc_automatable  TEXT CHECK (ssvc_automatable IS NULL OR (length(ssvc_automatable) BETWEEN 1 AND 40 AND ssvc_automatable NOT GLOB '*[^a-z0-9_]*')),
     ssvc_impact       TEXT CHECK (ssvc_impact IS NULL OR (length(ssvc_impact) BETWEEN 1 AND 40 AND ssvc_impact NOT GLOB '*[^a-z0-9_]*')),
     updated_at        TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
-, assigner TEXT NOT NULL DEFAULT '', record_updated TEXT, stored_at TEXT);
+, assigner TEXT NOT NULL DEFAULT '', record_updated TEXT);
 
 CREATE TABLE feeds_cve_metric (
     cve     TEXT NOT NULL REFERENCES feeds_cve (cve) ON DELETE CASCADE,
@@ -723,6 +723,16 @@ CREATE UNIQUE INDEX feeds_distro_fix_uq ON feeds_distro_fix (source_id, distro, 
 CREATE INDEX feeds_distro_fix_cve_idx ON feeds_distro_fix (cve);
 
 CREATE INDEX feeds_distro_fix_package_idx ON feeds_distro_fix (distro, package);
+
+CREATE TABLE feeds_distro_listed (
+    source_id  TEXT    NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    distro     TEXT    NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'rhel')),
+    release    TEXT    NOT NULL CHECK (release = '*' OR (length(release) BETWEEN 1 AND 8 AND release NOT GLOB '*[^0-9.]*')),
+    cves       BLOB    NOT NULL CHECK (length(cves) BETWEEN 1 AND 8388608),
+    cve_count  INTEGER NOT NULL CHECK (cve_count BETWEEN 0 AND 1000000),
+    content_at TEXT    NOT NULL CHECK (content_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (source_id, distro, release)
+);
 
 -- module inventory
 

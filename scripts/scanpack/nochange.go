@@ -163,9 +163,11 @@ type part struct {
 // method, no @Host: annotation, no upload), the destination rule (an http path starts with {{BaseURL}} or {{RootURL}} and names no
 // other port; a raw request line names a path; a network host or ssl address is the job's address with no other port), the request
 // parts (paths, raw requests but their Origin and Referer headers, bodies, header, payload and variable values) through
-// pack.ChangeInRequest and pack.ThirdPartyURL, and redirects followed in a template that names an out-of-band host. A raw Host
-// header is not a destination: nuclei connects to the job's address whatever the header says (F5's CVE-2022-1388 needs
-// "Host: localhost").
+// pack.ChangeInRequest and pack.ThirdPartyURL, and redirects followed in a template that names an out-of-band host anywhere in the
+// file. Only `redirects: true` follows a redirect to another host: `host-redirects` follows one on the same host only, and every job
+// runs with -dr, under which nuclei follows no redirect but an unsafe raw request's `redirects` (so tech-detect, which names
+// Interactsh's own header to detect an Interactsh server, is a detection, not a use). A raw Host header is not a destination:
+// nuclei connects to the job's address whatever the header says (F5's CVE-2022-1388 needs "Host: localhost").
 func changeReason(id string, doc map[string]any, body []byte, tags []string) (why, detail string) {
 	if d, ok := denylist[id]; ok {
 		return "denylist", d
@@ -179,7 +181,7 @@ func changeReason(id string, doc map[string]any, body []byte, tags []string) (wh
 	redirects, anyPost := false, false
 	var parts []part
 	for _, b := range blocks(doc, "http") {
-		redirects = redirects || b["redirects"] == true || b["host-redirects"] == true
+		redirects = redirects || b["redirects"] == true
 		method, _ := b["method"].(string)
 		method = strings.ToUpper(method)
 		if method != "" && !pack.MethodOK(method) {

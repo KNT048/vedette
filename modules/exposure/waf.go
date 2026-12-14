@@ -28,6 +28,27 @@ type BlockedPage struct {
 // maxBlocked bounds the blocked pages one scan keeps (the runner reads at most 2 pages a name).
 const maxBlocked = 600
 
+// PageRead is a page the surface scan read (Content.PagesRead): its URL as the runner asked it and the address it asked it at.
+type PageRead struct {
+	URL string
+	IP  string
+}
+
+// sanitizePagesRead keeps the reads of a web URL at an address, at most maxBlocked (as many as the runner can read), keyed as
+// scanCoverage compares them: pageKey of the URL and the address.
+func sanitizePagesRead(in []PageRead) []PageRead {
+	var out []PageRead
+	for _, r := range in {
+		k, ok := pageKey(r.URL)
+		ip, err := netip.ParseAddr(r.IP)
+		if !ok || err != nil || len(r.URL) > maxWebURL || len(out) >= maxBlocked {
+			continue
+		}
+		out = append(out, PageRead{URL: k, IP: ip.Unmap().String()})
+	}
+	return out
+}
+
 // sanitizeBlocked keeps the blocked pages that are well formed (INV-10): an address that parses, a TCP port, a URL and a firewall name
 // of bounded plain text.
 func sanitizeBlocked(in []BlockedPage) []BlockedPage {

@@ -32,7 +32,7 @@ export function DecideAction({ f, size }: { f: FindingDetail; size?: 'sm' }) {
   const confirmer = useRef<HTMLButtonElement>(null)
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const name = deviceName(f.asset, t('removedDevice'))
-  const device = { id: f.asset?.id ?? f.asset_id, name, ip: f.asset && hasIp(f.asset) ? f.asset.ip : null, kind: f.asset?.kind ?? 'unknown', added: f.asset?.approved ?? true, ignored: f.asset?.ignored ?? false }
+  const device = { id: f.asset?.id ?? f.asset_id, name, ip: f.asset && hasIp(f.asset) ? f.asset.ip : null, kind: f.asset?.kind ?? 'unknown', added: f.asset?.approved ?? true, ignored: f.asset?.ignored ?? false, public: null }
   if (!isOpen(f.status)) {
     return (
       <>

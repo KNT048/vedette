@@ -697,6 +697,10 @@
     },
     "ended": "Ended {{end}}",
     "by": "{{who}}",
+    "set": {
+      "automatic": "Automatic settings",
+      "manual": "Manual settings"
+    },
     "trigger": {
       "schedule": "Automatic",
       "event": "An event",

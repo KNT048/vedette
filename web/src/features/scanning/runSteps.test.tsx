@@ -65,7 +65,25 @@ describe('the steps of a run', () => {
     expect(within(items[2]!).getByText(/Deep scan of 203.0.113.20/)).toBeInTheDocument()
     expect(within(items[3]!).getByText(/nmap did not finish on this address/)).toBeInTheDocument()
     expect(within(items[4]!).getByText(/2 addresses wait for the next scans/)).toBeInTheDocument()
-    expect(within(items[8]!).getByText(/OpenVAS is off/)).toBeInTheDocument()
+    expect(within(items[9]!).getByText(/OpenVAS is off/)).toBeInTheDocument()
+  })
+
+  it('a step the run\'s settings left out names those settings and where to change them, not the box\'s "nothing to do"; the page lists it quietly', async () => {
+    renderApp('/runs/run-x11-2')
+    const items = await stepsOf('Scan of example.com')
+    const left = items[7]!
+    expect(within(left).getByText('Left out')).toBeInTheDocument()
+    expect(within(left).getByText(/Turned off in this target's automatic scan settings/)).toBeInTheDocument()
+    expect(within(left).queryByText(/there was nothing for this step to do/)).toBeNull()
+    // an automatic run: the link goes to the Automatic scans card of the target
+    expect(await within(left).findByRole('link', { name: 'Change the automatic scan settings' }, T)).toHaveAttribute('href', '/exposure/xt-11?tab=scans#auto-scan')
+    // a step left out for another reason keeps the box's sentence and has no such link
+    expect(within(items[9]!).queryByRole('link', { name: /scan settings/ })).toBeNull()
+    // the steps line counts only what should have run; the left-out step is named in its own quiet line
+    expect(screen.getByText('Left out by this scan\'s settings: Active web scan (ZAP)')).toBeInTheDocument()
+    expect(screen.getByText(/^7 of 7 steps ran/)).toBeInTheDocument()
+    // the report names the set the run used
+    expect(await screen.findByText(/Scan ended .* · Automatic settings/, undefined, T)).toBeInTheDocument()
   })
 })
 
@@ -107,7 +125,10 @@ describe('where a run belongs', () => {
 describe('a target\'s Scans tab', () => {
   it('lists the scans only; a scan\'s report leads its run page, its steps fold below it (#1516)', async () => {
     renderApp('/exposure/xt-14?tab=scans')
-    await screen.findByRole('table', { name: /^Scans of / }, T)
+    const table = await screen.findByRole('table', { name: /^Scans of / }, T)
+    // each scan says which settings it used: the schedule's runs the automatic ones, a person's scan the manual ones
+    expect(within(table).getAllByText('Manual settings').length).toBeGreaterThan(0)
+    expect(within(table).getAllByText('Automatic settings').length).toBeGreaterThan(0)
     expect(screen.queryByRole('heading', { level: 3, name: /^Latest scan/ })).toBeNull()
     expect(screen.queryByRole('list', { name: /^Steps of the scan of / })).toBeNull()
     renderApp('/runs/run-x14-2')

@@ -233,6 +233,7 @@ func settleTree(ctx context.Context, tx *sql.Tx, gone string) (*handLog, error) 
 			if _, err := tx.ExecContext(ctx, `UPDATE exp_target SET parent_id = ? WHERE id = ?`, nullString(p), t.ID); err != nil {
 				return nil, fmt.Errorf("placing target %s: %w", t.Value, err)
 			}
+			log.moved = true
 		}
 	}
 	chosen, err := chosenNames(ctx, tx)
@@ -272,7 +273,12 @@ func settleTree(ctx context.Context, tx *sql.Tx, gone string) (*handLog, error) 
 
 // handLog is what one settle did with rows: the rows it made (copies), and the rows it folded into a row the receiver held before.
 // A service or issue new in a scan's write stays new when the settle moves it to another target; folded into an older one, it was not new.
-type handLog struct{ made, merged map[string]bool }
+// moved says it placed a target under another parent or handed a name's rows to another target: a reader of the public issues by
+// target (findings) reads them again (exposure.issues.changed, outside a scan).
+type handLog struct {
+	made, merged map[string]bool
+	moved        bool
+}
 
 // hostRow is a name of a target as settleTree reads it.
 type hostRow struct{ id, target, name, child string }
@@ -301,6 +307,7 @@ func hostRows(ctx context.Context, q querier) ([]hostRow, error) {
 // is closed, reopened or made new: states, first seen and a person's decisions travel with the rows, so a name that comes back
 // later is not reported as newly open.
 func handOver(ctx context.Context, tx *sql.Tx, log *handLog, h hostRow, to string) error {
+	log.moved = true
 	var oh string
 	err := tx.QueryRowContext(ctx, `SELECT id FROM exp_host WHERE target_id = ? AND name = ?`, to, h.name).Scan(&oh)
 	switch {
@@ -645,7 +652,7 @@ func errNotAName(id string) *APIError {
 // names whose scanner changed go to the target that scans them now. Switching a target off stops its scan that is queued or runs.
 func (s *Service) EditNode(ctx context.Context, user, id string, e NodeEdit) (TargetView, error) {
 	off := false
-	err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+	err := s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		t, err := loadTarget(ctx, tx, id)
 		if err != nil {
 			return err
@@ -706,8 +713,12 @@ func (s *Service) EditNode(ctx context.Context, user, id string, e NodeEdit) (Ta
 				}
 			}
 		}
-		if _, err := settleTree(ctx, tx, ""); err != nil {
+		hl, err := settleTree(ctx, tx, "")
+		if err != nil {
 			return err
+		}
+		if hl.moved { // the names it scans changed: their issues sit under another target now
+			emit(EventIssuesChanged, IssuesChangedEvent{Reason: ChangedTreeMoved})
 		}
 		off = t.Enabled && !enabled
 		if len(what) == 0 {

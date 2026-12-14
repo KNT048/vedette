@@ -511,8 +511,8 @@ func TestRedHatVEXPull(t *testing.T) {
 // connection that does not answer ends the reading: with nothing read the pull fails and the rows stay. A document larger than
 // Vedette reads is skipped until it changes. (Not parallel: it sets the bounds.)
 func TestRedHatVEXPullInParts(t *testing.T) {
-	per, max := vexDocsPerPull, vexDocMaxBytes
-	t.Cleanup(func() { vexDocsPerPull, vexDocMaxBytes = per, max })
+	per, maxBytes := vexDocsPerPull, vexDocMaxBytes
+	t.Cleanup(func() { vexDocsPerPull, vexDocMaxBytes = per, maxBytes })
 	vexDocsPerPull = 1
 	e, o, inv := vexEnv(t)
 	var got []RangesUpdatedEvent // the rematches of the exploited lists' CVEs
@@ -629,7 +629,7 @@ func TestRedHatVEXPull_AFailingDocumentHoldsNothingBack(t *testing.T) {
 		"CVE-2026-42946": "2026-11-24T10:51:46+00:00"}
 	vexList(o, `"l1"`, listed)
 	unavailable := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }
-	slow := func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() } // answers when the client gives up
+	slow := func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() } // answers when the client gives up
 	o.serve(vexPath("CVE-2024-6387"), unavailable)                                // the exploited list's CVE, first in the queue
 	vexServe(t, o, "CVE-2026-42946", listed)
 	vexServe(t, o, "CVE-2026-28386", listed)

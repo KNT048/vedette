@@ -16,6 +16,9 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/rpmver"
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/storetest"
+	"github.com/knt048/vedette/modules/core"
 )
 
 // testdata/redhat and testdata/alma hold records of OSV.dev's Red Hat and AlmaLinux all.zip as served on 2026-12-03, unmodified but
@@ -569,5 +572,58 @@ func TestRHELPullKeepsEveryFixOfAPackageAndCVE(t *testing.T) {
 	})
 	if len(changed) != 0 || rowsOf(t, e.db, "feeds_distro_fix") != rows || rows != len(res.Rows) {
 		t.Fatalf("the same rows again: changed %v, %d rows of %d", changed, rowsOf(t, e.db, "feeds_distro_fix"), len(res.Rows))
+	}
+}
+
+// Migration 0019 rebuilds feeds_distro_triage so Red Hat's family may keep triage rows: the rows already there survive, 'rhel' is
+// accepted (it was not before), another distribution still is not, the key and the index are the same, and a deleted source still
+// takes its rows with it.
+func TestMigration0019_TriageRowsMayBeRedHats(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations})
+	if err := store.MigrateTo(ctx, db, "feeds", Migrations, 17); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewStore(db).SeedBuiltins(ctx, epoch0); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(src, distro, cve string) error {
+		return db.Write(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_triage (source_id, distro, release, package, cve) VALUES (?, ?, '9', 'openssl', ?)`, src, distro, cve)
+			return err
+		})
+	}
+	if err := insert(ubuntuVEXFeedID, DistroUbuntu, "CVE-2026-10001"); err != nil {
+		t.Fatal(err)
+	}
+	if err := insert(redhatVEXFeedID, DistroRHEL, "CVE-2026-10002"); err == nil {
+		t.Fatal("the old table accepted a Red Hat row")
+	}
+	// migrates on purpose: the test stops the feeds migration at version 17 and runs the rest onto the row it put there
+	if err := store.Migrate(ctx, db, "feeds", Migrations); err != nil {
+		t.Fatal(err)
+	}
+	if n := rowsOf(t, db, "feeds_distro_triage"); n != 1 {
+		t.Fatalf("%d rows survive, want 1", n)
+	}
+	if err := insert(redhatVEXFeedID, DistroRHEL, "CVE-2026-10002"); err != nil {
+		t.Fatalf("the new table refuses a Red Hat row: %v", err)
+	}
+	if err := insert(redhatVEXFeedID, DistroRHEL, "CVE-2026-10002"); err == nil {
+		t.Error("the key allows the same row twice")
+	}
+	if err := insert(redhatVEXFeedID, "suse", "CVE-2026-10003"); err == nil {
+		t.Error("another distribution is accepted")
+	}
+	if n := count(t, db, `SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'feeds_distro_triage_cve_idx' AND tbl_name = 'feeds_distro_triage'`); n != 1 {
+		t.Errorf("%d indexes by CVE", n)
+	}
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM feeds_source WHERE id = ?`, redhatVEXFeedID)
+		return err
+	})
+	if n := rowsOf(t, db, "feeds_distro_triage"); n != 1 {
+		t.Errorf("%d rows after the Red Hat source went, want the Ubuntu one", n)
 	}
 }

@@ -224,7 +224,7 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 		return "", false // a row that does not read may be this product's: the matcher caps its answer at unknown too
 	}
 	own := rowEntries(s, in, v)
-	bounds, ok := pastEveryAffected(in, siblingsOf(&v), own, in.ver)
+	bounds, later, ok := pastEveryAffected(in, siblingsOf(&v), own, in.ver, javaNumberedApart(in.ver) && oracleBuilt(s))
 	if !ok {
 		return "", false
 	}
@@ -234,6 +234,11 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	}
 	if !ok {
 		return "", false
+	}
+	if len(later) > 0 { // releases of later lines, each about its own line: the version is not later than those
+		return fmt.Sprintf("%s is later than every version %s lists as affected on its own and older release lines (%s; %s are releases of "+
+			"later release lines, each about its own line), and %s, so it is not matched.", withVersion(s.Display, in.ver), v.CVE,
+			strings.Join(bounds, ", "), strings.Join(later, ", "), how), true
 	}
 	return fmt.Sprintf("%s is later than every version %s lists as affected (%s), and %s, so it is not matched.",
 		withVersion(s.Display, in.ver), v.CVE, strings.Join(bounds, ", "), how), true
@@ -265,19 +270,28 @@ func unreadRow(af Affected) bool {
 // counts, one the version may be inside keeps the pair asked). A row of the other Mozilla edition where no row speaks for the line's
 // own (installAttrs.unspoken) is past only by the fix the line's release carries (esrFixCarried: Firefox 160 past ESR 140.9.0, not
 // 145.0). At least one row must speak for the build.
-func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string) ([]string, bool) {
-	var bounds []string
+//
+// Where the rows' notation tells release lines (affectedLine: Oracle's Java SE, Junos), a vendor that lists one release per line it
+// patches (Oracle's 8u503, 11.0.32.1, 17.0.20.1, 21.0.12.1) states, with an exact release of a later line, the last affected release of
+// that line only: such a row is skipped (returned apart, later, for the sentence) when an exact release of the version's own line is
+// listed too and the version is past it. With none of its own line the pair stays undecided: a line the CVE does not list is not ruled
+// out by the releases of the others. Ranges and the rows of older lines are read as above. Oracle numbers its Java 8 (and older)
+// updates apart from OpenJDK's builds (8u503 beside OpenJDK's 8u504 of the same quarter), so an Oracle JRE or JDK row of the version's
+// own line 8 or older bounds only Oracle's own build (oracleBuild: the catalogue reads it so); for any other build such a row decides
+// nothing.
+func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, oracleBuild bool) (bounds, later []string, ok bool) {
+	ownLine := false
 	for _, af := range own {
 		c, err := af.cpe()
 		if err != nil || distroRelease(c) {
-			return nil, false // distroRelease: a distribution's release is not the version of the package it shipped (decide)
+			return nil, nil, false // distroRelease: a distribution's release is not the version of the package it shipped (decide)
 		}
 		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			// a row of the other Mozilla edition alone, which says nothing of the line's own (eval reads it as unknown): past it only
 			// where the line's release carries its fix
 			bound, ok := esrFixCarried(in.install, af.Range, ver)
 			if !ok {
-				return nil, false
+				return nil, nil, false
 			}
 			if !slices.Contains(bounds, bound) {
 				bounds = append(bounds, bound)
@@ -287,43 +301,60 @@ func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string) ([]
 		if _, applies := in.install.judge(c, in.cpe, in.hasCPE, sib); !applies {
 			continue // about another edition, platform or hardware than the line's build
 		}
+		if o, exact, known := affectedLine(c, af, ver); known {
+			switch {
+			case o == 0 && oracleJava(c) && javaNumberedApart(ver) && !oracleBuild:
+				return nil, nil, false // Oracle's Java 8 update numbers are not another build's
+			case o < 0 && exact: // the last affected release of a later line: about that line only
+				lit, _, _ := exactRow(af)
+				if !slices.Contains(later, lit) {
+					later = append(later, lit)
+				}
+				continue
+			case o == 0 && exact:
+				ownLine = true // passed below, or the pair is not ruled out
+			}
+		}
 		var bound string
 		switch r := af.Range; {
 		case af.LineFix != "": // the record states the fix above the row: nothing says what is between its end and the fix
 			bound = "fixed in " + af.LineFix
 			if !laterThan(c, af.LineFix, ver) && !atFix(af.LineFix, ver) {
-				return nil, false
+				return nil, nil, false
 			}
 		case r.IsZero():
 			lit, ok := c.Version.Literal()
 			if !ok || isPlaceholder(lit) {
-				return nil, false
+				return nil, nil, false
 			}
 			bound = lit
 			if u, ok := c.Update.Literal(); ok && u != "" && u != "*" && u != "-" {
 				bound += " " + u
 			}
 			if !laterThan(c, lit, ver) {
-				return nil, false
+				return nil, nil, false
 			}
 		case r.EndExcl != "":
 			bound = "before " + r.EndExcl
 			if !laterThan(c, r.EndExcl, ver) && !atFix(r.EndExcl, ver) {
-				return nil, false
+				return nil, nil, false
 			}
 		case r.EndIncl != "":
 			bound = "up to " + r.EndIncl
 			if !laterThan(c, r.EndIncl, ver) {
-				return nil, false
+				return nil, nil, false
 			}
 		default:
-			return nil, false
+			return nil, nil, false
 		}
 		if !slices.Contains(bounds, bound) {
 			bounds = append(bounds, bound)
 		}
 	}
-	return bounds, len(bounds) > 0
+	if len(later) > 0 && !ownLine {
+		return nil, nil, false // no release of the version's own line listed: the later lines' releases do not rule it out
+	}
+	return bounds, later, len(bounds) > 0
 }
 
 // esrFixCarried says a normal Mozilla release ver carries the fix a row of the ESR edition states (its excluded end M.k): Mozilla
@@ -403,9 +434,9 @@ var applyUpdatesRE = regexp.MustCompile(`(?i)^\s*apply updates per vendor instru
 // fixKnown says some source states that a fix of the line's product exists for v, and how, for the sentence: the rows of the product (own:
 // the rows that name the line) state a fix above every version they state affected (rangeFix), the product's own complete list states
 // every other version unaffected (VendorList of the vendor's own record), the feeds' fix bounds name the product (Vuln.FixBounds), a
-// reference of a record the product's own vendor assigned is tagged patch, vendor advisory or release notes (Vuln.FixRefs with
-// Affected.VendorCNA), or the exploited list's entry whose key reaches the row tells to apply the vendor's updates
-// (Vuln.RequiredAction, keyed). Every such statement reads here, so a new source of fixes (a GitHub or OSV advisory's patched
+// reference of a record the product's own vendor assigned is tagged patch, vendor advisory or release notes by that record's CNA
+// (Vuln.FixRefs with Affected.VendorCNA; feeds keeps the CNA's tag once NVD has analysed the CVE too), or the exploited list's entry
+// whose key reaches the row tells to apply the vendor's updates (Vuln.RequiredAction, keyed). Every such statement reads here, so a new source of fixes (a GitHub or OSV advisory's patched
 // release, a vendor's CSAF) is one more case. A third party's record with no fix (MITRE's "up to (including) 8.0.1", references to
 // an exploit and a third party's advisory) states none.
 func fixKnown(v Vuln, own []Affected, keyed bool) (string, bool) {

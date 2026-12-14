@@ -298,9 +298,10 @@ type Verdict struct {
 
 // Judge decides whether an installed version is inside the ranges a vendor states for one product, the way the vendor's advisory
 // reads (and Tenable's checks for ESXi do): a range whose end is a release of the installed version's train decides alone, by the
-// place inside the train (8.0 U2e is past U2d, whatever the U3d build). When no range ends in that train, release order decides: a
-// train older than a range's end and not before its start is affected (8.0 U1 under "8.0 lessThan U2d": its fix is in a later
-// train), a later one is not. The fix is the end of the deciding range, the nearest when several. A train two ranges end in at
+// place inside the train (8.0 U2e is past U2d, whatever the U3d build). A range that ends at the train's first release (trainFirst: the
+// kernel's "7.1.5" lessThan "7.2", 7.2 being 7.2.0) ends before every release of the train and says nothing of it. When no range ends
+// in that train, release order decides: a train older than a range's end and not before its start is affected (8.0 U1 under "8.0
+// lessThan U2d": its fix is in a later train; the kernel's 7.2.1 under "7.2" lessThan "7.3.4"), a later one is not. The fix is the end of the deciding range, the nearest when several. A train two ranges end in at
 // different releases (Conflicts) is not comparable, and never named as a fix.
 func Judge(installed Version, spans []Span) Verdict {
 	if installed.LineStart {
@@ -344,7 +345,7 @@ func Judge(installed Version, spans []Span) Verdict {
 	}
 	var same []Span
 	for _, sp := range spans {
-		if sp.End != nil && sameTrain(*sp.End, installed) {
+		if sp.End != nil && sameTrain(*sp.End, installed) && !trainFirst(*sp.End) {
 			same = append(same, sp)
 		}
 	}
@@ -352,6 +353,13 @@ func Judge(installed Version, spans []Span) Verdict {
 		return decide(same)
 	}
 	return decide(spans)
+}
+
+// trainFirst says v is its train's first release: a place inside the train that is its start (the kernel's "7.2" is 7.2.0, Java's
+// "17" is 17.0.0). A version with no place (LineFloor: a line no release of which is affected, Synology's "7.2.1" lessThan "7.2.1") is
+// none: such an end decides its line by itself.
+func trainFirst(v Version) bool {
+	return !v.LineStart && len(v.Build) > 0 && !slices.ContainsFunc(v.Build, func(n int) bool { return n != 0 })
 }
 
 // Conflicts is the trains (Version.Train) in which two ranges of one product end at two different releases while naming the same

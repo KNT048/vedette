@@ -713,6 +713,34 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			g.proofs = append(g.proofs, p)
 		}
 	}
+	// the ranges the product's own CNA states unaffected (Vuln.StatedUnaffected): each states those versions not affected
+	for _, u := range v.StatedUnaffected {
+		c, err := u.cpe()
+		if err != nil || c.Part.Kind == NA {
+			continue
+		}
+		if own, _, _ := entryFor(c, in, key); !own {
+			continue
+		}
+		vn, _ := c.Vendor.Literal()
+		pn, _ := c.Product.Literal()
+		ref := ProductRef{Vendor: vn, Product: pn}
+		if !slices.ContainsFunc(g.products, ref.same) { // the line's own product, as the vendor's record names it
+			g.products = append(g.products, ref)
+		}
+		r := u.Range
+		sp := Span{From: cmp.Or(r.StartIncl, r.StartExcl), FromExcl: r.StartIncl == "" && r.StartExcl != "", To: cmp.Or(r.EndExcl, r.EndIncl), ToIncl: r.EndExcl == "" && r.EndIncl != ""}
+		if sp.From == "0" {
+			sp.From = ""
+		}
+		vs := VersionSet{Scheme: SchemeGeneric, Ranges: []Span{sp}}
+		if sp.From == "" && sp.To == "" {
+			vs = VersionSet{Every: true}
+		}
+		g.proofs = append(g.proofs, Proof{Kind: ProofStatedUnaffected, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges,
+			Src:   ProofSource{Format: FormatCVE5, Publisher: RangeCNA, OwnCNA: true, Ref: u.CPE},
+			Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: vs, Platform: PlatformSet{Any: true}}})
+	}
 	after, _ := lineAfterFix(in, v, key) // a release line first released after the fix: what a fix past the last row cannot reach
 	g.proofs = append(g.proofs, after...)
 	if everyApart && len(apart) > 0 && f == FormatCVE5 {

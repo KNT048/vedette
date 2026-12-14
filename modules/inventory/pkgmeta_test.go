@@ -2,6 +2,7 @@ package inventory_test
 
 import (
 	"database/sql"
+	"errors"
 	"net/netip"
 	"slices"
 	"strings"
@@ -210,7 +211,7 @@ func TestAListWithTheSourcePackageKeepsItsLines(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		var out []string
 		for rows.Next() {
 			var s string
@@ -219,7 +220,7 @@ func TestAListWithTheSourcePackageKeepsItsLines(t *testing.T) {
 			}
 			out = append(out, s)
 		}
-		if err := rows.Err(); err != nil {
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			t.Fatal(err)
 		}
 		return out

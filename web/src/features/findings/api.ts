@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, 
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { api, isPreparing } from '@/lib/api'
 import { PAGE_MAX } from './contract'
-import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View } from './types'
+import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleCounts, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View } from './types'
 
 /** GET /findings?asset=: one device's findings in every state, each with its history (what a version entry, "I updated it" or
  *  "Not installed" changed). */
@@ -217,6 +217,10 @@ export const useAllPossible = (f: { device?: string; state?: 'possible' | 'propo
 /** The possible counts of one device (or of every device) only: one small request. */
 export const usePossibleCounts = (device: string | undefined, enabled = true) =>
   useQuery({ queryKey: model('possible', 'counts', device ?? ''), enabled, queryFn: () => api.get<PossibleList>(`/findings/possible${qs({ device, limit: 1 })}`), select: (d) => d.counts, refetchInterval: keptPoll })
+/** The CVE rows Needs review lists for these counts (its state chips together): the possible CVEs with the AI's suggestions among them,
+ *  those reported only for an older build, those waiting for the distribution and those an update their line already needs covers.
+ *  The tab's badge on Findings and on a device page is this number, so it never says less than the list below it shows. */
+export const reviewRows = (c: PossibleCounts) => c.possible + c.older_build + c.distro_pending + c.deferred
 /** Whether a check can run and how the last one stands; read again every 2 s while one runs. */
 export const usePossibleCheck = (enabled = true) =>
   useQuery({

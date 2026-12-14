@@ -1,8 +1,8 @@
 // Findings (S-MIT-1, S-TIER-1): one screen for what to fix, what needs a person's word and what was done, in three tabs.
 // Open: every open finding in one list, by fix (default) or by device (the header's view switch), urgency sections, filter chips with
-// their counts, a CVE row opening the finding's drawer. Needs review: what only a person can settle, under one count: the AI's
-// "not affected" suggestions to accept or reject, the maybe-affected CVEs, and the public targets' exploited CVEs whose evidence does not
-// prove the flaw. Closed: every closed finding (by whom and how), its
+// their counts, a CVE row opening the finding's drawer. Needs review: the CVEs Vedette could not decide, its badge the rows it
+// lists (reviewRows): the AI's "not affected" suggestions to accept or reject, the maybe-affected CVEs (waiting for data among them), and
+// the public targets' exploited CVEs whose evidence does not prove the flaw. Closed: every closed finding (by whom and how), its
 // resolution a filter chip, and the devices a person chose to ignore as the last chip, each with its way back (Reopen, Ask again,
 // Restore). The open findings with no known exploit are the earlier "recommended updates" (`/plan` opens them here). Older links (the six tabs of before, `?cve=`, `?by=fix`) are
 // rewritten to this state on load.
@@ -16,7 +16,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { CLOSING_RESOLUTIONS, FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useStatusLabel } from '@/components/common/status'
 import { useStillLoading } from '@/features/feeds/DataReadiness'
-import { useDeviceCards, useFixCards, useHandledList, useOverview, usePossibleCounts, useReviewTotal } from './api'
+import { useDeviceCards, useFixCards, useHandledList, useOverview, usePossibleCounts, reviewRows } from './api'
 import { FindingDrawer } from './FindingDrawer'
 import { HandledTab } from './HandledTab'
 import { IgnoredTab } from './IgnoredTab'
@@ -89,12 +89,9 @@ function Screen() {
   const overview = useOverview().data
   const stillLoading = useStillLoading() === true
   const fixes = useFixCards({}, { offset: 0, limit: 1 }).data?.total
-  const review = useReviewTotal().data
   const possible = usePossibleCounts(undefined).data
-  // the AI suggestions that wait for review are listed apart from the maybe-affected CVEs (the possible count holds them too); the
-  // public targets' CVEs not proved join them
-  const undecided = review === undefined || !possible ? undefined : Math.max(0, possible.possible - review)
-  const needs = review === undefined || undecided === undefined || !overview ? undefined : review + undecided + overview.public_review
+  // the badge counts the rows the tab lists (the AI's suggestions are among the possible CVEs), and the public targets' CVEs not proved
+  const needs = !possible || !overview ? undefined : reviewRows(possible) + overview.public_review
   // what was closed, and apart from it the mitigations: still affected, never counted as closed
   const handled = useHandledList({ resolution: CLOSING_RESOLUTIONS.join(',') }, { offset: 0, limit: 1 }).data?.total
   const mitigatedN = useHandledList({ resolution: 'mitigated' }, { offset: 0, limit: 1 }).data?.total

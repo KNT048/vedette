@@ -1290,7 +1290,7 @@ func (a findingsFeeds) distroFresh(ctx context.Context) (map[string]findings.Dis
 // evidence of exploitation (feeds EvidenceAt). Neither depends on the clock: the entries keep them, and a change of a reference, a list
 // entry or a signal names its CVE in feeds' journal (feeds MatchChanges).
 type matchFacts struct {
-	fixRefs  map[string]bool
+	fixRefs  map[string]feeds.FixRef
 	evidence map[string]time.Time
 }
 
@@ -1308,7 +1308,7 @@ func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows []string
 
 // set puts f's facts of v's CVE on v.
 func (f matchFacts) set(v *findings.Vuln) {
-	v.FixRefs, v.EvidenceAt = f.fixRefs[v.CVE], f.evidence[v.CVE]
+	v.FixRefs, v.FixAdvisory, v.EvidenceAt = f.fixRefs[v.CVE] == feeds.FixRefShipped, f.fixRefs[v.CVE] == feeds.FixRefAdvisory, f.evidence[v.CVE]
 }
 
 // distroState is the distributions' state every entry carries, read at one time (feeds' DistroLoading, DistroOn, DistroKept and

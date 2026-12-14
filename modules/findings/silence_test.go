@@ -886,6 +886,10 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 		got[0].Count != 3 || got[0].Exploited != 1 || got[0].DeviceCount != 3 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, want[0].Packages) {
 		t.Fatalf("distro_waiting %+v, want %+v", got, want)
 	}
+	// the badge counts items, not CVEs: the count line stands for the items of the CVEs not exploited, the exploited ones are rows of their own
+	if g := list.Counts.DistroWaiting[0]; g.Rows != 6 || g.ExploitedRows != 3 || g.Rows+g.ExploitedRows != list.Counts.DistroPending {
+		t.Errorf("rows %d, exploited rows %d, want 6 and 3 of %d pending items", g.Rows, g.ExploitedRows, list.Counts.DistroPending)
+	}
 	if list.Counts.DistroPending != 9 || list.Counts.DistroPendingExploited != 3 {
 		t.Errorf("distro_pending %d (%d exploited), want 9 (3): the triage rows of every device", list.Counts.DistroPending, list.Counts.DistroPendingExploited)
 	}
@@ -904,6 +908,10 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 		item("CVE-2026-63013", "python3.12", "Python 3.12"), item("CVE-2026-63014", "python3.12", "Python 3.12")})
 	if len(got) != 1 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, []DistroWaitingPackage{{Name: "Linux kernel", Count: 2, Exploited: 1}, {Name: "Python 3.12", Count: 2}}) {
 		t.Errorf("one name, two source packages: %+v", got)
+	}
+	// the same CVE in two items counts as one CVE but as two items
+	if got[0].Count != 4 || got[0].Rows != 4 || got[0].ExploitedRows != 2 {
+		t.Errorf("rows of one group: %d CVEs, %d rows, %d exploited rows", got[0].Count, got[0].Rows, got[0].ExploitedRows)
 	}
 }
 

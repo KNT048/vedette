@@ -304,6 +304,10 @@ type DistroWaiting struct {
 	Count        int    `json:"count"`        // the CVEs (each once, whatever the devices and packages)
 	Exploited    int    `json:"exploited"`    // of them, on an exploited list
 	DeviceCount  int    `json:"device_count"` // the devices with one of them
+	// Rows are the items (device, software, CVE: what DistroPending counts) the count line stands for: those of CVEs not on an exploited
+	// list. ExploitedRows are the items of the exploited CVEs, which are listed one by one instead.
+	Rows          int `json:"rows"`
+	ExploitedRows int `json:"exploited_rows"`
 	// Packages are the software with the most of them (at most distroWaitingPackages), the most first; PackagesTotal how many there are
 	Packages      []DistroWaitingPackage `json:"packages"`
 	PackagesTotal int                    `json:"packages_total"`
@@ -337,6 +341,7 @@ const distroWaitingPackages = 10
 func distroWaiting(items []PossibleItem) []DistroWaiting {
 	type group struct {
 		cves, exploited, devices map[string]bool
+		rows, exploitedRows      int
 		pkgs                     map[string]map[string]bool // source package: its CVEs
 		names                    map[string]map[string]int  // source package: the names of its lines, by question
 	}
@@ -357,6 +362,9 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 		g.cves[it.CVE], g.devices[q.AssetID] = true, true
 		if it.Exploited {
 			g.exploited[it.CVE] = true
+			g.exploitedRows++
+		} else {
+			g.rows++
 		}
 		if g.pkgs[d.Package] == nil {
 			g.pkgs[d.Package], g.names[d.Package] = map[string]bool{}, map[string]int{}
@@ -374,7 +382,7 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 			}
 			maps.Copy(named[name], cves)
 		}
-		w := DistroWaiting{Distribution: k[0], Release: k[1], Count: len(g.cves), Exploited: len(g.exploited), DeviceCount: len(g.devices),
+		w := DistroWaiting{Distribution: k[0], Release: k[1], Count: len(g.cves), Exploited: len(g.exploited), DeviceCount: len(g.devices), Rows: g.rows, ExploitedRows: g.exploitedRows,
 			PackagesTotal: len(named), Packages: []DistroWaitingPackage{}}
 		for name, cves := range named {
 			p := DistroWaitingPackage{Name: name, Count: len(cves)}

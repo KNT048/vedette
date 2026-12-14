@@ -971,8 +971,9 @@ func (s *Service) Views(ctx context.Context, f ViewFilter) ([]View, error) {
 	return vs, nil
 }
 
-// publicViews is the public targets' findings of ctx's read that f selects: the open ones counted open (strong), and without OpenOnly
-// the closed ones the Closed tab lists. None without a read.
+// publicViews is the public targets' findings of ctx's read that f selects: the open ones counted open, and without OpenOnly the
+// closed ones the Closed tab lists, strong ones only: a CVE to review, open or handled from Needs review, was never an open finding
+// (a report would count it open before the period and handled in it). None without a read.
 func (s *Service) publicViews(ctx context.Context, f ViewFilter) ([]Finding, error) {
 	ps, err := s.public(ctx)
 	if err != nil {
@@ -984,7 +985,7 @@ func (s *Service) publicViews(ctx context.Context, f ViewFilter) ([]Finding, err
 	}
 	var out []Finding
 	for _, u := range units {
-		if (f.AssetID == "" || u.f.AssetID == f.AssetID) && (f.CVE == "" || u.f.CVE == f.CVE) {
+		if u.strong && (f.AssetID == "" || u.f.AssetID == f.AssetID) && (f.CVE == "" || u.f.CVE == f.CVE) {
 			out = append(out, u.f)
 		}
 	}

@@ -131,7 +131,7 @@ var Tools = []Tool{
 	},
 	{
 		Name: "list_findings", Title: "List findings", Scope: ScopeFindings,
-		Description: "List vulnerabilities matched to devices (findings), newest first. urgency says why each matters now: under_attack, exploited, public_exploit, critical_edge or update_recommended; only the first two are being exploited. status: open (confirmed or suspected, the default), all, or one status. Filter by asset_id or cve. Paged with offset and limit.",
+		Description: "List vulnerabilities matched to devices (findings), newest first. An asset_id that starts with ext: is a public IP address or domain that External exposure scans, not a device of list_assets. urgency says why each matters now: under_attack, exploited, public_exploit, critical_edge or update_recommended; only the first two are being exploited. status: open (confirmed or suspected, the default), all, or one status. Filter by asset_id or cve. Paged with offset and limit.",
 		Input:       json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string","enum":["open","all","confirmed","suspected","mitigated","patched","false_positive","not_relevant","risk_accepted"],"default":"open"},"asset_id":{"type":"string","maxLength":96},"cve":{"type":"string","pattern":"^[Cc][Vv][Ee]-[0-9]{4}-[0-9]{4,7}$"},` + pageProps + `}}`),
 		Output:      page(findingRowSchema),
 		run:         listFindings,

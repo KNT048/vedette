@@ -64302,6 +64302,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) Validate() error {
 		return nil
 	case "exact_releases_only":
 		return nil
+	case "listed_release_no_fix":
+		return nil
 	case "ranges_do_not_decide":
 		return nil
 	case "ranges_of_other_cves":
@@ -67251,6 +67253,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Validate() error 
 		return nil
 	case "exact_releases_only":
 		return nil
+	case "listed_release_no_fix":
+		return nil
 	case "ranges_do_not_decide":
 		return nil
 	case "ranges_of_other_cves":
@@ -70007,6 +70011,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) Validate() error {
 	case "named_as_platform_only":
 		return nil
 	case "exact_releases_only":
+		return nil
+	case "listed_release_no_fix":
 		return nil
 	case "ranges_do_not_decide":
 		return nil

@@ -331,7 +331,8 @@ var debianArch = map[string]bool{"amd64": true, "arm64": true, "i386": true, "ar
 //     "1~exp2ubuntu1.1" of an upload Ubuntu took from Debian experimental), followed by any of Ubuntu's later marks in any order: an
 //     Ubuntu Pro (ESM) upload ("4ubuntu0.13+esm3" after the release's last update, "1ubuntu0.1~esm1" of a package with no update of
 //     its own, written to sort below a public "1ubuntu0.1") and a release backport ("~22.04.1", "0~16.04.18+esm1"); or a plain
-//     Debian revision ("43.43" of a kernel, "2" of a package Ubuntu took from Debian unchanged) for a fix;
+//     Debian revision ("43.43" of a kernel, "2" of a package Ubuntu took from Debian unchanged; a vendor's own .deb of that form is
+//     told apart by its maintainer: vendorPlainBuild) for a fix;
 //   - Debian: a plain revision, optionally a stable update ("+deb12u3", "~deb12u1") and a binNMU ("+b1").
 //
 // A PPA (~ppa, ondrej's +deb.sury.org), a backport (~bpo12+1), a vendor suffix (~noble, ~ubuntu.24.04, ~bookworm) or a
@@ -405,7 +406,8 @@ var (
 // or none of them at all: a vendor's or PPA's build ("1.28.0-1~noble", "17.6-1.pgdg24.04+1", "22.20.0-1nodesource1",
 // "8.3.27-1+ubuntu24.04.1+deb.sury.org+1"), another distribution's build ("+deb13u1" on Ubuntu), or a native package ("12.2.1") whose
 // version is its upstream release. Such a package's upstream version is the release the upstream's ranges speak of, and a distribution's
-// fix for its own build of the same source says nothing about it.
+// fix for its own build of the same source says nothing about it. A plain revision reads as the distribution's own here; on Ubuntu its
+// maintainer may still say a vendor built it (vendorPlainBuild, read beside this by distroData.upstream).
 func debBuildOf(distro, pkg, version string) debBuild {
 	if !debver.Valid(version) {
 		return buildUnknown
@@ -424,7 +426,8 @@ func debBuildOf(distro, pkg, version string) debBuild {
 // is a kernel the distribution built), on a box where that distribution's security feeds are on (Vuln.DistroOn). NVD's upstream ranges
 // do not see the fixes a distribution backports, so they never raise a finding on such a package (an exploited kernel CVE whose NVD
 // range names the upstream 7.0.0 on Ubuntu's 7.0.0-44.44): its finding waits for the distribution's word, fixed or "affected, no fix
-// yet" (status open). A vendor's own .deb (a plain revision, "131.0.6778.85-1") and a distribution whose feeds are off keep NVD.
+// yet" (status open). A plain revision ("131.0.6778.85-1") whose maintainer is unknown and a distribution whose feeds are off keep NVD;
+// a vendor's own .deb known by its maintainer is no package of the distribution (packaged is false: vendorPlainBuild).
 func distroDecides(in swInfo, v Vuln) bool {
 	if !in.packaged || in.pkgVer == "" || in.pkgSrc == "" {
 		return false
@@ -720,8 +723,9 @@ const (
 	DistroOtherReleases = "distro_other_releases"
 	// DistroOtherBuild: the distribution's row for the package is about another build than the installed one (a build with the
 	// distribution's mark outside its own revision form, whose builder is not known; a kernel of another series than its fix). A
-	// build with none of the distribution's marks is its upstream product (debBuildOf) and never gets here; the distribution's own
-	// build below its fix is affected whatever its upstream release (debApplies).
+	// build with none of the distribution's marks, or on Ubuntu a vendor's build with a plain revision, is its upstream product
+	// (distroData.upstream) and never gets here; the distribution's own build below its fix is affected whatever its upstream release
+	// (debApplies).
 	DistroOtherBuild = "distro_other_build"
 	// DistroNotListed: the distribution's data has no row of the CVE at all (not triaged yet, or its feed holds no row of it yet).
 	DistroNotListed = "distro_not_listed"

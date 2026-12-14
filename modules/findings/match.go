@@ -2485,8 +2485,9 @@ type swInfo struct {
 	// packaged: an agent read the software from the device's package database (Software.Packaged), as a package of the device's
 	// distribution: false for upstreamBuild.
 	packaged bool
-	// upstreamBuild: an agent read the software from the device's deb database, and its version carries none of the distribution's
-	// packaging marks (distroData.upstream): the upstream product, matched like a program.
+	// upstreamBuild: an agent read the software from the device's package database, and another party built it (upstreamPackage: its
+	// version carries none of the distribution's packaging marks, its archive is a vendor's, or on Ubuntu its maintainer is not one
+	// of Ubuntu's builders): the upstream product, matched like a program. Every rule reads who built the row from these two fields.
 	upstreamBuild bool
 	// runningUpstream: an agent's reading of the Linux kernel (Source agent, not packaged) whose origin is PkgOriginUpstream: the upstream
 	// release the machine runs (the Kernel row of an Alpine or Arch machine). NVD's and the upstream project's statements judge it both ways (distroBuilt is
@@ -2579,9 +2580,10 @@ func distroBuild(osName string, s Software) (d *distroData, upstream bool) {
 	return d, false
 }
 
-// upstreamPackage says another party than distribution d built packaged row s (distroBuild).
+// upstreamPackage says another party than distribution d built packaged row s (distroBuild): the one place that decides it, derived at
+// match time and never stored (inventory's pkg_meta origin stays what the device's package manager said).
 func upstreamPackage(d *distroData, s Software) bool {
-	return d.upstream != nil && s.PkgSource != "" && (s.PkgOrigin == PkgOriginVendor || d.upstream(d.source(s.PkgSource), s.PkgVersion))
+	return d.upstream != nil && s.PkgSource != "" && (s.PkgOrigin == PkgOriginVendor || d.upstream(d.source(s.PkgSource), s))
 }
 
 // rowInfo is row s of device a as the match reads it (newDevMatch): swInfoOn with the OS that is evidence of its platform.

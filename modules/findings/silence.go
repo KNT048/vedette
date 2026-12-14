@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/orgtime"
 )
 
@@ -135,8 +136,9 @@ const DistroTriageGrace = 14 * 24 * time.Hour
 // a later release exists and never adds it), and Grype and Trivy report a distribution's package by its data alone. It applies to a
 // package Ubuntu or Debian built for the device's release (distroDecides, not a build left from another release: otherReleaseBuild), whose
 // data on the box is not waiting (distroWaits), when that distribution's data is fresh and every file of it that states rows lists the
-// release (Vuln.DistroFresh), the data still tracks the release at the files' content time (trackedWhen: after an interim release's end
-// Ubuntu deletes almost all of its data, yet the files still name it), the CVE was published at least DistroTriageGrace before the oldest
+// release (Vuln.DistroFresh), the data tracks the release at the files' content time (trackedWhen: on or after its release day, and
+// before its data's end: after an interim release's end Ubuntu deletes almost all of its data, yet the files still name it), the CVE's
+// id is one a listing can hold (core/cveset: CVE-1999 or later, at most 12 digits), the CVE was published at least DistroTriageGrace before the oldest
 // of those files' content (a CVE published later may not be triaged in them yet; no publication day known, nothing is ruled out), no row
 // of the box names the release for the CVE in any package, and no file lists the CVE for the release at all, in any package
 // and any status (DistroFresh.Listed: the whole files, read at their last parse, not the rows kept for the devices' packages). A CVE a
@@ -151,6 +153,9 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 		return "", false
 	}
 	fresh, ok := v.DistroFresh[d.id]
+	if _, coded := cveset.Key(v.CVE); !coded { // an id no listing can hold (core/cveset): its absence from them says nothing
+		return "", false
+	}
 	if _, held := slices.BinarySearch(fresh.Releases, in.pkgRel); !ok || !held || v.Published.IsZero() ||
 		!v.Published.Before(fresh.ContentAt.Add(-DistroTriageGrace)) || !trackedWhen(d.id, in.pkgRel, fresh.ContentAt) || v.listedHere(d.id, in.pkgRel) {
 		return "", false

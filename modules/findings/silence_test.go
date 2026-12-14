@@ -244,6 +244,8 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 	openMissed := missed(silKEV("CVE-2026-71103", "Linux", "Kernel", []DistroFix{ubuntu("26.04", "linux", "open", "")}, rng(kernelCPE, "6.0", "7.1")))
 	otherMissed := missed(silKEV("CVE-2026-71104", "Linux", "Kernel", []DistroFix{ubuntu("26.04", "linux-hwe", "open", "")}, rng(kernelCPE, "6.0", "7.1")))
 	// published within DistroTriageGrace of the files' content: maybe not triaged yet
+	// an id core/cveset cannot hold (before 1999, or more than 12 digits) is in no listing: its absence says nothing
+	uncoded, uncodedLong := as(rds, "CVE-1998-0001"), as(rds, "CVE-2010-1234567890123")
 	graceIn, graceOut := as(rds, "CVE-2026-3914"), as(rds, "CVE-2026-3915")
 	graceIn.Published, graceOut.Published = silContent.Add(-DistroTriageGrace+time.Hour), silContent.Add(-DistroTriageGrace-time.Hour)
 	// files whose content time is not known (feeds' listedAt: Debian's undated file at a mirror with no Last-Modified) rule nothing out
@@ -268,6 +270,8 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 		{"published within the triage grace before the files' content", silUbuntu, kernel, graceIn, "asked distro_other_releases"},
 		{"published just past the triage grace before the files' content", silUbuntu, kernel, graceOut, "ruled out distro_unlisted"},
 		{"the files' content time is not known", silUbuntu, kernel, undated, "asked distro_other_releases"},
+		{"a CVE id from before 1999 no listing holds", silUbuntu, kernel, uncoded, "asked distro_other_releases"},
+		{"a CVE id of more than 12 digits no listing holds", silUbuntu, kernel, uncodedLong, "asked distro_other_releases"},
 		{"Kernel 7.0.0 on Ubuntu 26.04, CVE-2010-3904 (exploited, Ubuntu lists 10.04 only)", silUbuntu, kernel, rds, "ruled out distro_unlisted"},
 		{"Kernel 7.0.0, CVE-2022-0847 (rows of 18.04 and 20.04 only)", silUbuntu, kernel, dirtyPipe, "ruled out distro_unlisted"},
 		{"OpenSSL 3.5.5 of Ubuntu, CVE-2014-0160", silUbuntu, ssl, heartbleed, "ruled out distro_unlisted"},

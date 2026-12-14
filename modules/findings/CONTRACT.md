@@ -1214,10 +1214,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   file's Last-Modified, else the start of its download, never later than the newest date a decoded entry of Ubuntu's files was last
   changed, and unknown, which rules nothing out, for Debian's undated file served with no Last-Modified from an address other than its
   built-in one; kept from the last parse), so the files had the chance to list it and the distribution to triage it, while the data
-  still tracked the release when the files were made (`trackedWhen` at the content time: distro-info's support columns the data
+  still tracked the release when the files were made (`trackedWhen` at the content time: on or after the release's day, so a release in
+  development, which distro-info dates by its planned day, is never ruled out from, and within distro-info's support columns the data
   covers, Ubuntu's standard, ESM and Legacy, Debian's security and LTS; after an interim release's end Ubuntu deletes almost all of its
   data, yet the files still name it, so once Ubuntu 25.04 or 25.10 left support their silence decides nothing, whenever the CVE was
-  published); with no publication day known nothing is ruled out. Known limit: a CVE the distribution lists for the release only
+  published); with no publication day known nothing is ruled out, nor a CVE whose id no listing holds (`core/cveset`: before 1999, or
+  more than 12 digits). Known limit: a CVE the distribution lists for the release only
   more than 14 days after its publication, of which the box keeps no row, is ruled out until a file lists it; the parse that reads it
   listed asks the pair again. An
   old CVE that came into the window or onto the CISA list after the last parse is decided by what the files list like any other. What

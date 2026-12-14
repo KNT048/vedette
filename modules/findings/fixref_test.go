@@ -109,7 +109,9 @@ func TestSilence_AnAdvisoryAloneStatesAFixOnlyPastTheVersionsOwnLine(t *testing.
 	t.Parallel()
 	const ac = "cpe:2.3:a:acme:widget:"
 	sw := silProgram("s-acme", "Acme Widget", "Acme", "Widget", "4.3.0")
-	listed := func(cve string) Vuln { return silCVE(cve, false, silExact(true, ac+"4.1.0:*:*:*:*:*:*:*", ac+"4.2.1:*:*:*:*:*:*:*")...) }
+	listed := func(cve string) Vuln {
+		return silCVE(cve, false, silExact(true, ac+"4.1.0:*:*:*:*:*:*:*", ac+"4.2.1:*:*:*:*:*:*:*")...)
+	}
 	advisory := listed("CVE-2026-87310")
 	advisory.FixAdvisory = true
 	patched := listed("CVE-2026-87311")

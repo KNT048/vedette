@@ -12,6 +12,7 @@ import type { Outcome } from '@/lib/outcome'
 import { startOutcome } from '@/mocks/outcome'
 import { assetsStore, isOn } from '@/mocks/stores'
 import { matchedVia } from '@/mocks/match'
+import kev from '@/mocks/fixtures/kev.json'
 import { SAMPLE_SEVERITY, seedFindingRecords, seedQuestions, type FindingRecord, type QuestionRecord } from '@/mocks/seed/findings'
 import type { Asset, Finding } from '@/lib/types'
 import { displayName } from '@/features/inventory/nameOf'
@@ -174,10 +175,12 @@ function bigRows(base: (FindingRecord & { asset: Asset })[]): (FindingRecord & {
 // a public CVE whose evidence does not prove the flaw is no open finding: Needs review lists it (GET /findings/public-review)
 const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' && !isWeak(r.id) && isIgnored(r.asset_id) === ignored)
 
+/** The CVEs the sample exploited list says ransomware campaigns use (KevInfo.ransomware), as the backend marks a list's rows. */
+const RANSOMWARE = new Set((kev as { vulns: { cve: string; ransomware: boolean }[] }).vulns.filter((v) => v.ransomware).map((v) => v.cve))
 const cveRow = (r: FindingRecord): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
   verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r), community: communityFound(r),
-  other_hardware: otherHardwareOf(r) })
+  other_hardware: otherHardwareOf(r), ransomware: RANSOMWARE.has(r.cve) })
 /** The held line of an open finding the data no longer detects (the backend's Evidence.Held). */
 const heldOf = (r: FindingRecord): Held | null => (r.state === 'open' && r.held ? { note: null, version: null, ...r.held } : null)
 /** The vendor lists the CVE only on other hardware than the device's model (the backend's Evidence.Hardware): open findings only. */

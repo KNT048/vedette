@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Globe, type LucideIcon } from 'lucide-react'
 import { RowTitle } from '@/components/common/ListParts'
+import { Tag } from '@/components/common/Tag'
 import { StatusBadge } from '@/components/common/status'
 import { kindIcon } from '@/features/inventory/kinds'
 import type { DeviceRef, DeviceStatus, Fix, Handled, SeverityCounts, SoftwareRef } from './types'
@@ -16,6 +17,19 @@ export const targetPage = (targetId: string) => `/exposure/${encodeURIComponent(
  *  inventory). */
 export const deviceLink = (d: Pick<DeviceRef, 'id' | 'public'>) => (d.public ? targetPage(d.public.target_id) : `/devices/${encodeURIComponent(d.id)}`)
 /** The icon of a device's kind; a globe for a public target. */
+/** The tag of a public target's row (a fix, a device, a Home fix): the finding is on one of the customer's public addresses, found by
+ *  External exposure, not on a device of the network. */
+export function ExternalTag() {
+  const { t } = useTranslation()
+  return <Tag icon={Globe} title={t('publicIssue.externalHint')}>{t('publicIssue.external')}</Tag>
+}
+
+/** The tag of a CVE row the exploited list says ransomware campaigns use (CveRow.ransomware), on a device or a public target alike. */
+export function RansomwareTag() {
+  const { t } = useTranslation()
+  return <Tag tone="danger" title={t('publicIssue.ransomwareHint')}>{t('findings:meta.ransomware')}</Tag>
+}
+
 export const deviceIcon = (d: Pick<DeviceRef, 'kind' | 'public'>): LucideIcon => (d.public ? Globe : kindIcon(d.kind))
 /** A finding closed because a later scan of its public target no longer found it (External exposure's "gone"): no person closed it,
  *  and it cannot be reopened from here (the next scan that finds it opens it again). */

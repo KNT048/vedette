@@ -24,7 +24,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useReviewTotal } from '@/features/findings/api'
-import { deviceLink, useFixTitle } from '@/features/findings/parts'
+import { deviceLink, ExternalTag, RansomwareTag, useFixTitle } from '@/features/findings/parts'
 import type { CveRow as Row, FirstItem, Overview, Reason } from '@/features/findings/types'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useChannels } from '@/features/notify/api'
@@ -196,10 +196,12 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
     return r ? `${r.name}, ${whenOf(r.date).text}` : undefined
   }
   return (
-    <FixRow title={title(block.fix)} note={version ? t('home.installed', { version }) : undefined} status={block.status} severity={worst(block.findings)}
+    <FixRow title={title(block.fix)} tag={device.public ? <ExternalTag /> : undefined} note={version ? t('home.installed', { version }) : undefined} status={block.status} severity={worst(block.findings)}
       devices={[device.name]} count={block.findings.length} open={open} onToggle={onToggle}>
       {block.findings.map((f) => (
-        <CveRow key={f.id} cve={f.cve} note={note(f)} status={f.status as OpenFindingStatus} severity={f.severity} onOpen={() => navigate(`/findings/${encodeURIComponent(f.id)}`)} />
+        <CveRow key={f.id} cve={f.cve} note={note(f)} status={f.status as OpenFindingStatus} severity={f.severity} onOpen={() => navigate(`/findings/${encodeURIComponent(f.id)}`)}>
+          {f.ransomware ? <RansomwareTag /> : null}
+        </CveRow>
       ))}
       <ListActions>
         <TextLink to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`}>{t('home.inFindings', { device: device.name })}</TextLink>

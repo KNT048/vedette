@@ -551,10 +551,12 @@ func speaksFor(f DistroFix, rows []DistroFix, d *distroData, rel, ver string) bo
 }
 
 // disagreeing is a row of rows (the rows of one source package) about the device's release rel that states the installed build ver
-// affected with no fix yet or still being triaged (speaksFor), beside fix, the row that decided; ok is false when none does.
+// affected with no fix yet or still being triaged (speaksFor), beside fix, the row that decided; ok is false when none does. Red Hat's
+// "under investigation" is not one: the feed keeps it only where it is the VEX document's only word on the release's package, and a
+// fixed release of it (an advisory's, or AlmaLinux's own build ahead of Red Hat) is the later word on the builds that carry the fix.
 func disagreeing(rows []DistroFix, d *distroData, rel, ver string, fix DistroFix) (DistroFix, bool) {
 	for _, f := range rows {
-		if f.Release == rel && (f.Status == "open" || f.Status == distroTriage) && speaksFor(f, rows, d, rel, ver) && !publicBelowProFix(fix, f) {
+		if f.Release == rel && (f.Status == "open" || f.Status == distroTriage && d != rhelData) && speaksFor(f, rows, d, rel, ver) && !publicBelowProFix(fix, f) {
 			return f, true
 		}
 	}
@@ -893,7 +895,9 @@ func distroSilence(in swInfo, v Vuln) string {
 		return DistroTriaging
 	case mine:
 		return DistroOtherBuild
-	case sameRelease, !d.anyRelease && v.listedHere(d.id, in.pkgRel): // the whole files list it for the release in another package
+	case sameRelease, !d.anyRelease && d != rhelData && v.listedHere(d.id, in.pkgRel):
+		// the whole files list it for the release in another package; Red Hat's documents name a release in statements the feed does
+		// not keep as rows (a module stream's package, one build), maybe of this very package, so theirs does not say "another package"
 		return DistroOtherPackages
 	case samePkg:
 		return DistroOtherReleases

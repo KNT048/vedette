@@ -178,8 +178,10 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 	build := packageBuild(in.build(), cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg)))
 	for _, f := range v.Distro {
 		// a stated "not affected" outranks Ubuntu's OSV record without a fixed event (which mixes "needed", "deferred" and "needs
-		// triage": chooseInRelease), so only a fixed release has an "affected, no fix yet" beside it that disagrees
-		if f.Distro != distro || f.Package != d.pkg || f.Release != d.release || f.Status != distroTriage && (f.Status != "open" || d.kind == distroNotAffected) {
+		// triage": chooseInRelease), so only a fixed release has an "affected, no fix yet" beside it that disagrees; Red Hat's "under
+		// investigation" never does (disagreeing: a fixed release of the package is the later word)
+		if f.Distro != distro || f.Package != d.pkg || f.Release != d.release || f.Status != distroTriage && (f.Status != "open" || d.kind == distroNotAffected) ||
+			f.Status == distroTriage && distro == DistroRHEL {
 			continue
 		}
 		if t, _ := (OriginSet{Builds: rowBuilds(f, v.Distro)}).contains(build); t != Yes || publicBelowProFix(decided, f) ||

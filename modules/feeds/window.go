@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -278,10 +279,25 @@ FROM json_each(?) j`, string(ids))
 // advisory, its release notes.
 var fixRefTags = []string{"patch", "vendor-advisory", "release-notes"}
 
-// FixReferenced says which of cves have a reference the CVE record's own CNA tagged with one of fixRefTags (feeds_cve_ref of source
-// OriginCNA, kept while NVD lists none for the CVE). NVD's tags are its analysts' reading of any reference, a third party's fork's commit
-// included, so they are not read. findings reads it beside the rows of the product's own vendor's record: that vendor states a fix
-// exists (findings fixKnown). One primary-key range read per CVE.
+// cnaFixTagged says the published record r's own CNA tagged one of its references with one of fixRefTags (read as FixReferenced reads
+// a stored tag: "Vendor Advisory" is vendor-advisory). An ADP's references are not the vendor's word. The record reader stores it
+// (feeds_cve.cna_fix_ref) whatever NVD has: NVD's copies of the references carry its analysts' tags.
+func cnaFixTagged(r CVERecord) bool {
+	if r.State != RecordPublished {
+		return false
+	}
+	return slices.ContainsFunc(r.Refs, func(ref RecordRef) bool {
+		return ref.Source == OriginCNA && slices.ContainsFunc(ref.Tags, func(t string) bool {
+			return slices.Contains(fixRefTags, strings.ToLower(strings.ReplaceAll(strings.TrimSpace(t), " ", "-")))
+		})
+	})
+}
+
+// FixReferenced says which of cves have a reference the CVE record's own CNA tagged with one of fixRefTags: the record reader's mark
+// (feeds_cve.cna_fix_ref, cnaFixTagged, kept whatever NVD has), or a stored reference of source OriginCNA (kept while NVD lists none for
+// the CVE; a box whose records the current reader has not read yet). NVD's tags are its analysts' reading of any reference, a third
+// party's fork's commit included, so they are not read. findings reads it beside the rows of the product's own vendor's record: that
+// vendor states a fix exists (findings fixKnown). One primary-key read and one range read per CVE.
 func (s *Store) FixReferenced(ctx context.Context, cves []string) (map[string]bool, error) {
 	if len(cves) == 0 {
 		return map[string]bool{}, nil
@@ -290,7 +306,8 @@ func (s *Store) FixReferenced(ctx context.Context, cves []string) (map[string]bo
 	if err != nil {
 		return nil, fmt.Errorf("feeds: fix references: %w", err)
 	}
-	got, err := stringSet(ctx, s.db.Reader(), `SELECT j.value FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM feeds_cve_ref r, json_each(r.tags) t
+	got, err := stringSet(ctx, s.db.Reader(), `SELECT j.value FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM feeds_cve c WHERE c.cve = j.value AND c.cna_fix_ref = 1)
+OR EXISTS (SELECT 1 FROM feeds_cve_ref r, json_each(r.tags) t
 WHERE r.cve = j.value AND r.source = '`+OriginCNA+`' AND lower(replace(trim(t.value), ' ', '-')) IN ('`+strings.Join(fixRefTags, `', '`)+`'))`, string(ids))
 	if err != nil {
 		return nil, fmt.Errorf("feeds: fix references: %w", err)

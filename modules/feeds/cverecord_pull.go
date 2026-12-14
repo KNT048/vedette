@@ -120,8 +120,9 @@ const (
 	// wildcard), a range that ends where it starts as the versions before it where nothing in the record says it is that one release,
 	// on the systems the description names, marked so that NVD's rows decide beside it (degenerateRead, DescribedNotation), Microsoft's
 	// name of a Windows release as the release's NVD product (windowsRelease), a package of its own source repository as that project
-	// (packageIdentity), and keeps no generic stated range of a product an affected statement of which it could not read (statedOfLost).
-	recordReader = "ranges-20"
+	// (packageIdentity), and keeps no generic stated range of a product an affected statement of which it could not read (statedOfLost);
+	// "ranges-21" keeps whether the record's own CNA tagged a reference patch, vendor advisory or release notes, whatever NVD has (cnaFixTagged).
+	recordReader = "ranges-21"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

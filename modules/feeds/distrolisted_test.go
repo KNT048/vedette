@@ -380,7 +380,7 @@ type tarFeed struct {
 
 func tarOrigin(t *testing.T, e *env, o *origin, path string) *tarFeed {
 	f := &tarFeed{t: t, e: e}
-	o.serve(path, func(w http.ResponseWriter, r *http.Request) {
+	o.serve(path, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("ETag", fmt.Sprintf(`"v%d"`, f.etag))
 		w.Header().Set("Last-Modified", e.clock().Add(-time.Hour).UTC().Format(http.TimeFormat))
 		_, _ = w.Write(f.body)
@@ -493,12 +493,12 @@ func TestMigration0017_TheNextDistroPullParsesInFull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clear := string(mig[strings.LastIndex(string(mig), "UPDATE feeds_source"):])
+	clearing := string(mig[strings.LastIndex(string(mig), "UPDATE feeds_source"):])
 	write(t, e.db, func(tx *sql.Tx) error { // the box before the upgrade: pulled, no listing; then 0017's clearing
 		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_distro_listed`); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, clear)
+		_, err := tx.ExecContext(ctx, clearing)
 		return err
 	})
 	e.svc.askListingParse(ctx)
@@ -558,7 +558,7 @@ func TestDistroFresh_WhatEveryFreshFeedLists(t *testing.T) {
 	set := func(id, set string, args ...any) {
 		t.Helper()
 		write(t, db, func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET `+set+` WHERE id = '`+id+`'`, args...)
+			_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET `+set+` WHERE id = ?`, append(args, id)...) //nolint:gosec // the test's own column list
 			return err
 		})
 	}

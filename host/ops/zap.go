@@ -572,7 +572,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			}
 		} else {
 			passive = &api.ZapActiveResult{PassiveReportID: pid, PassiveSize: psize, ExitCode: code, CutShort: true, DisruptiveRules: zapDisruptiveRuleIDs(),
-				SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts)}
+				RoughRules: zapRoughRuleIDs(), SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts)}
 			zapAjaxResult(passive, ajax, mem)
 			if opts.runsAjax() { // the passive report of the regular spider's pages, written before the browser started
 				if id, size, err := o.zapKeepReportAs(wrk, zapPrePassiveReportName); err == nil {
@@ -645,7 +645,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			logf("the AJAX spider found no URL (its browser did not load the page): the page was attacked on the regular spider's pages")
 		}
 		out := api.ZapActiveResult{ReportID: id, Size: size, ExitCode: code, CutShort: cut, DisruptiveRules: zapDisruptiveRuleIDs(),
-			SkippedRules: zapSkippedRules(p, opts)}
+			RoughRules: zapRoughRuleIDs(), SkippedRules: zapSkippedRules(p, opts)}
 		zapAjaxResult(&out, ajax, mem)
 		if passive != nil {
 			out.PassiveReportID, out.PassiveSize, out.Rules = passive.PassiveReportID, passive.PassiveSize, passive.Rules

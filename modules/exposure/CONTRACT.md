@@ -474,7 +474,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ZAP's risk, confidence and pass in `detail.zap`; an active alert goes "gone" only when the active scan finished on its page again
   (a page cut short, or whose report has no page, does not close one, INV-53), never because a scan without the active pass read the page; an alert of a rule the host runs only
   with the disruptive rules (`ZapActiveResult.disruptive_rules`), found by a pass that ran them, carries `detail.zap.disruptive`
-  and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open). An active page asks the host
+  and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open); an issue of a rule of the
+  host's disruptive class (`ZapActiveResult.rough_rules`, `WebScan.RoughRules`) waits for such a scan whatever it was stored with, so
+  the time-based SQL injection rules that joined the denial-of-service class (their sleep runs once per row a query reads) never close
+  their older issues in a scan that did not run them (`TestZapActive_ARuleThatJoinedTheDisruptiveClassKeepsItsIssueOpen`). An active page asks the host
   for ZAP's AJAX spider (`ZapActiveArgs.ajax`; a headless browser after the spider, so the links and requests a page's scripts
   build are attacked too) only when its spider posts forms (the disruptive rules with the data-change group) and the target is not
   gentle (`ScanTarget.WebAjax`): it clicks links, buttons and form fields, never an element whose label, link, class or icon names

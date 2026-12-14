@@ -209,7 +209,7 @@ func TestNVDPlatforms_StoredAndReadWithTheRow(t *testing.T) {
 
 // A box whose NVD rows were written before the reader kept the whole condition reads NVD's whole set once more (walkReaderOwed), as
 // for the hardware; rows the current reader wrote owe none.
-func TestNVDPlatforms_AWalkIsOwedForRowsWrittenBefore(t *testing.T) {
+func TestNVDPlatforms_AWholeReadIsOwedForRowsWrittenBefore(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	s, db := newStore(t)
@@ -227,14 +227,14 @@ func TestNVDPlatforms_AWalkIsOwedForRowsWrittenBefore(t *testing.T) {
 	applyV(t, db, epoch0, kevFeedID, []Vuln{vuln("CVE-2026-40001", "Google", "Chromium", "2026-11-01")}, false)
 	write(t, db, func(tx *sql.Tx) error { return storeRecords(ctx, tx, []NVDRecord{rec}, epoch0) })
 	if owed() {
-		t.Error("rows the current reader wrote owe a walk")
+		t.Error("rows the current reader wrote owe a read of the whole set")
 	}
 	write(t, db, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `UPDATE feeds_cve_range SET platforms_read = NULL WHERE origin = 'nvd'`)
 		return err
 	})
 	if !owed() {
-		t.Error("rows written before the whole condition was kept owe no walk")
+		t.Error("rows written before the whole condition was kept owe no read of the whole set")
 	}
 	if !strings.HasSuffix(walkReaderURL(url), "#nvd-3") {
 		t.Errorf("reader %s", walkReaderURL(url))

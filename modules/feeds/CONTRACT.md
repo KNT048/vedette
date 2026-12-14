@@ -427,13 +427,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`sameNVDRanges`), and so is one read again whose row was written before with systems in its condition; neither the mark nor the
   flag stamps the row (`readChunkRanges`), so the reader's change does not make every kept match and research look changed (the
   match reads the rows themselves). The brief lists the systems without the mark. `nvdReader` is "nvd-3": a box with an NVD row
-  written before (`hardware` or `platforms_read` NULL) walks NVD's whole set once (`walkReaderOwed`), as for the hardware. So that
+  written before (`hardware` or `platforms_read` NULL) reads NVD's whole set once (`walkReaderOwed`), as for the hardware. So that
   the vendor's word on its product's systems still ranks above NVD's condition, `MatchReads` hands findings the rows of the
   product's own CNA that the generic comparison does not read (`MatchRead.VendorUnread`, as `Range.RecordRow` names them: a vendor
   findings reads with rules of its own, a range in the vendor's notation, and beside NVD's rows the "X lessThan X" rows
   `describedAside` sets aside), for their names and systems only.
   `TestParseNVD_MarksARunningOnConditionWithMoreThanSystems`, `TestNVDPlatforms_StoredAndReadWithTheRow`,
-  `TestNVDPlatforms_AWalkIsOwedForRowsWrittenBefore`, `TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead`.
+  `TestNVDPlatforms_AWholeReadIsOwedForRowsWrittenBefore`, `TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead`.
   When the reader cannot keep an entry of a product (it gives no generic row: an "unspecified", "n/a" or unknown-status version and no
   defaultStatus, or the product's entries do not read; or an affected version of it names no version beside its ranges), every
   generic row of that product in the record, named by its CPE or by its own words (`lostKey`), is stored with version_type

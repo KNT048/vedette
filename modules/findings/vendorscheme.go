@@ -522,9 +522,10 @@ func endsInTrain(spans []versionscheme.Span, v versionscheme.Version) bool {
 	})
 }
 
-// namesLine says a span starts or ends in the release line of v (same numbers, same variant), or has no start and ends in a later
-// line ("0 lessThan 21.2R3-S9" covers 20.4): the vendor speaks about that line, so its silence about a train of it means "not
-// affected". A line no span reaches is left to the generic comparison.
+// namesLine says a span starts or ends in the release line of v (same numbers, same variant), or starts before it (or has no start)
+// and ends in a later line ("0 lessThan 21.2R3-S9" covers 20.4; the kernel's "2.6.12" lessThan "6.1.191" covers 5.0): the vendor
+// speaks about that line, so its silence about a train of it means "not affected". A line no span reaches is left to the generic
+// comparison.
 func namesLine(spans []versionscheme.Span, v versionscheme.Version) bool {
 	same := func(x *versionscheme.Version) bool {
 		if x == nil || x.Variant != v.Variant || len(x.Line) != len(v.Line) {
@@ -548,8 +549,19 @@ func namesLine(spans []versionscheme.Span, v versionscheme.Version) bool {
 		}
 		return false
 	}
+	after := func(start *versionscheme.Version) bool { // a range from an earlier line on reaches the later lines up to its end
+		if start == nil || start.Variant != v.Variant {
+			return false
+		}
+		for i := range min(len(start.Line), len(v.Line)) {
+			if v.Line[i] != start.Line[i] {
+				return v.Line[i] > start.Line[i]
+			}
+		}
+		return false
+	}
 	for _, sp := range spans {
-		if same(sp.Start) || same(sp.End) || sp.Start == nil && before(sp.End) {
+		if same(sp.Start) || same(sp.End) || (sp.Start == nil || after(sp.Start)) && before(sp.End) {
 			return true
 		}
 	}

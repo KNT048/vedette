@@ -276,6 +276,7 @@ func ParseCPEs(vulns []Vuln) {
 	for i := range vulns {
 		parse(vulns[i].Affected)
 		parse(vulns[i].VendorLists)
+		parse(vulns[i].StatedUnaffected)
 		vulns[i].oracle, vulns[i].oracleRows, vulns[i].rowsVendors = oracleScan(vulns[i].Affected), vulns[i].Affected, affectedVendors(vulns[i].Affected)
 	}
 }
@@ -335,6 +336,10 @@ type Vuln struct {
 	// affected. Read only by the closing gate (rangeProofs), which states every other version of the product unaffected; the matcher
 	// reads its own rows (Affected).
 	VendorLists []Affected
+	// StatedUnaffected are the ranges the product's own CNA states unaffected in the CVE record (CVE JSON 5 "status": "unaffected",
+	// feeds MatchRead.Unaffected) of products the generic comparison reads: a version inside one is not affected by the vendor's word
+	// when no row that names the line may say it is affected (statedUnaffected); the closing gate reads them as such (rangeProofs).
+	StatedUnaffected []Affected
 	// Origin is who stated Affected: RangeNVD, RangeCNA or RangeADP ("" reads RangesFrom): NVD's when NVD has any, the CVE record's
 	// rows read beside them marked (Affected.AffectedOnly, VendorList); the finding stores it (range_origin), RangeCNA when the record's
 	// rows beside NVD's are what call it affected (recordDecided).
@@ -650,6 +655,9 @@ type Match struct {
 	silenced string
 	// agreed: the verdict rests on every reading of the record giving it (everyReading); the sentence names them. "" otherwise.
 	agreed string
+	// stated: the "not affected" rests on a range the product's own CNA states unaffected (statedUnaffected): the vendor's word, read
+	// whatever NVD's list names.
+	stated bool
 	// others: a product match whose NVD list names only other products than the row (#904, nvdOthersOnly): those products ("app
 	// installer"), "" otherwise. The agent's version is then compared with nothing, so an agent row is no evidence (confirmedMatch).
 	others string
@@ -1766,7 +1774,7 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 		return Match{}, outNone
 	}
 	m, out := judge(a, s, in, v, nil, now)
-	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
+	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
 		!describedJudge(s, in, v).decides() {
 		if _, ok := distroVerdict(in, v); !ok {
 			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
@@ -1799,6 +1807,9 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 		return true
 	}
 	if _, ok := distroVerdict(in, v); ok { // the distribution's word on its own package, before or without NVD naming the product
+		return true
+	}
+	if _, ok := statedUnaffected(in, v, nil); ok { // the vendor's own record states the version unaffected, and no row says otherwise
 		return true
 	}
 	if !nvdNames(in, v, true) || edgeLegacyRow(s, in) {
@@ -1982,7 +1993,7 @@ func entryVendors(v Vuln) []string {
 			out = append(out, vn)
 		}
 	}
-	return out
+	return append(out, affectedVendors(v.StatedUnaffected)...) // a range the product's own CNA states unaffected reaches it too
 }
 
 // affectedVendors are the normalised vendors of rows' CPEs (cpeVendor), in row order, with repeats.
@@ -2160,7 +2171,8 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	schemed := false
 	var lined lineRead      // a vendor's release-line statement decided (M-13)
 	var schemeRd schemeRead // the vendor's rows read in its scheme decided (schemeJudge)
-	if lr := lineJudge(a, s, in, v); !isWin && ps.ask == askNone && !ps.below && lr.decides() {
+	lr := lineJudge(a, s, in, v)
+	if !isWin && ps.ask == askNone && !ps.below && lr.decides() {
 		tri, within, vendorNote = lineDecision(s, v, lr)
 		proof, schemed, lined = proofRange, true, lr
 	} else if !isWin {
@@ -2203,11 +2215,19 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			}
 		}
 	}
+	// the vendor's own record states the version unaffected (a range of status "unaffected"), and no row of the line may say it is
+	// affected: the vendor's word decides what the rows leave open
+	var stated *Affected
+	if (tri == Unknown || tri == No && proof == proofNone) && !schemed && !isWin && in.given && ps.ask == askNone && !ps.below && !described.decides() {
+		if u, ok := statedUnaffected(in, v, key); ok {
+			tri, proof, agreed, stated = No, proofRange, "", &u
+		}
+	}
 	if tri == No && lostRow(in, v, key) { // the record reader dropped a statement about the product: nothing proves it is not affected
-		tri, proof, agreed, schemed, described = Unknown, proofNone, "", false, describedRead{}
+		tri, proof, agreed, schemed, described, stated = Unknown, proofNone, "", false, describedRead{}, nil
 	}
 	unlisted := false // a record that lists only later release lines says nothing about the version's own (unlistedLine)
-	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && unlistedLine(in, v, key) {
+	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && stated == nil && unlistedLine(in, v, key) {
 		proof, unlisted = proofNone, true
 	}
 	switch {
@@ -2249,8 +2269,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if agreed != "" {
 			note = "Not affected: " + agreed + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 		}
+		gate := shadowRanges(in, v, key, proof, w, agreed != "", agreedBy)
+		if stated != nil {
+			note = statedUnaffectedNote(a, s, in, v, *stated)
+			gate = shadowStatedUnaffected(in, v, key)
+		}
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
-			gate: shadowRanges(in, v, key, proof, w, agreed != "", agreedBy), provedOn: strings.TrimSpace(in.ver)}
+			gate: gate, provedOn: strings.TrimSpace(in.ver), stated: stated != nil}
 		return m, outNotAffected
 	case tri == Unknown && !in.given && !every && versionDecides(in, v, key) && ps.ask != askPlatform:
 		// (a platform question comes first: "Another system" settles it in one click, without the version)
@@ -2310,6 +2335,9 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		}
 		if pinned == "" && !schemed && !isWin && !described.decides() {
 			m.Evidence.Summary = withInstall(m.Evidence.Summary, in.installClause(v, key, &within))
+		}
+		if lr.clash != "" && !lined.decides() { // a line source's "not affected" the record's ranges contradict: held (precedence.go)
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " " + lr.clash)
 		}
 	case every && (!in.given || !versionKnown(in.ver)): // the version does not matter (#939: also one Vedette cannot read)
 		m.every = true
@@ -3499,7 +3527,8 @@ func (d *devMatch) speakIndex() *speakIndex {
 }
 
 // speakRows marks in speakAt (the mark speakGen) the rows whose pair with v can say anything when CISA's key does not reach them: a
-// row whose CPE or name an entry row's CPE names (appliesTo needs the same vendor and product), a Windows release row when an entry
+// row whose CPE or name an entry row's CPE names (appliesTo needs the same vendor and product) or a range its product's own CNA states
+// unaffected names (Vuln.StatedUnaffected), a Windows release row when an entry
 // row names Windows or a component its update services (winNamesWindows), a row whose distribution and source package v's
 // distribution data names in any release (distroVerdict also reads other releases: distroReleasedAfterFix), and every row with a
 // prefix name, a pattern CPE or an AI product. It answers true, every row, when v carries what reaches a row by other names: a
@@ -3535,6 +3564,17 @@ func (d *devMatch) speakRows(v Vuln) bool {
 			winNamed = true
 			mark(x.win)
 		}
+	}
+	for _, af := range v.StatedUnaffected { // the ranges the product's own CNA states unaffected name it too (statedUnaffected)
+		c, err := af.cpe()
+		if err != nil {
+			continue
+		}
+		cv, cp, ok := c.normNames()
+		if !ok {
+			return true
+		}
+		mark(x.byKey[cv+"\x00"+cp])
 	}
 	for _, f := range v.Distro {
 		mark(x.byPkg[f.Distro+"|"+f.Package])

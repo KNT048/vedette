@@ -45,6 +45,9 @@ import (
 //     ALSA/ALBA/ALEA), the mainline RHEL 8 and 9 streams and AlmaLinux 8 and 9: a "fixed" event is the binary package's fixed
 //     epoch:version-release in that major release (ParseRedHatOSV). Both answer for the one distribution id DistroRHEL (Red Hat
 //     Enterprise Linux and its rebuilds Rocky Linux and AlmaLinux), and are pulled only while a device states one of them.
+//   - redhat-vex: Red Hat's per-CVE CSAF VEX documents (redhatvex.go), for the same distribution id and on the same gate: fixed,
+//     not affected, and affected with Red Hat's reason, of the binary packages of RHEL 8 and 9's mainline streams. Unlike the files
+//     above it is read document by document, for CVEs chosen without the devices (vexWanted), and keeps every package's row.
 //
 // Each file covers every release, so a pull names none of the releases the customer runs. A row is only ever a status token the
 // source states for that release and source package; silence (no statement) is never read as "not affected".
@@ -108,6 +111,9 @@ type zipLimits struct {
 	maxUnpacked int64  // the files read, unpacked together
 	record      string // what a file of the archive is, for the error of an archive with none: "an OSV record of a CVE (ALPINE-CVE-….json)"
 	key         string // what a file name names (submatch 1): "" for a CVE, "advisory"
+	// strict fails the whole archive on a key it would leave unread (two files of it, one past maxEntry) instead of rejecting the key:
+	// for an archive whose file names name no CVE, the CVEs such a file speaks of cannot be marked unread.
+	strict bool
 }
 
 var (
@@ -870,10 +876,15 @@ func eachZipEntry(r io.Reader, re *regexp.Regexp, lim zipLimits, want func(strin
 		switch n := count[m[1]]; {
 		case n == 0: // the key's second file, already rejected with the first
 			continue
+		case n > 1 && lim.strict:
+			return fail(ErrBadSample, "The archive holds more than one file of %s; Vedette kept the data it had.", m[1])
 		case n > 1:
 			tl.reject(row+1, "%s: more than one file of the same "+cmp.Or(lim.key, "CVE"), m[1])
 			count[m[1]] = 0
 			continue
+		}
+		if f.UncompressedSize64 > uint64(lim.maxEntry) && lim.strict { //nolint:gosec // maxEntry is a positive constant of zipLimits
+			return fail(ErrBadSample, "The archive's file of %s is larger than %s MiB; Vedette kept the data it had.", m[1], strconv.FormatInt(lim.maxEntry>>20, 10))
 		}
 		if f.UncompressedSize64 > uint64(lim.maxEntry) { //nolint:gosec // maxEntry is a positive constant of zipLimits
 			tl.reject(row+1, "%s: larger than "+strconv.FormatInt(lim.maxEntry>>20, 10)+" MiB", m[1])

@@ -153,6 +153,10 @@ type Service struct {
 	adv   map[string]*advisoryMemory // per vendor feed: what the box read of each advisory (readAdvisories)
 	// oracle is what the box read of each document of Oracle's CSAF feed (buildOracleLines), under advMu.
 	oracle *oracleMemory
+	// vexList is Red Hat's list of VEX documents as the last good pull of redhat-vex read it (vexListingOf), under advMu.
+	vexList *vexListing
+	// osvGo is what the box read at the last good pull of the Go advisories (buildOSVLines), under advMu.
+	osvGo *osvMemory
 
 	nvdGateMu   sync.Mutex
 	nvdNext     time.Time // the earliest time the next NVD request of a feed may start (nvdSlot, review r1 #5)

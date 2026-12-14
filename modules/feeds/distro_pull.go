@@ -36,11 +36,11 @@ var errDistroNoDevice = errors.New("feeds: no device needs this distribution fee
 
 // distroOfFeed is the distribution each distribution feed answers for.
 var distroOfFeed = map[string]string{ubuntuOSVFeedID: DistroUbuntu, ubuntuVEXFeedID: DistroUbuntu, debianTrackerFeedID: DistroDebian, alpineOSVFeedID: DistroAlpine,
-	redhatOSVFeedID: DistroRHEL, almaOSVFeedID: DistroRHEL}
+	redhatOSVFeedID: DistroRHEL, almaOSVFeedID: DistroRHEL, redhatVEXFeedID: DistroRHEL}
 
 // statedOnly are the distribution feeds fetched only while the inventory says a device states their distribution, never on a guess
-// and with no first fill (PRIVACY flow 1 says "never"): OSV.dev's Alpine, Red Hat and AlmaLinux files.
-var statedOnly = map[string]bool{alpineOSVFeedID: true, redhatOSVFeedID: true, almaOSVFeedID: true}
+// and with no first fill (PRIVACY flow 1 says "never"): OSV.dev's Alpine, Red Hat and AlmaLinux files, and Red Hat's VEX documents.
+var statedOnly = map[string]bool{alpineOSVFeedID: true, redhatOSVFeedID: true, almaOSVFeedID: true, redhatVEXFeedID: true}
 
 // distroNeeds says whether some device needs the distribution of feed id, with the source packages and releases those devices run as
 // the security data names them. No lister, the inventory module off, or a read error: pull as before (a missed fix
@@ -149,6 +149,9 @@ func (s *Service) distroBehind(ctx context.Context, src sourceRow) bool {
 	if src.LastSuccess == nil {
 		return false
 	}
+	if src.ID == redhatVEXFeedID { // its rows are kept for no package: it goes on at the next check while documents are still to read
+		return s.st.vexOwed(ctx, src) > 0
+	}
 	kept, err := s.st.distroKept(ctx, src.ID)
 	if err != nil || kept != nil && s.now().Sub(*src.LastSuccess) < distroBehindFloor {
 		return false
@@ -160,7 +163,7 @@ func (s *Service) distroBehind(ctx context.Context, src sourceRow) bool {
 // distroPartial says whether distribution feed src holds the rows of a pull that kept no tier row while the catalogue's window and
 // the devices' packages are there now: its findings of the catalogue's CVEs are not decided until the next pull.
 func (s *Service) distroPartial(ctx context.Context, src sourceRow) bool {
-	if src.LastSuccess == nil || !src.Enabled {
+	if src.LastSuccess == nil || !src.Enabled || src.ID == redhatVEXFeedID { // redhat-vex keeps no tier rows for packages (vexWanted)
 		return false
 	}
 	kept, err := s.st.distroKept(ctx, src.ID)
@@ -175,7 +178,7 @@ func (s *Service) distroPartial(ctx context.Context, src sourceRow) bool {
 // distribution's word for the CVEs the catalogue held then (tierCVEs, never fewer than the match pass reads) and no record of what it
 // kept them for, so it runs again in full once the window is there (distroPartial, distroBehind).
 func (s *Service) distroWindowWaits(ctx context.Context, src sourceRow) bool {
-	if src.LastSuccess == nil || !src.Enabled {
+	if src.LastSuccess == nil || !src.Enabled || src.ID == redhatVEXFeedID { // redhat-vex reads the window's new CVEs as they come (vexWanted)
 		return false
 	}
 	kept, err := s.st.distroKept(ctx, src.ID)
@@ -244,6 +247,13 @@ func (s *Service) distroNote(id string) string {
 	s.idleMu.Unlock()
 	if !idle {
 		return ""
+	}
+	if id == osvGoFeedID { // never fetched until then
+		names := "the products it is read for"
+		if cat, err := lineCat(); err == nil && osvProducts(cat.keys[id]) != "" {
+			names = osvProducts(cat.keys[id])
+		}
+		return "Not updated: no device runs " + names + " now. Vedette fetches it on the next check after a device reports one."
 	}
 	switch distroOfFeed[id] {
 	case DistroDebian:
@@ -384,7 +394,7 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 
 // distroFeeds are the feeds whose rows DistroFixes reads.
 var distroFeeds = map[string]bool{ubuntuOSVFeedID: true, ubuntuVEXFeedID: true, debianTrackerFeedID: true, alpineOSVFeedID: true, redhatOSVFeedID: true,
-	almaOSVFeedID: true}
+	almaOSVFeedID: true, redhatVEXFeedID: true}
 
 // distroCVEs lists the CVEs of the exploited lists (exploitedCVEsSQL) a distribution feed has rows for, sorted: the entries whose
 // pairs turning the feed on or off changes now (the catalogue's are read again by the whole pass, RangesUpdatedEvent.Catalogue).
@@ -585,7 +595,8 @@ func (s *Store) KevDistroFixesOf(ctx context.Context, cves []string) (map[string
 // completed, not yet failed DistroGiveUpFailures times in a row, and the CISA list it waits for on the box or still coming
 // (kevCanArrive). findings then keeps an Alpine CVE of the platform list, or a RHEL package's CVE, a question ("not loaded yet")
 // instead of letting NVD decide; a feed that is off is not loading (its distribution falls back to NVD), and one with rows from an
-// earlier good pull decides with them.
+// earlier good pull decides with them. Red Hat's VEX documents (redhat-vex) are not waited for, as in DistroFirstLoad: their first
+// load comes in parts over several checks, and redhat-osv carries Red Hat's fixed builds.
 func (s *Store) DistroLoading(ctx context.Context) (map[string]bool, error) {
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex')
 AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s.last_success IS NULL AND s.failures < ? AND `+kevCanArrive, DistroGiveUpFailures, DistroGiveUpFailures)
@@ -693,14 +704,14 @@ AND s.last_success IS NULL AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHER
 }
 
 // DistroOn lists the distributions ("ubuntu", "debian", "rhel") whose security data decides their own packages: a feed that says which
-// packages are affected or fixed (debian-tracker, ubuntu-osv; redhat-osv or alma-osv for "rhel") is on and has rows or a completed
+// packages are affected or fixed (debian-tracker, ubuntu-osv; redhat-osv, alma-osv or redhat-vex for "rhel") is on and has rows or a completed
 // pull, or is loading (as DistroLoading counts it). findings judges a package such a distribution built by its word alone (for "rhel":
 // a fix it lists, and its silence a question); a distribution whose feeds are off, or were given up after failing, falls back to NVD's
 // ranges (an rpm distribution's package then stays a question: findings never judges a backported rpm build by NVD's ranges).
 // ubuntu-vex does not count: it never gives a fixed version, so with ubuntu-osv off no row could ever say an Ubuntu package is fixed.
 // alpine-osv does not either: Alpine's word only ever adds to NVD's ranges (findings' fixed-only rule).
 func (s *Store) DistroOn(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv')
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'debian-tracker', 'redhat-osv', 'redhat-vex', 'ubuntu-osv')
 AND (s.last_success IS NOT NULL OR EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) OR s.failures < ? AND `+kevCanArrive+`)`,
 		DistroGiveUpFailures, DistroGiveUpFailures)
 	if err != nil {

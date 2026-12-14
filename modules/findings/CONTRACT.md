@@ -355,7 +355,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   row covering it or an unread row still decide as before. With no row for every device, the starts of the vendor's own model-limited
   rows say where the flaw came in (`olderThanEveryStart`, below). `TestOtherHardware`, `TestMatchAsset_ModelRowsOfOtherHardware`. (`notAffectedByStatements`,
   `TestMatchAsset_VendorStatementsSayOnlyNotAffected`, `TestJuniperRecord_UnaffectedStatementDecidesTheSwitch`,
-  `TestJuniperRecord_NVDAffectedRowBeatsUnaffectedStatement`). Where the vendor's affected ranges start also decides "not affected" (Junos OS only: the one scheme whose
+  `TestJuniperRecord_NVDAffectedRowBeatsUnaffectedStatement`). Only the product's own CNA's unaffected ranges are such statements (feeds
+  `StatementScheme`): a third party's states what it looked at. The vendor's rows speak for a release line they start or end in, or that
+  lies inside one of them (a range from an earlier line to a later one: the kernel's "2.6.12" lessThan "6.1.191" holds 5.0; `namesLine`),
+  and a range that ends at the first release of the version's own train says nothing of that train (`versionscheme.Judge`,
+  `trainFirst`: beside a stable branch's "7.1.5" lessThan "7.2", the kernel's "7.2" lessThan "7.3.4" holds 7.2.1 by release order), while
+  a train's own fix still decides it alone ("6.18" lessThan "6.18.1" beside "6.18" lessThan "6.19" leaves 6.18.63 not affected). For a
+  product without a version scheme the
+  ranges the product's own CNA states unaffected (`Vuln.StatedUnaffected`, feeds INV-35) are read by the generic comparison the same
+  way (`statedUnaffected`): after every other reading left the line undecided or decided it without a proof, a version inside one is not
+  affected, unless a row that names the line (NVD's, the record's, by the line's names or the exploited list's key) may hold it (its
+  comparison is not "no": a range it is inside, an edition the device does not state) or names a product it cannot tell, and unless a
+  row of the product was lost (`lostRow`); a row of the other Mozilla edition that says nothing of the line's own (`unspoken`) is about
+  another build. Such a range reaches the line as a row naming it does (`nvdReaches`, `speakRows`, `entryVendors`), so a record that
+  states only unaffected versions decides the versions it names; the note names the vendor and the range ("Not affected: mozilla's own
+  CVE record states versions from 140.12 on of Firefox not affected"). The closing gate reads the same ranges as the vendor's proofs
+  (`rangeProofs`, `ProofStatedUnaffected`): only the product's own CNA's close a finding; a third party's or an ADP's leave it held.
+  `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`, `TestCVE5Gate_TheVendorsStatedRangeCloses` (cmd/vedette). Where the vendor's affected ranges start also decides "not affected" (Junos OS only: the one scheme whose
   first release of a branch is read, `branchStart`; the proof says "NVD lists" when NVD's rows are the ones read):
   when every one of them has a start and the version is older than the first, and that first start is a release inside its branch
   (Juniper's "23.2 versions from 23.2R2-S1 before 23.2R2-S5"), the flaw came in with it and the older release is not affected
@@ -442,8 +458,45 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   are compared in it, and a patch build the bound states counts (`versionscheme.ComparePatch`: Oracle's 8u511b33 is after 8u511 with no
   or an earlier build, before 8u521; a bound with no build is the whole release). A line the vendor no longer assessed, a status that is
   not public yet, and a row limited to some platforms decide nothing: the CVE record's own statement decides as before. A distribution's
-  package is never read here. `TestLineJudge_EveryVerdict`, `TestLineJudge_EvidenceFixAndOrigin`, `TestLineJudge_OracleJava`,
+  package is read here only where the matcher reads it as its upstream release (`judgedUpstream`: Alpine's package of a CVE its data
+  names no fix of, compared by its upstream version as NVD's ranges compare it): the match reads the line source for it as for NVD's
+  ranges (a finding, or no question), but the line source's proof speaks for the upstream build only, so the closing gate holds the
+  package's pair (`origin_other_build`), as it holds NVD's; the fix named is the distribution's update of the package
+  (`distro_update`, never the upstream release) and the evidence says so. Any other distribution's build is never read here. `TestLineJudge_EveryVerdict`, `TestLineJudge_EvidenceFixAndOrigin`, `TestLineJudge_OracleJava`,
   `TestLineJudge_OracleTexts`, `TestLineJudge_OracleOwnBuildPart`, `TestConventionClears_NeverALineOutOfSupport`.
+  The line sources are read by rank (M-13a): the sources of the highest rank that state something about the version decide, the
+  rules above applying within a rank. A source listing `osv_ranges` (a reviewed ecosystem database: GitHub's reviewed advisories and the
+  Go vulnerability database, feeds `osv-go`) states the affected ranges of the product's module, not release lines (`rangeVerdict`): a
+  plain release inside a range is a finding (the evidence naming the databases, `FixOf` the range's fix, range origin
+  `reviewed_database`, never `vendor_line`); one outside every range is "not affected" by OSV's own semantics only at or past a range's
+  fix (up to the next range's start) or before the first range's start, a proof in OSV's format (`ProofFixedAt`, or
+  `ProofBeforeIntroduced`, which closes no exploited CVE), from a fresh source (`LineCover.Stale` false) whose databases agree (rows of
+  databases that disagree, `explicit` false, make a version inside either's ranges affected and prove nothing outside them), and
+  unless an NVD row (or the record's, where NVD has none) covers the version. Past a range's last affected release nothing names a fix
+  (GitHub writes "<= X" while no fix exists): not stated, so the next rank, the record or INV-14y decides, and INV-14y never closes. A
+  version of another major version than the ranges span (a `/v2` module's ranges say nothing of Caddy 1; a range with no end says
+  nothing past its own major), a pre-release, or one the ranges cannot be compared with is not stated either. An affected range with no
+  end, for a CVE on no exploited list, opens no finding (as NVD's open ranges, `viaNVD`'s bounded rule).
+  `TestLineJudge_ReviewedDatabaseGolden`, `TestLineJudge_ReviewedDatabaseSilence`, `TestLineJudge_ReviewedDatabaseAlpinePackage`,
+  `TestLineJudge_ReviewedDatabaseLastAffectedIsNoFix`, `TestLineJudge_ReviewedDatabaseUnproved`, `TestLineJudge_ReviewedDatabaseOrigin`.
+- **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
+  INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
+  the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
+  rank `vendor`, the default; the record of the product's own CNA; the vendor's release data), (2) a reviewed ecosystem database (rank
+  `reviewed_database`: GitHub's reviewed advisories, the Go vulnerability database's REVIEWED entries), (3) NVD's configurations, (4) a
+  third party's CVE record (another CNA, an ADP), (5) research and community feeds (never a closer, M-3b). A source decides a (product,
+  CVE, version) only when it states something about that version; a source silent about it leaves it to the next rank. Exception: when a
+  higher source states the version not affected and a lower authoritative source (ranks 1 to 4) states the same version affected, nothing
+  closes: the lower source's affected reading decides (a finding, or the finding stays open), and its evidence names both sources
+  (`lineRead.clash`, `clashNote`: "Vedette does not close a finding on its own data when a lower-ranked source disagrees"). Read by the
+  table now: `lineJudge` (the line sources against each other, then against NVD's and the record's ranges: a reviewed database's range
+  and every convention against any NVD or record row covering the version). One limit is kept from before and departs from the rule:
+  a vendor's explicit row for a release line yields only to an NVD row that names that line (starts or ends on it, or lists one of its
+  releases, `nvdNamesLine`); a wider NVD row that only passes through the line ("before 30.0.0" over Node.js 22) is not taken as
+  stating its releases affected, so such a vendor row still closes. The other steps keep
+  their own order for now, which the table also states (a distribution's data before NVD, INV-14; the product's own CNA above a third
+  party's record, `trustRow`; a vendor's rows in its notation before NVD, `schemeJudge`) and move onto it later.
+  `TestLineJudge_SourcePrecedence`.
 - **M-14 Decision coverage.** Each match pass counts, for every (software line, CVE) the catalogue relates on the devices it matched
   (a row of the line reached by the entry's key or rows, as the matcher reads the rows that name a line: `rowEntries`, so an entry about
   another line of the product, such as Edge Legacy's on a Chromium Edge, relates nothing; or a finding or question of the pair), what decided it: the source (the
@@ -1136,7 +1189,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   row not marked a vendor's build) is never judged by NVD's upstream ranges either: they do not see the fixes it backports (glibc
   2.34-60.el9_2.7 carries fixes NVD names for 2.39), so the pair is asked with `distro_no_data`, also for an exploited CVE;
   `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`. The Red Hat family (`rpmdistro.go`, distro id `rhel`, release the
-  major "8" or "9") reads Red Hat's and AlmaLinux's fixed releases (feeds `redhat-osv`, `alma-osv`) for an agent's rpm row (its full
+  major "8" or "9") reads Red Hat's and AlmaLinux's fixed releases (feeds `redhat-osv`, `alma-osv`, and the fixed builds of Red Hat's
+  VEX documents, `redhat-vex`) for an agent's rpm row (its full
   version `epoch:version-release` and binary package name), compared in rpm's order (`core/rpmver`; AlmaLinux's rebuild mark
   `.alma[.N]` compared away when only the installed build carries it, while a fix only the mark names is above the plain build:
   `rpmCompare`; two module builds without the build id and context hash each builder counts on its own, `rpmModuleKey`). One CVE can
@@ -1155,8 +1209,24 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   package of the kernel's source (kernel, kernel-*, perf, bpftool and the kernel's other tools: `rpmKernelPart`) is a part, never
   matched, as on Ubuntu and Debian (whose rule reads source packages, `kernelSource`, so Debian's kernel-wedge is no part); no restart
   hint is given on rpm (`installedKernel` reads Ubuntu's and Debian's images only); `TestRHELKernelOnceOnTheRunningKernel`. A build
-  whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
-  leaves out what Red Hat states not affected or will not fix, so its silence decides nothing (`distroData.silenceAsks`): such a pair
+  whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. With no fixed build of the
+  installed build's kind at all (no plain fix for a plain build, none of its own stream for a module build), Red Hat's VEX statement of
+  the release's package decides a plain build (`rpmStatement`): "affected, no fix yet" first (with Red Hat's reason: Fix deferred, Will
+  not fix, Out of support scope, in `noUpdateWords`' Red Hat words), else "not affected", a proof the closing gate reads like any
+  distribution's (`shadowDistro`). Such a statement speaks only for the family's own plain build as the device's package manager
+  says (`Software.PkgOrigin` distribution, as the released-after-fix rule requires), never for a module stream's build nor for a
+  build with no origin or another builder's, whose el mark proves nothing (a self-built "openssl-3.2.0-1.el9" with no vendor is not
+  Red Hat's openssl): no word from it, no disagreement with a fix, no blocker of the gate (`rpmStatementSpeaksFor`); such a pair is
+  a question as for the family's silence (`DistroOtherBuild`). And a fixed build stays stronger than it (a build below the fix is a
+  finding whatever "not affected" says; one at or above a fix beside Red Hat's "affected" of the release keeps the cautious word,
+  `disagreeing`). A statement does not go through `extendedSupport`: a Red Hat Enterprise Linux box pinned to an extended support
+  minor release takes the mainline stream's "affected" or "not affected" of the release's package (the feed reads no extended support
+  stream); the cost is that such a box whose package differs from the mainline one is judged by the mainline word. A "not affected"
+  names the release's package with no build, so it holds for every build of the release, whatever Red Hat's justification flag
+  (`vulnerable_code_not_in_execute_path` included: the code is in the package, and Red Hat states it cannot be reached).
+  `TestRHELStatements_ThroughTheMatchAndTheGate`, `TestRHELStatements_AlmaLinux`,
+  `TestChooseRPM_StatementsWhenNoFixOfTheBuildsKind`. Red Hat states nothing for many CVEs and releases, so its silence decides nothing
+  (`distroData.silenceAsks`): such a pair
   is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never judged by NVD's upstream
   ranges and never ruled out by that silence either; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads
   its versions in `SchemeRPM`. Every CVE the distribution's data states anything about for the
@@ -1164,8 +1234,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor
   the CVE's rows name: `matchSet.byPkg`; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or
   above it), not affected proves it, being triaged leaves it undecided with `distro_triage` (asked, in the group that waits for the
-  distribution), and "affected, no fix yet" (Ubuntu needed, deferred, pending; Debian open, postponed, ignored, end-of-life, and the
-  lowest priorities Debian unimportant and Ubuntu negligible) decides it affected with no fix (affected_no_fix). Of a CVE no
+  distribution), and "affected, no fix yet" (Ubuntu needed, deferred, pending; Debian open, postponed, ignored, end-of-life; Red Hat
+  Affected, Fix deferred, Will not fix, Out of support scope; and the lowest priorities Debian unimportant and Ubuntu negligible) decides it affected with no fix (affected_no_fix). Of a CVE no
   exploitation signal names (`Vuln.Signalled`, feeds' `ExploitationSignalled`, and the exploited lists) it raises no finding (it would ask
   for an update that does not exist) until the fix or a signal comes; it is never a proof, so nothing closes by it and an upstream range
   never turns it into "not affected"; the coverage counts it decided affected (`distro_no_fix`) and by the distribution's reason, the
@@ -1229,7 +1299,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   releases only); Ubuntu tracks a CVE for every release it affects, so its build of linux … is not matched.") is no proof: the gate step
   (`prodDistroUnlisted`) states nothing and names the cause `distro_unlisted`, an open finding of the pair is held with it, never closed
   (M-3a), and the coverage counts the pair undecided under `unproved` with that cause (M-14); its held words say a later statement of
-  the distribution may still close it. The Red Hat family (data of fixed releases only) and Alpine are never ruled out by it
+  the distribution may still close it. The Red Hat family (its data is not read as tracking every release a CVE affects) and Alpine are never ruled out by it
   (`TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease`: an Alpine package keeps its finding). A person's patched mark on a fix only Ubuntu Pro
   has reopens saying so. While the distribution's data for the package is not on the box (`distroWaits`): its first download is still
   to come (`Vuln.DistroFirstLoad`, at most three hours after the feed was created; a CISA list entry waits for the fixed rows only, never
@@ -1385,6 +1455,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   system or for the device's own keeps it out (a complete list may still prove the version outside that row). The matcher's outcome is
   unchanged. `TestGateShadow_TheVendorsCompleteRecordProvesVersionsOutsideItsRanges`,
   `TestGateShadow_TheVendorsRecordLimitedToOtherSystems`, `TestEveryReading_ProvedOnlyByAStatedProof`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA`, feeds `TestAffectedRow_DefaultUnaffected`.
+  A range the product's own CNA states unaffected (`Vuln.StatedUnaffected`) states those versions not affected (`stated_unaffected`,
+  `cve5`, own CNA), beside the affected statements of every row that names the line: the gate closes on it only where no row's
+  statement may hold the version (`shadowStatedUnaffected`, `rangeProofs`). An entry whose unlisted versions are affected states its
+  unaffected ranges as a complete list of the stretches between them (feeds `complementEntry`), so the gate reads it as any such list:
+  Kernel 6.18.63 against CVE-2026-72198 ("6.9" lessThan "7.1" unaffected) closes by the vendor's word
+  (`TestCVE5Golden_TheVendorsUnaffectedRangeClosesAWrongFinding`, cmd/vedette).
 - **INV-14x** A vendor's own notation, a release line and a sibling Windows release are read by the gate only for what they state
   (closing gate: `shadowScheme`, `shadowLine`, `shadowSibling`; the matcher's own outcome is unchanged).
   The vendor's rows read in the product's version scheme (`schemeJudge`) are stated in that notation (its `core/versionscheme` name as the scheme, compared by
@@ -1437,7 +1513,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   assigned (`Affected.VendorCNA`) carries a reference that record's CNA tagged patch, vendor advisory or release notes (`Vuln.FixRefs`,
   feeds `FixReferenced`; NVD's tags, its analysts' reading of any reference, a fork's commit included, are not read), or the exploited
   list's entry whose key reaches the row tells to apply the vendor's updates and nothing else (`Vuln.RequiredAction`, exactly "Apply
-  updates per vendor instructions."; "… or discontinue use of the product if updates are unavailable" states no fix).
+  updates per vendor instructions."; "… or discontinue use of the product if updates are unavailable" states no fix); else a line
+  source of the product states a fixed release for the version's own part of it and none of those rows holds the version
+  (`lineFixStated`: a vendor's row of the version's release line; a reviewed database's agreeing ranges that span the version's major
+  version; never while the line sources' own verdict is affected, not public yet or held by a clash; `TestPastAffected_ReviewedDatabaseFix`).
   A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
   and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
   release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it

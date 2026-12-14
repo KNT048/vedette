@@ -19,6 +19,7 @@ import (
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/versionscheme"
+	"github.com/knt048/vedette/core/winrel"
 )
 
 // The vulnerability catalogue: one row per CVE (feeds_cve) with its scores (feeds_cve_metric) and affected versions
@@ -477,8 +478,11 @@ func rangeOrigin(rows []Range) []Range {
 // also decides "not affected" (VendorList); any other CNA row beside NVD's only ever says "affected" (AffectedOnly). An ADP row
 // beside NVD's is not read, as before.
 func matchRows(rows []Range) []Range {
+	nvd := hasNVD(rows)
+	if nvd {
+		rows = describedAside(rows)
+	}
 	complete := recordComplete(rows)
-	nvd := slices.ContainsFunc(rows, func(r Range) bool { return r.Origin == OriginNVD })
 	var out []Range
 	for _, r := range rows {
 		if !r.Generic() {
@@ -501,6 +505,44 @@ func matchRows(rows []Range) []Range {
 		out = append(out, r)
 	}
 	return out
+}
+
+// describedAside is one CVE's record rows beside NVD's: the rows read from the CNA's "X lessThan X" (Range.Described, degenerateRead)
+// are set aside, and NVD's analysis decides instead of that form (Node.js's "24.12.0" lessThan "24.12.0" read as every version before
+// it would call 22.x affected where NVD reads [24.0.0, 24.12.0); Elastic's "9.2.0" lessThan "9.2.0" is that one release). The other
+// rows of the product in the same container are then not its whole word: each generic one is marked lost (only ever "affected"), and
+// its ranges stated unaffected are dropped unless a version scheme reads them (as for a lost product, statedOfLost). rows is not changed.
+func describedAside(rows []Range) []Range {
+	key := func(r Range) [3]string {
+		k := lostKey(r.Vendor, r.Product)
+		return [3]string{r.Origin, k.Vendor, k.Product}
+	}
+	aside := map[[3]string]bool{}
+	for _, r := range rows {
+		if r.Origin != OriginNVD && r.Described() {
+			aside[key(r)] = true
+		}
+	}
+	if len(aside) == 0 {
+		return rows
+	}
+	out := make([]Range, 0, len(rows))
+	for _, r := range rows {
+		switch {
+		case r.Origin == OriginNVD || !aside[key(r)]:
+		case r.Described() || r.Unaffected() && !SchemeProduct(r):
+			continue
+		case r.Generic() && !r.Lost():
+			r.VersionType = LostNotation
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// hasNVD says one CVE's rows hold an NVD row.
+func hasNVD(rows []Range) bool {
+	return slices.ContainsFunc(rows, func(r Range) bool { return r.Origin == OriginNVD })
 }
 
 // recordComplete says, per product of the CNA's generic rows of one CVE (recordKey), whether every row states what a version the
@@ -837,6 +879,9 @@ type MatchRead struct {
 	// the vendor lists as affected, so that the closing gate can state every other version unaffected.
 	Unlisted []string
 	Lists    []AffectedRow
+	// Unaffected are the ranges the vendor's own CNA states unaffected, of products the generic comparison reads (Range.UnaffectedRow):
+	// a version inside one, and inside no row of the product that says "affected", is not affected by the vendor's word.
+	Unaffected []AffectedRow
 	// Schemed are the rows a product's version scheme reads (RangeScheme, schemeRows): the rows kept in their vendor's notation, the
 	// CVE record's rows of a product that has a scheme, NVD's rows of a product NVD writes in the vendor's notation, and for a product
 	// whose vendor states its releases in the description (Described) the rows the description gives.
@@ -862,8 +907,16 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 		err := s.readChunk(ctx, chunk, func(ctx context.Context, q queryer, c chunkRead) error {
 			var worded [][]Range // the rows of each CVE with a row of a product whose vendor may state its releases in the description
 			for _, per := range groupByCVE(c.rows) {
+				if hasNVD(per) {
+					per = describedAside(per) // every reading below takes the CVE's rows the same way (matchRows)
+				}
 				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE]}
 				m.Unlisted, m.Lists = unlistedUnaffected(per)
+				for _, r := range per {
+					if row, ok := r.UnaffectedRow(); ok {
+						m.Unaffected = append(m.Unaffected, row)
+					}
+				}
 				m.Schemed = schemeRows(per, nvdNamed)
 				if slices.ContainsFunc(per, func(r Range) bool { return r.Origin != OriginNVD && describedProduct(r) }) {
 					worded = append(worded, per)
@@ -1090,7 +1143,18 @@ var nvdNotationCPEs = sync.OnceValue(func() []string {
 // version scheme that reads it (a row with a bound: one without says no version a scheme could place, recordBounded), or its vendor is
 // one whose versions findings compares with rules of its own (recordSkipVendors).
 func recordSkipped(r Range) bool {
-	return r.Origin != OriginNVD && (recordSkipVendors[r.Vendor] || SchemeProduct(r) && recordBounded(r))
+	return r.Origin != OriginNVD && (recordSkipVendors[r.Vendor] && !windowsReleaseRow(r) || SchemeProduct(r) && recordBounded(r))
+}
+
+// windowsReleaseRow says a record row names a Windows release by its NVD name (windowsRelease: Microsoft's "Windows 11 Version 26H2" is
+// o:microsoft:windows_11_26h2): its builds are written as NVD writes the release's, and findings reads them with its Windows rules as it
+// reads NVD's, so the row is read although its vendor is one of recordSkipVendors.
+func windowsReleaseRow(r Range) bool {
+	if r.Part != "o" || r.Vendor != "microsoft" {
+		return false
+	}
+	_, ok := winrel.ByProduct(r.Product)
+	return ok
 }
 
 // recordBounded says a CVE record row states a version: a bound or a fixed release. A row of a product with no version at all (Synology's
@@ -1125,6 +1189,28 @@ func (r Range) MatchRow() (AffectedRow, bool) {
 			row.CPE = strings.Join(f, ":")
 		}
 	}
+	return row, true
+}
+
+// ownStatement says a CVE record row is the vendor's own word: its CNA's, the CNA being the row's vendor (Range.VendorCNA, as trustRow
+// reads it). Only such a row's range stated unaffected is read (StatementScheme, UnaffectedRow).
+func (r Range) ownStatement() bool { return r.Origin == OriginCNA && r.VendorCNA }
+
+// UnaffectedRow is a range the vendor states unaffected (UnaffectedNotation) as the generic comparison reads it, named as MatchRow names
+// a record row: the record's word that the versions inside it do not have the flaw. ok is false for any other row, a third party's (only
+// the vendor's own CNA: ownStatement), a row limited to some models or systems (its word is about those), and a product whose version
+// scheme reads it instead (StatementScheme) or whose versions findings compares with rules of its own (recordSkipped).
+func (r Range) UnaffectedRow() (AffectedRow, bool) {
+	if !r.Unaffected() || !r.ownStatement() || len(r.Platforms) > 0 || SchemeProduct(r) {
+		return AffectedRow{}, false
+	}
+	g := r
+	g.VersionType, g.DefaultStatus, g.Fixed = "", DefaultUnknown, "" // read as a plain range of versions
+	row, ok := g.MatchRow()
+	if !ok {
+		return AffectedRow{}, false
+	}
+	row.AffectedOnly, row.VendorList, row.DefaultUnaffected, row.LineFix, row.VendorCNA = false, false, false, "", true
 	return row, true
 }
 
@@ -1496,7 +1582,7 @@ func (s *Store) rangesFromCVEOrg(ctx context.Context, only ...string) (map[strin
 // public-exploit indexes and the vendors' exploitation claims (their signals change no match yet, but the urgency read of the
 // findings keys on the same stamp).
 const matchStampFeeds = `'alma-osv', 'alpine-osv', 'cisa-kev', 'cisco-psirt', 'cve-cna-list', 'cve-org', 'debian-tracker', 'epss-all', 'exploit-db', 'fortinet-psirt', 'metasploit',
-'msrc', 'nuclei-templates', 'nvd-kev', 'nvd-recent', 'poc-in-github', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex', 'vulncheck-kev'`
+'msrc', 'nuclei-templates', 'nvd-kev', 'nvd-recent', 'poc-in-github', 'redhat-osv', 'redhat-vex', 'ubuntu-osv', 'ubuntu-vex', 'vulncheck-kev'`
 
 // MatchStamp changes whenever what KevVulns, KevAffected and DistroFixes return may have changed: the last pull time and
 // rev (turned on or off) of the feeds that write them (each written in the pull's own transaction), and the count and newest change

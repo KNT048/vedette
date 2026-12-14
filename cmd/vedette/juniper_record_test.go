@@ -35,6 +35,10 @@ func TestJuniperRecord_UnaffectedStatementDecidesTheSwitch(t *testing.T) {
 		if err := seedNVD(ctx, tx, cve, time.Now().AddDate(0, -1, 0), 7.5); err != nil {
 			return err
 		}
+		// the record's assigner, as the record pull stores it: Juniper's own CNA, whose ranges stated unaffected are read
+		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET assigner = ? WHERE cve = ?`, rec.Assigner, cve); err != nil {
+			return err
+		}
 		for _, release := range []string{"24.4:-", "24.4:r1", "24.4:r1-s2", "24.4:r1-s3", "25.2:-", "25.2:r1", "25.2:r1-s1", "25.2:r2"} {
 			if err := seedRange(ctx, tx, cve, "cpe:2.3:o:juniper:junos:"+release+":*:*:*:*:*:*", "", "", "", ""); err != nil {
 				return err
@@ -106,6 +110,10 @@ func TestJuniperRecord_OneModelsStatementDoesNotCloseAnother(t *testing.T) {
 		if err := seedNVD(ctx, tx, cve, time.Now().AddDate(0, -1, 0), 7.5); err != nil {
 			return err
 		}
+		// the record's assigner, as the record pull stores it: Juniper's own CNA, whose ranges stated unaffected are read
+		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET assigner = ? WHERE cve = ?`, rec.Assigner, cve); err != nil {
+			return err
+		}
 		if err := seedRange(ctx, tx, cve, "cpe:2.3:o:juniper:junos:*:*:*:*:*:*:*:*", "", "", "", "24.4R2"); err != nil {
 			return err
 		}
@@ -161,6 +169,10 @@ func TestJuniperRecord_NVDAffectedRowBeatsUnaffectedStatement(t *testing.T) {
 	}
 	err = s.d.DB.Write(ctx, func(tx *sql.Tx) error {
 		if err := seedNVD(ctx, tx, cve, time.Now().AddDate(0, -1, 0), 7.5); err != nil {
+			return err
+		}
+		// the record's assigner, as the record pull stores it: Juniper's own CNA, whose ranges stated unaffected are read
+		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET assigner = ? WHERE cve = ?`, rec.Assigner, cve); err != nil {
 			return err
 		}
 		if err := seedRange(ctx, tx, cve, "cpe:2.3:o:juniper:junos:*:*:*:*:*:*:*:*", "22.2", "", "", "22.2R3"); err != nil {

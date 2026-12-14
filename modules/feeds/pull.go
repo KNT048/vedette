@@ -154,6 +154,11 @@ type pullPlan struct {
 	distroKEV  map[string]bool // the CISA list's CVEs: only their changed rows are news for findings
 	distroKeep []string        // the packages and releases the tier rows were kept for (distroKeep); nil: no tier row
 	hasDistro  bool
+	vexMem     *vexMemory  // redhat-vex: what the box read of each document, written with the rows
+	vexList    *vexListing // redhat-vex: the list the pull read, kept in memory once the rows are written
+	// redhat-vex: the pull is part of the first load (no pull read every due document yet): its changed rows rematch as a baseline,
+	// as the first pull's do, so the load's later parts send no alert either
+	vexFirstLoad bool
 	// distroListed is what the whole file lists for each release (DistroResult.Listed), stored with distroContentAt; nil for a feed
 	// whose file states no rows of a release (feeds_distro_listed keeps what it had)
 	distroListed    map[string]cveset.Set
@@ -322,6 +327,8 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildVulnCheck(ctx, src, p)
 	case DecoderUbuntuOSV, DecoderUbuntuVEX, DecoderDebianTracker, DecoderAlpineOSV, DecoderRedHatOSV, DecoderAlmaOSV:
 		return s.buildDistro(ctx, src, p, dec)
+	case DecoderRedHatVEX:
+		return s.buildRedHatVEX(ctx, src, p)
 	case DecoderEPSSAll:
 		return s.buildEPSSAll(ctx, src, p)
 	case DecoderNVDRecent:
@@ -332,7 +339,7 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildCNAList(ctx, src, p)
 	case DecoderNVDHistory:
 		return s.buildFixHistory(ctx, src, p)
-	case DecoderNodeLines, DecoderEOL, DecoderOracleCSAF:
+	case DecoderNodeLines, DecoderEOL, DecoderOracleCSAF, DecoderOSVGo:
 		return s.buildLines(ctx, src, p, dec)
 	case DecoderMetasploit, DecoderExploitDB, DecoderPoCGitHub:
 		return s.buildPublicExploit(ctx, src, p, dec)
@@ -638,6 +645,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if rangesChanged, rangesFirst, err = applyDistro(ctx, tx, src.ID, p.distro); err != nil {
 					return err
 				}
+				rangesFirst = rangesFirst || p.vexFirstLoad
 				// the devices of the exploited-list CVEs are rematched now; a changed row of another CVE (the catalogue's last 12 months)
 				// runs findings' match pass, its one reader, now instead of at its next hour (Catalogue)
 				catalogue = slices.ContainsFunc(rangesChanged, func(c string) bool { return !p.distroKEV[c] })
@@ -652,6 +660,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				}
 				if _, err = tx.ExecContext(ctx, `UPDATE feeds_source SET distro_packages = ? WHERE id = ?`, kept, src.ID); err != nil {
 					return fmt.Errorf("feeds: distro print: %w", err)
+				}
+				if p.vexMem != nil { // what was read of each document, with the rows it gave
+					if err := saveVEXMemory(ctx, tx, *p.vexMem, p.out.Finished); err != nil {
+						return err
+					}
 				}
 				if p.distroListed != nil {
 					if err := writeDistroListed(ctx, tx, src.ID, distroOfFeed[src.ID], p.distroListed, p.distroContentAt); err != nil {
@@ -729,6 +742,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	}
 	if p.lineMem != nil && p.out.OK && !stale {
 		s.keepOracle(p.lineMem)
+	}
+	if p.vexList != nil && p.out.OK && !stale {
+		s.keepVEXListing(p.vexList)
 	}
 	// the identity index follows what it is derived from: the CNA list's domains and organizations, the CVE records' rows (rebuilt
 	// once the pull's events are out: identityAfterPull)

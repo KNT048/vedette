@@ -30,10 +30,12 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 	alpineOSVFeedID:     heldDistro(alpineOSVFeedID),
 	redhatOSVFeedID:     heldDistro(redhatOSVFeedID),
 	almaOSVFeedID:       heldDistro(almaOSVFeedID),
+	redhatVEXFeedID:     heldDistroOf(redhatVEXFeedID, ""), // every package's rows of the documents read, not the devices' packages
 	winRelFeedID:        heldWinRel,
 	pocGitHubFeedID:     heldPoC,
 	nodeLineFeedID:      func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, nodeLineFeedID) },
 	oracleLineFeedID:    func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, oracleLineFeedID) },
+	osvGoFeedID:         func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, osvGoFeedID) },
 	eolFeedID:           func(ctx context.Context, tx *sql.Tx) (string, error) { return supportHeld(ctx, tx, eolFeedID) },
 	fixHistoryFeedID:    heldFixHistory,
 }
@@ -50,10 +52,12 @@ var heldFrom = map[string][]string{
 	alpineOSVFeedID:     {alpineOSVFeedID, kevFeedID, vulnCheckFeedID},
 	redhatOSVFeedID:     {redhatOSVFeedID, kevFeedID, vulnCheckFeedID},
 	almaOSVFeedID:       {almaOSVFeedID, kevFeedID, vulnCheckFeedID},
+	redhatVEXFeedID:     {redhatVEXFeedID, kevFeedID, vulnCheckFeedID},
 	winRelFeedID:        {winRelFeedID},
 	pocGitHubFeedID:     {pocGitHubFeedID},
 	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops statements of CVEs it no longer keeps
 	oracleLineFeedID:    {oracleLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	osvGoFeedID:         {osvGoFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	eolFeedID:           {eolFeedID},
 	fixHistoryFeedID:    {fixHistoryFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops the rows of CVEs it no longer keeps
 }
@@ -194,6 +198,11 @@ WHERE NOT EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = v.cve AND r.orig
 // heldDistro: a distribution feed counts one row per package, release and CVE, not CVEs. Grouped by CVE first, so the CISA list is
 // looked up once per CVE, not once per row (half the time of counting DISTINCT twice over the rows).
 func heldDistro(id string) func(context.Context, *sql.Tx) (string, error) {
+	return heldDistroOf(id, " of the packages your devices run")
+}
+
+// heldDistroOf is heldDistro with the words that say whose packages the other CVEs' rows are of ("" when every package's are kept).
+func heldDistroOf(id, whose string) func(context.Context, *sql.Tx) (string, error) {
 	return func(ctx context.Context, tx *sql.Tx) (string, error) {
 		var rows, all, kev int
 		if err := counts(ctx, tx, `SELECT coalesce(sum(n), 0), count(*), coalesce(sum(kev), 0)
@@ -206,7 +215,7 @@ UNION ALL SELECT cve FROM feeds_distro_triage WHERE source_id = ?1) GROUP BY cve
 		}
 		t := "Counts one record per package, release and CVE: " + cves(kev, "exploited")
 		if other := all - kev; other > 0 {
-			t += fmt.Sprintf(" and %s of the packages your devices run", cves(other, "other"))
+			t += fmt.Sprintf(" and %s%s", cves(other, "other"), whose)
 		}
 		return t + ".", nil
 	}

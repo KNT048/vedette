@@ -22,7 +22,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 
 **Outbound traffic**
 - **INV-1** The box pulls only declared sources that are on: the built-in list (`sources.go`) and custom feeds. A pull is a GET to
-  exactly the feed's URL and sends no customer data. Feed data never comes through the project's own repository or a central
+  exactly the feed's URL and sends no customer data (a built-in feed of documents asks, on the same host, for the documents its list or
+  its own rule names: the CVE records, Red Hat's VEX documents beside `changes.csv`, INV-22c). Feed data never comes through the project's own repository or a central
   server. `TestContract_INV1_OnlyDeclaredSources`.
 - **INV-2** A feed URL is `https`; `http` only to an internal host. Limits of a pull: 5,000,000 bytes, 50,000 rows (a built-in
   source may set its own byte and row caps, counted after the transport's decoding: Oracle's CSAF documents 16 MB each, read as a stream),
@@ -37,9 +38,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ignored cursor, an empty page, fewer entries than `total_documents`, more than 500 pages) fails the pull and keeps the rows
   loaded before. A refused key (401, 403), a rate limit (429, with VulnCheck's `Retry-After`) and a plan without the list (402)
   each say so in the feed's error.
-- **INV-22** After its first fill, a distribution feed is pulled only while a device runs that distribution. alpine-osv, redhat-osv
-  and alma-osv (`statedOnly`) are pulled only while a device's agent, SNMP answer or a person states the distribution (Alpine;
-  Red Hat Enterprise Linux, Rocky Linux or AlmaLinux for the two rpm feeds), with no first fill, and never when the inventory cannot
+- **INV-22** After its first fill, a distribution feed is pulled only while a device runs that distribution. alpine-osv, redhat-osv,
+  alma-osv and redhat-vex (`statedOnly`) are pulled only while a device's agent, SNMP answer or a person states the distribution (Alpine;
+  Red Hat Enterprise Linux, Rocky Linux or AlmaLinux for the three Red Hat family feeds), with no first fill, and never when the inventory cannot
   be read (`TestAlpinePullOnlyWhileADeviceStatesAlpine`, `TestRHELPullOnlyWhileADeviceStatesRHEL`).
 - **INV-22a** A distribution feed keeps, for every CVE of the CISA list, the distribution's stated word fixed, not affected, "affected, no
   fix yet" (`open`) and "being triaged" (`under_investigation`: Ubuntu VEX's under_investigation, Debian's undetermined), and for the
@@ -59,7 +60,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   open, being triaged), reaches findings' match pass (`DistroCVEs`, `TestDistroCVEs_EveryStatedStatusReachesTheMatchPass`): a CVE only
   the distribution lists for the package is a pair all the same. Findings reads them all (`DistroFixes`, `DistroFixesFor`) and judges a package the
   distribution built by that word alone while the distribution's feed of fixed and affected rows (debian-tracker, ubuntu-osv,
-  redhat-osv or alma-osv; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). Its silence decides only
+  redhat-osv, alma-osv or redhat-vex; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). Its silence decides only
   while its data is fresh (`DistroFresh`, findings INV-14): every feed of the distribution that states rows (ubuntu-osv and ubuntu-vex
   for Ubuntu, debian-tracker for Debian) is on, has failed fewer than `DistroGiveUpFailures` pulls in a row and had a good pull less than
   `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now. Such a file is read whole at each pull that
@@ -119,6 +120,55 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   page and is pulled again at the next check, not a day later; a device's new package or release pulls it again at the next check
   after 6 hours (`distroBehind`). A pull whose rows of a CVE on no exploited list changed runs findings' match pass now
   (`RangesUpdatedEvent.Catalogue`), as does turning a distribution feed on or off. `TestDistroPullRunsAgainWhenTheWindowAppears`.
+- **INV-22c** Red Hat's VEX documents (`redhat-vex`, `redhatvex.go`) are read document by document, never chosen by the devices: the
+  documents of the CVEs every box with the same public data keeps (`vexWanted`: every CVE of the CISA list and VulnCheck KEV, and the
+  catalogue's CVEs kept for a public reason, a public list or signal or a publication since the window's start as INV-37 reads them,
+  whose ranges name a product a Linux distribution ships as its own package, `productid.Product.DistroPackaged`; a vendor's own package
+  and the Linux kernel aside) that Red Hat's `changes.csv` lists and that are new or changed since the copy read (`vexDue`: the
+  exploited lists' first, then the newest IDs), at most `vexDocsPerPull` (1,000) a pull, `vexPause` (250 ms) apart, within
+  `vexReadBudget`; the rest goes on at the next check (`distroBehind`, the Feeds page's "Partly loaded" line, a background load of the
+  readiness panel). Each document is a GET on the list's host, beside it (`<year>/<cve>.json`, the CVE checked); the list (32 MB) and
+  each document (64 MB: the largest, CVE-2023-44487's, was 34.2 MB on 2026-12-11) are bounded after the transport's decoding, and the list is asked conditionally on the copy kept in memory.
+  A document is read through its relationships only (`ParseRedHatVEX`): a statement's product id names a relationship, whose platform's
+  CPE must be a mainline stream of Red Hat Enterprise Linux 8 or 9 (`vexPlatformRE`: extended support streams, RHEL 10 and other
+  products are skipped) and whose component's purl an rpm binary package (source and debug packages skipped). It keeps, under distro
+  `rhel` and the major release, fixed with the build's epoch:version-release (a module stream's build keeps its stream's mark), not
+  affected and affected (`open`) of the release's package with no version, with Red Hat's reason in `DistroReasons`'s words (`vexReason`:
+  Fix deferred `postponed`, Will not fix `ignored`, Out of support scope `end_of_life`, Affected none); under investigation keeps
+  nothing, nor does an unfixed statement of a module stream's package or of one build. Every binary package's rows of a document read
+  are kept, not only the devices' packages: a device's new package then needs no document read again (about 25 rows a document; about
+  65,000 for the 2,900 documents a test box keeps, 2026-12-14). Its rows are kept for no package, so it takes no part in `DistroKept`,
+  `distroPartial` or `distroWindowWaits`, and its first load holds back no finding nor keeps a question waiting (`DistroFirstLoad`,
+  `DistroLoading`: the load comes in parts over several checks, and Red Hat's fixed builds come with redhat-osv); it is a feed of fixed
+  and affected rows for `DistroOn`. Every pull until one has read every document due (`vexMemory.Loaded`) is part of the first load:
+  its changed rows rematch as a baseline (`RangesUpdatedEvent.First`), as the first pull's do, so no part of the first load sends an
+  alert. Where the release's own statements of one package
+  disagree (fixed beside affected or not affected, a triage beside a word, two reasons) none of them is kept (`TestParseRedHatVEX_*`,
+  the real `dotnet-host` case). A document that is not the CVE's own CSAF VEX document, breaks a bound or cannot be read is not asked
+  for again until the list shows another change, nor is one that is gone (404, 410). A document whose request fails without saying
+  anything about the document (another error status such as 403, 429 or 5xx, a body cut on the way, an answer that is not a JSON
+  document such as an error page served with 200 (`vexNotJSON`), a copy older than the change the list names, by its
+  `tracking.current_release_date` (a cache's copy: `errVEXOlderCopy`), its own `vexDocTimeout` running out, told from the reading's
+  budget; `vexFailed`), and one that gets no answer at all (a connection that fails, a redirect to another host refused, a stream
+  reset; `vexBroken`), is not skipped and is asked again at the next pull after every other document (`vexMemory.Retry`, `vexDue`),
+  so a document that keeps failing at the head of the queue never holds back the rest; a compressed body that does not decode is asked
+  again until it did not decode at `vexCorruptPulls` (3) pulls in a row (another failure between them starts the count again), then
+  skipped until it changes. The reading stops at a request with no answer or at `vexFailsInRow` (5) failed documents in a row: it
+  keeps what was read and fails the pull only when no document was read (the failed documents' place at the back is written then
+  too, so a network outage moves one document back a pull). The reading ends `vexAfterRead` (30 s) before the pull's own deadline
+  (`pullBudget`) at the latest, so what was read is never lost to it. A kept CVE whose document was not read keeps its stored rows,
+  but only its fixed builds once those rows are of a copy Red Hat no longer serves as its word (`vexStale`): the list no longer names
+  the document (withdrawn), the newer copy the list names was skipped (gone, unreadable, too large), or its request failed at
+  `vexStaleRuns` (3) pulls in a row. Its "not affected" and "affected" statements then go (a "not affected" may have become
+  "affected" in the copy the box cannot read, and findings' closing gate must not rest on an older copy's proof; the exploited CVE
+  is rematched), and come back when a copy is read; a fixed build stays fixed. A CVE the feed no longer keeps loses its rows. What
+  was read of each document (the list's change time of the copy, or of the answer that skipped it), the documents whose request
+  failed, how many are still to read and whether a pull read every document due are kept in `core_setting` (`feeds.redhat_vex`,
+  `vexMemory`), written in the transaction that writes the rows, so a restart reads nothing again. `TestRedHatVEXPull`,
+  `TestRedHatVEXPullInParts`, `TestRedHatVEXPull_AFailingDocumentHoldsNothingBack`,
+  `TestRedHatVEXPull_ACorruptBodyIsAskedAgainABoundedNumberOfTimes`, `TestRedHatVEXPull_StatementsOfACopyNoLongerServedStopCounting`,
+  `TestRedHatVEXPull_AnErrorPageOrACachedCopyIsAskedAgain`, `TestRedHatVEXPull_TheReadingEndsBeforeThePullsDeadline`,
+  `FuzzParseRedHatVEX`.
 - **INV-38** Spamhaus DROP (`spamhaus-drop`) is on on a new box and, by migration 0014, on a box that holds the row off and never
   attempted a pull; an administrator can turn it off (Settings → Feeds, the first-run setup) and the box then asks `www.spamhaus.org` nothing. While on, it reads Spamhaus's
   `drop_v4.json` once a day by default, conditional on the last file. Spamhaus asks that the list be downloaded at most once a day,
@@ -265,7 +315,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges
   reads a third-party CNA's `unaffected` on a generic or model-limited row as `unknown` (`trustRow`: `readRanges`, `MatchReads`, `Catalogue`'s
-  `RangesComplete`, `RecordStamps`; reader `ranges-18`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
+  `RangesComplete`, `RecordStamps`; reader `ranges-18`; a range a third party states unaffected is not read either: `StatementScheme`,
+  `Range.UnaffectedRow`, reader `ranges-20`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
   rows an older reader stored carry no assigner: migration `0003_feeds_record_trust` stores their generic `unaffected` as `unknown`
   until the whole list is read again with reader `ranges-6`, so no stale third-party list decides "not affected" in between
   (`TestCVE5Status_StoredBeforeTheReRead`). An entry whose
@@ -401,6 +452,71 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   opened is held (`held`, cause `no_proof`: "nothing states this version is not affected") for a person to confirm; nothing here closes it. The rows reach
   only CVEs read through the catalogue entry, not the exploited lists' record view (`kevRecordView` reads generic rows only), so no
   exploited-list path is touched. `TestOpensOnly_Guards`, `TestMatchRows_VendorBranchOnlyOpens`, findings `TestVendorBranch_*`.
+  A record is read as CVE JSON 5 states a version's status (cve-schema `versions.md`), for every CNA, before the rules above
+  (`cverecord_statements.go`, reader `ranges-20`). An entry whose unlisted versions are affected (`defaultStatus: affected`) and that
+  states ranges unaffected ("0" lessThan "6.19", "6.19.4" lessThanOrEqual "6.19.*", "7.0" lessThanOrEqual "*", Jenkins's "2.568.3"
+  lessThan "2.568.*") is read as the same statement written the other way (`complementEntry`): its affected versions are the stretches
+  between the unaffected ranges, each from the end of one (or from the first version) to the start of the next, excluded (where the
+  flaw stops on the way up: the stretch's fix), with `defaultStatus` unaffected, beside the unaffected ranges themselves. A version named
+  affected alone ("2.6.12", "7.1": where the flaw came in or came back) lies inside a stretch, so the kernel's "2.6.12" affected, "6.9"
+  lessThan "7.1" unaffected, "7.1" affected is affected from 2.6.12 to 6.9 and again from 7.1, never from version 0 up to a later fix. A
+  wildcard of a line ("6.19.*", lessThan or lessThanOrEqual alike: the schema's arbitrarily large number at the star) ends the range
+  before the next line ("6.20"); an end that meets that line's first release candidate ("7.3.*" then "7.4-rc1") touches it, and any other
+  pre-release of it ("7.4-rc3", "7.4-beta1": earlier ones may lie between) leaves the bounds unordered. The
+  entry stays as written (`exceptRows`, as before) when a version does not read so: an unaffected version alone (a vendor's fixed
+  release by habit), an included end that names one version (the stretch after it would start after a version), a status change, a
+  version of another status, an affected version inside an unaffected range, or bounds that do not order (`cmpLead`). The trust rules
+  hold as for any entry: a third party's stretches only say "affected", its unaffected ranges are read as nothing (`trustRow`,
+  `StatementScheme`, `Range.UnaffectedRow`). An affected range of the entry that ends where it starts ("148.0.7778.216" lessThan
+  "148.0.7778.216") names no version by the schema's letter; Chrome's CNA means the versions before it ("prior to" in its description),
+  Elastic and Microsoft that one release (Kibana's "9.2.0" lessThan "9.2.0" beside its ranges, which NVD reads as exactly 9.2.0;
+  "Azure CycleCloud 8.9.2"). It is read as the versions before it (`degenerateRead`) only where nothing in the record says otherwise:
+  every affected version of the entry is written so; the entry states no `defaultStatus` (a CNA that says what its unlisted versions
+  are writes the form for that release: read as the versions before X, Elastic's single "9.2.0" lessThan "9.2.0" with `defaultStatus`
+  unaffected would prove 9.2.0 itself not affected, X past the end of a partial list being its fix; Chrome's CNA writes none, so a
+  described row never makes a complete list); the product has no version scheme (its scheme reads the form itself: Synology's "7.2.1"
+  lessThan "7.2.1" is that line not affected); for one item, no other entry of the container states a version or range written
+  otherwise and the product's name names no release (`rangesBeside`, `namesRelease`); several items are one fixed release per train,
+  each before its own, in the order written (`trainEnds`, Tanium's "5.29.251", "5.37.156"; two items newest first or a list in no order
+  stay unread). The systems the description names right after the product and before "prior to" ("Google Chrome on Android prior to
+  …", `describedSystems`) become the entry's platforms when it names none, so its rows hold only there (`recordSystems`, the CPE's
+  target_sw); where no system follows the name, the component named right before it says which builds have it (`componentSystems`:
+  "WebView" is Android's, "Linux Toolkit Theming" and "Ozone" the Linux builds', "Chrome for iOS" iOS's, "Mobile" Android's and iOS's).
+  A system outside the vocabulary ("on ChromeOS", a component of ChromeOS) leaves the entry unread. Such rows are `DescribedNotation`
+  (`Range.Described`, lost or not): beside NVD's rows of the CVE they are set aside, with the product's other generic rows of that
+  container marked lost and its generic stated ranges dropped, so NVD's analysis decides (`describedAside`, in `matchRows`,
+  `MatchReads` and the exploited-list view): Node.js's "24.12.0" lessThan "24.12.0" never calls 22.x affected where NVD reads [24.0.0,
+  24.12.0). Beside an affected version written otherwise in the entry the item is passed over and the entry has left out an affected
+  statement: its product is lost, so its list proves nothing (Kibana's 9.2.0, `TestParseCVERecord_DescribedAndPassedOver`). Otherwise
+  the entry stays as written (no rows, as before). A status change inside a range stays unread, as before. An entry that states only
+  unaffected ranges drops no affected statement: it makes its product's list not complete, never the product lost (`onlyUnaffected`);
+  an unaffected version alone is the vendor's fixed release, so an entry with one is not of that kind. A product without a version
+  scheme that is lost (an entry of it, or of a product the reader cannot tell in the same container, could not be read: "2.x", words,
+  a status change inside a range) keeps none of its ranges stated unaffected for the generic comparison (`statedOfLost`): nothing would
+  show that the statement left out calls a version inside one affected; a scheme's product keeps them beside its unread row. A
+  record's versionType that names one of the reader's own marks ("record-lost") is no type. An entry naming a Windows release in Microsoft's words ("Windows 11 Version 26H2", "Windows Server 2025
+  (Server Core installation)") is that release's NVD product (o:microsoft:windows_11_26h2, `windowsRelease` through core/winrel, the
+  learned releases too), read by the generic comparison and findings' Windows rules although Microsoft is one of `recordSkipVendors`
+  (`windowsReleaseRow`), and an exploited-list entry of Microsoft's Windows reads the record's rows of every Windows release
+  (`KEVRecordRows`). An entry that names a package of a collection in place of a vendor and product ("collectionURL":
+  "https://github.com/util-linux/util-linux", "packageName": "util-linux") is the package's project when the collection is its own
+  source repository (`sourceRepository`: a code host's owner/repository, github.com, gitlab.com, a GitLab of its own, bitbucket.org,
+  codeberg.org, or a git repository's address ending in the name and ".git"): the catalogue's product of that source package name, by
+  its NVD CPE (`packageIdentity`); a package of a distribution's or an ecosystem's collection ("https://hackage.haskell.org/package/zlib",
+  whose names are the ecosystem's own) names no product the reader can tell, as before.
+  The exploited-list view names a product the catalogue knows as the catalogue's view does (`MatchName`), so a line named only by NVD's
+  CPE ("cpe:2.3:a:apache:http_server:2.4.62", a scanned service) reads the vendor's record as its own product's
+  (`TestCVE5Golden_ExploitedListRowsReachALineNamedByItsCPE`). `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`,
+  `TestCVE5Golden_TheVendorsUnaffectedRangeClosesAWrongFinding`, `TestCVE5Gate_TheVendorsStatedRangeCloses` (cmd/vedette),
+  `TestParseCVERecord_Ranges`, `TestParseCVERecord_VendorRows`, `TestComplementEntry_Refuses`, `TestMergeUnaffected_OnlyTheFirstReleaseCandidate`,
+  `TestDegenerateRead`, `TestDescribedSystems`, `TestDescribedAside`, `TestParseCVERecord_ASchemeKeepsXLessThanX`, `TestOnlyUnaffected`, `TestPackageIdentity_SourceRepositoryOnly`,
+  `TestParseCVERecord_StatedRangesOfALostProduct`.
+  Every product's record keeps the ranges its entries state unaffected as rows of their own (`unaffectedRows`), which no reader of
+  affected ranges reads: for a product with a version scheme the scheme reads them (`StatementScheme`), for any other the generic
+  comparison as the vendor's stated ranges (`Range.UnaffectedRow`, `MatchRead.Unaffected`, findings `Vuln.StatedUnaffected`), each only
+  from the vendor's own CNA (`Range.VendorCNA` as `trustRow` reads it): a third party's states what it looked at. An entry whose
+  unlisted versions are unaffected and that states no version of another status (Palo Alto's "Cloud NGFW", "All" unaffected) keeps one
+  such row of every version (from "0": no version of the product is affected).
   For a product with a version scheme, a record also keeps two kinds of rows that can only support "not affected", never "affected",
   and that no reader of affected ranges reads (`RangeScheme` refuses them; `StatementScheme` reads them): a range the vendor states
   unaffected ("0 before 24.4R1": version_type `vendor:unaffected`, `unaffectedRows`; a start written as words that name no release,
@@ -485,6 +601,33 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`feeds_line_cve.only_builds`, `LineCover.OnlyBuilds`); one of any other component, or none named, for every build.
   `TestParseNodeLines_Count`, `TestParseNodeLines_FailsClosed`, `TestParseEOL_Count`, `TestLineSourcesPull`, `TestOracleLines_Count`,
   `TestOracleLines_FailsClosed`, `TestOracleLinesPull`, `TestOracleLines_OwnBuildParts`.
+  Each source has a rank in findings' source precedence (line-sources.json `rank`: `vendor`, the default, or `reviewed_database`),
+  given with its covers (`LineCover.Rank`, `LineCover.Listed`). The reviewed Go databases (`osv-go`, on by default, every 24 hours, rank
+  `reviewed_database`, listed `osv_ranges`, absent `unknown`) are OSV.dev's Go all.zip (`lines_osv.go`), fetched only while a device
+  runs (yes or maybe) a product line-sources.json reads a module for (`osvNeeds`; an inventory that is off or cannot be read counts as
+  yes; otherwise nothing is fetched, the rows stay and the Feeds page and the readiness panel say it is not needed): whether it is
+  fetched follows the devices, what is fetched never does (the whole archive, the same for every box). One GET, read whole under its
+  own `zipLimits` (64 MiB, 60,000 files, 1 MiB a file, 400 MiB unpacked; a cut, damaged or oversized archive, or one with no GHSA or GO
+  file, fails the pull and keeps what is stored); after a good pull of the same address and modules it is conditional (the archive's
+  `ETag`/`Last-Modified`) and a 304 applies the statements read then again (`osvMemory`, in memory: a CVE that entered the catalogue
+  since is stored; after a restart, another address or other modules, the archive is read whole again). Only GitHub's reviewed
+  advisories (`database_specific.github_reviewed` true) and the Go database's REVIEWED entries count; a withdrawn record, a
+  malicious-package record (MAL, never read) and one with no CVE alias state nothing. Each catalogue product names one module
+  (line-sources.json `osv`: "Go:<module path>"); a package under the module's path ("<module>/modules/caddyhttp", never another
+  major's "<module>/v3") is the module. Every SEMVER range of the module is one `feeds_line_status` row (`line` is the range's first
+  release, "0" from the first release; `introduced`, `fixed` or `last_affected`), in releases: without "v" or "+incompatible",
+  "introduced 0" of a `/vN` module that major's first release ("2.0.0"), a pre-release bound the release it precedes ("fixed
+  2.5.0-beta.1" is a fix in 2.5.0; a range of pre-releases only is left out). The ranges of one record (the module's own and its
+  packages') are merged into their union. Records that state the module's ranges of a CVE alike give explicit rows (`explicit` 1);
+  records that disagree (GitHub and Go) give the union of their ranges as affected-only rows (`explicit` 0: inside is affected,
+  outside nothing is proved). A record whose ranges of the module do not read (another range type, an event Vedette does not read, a
+  last affected pre-release, a bound of another major than the path's, a range that ends before it starts), or that does not decode
+  (its CVEs read from its aliases, else from its text), drops those CVEs for the product, counted as rejected. The statement links
+  GitHub's advisory page of its first GHSA record, else the Go database's page, and is dated by its earliest record's publication.
+  A distribution's own build is read by it only where findings reads the package as its upstream release (Alpine's package of a CVE
+  its data names no fix of, findings M-13), and its proof then speaks for the upstream build only: the closing gate holds such a
+  package (`origin_other_build`), as it holds NVD's word on it. `TestParseOSVGo_Caddy`,
+  `TestParseOSVGo_ReviewedAndWhole`, `TestOSVUnion`, `TestParseOSVGo_ArchiveFailsClosed`, `TestOSVGoPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:
@@ -583,7 +726,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 | `feeds.sync.baseline` | the first fill of an exploited list | inventory (re-match every device as a baseline, so notify does not alert per CVE) |
 
 Feeds listens to inventory's device discovered/updated events only to wake the feeds fetched only while a device states their
-distribution (`statedOnly`: alpine-osv; redhat-osv and alma-osv) for the first such device.
+distribution (`statedOnly`: alpine-osv; redhat-osv, alma-osv and redhat-vex) for the first such device.
 
 ## Dependencies
 

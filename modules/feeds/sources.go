@@ -18,6 +18,8 @@ const (
 	DecoderAlpineOSV     Decoder = "alpine-osv" // ParseAlpineOSV: OSV.dev's Alpine all.zip
 	DecoderRedHatOSV     Decoder = "redhat-osv" // ParseRedHatOSV: OSV.dev's Red Hat all.zip
 	DecoderAlmaOSV       Decoder = "alma-osv"   // ParseAlmaOSV: OSV.dev's AlmaLinux all.zip
+	// buildRedHatVEX and ParseRedHatVEX: Red Hat's per-CVE CSAF VEX documents, listed by changes.csv
+	DecoderRedHatVEX Decoder = "redhat-vex"
 	// The data of CVE tiers 2 and 3.
 	DecoderEPSSAll   Decoder = "epss-all"   // ParseEPSSCSV: FIRST's daily file of every EPSS score
 	DecoderNVDRecent Decoder = "nvd-recent" // RecentPageURL, WalkPageURL and ParseNVD: the catalogue's NVD records
@@ -119,6 +121,9 @@ const (
 	// redhatNotice: Red Hat publishes its security data (CSAF/VEX, OSV) under CC BY 4.0 (https://access.redhat.com/security/data);
 	// attribution: "Red Hat security data, © Red Hat, Inc., CC BY 4.0, via OSV.dev" (THIRD_PARTY_NOTICES.md).
 	redhatNotice = "CC BY 4.0, Red Hat security data (https://access.redhat.com/security/data), converted by OSV.dev."
+	// redhatVEXNotice: the same data as Red Hat publishes it, its per-CVE CSAF VEX documents (CC BY 4.0, the same page); attribution:
+	// "Red Hat security data, © Red Hat, Inc., CC BY 4.0" (THIRD_PARTY_NOTICES.md).
+	redhatVEXNotice = "CC BY 4.0, Red Hat security data (https://access.redhat.com/security/data), Red Hat's CSAF VEX documents."
 	// almaNotice: AlmaLinux publishes its errata and OSV database under the MIT licence (github.com/AlmaLinux/osv-database).
 	almaNotice = "MIT, AlmaLinux errata (https://errata.almalinux.org), converted by OSV.dev."
 )
@@ -148,9 +153,11 @@ var builtinSources = []Source{
 	{ID: alpineOSVFeedID, Name: "Alpine fixed versions", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip", License: alpineNotice, IntervalHours: 24, Decoder: DecoderAlpineOSV},
 	{ID: redhatOSVFeedID, Name: "Red Hat fixed versions", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/Red%20Hat/all.zip", License: redhatNotice, IntervalHours: 24, Decoder: DecoderRedHatOSV},
 	{ID: almaOSVFeedID, Name: "AlmaLinux fixed versions", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip", License: almaNotice, IntervalHours: 24, Decoder: DecoderAlmaOSV},
+	{ID: redhatVEXFeedID, Name: "Red Hat VEX statements", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://security.access.redhat.com/data/csaf/v2/vex/changes.csv", License: redhatVEXNotice, IntervalHours: 24, Decoder: DecoderRedHatVEX},
 	{ID: winRelFeedID, Name: "Windows releases", Kind: KindVulnerabilities, Format: FormatLines, URL: "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information", License: winRelNotice, IntervalHours: 24, Decoder: DecoderWinRel},
 	{ID: oracleLineFeedID, Name: "Oracle release lines", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://www.oracle.com/a/tech/docs/security-alerts/oracle-cpu-csaf-rss.xml", License: oracleNotice, IntervalHours: 6, Decoder: DecoderOracleCSAF},
 	{ID: nodeLineFeedID, Name: "Node.js release lines", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json", License: nodeLineNotice, IntervalHours: 24, Decoder: DecoderNodeLines},
+	{ID: osvGoFeedID, Name: "Go advisories, reviewed", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip", License: osvGoNotice, IntervalHours: 24, Decoder: DecoderOSVGo},
 	{ID: cnaFeedID, Name: "CVE Program CNA list", Kind: KindVulnerabilities, Format: FormatJSON, URL: cnaListURL, License: cnaNotice, IntervalHours: 168, Decoder: DecoderCNAList},
 	{ID: eolFeedID, Name: "endoflife.date release support", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://endoflife.date/api/v1/products/full", License: eolNotice, IntervalHours: 24, Decoder: DecoderEOL},
 	{ID: fixHistoryFeedID, Name: "NVD fix dates", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://services.nvd.nist.gov/rest/json/cvehistory/2.0", License: nvdNotice, IntervalHours: 1, Decoder: DecoderNVDHistory},

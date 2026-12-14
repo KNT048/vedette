@@ -234,3 +234,30 @@ func TestDistro_RedHatTriageBesideAFixLeavesTheFixDeciding(t *testing.T) {
 		}
 	}
 }
+
+// The closing gate reads the same: an open finding of a Red Hat family build that the fix now covers closes as it does with the fix
+// alone; Red Hat's "under investigation" beside the fix holds nothing.
+func TestGate_RedHatTriageBesideAFixHoldsNothing(t *testing.T) {
+	t.Parallel()
+	fix := silRow(DistroRHEL, "9", "openssl", "fixed", "1:3.0.7-27.el9")
+	triage := silRow(DistroRHEL, "9", "openssl", distroTriage, "")
+	end := func(rows ...DistroFix) (State, GateCause) {
+		w := newSilWorld(t, silRocky, rhelSSL("1:3.0.7-27.el9"))
+		open := rhelHeartbleed(false)
+		open.Distro = []DistroFix{silRow(DistroRHEL, "9", "openssl", "open", "")}
+		if fs, _ := w.pass(t, open); len(fs) != 1 || fs[0].State != StateOpen {
+			t.Fatalf("setup: want one open finding, got %+v", fs)
+		}
+		after := rhelHeartbleed(false)
+		after.Distro = rows
+		fs, _ := w.pass(t, after)
+		if len(fs) != 1 {
+			t.Fatalf("after the fix: %+v", fs)
+		}
+		return fs[0].State, fs[0].held()
+	}
+	ws, wh := end(fix)
+	if gs, gh := end(fix, triage); gs != ws || gh != wh {
+		t.Errorf("beside the triage: %s held %q; the fix alone: %s held %q", gs, gh, ws, wh)
+	}
+}

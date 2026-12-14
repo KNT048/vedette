@@ -3,9 +3,10 @@
 -- AlmaLinux, which ship its packages): the feed keeps that word as a triage row of distro 'rhel', as Ubuntu's and Debian's feeds keep
 -- theirs. The distro CHECK of feeds_distro_triage lists every value, so the table is rebuilt with the standard SQLite rebuild (same
 -- columns, foreign key, CHECKs and index; no trigger, view or foreign key refers to it) and its index is made again.
--- Widening only: the previous release writes only values the new CHECK accepts, with plain INSERTs naming their columns, and it reads a
--- triage row of any distribution as the status under_investigation, which decides nothing and only keeps the pair asked, so it still
--- runs on this schema. Forward-only: there is no Down section.
+-- Widening only: the previous release writes only values the new CHECK accepts, with plain INSERTs naming their columns, so it still
+-- runs on this schema. It keeps no Red Hat triage row, so its first redhat-vex pull after a rollback removes them; until then it reads
+-- them as it reads Ubuntu's (a Red Hat family build at a fixed release the triage sits beside stays affected for that time).
+-- Forward-only: there is no Down section.
 CREATE TABLE feeds_distro_triage_new (
     source_id TEXT NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
     distro    TEXT NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'alpine', 'rhel')),

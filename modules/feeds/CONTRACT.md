@@ -136,8 +136,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   affected and affected (`open`) of the release's package with no version, with Red Hat's reason in `DistroReasons`'s words (`vexReason`:
   Fix deferred `postponed`, Will not fix `ignored`, Out of support scope `end_of_life`, Affected none); a release's word on a package
   that is only "under investigation" is kept as a triage row (`feeds_distro_triage`, distro `rhel`, migration 0019; beside another word
-  it is a disagreement and none is kept); an unfixed statement of a module stream's package or of one build keeps nothing.
-  The document's releases of Red Hat Enterprise Linux (`vexNamedReleases`: any product family, package, status and release, by the
+  it is a disagreement and none is kept; a pull that reads no document again keeps it, `vexStoredRows`); an unfixed statement of a
+  module stream's package or of one build keeps nothing.
+  The document's releases of Red Hat Enterprise Linux (`vexNamedReleases`: any support stream of it named in `vexNamedRE`'s list, not a
+  prefix, so RHEL AI, the Satellite client and Software Collections are not releases; any package, status and release, by the
   platform's CPE; a status whose product is a platform counts by its own) are kept per CVE in `vexMemory.Named` (an empty list: names
   none; no entry: not read by this code, so `vexDue` reads the held document once more) only while the document is held at the copy the
   list names; `DistroFresh` answers for `rhel` from it when the feed is fresh (`FreshDistro.Docs`, `.NamesAny`, `.Listed` for

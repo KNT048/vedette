@@ -1261,7 +1261,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `rhelTrackEnds`), no row of the box names the release for the CVE, the data is not waiting (`distroWaits`) and an installed build below
   another release's fix stays asked. `TestSilence_RedHatDocumentNamesReleasesButNotTheDevices`,
   `TestSilence_RedHatDocumentRuleNeedsEveryFact`, `TestSilence_RedHatDocumentRuleGraceAndTrack`,
-  `TestSilence_RedHatDocumentRuleHoldsAnOpenFinding`. Red Hat's days are not in `releaseDays`, which INV-14r reads. The closing gate reads
+  `TestSilence_RedHatDocumentRuleHoldsAnOpenFinding`. Red Hat's "under investigation" (a triage row of `rhel`) never disagrees with a
+  fixed release of the same release and package (`disagreeing`, the closing gate's `shadowDistro`): the fix decides as it does alone;
+  `TestDistro_RedHatTriageBesideAFixLeavesTheFixDeciding`, `TestGate_RedHatTriageBesideAFixHoldsNothing`. Red Hat's days are not in
+  `releaseDays`, which INV-14r reads. The closing gate reads
   its versions in `SchemeRPM`. Every CVE the distribution's data states anything about for the
   distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
   the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor

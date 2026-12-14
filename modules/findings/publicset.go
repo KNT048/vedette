@@ -37,6 +37,8 @@ type publicRead struct {
 	once sync.Once
 	set  *publicSet
 	err  error
+	// findingsOnly: the read of a reader outside the lists (WithPublic), which reads no weak unit
+	findingsOnly bool
 }
 
 // withPublic gives ctx a new read of src's public issues (none when src is nil). It always replaces a read ctx carries: a background
@@ -54,8 +56,20 @@ func withPublic(ctx context.Context, src PublicSource) context.Context {
 // with it count the public targets' findings as the lists do, every part of the answer from that one read (INV-60). The report, the
 // assistant and the MCP tools call it; a reader of devices (the badges, a response, a mitigation, a notice of a findings event) never
 // does, so it reads the LAN's findings only.
+// Such a reader reads findings only: a CVE to review of a public target (a weak issue, open or handled from Needs review) is no
+// finding of it (findingsOnly).
 func (s *Service) WithPublic(ctx context.Context) context.Context {
-	return withPublic(ctx, s.publicSource())
+	ctx = withPublic(ctx, s.publicSource())
+	if r, _ := ctx.Value(publicKey{}).(*publicRead); r != nil {
+		r.findingsOnly = true
+	}
+	return ctx
+}
+
+// readsFindingsOnly says ctx's read is a reader's outside the lists (WithPublic): it reads no weak public unit.
+func readsFindingsOnly(ctx context.Context) bool {
+	r, _ := ctx.Value(publicKey{}).(*publicRead)
+	return r != nil && r.findingsOnly
 }
 
 // publicHolder carries the registered PublicSource in an atomic pointer.

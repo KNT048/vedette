@@ -292,6 +292,23 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 		{name: "a version with both lessThan and lessThanOrEqual is not read", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"2.0","lessThanOrEqual":"2.0","status":"affected"}]}`,
 			probes: probes("1.5", "undecided", "2.5", "undecided")},
+		// a list of exact releases with the fix above them (BusyBox's records): a release the CNA lists is affected by the CNA's word, the
+		// vendor's or a third party's (its tested build), when the fix on its train is stated; with no fix stated, or from an ADP, it stays
+		// a question
+		{name: "exact releases with the fix above them, from the vendor", assigner: "acme",
+			cna:    `{` + acme + `,"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.1","status":"affected"},{"version":"1.36.2","status":"unaffected"}]}`,
+			probes: probes("1.35.0", "undecided", "1.36.0", "open", "1.36.1", "open", "1.36.2", "na")},
+		{name: "exact releases with the fix above them, from a third party", assigner: "VulnCheck",
+			cna:    `{` + acme + `,"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.1","status":"affected"},{"version":"1.36.2","status":"unaffected"}]}`,
+			probes: probes("1.35.0", "undecided", "1.36.0", "open", "1.36.1", "open", "1.36.2", "na")},
+		{name: "exact releases with no fix stated, from a third party", assigner: "VulnCheck",
+			cna:    `{` + acme + `,"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.1","status":"affected"}]}`,
+			probes: probes("1.36.0", "undecided", "1.36.1", "undecided")},
+		{name: "an ADP's exact releases with the fix above them", assigner: "mitre",
+			cna: `{"vendor":"n/a","product":"n/a","versions":[{"version":"n/a","status":"affected"}]}`,
+			adp: `{"providerMetadata":{"shortName":"CISA-ADP"},"affected":[{"vendor":"acme","product":"gateway","cpes":["cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*"],` +
+				`"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.2","status":"unaffected"}]}]}`,
+			probes: probes("1.36.0", "undecided")},
 		// a range that ends where it starts (Chrome, Tanium, Elastic)
 		{name: "version equal to lessThan, alone: every version before it", assigner: "acme",
 			cna:    `{` + acme + `,"versions":[{"version":"148.0.7778.216","lessThan":"148.0.7778.216","status":"affected","versionType":"custom"}]}`,

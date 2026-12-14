@@ -1409,7 +1409,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			}
 			if row, ok := r.MatchRow(); ok {
 				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA, DefaultUnaffected: row.DefaultUnaffected,
-					LineFix: row.LineFix, Platforms: row.Platforms, PlatformsRead: row.PlatformsRead, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
+					CNARow: r.Origin == feeds.OriginCNA, LineFix: row.LineFix, Platforms: row.Platforms, PlatformsRead: row.PlatformsRead, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
 			}
 		}
 		for _, row := range read.VendorUnread { // the vendor's own rows the match does not compare: their products and systems only

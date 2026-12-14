@@ -399,7 +399,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
   list past its rows, `eol_line_unlisted` for an older line). A release later than every listed release is ruled out when a fix of the
   product is known (INV-14y: the vendor's complete record is one such statement). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
-  `TestCVE5Status_StoredBeforeTheReRead`.
+  `TestCVE5Status_StoredBeforeTheReRead`. On the affected side one exact list opens a finding where NVD's alone reaches the line
+  (`viaNVD`, `bounded`): a release a row of the CVE record's CNA container lists (`CNARow`, set only for the catalogue's entries: the
+  vendor's own CNA or a third party's, such as a researcher's, whose tested release is affected by its own word; never NVD's row, an
+  ADP's row, a lost row or a row whose source the caller does not say), for an upstream build at exactly that release (`compareBound`,
+  its build included: "1.37.0 build 5" is not "1.37.0"; never a distribution's package build) of a product with no version scheme of its
+  own, when the CNA's or NVD's rows of the line state a numbered fix above it on its own major.minor train (the record's fix above its
+  rows, `LineFix`, or a range's excluded end) (`cnaExactDecided`). A product patched without a new version states no such fix, and the
+  device closes the finding by running the fix (`exactListProves`, `pastRecordFix`, the closing gate). With no fix known, or one only on
+  another train or below the release, the pair stays a question as above; the rule never says "not affected".
+  `TestBusyBoxExactLists`, `TestBusyBox_TheCNAsListedReleaseWithAFixOnItsTrainOpens`, `TestBusyBox_AProductWithAVersionSchemeIsNotRead`,
+  `TestBusyBox_TheFindingClosesOnTheFix`.
 - **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
   by NVD's Oracle rows in the Java scheme; another product by its exact rows of the same major.minor, every one a release the generic
   order reads), the CVE's NVD description is read with fixed patterns (`DescribedStatements`, from `Vuln.Described`): "<product>

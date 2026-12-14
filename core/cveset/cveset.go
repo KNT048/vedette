@@ -85,7 +85,7 @@ var ErrBad = errors.New("cveset: not an encoded set")
 // refused whole.
 func Decode(b []byte, limit int) (Set, error) {
 	n, w := binary.Uvarint(b)
-	if w <= 0 || limit < 0 || n > uint64(limit) { //nolint:gosec // limit is not negative here
+	if w <= 0 || limit < 0 || n > uint64(limit) {
 		return Set{}, ErrBad
 	}
 	b = b[w:]

@@ -27,7 +27,8 @@ func listedOf(t *testing.T, res DistroResult) map[string][]string {
 	out := map[string][]string{}
 	for r, set := range sets {
 		for _, c := range []string{"CVE-2026-10001", "CVE-2026-10002", "CVE-2026-10003", "CVE-2026-55555", "CVE-2026-99999", "CVE-2026-88888",
-			"CVE-2026-77771", "CVE-2026-77772", "CVE-2026-77773", "CVE-2026-44441", "CVE-2026-44442", "CVE-2026-44443"} {
+			"CVE-2026-77771", "CVE-2026-77772", "CVE-2026-77773", "CVE-2026-77774", "CVE-2026-77775", "CVE-2026-44441", "CVE-2026-44442",
+			"CVE-2026-44443", "CVE-2026-44444", "CVE-2026-44445", "CVE-2026-44446"} {
 			if set.Has(c) {
 				out[r] = append(out[r], c)
 			}
@@ -38,8 +39,8 @@ func listedOf(t *testing.T, res DistroResult) map[string][]string {
 
 // Each file that states rows of a release is read whole for what it lists, not only the CVEs the devices' packages need: every release an
 // entry names, in any package (a binary, another source), any stream or pocket (Ubuntu Pro, FIPS, ESM) and any status (fixed, open,
-// not affected, triage). An entry cut inside an Ubuntu ecosystem, or one naming no release, lists its CVE in every release ("*"), so it
-// never looks unlisted; a codename this Vedette does not know names no release.
+// not affected, triage). An entry cut inside an Ubuntu ecosystem, one naming no release, or one naming a codename this Vedette does not
+// know lists its CVE in every release ("*"), so it never looks unlisted.
 func TestParse_EachFileListsEveryReleasesCVEsWhateverThePackage(t *testing.T) {
 	t.Parallel()
 	osv := xzTar(t,
@@ -69,7 +70,7 @@ func TestParse_EachFileListsEveryReleasesCVEsWhateverThePackage(t *testing.T) {
 	if res, err = ParseUbuntuVEX(bytes.NewReader(vex), wantKEV); err != nil {
 		t.Fatal(err)
 	}
-	want = map[string][]string{"26.04": {"CVE-2026-10001"}, "20.04": {"CVE-2026-10001"}, "24.04": {"CVE-2026-99999"}}
+	want = map[string][]string{"26.04": {"CVE-2026-10001"}, "20.04": {"CVE-2026-10001"}, "24.04": {"CVE-2026-99999"}, DistroListedEvery: {"CVE-2026-10001"}}
 	if got := listedOf(t, res); !maps.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("ubuntu-vex lists %v, want %v", got, want)
 	}
@@ -86,12 +87,15 @@ func TestParse_EachFileListsEveryReleasesCVEsWhateverThePackage(t *testing.T) {
 }
 
 // The scan reads a value's JSON escapes ("esm-apps\/noble", "\u0026") and percent-encoding as the decoder does; a value that does not
-// read, an empty entry, and an entry the decoder rejects list their CVE in every release. Each entry the devices need is decoded anyway:
-// a release the decoder reads in it that its scan missed lists the CVE in every release and counts as drift (the pull then keeps the
-// last listing). The newest date the decoded entries were last changed is kept for the content time; each release is listed once per entry.
+// read, an empty entry, an entry the decoder rejects and an Ubuntu product naming no release this Vedette knows (a codename it does not
+// know, or, in a decoded entry, no distro qualifier) list their CVE in every release. A pocket after the codename ("trusty/esm") names
+// the release. Each entry the devices need is decoded anyway: a release the decoder reads in it that its scan missed lists the CVE in
+// every release and counts as drift (the pull then clears the listing); an id no listing holds is never drift. The newest date the
+// decoded entries were last changed is kept for the content time; each release is listed once per entry.
 func TestParse_WhatTheScanCannotReadIsListedEverywhere(t *testing.T) {
 	t.Parallel()
-	want := DistroWant{KEV: map[string]bool{"CVE-2026-44441": true, "CVE-2026-44442": true, "CVE-2026-44443": true}}
+	want := DistroWant{KEV: map[string]bool{"CVE-2026-44441": true, "CVE-2026-44442": true, "CVE-2026-44443": true, "CVE-2026-44444": true,
+		"CVE-2026-44445": true, "CVE-2026-44446": true, "CVE-1998-0001": true}}
 	fixed := `"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.0-1"}]}]`
 	osv := xzTar(t,
 		[2]string{"osv/cve/2026/UBUNTU-CVE-2026-77771.json", `{"affected":[{"package":{"ecosystem":"Ubuntu:24.04:\u004cTS","name":"a"}},
@@ -101,6 +105,7 @@ func TestParse_WhatTheScanCannotReadIsListedEverywhere(t *testing.T) {
 		[2]string{"osv/cve/2026/UBUNTU-CVE-2026-44441.json", `{"modified":"2026-11-01T00:00:00Z","affected":[{"package":{"ecosystem":"Ubuntu:24.04:LTS","name":"Not A Name"},` + fixed + `}]}`},
 		[2]string{"osv/cve/2026/UBUNTU-CVE-2026-44442.json", `{"modified":"not a date","affected":[{"package":{"ecosystem":"\u0055buntu:22.04:LTS","name":"zlib"},` + fixed + `}]}`},
 		[2]string{"osv/cve/2026/UBUNTU-CVE-2026-44443.json", `{"modified":"2026-11-03T08:00:00Z","affected":[{"package":{"ecosystem":"Ubuntu:26.04:LTS","name":"zlib"},` + fixed + `}]}`},
+		[2]string{"osv/cve/1998/UBUNTU-CVE-1998-0001.json", `{"affected":[{"package":{"ecosystem":"Ubuntu:24.04:LTS","name":"zlib"},` + fixed + `}]}`}, // no listing holds it
 	)
 	res, err := ParseUbuntuOSV(bytes.NewReader(osv), want)
 	if err != nil {
@@ -126,12 +131,21 @@ func TestParse_WhatTheScanCannotReadIsListedEverywhere(t *testing.T) {
 		[2]string{"vex/cve/2026/CVE-2026-44442.json", `{"statements":[{"status":"affected","products":[` + src(`distro\u003dnoble`) + `]}]}`},
 		[2]string{"vex/cve/2026/CVE-2026-44443.json", `{"timestamp":"2026-11-02T00:00:00Z","last_updated":"2026-11-03T09:00:00Z","statements":[{"status":"affected","products":[` +
 			src(`distro=resolute`) + `]}]}`},
+		[2]string{"vex/cve/2026/CVE-2026-77774.json", `{"statements":[{"status":"affected","products":[` + src(`distro=noble-esm`) + `]}]}`}, // an unknown codename
+		[2]string{"vex/cve/2026/CVE-2026-77775.json", `{"statements":[{"status":"affected","products":[` + src(`distro=trusty/esm`) + `]}]}`},
+		// decoded: a product whose qualifier is renamed names no release, one with an unknown codename neither
+		[2]string{"vex/cve/2026/CVE-2026-44444.json", `{"statements":[{"status":"affected","products":[` + src(`release=noble`) + `,` + src(`distro=jammy`) + `]}]}`},
+		[2]string{"vex/cve/2026/CVE-2026-44445.json", `{"statements":[{"status":"affected","products":[` + src(`distro=noble-esm`) + `,` + src(`distro=jammy`) + `]}]}`},
+		// an unknown codename only the decoder reads, of a binary (its "=" escaped: the scan sees no qualifier)
+		[2]string{"vex/cve/2026/CVE-2026-44446.json", `{"statements":[{"status":"affected","products":[{"@id":"pkg:deb/ubuntu/zlib1g@1?arch=amd64&distro\u003dnoble-esm"},` +
+			src(`distro=jammy`) + `]}]}`},
 	)
 	if res, err = ParseUbuntuVEX(bytes.NewReader(vex), want); err != nil {
 		t.Fatal(err)
 	}
-	wantListed = map[string][]string{"22.04": {"CVE-2026-77771"}, "24.04": {"CVE-2026-77771", "CVE-2026-44441"}, "25.04": {"CVE-2026-77773"},
-		"26.04": {"CVE-2026-44443"}, DistroListedEvery: {"CVE-2026-77772", "CVE-2026-44441", "CVE-2026-44442"}}
+	wantListed = map[string][]string{"22.04": {"CVE-2026-77771", "CVE-2026-44444", "CVE-2026-44445", "CVE-2026-44446"},
+		"24.04": {"CVE-2026-77771", "CVE-2026-44441"}, "25.04": {"CVE-2026-77773"}, "26.04": {"CVE-2026-44443"}, "14.04": {"CVE-2026-77775"},
+		DistroListedEvery: {"CVE-2026-77772", "CVE-2026-77774", "CVE-2026-44441", "CVE-2026-44442", "CVE-2026-44444", "CVE-2026-44445", "CVE-2026-44446"}}
 	if got := listedOf(t, res); !maps.EqualFunc(got, wantListed, slices.Equal) {
 		t.Errorf("ubuntu-vex lists %v, want %v", got, wantListed)
 	}
@@ -236,8 +250,7 @@ func TestDistroPull_StoresWhatTheFileListsAndKeepsItWhenNotModified(t *testing.T
 }
 
 // Ubuntu's files date every entry: the listing's content time is no later than the newest date a decoded entry was last changed, even
-// when the Last-Modified is later. A scan that missed a release the decoder read (drift) keeps the last listing whole and logs it; a file
-// past the listing's bounds, or cut short, fails the pull and writes nothing (rows nor listing).
+// when the Last-Modified is later. A file past the listing's bounds, or cut short, fails the pull and writes nothing (rows nor listing).
 func TestDistroPull_DatesTheListingByItsEntriesAndNeverWritesAPartOne(t *testing.T) {
 	t.Parallel()
 	e, o := pullEnv(t)
@@ -246,22 +259,8 @@ func TestDistroPull_DatesTheListingByItsEntriesAndNeverWritesAPartOne(t *testing
 	e.loadKEV()
 	var logs bytes.Buffer
 	e.svc.Log = slog.New(slog.NewJSONHandler(&logs, nil))
-	sudo := [2]string{"osv/cve/2026/UBUNTU-CVE-2026-10001.json", strings.Replace(osvSudo, `{"id":`, `{"modified":"2026-11-04T06:00:00Z","id":`, 1)}
-	other := [2]string{"osv/cve/2026/UBUNTU-CVE-2026-77771.json", `{"affected":[{"package":{"ecosystem":"Ubuntu:22.04:LTS","name":"zlib"}}]}`}
-	var body []byte
-	etag := 0
-	o.serve("/osv.tar.xz", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("ETag", fmt.Sprintf(`"v%d"`, etag))
-		w.Header().Set("Last-Modified", e.clock().Add(-time.Hour).UTC().Format(http.TimeFormat))
-		_, _ = w.Write(body)
-	})
-	fetch := func(files ...[2]string) error {
-		t.Helper()
-		etag++
-		body = xzTar(t, files...)
-		return e.svc.Fetch(t.Context(), ubuntuOSVFeedID)
-	}
-	if err := fetch(sudo, other); err != nil {
+	srv := tarOrigin(t, e, o, "/osv.tar.xz")
+	if err := srv.fetch(ubuntuOSVFeedID, osvSudoDated, osvOther); err != nil {
 		t.Fatal(err)
 	}
 	listed, at := storedListing(t, e.db, ubuntuOSVFeedID)
@@ -269,38 +268,161 @@ func TestDistroPull_DatesTheListingByItsEntriesAndNeverWritesAPartOne(t *testing
 		t.Fatalf("listed %v at %s, want %v at the newest entry's date", listed, at, want)
 	}
 	rows := rowsOf(t, e.db, "feeds_distro_fix")
-	drift := [2]string{"osv/cve/2026/UBUNTU-CVE-2026-10002.json", `{"affected":[{"package":{"ecosystem":"\u0055buntu:22.04:LTS","name":"zlib"},
- "ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.0-1"}]}]}]}`}
-	if err := fetch(sudo, drift); err != nil {
-		t.Fatal(err)
+	failures := func() int {
+		t.Helper()
+		return count(t, e.db, `SELECT failures FROM feeds_source WHERE id = '`+ubuntuOSVFeedID+`'`)
 	}
-	if again, at2 := storedListing(t, e.db, ubuntuOSVFeedID); !maps.Equal(again, listed) || at2 != at || rowsOf(t, e.db, "feeds_distro_fix") == rows {
-		t.Fatalf("after drift: listed %v at %s, rows %d (before %d), want the last listing kept and the rows replaced", again, at2, rowsOf(t, e.db, "feeds_distro_fix"), rows)
-	}
-	if !strings.Contains(logs.String(), `"entries":1`) || !strings.Contains(logs.String(), `"level":"WARN"`) {
-		t.Errorf("no warning of the drift: %s", logs.String())
-	}
-	rows = rowsOf(t, e.db, "feeds_distro_fix")
 	var many strings.Builder // 65 releases: one past the bounds
 	for n := 10; n < 75; n++ {
 		fmt.Fprintf(&many, `{"package":{"ecosystem":"Ubuntu:%d.01","name":"zlib"}},`, n)
 	}
 	wide := [2]string{"osv/cve/2026/UBUNTU-CVE-2026-77772.json", `{"affected":[` + strings.TrimSuffix(many.String(), ",") + `]}`}
-	failures := func() int {
-		t.Helper()
-		return count(t, e.db, `SELECT failures FROM feeds_source WHERE id = '`+ubuntuOSVFeedID+`'`)
-	}
-	if err := fetch(sudo, other, wide); err != nil || failures() != 1 || !strings.Contains(logs.String(), "lists 69 releases") {
+	if err := srv.fetch(ubuntuOSVFeedID, osvSudoDated, osvOther, wide); err != nil || failures() != 1 || !strings.Contains(logs.String(), "more than 64 releases") {
 		t.Fatalf("a file past the listing's bounds: %v, %d failures", err, failures())
 	}
-	etag++
-	full := xzTar(t, sudo, other)
-	body = full[:len(full)-40] // cut short
+	full := xzTar(t, osvSudoDated, osvOther)
+	srv.etag++
+	srv.body = full[:len(full)-40] // cut short
 	if err := e.svc.Fetch(t.Context(), ubuntuOSVFeedID); err != nil || failures() != 2 {
 		t.Fatalf("a file cut short: %v, %d failures", err, failures())
 	}
 	if again, at2 := storedListing(t, e.db, ubuntuOSVFeedID); !maps.Equal(again, listed) || at2 != at || rowsOf(t, e.db, "feeds_distro_fix") != rows {
 		t.Fatalf("after failed pulls: listed %v at %s, rows %d (before %d), want nothing written", again, at2, rowsOf(t, e.db, "feeds_distro_fix"), rows)
+	}
+}
+
+// A pull whose scan of what the file lists missed a release the decoder read (drift), in Ubuntu's OSV or VEX file, deletes that file's
+// listing in its transaction and keeps the rows: the distribution's silence decides nothing (DistroFresh leaves it out) until a pull
+// reads the file cleanly, and the feed's status line gives the count. A first pull with drift writes no listing at all.
+func TestDistroPull_DriftClearsTheListingUntilACleanPull(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only(ubuntuOSVFeedID, ubuntuVEXFeedID)
+	e.mirror(ubuntuOSVFeedID, o.url("/osv.tar.xz"))
+	e.mirror(ubuntuVEXFeedID, o.url("/vex.tar.xz"))
+	e.loadKEV()
+	osv, vex := tarOrigin(t, e, o, "/osv.tar.xz"), tarOrigin(t, e, o, "/vex.tar.xz")
+	vexSudo := [2]string{"vex/cve/2026/CVE-2026-10001.json", `{"timestamp":"2026-11-04T06:00:00Z","statements":[{"status":"affected","products":[
+ {"@id":"pkg:deb/ubuntu/sudo@1.9.15p5-3ubuntu5?arch=source&distro=noble"}]}]}`}
+	vexDrift := [2]string{"vex/cve/2026/CVE-2026-10002.json", `{"statements":[{"status":"affected","products":[
+ {"@id":"pkg:deb/ubuntu/zlib@1?arch=source&distro\u003dnoble"}]}]}`}
+	ubuntu := func() bool {
+		t.Helper()
+		got, err := e.svc.st.DistroFresh(t.Context(), e.clock())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, ok := got[DistroUbuntu]
+		return ok
+	}
+	status := func(id string) string {
+		t.Helper()
+		var note sql.NullString
+		if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT error FROM feeds_source WHERE id = ?`, id).Scan(&note); err != nil {
+			t.Fatal(err)
+		}
+		return note.String
+	}
+	if err := osv.fetch(ubuntuOSVFeedID, osvSudoDated); err != nil {
+		t.Fatal(err)
+	}
+	if err := vex.fetch(ubuntuVEXFeedID, vexSudo); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := storedListing(t, e.db, ubuntuVEXFeedID); !maps.Equal(l, map[string]int{"24.04": 1}) || !ubuntu() {
+		t.Fatalf("clean pulls: ubuntu-vex lists %v, Ubuntu fresh %v", l, ubuntu())
+	}
+	rows := rowsOf(t, e.db, "feeds_distro_fix")
+	if err := vex.fetch(ubuntuVEXFeedID, vexSudo, vexDrift); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := storedListing(t, e.db, ubuntuVEXFeedID); len(l) != 0 || ubuntu() || rowsOf(t, e.db, "feeds_distro_fix") == rows {
+		t.Fatalf("ubuntu-vex drifts: lists %v, Ubuntu fresh %v, rows %d (before %d): want no listing, Ubuntu's silence off and the rows replaced",
+			l, ubuntu(), rowsOf(t, e.db, "feeds_distro_fix"), rows)
+	}
+	if n := status(ubuntuVEXFeedID); !strings.Contains(n, "1 entry names a release") {
+		t.Errorf("status line: %q, want the drift's count", n)
+	}
+	if err := vex.fetch(ubuntuVEXFeedID, vexSudo); err != nil || !ubuntu() || strings.Contains(status(ubuntuVEXFeedID), "entry names") {
+		t.Fatalf("a clean pull again: %v, Ubuntu fresh %v, status %q", err, ubuntu(), status(ubuntuVEXFeedID))
+	}
+
+	e2, o2 := pullEnv(t) // a first pull with drift
+	e2.only(ubuntuOSVFeedID)
+	e2.mirror(ubuntuOSVFeedID, o2.url("/osv.tar.xz"))
+	e2.loadKEV()
+	osvDrift := [2]string{"osv/cve/2026/UBUNTU-CVE-2026-10002.json", `{"affected":[{"package":{"ecosystem":"\u0055buntu:22.04:LTS","name":"zlib"},
+ "ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.0-1"}]}]}]}`}
+	if err := tarOrigin(t, e2, o2, "/osv.tar.xz").fetch(ubuntuOSVFeedID, osvSudoDated, osvDrift); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := storedListing(t, e2.db, ubuntuOSVFeedID); len(l) != 0 || rowsOf(t, e2.db, "feeds_distro_fix") == 0 {
+		t.Fatalf("a first pull with drift: lists %v, %d rows: want no listing and the rows", l, rowsOf(t, e2.db, "feeds_distro_fix"))
+	}
+}
+
+var (
+	osvSudoDated = [2]string{"osv/cve/2026/UBUNTU-CVE-2026-10001.json", strings.Replace(osvSudo, `{"id":`, `{"modified":"2026-11-04T06:00:00Z","id":`, 1)}
+	osvOther     = [2]string{"osv/cve/2026/UBUNTU-CVE-2026-77771.json", `{"affected":[{"package":{"ecosystem":"Ubuntu:22.04:LTS","name":"zlib"}}]}`}
+)
+
+// tarFeed serves an xz tar archive at one path of the origin: each fetch packs new files under a new ETag, with a Last-Modified an
+// hour before the env's clock.
+type tarFeed struct {
+	t    *testing.T
+	e    *env
+	body []byte
+	etag int
+}
+
+func tarOrigin(t *testing.T, e *env, o *origin, path string) *tarFeed {
+	f := &tarFeed{t: t, e: e}
+	o.serve(path, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", fmt.Sprintf(`"v%d"`, f.etag))
+		w.Header().Set("Last-Modified", e.clock().Add(-time.Hour).UTC().Format(http.TimeFormat))
+		_, _ = w.Write(f.body)
+	})
+	return f
+}
+
+func (f *tarFeed) fetch(id string, files ...[2]string) error {
+	f.t.Helper()
+	f.etag++
+	f.body = xzTar(f.t, files...)
+	return f.e.svc.Fetch(f.t.Context(), id)
+}
+
+// The stored listing names Ubuntu, Debian and Red Hat (for a Red Hat file to come: none writes it yet), and no other distribution.
+func TestDistroListed_StoresTheKnownDistributionsOnly(t *testing.T) {
+	t.Parallel()
+	_, db := newStore(t)
+	set := cveset.Of([]uint64{2026<<40 | 10001})
+	for _, c := range []struct {
+		distro string
+		ok     bool
+	}{{"ubuntu", true}, {"debian", true}, {"rhel", true}, {"alpine", false}, {"", false}} {
+		err := writeDB(t.Context(), db, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_distro_listed (source_id, distro, release, cves, cve_count, content_at) VALUES (?, ?, '9', ?, 1, ?)`,
+				ubuntuOSVFeedID, c.distro, set.Encode(), store.FormatTS(epoch0))
+			return err
+		})
+		if (err == nil) != c.ok {
+			t.Errorf("distro %q stored: %v, want stored %v", c.distro, err, c.ok)
+		}
+	}
+}
+
+// A file naming more releases than the listing's bound stops keeping them at the bound and fails its pull (sets): a hostile file
+// cannot grow it.
+func TestDistroListed_StopsAtTheReleaseBound(t *testing.T) {
+	t.Parallel()
+	l := newDistroListed()
+	for n := range distroListedMaxReleases + 10 {
+		l.add(fmt.Sprintf("%d.01", 10+n), "CVE-2026-10001")
+	}
+	l.add("10.01", "CVE-2026-10002") // a release already kept still takes ids
+	if _, err := l.sets(); err == nil || len(l.releases) != distroListedMaxReleases || len(l.releases["10.01"]) != 2 {
+		t.Fatalf("%d releases kept, 10.01 %v, %v: want %d and a failure", len(l.releases), l.releases["10.01"], err, distroListedMaxReleases)
 	}
 }
 

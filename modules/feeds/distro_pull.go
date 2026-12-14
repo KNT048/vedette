@@ -362,8 +362,13 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 		if err != nil {
 			return p, err
 		}
-		if res.Listed.drift > 0 { // the scan read less than the decoder: what it read is not what the file lists, the last listing stays
-			s.Log.WarnContext(ctx, "feeds: distribution file lists releases its scan missed; the last listing is kept", "feed", src.ID, "entries", res.Listed.drift)
+		if res.Listed.drift > 0 {
+			// the scan read less than the decoder: what it read is not what the file lists, and the last listing may be as wrong now. The
+			// source's listing is deleted in the pull's transaction (an empty one), so its distribution's silence decides nothing
+			// (DistroFresh) until a pull reads the file cleanly, and the feed's status line says so with the count.
+			p.distroListed, p.distroContentAt = map[string]cveset.Set{}, time.Time{}
+			p.out.Note = strings.TrimSpace(p.out.Note + " " + driftNote(res.Listed.drift))
+			s.Log.WarnContext(ctx, "feeds: distribution file names releases its listing scan missed; its listing is cleared", "feed", src.ID, "entries", res.Listed.drift)
 		} else {
 			p.distroListed, p.distroContentAt = sets, listedAt(src, resp.LastModified, started, res.Listed)
 		}
@@ -886,6 +891,15 @@ func writeDistroListed(ctx context.Context, tx *sql.Tx, id, distro string, sets 
 		}
 	}
 	return nil
+}
+
+// driftNote is the status line's sentence of a pull whose scan of what the file lists missed releases in n decoded entries (drift).
+func driftNote(n int) string {
+	entries := "entries name releases"
+	if n == 1 {
+		entries = "entry names a release"
+	}
+	return fmt.Sprintf("%s %s Vedette's reading of what the file lists missed, so Vedette does not take a CVE missing from this file as a fact until a pull reads it cleanly.", grouped(n), entries)
 }
 
 // contentAt is when a distribution file's content was made: its Last-Modified, else the start of its download (started); a time after

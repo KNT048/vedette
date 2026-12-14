@@ -249,6 +249,8 @@ type distroListed struct {
 	drift  int
 	dated  bool
 	newest time.Time
+	// tooMany: the file names more releases than distroListedMaxReleases; add stops there and sets fails the pull
+	tooMany bool
 }
 
 // listedLast says the entry scanned last listed cve for release (a scanner appends an entry's ids last, each release once).
@@ -265,12 +267,13 @@ func (l *distroListed) unreadLast(cve string) bool {
 }
 
 // check compares the releases the decoder read of an entry (decoded) with what its scan listed: a release the scan missed lists the
-// entry in every release and counts as drift. Every pull decodes the entries the devices need, so the scan is checked on real data.
-func (l *distroListed) check(cve string, decoded []string) {
-	if l.unreadLast(cve) {
+// entry in every release and counts as drift. Every pull decodes the entries the devices need, so the scan is checked on real data. An
+// id no listing holds (core/cveset) is never drift: findings never rules it out (INV-14).
+func (l *distroListed) check(cve string, decoded map[string]bool) {
+	if _, ok := cveset.Key(cve); !ok || l.unreadLast(cve) || l.tooMany {
 		return
 	}
-	for _, r := range decoded {
+	for r := range decoded {
 		if !l.listedLast(r, cve) {
 			l.addUnread(cve)
 			l.drift++
@@ -288,11 +291,19 @@ func (l *distroListed) dateOf(s string) {
 
 func newDistroListed() *distroListed { return &distroListed{releases: map[string][]uint64{}} }
 
-// add lists cve for release; an id that is not a CVE's (Debian's TEMP-…) is left out.
+// add lists cve for release; an id that is not a CVE's (Debian's TEMP-…) is left out. A release past distroListedMaxReleases is not
+// kept: the file fails the pull (sets), so a hostile file cannot grow the listing without bound.
 func (l *distroListed) add(release, cve string) {
-	if k, ok := cveset.Key(cve); ok {
-		l.releases[release] = append(l.releases[release], k)
+	k, ok := cveset.Key(cve)
+	if !ok {
+		return
 	}
+	ids, known := l.releases[release]
+	if !known && len(l.releases) >= distroListedMaxReleases {
+		l.tooMany = true
+		return
+	}
+	l.releases[release] = append(ids, k)
 }
 
 // addUnread lists cve in every release: its entry did not read.
@@ -311,8 +322,8 @@ const (
 
 // sets is l by release, the unread CVEs under DistroListedEvery; an error when it is past the bounds.
 func (l *distroListed) sets() (map[string]cveset.Set, error) {
-	if len(l.releases) > distroListedMaxReleases {
-		return nil, fail(ErrTooLarge, "The file lists %d releases; Vedette reads at most %d.", len(l.releases), distroListedMaxReleases)
+	if l.tooMany {
+		return nil, fail(ErrTooLarge, "The file lists more than %d releases; Vedette reads at most that many.", distroListedMaxReleases)
 	}
 	out := make(map[string]cveset.Set, len(l.releases)+1)
 	for r, keys := range l.releases {
@@ -392,6 +403,7 @@ func osvScan(l *distroListed, cve string) listScan {
 			switch {
 			case !ok || m == nil:
 				l.addUnread(cve)
+			case l.tooMany: // the pull fails: no more to keep
 			case !slices.Contains(seen, m[1]):
 				seen = append(seen, m[1])
 				l.add(m[1], cve)
@@ -425,9 +437,14 @@ func jsonText(b []byte) (string, bool) {
 }
 
 // purlRelease is the Ubuntu release a decoded product's distro qualifier names, whatever its pocket ("distro=esm-apps/noble"): what
-// vexScan must have read in the file's bytes (distroListed.check). It costs no allocation but a percent-encoded value's: a document
-// can name tens of thousands of products.
-func purlRelease(id string) (string, bool) {
+// vexScan must have read in the file's bytes (distroListed.check). unread: the product is Ubuntu's but names no release this Vedette
+// knows (no distro qualifier, an unknown codename, a value that does not read), so its entry is listed everywhere; the scan cannot see
+// a product with no distro qualifier, so only a decoded entry tells it. It costs no allocation but a percent-encoded value's: a
+// document can name tens of thousands of products.
+func purlRelease(id string) (rel string, ok, unread bool) {
+	if !strings.HasPrefix(id, "pkg:deb/ubuntu/") {
+		return "", false, false
+	}
 	_, q, _ := strings.Cut(id, "?")
 	for q != "" {
 		var kv string
@@ -438,16 +455,27 @@ func purlRelease(id string) (string, bool) {
 		}
 		v, _, _ = strings.Cut(v, "#")
 		if strings.Contains(v, "%") {
-			var ok bool
-			if v, ok = unescapedQuery(v); !ok {
-				return "", false
+			var good bool
+			if v, good = unescapedQuery(v); !good {
+				return "", false, true
 			}
 		}
-		if k := strings.LastIndexByte(v, '/'); k >= 0 {
-			v = v[k+1:]
+		if rel, ok = ubuntuReleaseOf(v); !ok {
+			return "", false, true
 		}
-		rel, known := ubuntuCodenames[v]
-		return rel, known
+		return rel, true, false
+	}
+	return "", false, true
+}
+
+// ubuntuReleaseOf is ubuntuReleaseOfBytes for a decoded value.
+func ubuntuReleaseOf(v string) (string, bool) {
+	if rel, ok := ubuntuCodenames[v[strings.LastIndexByte(v, '/')+1:]]; ok {
+		return rel, true
+	}
+	if first, _, cut := strings.Cut(v, "/"); cut {
+		rel, ok := ubuntuCodenames[first]
+		return rel, ok
 	}
 	return "", false
 }
@@ -502,15 +530,31 @@ func vexScan(l *distroListed, cve string) listScan {
 				}
 				q = []byte(t)
 			}
-			if k := bytes.LastIndexByte(q, '/'); k >= 0 {
-				q = q[k+1:]
-			}
-			if rel, known := ubuntuCodenames[string(q)]; known && !slices.Contains(seen, rel) {
+			rel, known := ubuntuReleaseOfBytes(q)
+			switch {
+			case !known: // a codename this Vedette does not know ("noble-esm", a release newer than its table): listed everywhere
+				l.addUnread(cve)
+			case l.tooMany:
+			case !slices.Contains(seen, rel):
 				seen = append(seen, rel)
 				l.add(rel, cve)
 			}
 		}
 	}
+}
+
+// ubuntuReleaseOfBytes is the release a distro qualifier's value names: its codename alone ("noble"), after a pocket
+// ("esm-apps/noble") or before one ("trusty/esm", 447,673 products of Canonical's VEX file on 2026-12-14); ok false when it names
+// none this Vedette knows. It allocates nothing (the file names hundreds of millions of products).
+func ubuntuReleaseOfBytes(v []byte) (string, bool) {
+	if rel, ok := ubuntuCodenames[string(v[bytes.LastIndexByte(v, '/')+1:])]; ok {
+		return rel, true
+	}
+	if k := bytes.IndexByte(v, '/'); k >= 0 {
+		rel, ok := ubuntuCodenames[string(v[:k])]
+		return rel, ok
+	}
+	return "", false
 }
 
 // Ubuntu names its releases by codename in VEX; OSV names them by number. A codename this table does not know is
@@ -925,7 +969,7 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 			return nil
 		}
 		listed.dateOf(rec.Modified)
-		var decoded []string // the releases the record names, before the devices' packages narrow them: what its scan must have listed
+		decoded := map[string]bool{} // the releases the record names, before the devices' packages narrow them: what its scan must have listed
 		type key struct{ release, pkg string }
 		got := map[key]DistroFix{}
 		var open []key // a public release's package with no fixed event: Ubuntu has no fix yet
@@ -934,9 +978,7 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 			if m == nil {
 				continue
 			}
-			if !slices.Contains(decoded, m[2]) {
-				decoded = append(decoded, m[2])
-			}
+			decoded[m[2]] = true
 			pro := m[1] != ""
 			fixed := false
 			for _, rg := range a.Ranges {
@@ -1325,15 +1367,21 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 		}
 		listed.dateOf(doc.Timestamp)
 		listed.dateOf(doc.LastUpdated)
-		var decoded []string // the releases its products name, before the devices' packages narrow them: what its scan must have listed
+		decoded := map[string]bool{} // the releases its products name, before the devices' packages narrow them: what its scan must have listed
+		unread := false              // an Ubuntu product naming no release this Vedette knows
 		for _, st := range doc.Statements {
 			for _, p := range st.Products {
-				if rel, ok := purlRelease(p.ID); ok && !slices.Contains(decoded, rel) {
-					decoded = append(decoded, rel)
+				rel, ok, bad := purlRelease(p.ID)
+				unread = unread || bad
+				if ok {
+					decoded[rel] = true
 				}
 			}
 		}
 		listed.check(cve, decoded)
+		if unread && !listed.unreadLast(cve) {
+			listed.addUnread(cve)
+		}
 		type key struct{ release, pkg string }
 		type word struct {
 			status string
@@ -1388,6 +1436,9 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 		}
 		if unknown != "" {
 			tl.reject(row, "Ubuntu release %s is not known to this Vedette", quoteVal(unknown))
+			if !listed.unreadLast(cve) {
+				listed.addUnread(cve) // a release it may affect is one this Vedette cannot name
+			}
 		}
 		if len(got) > distroMaxRowsPerCVE {
 			tl.reject(row, "%s: more than 20,000 packages", cve)

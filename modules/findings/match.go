@@ -1783,7 +1783,7 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 	}
 	m, out := judge(a, s, in, v, nil, now)
 	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
-		!describedJudge(s, in, v).decides() {
+		!describedJudge(s, in, v).decides() && !in.ruledOutByRunningOn(&v) {
 		if _, ok := distroVerdict(in, v); !ok {
 			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
@@ -1818,6 +1818,9 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 		return true
 	}
 	if _, ok := statedUnaffected(in, v, nil); ok { // the vendor's own record states the version unaffected, and no row says otherwise
+		return true
+	}
+	if in.ruledOutByRunningOn(&v) { // NVD's rows name the product for other systems only, whatever versions they list (INV-14vr)
 		return true
 	}
 	if !nvdNames(in, v, true) || edgeLegacyRow(s, in) {
@@ -2808,9 +2811,6 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		if ar.asideOf(af) {
 			continue // a record row across lines beside a fix of the version's own line: it says nothing of this version
 		}
-		if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {
-			continue // a row of other systems by its running-on condition (INV-14vr)
-		}
 		c, applies := in.install.judge(c, in.cpe, in.hasCPE, sib)
 		if !applies {
 			continue // a row about another build than the line's (install attributes)
@@ -3036,6 +3036,10 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			result = Unknown
 		case No:
 			decided = true
+			// a row of other systems by its running-on condition is no list of this build's releases, nor a fix it is past (INV-14vr)
+			if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {
+				break
+			}
 			if own {
 				nos = append(nos, af)
 			}

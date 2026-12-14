@@ -20,6 +20,17 @@ func roRange(from, to string, systems ...string) Affected {
 	return r
 }
 
+// roNVD is NVD row r read by the reader that keeps the whole condition, as every NVD row of a CVE is once one is.
+func roNVD(r Affected) Affected {
+	r.PlatformsRead = true
+	return r
+}
+
+// roExact is an NVD row of one release of the product, read whole, whose condition names systems.
+func roExact(rel string, systems ...string) Affected {
+	return Affected{CPE: "cpe:2.3:a:larkspur:pocketnote:" + rel + ":*:*:*:*:*:*:*", Platforms: systems, PlatformsRead: true}
+}
+
 // roVendor is a row of the product's own CNA's CVE record (beside NVD's: it may only say affected) for product cpe.
 func roVendor(cpe string) Affected {
 	return Affected{CPE: cpe, AffectedOnly: true, VendorCNA: true, Range: VersionRange{StartIncl: "5.0.0", EndExcl: "6.0.0"}}
@@ -58,7 +69,7 @@ func TestGateShadow_NVDRunningOnOtherSystems(t *testing.T) {
 		{"running on macOS only, a Windows PC", win, false, []Affected{roRow(false, "apple:macos")}, true, "not_affected", ""},
 		{"running on the Linux kernel, a Windows PC", win, false, []Affected{roRow(false, "linux:linux_kernel")}, true, "not_affected", ""},
 		{"running on Windows only, a Mac", gpDevice(gpMac, "Larkspur Pocketnote", false), false, []Affected{roRow(false, "microsoft:windows_10_22h2")}, true, "not_affected", ""},
-		{"a row and a target_sw row, both elsewhere", win, false, []Affected{roRow(false, "apple:macos"), gpRow(gpAndroid, "", "6.0.0")}, true, "not_affected", ""},
+		{"a row and a target_sw row, both elsewhere", win, false, []Affected{roRow(false, "apple:macos"), roNVD(gpRow(gpAndroid, "", "6.0.0"))}, true, "not_affected", ""},
 		{"written before the reader kept the whole condition", win, false, []Affected{roRow(true, "google:android")}, false, "", ""},
 		{"the condition holds more than systems", win, false, []Affected{roRow(false, "google:android", "*")}, false, "", ""},
 		{"Cisco's IOS is no iPhone OS", win, false, []Affected{roRow(false, "cisco:ios")}, false, "", ""},
@@ -70,11 +81,21 @@ func TestGateShadow_NVDRunningOnOtherSystems(t *testing.T) {
 		{"exploited", win, true, []Affected{roRow(false, "google:android")}, false, "", ""},
 		{"a package database's line on Windows", packaged, false, []Affected{roRow(false, "google:android")}, false, "", ""},
 		{"the line's own CPE states its system", ownCPE, false, []Affected{roRow(false, "google:android")}, false, "", ""},
-		// the Android builds' fix on the version's line proves nothing of the Windows build: a newer line listed above it keeps the
-		// version's line unlisted (unlistedLine), as for a target_sw row of another system
-		{"an Android fix on the version's line beside a newer line", win, false,
-			[]Affected{roRange("5.0.0", "5.1.0", "google:android"), gpRow(gpAny, "6.0.0", "6.3.0")}, false, "", ""},
-		{"beside a row for every system the version is past", win, false, []Affected{roRow(false, "google:android"), gpLast(gpAny, "4.0.0")}, true, "undecided", CauseKindNotAllowed},
+		// a range of the Android builds above the version leaves no line of the Windows builds unlisted (unlistedLine): those rows say
+		// nothing of the device's builds, as a target_sw row of another system
+		{"an Android range above the version", win, false, []Affected{roRange("6.0.0", "6.3.0", "google:android")}, true, "not_affected", ""},
+		// exact releases listed for Android only (Chrome's "148.0.7778.x" running on Android): no list of the Windows build's releases
+		// that leaves this one undecided (exactListProves)
+		{"exact Android releases only", win, false, []Affected{roExact("4.8.1", "google:android"), roExact("4.8.2", "google:android")}, true, "not_affected", ""},
+		// a third party's record across lines holds the version: the Android builds' fix on the version's line does not set it aside
+		// (the aside reader's lineFix), so it still calls the line affected
+		{"a record across lines beside an Android fix on the version's line", win, false,
+			[]Affected{roRange("5.0.0", "5.1.0", "google:android"), {CPE: "cpe:2.3:*:larkspur:pocketnote:*:*:*:*:*:*:*:*", AffectedOnly: true, Range: VersionRange{StartIncl: "4.0.0", EndExcl: "6.2.0"}}},
+			false, "", ""},
+		// a row of the product for every system, or for the device's: NVD's other rows read as before (they may name lines it lacks)
+		{"beside a row for every system the version is past", win, false, []Affected{roRow(false, "google:android"), roNVD(gpLast(gpAny, "4.0.0"))}, false, "", ""},
+		{"beside a row for Windows of other release lines", win, false, []Affected{roRow(false, "apple:macos", "linux:linux_kernel"), roRange("4.0.0", "4.1.0", "microsoft:windows")}, false, "", ""},
+		{"beside a target_sw row for Windows", win, false, []Affected{roRow(false, "google:android"), roNVD(gpLast(cpeWinBuild, "4.0.0"))}, false, "", ""},
 		{"the vendor's record names the product near its name", win, false,
 			[]Affected{roRow(false, "google:android"), roVendor("cpe:2.3:*:larkspur:pocketnote_runtime:*:*:*:*:*:*:*:*")}, false, "", ""},
 		{"the vendor's record names the product for Windows", win, false,
@@ -184,5 +205,25 @@ func TestGateShadow_NVDRunningOnMore(t *testing.T) {
 	m := MatchAsset(win, []Vuln{gpVuln(false, android)}, map[string]bool{"CVE-2026-990731": true}, t0)
 	if len(m.NotAffected) != 1 || !strings.Contains(m.NotAffected[0].Evidence.Summary, "NVD lists the product only running on Android; the device runs") {
 		t.Errorf("closing note: %+v", m.NotAffected)
+	}
+}
+
+// The release-line proof reads the line's own rows only: rows of other systems by their running-on condition name no fix of the
+// device's builds, so a line first released after their fix is no proof (lineAfterFix), as for target_sw rows.
+func TestLineAfterFix_RowsOfOtherSystemsProveNothing(t *testing.T) {
+	t.Parallel()
+	a := widgetAsset("160.0.1")
+	a.OS, a.AgentOS, a.Software[0].Source = gpWin, gpWin, "agent"
+	v := widgetVuln()
+	for i := range v.Affected {
+		v.Affected[i].Platforms, v.Affected[i].PlatformsRead = []string{"google:android"}, true
+	}
+	in := rowInfo(a.Software[0], a)
+	if proofs, _ := lineAfterFix(in, v, keyIDs(v)); len(proofs) != 0 {
+		t.Errorf("proofs from the Android builds' rows: %+v", proofs)
+	}
+	v = widgetVuln()
+	if proofs, _ := lineAfterFix(in, v, keyIDs(v)); len(proofs) == 0 {
+		t.Error("the same rows for every system prove nothing")
 	}
 }

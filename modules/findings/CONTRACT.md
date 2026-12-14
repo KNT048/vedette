@@ -1394,17 +1394,24 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   - a line read from a package database is on a Linux device (on another system such a package runs in a Linux environment beside
     it: WSL, a container);
   - the CVE is on no exploited list: an exploited CVE's rows read as before, and a person decides;
+  - every NVD row of the CVE that names the row's product or the line is about other systems too (its running-on condition as read
+    here, or its `target_sw`: `otherSystem`). Where NVD gives a row for the device's system, its configurations for other systems
+    may name release lines that row lacks (".NET 10" on macOS and Linux only, beside ".NET 8 and 9" on Windows), so every row reads
+    as before;
   - the product's own CNA does not speak for the product beside NVD's condition (`vendorSpeaks`: the vendor's word ranks above
     NVD's): no row of the CVE record from the product's own CNA (`VendorCNA`; NVD's rows are told apart by `PlatformsRead`) names
     the row's product, the line's, or a product near either (`nearRowsApart`'s rule of names: ".NET 10.0 runtime" beside NVD's
     ".net") without being limited to a system the device does not run (`otherSystem`), nor was such a row lost. A record that names
     no such product says nothing of it, and NVD's condition decides.
-  Then the matcher reads the row as not applying (No); the readings that take a row's fix or affected span as the line's own skip it
-  as they skip a `target_sw` row of another system (`otherSystemRow`: `pastRecordFix`, `unlistedLine`, the aside reader's
-  `lineFix`; and the gate's `lineAfterFix`); and when every NVD row naming the line is such a row or one `platformApart` rules out,
+  Then the matcher reads the row as not applying (No), whatever versions it lists: such rows reach the line through NVD's list
+  (`nvdReaches`, `viaNVD`: `ruledOutByRunningOn`) even when they name exact releases only, and `decide` does not read them as a list
+  of the build's releases that leaves the version undecided (`exactListProves`) nor as a fix it is past; the readings that take a row's fix or affected span as the line's own skip it
+  as they skip a `target_sw` row of another system (`otherSystemRow`: `unlistedLine` and the aside reader's `lineFix`;
+  and the gate's `lineAfterFix`); and when every NVD row naming the line is such a row or one `platformApart` rules out,
   none lost, the gate has INV-14v's `ProofOtherPlatform` of NVD's format (`Except` the rows' families), noted as read from the
   systems the product runs on. A row written before the reader kept the whole condition never is one, so nothing changes until NVD's
-  rows are read again. `TestGateShadow_NVDRunningOnOtherSystems`, `TestRunningOnFamily`.
+  rows are read again. `TestGateShadow_NVDRunningOnOtherSystems`, `TestGateShadow_NVDRunningOnMore`,
+  `TestRunsElsewhere_APackageOnlyOnLinux`, `TestLineAfterFix_RowsOfOtherSystemsProveNothing`, `TestRunningOnFamily`.
 - **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A row of such a list read beside NVD's rows is never set aside by NVD's fix of a line (INV-4a). A record
   every entry of which for the product comes from the product's own CNA with `defaultStatus` "unaffected" (feeds reads it as a
   complete list: `Affected.VendorList`; a third party's "unaffected" is read as unknown, an ADP's is never read so) lists every

@@ -134,7 +134,7 @@ func pastRecordFix(in swInfo, v Vuln, key []identity) bool {
 		if own, _, _ := entryFor(c, in, key); !own {
 			continue
 		}
-		if otherSystemRow(in, af, c, &v) {
+		if otherSystem(in, c) {
 			continue // that system's build: its fix says nothing about the build the device runs (systemReadings decides such rows)
 		}
 		r := af.Range

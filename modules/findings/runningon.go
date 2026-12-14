@@ -51,15 +51,29 @@ func runningOnFamily(p string) string {
 //   - a line read from a package database is on a Linux device: on another system such a package runs in a Linux environment beside it
 //     (WSL, a container), which the agent's system says nothing about;
 //   - v is on no exploited list: there NVD's rows read as before, and a person decides;
+//   - every NVD row of the CVE that names the row's product or the line is about other systems too (this reading, or its target_sw:
+//     otherSystem): where NVD gives a row for the device's system, its configurations for other systems may name release lines that
+//     row lacks (".NET 10" on macOS and Linux only, beside ".NET 8 and 9" on Windows), and every row reads as before;
 //   - the product's own CNA does not speak for the product apart from that condition (vendorSpeaks): its word ranks above NVD's.
 func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok bool) {
-	at := in.install
-	if !af.PlatformsRead || len(af.Platforms) == 0 || !at.osReported || at.platform == "" || v == nil || v.exploited() ||
-		in.hasCPE && in.cpe.TargetSW.Kind != Any || (in.packaged || in.upstreamBuild || in.pkgSrc != "") && at.platform != "linux" {
+	if !in.runsElsewhereAlone(af, v) {
 		return nil, false
 	}
-	for _, p := range af.Platforms {
-		if w := runningOnFamily(p); w == "" || platformsMeet(at.platform, w) {
+	cv, cp, named := c.normNames()
+	for _, o := range v.Affected {
+		if !o.PlatformsRead {
+			continue // the CVE record's rows: vendorSpeaks reads the vendor's, a third party's rank below NVD's
+		}
+		oc, err := o.cpe()
+		if err != nil {
+			return nil, false
+		}
+		ov, op, ok := oc.normNames()
+		own, _ := appliesTo(oc, in.cpe, in.hasCPE, in.ids)
+		if !own && (!named || !ok || ov != cv || op != cp) {
+			continue // another product's row
+		}
+		if !otherSystem(in, oc) && !in.runsElsewhereAlone(o, v) {
 			return nil, false
 		}
 	}
@@ -75,6 +89,21 @@ func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok boo
 		}
 	}
 	return os, true
+}
+
+// runsElsewhereAlone is runsElsewhere of row af by itself: every guard but the CVE's other rows and the vendor's record.
+func (in swInfo) runsElsewhereAlone(af Affected, v *Vuln) bool {
+	at := in.install
+	if !af.PlatformsRead || len(af.Platforms) == 0 || !at.osReported || at.platform == "" || v == nil || v.exploited() ||
+		in.hasCPE && in.cpe.TargetSW.Kind != Any || (in.packaged || in.upstreamBuild || in.pkgSrc != "") && at.platform != "linux" {
+		return false
+	}
+	for _, p := range af.Platforms {
+		if w := runningOnFamily(p); w == "" || platformsMeet(at.platform, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // runningOnNames names the families of NVD row af's running-on systems in a sentence ("Android, iOS or iPadOS"), for the evidence.
@@ -136,6 +165,26 @@ func (in swInfo) vendorSpeaks(c CPE, v *Vuln) bool {
 func nearName(i identity, vendor, product string) bool {
 	iv, ip := productid.Norm(i.vendor), productid.Norm(i.product)
 	return iv == vendor && (strings.HasPrefix(ip, product) || strings.HasPrefix(product, ip)) || iv != vendor && ip == product
+}
+
+// ruledOutByRunningOn says NVD's rows that name the line are about other systems' builds by their running-on condition (runsElsewhere
+// of one of them holds only when every NVD row naming the line or its product is about other systems): NVD then states the flaw on
+// those systems whatever the versions it lists, so rows that name no bound (exact releases only) prove the line not affected all the
+// same (viaNVD).
+func (in swInfo) ruledOutByRunningOn(v *Vuln) bool {
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || !af.PlatformsRead {
+			continue
+		}
+		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); !own {
+			continue
+		}
+		if _, ok := in.runsElsewhere(af, c, v); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // otherSystemRow says NVD row af of v (parsed c) names builds for another system than the line's: its target_sw (otherSystem) or its

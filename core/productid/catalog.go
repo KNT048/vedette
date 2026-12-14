@@ -95,6 +95,9 @@ type Product struct {
 	// Builds are the distributions whose builds of the product the catalogue's patterns name ("Temurin", "Zulu"), each once, in the
 	// catalogue's order: more than one says a version alone does not say whose build a device runs.
 	Builds []string
+	// DistroPackaged: a Linux distribution ships the product as its own package (the catalogue names its distribution package names,
+	// linux or linux_prefix; a vendor's own package, linux_upstream, does not count). The Red Hat VEX feed reads the CVEs of such products.
+	DistroPackaged bool
 
 	// Set by Resolve:
 	Distribution string // the runtime family's distribution a name stated ("Temurin"); "" when none
@@ -345,6 +348,7 @@ func (c *catalogue) add(fe fileEntry) (*entry, error) {
 		}
 	}
 	e.p.agent = len(names) > 0 || len(e.patterns) > 0
+	e.p.DistroPackaged = len(fe.Linux) > 0 || len(fe.LinuxPrefix) > 0
 	if fe.BinaryOnly && (len(fe.Linux) == 0 || len(fe.LinuxPrefix) > 0 || len(fe.LinuxUpstream) > 0) {
 		return nil, fmt.Errorf("binary_only needs linux package names and no linux_prefix or linux_upstream")
 	}

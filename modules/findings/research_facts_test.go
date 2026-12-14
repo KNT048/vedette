@@ -193,13 +193,13 @@ func TestResearch_TheFactsDropAWholeFactPastTheBudget(t *testing.T) {
 func TestResearch_TheFactsAreCleanAndOnlyTheLinesOwn(t *testing.T) {
 	t.Parallel()
 	v := quillFacts()
-	v.RequiredAction = "Apply\nupdates ‮per vendor​ instructions. " + strings.Repeat("x", 1000)
+	v.RequiredAction = "Apply\nupdates \u202eper vendor\u200b instructions. " + strings.Repeat("x", 1000)
 	v.Releases = []ProductReleases{
-		{Product: ProductRef{Vendor: "quill" + strings.Repeat("-", 80) + "feather‮", Product: "mail"}, Lines: []ReleaseLine{{Line: "9", Released: factsDay("2014-03-18")}}},
+		{Product: ProductRef{Vendor: "quill" + strings.Repeat("-", 80) + "feather\u202e", Product: "mail"}, Lines: []ReleaseLine{{Line: "9", Released: factsDay("2014-03-18")}}},
 		{Product: ProductRef{Vendor: "quillfeather:mail", Product: "x"}, Lines: []ReleaseLine{{Line: "9", Released: factsDay("2001-01-01")}}},
 	}
 	got := researchFacts(CVERecordText{}, v, "quillfeather|mail", []string{"9.2.1"})
-	for _, never := range []string{"‮", "​", "\r", "2001-01-01", ":mail"} {
+	for _, never := range []string{"\u202e", "\u200b", "\r", "2001-01-01", ":mail"} {
 		if strings.Contains(got, never) {
 			t.Errorf("the facts carry %q: %q", never, got)
 		}

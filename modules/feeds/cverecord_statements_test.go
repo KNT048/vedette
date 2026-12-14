@@ -323,7 +323,7 @@ func TestParseCVERecord_StatedRangesOfALostProduct(t *testing.T) {
 	for name, lost := range map[string]string{
 		"a version written as a train":    `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.x","status":"affected"}]}`,
 		"a version that names no release": `{"vendor":"Acme","product":"Gateway","versions":[{"version":"unspecified","status":"affected"}]}`,
-		"a status change inside a range":  `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","changes":[{"at":"1.5","status":"unaffected"},{"at":"1.8","status":"affected"}]}]}`,
+		"a fix per release line inside a range": `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","changes":[{"at":"1.5","status":"unaffected"},{"at":"2.5","status":"unaffected"}]}]}`,
 		"an entry naming no product":      `{"vendor":"n/a","product":"n/a","versions":[{"version":"1.0","status":"affected"}]}`,
 	} {
 		if n := stated(lost + "," + unaffected); n != 0 {

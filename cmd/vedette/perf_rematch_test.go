@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -31,7 +32,22 @@ import (
 // written) the way an inventory change does (OnMatchChanged), times each match, and writes to VEDETTE_PERF_DUMP what the matches
 // decided: each device's match set (a hash of every entry) and its findings and questions, in a stable order and without the times a
 // write stamps. Two builds that decide alike write the same file. VEDETTE_PERF_PASSES runs the pass more than once (the later passes
-// find the kept entries warm). Measurement only.
+// find the kept entries warm). VEDETTE_PERF_NOW (unix seconds) starts the clock at that moment, the time the copy was taken, so a
+// match reads the copy as on that day (which reading is the latest, whether a feed is fresh) and a run on a later day decides the same.
+// Measurement only.
+// perfClock is time.Now with no setting, else a clock that starts at the given unix second and runs on from there.
+func perfClock(setting string) (func() time.Time, error) {
+	if setting == "" {
+		return time.Now, nil
+	}
+	sec, err := strconv.ParseInt(setting, 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("VEDETTE_PERF_NOW %q: want unix seconds: %w", setting, err)
+	}
+	at, start := time.Unix(sec, 0), time.Now()
+	return func() time.Time { return at.Add(time.Since(start)) }, nil
+}
+
 func TestPerfRematchAll(t *testing.T) {
 	src := os.Getenv("VEDETTE_PERF_DB")
 	if src == "" {
@@ -39,6 +55,10 @@ func TestPerfRematchAll(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "rematch.db")
 	copyFile(t, src, path)
+	clock, err := perfClock(os.Getenv("VEDETTE_PERF_NOW"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	db, err := store.Open(ctx, path, log)
@@ -58,7 +78,7 @@ func TestPerfRematchAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newTestBus(t, db, log)}
+	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: clock, Bus: newTestBus(t, db, log)}
 	d.Inventory = newInventory(&d)
 	fs, err := feedsService(d)
 	if err != nil {
@@ -71,7 +91,7 @@ func TestPerfRematchAll(t *testing.T) {
 	}
 	inv := findingsInventory{d.Inventory}
 	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
-	svc, err := findings.NewService(findings.ServiceConfig{DB: db, Audit: aud, Inventory: inv, Feeds: feed, Log: log, Clock: time.Now, SafeCheck: safeCheckFor})
+	svc, err := findings.NewService(findings.ServiceConfig{DB: db, Audit: aud, Inventory: inv, Feeds: feed, Log: log, Clock: clock, SafeCheck: safeCheckFor})
 	if err != nil {
 		t.Fatal(err)
 	}

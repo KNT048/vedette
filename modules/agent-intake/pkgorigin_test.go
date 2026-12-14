@@ -230,6 +230,100 @@ func TestOneRowJoinsTheOriginOfItsPackages(t *testing.T) {
 	}
 }
 
+// An rpm row keeps the source package it was built from (INV-32): the name osquery's query cuts on the machine ("rpm" for rpm-libs), or
+// the name a whole source rpm file gives when the package has a version of its own (perl's modules). rpm's "(none)", a file name
+// without a version and a release, and anything that is not a package name keep none, as does Wazuh's rpm row. One row two packages
+// give keeps a source only when both name it, in either order. Values as osquery 5.24.1 returns them on Rocky Linux 9.9.
+func TestMapRpmPackagesKeepTheSourcePackage(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"rpm": "rpm", "python3.9": "python3.9", " glibc ": "glibc", "perl-5.32.1-481.el9.src.rpm": "perl", "x-1-2.nosrc.rpm": "x",
+		"perl-Errno-1.30-481.el9.src.rpm": "perl-Errno", "(none)": "", "": "", "x.src.rpm": "", "x-1.src.rpm": "", "-1-2.src.rpm": "",
+		"x--2.src.rpm": "", "x-1-.src.rpm": "", "a b": "", "../rpm": "", "jane@example.com": "", strings.Repeat("a", 101): "",
+		strings.Repeat("a", 100) + "-1-2.src.rpm": strings.Repeat("a", 100),
+	} {
+		m := rpmMeta(row{"name": "pkg", "version": "1", "release": "2", "vendor": "Rocky Enterprise Software Foundation", "source": in}, "rhel")
+		if m.SourcePackage != want || m.Origin != observe.OriginDistribution {
+			t.Errorf("source %q: %+v, want the source package %q", in, m, want)
+		}
+	}
+
+	rpm := func(name, source string) row {
+		return row{"name": name, "version": "3.5.1", "release": "7.el9_7", "arch": "x86_64", "epoch": "1", "vendor": "Rocky Enterprise Software Foundation", "source": source}
+	}
+	list := func(rows ...row) map[string]observe.PkgMeta {
+		t.Helper()
+		items, dropped := mapPackages(withDistro(map[string][]row{"rpm_packages": rows}, "rhel"), maxRows)
+		if dropped != 0 {
+			t.Fatalf("%d rows dropped", dropped)
+		}
+		out := map[string]observe.PkgMeta{}
+		for _, it := range items {
+			out[it.Product] = it.Meta
+		}
+		return out
+	}
+	got := list(rpm("openssl", "openssl"), rpm("openssl-libs", "openssl"), rpm("rpm-libs", "rpm"), rpm("gpg-pubkey", "(none)"),
+		rpm("perl-Errno", "perl-5.32.1-481.el9.src.rpm"))
+	for product, want := range map[string]string{"OpenSSL": "openssl", "rpm-libs": "rpm", "gpg-pubkey": "", "perl-Errno": "perl"} {
+		if m, ok := got[product]; !ok || m.SourcePackage != want || m.Origin != observe.OriginDistribution {
+			t.Errorf("%s: %+v (listed %v), want the source package %q", product, m, ok, want)
+		}
+	}
+	for _, pair := range [][2]row{
+		{rpm("openssl", "openssl"), rpm("openssl-libs", "openssl3")}, // two source rpms in one row
+		{rpm("openssl-libs", "openssl3"), rpm("openssl", "openssl")},
+		{rpm("openssl", "openssl"), rpm("openssl-libs", "")}, // one says none: the row does not take the other's
+		{rpm("openssl", ""), rpm("openssl-libs", "openssl")},
+	} {
+		if m := list(pair[0], pair[1])["OpenSSL"]; m.SourcePackage != "" || m.Vendor == "" || m.Origin != observe.OriginDistribution {
+			t.Errorf("%s (%s) and %s (%s): %+v, want no source package and the rest kept", pair[0]["name"], pair[0]["source"], pair[1]["name"], pair[1]["source"], m)
+		}
+	}
+	if m := list(row{"name": "openssl", "version": "3.5.1", "release": "7.el9_7", "source": "openssl"}, rpm("openssl-libs", "openssl"))["OpenSSL"]; m.SourcePackage != "openssl" || m.Vendor == "" {
+		t.Errorf("a first package with only its source package takes who built it from the second: %+v", m)
+	}
+
+	// Wazuh's syscollector rows carry no source rpm the mapper reads.
+	items, _ := mapPackages(withDistro(wazuhSnaps([]wzPackage{{Name: "rpm-libs", Version: "4.16.1.3-43.el9_9", Vendor: "Rocky Enterprise Software Foundation", Format: "rpm",
+		Source: "rpm-4.16.1.3-43.el9_9.src.rpm"}}, ""), "rhel"), maxRows)
+	if len(items) != 1 || items[0].Meta.SourcePackage != "" || items[0].Meta.Vendor == "" {
+		t.Errorf("a Wazuh rpm row: %+v", items)
+	}
+}
+
+// An rpm's source is the packager's text too: a value that is not clean (too long, a control character, not a string) is blanked and
+// the package stays, with no source package. A deb's source is its identity in the distribution's data: a bad one drops the row, as
+// before.
+func TestRpmSourceIsBlankedNotThePackage(t *testing.T) {
+	t.Parallel()
+	key := strings.Repeat("k", 43)
+	pkg := func(name, source string) string {
+		return `{"name":"` + name + `","version":"1.0","release":"1.el9","arch":"x86_64","epoch":"","vendor":"Rocky Enterprise Software Foundation","source":` + source + `}`
+	}
+	in := parse(t, `{"node_key":"`+key+`","log_type":"result","data":[`+
+		`{"name":"os_version","action":"snapshot","snapshot":[{"platform":"rhel"}]},`+
+		`{"name":"rpm_packages","action":"snapshot","snapshot":[`+pkg("acme-long", `"`+strings.Repeat("a", 300)+`"`)+`,`+pkg("acme-ctl", `"acme\u0007"`)+`,`+
+		pkg("acme-num", `5`)+`,`+pkg("acme-list", `["acme"]`)+`,`+pkg("acme-ok", `"acme"`)+`]},`+
+		`{"name":"deb_packages","action":"snapshot","snapshot":[{"name":"acme-widget","version":"2.1.0-1","arch":"amd64","source":"acme\u0007"}]}]}`)
+	if in.dropped != 1 || len(in.snaps["deb_packages"]) != 0 {
+		t.Fatalf("the deb row with a bad source: %d dropped, rows %v", in.dropped, in.snaps["deb_packages"])
+	}
+	items, dropped := mapPackages(in.snaps, maxRows)
+	if dropped != 0 || len(items) != 5 {
+		t.Fatalf("%d items, %d dropped: %+v", len(items), dropped, items)
+	}
+	for _, it := range items {
+		want := ""
+		if it.Product == "acme-ok" {
+			want = "acme"
+		}
+		if it.Meta.SourcePackage != want || it.Meta.Vendor == "" || !it.Packaged || it.PkgVersion != "0:1.0-1.el9" {
+			t.Errorf("%s: %+v, want the package with the source package %q", it.Product, it, want)
+		}
+	}
+}
+
 func parse(t *testing.T, body string) logIn {
 	t.Helper()
 	var req oas.InventoryPostIntakeOsqueryLogReq

@@ -45,6 +45,9 @@ type PkgMeta struct {
 	Vendor string
 	// Home is the host of the package's homepage (deb Homepage, rpm URL).
 	Home string
+	// SourcePackage is the source package an rpm row was built from, as its source rpm names it ("python3.9" for python3 and
+	// python3-libs, "rpm" for rpm-libs); "" for every other row and when not known. A package name, never a person's.
+	SourcePackage string
 }
 
 // IsZero says whether m holds nothing.
@@ -53,12 +56,15 @@ func (m PkgMeta) IsZero() bool { return m == PkgMeta{} }
 // hostRE is a DNS name of at least two labels, lower case (an IPv4 address passes too: an apt list read from an address).
 var hostRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
+// packageNameRE is a package name as rpm writes it, case kept ("NetworkManager", "python3.9"): the inventory's rule for a package name.
+var packageNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]{0,99}$`)
+
 // labelRE is an archive label: letters, digits and the punctuation archive names use; no quote, bracket, '@' or control character.
 var labelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._+:/(),&~-]*$`)
 
 // Clean is m as the inventory keeps it: each field that does not fit its rule is dropped (Origin outside the three values, a host that
-// is not a DNS name, a label with other characters or an address); Archive and Vendor are cut to 64 characters. It never keeps an
-// e-mail address or a name: Maint and Home are host names only.
+// is not a DNS name, a label with other characters or an address, a source package that is not a package name); Archive and Vendor
+// are cut to 64 characters. It never keeps an e-mail address or a name: Maint and Home are host names only.
 func (m PkgMeta) Clean() PkgMeta {
 	var out PkgMeta
 	if m.Origin == OriginDistribution || m.Origin == OriginVendor || m.Origin == OriginUpstream {
@@ -67,6 +73,9 @@ func (m PkgMeta) Clean() PkgMeta {
 	out.Archive = cleanLabel(m.Archive)
 	out.Vendor = cleanLabel(m.Vendor)
 	out.Repo, out.Maint, out.Home = cleanHost(m.Repo), cleanHost(m.Maint), cleanHost(m.Home)
+	if packageNameRE.MatchString(m.SourcePackage) {
+		out.SourcePackage = m.SourcePackage
+	}
 	return out
 }
 

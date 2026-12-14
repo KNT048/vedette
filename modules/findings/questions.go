@@ -139,9 +139,11 @@ func (d *devMatch) explainUnchecked(us []Unchecked, vulns []Vuln) {
 					u.undecided.Ranges = append(u.undecided.Ranges, rowText(af))
 				}
 			}
-		case u.undecided.Reason == UndecidedExactOnly && listedNoFix(own, in.ver):
+		case (u.undecided.Reason == UndecidedExactOnly || u.undecided.Reason == UndecidedRangesDoNotCover ||
+			u.undecided.Reason == UndecidedSchemeMismatch) && listedNoFix(own, in.ver):
 			// the rows list this very release as affected and state no fix on its train: the record's word that it is affected, with
-			// no update to name (with a fix known on the train, cnaExactDecided opens a finding for an upstream build)
+			// no update to name (with a fix known on the train, cnaExactDecided opens a finding for an upstream build), whatever
+			// ranges of other trains or exact releases above it the rows also hold (laterExactInTrain below would say exact only)
 			u.undecided.Reason = UndecidedListedNoFix
 		case u.undecided.Reason == UndecidedExactOnly && olderThanEveryExact(own, in.ver):
 			u.undecided.Reason = UndecidedEOLUnlisted

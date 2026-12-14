@@ -189,8 +189,8 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 // SE"). A build no name gives stays unknown, and a source limited to some builds (LineCover.OnlyBuilds) says nothing about it.
 func lineProduct(s Software) (productid.Product, bool) {
 	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
-	if ok && p.Distribution == "" && strings.TrimSpace(s.PkgSource) != "" {
-		p.Distribution = productid.BuildOf(p.Key, strings.TrimSpace(s.PkgSource))
+	if pkg := strings.TrimSpace(s.PkgSource); ok && p.Distribution == "" && pkg != "" {
+		p.Distribution = productid.BuildOf(p.Key, pkg)
 	}
 	return p, ok
 }

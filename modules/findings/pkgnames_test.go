@@ -66,6 +66,7 @@ var pkgReaders = map[string]pkgRead{
 	"debPkg":             {kind: "raw", src: 3},
 	"rhelUnlisted":       {kind: "names", pkgSrc: 1}, // its name in the sentence: the row's own; the fixes of other releases: every name
 	"distroUnlisted":     {kind: "other", pkgSrc: 1}, // a distribution whose data names the source: the Red Hat family's data asks (silenceAsks)
+	"lineProduct":        {kind: "other", src: 1},    // the build a package's name names, read by the line verdicts for an upstream build only (a vendor's own .deb)
 	"distroNative":       {kind: "other", src: 2},    // an upstream build's row (upstreamBuild), never grouped
 	"metaQueryOf":        {kind: "other", src: 1},    // the identity from package metadata, not the distribution's data
 	"installedKernel":    {kind: "other", src: 3},    // Ubuntu's and Debian's kernel images

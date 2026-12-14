@@ -18,9 +18,9 @@ var silNow = time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
 
 // silOutcome is what the match says about each CVE for device a: "ruled out <cause>" (a rule of what the match no longer opens:
 // no question, no finding, its gate step naming the cause), "asked <undecided reason>", "need", "finding", "proof" or "-".
-func silOutcome(t *testing.T, a Asset, vulns []Vuln, have map[string]bool) map[string]string {
+func silOutcome(t *testing.T, a Asset, vulns []Vuln) map[string]string {
 	t.Helper()
-	res := MatchAsset(a, vulns, have, silNow)
+	res := MatchAsset(a, vulns, nil, silNow)
 	out := map[string]string{}
 	for _, v := range vulns {
 		out[v.CVE] = "-"
@@ -86,7 +86,7 @@ func silRun(t *testing.T, cases []silCase, acme func(silCase) silCase) {
 				continue
 			}
 			a := Asset{ID: "d-1", Name: "host-01", OS: run.os, AgentOS: run.os, Software: []Software{run.sw}}
-			got := silOutcome(t, a, []Vuln{run.v}, nil)[run.v.CVE]
+			got := silOutcome(t, a, []Vuln{run.v})[run.v.CVE]
 			t.Logf("%s: %s", run.name, got)
 			if got != run.want {
 				t.Errorf("%s: %q, want %q", run.name, got, run.want)
@@ -306,7 +306,7 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 	// the upstream OpenSSL of the same release on Windows is judged by NVD's ranges as before
 	win := Asset{ID: "w-1", Name: "pc-01", OS: silWin, AgentOS: silWin, Software: []Software{{ID: "s-wssl", Display: "OpenSSL", Vendor: "OpenSSL",
 		Product: "OpenSSL", Version: "1.0.1f", Source: "agent", KevKeys: []string{"openssl|openssl"}}}}
-	if got := silOutcome(t, win, []Vuln{heartbleed}, nil)["CVE-2014-0160"]; got != "finding" {
+	if got := silOutcome(t, win, []Vuln{heartbleed})["CVE-2014-0160"]; got != "finding" {
 		t.Errorf("OpenSSL 1.0.1f on Windows, CVE-2014-0160: %q, want NVD's finding", got)
 	}
 	// the sentence says which data, which release and which build
@@ -480,7 +480,7 @@ func TestSilence_AVersionPastEveryAffectedOneWithAFixKnown(t *testing.T) {
 		{"made-up: a fix reference on a third party's record", acme("8.0.4910.10"), silCVE("CVE-2026-80014", true, silExact(false, ac+"1.4.2:*:*:*:*:*:*:*", ac+"1.6.0:*:*:*:*:*:*:*")...), "asked third_party_tested_build"},
 	} {
 		a := Asset{ID: "w-1", Name: "pc-07", OS: silWin, AgentOS: silWin, Software: []Software{tc.sw}}
-		got := silOutcome(t, a, []Vuln{tc.v}, nil)[tc.v.CVE]
+		got := silOutcome(t, a, []Vuln{tc.v})[tc.v.CVE]
 		t.Logf("%s: %s", tc.name, got)
 		if got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
@@ -596,7 +596,7 @@ func TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild(t *testing.T)
 		{"Ubuntu Linux 22.04 keyed to the kernel, CVE-2021-3493 (Ubuntu releases before 20.10)", "Ubuntu 22.04.4 LTS", kernelOS, overlay, "name only"},
 	} {
 		a := Asset{ID: "d-1", Name: "host-01", OS: tc.os, AgentOS: tc.os, Software: []Software{tc.sw}}
-		got := silOutcome(t, a, []Vuln{tc.v}, nil)[tc.v.CVE]
+		got := silOutcome(t, a, []Vuln{tc.v})[tc.v.CVE]
 		t.Logf("%s: %s", tc.name, got)
 		if got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
@@ -611,7 +611,7 @@ func TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild(t *testing.T)
 		{"Windows 11 on arm64, a row for x64 only at its build, the list says apply updates", arm, x64only},
 		{"Windows Server 2025, CVE-2004-0210 (Windows 2000, NT 4.0, Interix), the list says apply updates", srv, posix},
 	} {
-		got := silOutcome(t, tc.a, []Vuln{tc.v}, nil)[tc.v.CVE]
+		got := silOutcome(t, tc.a, []Vuln{tc.v})[tc.v.CVE]
 		t.Logf("%s: %s", tc.name, got)
 		if got != "name only" {
 			t.Errorf("%s: %q, want name only", tc.name, got)
@@ -931,7 +931,7 @@ func TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld(t *testing.T) {
 		}
 		vulns[len(vulns)-1].Published = silNow.AddDate(0, -6, 0) // an old exploit named under a new CVE: the publication is the floor
 		a := Asset{ID: "w-1", Name: "db-01", OS: silWin, AgentOS: silWin, Software: []Software{silProgram("s-1", p.product, p.vendor, p.product, "16.0.1000.6", key)}}
-		got := silOutcome(t, a, vulns, nil)
+		got := silOutcome(t, a, vulns)
 		want := map[string]string{"CVE-2012-0001": "ruled out evidence_aged", "CVE-2012-0002": "finding", "CVE-2012-0003": "finding",
 			"CVE-2012-0004": "ruled out evidence_aged", "CVE-2012-0005": "ruled out evidence_aged", "CVE-2016-0006": "finding"}
 		for cve, w := range want {

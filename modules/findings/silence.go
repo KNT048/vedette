@@ -146,7 +146,7 @@ const DistroTriageGrace = 14 * 24 * time.Hour
 // there). When the package is listed in other releases, the installed build is at or above every fixed release they name (as INV-14r reads
 // them): a build left from an older release without its release's mark (kernel 6.8.0-49 of 24.04 on 26.04) is that release's, below its
 // fix.
-func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
+func distroUnlisted(a Asset, _ Software, in swInfo, v Vuln) (string, bool) {
 	d := in.pkgDistro
 	if d == nil || d.fixedOnly || d.silenceAsks || d.anyRelease || in.pkgRel == "" || !distroDecides(in, v) ||
 		otherReleaseBuild(d.id, in.pkgRel, in.pkgVer) {
@@ -204,7 +204,7 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 // naming the line the record reader lost (lostRow: the record's rows are not its whole word), nor a match some reading puts the version
 // inside: a finding with version evidence (a vendor's scheme, a release line, NVD's description, a range), or the question of a
 // platform-limited CVE, which the matcher asks only then. A verdict of the vendor's own rows in its scheme is such a finding or a proof.
-func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, out outcome) (string, bool) {
+func pastAffected(_ Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, out outcome) (string, bool) {
 	switch {
 	case out == outMatch && versionBacked(m), out == outQuestion, out == outNeedVersion:
 		return "", false

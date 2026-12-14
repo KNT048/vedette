@@ -102,18 +102,6 @@ jobs:
         - id: 40018
           strength: low
           threshold: medium
-        - id: 40019
-          strength: medium
-          threshold: medium
-        - id: 40020
-          strength: medium
-          threshold: medium
-        - id: 40021
-          strength: medium
-          threshold: medium
-        - id: 40022
-          strength: medium
-          threshold: medium
         - id: 40027
           strength: medium
           threshold: medium

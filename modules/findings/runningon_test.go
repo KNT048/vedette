@@ -1,0 +1,135 @@
+package findings
+
+import "testing"
+
+// roRow is an NVD row of the synthetic product for every platform (gpAny) up to 6.0.0, whose configuration's "running on" condition
+// names systems: read by the reader that keeps the whole condition (PlatformsRead) unless old.
+func roRow(old bool, systems ...string) Affected {
+	r := gpRow(gpAny, "", "6.0.0")
+	r.Platforms, r.PlatformsRead = systems, !old
+	return r
+}
+
+// roRange is roRow (read whole) from from up to to.
+func roRange(from, to string, systems ...string) Affected {
+	r := roRow(false, systems...)
+	r.Range = VersionRange{StartIncl: from, EndExcl: to}
+	return r
+}
+
+// roVendor is a row of the product's own CNA's CVE record (beside NVD's: it may only say affected) for product cpe.
+func roVendor(cpe string) Affected {
+	return Affected{CPE: cpe, AffectedOnly: true, VendorCNA: true, Range: VersionRange{StartIncl: "5.0.0", EndExcl: "6.0.0"}}
+}
+
+// An NVD row whose configuration ANDs the product with the operating systems it runs on ("Pocketnote running on Android") is about
+// builds for those systems, as a row whose CPE pins target_sw is: on a device whose own agent reports another family it does not
+// apply (the matcher), and when every NVD row of the product is such a row, none lost, the gate proves the line not affected
+// (another platform, NVD's format). Each guard keeps the pair as before: a row written before the reader kept the whole condition, a
+// condition with more than systems ("*"), a system that is no sure family (Cisco IOS, Chrome OS), a family the device runs or whose
+// builds run there (iOS on a Mac), a system only a person set, an exploited CVE, a line read from a package database off Linux, and
+// the product's own CNA speaking for the product (or one near its name) beside NVD's condition, unless its row is for another system.
+func TestGateShadow_NVDRunningOnOtherSystems(t *testing.T) {
+	t.Parallel()
+	win := gpDevice(gpWin, "Larkspur Pocketnote", false)
+	person := gpDevice("", "Larkspur Pocketnote", false)
+	person.OS, person.ManualOS = gpWin, gpWin
+	packaged := gpDevice(gpWin, "Larkspur Pocketnote", false)
+	packaged.Software[0].Packaged, packaged.Software[0].PkgVersion, packaged.Software[0].PkgSource = true, "5.2.0-1", "pocketnote"
+	ownCPE := gpDevice(gpWin, "Larkspur Pocketnote", false)
+	ownCPE.Software[0].CPE = "cpe:2.3:a:larkspur:pocketnote:5.2.0:*:*:*:*:windows:*:*"
+	vendorAndroid := roVendor("cpe:2.3:*:larkspur:pocketnote_runtime:*:*:*:*:*:android:*:*")
+	vendorLost := roVendor("cpe:2.3:*:larkspur:pocketnote_runtime:*:*:*:*:*:android:*:*")
+	vendorLost.Lost = true
+	for _, c := range []struct {
+		name      string
+		a         Asset
+		exploited bool
+		rows      []Affected
+		matcherNA bool
+		would     string
+		cause     GateCause
+	}{
+		{"running on Android only, a Windows PC", win, false, []Affected{roRow(false, "google:android")}, true, "not_affected", ""},
+		{"running on Android or iOS, a Windows PC", win, false, []Affected{roRow(false, "google:android", "apple:iphone_os")}, true, "not_affected", ""},
+		{"running on macOS only, a Windows PC", win, false, []Affected{roRow(false, "apple:macos")}, true, "not_affected", ""},
+		{"running on the Linux kernel, a Windows PC", win, false, []Affected{roRow(false, "linux:linux_kernel")}, true, "not_affected", ""},
+		{"running on Windows only, a Mac", gpDevice(gpMac, "Larkspur Pocketnote", false), false, []Affected{roRow(false, "microsoft:windows_10_22h2")}, true, "not_affected", ""},
+		{"a row and a target_sw row, both elsewhere", win, false, []Affected{roRow(false, "apple:macos"), gpRow(gpAndroid, "", "6.0.0")}, true, "not_affected", ""},
+		{"written before the reader kept the whole condition", win, false, []Affected{roRow(true, "google:android")}, false, "", ""},
+		{"the condition holds more than systems", win, false, []Affected{roRow(false, "google:android", "*")}, false, "", ""},
+		{"Cisco's IOS is no iPhone OS", win, false, []Affected{roRow(false, "cisco:ios")}, false, "", ""},
+		{"Chrome OS is no sure family", win, false, []Affected{roRow(false, "google:chrome_os")}, false, "", ""},
+		{"a sure family beside one that is not", win, false, []Affected{roRow(false, "google:android", "apple:watchos")}, false, "", ""},
+		{"running on Windows, a Windows PC", win, false, []Affected{roRow(false, "google:android", "microsoft:windows")}, false, "", ""},
+		{"an iOS build on a Mac may run there", gpDevice(gpMac, "Larkspur Pocketnote", false), false, []Affected{roRow(false, "apple:iphone_os")}, false, "", ""},
+		{"the system only a person set", person, false, []Affected{roRow(false, "google:android")}, false, "", ""},
+		{"exploited", win, true, []Affected{roRow(false, "google:android")}, false, "", ""},
+		{"a package database's line on Windows", packaged, false, []Affected{roRow(false, "google:android")}, false, "", ""},
+		{"the line's own CPE states its system", ownCPE, false, []Affected{roRow(false, "google:android")}, false, "", ""},
+		// the Android builds' fix on the version's line proves nothing of the Windows build: a newer line listed above it keeps the
+		// version's line unlisted (unlistedLine), as for a target_sw row of another system
+		{"an Android fix on the version's line beside a newer line", win, false,
+			[]Affected{roRange("5.0.0", "5.1.0", "google:android"), gpRow(gpAny, "6.0.0", "6.3.0")}, false, "", ""},
+		{"beside a row for every system the version is past", win, false, []Affected{roRow(false, "google:android"), gpLast(gpAny, "4.0.0")}, true, "undecided", CauseKindNotAllowed},
+		{"the vendor's record names the product near its name", win, false,
+			[]Affected{roRow(false, "google:android"), roVendor("cpe:2.3:*:larkspur:pocketnote_runtime:*:*:*:*:*:*:*:*")}, false, "", ""},
+		{"the vendor's record names the product for Windows", win, false,
+			[]Affected{roRow(false, "google:android"), roVendor("cpe:2.3:*:larkspur:pocketnote_runtime:*:*:*:*:*:windows:*:*")}, false, "", ""},
+		{"the vendor's record names it for Android too", win, false, []Affected{roRow(false, "google:android"), vendorAndroid}, true, "not_affected", ""},
+		{"the vendor's record row was lost", win, false, []Affected{roRow(false, "google:android"), vendorLost}, false, "", ""},
+		{"the vendor's record names another product", win, false,
+			[]Affected{roRow(false, "google:android"), roVendor("cpe:2.3:*:larkspur:inkwell:*:*:*:*:*:*:*:*")}, true, "not_affected", ""},
+		// a third party's record outside the version decides nothing for the matcher, yet it names the line without a system: the gate
+		// proves another platform only when every row naming the line is one
+		{"a third party's record names the line itself", win, false,
+			[]Affected{roRow(false, "google:android"), {CPE: "cpe:2.3:*:larkspur:pocketnote:*:*:*:*:*:*:*:*", AffectedOnly: true, Range: VersionRange{StartIncl: "6.1.0", EndExcl: "6.2.0"}}},
+			true, "undecided", CauseNoProof},
+	} {
+		na, would, cause, platform := gateOfLine(t, c.a, "s-1", gpVuln(c.exploited, c.rows...))
+		if na != c.matcherNA || would != c.would || cause != c.cause {
+			t.Errorf("%s: matcher not affected %v, gate %q (%s); want %v, %q (%s)", c.name, na, would, cause, c.matcherNA, c.would, c.cause)
+		}
+		if want := would == "not_affected"; platform != want {
+			t.Errorf("%s: another platform read %v, want %v", c.name, platform, want)
+		}
+	}
+}
+
+// Only names that are surely one family are read; Microsoft's Windows products by their prefix, any case.
+func TestRunningOnFamily(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]string{
+		"microsoft:windows": "windows", "microsoft:windows_10_22h2": "windows", "Microsoft:Windows_Server_2022": "windows",
+		"apple:macos": "macos", "apple:mac_os_x": "macos", "apple:iphone_os": "ios", "apple:ipados": "ios", "google:android": "android",
+		"linux:linux_kernel": "linux", "canonical:ubuntu_linux": "linux", "debian:debian_linux": "linux", "redhat:enterprise_linux": "linux",
+		"cisco:ios": "", "cisco:ios_xe": "", "google:chrome_os": "", "google:fuchsia": "", "apple:watchos": "", "apple:tvos": "",
+		"apple:macos_server": "", "juniper:junos": "", "fortinet:fortios": "", "microsoft:xbox_one_os": "", "acme:windows": "", "*": "",
+	} {
+		if got := runningOnFamily(p); got != want {
+			t.Errorf("%s: %q, want %q", p, got, want)
+		}
+	}
+}
+
+// A line read from a package database is ruled out by a running-on condition only on a Linux device: on Windows such a package runs
+// in WSL or a container beside the system the agent reports.
+func TestRunsElsewhere_APackageOnlyOnLinux(t *testing.T) {
+	t.Parallel()
+	v := gpVuln(false, roRow(false, "google:android"))
+	c, err := v.Affected[0].cpe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		name, os string
+		want     bool
+	}{{"Windows", gpWin, false}, {"Ubuntu", "Ubuntu 24.04.1 LTS", true}} {
+		a := gpDevice(x.os, "Larkspur Pocketnote", false)
+		a.Software[0].Packaged, a.Software[0].PkgVersion, a.Software[0].PkgSource = true, "5.2.0-1ubuntu1", "pocketnote"
+		in := rowInfo(a.Software[0], a)
+		if _, got := in.runsElsewhere(v.Affected[0], c, &v); got != x.want {
+			t.Errorf("a package on %s ruled out %v, want %v", x.name, got, x.want)
+		}
+	}
+}

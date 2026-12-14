@@ -66,8 +66,11 @@ type AffectedRow struct {
 	// for NVD's rows.
 	LineFix string
 	// Platforms are the operating systems ("microsoft:windows") of NVD's "running on" condition of the row's configuration, as stored
-	// (NVDRecord.Platforms); nil for none and for the CVE record's rows. Read by the matcher only: never compared (sameSpan).
-	Platforms []string
+	// (NVDRecord.Platforms, PlatformsMore last when the condition holds more); nil for none and for the CVE record's rows. Read by the
+	// matcher only: never compared (sameSpan). PlatformsRead says the row was read by a reader that keeps the whole condition
+	// (Range.PlatformsRead): false for a row written before and for the CVE record's rows.
+	Platforms     []string
+	PlatformsRead bool
 	// Hardware is the hardware ("juniper:srx300") of NVD's "running on" condition of the row's configuration (NVDRecord.Hardware),
 	// HardwareMany ("*") for more than the reader keeps; empty for none. HardwareRead says the row was read by a reader that keeps it:
 	// false for a row written before (NVD may name hardware it does not show) and for the CVE record's rows. Read by the matcher only.
@@ -77,6 +80,10 @@ type AffectedRow struct {
 
 // HardwareMany stands for more hardware than the reader keeps for one configuration (nvdMaxHardware): any device may be one of it.
 const HardwareMany = "*"
+
+// PlatformsMore ends a row's Platforms when NVD's "running on" condition holds more than the operating systems listed
+// (NVDRecord.Platforms): the product may then run in an environment the list does not name.
+const PlatformsMore = "*"
 
 // sameSpan says two rows name the same CPE and bounds and are read alike (every field but Platforms).
 func (r AffectedRow) sameSpan(o AffectedRow) bool {
@@ -94,7 +101,8 @@ type NVDRecord struct {
 	Affected                []AffectedRow // the vulnerable entries of nodes that are not negated
 	// Platforms is, per entry of Affected, the operating systems ("microsoft:windows", vendor and product of the CPE) of NVD's "running
 	// on" condition of its configuration (an AND of the vulnerable entries with non-vulnerable operating-system entries); nil for an
-	// entry without one.
+	// entry without one. PlatformsMore ends the list when the condition holds more than those systems and hardware: an application
+	// ("running with" Chrome), a negated node, a name that does not read, or more systems than nvdMaxPlatforms.
 	Platforms [][]string
 	// Hardware is, per entry of Affected, the hardware ("juniper:srx300") of that condition (non-vulnerable hardware entries of an AND
 	// configuration: "Junos OS on SRX300"), [HardwareMany] past nvdMaxHardware; empty for an entry without one.
@@ -337,18 +345,30 @@ func ParseNVD(data []byte) (NVDPage, error) {
 		for _, c := range v.CVE.Configurations {
 			var plats []string // the "running on" operating systems of an AND configuration
 			hw := []string{}   // and its hardware
+			more := false      // the condition holds more than plats and hw name (PlatformsMore)
 			if strings.EqualFold(c.Operator, "AND") {
 				for _, n := range c.Nodes {
 					for _, m := range n.CPEMatch {
-						if m.Vulnerable || n.Negate {
+						if m.Vulnerable {
 							continue
 						}
-						if p, ok := platformOf(m.Criteria); ok && !slices.Contains(plats, p) && len(plats) < nvdMaxPlatforms {
+						if n.Negate {
+							more = true // "not running on": a condition the list of systems cannot state
+							continue
+						}
+						p, isOS := platformOf(m.Criteria)
+						switch {
+						case isOS && slices.Contains(plats, p):
+						case isOS && len(plats) < nvdMaxPlatforms:
 							plats = append(plats, p)
+						case isOS:
+							more = true
+						case !hasPrefixFold(m.Criteria, hardwarePrefix): // an application, or a system or name that does not read
+							more = true
 						}
 						switch h, ok := hardwareOf(m.Criteria); {
 						case slices.Equal(hw, []string{HardwareMany}):
-						case !ok && len(m.Criteria) >= len(hardwarePrefix) && strings.EqualFold(m.Criteria[:len(hardwarePrefix)], hardwarePrefix):
+						case !ok && hasPrefixFold(m.Criteria, hardwarePrefix):
 							hw = []string{HardwareMany} // a hardware name that does not read (any vendor, too long, not plain text) may be any device
 						case !ok || slices.Contains(hw, h):
 						case len(hw) == nvdMaxHardware || strings.HasSuffix(h, ":*") || strings.HasSuffix(h, ":-"): // any hardware of the vendor
@@ -358,6 +378,9 @@ func ParseNVD(data []byte) (NVDPage, error) {
 						}
 					}
 				}
+			}
+			if more {
+				plats = append(plats, PlatformsMore)
 			}
 			for _, n := range c.Nodes {
 				if n.Negate {
@@ -421,6 +444,11 @@ func hardwareOf(cpe string) (string, bool) { return partOf(cpe, "h") }
 
 // hardwarePrefix starts the CPE name of a piece of hardware.
 const hardwarePrefix = "cpe:2.3:h:"
+
+// hasPrefixFold says s starts with prefix, case aside.
+func hasPrefixFold(s, prefix string) bool {
+	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
+}
 
 // partOf is "vendor:product" of a CPE of part part; false for another part or a name that is not plain printable text.
 func partOf(cpe, part string) (string, bool) {

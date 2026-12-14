@@ -822,7 +822,8 @@ func toBriefDTO(b Brief) briefDTO {
 			Qualifies: g.Qualifies, URL: httpOrNull(g.URL), Detail: flatDetail(g.Detail)})
 	}
 	for _, r := range b.Ranges {
-		plats := r.Platforms
+		// the operating systems alone: the reader's mark of a condition with more (PlatformsMore) names none
+		plats := slices.DeleteFunc(slices.Clone(r.Platforms), func(p string) bool { return r.Origin == OriginNVD && p == PlatformsMore })
 		if plats == nil {
 			plats = []string{}
 		}

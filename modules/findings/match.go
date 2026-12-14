@@ -239,8 +239,12 @@ type Affected struct {
 	LineFix string
 	// Platforms are the operating systems ("vendor:product") of NVD's "running on" condition of the entry's configuration: the
 	// environment the affected product runs on (cpeMatch vulnerable false), never an affected product itself (platformOnly). nil for
-	// none and for the CVE record's rows.
-	Platforms []string
+	// none and for the CVE record's rows. "*" (feeds PlatformsMore) ends the list when the condition holds more than those systems.
+	// PlatformsRead says feeds read the row with a reader that keeps the whole condition (feeds AffectedRow.PlatformsRead): false for a
+	// row written before (its systems may lack the condition's applications) and for the CVE record's rows. A CVE's NVD rows are written
+	// together, so beside a row with it set, a row without it is the CVE record's (runsElsewhere).
+	Platforms     []string
+	PlatformsRead bool
 	// Hardware is the hardware ("juniper:srx300"; "*" for more than feeds keeps) of NVD's "running on" condition of the entry's
 	// configuration: the OS is affected on that hardware only. HardwareRead says feeds read the row with a reader that keeps it
 	// (feeds AffectedRow.HardwareRead); false for a row written before (NVD may name hardware it does not show) and the record's rows.
@@ -2945,7 +2949,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			continue // the row is not about this install (NA), or it only repeats a bounded row's "and earlier" (legacy NVD)
 		}
 		if af.AffectedOnly || af.Lost { // only "affected" counts from it, and only for a version it states: outside it, it neither applies nor proves
-			if t, r := in.eval(c, af.Range, in.ver, sib); t == Yes && own && versionEvidence(af) && !ar.asideOf(af) {
+			if t, r := in.eval(c, af, in.ver, sib); t == Yes && own && versionEvidence(af) && !ar.asideOf(af) {
 				if yes == nil || explainsBetter(r, *yes) {
 					yes = &r
 				}
@@ -2967,7 +2971,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 				jl.rels = append(jl.rels, e) // "12.1r": a row of another release, in a form junosRow does not read
 			}
 		}
-		t, r := in.eval(c, af.Range, in.ver, sib)
+		t, r := in.eval(c, af, in.ver, sib)
 		if t != No && (af.Range.IsZero() || af.Range.fromZero()) && everyVersion(c) {
 			every = true
 		}

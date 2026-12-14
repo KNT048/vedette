@@ -565,6 +565,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	var apart []ProductRef              // the products of the rows platformApart rules out, when every row is one
 	var apartOS, apartArch []string     // the platforms those rows pin
 	everyApart := true                  // every row naming the line is one platformApart rules out
+	runningOn := false                  // one of them is ruled out by its "running on" condition (runsElsewhere)
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
@@ -590,15 +591,26 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		// a CVE record's system is the vendor's word on its builds only in its own CNA's record that states every unlisted version
 		// unaffected (recordSpeaksApart): a third party's names the system it tested on, and an entry without that defaultStatus says
 		// nothing of what it does not list
+		// an NVD row's "running on" condition is read the same way (runsElsewhere: its systems alone, as the device's agent reports
+		// the line's, the vendor's own record not speaking for the product beside it, on no exploited list)
+		runOS, runsOn := []string(nil), false
+		if f == FormatNVDCPE && !af.Lost {
+			runOS, runsOn = in.runsElsewhere(af, c, &v)
+		}
 		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost && (f == FormatNVDCPE || recordSpeaksApart(af)) {
 			if ref := cpeProduct(c); !slices.ContainsFunc(apart, ref.same) {
 				apart = append(apart, ref)
 			}
 			apartOS, apartArch = append(apartOS, os...), append(apartArch, arch...)
+		} else if runsOn {
+			if ref := cpeProduct(c); !slices.ContainsFunc(apart, ref.same) {
+				apart = append(apart, ref)
+			}
+			apartOS, runningOn = append(apartOS, runOS...), true
 		} else {
 			everyApart = false
 		}
-		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
+		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || runsOn || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue // a row of another edition, system or architecture: a statement about another build
 		}
 		vn, _ := c.Vendor.Literal()
@@ -724,6 +736,10 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		pl := PlatformSet{OS: slices.Compact(apartOS), Arch: slices.Compact(apartArch), Except: true}
 		src, note := ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
 			"Every NVD row for the product names another platform than the one the device's agent reports."
+		if runningOn {
+			note = "Every NVD row for the product names another platform than the one the device's agent reports, in its name or in the " +
+				"operating systems it runs on."
+		}
 		if f == FormatCVE5 {
 			src, note = ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), OwnCNA: true},
 				"Every entry of the vendor's own CVE record for the product names another system than the one the device's agent reports."
@@ -1141,6 +1157,9 @@ func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
 		}
 		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue
+		}
+		if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {
+			continue // a row of other systems by its "running on" condition, as rangeProofs reads it
 		}
 		if ref := cpeProduct(c); !slices.ContainsFunc(own, ref.same) {
 			own = append(own, ref)

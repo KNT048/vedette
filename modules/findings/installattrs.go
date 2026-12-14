@@ -570,11 +570,18 @@ func (at installAttrs) platformApart(c CPE, sw CPE, hasSW bool) (os, arch []stri
 	return os, arch, len(os)+len(arch) > 0
 }
 
-// eval is evalAffected of NVD row c for the line, after its install attributes judged the row (judge): a row about another build is No,
-// unless the CVE's rows say nothing of the line's own edition (unspoken): then it is unknown, whatever the version.
-func (in swInfo) eval(c CPE, r VersionRange, ver string, sib *siblings) (Tri, VersionRange) {
+// eval is evalAffected of row af (parsed c) for the line, after its install attributes judged the row (judge): a row about another
+// build is No, unless the CVE's rows say nothing of the line's own edition (unspoken): then it is unknown, whatever the version. So is
+// an NVD row whose "running on" condition names other systems only (runsElsewhere).
+func (in swInfo) eval(c CPE, af Affected, ver string, sib *siblings) (Tri, VersionRange) {
+	r := af.Range
 	if in.install.unspoken(c, r, in.cpe, in.hasCPE, sib) {
 		return Unknown, r
+	}
+	if sib != nil {
+		if _, apart := in.runsElsewhere(af, c, sib.v); apart {
+			return No, r
+		}
 	}
 	c, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
 	if !ok {

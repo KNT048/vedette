@@ -172,6 +172,9 @@ func auditNotations(t *testing.T) notationAudit {
 			a.refusedRows += len(rows)
 			name := ""
 			for _, r := range rows {
+				if r.Unaffected() { // a range the vendor states unaffected: a statement the scheme reads (StatementScheme), no affected range
+					continue
+				}
 				sc, _, _, ok := RangeScheme(r)
 				if !ok {
 					name = ""
@@ -219,14 +222,17 @@ func auditNotations(t *testing.T) notationAudit {
 // operating systems give rows per system (recordSystems), 8 more products are read by the generic comparison (99 refused before), all
 // 8 of them products that kept no row (17 before). Since a start written as a wildcard of the end's own line is that line ("8.2.*"
 // before "8.2.31", wildcardLine), PHP's two records read by the generic comparison (91 refused, 633 rows, 70 display-only before).
+// Since every range an entry states unaffected is kept (unaffectedRows, complementEntry), the kernel's five products keep 34 more rows
+// (625 kept, 62 read by a scheme before); since Microsoft's name of a Windows release is the release's NVD product (windowsRelease),
+// a release's entry and its Server Core installation's are one product, so 9 duplicate rows of recordSkipVendors' vendors go (139).
 const (
 	notationRefused      = 89
-	notationRefusedRows  = 625
-	notationSchemeRows   = 62
+	notationRefusedRows  = 659
+	notationSchemeRows   = 96
 	notationDisplayOnly  = 68
 	notationDropped      = 9
 	notationSkipVendors  = 0
-	notationSkipRows     = 139
+	notationSkipRows     = 130
 	notationSkipByScheme = 0
 )
 

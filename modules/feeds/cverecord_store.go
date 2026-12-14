@@ -340,6 +340,9 @@ WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')`+filter+`
 		}
 		for _, per := range groupByCVE(got) {
 			cve := per[0].CVE
+			if nvd[cve] {
+				per = describedAside(per) // NVD's rows decide instead of the CNA's "X lessThan X" (matchRows)
+			}
 			if rows, source := KEVRecordRows(per, owners[cve].vendor, owners[cve].product); len(rows) > 0 {
 				aff[cve], src[cve] = rows, source
 			}
@@ -441,20 +444,36 @@ func cmpVersions(a, b string) (int, bool) {
 
 // KEVRecordRows is the view of kevRecordView for one CVE: of its record ranges, the CNA's rows of the product an exploited-list entry
 // names (vendor, product), as the matcher's CPE entries, with "cve.org" for a complete list or "cve.org-partial"; none for a vendor of
-// recordSkipVendors or a "Multiple Products" entry.
+// recordSkipVendors or a "Multiple Products" entry. A product the catalogue knows is named as MatchRow names it (MatchName: its NVD
+// name), so the rows reach a line named by that CPE as its own; any other keeps the list's words. An entry of Microsoft's Windows (the
+// lists name the family, "Microsoft" "Windows") has the record's rows of each Windows release (windowsReleaseRow), each under its
+// release's NVD name: Microsoft's record names the releases one by one.
 func KEVRecordRows(ranges []Range, vendor, product string) ([]AffectedRow, string) {
 	k := RecordProductKey(vendor, product)
 	cpeVendor, cpeProduct := productid.Norm(vendor), productid.Norm(product)
-	if k.Vendor == "" || k.Product == "" || cpeProduct == "multipleproducts" || recordSkipVendors[k.Vendor] {
+	family := k == ProductKey{Vendor: "microsoft", Product: "windows"} // the releases of the family are the entry's product
+	if k.Vendor == "" || k.Product == "" || cpeProduct == "multipleproducts" || recordSkipVendors[k.Vendor] && !family {
 		return nil, ""
 	}
 	var rows []AffectedRow
 	complete := true
 	for _, r := range CutCatchAll(ranges) { // a record's "every later version" row stops at the trains it names fixes for
+		if family && r.Origin == OriginCNA && r.Generic() && windowsReleaseRow(r) {
+			rows = append(rows, r.AffectedRow())
+			complete = complete && r.StatesUnlisted()
+			continue
+		}
 		if r.Origin != OriginCNA || r.Vendor != k.Vendor || r.Product != k.Product || r.Part != "" || !r.Generic() || recordSkipped(r) {
 			continue
 		}
-		rows = append(rows, kevRecordRow(r, cpeVendor, cpeProduct))
+		v, p := cpeVendor, cpeProduct
+		if _, known := productid.ByRangeName("", r.Vendor, r.Product); known {
+			// the name the catalogue knows the record's product by, as the catalogue's view writes it (MatchRow): a line named by NVD's
+			// CPE ("apache:http_server") reads the vendor's word as its own, not only through the list's words ("apache:httpserver")
+			mv, mp := MatchName(r.Vendor, r.Product, true)
+			v, p = cpeEscape(mv), cpeEscape(mp)
+		}
+		rows = append(rows, kevRecordRow(r, v, p))
 		complete = complete && r.StatesUnlisted()
 	}
 	switch {

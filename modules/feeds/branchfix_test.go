@@ -86,6 +86,7 @@ func TestParseCVERecord_VendorUnaffectedAndModelRows(t *testing.T) {
 			t.Errorf("row %+v: platforms %v, want the entry's models", r, r.Platforms)
 		}
 		r.Vendor, r.Product = "juniper", "junosos"
+		r.VendorCNA = true // read as the vendor's own record (trustRow): only then is a range stated unaffected read
 		if _, _, _, ok := RangeScheme(r); ok {
 			t.Errorf("row %+v: read as an affected range", r)
 		}
@@ -94,14 +95,24 @@ func TestParseCVERecord_VendorUnaffectedAndModelRows(t *testing.T) {
 			t.Errorf("row %+v: statement read %v, unaffected %v", r, ok, unaffected)
 		}
 	}
-	// a product without a version scheme keeps neither (nothing would read them)
+	// a third party's range stated unaffected is not read (trustRow's rule for its defaultStatus)
+	for _, r := range got.Ranges {
+		if r.Unaffected() {
+			r.Vendor, r.Product = "juniper", "junosos"
+			if _, _, _, ok := StatementScheme(r); ok {
+				t.Errorf("row %+v: a third party's unaffected range read", r)
+			}
+		}
+	}
+	// a product without a version scheme keeps the range stated unaffected too (the generic comparison reads it: UnaffectedRow), its
+	// model-limited affected range only as the vendor states it
 	other, err := ParseCVERecord(record(`{"vendor":"Example","product":"Router","defaultStatus":"unaffected","platforms":["R100"],"versions":[`+
 		`{"version":"2.0","lessThan":"2.4","status":"affected","versionType":"semver"},{"version":"0","lessThan":"2.0","status":"unaffected","versionType":"semver"}]}`), "CVE-2026-1000")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := vendorSpans(other.Ranges); len(v) != 0 {
-		t.Errorf("a product without a scheme: rows %+v, want none", v)
+	if v := vendorSpans(other.Ranges); !slices.Equal(v, []vspan{{span{ee: "2.0", def: u}, UnaffectedNotation}}) {
+		t.Errorf("a product without a scheme: rows %+v", v)
 	}
 }
 

@@ -45,7 +45,7 @@ func (s *Service) feedState(ctx context.Context, r sourceRow, now time.Time, sch
 		return StateOff, nil
 	case t.wait == waitBusy:
 		return StatePulling, nil
-	case distroFeeds[r.ID] && s.distroNote(r.ID) != "":
+	case deviceFeeds[r.ID] && s.distroNote(r.ID) != "":
 		return StateNotNeeded, nil
 	case t.due:
 		return StateQueued, nil
@@ -124,7 +124,7 @@ func (s *Service) FetchAll(ctx context.Context, actor string) (int, []FetchAllSk
 		switch {
 		case t.wait == waitBusy:
 			skip(SkipPulling)
-		case distroFeeds[r.ID] && s.distroNote(r.ID) != "":
+		case deviceFeeds[r.ID] && s.distroNote(r.ID) != "":
 			skip(SkipNotNeeded)
 		case t.wait == waitSetup:
 			skip(SkipSetup)
@@ -155,6 +155,15 @@ func (s *Service) FetchAll(ctx context.Context, actor string) (int, []FetchAllSk
 // firstLoadKey is the core_setting row that records when the first load was complete (Readiness.ReadyAt): once reached, a later
 // failure is a stale feed (the Feeds page, the CISA list's watch), never "still loading" again.
 const firstLoadKey = "feeds.first_load_done_at"
+
+// deviceFeeds are the feeds fetched only while a device needs them (distroNeeds, osvNeeds): "not needed" otherwise (distroNote).
+var deviceFeeds = func() map[string]bool {
+	m := map[string]bool{osvGoFeedID: true}
+	for id := range distroFeeds {
+		m[id] = true
+	}
+	return m
+}()
 
 // backgroundFeeds are the long loads that never hold findings back: the NVD catalogue of the last 12 months and NVD's fix dates.
 // cve-org belongs to the first load for its records by ID; its whole-list download shows here while it runs.
@@ -210,8 +219,8 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	needs := s.distroNeedSet(ctx)
 	out := Readiness{Waiting: []ReadinessFeed{}, Background: []ReadinessFeed{}, Recent: []ReadinessLine{}}
 	for _, r := range rows {
-		if !r.Enabled || r.Kind != KindVulnerabilities || distroFeeds[r.ID] && !needs(r.ID) {
-			continue // a distribution feed no device needs decides nothing yet (it is still pulled once on a new box)
+		if !r.Enabled || r.Kind != KindVulnerabilities || distroFeeds[r.ID] && !needs(r.ID) || r.ID == osvGoFeedID && s.distroNote(r.ID) != "" {
+			continue // a distribution feed no device needs decides nothing yet (it is still pulled once on a new box), nor the Go advisories
 		}
 		state, next := s.feedState(ctx, r, now, scheds[r.ID])
 		item := func() ReadinessFeed {

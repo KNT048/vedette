@@ -472,6 +472,7 @@ func clipVuln(v findings.Vuln) findings.Vuln {
 	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
 	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
 	v.Releases, v.FixBounds, v.VendorLists, v.Described = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists), slices.Clip(v.Described)
+	v.StatedUnaffected = slices.Clip(v.StatedUnaffected)
 	return v
 }
 
@@ -755,7 +756,8 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 	for i, v := range rows {
 		read := rangeReads[v.CVE]
 		out[i] = findings.Vuln{CVE: v.CVE, Vendor: v.Vendor, Product: v.Product, Name: v.Name, Ransomware: v.Ransomware, Source: v.SourceID, HasTemplate: v.HasTemplate,
-			Stamp: read.Stamp, UnlistedUnaffected: read.Unlisted, VendorLists: vendorLists(read.Lists), RequiredAction: v.RequiredAction}
+			Stamp: read.Stamp, UnlistedUnaffected: read.Unlisted, VendorLists: vendorLists(read.Lists), StatedUnaffected: statedUnaffected(read.Unaffected),
+			RequiredAction: v.RequiredAction}
 		facts.set(&out[i])
 		ds.set(&out[i])
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
@@ -1103,7 +1105,7 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 	for _, c := range covers {
 		i := at[c.CVE]
 		vulns[i].LineCovers = append(vulns[i].LineCovers, findings.LineCover{Source: c.Source, Product: c.Product, Ref: c.Ref, Name: c.Name, StatedAt: c.StatedAt, Absent: c.Absent, Builds: c.Builds,
-			OnlyBuilds: c.OnlyBuilds, Stale: c.Stale})
+			OnlyBuilds: c.OnlyBuilds, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed})
 		if !slices.ContainsFunc(vulns[i].LineSupport, func(l findings.LineSupport) bool { return l.Product == c.Product }) {
 			vulns[i].LineSupport = append(vulns[i].LineSupport, sup[c.Product]...)
 		}
@@ -1393,7 +1395,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			base = rows
 		}
 		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(base), Stamp: read.Stamp,
-			UnlistedUnaffected: read.Unlisted, Signalled: signalled[cve]}
+			UnlistedUnaffected: read.Unlisted, StatedUnaffected: statedUnaffected(read.Unaffected), Signalled: signalled[cve]}
 		facts.set(&v)
 		complete := !onlyBranch
 		for _, r := range rows {
@@ -2465,6 +2467,19 @@ func scanReach(d *deps) findings.ScanReach {
 
 // eventInto reads an event's data, whatever type the publisher gave it, through its JSON form.
 func eventInto(data, into any) error { return events.Decode(data, into) }
+
+// statedUnaffected is findings' Vuln.StatedUnaffected of a CVE: the ranges its product's own CNA states unaffected (feeds
+// MatchRead.Unaffected).
+func statedUnaffected(rows []feeds.AffectedRow) []findings.Affected {
+	if len(rows) == 0 {
+		return nil
+	}
+	out := make([]findings.Affected, len(rows))
+	for i, r := range rows {
+		out[i] = findings.Affected{CPE: r.CPE, VendorCNA: true, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}}
+	}
+	return out
+}
 
 // vendorLists is findings' Vuln.VendorLists of a CVE: the rows of the lists whose product's own CNA states every unlisted version
 // unaffected (feeds UnlistedUnaffected).

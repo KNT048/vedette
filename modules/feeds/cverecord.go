@@ -170,6 +170,10 @@ type cnaAffected struct {
 	Versions      []cnaVersion `json:"versions"`
 	Platforms     []string     `json:"platforms"`
 	CPEs          []string     `json:"cpes"`
+	// CollectionURL and PackageName are the schema's other way to name what is affected: a package of a package collection, in place
+	// of vendor and product (entryIdentity reads a package of its own project's repository).
+	CollectionURL string `json:"collectionURL"`
+	PackageName   string `json:"packageName"`
 }
 
 type cnaVersion struct {
@@ -236,7 +240,7 @@ func ParseCVERecord(data []byte, cve string) (CVERecord, error) {
 			out.SSVC = ssvcOf(c)
 		}
 	}
-	out.Ranges, out.Skipped, out.StatedDropped = recordRanges(cve, out.Assigner, cna.Affected, r.Containers.ADP)
+	out.Ranges, out.Skipped, out.StatedDropped = recordRanges(cve, out.Assigner, out.Description, cna.Affected, r.Containers.ADP)
 	return out, nil
 }
 

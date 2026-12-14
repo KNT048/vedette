@@ -128,13 +128,20 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 		{"package without vendor or product", `{"packageName":"gateway","collectionURL":"https://pypi.org","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]}`, nil, 0},
 		{"git commits", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`, nil, 1},
 		{"a change inside the range (a hotfix)", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"10.2.0","lessThan":"10.2.9","status":"affected","changes":[{"at":"10.2.5-h6","status":"unaffected"}]}]}`, nil, 1},
-		{"default affected with unaffected versions", `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"0","lessThan":"5.10","status":"unaffected"}]}`, nil, 1},
+		// CVE JSON 5: the unaffected range is not affected, every other version is (complementEntry)
+		{"default affected with an unaffected range", `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"0","lessThan":"5.10","status":"unaffected"}]}`,
+			[]span{{si: "5.10", def: u}}, 0},
+		{"default affected with an unaffected version alone", `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"5.10","status":"unaffected"}]}`, nil, 1},
 		{"wildcard bound", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"5.15","lessThanOrEqual":"5.15.*","status":"affected"}]}`, nil, 1},
 		{"x series", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.x","status":"affected"}]}`, nil, 1},
 		{"a comparison in words", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"before 2.4","status":"affected"}]}`, nil, 1},
 		{"reversed range", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0.5","lessThan":"3.0","status":"affected"}]}`, nil, 1},
 		{"same numbers, reversed suffix", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0.5-h2","lessThan":"3.0.5-h1","status":"affected"}]}`, nil, 1},
-		{"empty range", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0","lessThan":"3.0","status":"affected"}]}`, nil, 1},
+		// a range that ends where it starts, the entry's only affected version: every version before it, as the CNA means it
+		// (degenerateRead); beside another affected version, no version, as the schema's letter says
+		{"empty range alone", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0","lessThan":"3.0","status":"affected"}]}`, []span{{ee: "3.0", def: k}}, 0},
+		{"empty range beside another", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected"},{"version":"3.0","lessThan":"3.0","status":"affected"}]}`,
+			[]span{{si: "1.0", ee: "2.0", def: k}}, 0},
 		{"an unaffected backport inside the range", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected"},{"version":"1.5.3","status":"unaffected"}]}`, nil, 1},
 		{"a change to affected", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected","changes":[{"at":"2.0","status":"affected"}]}]}`, nil, 1},
 		{"only some operating systems: rows per system", `{"vendor":"Acme","product":"Gateway","platforms":["Windows"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`,
@@ -206,9 +213,15 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 		{"hotfixes split the range", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"12.1.0","lessThan":"12.1.10-h2","status":"affected","changes":[{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.5","status":"affected"},{"at":"12.1.6-h3","status":"unaffected"},{"at":"12.1.7","status":"affected"}]}]}`,
 			[]vspan{{span{si: "12.1.0", ee: "12.1.4-h12", fixed: "12.1.4-h12", def: u}, "vendor:text"}, {span{si: "12.1.5", ee: "12.1.6-h3", fixed: "12.1.6-h3", def: u}, "vendor:text"},
 				{span{si: "12.1.7", ee: "12.1.10-h2", fixed: "12.1.10-h2", def: u}, "vendor:text"}}},
-		{"affected except the fixed releases", `{"vendor":"Linux","product":"Linux","defaultStatus":"affected","versions":[{"version":"6.0","status":"affected"},{"version":"0","lessThan":"6.0","status":"unaffected","versionType":"semver"},{"version":"6.1.149","lessThanOrEqual":"6.1.*","status":"unaffected","versionType":"semver"},{"version":"6.6.30","lessThanOrEqual":"6.6.*","status":"unaffected","versionType":"semver"},{"version":"6.17","lessThanOrEqual":"*","status":"unaffected","versionType":"original_commit_for_fix"}]},{"vendor":"Linux","product":"Linux","defaultStatus":"unaffected","versions":[{"version":"84c61fe1a75b","lessThan":"2902c3ebcca5","status":"affected","versionType":"git"}]}`,
-			[]vspan{{span{si: "6.0", ee: "6.1.149", fixed: "6.1.149", def: a}, "vendor:semver"}, {span{si: "6.0", ee: "6.6.30", fixed: "6.6.30", def: a}, "vendor:semver"},
-				{span{si: "6.0", ee: "6.17", fixed: "6.17", def: a}, "vendor:semver"}}},
+		// affected except the unaffected ranges: the stretches between them (complementEntry), each to the start of the next range (its
+		// fix), and the ranges themselves (unaffectedRows; "6.1.*" ends before 6.2)
+		{"affected except the unaffected ranges", `{"vendor":"Linux","product":"Linux","defaultStatus":"affected","versions":[{"version":"6.0","status":"affected"},{"version":"0","lessThan":"6.0","status":"unaffected","versionType":"semver"},{"version":"6.1.149","lessThanOrEqual":"6.1.*","status":"unaffected","versionType":"semver"},{"version":"6.6.30","lessThanOrEqual":"6.6.*","status":"unaffected","versionType":"semver"},{"version":"6.17","lessThanOrEqual":"*","status":"unaffected","versionType":"original_commit_for_fix"}]},{"vendor":"Linux","product":"Linux","defaultStatus":"unaffected","versions":[{"version":"84c61fe1a75b","lessThan":"2902c3ebcca5","status":"affected","versionType":"git"}]}`,
+			[]vspan{{span{ee: "6.0", def: u}, UnaffectedNotation}, {span{si: "6.1.149", ee: "6.2", def: u}, UnaffectedNotation}, {span{si: "6.6.30", ee: "6.7", def: u}, UnaffectedNotation},
+				{span{si: "6.17", def: u}, UnaffectedNotation},
+				{span{si: "6.0", ee: "6.1.149", fixed: "6.1.149", def: u}, "vendor:semver"}, {span{si: "6.2", ee: "6.6.30", fixed: "6.6.30", def: u}, "vendor:semver"},
+				{span{si: "6.7", ee: "6.17", fixed: "6.17", def: u}, "vendor:semver"}}},
+		{"affected except fixed releases alone: as before (exceptRows)", `{"vendor":"Linux","product":"Linux","defaultStatus":"affected","versions":[{"version":"6.0","status":"affected"},{"version":"6.1.149","status":"unaffected","versionType":"semver"},{"version":"6.6.30","status":"unaffected","versionType":"semver"}]},{"vendor":"Linux","product":"Linux","defaultStatus":"unaffected","versions":[{"version":"84c61fe1a75b","lessThan":"2902c3ebcca5","status":"affected","versionType":"git"}]}`,
+			[]vspan{{span{si: "6.0", ee: "6.1.149", fixed: "6.1.149", def: a}, "vendor:semver"}, {span{si: "6.0", ee: "6.6.30", fixed: "6.6.30", def: a}, "vendor:semver"}}},
 		{"one bad entry: the product's rows kept as stated", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.x","status":"affected"}]}`,
 			[]vspan{{span{si: "1.0", ee: "1.5", def: k}, "vendor:text"}, {span{si: "2.x", ei: "2.x", def: k}, "vendor:text"}}},
 		{"git commits only", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`, []vspan{}},
@@ -267,9 +280,20 @@ func TestParseCVERecord_Fields(t *testing.T) {
 	}
 	want := []span{{si: "10.2.0", ee: "10.2.9-h1", fixed: "10.2.9-h1", def: DefaultUnaffected}, {si: "11.0.0", ee: "11.0.4-h1", fixed: "11.0.4-h1", def: DefaultUnaffected},
 		{si: "11.1.0", ee: "11.1.2-h3", fixed: "11.1.2-h3", def: DefaultUnaffected}}
-	if pan.State != RecordPublished || pan.Published != time.Date(2024, 4, 12, 7, 20, 0, 707_000_000, time.UTC) || !slices.Equal(spansOf(pan.Ranges), want) ||
-		pan.Ranges[0].VersionType != "custom" || pan.Ranges[0].Vendor != "paloalto" {
-		t.Fatalf("PAN-OS: %+v %+v", pan, spansOf(pan.Ranges))
+	g := genericRows(pan.Ranges)
+	if pan.State != RecordPublished || pan.Published != time.Date(2024, 4, 12, 7, 20, 0, 707_000_000, time.UTC) || !slices.Equal(spansOf(g), want) ||
+		g[0].VersionType != "custom" || g[0].Vendor != "paloalto" {
+		t.Fatalf("PAN-OS: %+v %+v", pan, spansOf(g))
+	}
+	// Cloud NGFW and Prisma Access: unlisted versions unaffected, "All" unaffected: no version of either is affected
+	var none []string
+	for _, r := range pan.Ranges {
+		if r.Unaffected() && r.StartIncl == "0" && r.EndExcl == "" && r.EndIncl == "" {
+			none = append(none, r.Product)
+		}
+	}
+	if !slices.Equal(none, []string{"cloudngfw", "prismaaccess"}) {
+		t.Fatalf("PAN-OS: products stated unaffected %v", none)
 	}
 	java, err := ParseCVERecord(fixture(t, "cverecord/CVE-2026-114938.json"), "CVE-2026-114938")
 	if err != nil {

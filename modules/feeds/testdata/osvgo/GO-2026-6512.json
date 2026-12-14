@@ -1,0 +1,52 @@
+{
+ "schema_version": "1.9.0",
+ "id": "GO-2026-6512",
+ "published": "2026-10-01T20:23:42Z",
+ "modified": "2026-10-01T20:55:47.886275070Z",
+ "aliases": [
+  "CVE-2026-77281",
+  "CVE-2026-92284",
+  "CVE-2026-92700",
+  "GHSA-j8px-rmrx-76h9"
+ ],
+ "summary": "Vulnerabilities in handler/placeholder layer in github.com/caddyserver/caddy",
+ "affected": [
+  {
+   "package": {
+    "name": "github.com/caddyserver/caddy/v2",
+    "ecosystem": "Go",
+    "purl": "pkg:golang/github.com/caddyserver/caddy/v2"
+   },
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.11.4"
+      }
+     ]
+    }
+   ],
+   "database_specific": {
+    "source": "https://vuln.go.dev/ID/GO-2026-6512.json"
+   }
+  }
+ ],
+ "references": [
+  {
+   "type": "ADVISORY",
+   "url": "https://github.com/caddyserver/caddy/security/advisories/GHSA-j8px-rmrx-76h9"
+  },
+  {
+   "type": "FIX",
+   "url": "https://github.com/caddyserver/caddy/commit/176b043b0104cee3f894023cd5a598ac29e404bb"
+  }
+ ],
+ "database_specific": {
+  "review_status": "REVIEWED",
+  "url": "https://pkg.go.dev/vuln/GO-2026-6512"
+ }
+}

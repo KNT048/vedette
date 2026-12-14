@@ -139,6 +139,9 @@ type AssetView struct {
 	Approved bool    `json:"approved"` // false: the device is not added yet (nobody approved it); its findings say so and offer Add device and Ignore
 	Ignored  bool    `json:"ignored"`  // a person ignored the device: its findings are under Findings > Ignored
 	Box      bool    `json:"-"`        // the Vedette box itself: never given a risk marker
+	// Public is the External exposure target this device is (publicset.go: its id is ext:<target id>); nil for a device of the
+	// inventory.
+	Public *PublicTarget `json:"-"`
 }
 
 // NoIP is the IP of a device without an address, as the inventory API writes it.

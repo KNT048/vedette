@@ -25,7 +25,7 @@ test.describe('mitigated: the attack path blocked is an answer, checked and neve
 
   test('a line nobody can decide: Mitigated… needs the measure, says what came of it, and the finding stays affected', async ({ page }) => {
     const errors = collectErrors(page)
-    await page.goto('/devices/a-bn340?tab=findings')
+    await page.goto('/devices/a-bn340?tab=possible')
     const s = page.getByRole('region', { name: 'Maybe affected' })
     await s.getByRole('radio', { name: /^Needs you/ }).click()
     // open the device's lines

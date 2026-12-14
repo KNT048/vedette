@@ -13,12 +13,21 @@ import (
 
 // The day each Ubuntu and Debian release was published, from Debian's distro-info-data (content/catalog/distro-info, an unchanged copy
 // of the files Debian and Ubuntu systems ship as /usr/share/distro-info/*.csv). A release is named as the distributions' security data
-// names it ("26.04", "13"). Read only by the rule of a release published after every fix (releasedAfterFix).
+// names it ("26.04", "13"). Read by the rule of a release published after every fix (releasedAfterFix) and by the rule of a release the
+// data never lists a CVE for (distroUnlisted: trackedWhen).
 
-// releaseDays is the release day of each release, by distribution ("ubuntu", "debian"); a release still in development, or one whose
-// row gives no release day (Debian's next releases before their freeze), is not in it. supportEnds is the day each release's standard
+// releaseDays is the release day of each release, by distribution ("ubuntu", "debian"): for a release still in development, the day it
+// is planned for (Ubuntu's 27.04 is dated 2027-04-22 while in development); a release whose row gives no release day (Debian's next
+// releases before their freeze) is not in it. supportEnds is the day each release's standard
 // support ends (the "eol" column: on Ubuntu, after it only Ubuntu Pro (ESM) updates the release).
-var releaseDays, supportEnds, releaseDaysErr = loadReleaseDays(map[string][]byte{"ubuntu": catalogdata.UbuntuReleases, "debian": catalogdata.DebianReleases})
+// trackEnds is the last day each release's security data is kept: the latest of the support columns the distribution's data covers
+// (trackColumns); a release with none (in development) has no end.
+var releaseDays, supportEnds, trackEnds, releaseDaysErr = loadReleaseDays(map[string][]byte{"ubuntu": catalogdata.UbuntuReleases, "debian": catalogdata.DebianReleases})
+
+// trackColumns are, per distribution, the support periods its security data keeps tracking a release for: Ubuntu's OSV and VEX files
+// cover standard support, Ubuntu Pro's ESM and its Legacy add-on (vexProPockets); Debian's tracker covers security support and Debian
+// LTS, not the commercial ELTS.
+var trackColumns = map[string][]string{"ubuntu": {"eol", "eol-server", "eol-esm", "eol-legacy"}, "debian": {"eol", "eol-lts"}}
 
 // releaseNameRE is a release as the security data names it: "26.04" (Ubuntu), "13" (Debian), "3.1" (an old Debian release).
 var releaseNameRE = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4})?$`)
@@ -27,10 +36,10 @@ var releaseNameRE = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4})?$`)
 // and the end of standard support ("eol") where a row gives one.
 // A row without a version (Debian's sid, rc-buggy) or a release day is left out; a malformed file is an error
 // (TestDistroReleases_DataIsValid fails on it) and then the table is empty, so the rule decides nothing.
-func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, map[string]map[string]time.Time, error) {
-	out, eols := map[string]map[string]time.Time{}, map[string]map[string]time.Time{}
-	none := func(e error) (map[string]map[string]time.Time, map[string]map[string]time.Time, error) {
-		return map[string]map[string]time.Time{}, map[string]map[string]time.Time{}, e
+func loadReleaseDays(files map[string][]byte) (days, eols, tracked map[string]map[string]time.Time, _ error) {
+	out, eols, tracks := map[string]map[string]time.Time{}, map[string]map[string]time.Time{}, map[string]map[string]time.Time{}
+	none := func(e error) (map[string]map[string]time.Time, map[string]map[string]time.Time, map[string]map[string]time.Time, error) {
+		return map[string]map[string]time.Time{}, map[string]map[string]time.Time{}, map[string]map[string]time.Time{}, e
 	}
 	for distro, data := range files {
 		r := csv.NewReader(bytes.NewReader(data))
@@ -52,7 +61,7 @@ func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, 
 			return none(fmt.Errorf("distro-info %s: no version or release column", distro))
 		}
 		ei, hasEOL := col["eol"]
-		days, ends := map[string]time.Time{}, map[string]time.Time{}
+		days, ends, kept := map[string]time.Time{}, map[string]time.Time{}, map[string]time.Time{}
 		for _, row := range rows[1:] {
 			if vi >= len(row) || ri >= len(row) {
 				continue
@@ -75,10 +84,30 @@ func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, 
 					ends[name] = e
 				}
 			}
+			for _, c := range trackColumns[distro] {
+				if i, ok := col[c]; ok && i < len(row) {
+					if e, err := time.Parse(time.DateOnly, strings.TrimSpace(row[i])); err == nil && e.After(kept[name]) {
+						kept[name] = e
+					}
+				}
+			}
 		}
-		out[distro], eols[distro] = days, ends
+		out[distro], eols[distro], tracks[distro] = days, ends, kept
 	}
-	return out, eols, nil
+	return out, eols, tracks, nil
+}
+
+// trackedWhen says distribution distro's security data tracked release rel at time at: at is on or after the day the release was
+// published (releaseDay; a release in development, dated by its planned day, is not tracked before it, its data still filling in) and
+// before the last day its data is kept (trackEnds; none for a release with no end yet). After it the data lists no new CVE for the
+// release (Ubuntu stops tracking an interim release nine months after it), so its silence says nothing.
+func trackedWhen(distro, rel string, at time.Time) bool {
+	day, ok := releaseDays[distro][rel]
+	if !ok || at.Before(day) {
+		return false
+	}
+	end, ok := trackEnds[distro][rel]
+	return !ok || at.Before(end)
 }
 
 // supportClock is the time standardSupportEnded reads the release table at (the time the match runs).
@@ -91,8 +120,8 @@ func standardSupportEnded(distro, rel string, at time.Time) bool {
 	return ok && !at.Before(e)
 }
 
-// releaseDay is the day distribution distro published release rel; false when the table gives none (an unknown release, one still in
-// development).
+// releaseDay is the day distribution distro published release rel, or plans to (a release in development); false when the table gives
+// none (an unknown release, Debian's next ones before their freeze).
 func releaseDay(distro, rel string) (time.Time, bool) {
 	t, ok := releaseDays[distro][rel]
 	return t, ok

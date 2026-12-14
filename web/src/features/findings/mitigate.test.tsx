@@ -26,7 +26,7 @@ async function onNeedsYou(s: HTMLElement) {
 
 describe('Mitigated on a Maybe affected CVE (S-MIT-1)', () => {
   it('a line waiting on the system the device runs: Mitigated… records its CVE as affected and mitigated, with the measure and a review day', async () => {
-    renderApp('/devices/a-bn340?tab=findings')
+    renderApp('/devices/a-bn340?tab=possible')
     const s = await section()
     await onNeedsYou(s)
     await userEvent.click(await within(s).findByRole('button', { name: /^Mark the CVEs of OpenSSH.* on BN340 mitigated$/ }, T))
@@ -53,7 +53,7 @@ describe('Mitigated on a Maybe affected CVE (S-MIT-1)', () => {
   })
 
   it('one CVE row: Mitigated… is in its answer menu, an admin\'s like Affected', async () => {
-    renderApp('/devices/a-rt02?tab=findings', { role: 'operator' })
+    renderApp('/devices/a-rt02?tab=possible', { role: 'operator' })
     const s = await section()
     await onNeedsYou(s)
     const menu = (await within(s).findAllByRole('button', { name: /^Mark CVE-.* on RT-BACKUP as…$/ }, T))[0]!

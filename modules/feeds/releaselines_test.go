@@ -113,6 +113,43 @@ func TestReleaseLinesPull(t *testing.T) {
 	}
 }
 
+// ReleaseLines matches a key by its normalised names: a product the catalogue spells two ways (apple ipad_os and ipados) gets the same
+// lines whichever spelling is asked and whatever else is asked with it, every spelling the table holds under one key, each line once
+// at its earliest day.
+func TestReleaseLines_ByNormalisedNames(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	ctx := t.Context()
+	if err := db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES
+('apple', 'ipados', '17', ?, '2023-09-18'), ('apple', 'ipados', '18', ?, '2024-09-16'), ('apple', 'ipad_os', '18', ?, '2024-09-10'),
+('acme', 'widget_server', '160', ?, '2026-11-10')`, eolFeedID, eolFeedID, eolFeedID, eolFeedID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
+	want := []ReleaseLine{{"17", day("2023-09-18")}, {"18", day("2024-09-10")}}
+	ipad, widget := ProductKey{Vendor: "apple", Product: "ipad_os"}, ProductKey{Vendor: "acme", Product: "widget_server"}
+	for _, c := range []struct {
+		keys []ProductKey
+		n    int // products answered
+	}{
+		{[]ProductKey{{Vendor: "apple", Product: "ipados"}}, 1},
+		{[]ProductKey{{Vendor: "Apple", Product: "iPad_OS"}}, 1},
+		{[]ProductKey{widget, {Vendor: "apple", Product: "ipados"}}, 2},
+		{[]ProductKey{{Vendor: "apple", Product: "ipados"}, ipad}, 1},
+	} {
+		got, err := s.ReleaseLines(ctx, c.keys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != c.n || !slices.Equal(got[ipad], want) || c.n == 2 && len(got[widget]) != 1 {
+			t.Errorf("asked %v: %+v, want %v under %v", c.keys, got, want, ipad)
+		}
+	}
+}
+
 // FixBounds: per CVE and product, every fix its sources state and the latest update time of those sources (each row counts with its
 // own source's time). NVD's rows are dated by NVD's last modification, the product's own CNA's by the time the box's copy of the record
 // was current. A fix the vendor's CNA raised after NVD's last change is dated by the record, not by NVD's older time: line 159, first

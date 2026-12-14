@@ -94,6 +94,10 @@ export type HandledList = z.infer<typeof C.HandledList>
 export type FindingEvent = z.infer<typeof C.FindingEvent>
 /** A finding as every place shows it. */
 export type View = z.infer<typeof C.View>
+/** What External exposure states of a public target's finding (View.public, PublicReviewRow.public). */
+export type PublicFacts = z.infer<typeof C.PublicFacts>
+export type PublicReviewRow = z.infer<typeof C.PublicReviewRow>
+export type PublicReview = z.infer<typeof C.PublicReview>
 export type FirstItem = z.infer<typeof C.FirstItem>
 /** Home at a glance. */
 export type Overview = z.infer<typeof C.Overview>

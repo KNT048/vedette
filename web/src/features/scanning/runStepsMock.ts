@@ -89,7 +89,8 @@ const finished = (): RunRow => run('run-x14-2', box, {
   ],
 })
 
-/** example.com: a deep scan of its names, one step per address it scanned, the addresses its cap left, and OpenVAS turned off. */
+/** example.com: a deep scan of its names by its schedule (the automatic scan settings), one step per address it scanned, the addresses its
+ *  cap left, the active web scan those settings leave out, and OpenVAS turned off. */
 const domain = (): RunRow => run('run-x11-2', { id: 'xt-11', label: 'example.com' }, {
   status: 'done', trigger: 'schedule', requested_by: 'system', queued_at: at(1440), started_at: at(1440), ended_at: at(1398),
   steps: [
@@ -100,8 +101,9 @@ const domain = (): RunRow => run('run-x11-2', { id: 'xt-11', label: 'example.com
     step(5, 'Addresses left for the next scans', 'skipped', null, 1404, '2 addresses wait for the next scans: one scan deep-scans at most 2 addresses, those scanned longest ago first.', true, 'not_needed'),
     step(6, 'Templates (nuclei)', 'done', 1404, 1404, 'deep templates ran, 1 matched'),
     step(7, 'Passive web scan (ZAP)', 'done', 1404, 1399, 'ZAP scanned 2 pages, 1 alert'),
-    step(8, 'Compare with exploited CVEs and save the results', 'done', 1399, 1398, '3 open services (0 new, 0 closed), 2 open issues (1 new).'),
-    step(9, 'OpenVAS', 'skipped', null, 1398, 'Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page.', true, 'not_needed'),
+    step(8, 'Active web scan (ZAP)', 'skipped', null, 1399, "Turned off in this target's automatic scan settings.", true, 'not_needed'),
+    step(9, 'Compare with exploited CVEs and save the results', 'done', 1399, 1398, '3 open services (0 new, 0 closed), 2 open issues (1 new).'),
+    step(10, 'OpenVAS', 'skipped', null, 1398, 'Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page.', true, 'not_needed'),
   ],
 })
 

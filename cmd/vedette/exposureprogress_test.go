@@ -111,13 +111,24 @@ func TestPortBoundIsTheReachablePlan(t *testing.T) {
 			every[tp.ID] = nil
 		}
 	}
+	// what both passes send: the technologies templates, the port's own plan, then the checks every web port gets in the room left
+	sent := map[string]int64{}
 	for name, found := range map[string]map[string][]string{"nothing matched": nil, "nginx": {"nginx-version": {"nginx"}}, "every technologies template": every} {
-		plan, _ := webPlan(ix, products, p, foundTags(ix, products, found, p), tplFilter{m: exposure.ScanMode{Full: true}}, exposure.FullTemplatesPerPort-tech)
-		if n := int64(tech + len(plan)); n > bound {
-			t.Errorf("%s: %d templates sent, over the bound %d", name, n, bound)
+		f := tplFilter{m: exposure.ScanMode{Full: true}}
+		plan, _ := webPlan(ix, products, p, foundTags(ix, products, found, p), f, exposure.FullTemplatesPerPort-tech)
+		later, _ := laterPlan(ix, products, p, f, plan, exposure.FullTemplatesPerPort-tech-len(plan))
+		sent[name] = int64(tech + len(plan) + len(later))
+		if sent[name] > bound {
+			t.Errorf("%s: %d templates sent, over the bound %d", name, sent[name], bound)
 		}
 	}
-	if bound >= exposure.FullTemplatesPerPort {
-		t.Errorf("bound %d is the cap %d", bound, exposure.FullTemplatesPerPort)
+	// the bound is a plan a port can reach (every technologies template matching), not a number above every plan
+	if sent["every technologies template"] != bound {
+		t.Errorf("bound %d, but every technologies template matching sends %d", bound, sent["every technologies template"])
+	}
+	// a port where nothing is detected gets every check of both passes: the cap cuts the checks every web port gets only on a port
+	// whose detected products bring many templates
+	if sent["nothing matched"] >= exposure.FullTemplatesPerPort {
+		t.Errorf("a port where nothing matched sends %d templates, the cap %d: the checks every web port gets are cut", sent["nothing matched"], exposure.FullTemplatesPerPort)
 	}
 }

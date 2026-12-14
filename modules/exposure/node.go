@@ -383,7 +383,7 @@ func coverOf(t Target, r nodeRead) *TargetRef {
 // lastScans is the newest run of every target that has one.
 func lastScans(ctx context.Context, q querier) (map[string]ScanView, error) {
 	rows, err := q.QueryContext(ctx, `SELECT r.id, x.target_id, r.status, r.trigger, r.requested_by, x.mode, r.queued_at, r.started_at, r.ended_at,
-		r.waiting_for, r.stop_reason, r.error, x.summary FROM exp_scan x JOIN core_run r ON r.id = x.run_id
+		r.waiting_for, r.stop_reason, r.error, x.summary, x.auto FROM exp_scan x JOIN core_run r ON r.id = x.run_id
 		WHERE r.id = (SELECT x2.run_id FROM exp_scan x2 JOIN core_run r2 ON r2.id = x2.run_id WHERE x2.target_id = x.target_id
 			ORDER BY r2.queued_at DESC, r2.rowid DESC LIMIT 1)`)
 	if err != nil {

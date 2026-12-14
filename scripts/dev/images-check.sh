@@ -57,6 +57,12 @@ while read -r pkg _ pver _; do
 	$c run --rm --entrypoint dpkg "localhost/vedette-scan-base:$tag" --verify "$pkg" </dev/null || fail "scan-base: dpkg --verify $pkg reports changed or missing files"
 	ok "scan-base: $pkg $got, and dpkg --verify finds its files intact"
 done <deploy/containers/security-debs.lock
+# No trigger runs over those updates (security-deb.sh): every library the image's ld.so.cache names must be where a cache ldconfig
+# regenerates in the image puts it (the files differ anyway: each names the ldconfig that wrote it; a library the cache lacks is
+# found in the standard folders).
+$c run --rm --user 0 --entrypoint sh "localhost/vedette-scan-base:$tag" -c 'ldconfig -X -C /tmp/ld.so.cache && ldconfig -p | grep " => " | sort >/tmp/shipped && ldconfig -p -C /tmp/ld.so.cache | grep " => " | sort >/tmp/now && [ -s /tmp/shipped ] && [ -z "$(comm -23 /tmp/shipped /tmp/now)" ]' ||
+	fail "scan-base: /etc/ld.so.cache names a library that is not where ldconfig finds it in the image"
+ok "scan-base: every library of /etc/ld.so.cache is where ldconfig regenerating the cache in the image finds it"
 # The licences of the modules linked into nuclei, with the one recorded exception (censys-sdk-go, MIT per its README).
 for f in /usr/local/share/vedette/licenses/nuclei-third-party-licenses /usr/share/doc/vedette/nuclei-third-party-licenses; do
 	$c run --rm --entrypoint grep "localhost/vedette-scan-base:$tag" -q '^== github.com/projectdiscovery/nuclei/v3 (LICENSE.md)$' "$f" || fail "$f does not carry nuclei's own licence"

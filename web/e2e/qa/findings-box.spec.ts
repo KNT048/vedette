@@ -127,7 +127,7 @@ test.describe('findings: list (S-MIT-1)', () => {
 
   test('a viewer reads the list', async ({ page }) => {
     await start(page, 'viewer')
-    const deviceFix = fixCards(page).filter({ hasNotText: 'External' }).first() // a public address's own group has no Close buttons
+    const deviceFix = fixCards(page).first()
     await expect(deviceFix).toBeVisible()
     await deviceFix.click()
     const closers = page.getByRole('button', { name: /^Close .+ on .+/ })

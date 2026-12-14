@@ -367,4 +367,10 @@ while read -r pkg _ pver _; do
 	echo "$inv" | grep -Fq "deb $pkg $pver (over the base's " || fail "the inventory does not record $pkg $pver over the base"
 	ok "$pkg $got (security-debs.lock), recorded in the inventory as a security update over the base"
 done <deploy/containers/security-debs.lock
+# No trigger runs over those updates (security-deb.sh): every library the image's ld.so.cache names must be where a cache ldconfig
+# regenerates in the image puts it (the files differ anyway: each names the ldconfig that wrote it; a library the cache lacks is
+# found in the standard folders).
+$c run --rm --user 0 --entrypoint /bin/sh "$img" -c 'ldconfig -X -C /tmp/ld.so.cache && ldconfig -p | grep " => " | sort >/tmp/shipped && ldconfig -p -C /tmp/ld.so.cache | grep " => " | sort >/tmp/now && [ -s /tmp/shipped ] && [ -z "$(comm -23 /tmp/shipped /tmp/now)" ]' ||
+	fail "/etc/ld.so.cache names a library that is not where ldconfig finds it in the image"
+ok "every library of /etc/ld.so.cache is where ldconfig regenerating the cache in the image finds it"
 echo "honeypot-check: all checks passed"

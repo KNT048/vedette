@@ -706,7 +706,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   say it is not needed), each read whole under its cap (4 MiB, 4 KiB; GitHub's release download may redirect to its asset host), and
   reads the file only after `Deps.VerifyRelease` (the release keys pinned in the build) accepts the signature over its statement; a
   missing or other signature, a file that does not parse whole (`openjdkfacts.Parse`: unknown fields, caps, order, a CVE twice), or a
-  version older than the one applied (`feeds_source.catalog_version`) fails the pull and keeps what is stored. Each CVE is one
+  version older than the one applied (`feeds_source.catalog_version`) fails the pull and keeps what is stored. A latest release without the file (404 or 410) before any version was applied is an ok pull with a note that the facts are not published yet (nothing stored, no fault on the Feeds page); after a version was applied it fails like any other fault. Each CVE is one
   statement dated by its advisory and linking it, limited to line-sources.json `only_builds` (the builds of OpenJDK's source a vendor
   numbers in a known way, not Oracle's own, which Oracle's CSAF speaks for, nor a build named for OpenJDK alone, whose numbering is
   not known), with one explicit row per train the advisory names: `affected` up to the train's

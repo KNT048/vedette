@@ -112,7 +112,13 @@ func TestOpenJDKLinesPull(t *testing.T) {
 		return nil
 	})
 	var data, sig []byte
-	o.serve("/openjdk.json", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(data) })
+	o.serve("/openjdk.json", func(w http.ResponseWriter, r *http.Request) {
+		if data == nil {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(data)
+	})
 	o.serve("/openjdk.json.minisig", func(w http.ResponseWriter, r *http.Request) {
 		if sig == nil {
 			http.NotFound(w, r)
@@ -125,6 +131,10 @@ func TestOpenJDKLinesPull(t *testing.T) {
 		e.setNow(e.clock().Add(7 * time.Hour))
 		_ = e.svc.Fetch(t.Context(), openjdkFeedID)
 		return e.feed(openjdkFeedID)
+	}
+	// before the first release that carries the facts: not a fault, nothing stored
+	if f := pull(); f.Status != "ok" || orEmpty(f.CatalogVersion) != "" || orEmpty(f.Error) != openjdkUnpublished { // an ok pull's note
+		t.Fatalf("no facts published yet: %+v %v", f, orEmpty(f.Error))
 	}
 	data, sig = ojSigned(t, key, ojFacts("2026.12.14.2"))
 	if f := pull(); f.Status != "ok" || orEmpty(f.CatalogVersion) != "2026.12.14.2" {
@@ -194,6 +204,13 @@ func TestOpenJDKLinesPull(t *testing.T) {
 	data, sig = good, goodSig
 	refused("no release keys", "no release keys")
 	e.svc.VerifyRelease = verify
+
+	// once facts were applied, a latest release without them is a fault, not "not published yet"
+	data, sig = nil, nil
+	if f := pull(); f.Status == "ok" || orEmpty(f.CatalogVersion) != "2026.12.14.2" {
+		t.Fatalf("facts gone after a version was applied: %+v %v", f, orEmpty(f.Error))
+	}
+	data, sig = good, goodSig
 
 	if f := pull(); f.Status != "ok" || orEmpty(f.CatalogVersion) != "2026.12.15.1" || rowsOf(t, e.db, "feeds_line_status") >= stored {
 		t.Fatalf("the newer file: %+v, %d rows", f, rowsOf(t, e.db, "feeds_line_status"))

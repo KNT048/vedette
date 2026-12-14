@@ -34,6 +34,9 @@ const (
 
 	// openjdkSigMax bounds the signature file (a minisign signature is about 300 bytes).
 	openjdkSigMax = 4 << 10
+
+	// openjdkUnpublished is the Feeds page note of a pull that found no facts in the latest feed release before any were applied.
+	openjdkUnpublished = "The Vedette project has not published the OpenJDK advisory facts yet; Vedette checks again at the next pull."
 )
 
 // deviceLineFeeds are the line sources fetched only while a device runs (yes or maybe) a product they are read for (osvNeeds): when
@@ -61,12 +64,18 @@ func (s *Service) buildOpenJDKLines(ctx context.Context, src sourceRow, p pullPl
 	ctx, cancel := context.WithTimeout(ctx, DefaultFetchTimeout)
 	defer cancel()
 	resp, err := s.Fetcher.Fetch(ctx, Request{URL: src.URL, MaxBytes: openjdkfacts.MaxBytes, RedirectHosts: recordHosts})
+	var se *StatusError
+	if errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone) && orEmpty(src.CatalogVersion) == "" {
+		// no release of the project's feed carries the facts yet, and none was ever applied here: nothing is wrong and nothing changes
+		// (once a version was applied, a release without the facts is a fault, below)
+		p.out = outcome{OK: true, Note: openjdkUnpublished}
+		return p, nil
+	}
 	if err != nil {
 		return p, err
 	}
 	data := resp.Body
 	sigResp, err := s.Fetcher.Fetch(ctx, Request{URL: src.URL + ".minisig", MaxBytes: openjdkSigMax, RedirectHosts: recordHosts})
-	var se *StatusError
 	switch {
 	case errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone):
 		return p, fail(ErrBadSample, "The OpenJDK facts have no signature, so they were refused; the stored statements were kept.")

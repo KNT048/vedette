@@ -771,7 +771,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   never read by the AI (`checkable`). Each row keeps the distribution's reason. It changes no decision. Of the group, the questions
   whose distribution states it is still triaging the CVE (reason `distro_triage`) are also counted per distribution and release
   (`PossibleCounts.distro_waiting`, `distroWaiting`): the CVEs once each, those on an exploited list, the devices, the software with
-  the most of them (at most 10, the most first), each named as the device pages name its lines (the name most questions of its source
+  the most of them (at most 10, the most first, each with how many of its CVEs are exploited), each named as the device pages name its lines (the name most questions of its source
   package give: "Linux kernel", never the source package "linux"; source packages whose lines go by one name are one) and how many
   there are, read from the distribution's build the question records (`QuestionDetail.Distro`; a question stored before it was kept
   counts from the next match), the most CVEs first: the page says "Ubuntu has not assessed 603 CVEs for 26.04 yet" in one line. Each
@@ -1194,19 +1194,29 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows of `TestDistroPackageFindingScenarios`). **A release the distribution's data never lists the CVE for** (`distroUnlisted`,
   `silence.go`): Ubuntu and Debian track a CVE for every release it affects, and close it before a later release exists without ever
   adding that release, so the pair of the distribution's own build of the device's release (`distroDecides`; not a build left from
-  another release, `otherReleaseBuild`; not while the data waits, `distroWaits`) whose rows of the CVE are about no build of the package
-  in that release is ruled out: no question and no finding, exploited or not. It holds when the rows are none at all
-  (`distro_not_listed`), the package in other releases only (`distro_other_releases`), or other packages in the release while the
-  package itself is listed in another one (OpenSSH, listed in 14.04 to 24.04, beside libssh2 alone in 26.04); other packages alone (a
-  binary or a kernel flavour named apart, a vendored copy) and a triage keep the pair asked. In other releases only, the installed
+  another release, `otherReleaseBuild`; not while the data waits, `distroWaits`) is ruled out, no question and no finding, exploited or
+  not, when no file of the distribution lists the CVE for that release at all, in any package and any status. That is read from the
+  whole files, not from the rows the box keeps (feeds keeps rows for the devices' packages only): each pull that parses ubuntu-osv,
+  ubuntu-vex or debian-tracker stores what the file lists for each release (feeds `feeds_distro_listed`, `Vuln.DistroFresh.Listed`), as
+  Grype keeps the whole namespace, so "not listed" is the files' fact. A CVE a file lists for the release in another package keeps the
+  pair asked with `distro_other_packages` (the package may be named otherwise there; OpenSSH beside libssh2 alone in 26.04), whether
+  the box kept that package's rows or not; a triage keeps it asked too. When the package is listed in other releases, the installed
   build must be at or above every fixed release the package's rows name (as INV-14r reads them; another release's "affected" or triage
-  says nothing of this release's build): a build below one (a kernel 6.8.0-49 left from 24.04 on 26.04, unmarked) stays asked. Three
-  facts must hold, else the silence decides nothing: the distribution's data is fresh, every feed of it that states rows on, not given
-  up and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and ubuntu-vex, debian-tracker; Grype refuses a database older than
-  120 hours); every such feed holds rows of the device's release (`DistroFresh.Releases`, the releases each feed names: a release too
-  new for one feed says nothing); and the CVE reached the box before the oldest of those feeds' last good pulls (`Vuln.ReachedAt`,
-  feeds `ReachedAt`: the latest of its publication, the day the box first stored it and an exploited list's entry date; none known,
-  nothing is ruled out), so a feed has had the chance to list it. The pulls are read once per pass (`distroFresh` in cmd/vedette). The sentence
+  says nothing of this release's build): a build below one (a kernel 6.8.0-49 left from 24.04 on 26.04, unmarked) stays asked. Known
+  limit: a build left from an older release, without its release's mark and of a package the new release no longer ships, whose old
+  release states the CVE affected with no fix yet, is ruled out like any build of the release (the measured cases were the new
+  release's own builds, which Ubuntu states not affected). Three facts must hold, else the silence decides nothing: the distribution's
+  data is fresh, every feed of it that states rows on, not given up and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and
+  ubuntu-vex, debian-tracker; Grype refuses a database older than 120 hours; a pull answered "not modified" counts, the file did not
+  change); every such file lists the device's release (`DistroFresh.Releases`: a release too new for one file says nothing); and the
+  CVE was published before the oldest of those files' content (`DistroFresh.ContentAt`: the file's Last-Modified, else the start of its
+  download, kept from the last parse), so the files had the chance to list it, and while the data still tracked the release
+  (`trackedWhen`: distro-info's support columns the data covers, Ubuntu's standard, ESM and Legacy, Debian's security and LTS; after an
+  interim release's end its files list nothing new, so Ubuntu 25.04's silence about a CVE published after 2026-01-15 decides nothing);
+  with no publication day known nothing is ruled out. An
+  old CVE that came into the window or onto the CISA list after the last parse is decided by what the files list like any other. What
+  the files list is read once per pass and again whenever a distribution feed pulls, fails or is switched (`distroFresh` in
+  cmd/vedette, keyed by feeds' `DistroFreshStamp`). The sentence
   (`Evidence.Summary`, "The Ubuntu security data Vedette keeps has no entry for CVE-2010-3904 on Ubuntu 26.04 (it lists linux in other
   releases only); Ubuntu tracks a CVE for every release it affects, so its build of linux … is not matched.") is no proof: the gate step
   (`prodDistroUnlisted`) states nothing and names the cause `distro_unlisted`, an open finding of the pair is held with it, never closed
@@ -1416,8 +1426,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows state a fix above every version they state affected (`rangeFix`: an excluded end or `LineFix` at or above every included end and
   exact row; a fix below a later affected release did not hold), the vendor's own complete record states every other version
   unaffected (`VendorList` with `VendorCNA`), feeds' fix bounds name the product (`Vuln.FixBounds`), a record the product's own vendor
-  assigned (`Affected.VendorCNA`) carries a reference tagged patch, vendor advisory or release notes (`Vuln.FixRefs`, feeds
-  `FixReferenced`), or the exploited list's entry whose key reaches the row tells to apply the vendor's updates (`Vuln.RequiredAction`).
+  assigned (`Affected.VendorCNA`) carries a reference that record's CNA tagged patch, vendor advisory or release notes (`Vuln.FixRefs`,
+  feeds `FixReferenced`; NVD's tags, its analysts' reading of any reference, a fork's commit included, are not read), or the exploited
+  list's entry whose key reaches the row tells to apply the vendor's updates and nothing else (`Vuln.RequiredAction`, exactly "Apply
+  updates per vendor instructions."; "… or discontinue use of the product if updates are unavailable" states no fix).
   A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
   and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
   release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it

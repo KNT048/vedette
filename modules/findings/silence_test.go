@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -100,16 +101,30 @@ const (
 	silWin    = "Microsoft Windows 11 Pro"
 )
 
-// silPulled is the oldest last good pull of the distributions' feeds in the cases; a CVE reached the box a day before it.
-var silPulled = silNow.Add(-2 * time.Hour)
+// silContent is the oldest content time of the distributions' files in the cases; silPublished a CVE's publication long before it.
+var (
+	silContent   = silNow.Add(-2 * time.Hour)
+	silPublished = time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC)
+)
 
-// silFresh is v as a box whose Ubuntu and Debian data is on and fresh, with rows of these releases in every feed, reads it: the CVE
-// reached the box before the feeds' last pull.
-func silFresh(v Vuln) Vuln {
+// silFresh is v as a box whose Ubuntu and Debian data is on and fresh reads it: every file lists these releases, and lists v's CVE for
+// each release v's rows name (the rows are lines of the files) and for each release also names ("ubuntu/26.04": in a package whose rows
+// the box did not keep).
+func silFresh(v Vuln, also ...string) Vuln {
 	v.DistroOn = map[string]bool{"ubuntu": true, "debian": true, DistroRHEL: true}
-	v.DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"14.04", "16.04", "18.04", "20.04", "22.04", "24.04", "26.04"}, Pulled: silPulled},
-		"debian": {Releases: []string{"11", "12", "13"}, Pulled: silPulled}}
-	v.ReachedAt = silPulled.Add(-24 * time.Hour)
+	v.DistroFresh = map[string]DistroFresh{}
+	for d, rels := range map[string][]string{"ubuntu": {"14.04", "16.04", "18.04", "20.04", "22.04", "24.04", "26.04"}, "debian": {"11", "12", "13"}} {
+		listed := map[string]cveset.Set{}
+		for _, r := range rels {
+			var keys []uint64
+			if k, ok := cveset.Key(v.CVE); ok && (slices.Contains(also, d+"/"+r) ||
+				slices.ContainsFunc(v.Distro, func(f DistroFix) bool { return f.Distro == d && f.Release == r })) {
+				keys = append(keys, k)
+			}
+			listed[r] = cveset.Of(keys)
+		}
+		v.DistroFresh[d] = DistroFresh{Releases: rels, ContentAt: silContent, Listed: listed}
+	}
 	return v
 }
 
@@ -124,13 +139,14 @@ func silRow(distro, release, pkg, status, fixed string) DistroFix {
 
 func silKEV(cve, vendor, product string, rows []DistroFix, aff ...Affected) Vuln {
 	return silFresh(Vuln{CVE: cve, Vendor: vendor, Product: product, Source: "cisa-kev", NVDAnswered: true, Origin: RangeNVD,
-		DateAdded: time.Date(2023, 6, 1, 0, 0, 0, 0, time.UTC), Published: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC), Affected: aff, Distro: rows,
+		DateAdded: time.Date(2023, 6, 1, 0, 0, 0, 0, time.UTC), Published: silPublished, Affected: aff, Distro: rows,
 		RequiredAction: "Apply updates per vendor instructions."})
 }
 
-// The distribution's data decides its own build alone (INV-14): a CVE its fresh data lists for no build of the device's release is
-// not matched, exploited or not, and NVD's upstream ranges never raise a finding on such a build. Silence decides nothing while the
-// data is stale, holds no row of the release, or lists only other packages (the package may be named otherwise); a triage waits; the
+// The distribution's data decides its own build alone (INV-14): a CVE its fresh files list for no package of the device's release is
+// not matched, exploited or not, and NVD's upstream ranges never raise a finding on such a build. Silence decides nothing while the data
+// is stale, while a file does not list the release, for a CVE published after the files' content or on an unknown day; a CVE the files
+// list for the release in another package (rows kept or not: the package may be named otherwise) and a triage keep the pair asked; the
 // Red Hat family's data (fixed rows only) keeps asking. Every case runs again on a made-up package of the same shape.
 func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.T) {
 	t.Parallel()
@@ -147,6 +163,8 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 	ubuntu := func(release, pkg, status, fixed string) DistroFix {
 		return silRow("ubuntu", release, pkg, status, fixed)
 	}
+	// as reads v again with another id (and what the files list for it: also)
+	as := func(v Vuln, cve string, also ...string) Vuln { v.CVE = cve; return silFresh(v, also...) }
 	rds := silKEV("CVE-2010-3904", "Linux", "Kernel", []DistroFix{ubuntu("10.04", "linux", "fixed", "2.6.32-25.45")}, rng(kernelCPE, "2.6.30", "2.6.36"))
 	dirtyPipe := silKEV("CVE-2022-0847", "Linux", "Kernel", []DistroFix{ubuntu("18.04", "linux", "not_affected", ""), ubuntu("20.04", "linux", "fixed", "5.13.0-35.40")},
 		rng(kernelCPE, "5.8", "5.10.102"))
@@ -154,20 +172,26 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 		rng(sslCPE, "1.0.1", "1.0.1g"))
 	terrapin := silFresh(Vuln{CVE: "CVE-2023-48795", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{CPE: sshCPE, Range: VersionRange{EndExcl: "9.6"}}},
 		Distro: []DistroFix{ubuntu("14.04", "openssh", "fixed", "1:6.6p1-2ubuntu2.13+esm2"), ubuntu("20.04", "openssh", "fixed", "1:8.2p1-4ubuntu0.10"),
-			ubuntu("24.04", "openssh", "fixed", "1:9.6p1-3ubuntu13"), ubuntu("26.04", "libssh2", "open", "")},
-		Signalled: true}) // a public exploit keeps it inside the window
+			ubuntu("24.04", "openssh", "fixed", "1:9.6p1-3ubuntu13")},
+		Signalled: true, Published: silPublished}) // a public exploit keeps it inside the window
+	terrapinLib := terrapin
+	terrapinLib.Distro = append(slices.Clone(terrapin.Distro), ubuntu("26.04", "libssh2", "open", ""))
+	terrapinLib = as(terrapinLib, "CVE-2023-48796")
 	triage := silKEV("CVE-2026-71101", "Linux", "Kernel", []DistroFix{ubuntu("26.04", "linux", distroTriage, "")}, rng(kernelCPE, "6.0", "7.1"))
 	triage.Source, triage.Vendor, triage.Product, triage.RequiredAction = "", "", "", "" // on no list
-	stale, newRelease := rds, rds
-	stale.CVE, newRelease.CVE = "CVE-2010-3905", "CVE-2010-3906"
-	stale.DistroFresh = nil                                                                                     // ubuntu-vex's last good pull six days ago (feeds' DistroFresh)
-	newRelease.DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04"}, Pulled: silPulled}} // no feed holds a row of 26.04 yet
-	// a CVE that reached the box after the feeds' last pull: its rows were not kept yet (published since, or an old CVE a list added since)
-	published, listedSince, unknown := rds, rds, rds
-	published.CVE, listedSince.CVE, unknown.CVE = "CVE-2026-3907", "CVE-2010-3908", "CVE-2010-3909"
-	published.ReachedAt = silPulled.Add(time.Minute)
-	listedSince.ReachedAt = silPulled.Add(time.Hour)
-	unknown.ReachedAt = time.Time{}
+	stale, newRelease := as(rds, "CVE-2010-3905"), as(rds, "CVE-2010-3906")
+	stale.DistroFresh = nil // ubuntu-vex's last good pull six days ago (feeds' DistroFresh)
+	newRelease.DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04"}, ContentAt: silContent,
+		Listed: map[string]cveset.Set{"24.04": {}}}} // no file lists 26.04 yet
+	// a CVE published after the files' content may be in none of them yet; one whose publication day is not known decides nothing
+	published, unknown := as(rds, "CVE-2026-3907"), as(rds, "CVE-2010-3909")
+	published.Published, unknown.Published = silContent.Add(time.Minute), time.Time{}
+	// an old CVE that came into the window (a new public exploit) or onto the CISA list since the last parse: its rows were not kept then,
+	// what the whole files list for 26.04 decides
+	newSignal := as(rds, "CVE-2010-3912", "ubuntu/26.04")
+	newSignal.DateAdded, newSignal.Source, newSignal.Vendor, newSignal.Product, newSignal.Signalled = time.Time{}, "", "", "", true
+	newSignalUnlisted := as(newSignal, "CVE-2010-3913")
+	listedSince := as(rds, "CVE-2010-3908", "ubuntu/26.04")
 	// a kernel left from 24.04 without its release's mark, below 24.04's fix; another release's affected or triaged word refuses nothing
 	oldKernel := silPkg("s-k68", "Linux", "Kernel", "6.8.0", "6.8.0-49.49", "linux-signed", "linux|kernel")
 	below := silKEV("CVE-2024-3910", "Linux", "Kernel", []DistroFix{ubuntu("24.04", "linux", "fixed", "6.8.0-60.63")}, rng(kernelCPE, "5.0", "6.9"))
@@ -176,37 +200,59 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 	// Alpine's data lists fixes only: its silence never rules out, NVD's ranges decide as before
 	apk := silPkg("s-apk", "OpenSSL", "OpenSSL", "3.5.5", "3.5.5-r0", "openssl", "openssl|openssl")
 	alpineCVE := silFresh(Vuln{CVE: "CVE-2026-61007", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")}, Signalled: true,
-		Distro: []DistroFix{silRow("alpine", "3.22", "openssl", "fixed", "3.5.4-r0")}})
+		Distro: []DistroFix{silRow("alpine", "3.22", "openssl", "fixed", "3.5.4-r0")}, Published: silPublished})
 	otherPkgs := silFresh(Vuln{CVE: "CVE-2026-61002", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")},
-		Distro: []DistroFix{ubuntu("26.04", "openssl-legacy", "fixed", "1.0-1ubuntu1")}})
+		Distro: []DistroFix{ubuntu("26.04", "openssl-legacy", "fixed", "1.0-1ubuntu1")}, Published: silPublished})
+	otherPkgsNotKept := as(silFresh(Vuln{NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")}, Published: silPublished}),
+		"CVE-2026-61008", "ubuntu/26.04")
 	inRange := silKEV("CVE-2026-61003", "OpenSSL", "OpenSSL", []DistroFix{ubuntu("24.04", "openssl", "fixed", "3.0.13-0ubuntu3.6")}, rng(sslCPE, "3.0", "3.6"))
 	inRangeStale := inRange
 	inRangeStale.CVE, inRangeStale.DistroFresh = "CVE-2026-61004", nil
 	debian := silFresh(Vuln{CVE: "CVE-2014-3566", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "1.0.1", "1.0.1j")},
-		Distro: []DistroFix{silRow("debian", "11", "openssl", "fixed", "1.1.1n-0+deb11u5")}, Signalled: true})
-	rocky := silFresh(Vuln{CVE: "CVE-2026-61005", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")}, Signalled: true})
+		Distro: []DistroFix{silRow("debian", "11", "openssl", "fixed", "1.1.1n-0+deb11u5")}, Signalled: true, Published: silPublished})
+	rocky := silFresh(Vuln{CVE: "CVE-2026-61005", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")}, Signalled: true,
+		Published: silPublished})
 	// a build left from 24.04 after the upgrade: 24.04's rows are about it, so their silence on 26.04 says nothing
 	leftover := silPkg("s-left", "Acme", "Gadget", "1.2.0", "1.2.0-0ubuntu0.24.04.1", "acme-gadget")
 	leftoverCVE := silFresh(Vuln{CVE: "CVE-2026-61006", NVDAnswered: true, Origin: RangeNVD, Signalled: true,
 		Affected: []Affected{rng("cpe:2.3:a:acme:gadget:*:*:*:*:*:*:*:*", "1.0", "1.3")},
-		Distro:   []DistroFix{ubuntu("24.04", "acme-gadget", "fixed", "1.2.0-0ubuntu0.24.04.2")}})
+		Distro:   []DistroFix{ubuntu("24.04", "acme-gadget", "fixed", "1.2.0-0ubuntu0.24.04.2")}, Published: silPublished})
+	// Ubuntu 25.04's support ended on 2026-01-15: its data lists nothing published since
+	plucky := silPkg("s-p", "OpenSSL", "OpenSSL", "3.4.1", "3.4.1-1ubuntu3", "openssl", "openssl|openssl")
+	onPlucky := func(cve string, published time.Time) Vuln {
+		v := silFresh(Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{rng(sslCPE, "3.0", "3.6")}, Signalled: true, Published: published})
+		u := v.DistroFresh["ubuntu"]
+		u.Releases = []string{"24.04", "25.04", "26.04"}
+		u.Listed = map[string]cveset.Set{"24.04": {}, "25.04": {}, "26.04": {}}
+		v.DistroFresh["ubuntu"] = u
+		return v
+	}
+	const pluckyOS = "Ubuntu 25.04"
 	cases := []silCase{
+		{"OpenSSL of Ubuntu 25.04, a CVE published while 25.04 was supported, listed for no release", pluckyOS, plucky,
+			onPlucky("CVE-2025-61009", time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC)), "ruled out distro_unlisted"},
+		{"OpenSSL of Ubuntu 25.04, a CVE published after its support ended", pluckyOS, plucky,
+			onPlucky("CVE-2026-61010", time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)), "asked distro_not_listed"},
 		{"Kernel 7.0.0 on Ubuntu 26.04, CVE-2010-3904 (exploited, Ubuntu lists 10.04 only)", silUbuntu, kernel, rds, "ruled out distro_unlisted"},
 		{"Kernel 7.0.0, CVE-2022-0847 (rows of 18.04 and 20.04 only)", silUbuntu, kernel, dirtyPipe, "ruled out distro_unlisted"},
 		{"OpenSSL 3.5.5 of Ubuntu, CVE-2014-0160", silUbuntu, ssl, heartbleed, "ruled out distro_unlisted"},
-		{"OpenSSH 10.2p1, CVE-2023-48795 (openssh listed in 14.04 to 24.04, libssh2 only in 26.04)", silUbuntu, ssh, terrapin, "ruled out distro_unlisted"},
+		{"OpenSSH 10.2p1, CVE-2023-48795 (openssh listed in 14.04 to 24.04 only)", silUbuntu, ssh, terrapin, "ruled out distro_unlisted"},
+		{"OpenSSH 10.2p1, the same CVE with libssh2 listed in 26.04 (another package of the release)", silUbuntu, ssh, terrapinLib, "asked distro_other_packages"},
 		{"Ubuntu still triaging the CVE for the package and release", silUbuntu, kernel, triage, "asked distro_triage"},
 		{"the Ubuntu data is stale", silUbuntu, kernel, stale, "asked distro_other_releases"},
-		{"the Ubuntu data holds no row of 26.04", silUbuntu, kernel, newRelease, "asked distro_other_releases"},
+		{"no Ubuntu file lists 26.04", silUbuntu, kernel, newRelease, "asked distro_other_releases"},
 		{"only another package listed in the release, this one in none", silUbuntu, ssl, otherPkgs, "asked distro_other_packages"},
+		{"the files list the CVE for 26.04 in a package whose rows were not kept", silUbuntu, ssl, otherPkgsNotKept, "asked distro_other_packages"},
 		{"an exploited CVE whose NVD range covers the Ubuntu build, Ubuntu lists 24.04 only", silUbuntu, ssl, inRange, "ruled out distro_unlisted"},
 		{"the same with stale data: asked, never NVD's finding", silUbuntu, ssl, inRangeStale, "asked distro_other_releases"},
 		{"Debian 13's OpenSSL, a CVE Debian lists for 11 only", silDebian, debSSL, debian, "ruled out distro_unlisted"},
 		{"Rocky Linux 9: the fixed-only data's silence asks", silRocky, rockySSL, rocky, "asked distro_not_listed"},
 		{"a build left from 24.04 on 26.04, a CVE Ubuntu lists for 24.04 only", silUbuntu, leftover, leftoverCVE, "asked distro_other_releases"},
-		{"a CVE published after the feeds' last pull", silUbuntu, kernel, published, "asked distro_other_releases"},
-		{"an old CVE the CISA list added after the feeds' last pull", silUbuntu, kernel, listedSince, "asked distro_other_releases"},
-		{"a CVE whose arrival on the box is not known", silUbuntu, kernel, unknown, "asked distro_other_releases"},
+		{"a CVE published after the files' content", silUbuntu, kernel, published, "asked distro_other_releases"},
+		{"a CVE whose publication day is not known", silUbuntu, kernel, unknown, "asked distro_other_releases"},
+		{"an old CVE a new public exploit brought into the window, the files list it for 26.04", silUbuntu, kernel, newSignal, "asked distro_other_packages"},
+		{"an old CVE a new public exploit brought into the window, no file lists it for 26.04", silUbuntu, kernel, newSignalUnlisted, "ruled out distro_unlisted"},
+		{"an old CVE the CISA list added since the last parse, the files list it for 26.04", silUbuntu, kernel, listedSince, "asked distro_other_packages"},
 		{"kernel 6.8.0-49 left from 24.04 (no release mark), below 24.04's fix", silUbuntu, oldKernel, below, "asked distro_other_releases"},
 		{"kernel 7.0.0 past 24.04's fix, 22.04 still affected and 20.04 triaging", silUbuntu, kernel, openElsewhere, "ruled out distro_unlisted"},
 		{"Alpine 3.23: data of fixed releases only, NVD's range decides", "Alpine Linux v3.23", apk, alpineCVE, "finding"},
@@ -344,6 +390,11 @@ func TestSilence_AVersionPastEveryAffectedOneWithAFixKnown(t *testing.T) {
 		"cpe:2.3:a:microsoft:sql_server:2012:sp1:*:*:*:*:*:*")...)
 	mscomctl.Vendor, mscomctl.Product, mscomctl.Source = "Microsoft", "SQL Server", "cisa-kev"
 	refsOnly := func(v Vuln) Vuln { v.FixRefs, v.RequiredAction = false, ""; return v }
+	// CISA's action for a product that may have no update: it states no fix
+	discontinue := func(v Vuln) Vuln {
+		v.RequiredAction = "Apply updates per vendor instructions or discontinue use of the product if updates are unavailable."
+		return v
+	}
 	for _, tc := range []struct {
 		name string
 		sw   Software
@@ -363,6 +414,12 @@ func TestSilence_AVersionPastEveryAffectedOneWithAFixKnown(t *testing.T) {
 			return v
 		}(), "ruled out line_after_fix"},
 		{"SQL Server 2022 past SQL Server 2005 to 2012 (the scheme reads a release name as its major)", rsfx, mscomctl, "ruled out line_after_fix"},
+		{".NET 6.0.25, CVE-2020-1147 were the list to say apply updates or discontinue use (no fix stated)", dotnet, discontinue(dataset), "asked third_party_tested_build"},
+		{"made-up: the list says apply updates or discontinue use", silProgram("s-acme", "Acme Runtime", "Acme", "Runtime", "6.0.25", "acme|runtime"), discontinue(func() Vuln {
+			v := silCVE("CVE-2026-80015", false, silExact(false, ac+"2.1:*:*:*:*:*:*:*", ac+"3.1:*:*:*:*:*:*:*")...)
+			v.Vendor, v.Product, v.Source = "Acme", "Runtime", "cisa-kev"
+			return v
+		}()), "asked third_party_tested_build"},
 		// stays asked
 		// NVD's "up to (including) 8.0.1" already decides 9.1 as before: no question, and the rule takes nothing from it
 		{"FFmpeg 9.1, CVE-2026-30997 (NVD's last affected release)", ffmpeg, ffmpegCVE, "-"},
@@ -649,8 +706,8 @@ func TestSilence_AnOpenFindingOfARuledOutPairIsHeldNeverClosed(t *testing.T) {
 		cause         GateCause
 	}{
 		{"the distribution's data stops listing the CVE for the release", silUbuntu, widget,
-			listed(silFresh(Vuln{CVE: "CVE-2026-62001", NVDAnswered: true, Distro: []DistroFix{silRow("ubuntu", "26.04", "acme-widget", "open", "")}})),
-			listed(silFresh(Vuln{CVE: "CVE-2026-62001", NVDAnswered: true, Distro: []DistroFix{silRow("ubuntu", "24.04", "acme-widget", "fixed", "1.9-1ubuntu0.1")}})),
+			listed(silFresh(Vuln{CVE: "CVE-2026-62001", NVDAnswered: true, Distro: []DistroFix{silRow("ubuntu", "26.04", "acme-widget", "open", "")}, Published: silPublished})),
+			listed(silFresh(Vuln{CVE: "CVE-2026-62001", NVDAnswered: true, Distro: []DistroFix{silRow("ubuntu", "24.04", "acme-widget", "fixed", "1.9-1ubuntu0.1")}, Published: silPublished})),
 			CauseDistroUnlisted},
 		{"the record now lists only older releases, with the vendor's fix", "", program,
 			func() Vuln {
@@ -785,7 +842,7 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	}
 	// the software as the device pages name its lines, not the source package ("linux"): the name most questions give
 	want := []DistroWaiting{{Distribution: "Ubuntu", Release: "26.04", Count: 3, Exploited: 1, DeviceCount: 3,
-		Packages: []DistroWaitingPackage{{Name: "Kernel", Count: 2}, {Name: "BusyBox", Count: 1}}, PackagesTotal: 2}}
+		Packages: []DistroWaitingPackage{{Name: "Kernel", Count: 2, Exploited: 1}, {Name: "BusyBox", Count: 1}}, PackagesTotal: 2}}
 	if got := list.Counts.DistroWaiting; len(got) != 1 || got[0].Distribution != want[0].Distribution || got[0].Release != want[0].Release ||
 		got[0].Count != 3 || got[0].Exploited != 1 || got[0].DeviceCount != 3 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, want[0].Packages) {
 		t.Fatalf("distro_waiting %+v, want %+v", got, want)
@@ -800,13 +857,13 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	}
 	// source packages whose lines go by one name are one software
 	item := func(cve, pkg, name string) PossibleItem {
-		return PossibleItem{CVE: cve, State: PossibleOpen, Question: Question{AssetID: "u-1", Detail: QuestionDetail{Software: name,
+		return PossibleItem{CVE: cve, State: PossibleOpen, Exploited: cve == "CVE-2026-63011", Question: Question{AssetID: "u-1", Detail: QuestionDetail{Software: name,
 			Undecided: &Undecided{Reason: DistroTriaging}, Distro: &DistroWait{Distribution: "Ubuntu", Release: "24.04", Package: pkg}}}}
 	}
 	got := distroWaiting([]PossibleItem{item("CVE-2026-63011", "linux", "Linux kernel"), item("CVE-2026-63012", "linux-hwe-6.8", "Linux kernel"),
 		item("CVE-2026-63011", "linux-hwe-6.8", "Linux kernel"), item("CVE-2026-63013", "python3.12", "python3.12-minimal"),
 		item("CVE-2026-63013", "python3.12", "Python 3.12"), item("CVE-2026-63014", "python3.12", "Python 3.12")})
-	if len(got) != 1 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, []DistroWaitingPackage{{Name: "Linux kernel", Count: 2}, {Name: "Python 3.12", Count: 2}}) {
+	if len(got) != 1 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, []DistroWaitingPackage{{Name: "Linux kernel", Count: 2, Exploited: 1}, {Name: "Python 3.12", Count: 2}}) {
 		t.Errorf("one name, two source packages: %+v", got)
 	}
 }

@@ -274,54 +274,14 @@ FROM json_each(?) j`, string(ids))
 	return out, nil
 }
 
-// ReachedAt is, of each of cves the catalogue holds, when the CVE reached the box: the latest of its publication day, the time this box
-// first stored it in its catalogue (feeds_cve.stored_at) and the time it first stored an exploited list's entry of it as new
-// (feeds_kev.announced_at: an old CVE a list adds today reached the box today). A distribution feed keeps the rows of the CVEs wanted at
-// its pull (DistroWant: the CISA list's and the catalogue's window), so findings reads a distribution's silence only for a CVE that
-// reached the box before the distribution's last good pull (FreshDistro.Pulled, findings INV-14). A CVE the catalogue stored before
-// the box kept the time has no entry (unknown: its silence decides nothing).
-func (s *Store) ReachedAt(ctx context.Context, cves []string) (map[string]time.Time, error) {
-	out := map[string]time.Time{}
-	if len(cves) == 0 {
-		return out, nil
-	}
-	ids, err := json.Marshal(cves)
-	if err != nil {
-		return nil, fmt.Errorf("feeds: when CVEs reached the box: %w", err)
-	}
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT c.cve, c.published, c.stored_at, (SELECT max(k.announced_at) FROM feeds_kev k WHERE k.cve = c.cve)
-FROM json_each(?) j CROSS JOIN feeds_cve c ON c.cve = j.value WHERE c.stored_at IS NOT NULL`, string(ids))
-	if err != nil {
-		return nil, fmt.Errorf("feeds: when CVEs reached the box: %w", err)
-	}
-	for rows.Next() {
-		var cve string
-		var stamps [3]sql.NullString
-		if err := rows.Scan(&cve, &stamps[0], &stamps[1], &stamps[2]); err != nil {
-			_ = rows.Close()
-			return nil, fmt.Errorf("feeds: when CVEs reached the box: %w", err)
-		}
-		var latest time.Time
-		for _, x := range stamps {
-			if t, err := parseTS(x.String); x.Valid && err == nil && t.After(latest) {
-				latest = t
-			}
-		}
-		out[cve] = latest
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, fmt.Errorf("feeds: when CVEs reached the box: %w", err)
-	}
-	return out, nil
-}
-
 // fixRefTags are the reference tags, in the CVE record's words (nvdTag), that point at a fix the vendor shipped: its patch, its own
 // advisory, its release notes.
 var fixRefTags = []string{"patch", "vendor-advisory", "release-notes"}
 
-// FixReferenced says which of cves have a reference tagged with one of fixRefTags, by any source (NVD's tags or the CVE record's;
-// an older row's tag written as NVD wrote it, "Vendor Advisory", reads the same). findings reads it beside the rows of the product's
-// own vendor's record: that vendor states a fix exists (findings fixKnown). One primary-key range read per CVE.
+// FixReferenced says which of cves have a reference the CVE record's own CNA tagged with one of fixRefTags (feeds_cve_ref of source
+// OriginCNA, kept while NVD lists none for the CVE). NVD's tags are its analysts' reading of any reference, a third party's fork's commit
+// included, so they are not read. findings reads it beside the rows of the product's own vendor's record: that vendor states a fix
+// exists (findings fixKnown). One primary-key range read per CVE.
 func (s *Store) FixReferenced(ctx context.Context, cves []string) (map[string]bool, error) {
 	if len(cves) == 0 {
 		return map[string]bool{}, nil
@@ -331,7 +291,7 @@ func (s *Store) FixReferenced(ctx context.Context, cves []string) (map[string]bo
 		return nil, fmt.Errorf("feeds: fix references: %w", err)
 	}
 	got, err := stringSet(ctx, s.db.Reader(), `SELECT j.value FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM feeds_cve_ref r, json_each(r.tags) t
-WHERE r.cve = j.value AND lower(replace(trim(t.value), ' ', '-')) IN ('`+strings.Join(fixRefTags, `', '`)+`'))`, string(ids))
+WHERE r.cve = j.value AND r.source = '`+OriginCNA+`' AND lower(replace(trim(t.value), ' ', '-')) IN ('`+strings.Join(fixRefTags, `', '`)+`'))`, string(ids))
 	if err != nil {
 		return nil, fmt.Errorf("feeds: fix references: %w", err)
 	}

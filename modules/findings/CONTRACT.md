@@ -1268,7 +1268,21 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestChooseRPM_StatementsWhenNoFixOfTheBuildsKind`. Red Hat states nothing for many CVEs and releases, so its silence decides nothing
   (`distroData.silenceAsks`): such a pair
   is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never judged by NVD's upstream
-  ranges and never ruled out by that silence either; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads
+  ranges and never ruled out by that silence either; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. Red Hat's VEX
+  document of a CVE is a word of its own (`rhelUnlisted`, same producer and cause `distro_unlisted` as INV-14's rule, so an open finding is
+  held, never closed): for a build the family made (`PkgOriginDistribution`, the el mark of the device's release), the pair is ruled out
+  when the `redhat-vex` feed is fresh and holds the CVE's document at the copy its list names, read with the releases it names
+  (`DistroFresh.Docs`), that document names some release of Red Hat Enterprise Linux in any product family and package
+  (`DistroFresh.NamesAny`: a document that names none is a container or layered product's and keeps the pair asked) but not the
+  device's (`DistroFresh.Listed`), the CVE was published before the release's general availability day (`rhelReleaseDays`: 8 on
+  2019-05-07, 9 on 2022-05-17) and `DistroTriageGrace` before the documents' content time with the release tracked then (`trackedWhen`,
+  `rhelTrackEnds`), no row of the box names the release for the CVE, the data is not waiting (`distroWaits`) and an installed build below
+  another release's fix stays asked. `TestSilence_RedHatDocumentNamesReleasesButNotTheDevices`,
+  `TestSilence_RedHatDocumentRuleNeedsEveryFact`, `TestSilence_RedHatDocumentRuleGraceAndTrack`,
+  `TestSilence_RedHatDocumentRuleHoldsAnOpenFinding`. Red Hat's "under investigation" (a triage row of `rhel`) never disagrees with a
+  fixed release of the same release and package (`disagreeing`, the closing gate's `shadowDistro`): the fix decides as it does alone;
+  `TestDistro_RedHatTriageBesideAFixLeavesTheFixDeciding`, `TestGate_RedHatTriageBesideAFixHoldsNothing`. Red Hat's days are not in
+  `releaseDays`, which INV-14r reads. The closing gate reads
   its versions in `SchemeRPM`. Every CVE the distribution's data states anything about for the
   distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
   the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor

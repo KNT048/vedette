@@ -24,6 +24,15 @@ import (
 // (trackColumns); a release with none (in development) has no end.
 var releaseDays, supportEnds, trackEnds, releaseDaysErr = loadReleaseDays(map[string][]byte{"ubuntu": catalogdata.UbuntuReleases, "debian": catalogdata.DebianReleases})
 
+// rhelReleaseDays is the general availability day of each release of Red Hat Enterprise Linux the family's data covers, and rhelTrackEnds
+// the last day of its maintenance support (Red Hat's life cycle page: RHEL 8 ends on 2029-05-31, RHEL 9 on 2032-05-31). They are not in
+// releaseDays and trackEnds, which releasedAfterFix reads for every distribution in them: it holds for a distribution whose data lists
+// every CVE it tracks, which Red Hat's does not. Read by rhelUnlisted (and trackedWhen) alone.
+var (
+	rhelReleaseDays = map[string]time.Time{"8": time.Date(2019, 5, 7, 0, 0, 0, 0, time.UTC), "9": time.Date(2022, 5, 17, 0, 0, 0, 0, time.UTC)}
+	rhelTrackEnds   = map[string]time.Time{"8": time.Date(2029, 5, 31, 0, 0, 0, 0, time.UTC), "9": time.Date(2032, 5, 31, 0, 0, 0, 0, time.UTC)}
+)
+
 // trackColumns are, per distribution, the support periods its security data keeps tracking a release for: Ubuntu's OSV and VEX files
 // cover standard support, Ubuntu Pro's ESM and its Legacy add-on (vexProPockets); Debian's tracker covers security support and Debian
 // LTS, not the commercial ELTS.
@@ -102,11 +111,15 @@ func loadReleaseDays(files map[string][]byte) (days, eols, tracked map[string]ma
 // before the last day its data is kept (trackEnds; none for a release with no end yet). After it the data lists no new CVE for the
 // release (Ubuntu stops tracking an interim release nine months after it), so its silence says nothing.
 func trackedWhen(distro, rel string, at time.Time) bool {
-	day, ok := releaseDays[distro][rel]
+	days, ends := releaseDays[distro], trackEnds[distro]
+	if distro == "rhel" {
+		days, ends = rhelReleaseDays, rhelTrackEnds
+	}
+	day, ok := days[rel]
 	if !ok || at.Before(day) {
 		return false
 	}
-	end, ok := trackEnds[distro][rel]
+	end, ok := ends[rel]
 	return !ok || at.Before(end)
 }
 

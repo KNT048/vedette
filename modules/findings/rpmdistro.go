@@ -242,8 +242,9 @@ func chooseRPM(rows []DistroFix, osName, release, installed string) (DistroFix, 
 // rpmStatement is Red Hat's word on the release's package that has no fixed build to compare (feeds' redhat-vex): "affected, no fix
 // yet" (status open, with Red Hat's reason) before "not affected", the cautious word first. Those statements are about the release's own
 // package, never a module stream's (the feed keeps none of a stream's), so a module build gets no word from them. A statement names no
-// build: it holds for every plain build of the release, an extended support box's too (no extendedSupport here: the feed reads no
-// extended support stream). ok is false when the release has no such statement.
+// build: it holds for every plain build of the release the family made, an extended support box's too (no extendedSupport here: the
+// feed reads no extended support stream); distroVerdict drops it before for a build of another or an unknown builder
+// (rpmStatementSpeaksFor). ok is false when the release has no such statement.
 func rpmStatement(rows []DistroFix, release string, module bool) (DistroFix, bool) {
 	if module {
 		return DistroFix{}, false
@@ -265,9 +266,11 @@ func rpmStatement(rows []DistroFix, release string, module bool) (DistroFix, boo
 }
 
 // rpmStatementSpeaksFor says Red Hat's statement f of the release's package (not affected, affected with no fix yet) may speak for the
-// installed build ver: a plain build of the release, never a module stream's (rpmStatement). Fixed rows are read by chooseRPM.
-func rpmStatementSpeaksFor(f DistroFix, ver string) bool {
-	return f.Distro != DistroRHEL || f.Status == "fixed" || !rpmModule(ver)
+// installed build ver of origin (Software.PkgOrigin): the family's own plain build of the release, as its package manager says
+// (PkgOriginDistribution), never a module stream's (rpmStatement), nor a build of another or an unknown builder, whose el mark proves
+// nothing (a self-built "openssl-3.2.0-1.el9" with no vendor is not Red Hat's openssl). Fixed rows are read by chooseRPM.
+func rpmStatementSpeaksFor(f DistroFix, ver, origin string) bool {
+	return f.Distro != DistroRHEL || f.Status == "fixed" || !rpmModule(ver) && origin == PkgOriginDistribution
 }
 
 // extendedSupport says a Red Hat Enterprise Linux box below every fix of its line may be pinned to an extended support minor release

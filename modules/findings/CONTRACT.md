@@ -1160,8 +1160,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   installed build's kind at all (no plain fix for a plain build, none of its own stream for a module build), Red Hat's VEX statement of
   the release's package decides a plain build (`rpmStatement`): "affected, no fix yet" first (with Red Hat's reason: Fix deferred, Will
   not fix, Out of support scope, in `noUpdateWords`' Red Hat words), else "not affected", a proof the closing gate reads like any
-  distribution's (`shadowDistro`). Such a statement is never about a module stream's build (`rpmStatementSpeaksFor`: no word from it, no
-  disagreement with the stream's fix, no blocker of the gate), and a fixed build stays stronger than it (a build below the fix is a
+  distribution's (`shadowDistro`). Such a statement speaks only for the family's own plain build as the device's package manager
+  says (`Software.PkgOrigin` distribution, as the released-after-fix rule requires), never for a module stream's build nor for a
+  build with no origin or another builder's, whose el mark proves nothing (a self-built "openssl-3.2.0-1.el9" with no vendor is not
+  Red Hat's openssl): no word from it, no disagreement with a fix, no blocker of the gate (`rpmStatementSpeaksFor`); such a pair is
+  a question as for the family's silence (`DistroOtherBuild`). And a fixed build stays stronger than it (a build below the fix is a
   finding whatever "not affected" says; one at or above a fix beside Red Hat's "affected" of the release keeps the cautious word,
   `disagreeing`). A statement does not go through `extendedSupport`: a Red Hat Enterprise Linux box pinned to an extended support
   minor release takes the mainline stream's "affected" or "not affected" of the release's package (the feed reads no extended support

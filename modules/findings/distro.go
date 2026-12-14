@@ -462,7 +462,9 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 	pkg := d.source(in.pkgSrc)
 	var rows []DistroFix
 	for _, f := range v.Distro {
-		if f.Distro == d.id && f.Package == pkg {
+		// Red Hat's statement of the release's package with no build is about the family's own plain build only (rpmStatementSpeaksFor):
+		// no word from it, no disagreement with a fix, for any other
+		if f.Distro == d.id && f.Package == pkg && rpmStatementSpeaksFor(f, ver, in.pkgOrigin) {
 			rows = append(rows, f)
 		}
 	}
@@ -535,9 +537,6 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 func speaksFor(f DistroFix, rows []DistroFix, d *distroData, rel, ver string) bool {
 	if d.anyRelease {
 		return true
-	}
-	if !rpmStatementSpeaksFor(f, ver) { // Red Hat's word on the release's package is not about a module stream's build
-		return false
 	}
 	t, _ := OriginSet{Builds: rowBuilds(f, rows)}.contains(packageBuild(Origin{Kind: OriginDistro, Distro: d.id, Release: rel}, ver))
 	return t == Yes

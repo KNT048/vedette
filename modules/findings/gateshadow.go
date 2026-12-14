@@ -183,9 +183,9 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 			continue
 		}
 		if t, _ := (OriginSet{Builds: rowBuilds(f, v.Distro)}).contains(build); t != Yes || publicBelowProFix(decided, f) ||
-			!rpmStatementSpeaksFor(f, strings.TrimSpace(in.pkgVer)) {
+			!rpmStatementSpeaksFor(f, strings.TrimSpace(in.pkgVer), in.pkgOrigin) {
 			continue // about a pocket the installation is not of, about the public archive's builds below the Pro fix, or Red Hat's word
-			// on the release's package beside a module stream's build
+			// on the release's package beside a module stream's build or a build the family did not make
 		}
 		c := CauseRecordClash
 		if f.Status == distroTriage {

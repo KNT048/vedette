@@ -7,13 +7,14 @@ import (
 
 // Red Hat's VEX statements (feeds' redhat-vex) through the match and the closing gate: "not affected" of the release's package is a
 // proof for the family's own plain build (a finding of it closes), "affected, no fix yet" decides the pair affected (a finding of an
-// exploited CVE only), and neither speaks for a module stream's build, which only its stream's fixes decide. A fixed build stays
-// stronger than "not affected", and a fix beside Red Hat's "affected" of the same build keeps the cautious word.
+// exploited CVE only), and neither speaks for a module stream's build, which only its stream's fixes decide, nor for a build its package
+// manager does not say the family made (no origin: a self-built package with the el mark). A fixed build stays stronger than "not
+// affected", and a fix beside Red Hat's "affected" of the same build keeps the cautious word.
 func TestRHELStatements_ThroughTheMatchAndTheGate(t *testing.T) {
 	t.Parallel()
-	rocky := func(pkg, ver string) (Asset, Software) {
+	rocky := func(pkg, ver, origin string) (Asset, Software) {
 		s := Software{ID: "s-" + pkg, Display: pkg, Vendor: "Acme", Product: "Widget", Version: "2.4.1", Source: "agent", Packaged: true,
-			PkgVersion: ver, PkgSource: pkg}
+			PkgVersion: ver, PkgSource: pkg, PkgOrigin: origin}
 		return Asset{ID: "r-99", Name: "rocky99", OS: "Rocky Linux release 9.6 (Blue Onyx)", Software: []Software{s}}, s
 	}
 	row := func(status, fixed, reason string) DistroFix {
@@ -26,6 +27,7 @@ func TestRHELStatements_ThroughTheMatchAndTheGate(t *testing.T) {
 	for _, c := range []struct {
 		name      string
 		pkg, ver  string
+		unknown   bool // the package manager does not say who built it (PkgOrigin "")
 		rows      []DistroFix
 		exploited bool
 		finding   bool   // the pass raises a finding of the pair
@@ -63,8 +65,18 @@ func TestRHELStatements_ThroughTheMatchAndTheGate(t *testing.T) {
 			rows: []DistroFix{row("fixed", "0:2.4.1-3.el9_4", "")}, exploited: true, finding: true},
 		{name: "an el8 build left on Rocky 9: no word", pkg: "widget", ver: "0:2.4.1-3.el8", rows: []DistroFix{row("not_affected", "", "")},
 			exploited: true, cause: DistroOtherBuild},
+		{name: "a self-built package with the el mark and no origin, not affected of the release: no word, the gate keeps a finding",
+			pkg: "widget", ver: "0:3.2.0-1.el9", unknown: true, rows: []DistroFix{row("not_affected", "", "")}, exploited: true, cause: DistroOtherBuild},
+		{name: "no origin, affected of the release: no word", pkg: "widget", ver: "0:3.2.0-1.el9", unknown: true,
+			rows: []DistroFix{row("open", "", "postponed")}, exploited: true, cause: DistroOtherBuild},
+		{name: "no origin, a fix below the build beside the release's affected: the fix alone decides", pkg: "widget", ver: "0:3.2.0-1.el9",
+			unknown: true, rows: []DistroFix{row("fixed", "0:2.4.1-5.el9_6", ""), row("open", "", "")}, exploited: true, closed: true},
 	} {
-		a, s := rocky(c.pkg, c.ver)
+		origin := PkgOriginDistribution
+		if c.unknown {
+			origin = ""
+		}
+		a, s := rocky(c.pkg, c.ver, origin)
 		v := Vuln{CVE: "CVE-2026-93001", NVDAnswered: true, Origin: RangeNVD, Distro: c.rows, DistroOn: map[string]bool{DistroRHEL: true}}
 		v.Signalled = c.exploited
 		r := MatchAsset(a, []Vuln{v}, nil, distroNow)
@@ -90,7 +102,7 @@ func TestRHELStatements_ThroughTheMatchAndTheGate(t *testing.T) {
 func TestRHELStatements_AlmaLinux(t *testing.T) {
 	t.Parallel()
 	s := Software{ID: "s-glibc", Display: "glibc", Vendor: "GNU", Product: "glibc", Version: "2.34", Source: "agent", Packaged: true,
-		PkgVersion: "0:2.34-168.el9_6.14.alma.1", PkgSource: "glibc"}
+		PkgVersion: "0:2.34-168.el9_6.14.alma.1", PkgSource: "glibc", PkgOrigin: PkgOriginDistribution}
 	a := Asset{ID: "a-99", Name: "alma99", OS: "AlmaLinux release 9.6 (Sage Margay)", Software: []Software{s}}
 	for _, c := range []struct {
 		name string

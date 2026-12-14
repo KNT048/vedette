@@ -1246,6 +1246,11 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		asks = append(asks, l)
 	}
+	// the dates Vedette's own data holds of the CVE, for the research beside the digest (researchFacts): read once, only when a line is asked
+	var entry Vuln
+	if len(asks) > 0 {
+		entry = s.researchEntry(ctx, cve)
+	}
 	for i, l := range asks {
 		if ctx.Err() != nil { // the box is stopping: no new call starts, these lines stay due
 			for _, l := range asks[i:] {
@@ -1258,10 +1263,13 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			id.Record = recordHash(rec.Stamp)
 		}
 		vendor, product, _ := strings.Cut(id.Product, "|")
-		var versions []string
+		var versions, installed []string
 		for _, u := range l.units {
 			if !slices.Contains(versions, u.id.Release()) {
 				versions = append(versions, u.id.Release())
+			}
+			if !slices.Contains(installed, u.id.Version) {
+				installed = append(installed, u.id.Version)
 			}
 		}
 		var keys []string
@@ -1300,7 +1308,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		item := ProposeItem{Vendor: vendor, Product: catalogueName(id.Product, product), Version: strings.Join(versions, ", "), Line: id.Line, Edition: edition(l.units[0].q),
 			Shown: shownNames(qs, id.Product, views)}
 		req := ResearchRequest{CVE: cve, Description: recordText(CVERecordText{Description: rec.Description, Solution: rec.Solution}, nil), Rows: rows, Item: item,
-			Pages: linePages, Digest: researchDigest(cve, rec, rows), Platforms: platformsOf(views),
+			Pages: linePages, Digest: researchDigest(cve, rec, rows), Facts: researchFacts(rec, entry, id.Product, installed), Platforms: platformsOf(views),
 			Excerpts: researchExcerpts(cve, rec, linePages, id.Product), VendorRows: slices.ContainsFunc(rec.Rows, func(r RecordRow) bool { return r.VendorCNA }),
 			VendorPage: slices.ContainsFunc(linePages, func(p FetchedPage) bool { return p.Vendor }), Researched: webRead[vendor],
 			Published: rec.Published}

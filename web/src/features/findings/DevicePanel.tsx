@@ -35,6 +35,8 @@ export type DeviceFindingsSummary = {
   olderBuild: number
   /** Possible CVEs waiting for the distribution (0 when none or not known): counted apart, not in the badge. */
   distroPending: number
+  /** The distribution and release those wait on (one entry per release on the device; empty when none is named). */
+  distroWaitingOn: { distribution: string; release: string }[]
 }
 
 /** The device's findings summary; undefined while loading or when the findings module is off. */
@@ -55,6 +57,7 @@ export function useDeviceFindingsSummary(assetId: string): DeviceFindingsSummary
     possible,
     olderBuild,
     distroPending: counts.data?.distro_pending ?? 0,
+    distroWaitingOn: (counts.data?.distro_waiting ?? []).map((g) => ({ distribution: g.distribution, release: g.release })),
   }
 }
 
@@ -70,7 +73,7 @@ export function DeviceFindingsLine({ summary }: { summary: DeviceFindingsSummary
       {statuses.map((s) => <StatusBadge key={s} code={s} count={summary.counts![s]} />)}
       {summary.open ? <Link to={keep('?tab=findings')} className="text-sm link">{t('device.view')}</Link> : null}
       {summary.possible ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLink', { count: summary.possible })}</Link> : null}
-      {summary.distroPending ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLinkDistro', { count: summary.distroPending })}</Link> : null}
+      {summary.distroPending ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t(summary.distroWaitingOn.length === 1 ? 'possible.countLinkDistro' : 'possible.countLinkDistroAny', { count: summary.distroPending, distro: summary.distroWaitingOn[0]?.distribution, release: summary.distroWaitingOn[0]?.release })}</Link> : null}
       {summary.olderBuild ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLinkOlder', { count: summary.olderBuild })}</Link> : null}
     </div>
   )

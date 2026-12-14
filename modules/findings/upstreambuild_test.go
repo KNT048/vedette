@@ -21,6 +21,8 @@ func TestDebBuildOf(t *testing.T) {
 		{"ubuntu", "exampled", "10.1.16-1", buildOwn}, // taken from Debian unchanged
 		{"ubuntu", "exampled", "3.1-2build1", buildOwn},
 		{"ubuntu", "exampled", "1:8.2p1-4ubuntu0.13+esm3", buildOwn},
+		{"ubuntu", "exampled", "17.0.21.1+2-1~24.04.1", buildOwn},  // Ubuntu's unchanged build for 24.04
+		{"ubuntu", "exampled", "2.7.12-0~16.04.18+esm1", buildOwn}, // the same, an Ubuntu Pro upload of it
 		{"ubuntu", "exampled", "1.9.15p5-3ubuntu5.24.04.1", buildOwn},
 		{"ubuntu", "linux", "7.0.0-44.44", buildOwn},
 		{"debian", "exampled", "1.26.3-3+deb13u11", buildOwn},
@@ -31,7 +33,7 @@ func TestDebBuildOf(t *testing.T) {
 		{"ubuntu", "exampled", "8.4.6-1ubuntu24.04", buildMarked}, // a release number where Ubuntu counts uploads
 		{"ubuntu", "exampled", "8.4.6-1ubuntu24.04.1", buildMarked},
 		{"ubuntu", "exampled", "3.2.5+dfsg-3~ubuntu24.04.3", buildMarked},
-		{"ubuntu", "exampled", "17.0.21.1+2-1~24.04.1", buildMarked},
+		{"ubuntu", "exampled", "17.0.21.1+2-1~24.06.1", buildMarked}, // the backport form for no release of Ubuntu
 		{"ubuntu", "exampled", "1.1.39-0exp1ubuntu0.24.04.3", buildMarked},
 		{"ubuntu", "exampled", "2.8.4ubuntu0.1", buildMarked}, // native with Ubuntu's mark
 		{"debian", "exampled", "20250419+deb13u1", buildMarked},

@@ -520,7 +520,7 @@ func TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild(t *testing.T)
 	temurin.Display, temurin.PkgOrigin = "temurin-17-jre", PkgOriginVendor
 	temurinUnknown := temurin
 	temurinUnknown.PkgOrigin = ""
-	openjdk := silPkg("s-jdk", "OpenJDK", "OpenJDK", "17.0.17+10", "17.0.17+10-1~24.04.1", "openjdk-17", "oracle|java se")
+	openjdk := silPkg("s-jdk", "OpenJDK", "OpenJDK", "17.0.17+10", "17.0.17+10-3~ubuntu24.04.3", "openjdk-17", "oracle|java se")
 	openjdk.Display = "openjdk-17-jre-headless"
 	firefox := func(ver string) Software {
 		return silProgram("s-ff", "Mozilla Firefox (x64 en-US)", "Mozilla", "Firefox", ver)
@@ -572,8 +572,8 @@ func TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild(t *testing.T)
 		{"temurin-17-jre with no origin known (its revision 0 reads as one synced from Debian)", silUbuntu, temurinUnknown, java2010, "asked distro_not_listed"},
 		{"made-up: a revision of Debian's form, no origin known", silUbuntu, acmeDeb("9.1.0-1"), past("CVE-2026-80024"), "asked distro_not_listed"},
 		{"made-up: Alpine's package its data names no fix of", alpine, silPkg("s-acme", "Acme", "Runtime", "9.1.0", "9.1.0-r0", "acme-runtime", "acme|runtime"), past("CVE-2026-80021"), "ruled out line_after_fix"},
-		{"openjdk-17 17.0.17+10-1~24.04.1 on Ubuntu 24.04 (a backport mark: the builder is not known)", noble, openjdk, java2010, "asked distro_not_listed"},
-		{"made-up: a build with the distribution's backport mark", noble, acmeDeb("9.1.0-1~24.04.1"), past("CVE-2026-80022"), "asked distro_not_listed"},
+		{"openjdk-17 17.0.17+10-3~ubuntu24.04.3 on Ubuntu 24.04 (the distribution's mark outside its own form: the builder is not known)", noble, openjdk, java2010, "asked distro_not_listed"},
+		{"made-up: a build with the distribution's mark outside its own form", noble, acmeDeb("9.1.0-3~ubuntu24.04.3"), past("CVE-2026-80022"), "asked distro_not_listed"},
 		{"made-up: the distribution's own build, its feeds off", silUbuntu, acmeDeb("9.1.0-1ubuntu1"), feedsOff(past("CVE-2026-80023")), "asked distro_not_listed"},
 		// the edition
 		{"Firefox 160.0, a CVE listed for ESR 140 and 115 only", silWin, firefox("160.0"), esrOnly, "ruled out line_after_fix"},

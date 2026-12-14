@@ -671,6 +671,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   its data names no fix of, findings M-13), and its proof then speaks for the upstream build only: the closing gate holds such a
   package (`origin_other_build`), as it holds NVD's word on it. `TestParseOSVGo_Caddy`,
   `TestParseOSVGo_ReviewedAndWhole`, `TestOSVUnion`, `TestParseOSVGo_ArchiveFailsClosed`, `TestOSVGoPull`.
+  Microsoft's .NET release metadata (`dotnet-releases`, on by default, every 24 hours, rank `vendor`, listed `fixed_release`, absent
+  `unknown`, `convention_needs_ranges`; `lines_dotnet.go`) is `releases-index.json` and, one after another, the `releases.json` it names
+  for each channel whose end of support (or latest release) is less than three years old, whatever the devices run. Every channel of
+  the index must be a release channel ("8.0") whose file is on the index's own scheme, host and path, at most eight are read, and every
+  file must read (each plain release of the channel with its day and the runtime and ASP.NET Core runtime versions of the channel;
+  previews and release candidates are skipped), or the pull fails and keeps what is stored: a CVE's first listing read from part of the
+  channels would be dated wrong. For `dotnet` (the runtime's version) and `aspnet-core` (the ASP.NET Core runtime's), each channel that
+  lists a CVE in a release is a row `fixed` from the highest version of its releases that list it (`explicit` 1; `fixed_release` is one
+  way: below it nothing is stated, as a release's list also holds the SDK's CVEs); a channel read that never lists the CVE but has a
+  release the day it was first listed (D) is a convention row (`unaffected`, `explicit` 0) when its support ends more than 30 days after
+  D (9.0.23, 9.0's last release, did not list CVE-2026-118747, which affected 9.0) and no channel not read has a release on or after D.
+  A statement is dated D and links the release notes of the first release that lists the CVE. `TestDotnetStatements_RealDays`,
+  `TestDotnetParse_FailsClosed`, `TestDotnetPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

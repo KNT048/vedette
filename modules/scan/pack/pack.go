@@ -79,8 +79,9 @@ type Template struct {
 	Name     string `json:"name,omitempty"`
 	Severity string `json:"severity,omitempty"`
 	// Generic marks a deep http template of the exposure, misconfiguration, panel and miscellaneous categories (GenericFolders)
-	// none of whose tags is a product of the technologies templates (ProductTags), whatever its metadata names: no detection can
-	// choose it, so a full job runs it on every web port, whatever the technologies found.
+	// none of whose tags is a product of the technologies templates (ProductTags): no detection can choose it, so a full job runs
+	// it on every web port, whatever the technologies found. One whose metadata names a vendor or product and that sends an
+	// attack string (Attacks) is a check of that product's flaw: not generic (core sends it with the data-change group).
 	Generic bool `json:"generic,omitempty"`
 }
 
@@ -129,6 +130,15 @@ var genericTags = []string{"tech", "detect", "waf", "favicon", "http", "https", 
 // GenericTag says whether a tag names no product (genericTags).
 func GenericTag(tag string) bool { return slices.Contains(genericTags, tag) }
 
+// attackTags are nuclei-templates' tags of a check that sends an attack string (a path traversal, a command, a script, SQL, a
+// request to another address).
+var attackTags = []string{"lfi", "lfr", "traversal", "file-read", "rce", "cmdi", "injection", "sqli", "xss", "ssti", "ssrf", "xxe",
+	"crlf", "redirect", "deserialization"}
+
+// Attacks says whether tags name a check that sends an attack string (attackTags).
+func Attacks(tags []string) bool {
+	return slices.ContainsFunc(tags, func(t string) bool { return slices.Contains(attackTags, t) })
+}
 
 // ProductTags is nuclei's automatic scan rule on the technologies templates of tpls (-as, nuclei v3.11.1
 // pkg/protocols/common/automaticscan: a matched detection template's tag counts when the template's id contains it): every tag of a

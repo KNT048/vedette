@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -198,10 +200,12 @@ func TestExposureFullSilentTemplatesAreNotRun(t *testing.T) {
 	}
 }
 
-// Every deep http check of the committed pack has a way to a web port: a technologies template runs first, a generic one runs on
-// every web port, one tagged with a product runs when a technologies template finds it, a KEV template when the port's exploited CVE
-// is matched, a console check on every port, and a check of a product nothing detects in the second pass with the disruptive checks
-// and the data-change group on (undetectedCheck). A pack that brings a deep check no way can choose turns this red, with the list.
+// Every deep http check of the committed pack has a way to a web port: a technologies template runs first, one tagged with a
+// product runs when a technologies template finds it, a KEV template when the port's exploited CVE is matched, a console check on
+// every port, a generic one on every web port in the second pass, and in the same pass with the disruptive checks and the
+// data-change group a check of a product's flaw that nothing on the port names (undetectedCheck). A pack that brings a deep check no
+// way can choose turns this red, with the list; one that changes the checks every web port gets blind turns the counts red: read
+// the new templates before raising them.
 func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
 	t.Parallel()
 	ix, err := nucleipack.Index()
@@ -210,10 +214,13 @@ func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
 	}
 	products := pack.ProductTags(ix.Templates)
 	var none []string
+	generic, undetected := 0, 0
 	for _, tp := range ix.Templates {
 		if tp.FullSet() != pack.SetDeep || !strings.HasPrefix(tp.Path, "http/") {
 			continue
 		}
+		generic += boolInt(tp.Generic)
+		undetected += boolInt(undetectedCheck(tp, products, modeAllGroups))
 		tagged := slices.ContainsFunc(tp.Tags, func(t string) bool { return products[t] })
 		if !tp.Tech() && !tp.Generic && !tagged && !tp.InKEV() && !consoleCheck(tp) && !undetectedCheck(tp, products, modeAllGroups) {
 			none = append(none, tp.ID)
@@ -222,15 +229,38 @@ func TestExposureFull_EveryDeepCheckHasAWay(t *testing.T) {
 	if len(none) > 0 {
 		t.Fatalf("%d deep checks of pack %s that no way sends to a web port: %q", len(none), ix.Version, none)
 	}
+	if ix.Version != "2026.12.1" || generic != 2067 || undetected != 644 {
+		t.Errorf("pack %s: %d generic checks, %d checks of undetected products (pinned for 2026.12.1: 2067, 644)", ix.Version, generic, undetected)
+	}
 	if _, ok := ix.Get("tech-detect"); !ok {
 		t.Error("tech-detect, the detection of many products by their pages, is not in the pack")
 	}
 }
 
-// The checks of products nothing on a port names go in a second pass, once every port's own plan ran: a long pass never costs a
-// later port its exploited CVEs' templates. They leave only with the disruptive checks and the data-change group, and only a check
-// whose every request is a GET or a HEAD and none of whose tags is a product a technologies template finds.
-func TestExposureFull_UndetectedChecksComeInASecondPass(t *testing.T) {
+// secondPassScan runs a deep scan of two web ports (18443, 18444) with the fakes; answer may stop the context it is given.
+func secondPassScan(t *testing.T, ctx context.Context, disruptive bool, runErrs map[int]error, answer func(r sensoractive.NucleiRequest)) ([]sensoractive.NucleiRequest, exposure.TemplateScan, error) {
+	t.Helper()
+	f := &templatesFake{runErrs: runErrs, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+		if answer != nil {
+			answer(r)
+		}
+		var o nucleiout.Outcome
+		for _, id := range r.Templates {
+			o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443"})
+		}
+		return o
+	}}
+	second := fullJobOf()
+	second.Port = 18444
+	got, err := f.scanner().ScanTemplates(ctx, fullTarget(disruptive), ownPublicIP, []exposure.TemplateJob{fullJobOf(), second})
+	return f.reqs, got, err
+}
+
+// The checks every web port gets (the generic templates, and with the disruptive checks and the data-change group the checks of
+// products nothing on the port names) go in a second pass, once every port's own plan ran: a long pass never costs a later port its
+// exploited CVEs' templates. A check of an undetected product leaves only with both on, and only a check whose every request is a GET
+// or a HEAD and none of whose tags is a product a technologies template finds.
+func TestExposureFull_TheChecksOfEveryWebPortComeInASecondPass(t *testing.T) {
 	t.Parallel()
 	ix, err := nucleipack.Index()
 	if err != nil {
@@ -238,38 +268,36 @@ func TestExposureFull_UndetectedChecksComeInASecondPass(t *testing.T) {
 	}
 	products := pack.ProductTags(ix.Templates)
 	undetected := func(id string) bool { tp, _ := ix.Get(id); return undetectedCheck(tp, products, modeAllGroups) }
-	scanWith := func(disruptive bool) []sensoractive.NucleiRequest {
-		f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
-			var o nucleiout.Outcome
-			for _, id := range r.Templates {
-				o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443"})
-			}
-			return o
-		}}
-		second := fullJobOf()
-		second.Port = 18444
-		if _, err := f.scanner().ScanTemplates(t.Context(), fullTarget(disruptive), ownPublicIP, []exposure.TemplateJob{fullJobOf(), second}); err != nil {
-			t.Fatal(err)
-		}
-		return f.reqs
+	later := func(id string) bool {
+		tp, _ := ix.Get(id)
+		return tp.Generic || undetectedCheck(tp, products, modeAllGroups)
 	}
-	reqs := scanWith(true)
+	reqs, _, err := secondPassScan(t, t.Context(), true, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	lastFirst := map[int]int{} // port -> the last request of its first pass
-	var later []int            // the requests of the second pass, by port
+	var second []int           // the ports of the second pass's requests, in order
+	sawUndetected := false
 	for i, r := range reqs {
-		if slices.ContainsFunc(r.Templates, func(id string) bool { return !undetected(id) }) {
+		if slices.ContainsFunc(r.Templates, func(id string) bool { return !later(id) }) {
 			lastFirst[r.Targets[0].Port] = i
-			if len(later) > 0 {
+			if len(second) > 0 {
 				t.Fatalf("request %d of port %d holds a first-pass template after the second pass started", i, r.Targets[0].Port)
 			}
 			continue
 		}
-		later = append(later, r.Targets[0].Port)
+		second = append(second, r.Targets[0].Port)
+		sawUndetected = sawUndetected || slices.ContainsFunc(r.Templates, undetected)
 	}
-	if len(later) < 2 || later[0] != 18443 || !slices.Contains(later, 18444) || lastFirst[18444] < lastFirst[18443] {
-		t.Fatalf("second pass %v, last first-pass requests %v", later, lastFirst)
+	if len(second) < 2 || second[0] != 18443 || !slices.Contains(second, 18444) || lastFirst[18444] < lastFirst[18443] || !sawUndetected {
+		t.Fatalf("second pass %v, last first-pass requests %v, undetected checks sent %t", second, lastFirst, sawUndetected)
 	}
-	for _, r := range scanWith(false) {
+	reqs, _, err = secondPassScan(t, t.Context(), false, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range reqs {
 		if i := slices.IndexFunc(r.Templates, undetected); i >= 0 {
 			t.Fatalf("without the disruptive checks %s, a check of a product nothing named, was sent", r.Templates[i])
 		}
@@ -290,12 +318,39 @@ func TestExposureFull_UndetectedChecksComeInASecondPass(t *testing.T) {
 	if undetectedCheck(tp, products, without(exposure.GroupChange)) || undetectedCheck(post, products, modeAllGroups) || undetectedCheck(tp, found, modeAllGroups) {
 		t.Errorf("%s (tags %v) is sent without the data-change group, with a POST, or though its product is found", tp.ID, tp.Tags)
 	}
-	// the second pass leaves out what the plan holds, and keeps to the port's room
+	// the second pass: the generic templates first, leaving out what the plan holds, within the port's room
 	p := fullPorts(ownPublicIP, []exposure.TemplateJob{fullJobOf()}, nil)[0]
 	f := tplFilter{m: modeAllGroups}
 	all, _ := laterPlan(ix, products, p, f, nil, 100000)
 	cut, capped := laterPlan(ix, products, p, f, all[:1], 5)
-	if len(all) < 300 || len(cut) != 5 || capped != len(all)-6 || slices.ContainsFunc(cut, func(x pack.Template) bool { return x.ID == all[0].ID }) {
+	if len(all) < 2500 || !all[0].Generic || len(cut) != 5 || capped != len(all)-6 || slices.ContainsFunc(cut, func(x pack.Template) bool { return x.ID == all[0].ID }) {
 		t.Fatalf("second pass of %d checks; with the first in the plan and a room of 5: %d kept, %d capped", len(all), len(cut), capped)
+	}
+}
+
+// When the step's time runs out in a port's first pass, the ports before it ran their own plan but not their second pass: a line
+// names them. A run stopped during the second pass is stopped, as in the first.
+func TestExposureFull_ASecondPassNotSentIsSaid(t *testing.T) {
+	t.Parallel()
+	reqs, _, err := secondPassScan(t, t.Context(), false, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := slices.IndexFunc(reqs, func(r sensoractive.NucleiRequest) bool { return r.Targets[0].Port == 18444 })
+	_, got, err := secondPassScan(t, t.Context(), false, map[int]error{first + 1: context.DeadlineExceeded}, nil)
+	want := fmt.Sprintf(fullLaterNotSent, "port 18443")
+	if err != nil || !slices.Contains(got.NotChecked, want) || !slices.Contains(got.NotChecked, fmt.Sprintf(fullSlow, "port 18444")) {
+		t.Fatalf("err %v, lines %q", err, got.NotChecked)
+	}
+	ix, _ := nucleipack.Index()
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	_, _, err = secondPassScan(t, ctx, false, nil, func(r sensoractive.NucleiRequest) {
+		if !slices.ContainsFunc(r.Templates, func(id string) bool { tp, _ := ix.Get(id); return !tp.Generic }) {
+			stop() // the first run of the second pass: stopped before the next one
+		}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("a run stopped in the second pass: err %v", err)
 	}
 }

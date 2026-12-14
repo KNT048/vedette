@@ -416,9 +416,9 @@ func qualifyWith(rel string, body []byte, rv allowlist) (pack.Template, string) 
 	}
 	if fs != "" {
 		t.Name, t.Severity = nameOf(info), severityOf(info)
-		// whatever its metadata names: buildWith takes Generic back from one tagged with a product a technologies template detects
-		// (ProductTags), so a template whose product nothing detects still runs
-		t.Generic = fs == pack.SetDeep && genericDir(rel)
+		// buildWith takes Generic back from one tagged with a product a technologies template detects (ProductTags); a template
+		// whose metadata names a product nothing detects is generic too, unless it attacks that product's flaw
+		t.Generic = fs == pack.SetDeep && genericDir(rel) && (!namesProduct(info) || !pack.Attacks(tags))
 	}
 	return t, ""
 }
@@ -597,6 +597,12 @@ func severityOf(info map[string]any) string {
 		return s
 	}
 	return "unknown"
+}
+
+// namesProduct says whether the template's metadata names a vendor or a product.
+func namesProduct(info map[string]any) bool {
+	md, _ := info["metadata"].(map[string]any)
+	return md["vendor"] != nil || md["product"] != nil
 }
 
 // firstCVE is the first CVE id of info.classification.cve-id, "" when there is none: a deep entry keeps it so a job of that CVE

@@ -121,6 +121,8 @@ func TestBuildSets(t *testing.T) {
 		"tags: panel,nginx", "tags: panel,acme\n  metadata:\n    vendor: acme\n    product: acme_console", 1))
 	write(t, src, "http/vulnerabilities/acme/acme-info.yaml", strings.Replace(strings.Replace(gitTpl, "id: git-config", "id: acme-info", 1), "tags: config,git,exposure", "tags: acme,disclosure,vuln", 1))
 	write(t, src, "http/vulnerabilities/acme/acme-lfi.yaml", strings.Replace(strings.Replace(gitTpl, "id: git-config", "id: acme-lfi", 1), "tags: config,git,exposure", "tags: acme,lfi,vuln", 1))
+	write(t, src, "http/misconfiguration/acme-title-injection.yaml", strings.Replace(strings.Replace(gitTpl, "id: git-config", "id: acme-title-injection", 1),
+		"tags: config,git,exposure", "tags: acme,injection,misconfig\n  metadata:\n    vendor: acme", 1))
 	left := map[string]string{
 		"http/vulnerabilities/oast.yaml":      strings.Replace(strings.Replace(postVuln, "id: some-sqli", "id: oast-x", 1), "sqli,vuln", "oast,vuln", 1),
 		"http/vulnerabilities/ish.yaml":       strings.Replace(strings.Replace(postVuln, "id: some-sqli", "id: ish-x", 1), "q=1'", "u={{interactsh-url}}", 1),
@@ -158,6 +160,7 @@ func TestBuildSets(t *testing.T) {
 		"acme-panel":           {"deep"},
 		"acme-info":            {"deep"},
 		"acme-lfi":             {"deep"},
+		"acme-title-injection": {"deep"},
 	}
 	if len(ix.Templates) != len(want) {
 		t.Errorf("kept %d templates, want %d: %+v", len(ix.Templates), len(want), rep)
@@ -179,8 +182,10 @@ func TestBuildSets(t *testing.T) {
 	acmePanel, _ := ix.Get("acme-panel")
 	acmeInfo, _ := ix.Get("acme-info")
 	acmeLFI, _ := ix.Get("acme-lfi")
-	if !acmePanel.Generic || acmeInfo.Generic || acmeLFI.Generic {
-		t.Errorf("generic: an undetected product's panel %t (want true), checks of its flaws %t, %t", acmePanel.Generic, acmeInfo.Generic, acmeLFI.Generic)
+	acmeInjection, _ := ix.Get("acme-title-injection") // a misconfiguration check that injects into the product's page
+	if !acmePanel.Generic || acmeInfo.Generic || acmeLFI.Generic || acmeInjection.Generic {
+		t.Errorf("generic: an undetected product's panel %t (want true), checks of its flaws %t, %t, %t", acmePanel.Generic, acmeInfo.Generic,
+			acmeLFI.Generic, acmeInjection.Generic)
 	}
 	if git.Name != "Git Configuration - Detect" || git.Severity != "medium" || git.CVE != "" {
 		t.Errorf("git-config entry %+v", git)
@@ -197,7 +202,7 @@ func TestBuildSets(t *testing.T) {
 		}
 	}
 	// generic: git-config and acme-panel
-	if rep.Sets["kev"] != 1 || rep.Sets["deep"] != 7 || rep.Sets["disruptive"] != 3 || rep.Sets["generic"] != 2 {
+	if rep.Sets["kev"] != 1 || rep.Sets["deep"] != 8 || rep.Sets["disruptive"] != 3 || rep.Sets["generic"] != 2 {
 		t.Errorf("report per set %v", rep.Sets)
 	}
 }

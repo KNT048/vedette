@@ -314,7 +314,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   and why (`cmd/vedette` `templatePathOf`, `pathsLine`). Redirects: nuclei runs with `-dr`, which overrides a
   template's `redirects: true` / `host-redirects: true` for its http client, so no redirect reaches a skipped path that way; the one
   exception in nuclei 3.11.1 is an `unsafe: true` raw request with `redirects: true` (its raw client follows them), which the pack
-  builder lists as unknown, so such a template is left out too (none in pack 2026.11.5). A server can still answer a request outside
+  builder lists as unknown, so such a template is left out too (none in pack 2026.12.1). A server can still answer a request outside
   the prefixes with a page that names a skipped path: nuclei does not follow it; nmap's full sweep runs the script groups the settings of the run's set allow
   (`ScanTarget.Groups`: an automatic scan's own, never the deep-scan settings') and its disruptive scripts those of the groups the run allows, narrowed again right
   before the job (`cmd/vedette` `ownGate.GroupsNow`; sensor-active INV-19a), and the ports to skip go to nmap as `--exclude-ports`
@@ -422,8 +422,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate
   (`schemeFor`, `TestSchemeForAWebPortNmapCouldNotName`): ZAP reads the same answer, so the two engines agree on which ports are web.
   On a web port a deep scan sends, after the technologies templates: the KEV templates of the port's exploited CVEs, the templates
-  with a product tag found there, the pack's generic templates of the exposure, misconfiguration, panel and miscellaneous folders
-  (deep set, no product tag: no detection can choose them), and the checks of every web port that
+  with a product tag found there, and the checks of every web port that
   core chooses from the index (`cmd/vedette` `everyWebPort`), each only when every request it can send is a known GET or HEAD
   (`pack.Template.Requests`) and never of the login or denial-of-service groups: the exposure checks of the database web consoles
   that the active web scan never enters (host-api §6.15a; tags `phpmyadmin`, `adminer`, `phppgadmin`, `pgadmin`, `webmin`, `mongo` on
@@ -435,11 +434,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   checks with the data-change group (`tplFilter`; a run the box starts by itself has none), whoever started the run. Pack
   2026.12.1: 9 generic attack checks of 114 request lines, 5 console checks of 49 lines beyond the generic ones (1 of 2 lines in the
   deep set) (`TestExposureEveryPort_TheChecksArePinned`, `TestExposureEveryPort_Budget`,
-  `TestExposureEveryPort_OnlyWithDisruptiveAndChange`); then, on https, the TLS checks. Only with the disruptive checks and the
-  data-change group, a second pass once every port's own plan ran (so it never costs a later port its exploited CVEs' templates):
-  the deep checks of a product's flaw that nothing on the port can name (`undetectedCheck`: outside the generic folders, no product
-  tag, every request a GET or a HEAD), within the port's cap. Every deep http check of the pack has one of these ways (`cmd/vedette`
-  `TestExposureFull_EveryDeepCheckHasAWay`, `TestExposureFull_UndetectedChecksComeInASecondPass`). Of a port's results the 128 kept are the matches of its exploited CVEs first, then the
+  `TestExposureEveryPort_OnlyWithDisruptiveAndChange`); then, on https, the TLS checks. Once every port ran that, a second pass
+  sends each web port the checks every web port gets (`laterPlan`): the pack's generic templates (the exposure, misconfiguration,
+  panel and miscellaneous folders, no product tag: no detection can choose them), and only with the disruptive checks and the
+  data-change group the deep checks of a product's flaw that nothing on the port can name (`undetectedCheck`: not generic, no product
+  tag, every request a GET or a HEAD), within the port's cap. The first pass of every port (its exploited CVEs' and found products'
+  templates) runs before any second pass; when the step's time runs out or a run fails in a first pass, a line names the ports whose
+  second pass was not sent. Every deep http check of the pack has one of these ways, and the counts sent blind are pinned (`cmd/vedette`
+  `TestExposureFull_EveryDeepCheckHasAWay`, `TestExposureFull_TheChecksOfEveryWebPortComeInASecondPass`,
+  `TestExposureFull_ASecondPassNotSentIsSaid`). Of a port's results the 128 kept are the matches of its exploited CVEs first, then the
   other matches by severity (`sanitizeTemplateResults`, `TestSanitizeTemplateResults_TheCapKeepsTheStrongestMatches`).
 - **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate (INV-1). Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's

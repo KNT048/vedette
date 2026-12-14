@@ -115311,8 +115311,7 @@
         "deep"
       ],
       "name": "H2O - Arbitrary Path Lookup",
-      "severity": "medium",
-      "generic": true
+      "severity": "medium"
     },
     {
       "id": "h2o-dashboard",
@@ -123879,8 +123878,7 @@
         "deep"
       ],
       "name": "Selenium - Node Exposure",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "sendmail-forward-exposure",
@@ -124053,8 +124051,7 @@
         "deep"
       ],
       "name": "Service Now - Title Injection",
-      "severity": "high",
-      "generic": true
+      "severity": "high"
     },
     {
       "id": "servicenow-widget-misconfig",

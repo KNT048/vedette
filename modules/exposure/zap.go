@@ -673,7 +673,9 @@ type PathExcluder interface {
 }
 
 // notWebPaths is the line of a ZAP step left out because this box's ZAP cannot leave out the target's web paths to skip.
-const notWebPaths = notSettings + " This target has web paths to skip, and this box's web scan cannot leave them out yet, so it did not run (it follows links wherever they go)."
+func notWebPaths(set ScanSet) string {
+	return NotBySettings(set) + " This target has web paths to skip, and this box's web scan cannot leave them out yet, so it did not run (it follows links wherever they go)."
+}
 
 // addSkippedPaths adds the web paths to skip of a pass on page to list (Content.WebSkippedPaths), each once.
 func addSkippedPaths(list []string, page string, paths []string) []string {
@@ -724,7 +726,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 		return c, nil
 	}
 	if !s.webKeepsPaths(st) { // its spider would follow links into the paths to skip
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: "Passive web scan (ZAP): " + notWebPaths})
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: "Passive web scan (ZAP): " + notWebPaths(st.Set)})
 		return c, nil
 	}
 	pages, skipped := webPages(st, c)
@@ -811,7 +813,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 				pst.SkipPaths = intersect(DeepSettings{SkipPaths: st.SkipPaths}, it.Deep).SkipPaths
 			}
 			if !s.webKeepsPaths(pst) { // that target's paths, which this box's ZAP cannot leave out
-				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebPaths, maxLineText)})
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebPaths(st.Set), maxLineText)})
 				continue
 			}
 		}
@@ -843,7 +845,9 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 			rows, perr := parseZAPWithRules(res.Report, page.URL) // The rule list applied
 			c.WebSkippedPaths = addSkippedPaths(c.WebSkippedPaths, page.URL, pst.SkipPaths)
 			ajax := res.Ajax == AjaxRan // read in one run with the active scan, whose AJAX spider ran before the passive report
-			if perr == nil || errors.Is(perr, ErrNoPage) {
+			// Only a page ZAP read is a page this pass looked at: a report with no page at the address (no answer, another
+			// protocol, a blocked request) read nothing there, so an alert found on it before is not taken as fixed.
+			if perr == nil {
 				switch {
 				case ajax:
 					c.WebAjaxPages = append(c.WebAjaxPages, page.URL)
@@ -865,8 +869,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 					together = append(together, page.URL)
 				}
 				steps.end(StepZAP, callRan, len(rows), s.clock())
-			case errors.Is(perr, ErrNoPage): // ZAP ran and found no page there
-				c.WebPages = append(c.WebPages, page.URL)
+			case errors.Is(perr, ErrNoPage): // ZAP ran and found no page there: nothing was read, its line says so and nothing of it closes
 				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebNoPage, maxLineText)})
 				steps.end(StepZAP, callEmpty, 0, s.clock())
 			default:

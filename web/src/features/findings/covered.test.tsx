@@ -68,7 +68,7 @@ describe('CVEs an update covers', () => {
   })
 
   it('a device page lists its covered CVEs as waiting for data, each with the update in a few words', async () => {
-    renderApp('/devices/a-web01?tab=findings')
+    renderApp('/devices/a-web01?tab=possible')
     const s = await section()
     await userEvent.click(await within(s).findByRole('radio', { name: /^Waiting for data/ }, T))
     await openAll(s)

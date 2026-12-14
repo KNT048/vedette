@@ -8,13 +8,16 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 )
 
 // What findings' match reads of a CVE (cmd/vedette keeps it per CVE: the exploited lists' entries and the catalogue's) is built from
 // the rows of the tables of matchTables. The database tells this package, after each committed write, the CVEs of the rows it changed
-// in them (store.WatchRows): the kept entries of those CVEs are built again and every other one is still current. A change to a table
-// watched whole (the CNA list, the release lines: each can change what many CVEs read) means every CVE. What an entry reads of
+// in them (store.WatchRows): the kept entries of those CVEs are built again and every other one is still current. The release lines are
+// read by product, not by CVE (withReleases): a commit that wrote them names the products of its rows (MatchChange.Products), and a
+// reader builds again the entries whose rows name one of them. A change to a table watched whole (the CNA list: it can change what
+// many CVEs read) means every CVE. What an entry reads of
 // feeds_source (a feed on or off, its rev, the CNA list's freshness) is not a row change of a CVE: MatchChange.Global carries it, and
 // a reader starts again when it moved. EPSS is read again for every set (EPSSOf), not kept: its daily pull writes every row.
 // TestMatchTablesCoverTheFeedsTables classifies every table of this package.
@@ -28,7 +31,8 @@ FROM feeds_source s ORDER BY s.id)`
 // globalTables are the tables globalSQL reads: a commit that wrote one reads it again. feeds_cna is watched whole already (matchTables).
 var globalTables = []string{"feeds_source", "feeds_cna"}
 
-// matchTables are the tables match entries are built from: by the column naming the CVE of a row, or "" for a table watched whole.
+// matchTables are the tables match entries are built from: by the column naming the CVE of a row, or "" for a table watched whole;
+// productTables are those watched by the column naming the product of a row instead.
 var matchTables = map[string]string{
 	"feeds_cve":              "cve",
 	"feeds_cve_range":        "cve",
@@ -41,19 +45,28 @@ var matchTables = map[string]string{
 	"feeds_fix_history":      "cve",
 	"feeds_fix_history_read": "cve",
 	"feeds_cna":              "",
-	"feeds_release_line":     "",
 }
 
-// MatchTables are the tables match entries are built from, sorted (matchTables): a test of the entries' readers drops every other one.
+// productTables: the release lines (a product's vendor is left out: a product of the same name by another vendor is built again too,
+// which costs a few entries and is never wrong).
+var productTables = map[string]string{
+	"feeds_release_line": "product",
+}
+
+// MatchTables are the tables match entries are built from, sorted (matchTables, productTables): a test of the entries' readers drops
+// every other one.
 func MatchTables() []string {
-	return slices.Sorted(maps.Keys(matchTables))
+	t := slices.AppendSeq(slices.Collect(maps.Keys(matchTables)), maps.Keys(productTables))
+	slices.Sort(t)
+	return t
 }
 
-// journalKeep is how many changed CVEs the journal remembers over its commits; a reader further behind starts again (MatchChange.All),
-// and a commit that changed more is kept as All (a pull that rewrites every CVE: the reader reads everything again anyway).
+// journalKeep is how many changed CVEs and products the journal remembers over its commits; a reader further behind starts again
+// (MatchChange.All), and a commit that changed more is kept as All (a pull that rewrites every CVE: the reader reads everything again
+// anyway).
 const journalKeep = 50_000
 
-// matchJournal is the CVEs each committed write changed, per database, newest last, at most keep of them (held).
+// matchJournal is the CVEs and products each committed write changed, per database, newest last, at most keep of them (held).
 type matchJournal struct {
 	once    sync.Once
 	db      *store.DB
@@ -73,10 +86,14 @@ type matchJournal struct {
 }
 
 type journalCommit struct {
-	seq  uint64
-	all  bool
-	cves []string
+	seq      uint64
+	all      bool
+	cves     []string
+	products []string // normalised (productid.Norm)
 }
+
+// size is what c counts toward the journal's bound.
+func (c journalCommit) size() int { return len(c.cves) + len(c.products) }
 
 var journals sync.Map // *store.DB -> *matchJournal
 
@@ -86,6 +103,7 @@ func journalOf(db *store.DB) *matchJournal {
 	j := v.(*matchJournal)
 	j.once.Do(func() { // watching before any caller reads the journal
 		watch := maps.Clone(matchTables)
+		maps.Copy(watch, productTables)
 		watch["feeds_source"] = "id"
 		db.WatchRows(watch, j.note)
 	})
@@ -124,6 +142,10 @@ func (j *matchJournal) note(c store.RowChanges) {
 	commit := journalCommit{all: c.All}
 	seen := map[string]bool{}
 	for table, keys := range c.Keys {
+		if _, byProduct := productTables[table]; byProduct {
+			commit.products = append(commit.products, keys...)
+			continue
+		}
 		col, watched := matchTables[table]
 		if !watched {
 			continue
@@ -139,21 +161,26 @@ func (j *matchJournal) note(c store.RowChanges) {
 			}
 		}
 	}
-	if !commit.all && len(commit.cves) == 0 {
+	for i, p := range commit.products {
+		commit.products[i] = productid.Norm(p)
+	}
+	slices.Sort(commit.products)
+	commit.products = slices.Compact(commit.products)
+	if !commit.all && commit.size() == 0 {
 		return
 	}
-	if len(commit.cves) > j.keep {
-		commit.all, commit.cves = true, nil
+	if commit.all || commit.size() > j.keep {
+		commit.all, commit.cves, commit.products = true, nil, nil
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.seq++
 	commit.seq = j.seq
 	j.commits = append(j.commits, commit)
-	j.held += len(commit.cves)
+	j.held += commit.size()
 	n := 0
 	for ; n < len(j.commits)-1 && j.held > j.keep; n++ {
-		j.held -= len(j.commits[n].cves)
+		j.held -= j.commits[n].size()
 	}
 	j.commits = slices.Delete(j.commits, 0, n)
 }
@@ -167,6 +194,9 @@ type MatchChange struct {
 	All bool
 	// CVEs are the CVEs whose rows changed after since (each once, sorted), when not All.
 	CVEs []string
+	// Products are the products whose release lines changed after since, normalised (productid.Norm of the product alone, whatever
+	// its vendor; each once, sorted), when not All: the entries whose rows name one of them read other lines now.
+	Products []string
 	// Global names what entries read of the feeds' settings (globalSQL: each feed's on/off and rev, a CNA list's freshness) as of Seq: it
 	// moves with every change of them, also one that is undone later. A reader whose Global differs starts again.
 	Global string
@@ -213,11 +243,14 @@ func (j *matchJournal) since(ctx context.Context, since uint64) (MatchChange, er
 				ch.CVEs = append(ch.CVEs, cve)
 			}
 		}
+		ch.Products = append(ch.Products, c.products...)
 	}
 	if ch.All {
-		ch.CVEs = nil
+		ch.CVEs, ch.Products = nil, nil
 	} else {
 		slices.Sort(ch.CVEs)
+		slices.Sort(ch.Products)
+		ch.Products = slices.Compact(ch.Products)
 	}
 	return ch, nil
 }

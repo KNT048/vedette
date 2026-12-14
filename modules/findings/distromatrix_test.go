@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/cveset"
 )
 
 // Distribution package findings, end to end through the match pass and the stored lifecycle: what an agent reads from a Debian or
@@ -134,12 +136,23 @@ func feedsOff(vs []Vuln) []Vuln {
 	return out
 }
 
-// freshUbuntu is the pass's catalogue while Ubuntu's data is fresh and every feed holds rows of 24.04 and 26.04 (feeds' DistroFresh).
+// freshUbuntu is the pass's catalogue while Ubuntu's data is fresh and every file lists 24.04 and 26.04, each CVE for the releases its
+// rows name (feeds' DistroFresh), the CVE published before the files' content.
 func freshUbuntu(vs []Vuln) []Vuln {
 	out := slices.Clone(vs)
 	for i := range out {
-		out[i].DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04", "26.04"}, Pulled: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}}
-		out[i].ReachedAt = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) // the CVE reached the box before the feeds' pull
+		listed := map[string]cveset.Set{}
+		for _, r := range []string{"24.04", "26.04"} {
+			var keys []uint64
+			if k, ok := cveset.Key(out[i].CVE); ok && slices.ContainsFunc(out[i].Distro, func(f DistroFix) bool { return f.Distro == "ubuntu" && f.Release == r }) {
+				keys = append(keys, k)
+			}
+			listed[r] = cveset.Of(keys)
+		}
+		out[i].DistroFresh = map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04", "26.04"}, ContentAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Listed: listed}}
+		if out[i].Published.IsZero() {
+			out[i].Published = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
 	}
 	return out
 }

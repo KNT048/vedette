@@ -62,15 +62,38 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   redhat-osv or alma-osv; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). Its silence decides only
   while its data is fresh (`DistroFresh`, findings INV-14): every feed of the distribution that states rows (ubuntu-osv and ubuntu-vex
   for Ubuntu, debian-tracker for Debian) is on, has failed fewer than `DistroGiveUpFailures` pulls in a row and had a good pull less than
-  `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now; its entry then lists the releases every such
-  feed's stored rows name (fixed, affected, not affected or triaged, either table: one index seek per release; a release one feed has
-  no row of is left out) and the oldest of those feeds' last good pulls (`FreshDistro.Pulled`: a CVE that reached the box after it may
-  not be in the data yet), and a distribution with a stale feed has none. It changes with the clock: the wiring reads it once per pass
-  (`distroFresh`, a minute's cache). `TestDistroFresh_EveryFeedOfTheDistributionWithinFiveDays`. `ReachedAt` is, for given CVEs, the day
-  each reached the box: the latest of its publication, the day the box first stored it (`feeds_cve.stored_at`, written by every first
-  insert of a CVE: the catalogue, a CVE record, an exploited list; rows stored before the column existed take the day of the upgrade)
-  and an exploited list's entry date (`announced_at`, any list), so an old CVE added to the CISA list after the last pull counts as new;
-  a CVE never stored has none. `TestReachedAt_TheLatestOfPublicationCatalogueAndList`, `TestReachedAt_EveryFirstWriteStoresTheTime`.
+  `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now. Such a file is read whole at each pull that
+  parses it, beside the rows it keeps, for what it lists (`DistroResult.Listed`): for each release, every CVE an entry names for it in
+  any package (source or binary), stream or pocket (Ubuntu Pro, FIPS, ESM) and status, and the CVE of an entry the reader cannot read in
+  every release (`DistroListedEvery`, "*"): an empty entry, a value whose JSON escape or percent-encoding does not read, an entry the
+  decoder rejects, and an Ubuntu product naming no release this Vedette knows (a codename it does not know, "noble-esm" or a release
+  newer than its table; in a decoded entry, a product with no distro qualifier, which the scan cannot see) too. Canonical's entries are
+  scanned as they stream for their Ubuntu ecosystems and distro qualifiers (`osvScan`, `vexScan`, `scanEntry`: never decoded nor held
+  whole, a value's escapes read as the decoder reads them, the codename before or after a pocket, "esm-apps/noble" or "trusty/esm",
+  each release once per entry; measured on 2026-12-14, a full pull on a four-core low-power Intel mini PC went from 1 min 29 s to 1 min 33 s
+  for ubuntu-osv and from 3 min 16 s to 3 min 50 s for ubuntu-vex, peak RSS from 519 to 556 MB; ubuntu-vex's parse on a desktop from
+  138.9 s to 154.3 s), Debian's from the releases of each entry. Every entry the devices need is decoded anyway, and the releases the
+  decoder reads in it (before the devices' packages narrow them) are checked against its scan (`distroListed.check`): a release the scan
+  missed lists the CVE in every release and counts as drift (an id `core/cveset` cannot hold, which findings never rules out, is never
+  drift). A pull with any drift deletes the source's listing in its transaction, so the distribution's silence decides nothing until a
+  pull reads the file cleanly (a first pull with drift writes none), logs a warning and says so with the count in the feed's status line
+  (`driftNote`). The pull stores it in its transaction (`feeds_distro_listed`, one row per release, the ids as a `core/cveset`
+  blob) with the time of the file's content (`listedAt`: its Last-Modified, a time ahead of the download's start read as the start,
+  else the start of the download; for Ubuntu's files, whose entries carry the date they were last changed (OSV's `modified`, OpenVEX's
+  `timestamp` and `last_updated`), never later than the newest such date of a decoded entry; for Debian's undated file served with no
+  Last-Modified from an address other than its built-in one, the zero time, so its silence rules nothing out); a pull answered "not
+  modified" keeps both (the file did not change), and more than `distroListedMaxReleases` releases (the listing stops keeping releases
+  there, `distroListed.add`) or `distroListedMaxCVEs` CVEs of one release fails the pull, which writes nothing (rows nor listing). The
+  table's distro may also be `rhel`, for a Red Hat file none writes yet. The upgrade that brings the table (migration 0017) clears
+  the stored validators of ubuntu-osv, ubuntu-vex and debian-tracker, and at its next start the module asks for a pull of each such feed
+  on, pulled before and with no listing (`askListingParse`), so the first pull downloads in full and writes the listing at once, not a
+  day or more later when a "not modified" answer stops repeating. `TestMigration0017_TheNextDistroPullParsesInFull`. `DistroFresh` then lists, per fresh distribution, the releases every
+  file lists, the oldest content time of the files (a zero time included) and per release the CVEs any file lists (decoded once: the
+  wiring keeps it per `DistroFreshStamp`, which changes with every pull, failure and switch of those feeds); a distribution with a stale
+  feed, or one whose file was not parsed since the box kept this, has none. `TestParse_EachFileListsEveryReleasesCVEsWhateverThePackage`,
+  `TestParse_WhatTheScanCannotReadIsListedEverywhere`, `TestDistroPull_StoresWhatTheFileListsAndKeepsItWhenNotModified`,
+  `TestDistroPull_DatesTheListingByItsEntriesAndNeverWritesAPartOne`, `TestDistroPull_DriftClearsTheListingUntilACleanPull`,
+  `TestDistroListed_StopsAtTheReleaseBound`, `TestDistroListed_StoresTheKnownDistributionsOnly`, `TestDistroFresh_WhatEveryFreshFeedLists`.
   redhat-osv and alma-osv
   read OSV.dev's archives of advisories (one record per RHSA/RHBA/RHEA or ALSA/ALBA/ALEA, its CVEs in `upstream` and `related`) and
   keep, under distro `rhel` and the major release ("8", "9"), each binary package's fixed epoch:version-release as written
@@ -218,7 +241,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   CVEs a finding pins (`Deps.Pins`): a pin keeps the CVE's data (its page, a finding's history, a report), never puts it inside the
   window. `Store.OutsideWindow` is the one reading of the window; the match set marks a catalogue CVE outside it and findings sets it
   aside (findings M-15). `Store.Kept` reads the same rule's kept set (`keptSQL`: an exploited-list entry, a qualifying exploited signal,
-  an alert here, a public exploit dated inside the window) for given CVEs; findings keeps such a CVE out of its older-build group (P-10). Both read the rule per asked CVE (`unkeptWith`: the primary keys of `feeds_kev` and `feeds_signal`, and one probe per undated source the remaining rows name for whether the box has held it since before the window), never the whole kept set, since the match set asks for every CVE of a device; `TestWindow_PerCVEReadingAnswersAsTheWholeKeptSet` holds both to `keptSQL`'s answer. `Store.ExploitationSignalled` reads every exploitation signal of any age for given CVEs (an exploited-list entry, or a `feeds_signal` row that passes its quality rule, whatever its date or the window; `TestStore_ExploitationSignalledReadsEverySignalOfAnyAge`): findings never groups such a CVE under an update its line needs (P-13). `Store.UnsupportedWhenAssigned` says which given CVEs have a record tagged unsupported when assigned (the CVE Program's mark at the start of the description; `TestStore_UnsupportedWhenAssignedReadsTheRecordsMark`), which anchors findings' P-13 group. `Store.DescribedTexts` gives the description of given CVEs only when it has the words findings reads against NVD's exact lists ("and earlier", "and prior", "or earlier", "or prior", "versions that are affected are"; findings `described.go`, `TestMatchSet_CarriesDescribedStatements`). `Store.RefURLs` reads the reference URLs kept for given CVEs (`feeds_cve_ref`, every source, one query per chunk; `TestRefURLsReadsEveryAskedCVEAcrossChunks`): the external scan reads the WordPress plugin or theme folder an exploited CVE's references name (exposure INV-50); the URLs are the records' own text, parsed fail-closed by the reader. `Store.FixReferenced` says which given CVEs have a reference tagged patch, vendor advisory or release notes, by any source, in the record's words (`fixRefTags`; an older row's "Vendor Advisory" reads the same; one primary-key range per CVE): with a row of the product's own vendor's record it is findings' statement that the vendor shipped a fix (findings INV-14y `fixKnown`; `TestFixReferenced_PatchAdvisoryOrReleaseNotes`). Both it and `EvidenceAt` are entry data (`feeds_cve_ref`, `feeds_kev`, `feeds_signal` are watched tables: a change names its CVE, MatchChanges). Pulls store only CVEs this rule keeps, and ask by ID only for kept ones (`Window.publicListedSQL`). Switched
+  an alert here, a public exploit dated inside the window) for given CVEs; findings keeps such a CVE out of its older-build group (P-10). Both read the rule per asked CVE (`unkeptWith`: the primary keys of `feeds_kev` and `feeds_signal`, and one probe per undated source the remaining rows name for whether the box has held it since before the window), never the whole kept set, since the match set asks for every CVE of a device; `TestWindow_PerCVEReadingAnswersAsTheWholeKeptSet` holds both to `keptSQL`'s answer. `Store.ExploitationSignalled` reads every exploitation signal of any age for given CVEs (an exploited-list entry, or a `feeds_signal` row that passes its quality rule, whatever its date or the window; `TestStore_ExploitationSignalledReadsEverySignalOfAnyAge`): findings never groups such a CVE under an update its line needs (P-13). `Store.UnsupportedWhenAssigned` says which given CVEs have a record tagged unsupported when assigned (the CVE Program's mark at the start of the description; `TestStore_UnsupportedWhenAssignedReadsTheRecordsMark`), which anchors findings' P-13 group. `Store.DescribedTexts` gives the description of given CVEs only when it has the words findings reads against NVD's exact lists ("and earlier", "and prior", "or earlier", "or prior", "versions that are affected are"; findings `described.go`, `TestMatchSet_CarriesDescribedStatements`). `Store.RefURLs` reads the reference URLs kept for given CVEs (`feeds_cve_ref`, every source, one query per chunk; `TestRefURLsReadsEveryAskedCVEAcrossChunks`): the external scan reads the WordPress plugin or theme folder an exploited CVE's references name (exposure INV-50); the URLs are the records' own text, parsed fail-closed by the reader. `Store.FixReferenced` says which given CVEs have a reference the CVE record's own CNA tagged patch, vendor advisory or release notes (`feeds_cve_ref` of source `cna`, kept while NVD lists no reference; `fixRefTags`, "Vendor Advisory" reads the same; NVD's tags are its analysts' reading and are not read; one primary-key range per CVE): with a row of the product's own vendor's record it is findings' statement that the vendor shipped a fix (findings INV-14y `fixKnown`; `TestFixReferenced_PatchAdvisoryOrReleaseNotes`). Both it and `EvidenceAt` are entry data (`feeds_cve_ref`, `feeds_kev`, `feeds_signal` are watched tables: a change names its CVE, MatchChanges). Pulls store only CVEs this rule keeps, and ask by ID only for kept ones (`Window.publicListedSQL`). Switched
   on, the next catalogue pulls read NVD's whole set (`everyAgeOwed`, `feeds_nvd_cursor` row `walk_every_age`) and the CVE Program's
   whole list (`recordsEveryAge`, row `cve_record_every_age`) once more, never within 24 hours of the last read a switch started
   (`everyAgeCooldown`; a read for another reason never holds the first switch-on back); switched off, the pull job's prune drops the older CVEs at its next check.
@@ -437,7 +460,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   system (2.3 name or 2.2 URI), under that CPE's vendor and product, each release line with a name and a release day; a CPE two
   products name (a core and its community package, a product and its fork: numbered differently) is ambiguous and gives none. Replaced
   whole with the support by each successful pull, which writes only the rows that differ (`TestApplyReleaseLines_SameResultAsReplacingEveryRow`, `TestApplySupport_SameResultAsReplacingEveryRow`), kept while the feed is off. `ReleaseLines` gives findings the lines of the products
-  asked for while the feed is on, and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
+  asked for while the feed is on (matched by normalised names, `productid.NormKey`, so what a product gets never depends on its spelling
+  or on the other products asked with it, `TestWithReleases_LinesDoNotDependOnTheBatch`), and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
   sources (each row counts with its own source's: NVD's `modified`, or the record's `record_at`, the time the box's copy of the record
   was current; a fix NVD's change history dates is dated by that day when it is earlier, INV-43), an upper bound of when the last fix
   read was stated. A product has no bound when any of its rows (every source and
@@ -594,7 +618,8 @@ distribution (`statedOnly`: alpine-osv; redhat-osv and alma-osv) for the first s
   matching, "I have this", the distributions and packages in use).
 - **Used by** (adapters in `cmd/vedette`): inventory and findings (`wiring.go`: exploited entries, ranges, distribution fixes, CVSS,
   published dates, `HaveSince`, `Catalogue`, `MatchStamp`, `MatchChanges`: the CVEs each committed write changed in the tables a match
-  entry is built from, `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
+  entry is built from, and the products whose release lines it changed (`MatchChange.Products`, normalised product names: an entry
+  whose rows name one is built again), `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
   `notifyfindings.go`: `UrgencyReader`), logs (`logsioc.go`: indicator lookups), ai and mcp-server (`Brief`, indicator lookups, the
   hot table), reports (`reports.go`: `KevVulns`, feed staleness), `core/winrel` (Windows releases), `scripts/release` (signal seed).
 

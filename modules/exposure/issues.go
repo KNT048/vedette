@@ -121,7 +121,7 @@ func (s *Service) HandleIssues(ctx context.Context, user string, ids []string, r
 		return HandleResult{}, ErrUntilOnly
 	}
 	out := HandleResult{}
-	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+	err = s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		out = HandleResult{}
 		for _, id := range ids {
 			what, err := issueLabel(ctx, tx, id, IssueOpen)
@@ -148,6 +148,9 @@ func (s *Service) HandleIssues(ctx context.Context, user string, ids []string, r
 			}
 			out.Handled++
 		}
+		if out.Handled > 0 {
+			emit(EventIssuesChanged, IssuesChangedEvent{Reason: ChangedHandled, Count: out.Handled})
+		}
 		return nil
 	})
 	if err != nil {
@@ -163,7 +166,7 @@ func (s *Service) ReopenIssues(ctx context.Context, user string, ids []string) (
 		return ReopenResult{}, err
 	}
 	out := ReopenResult{}
-	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+	err = s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		out = ReopenResult{}
 		for _, id := range ids {
 			was, what, err := reopenIssue(ctx, tx, id)
@@ -178,6 +181,9 @@ func (s *Service) ReopenIssues(ctx context.Context, user string, ids []string) (
 				return err
 			}
 			out.Reopened++
+		}
+		if out.Reopened > 0 {
+			emit(EventIssuesChanged, IssuesChangedEvent{Reason: ChangedReopened, Count: out.Reopened})
 		}
 		return nil
 	})
@@ -225,7 +231,7 @@ const AcceptTick = time.Hour
 // who accepted it and until when. The job accept-expiry runs it.
 func (s *Service) RunAcceptExpiry(ctx context.Context) error {
 	now := s.clock()
-	err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+	err := s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id, accepted_until, resolved_by FROM exp_issue WHERE state = 'handled' AND resolution = 'accepted'
 			AND accepted_until <= ? ORDER BY id`, now.Format(time.DateOnly))
 		if err != nil {
@@ -248,6 +254,7 @@ func (s *Service) RunAcceptExpiry(ctx context.Context) error {
 		if err := rows.Close(); err != nil {
 			return fmt.Errorf("accepted issues: %w", err)
 		}
+		expired := 0
 		for _, d := range list {
 			last, err := time.Parse(time.DateOnly, d.until)
 			if err != nil || now.Before(acceptanceEnds(last)) {
@@ -273,6 +280,10 @@ func (s *Service) RunAcceptExpiry(ctx context.Context) error {
 			if err := s.audit(ctx, tx, SystemUser, "exposure.issue_reopen", what, "risk acceptance expired (accepted by "+d.by+" until "+d.until+")"); err != nil {
 				return err
 			}
+			expired++
+		}
+		if expired > 0 {
+			emit(EventIssuesChanged, IssuesChangedEvent{Reason: ChangedAcceptExpired, Count: expired})
 		}
 		return nil
 	})

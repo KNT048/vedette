@@ -1038,14 +1038,6 @@ type Handler interface {
 	//
 	// GET /exposure/greenbone
 	ExposureGetExposureGreenbone(ctx context.Context) (*ExposureGetExposureGreenboneOK, error)
-	// ExposureGetExposureIssuesExploited implements exposure_get_exposure_issues_exploited operation.
-	//
-	// Open issues of the public targets that name a CVE an exploited list names now (the band of Findings
-	// and the public candidates of Home): strong first, then the most severe, then ransomware, then the
-	// last seen first, at most 500. 404 while External exposure is off, as every route of the module.
-	//
-	// GET /exposure/issues/exploited
-	ExposureGetExposureIssuesExploited(ctx context.Context) (*ExposureGetExposureIssuesExploitedOK, error)
 	// ExposureGetExposureScansRunIDReport implements exposure_get_exposure_scans_run_id_report operation.
 	//
 	// The report of one external scan, kept with it when it ended: what opened and closed since the
@@ -1426,6 +1418,15 @@ type Handler interface {
 	//
 	// GET /findings/possible/check
 	FindingsGetFindingsPossibleCheck(ctx context.Context) (*FindingsGetFindingsPossibleCheckOK, error)
+	// FindingsGetFindingsPublicReview implements findings_get_findings_public_review operation.
+	//
+	// Needs review's public group: the exploited CVEs External exposure found on the public targets with
+	// evidence that does not prove the flaw (a version that does not compare, a possible backport, a
+	// library's version, a weak OpenVAS result); never part of the open findings. Read whole; empty while
+	// External exposure is off.
+	//
+	// GET /findings/public-review
+	FindingsGetFindingsPublicReview(ctx context.Context) (*FindingsGetFindingsPublicReviewOK, error)
 	// FindingsGetFindingsReview implements findings_get_findings_review operation.
 	//
 	// Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by

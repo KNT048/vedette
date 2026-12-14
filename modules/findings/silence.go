@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/orgtime"
 )
 
@@ -125,19 +126,26 @@ func opens(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m Ma
 	return ok
 }
 
+// DistroTriageGrace is how long before the content of a distribution's files a CVE must have been published for their silence about it
+// to decide anything: Debian's tracker leaves a new CVE unchecked, with no package, for days, and Ubuntu triages within days too, so a CVE
+// published since may simply not be in the files yet (an exploited one most of all).
+const DistroTriageGrace = 14 * 24 * time.Hour
+
 // distroUnlisted is the sentence that rules out a distribution's own build whose data never lists the CVE for the device's release
-// (INV-14), ok false when the rule does not apply. Ubuntu and Debian track a CVE for every release it affects (Ubuntu closes a CVE
-// before a later release exists and never adds it), and Grype and Trivy report a distribution's package by its data alone. It applies
-// to a package Ubuntu or Debian built for the device's release (distroDecides, not a build left from another release:
-// otherReleaseBuild), whose data on the box is not waiting (distroWaits), when that distribution's data is fresh and every feed of it
-// holds rows of the release (Vuln.DistroFresh), the CVE reached the box before the oldest of those feeds' last good pulls (ReachedAt:
-// the feeds keep the rows of the CVEs wanted then, so a later one's rows are not on the box yet), and its rows of the CVE are about no
-// build of the package in that release: none at all (distro_not_listed), the package in other releases only (distro_other_releases),
-// or other packages in the release while this package is listed in another release (OpenSSH, listed in 14.04 to 24.04, beside libssh2
-// only in 26.04). When the package is listed in other releases, the installed build is at or above every fixed release they name (as
-// INV-14r reads them): a build left from an older release without its release's mark (kernel 6.8.0-49 of 24.04 on 26.04) is that
-// release's, below its fix. Other packages alone (a binary or flavour named apart, a vendored copy) and a triage keep the pair asked
-// (distroSilence).
+// (INV-14), ok false when the rule does not apply. Ubuntu and Debian track a CVE for every release it affects (Ubuntu closes a CVE before
+// a later release exists and never adds it), and Grype and Trivy report a distribution's package by its data alone. It applies to a
+// package Ubuntu or Debian built for the device's release (distroDecides, not a build left from another release: otherReleaseBuild), whose
+// data on the box is not waiting (distroWaits), when that distribution's data is fresh and every file of it that states rows lists the
+// release (Vuln.DistroFresh), the data tracks the release at the files' content time (trackedWhen: on or after its release day, and
+// before its data's end: after an interim release's end Ubuntu deletes almost all of its data, yet the files still name it), the CVE's
+// id is one a listing can hold (core/cveset: CVE-1999 or later, at most 12 digits), the CVE was published at least DistroTriageGrace before the oldest
+// of those files' content (a CVE published later may not be triaged in them yet; no publication day known, nothing is ruled out), no row
+// of the box names the release for the CVE in any package, and no file lists the CVE for the release at all, in any package
+// and any status (DistroFresh.Listed: the whole files, read at their last parse, not the rows kept for the devices' packages). A CVE a
+// file lists for the release in another package keeps the pair asked (distroSilence: other packages; the package may be named otherwise
+// there). When the package is listed in other releases, the installed build is at or above every fixed release they name (as INV-14r reads
+// them): a build left from an older release without its release's mark (kernel 6.8.0-49 of 24.04 on 26.04) is that release's, below its
+// fix.
 func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 	d := in.pkgDistro
 	if d == nil || d.fixedOnly || d.silenceAsks || d.anyRelease || in.pkgRel == "" || !distroDecides(in, v) ||
@@ -145,24 +153,23 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 		return "", false
 	}
 	fresh, ok := v.DistroFresh[d.id]
-	if _, held := slices.BinarySearch(fresh.Releases, in.pkgRel); !ok || !held || v.ReachedAt.IsZero() || !v.ReachedAt.Before(fresh.Pulled) {
+	if _, coded := cveset.Key(v.CVE); !coded { // an id no listing can hold (core/cveset): its absence from them says nothing
+		return "", false
+	}
+	if _, held := slices.BinarySearch(fresh.Releases, in.pkgRel); !ok || !held || v.Published.IsZero() ||
+		!v.Published.Before(fresh.ContentAt.Add(-DistroTriageGrace)) || !trackedWhen(d.id, in.pkgRel, fresh.ContentAt) || v.listedHere(d.id, in.pkgRel) {
 		return "", false
 	}
 	if _, wait := distroWaits(in, v); wait {
 		return "", false
 	}
 	pkg := d.source(in.pkgSrc)
-	var listed, sameRelease, samePkg bool
+	samePkg := false
 	for _, f := range v.Distro {
-		if f.Distro != d.id {
-			continue
-		}
-		listed = true
 		switch {
-		case f.Release == in.pkgRel && f.Package == pkg:
-			return "", false // a row of the package in the release (being triaged, about another build): it decides or waits
+		case f.Distro != d.id:
 		case f.Release == in.pkgRel:
-			sameRelease = true
+			return "", false // a row of the release, any package: the data lists it there, whatever its listing says
 		case f.Package == pkg:
 			samePkg = true
 		}
@@ -180,8 +187,6 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 				return "", false // below another release's fix: it may be that release's build
 			}
 		}
-	case sameRelease, listed:
-		return "", false // other packages only: this package may be listed under another name
 	}
 	return fmt.Sprintf("The %s security data Vedette keeps has no entry for %s on %s %s%s; %s tracks a CVE for every release it "+
 		"affects, so its build of %s %s on %s is not matched.", d.name, v.CVE, d.name, in.pkgRel, also, d.name, pkg, clean(in.pkgVer),
@@ -390,9 +395,10 @@ func rangeFix(own []Affected) bool {
 	return true
 }
 
-// applyUpdatesRE is the exploited lists' required action that tells to apply the vendor's updates (CISA's "Apply updates per vendor
-// instructions."): the vendor shipped a fix.
-var applyUpdatesRE = regexp.MustCompile(`(?i)^\s*apply updates per vendor instructions`)
+// applyUpdatesRE is the exploited lists' required action that tells to apply the vendor's updates and nothing else (CISA's "Apply
+// updates per vendor instructions."): the vendor shipped a fix. An action that goes on ("… or discontinue use of the product if updates
+// are unavailable") does not say an update exists.
+var applyUpdatesRE = regexp.MustCompile(`(?i)^\s*apply updates per vendor instructions\.?\s*$`)
 
 // fixKnown says some source states that a fix of the line's product exists for v, and how, for the sentence: the rows of the product (own:
 // the rows that name the line) state a fix above every version they state affected (rangeFix), the product's own complete list states

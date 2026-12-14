@@ -87,8 +87,8 @@ test.describe('findings: IT operator', () => {
   test('list: headline matches the rows, status filter, By fix, Closed, an older ?cve= link, open a CVE, Back, reload', async ({ page }) => {
     const errors = collectErrors(page)
     const open = await openCount(page)
-    // the device fixes: a public address is its own External group beside them, counted by the External section and not by these figures
-    const fixCards = page.getByRole('region', { name: 'Open findings by fix' }).getByRole('button', { name: / \d+( CVEs?)?$/ }).filter({ hasNotText: 'External' })
+    // every fix card, a public target's among them: they add up to the open count
+    const fixCards = page.getByRole('region', { name: 'Open findings by fix' }).getByRole('button', { name: / \d+( CVEs?)?$/ })
     const deviceRows = page.getByRole('button', { name: /^Show or hide the findings of / })
     // The headline, the All chip and the fix cards tell the same numbers
     const all = page.getByRole('radio', { name: /^All \d+$/ })

@@ -311,6 +311,7 @@ func (s *Service) ready(ctx context.Context) error {
 		return err
 	}
 	s.learnWindowsReleases(ctx) // The last good list; a helper table never stops the feeds (review r1 L2)
+	s.askListingParse(ctx)
 	s.seeded = true
 	return nil
 }

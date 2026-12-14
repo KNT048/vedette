@@ -33,10 +33,29 @@ type fakeViews struct {
 	reasons map[string][]Reason
 	err     error
 	asked   []string
+	reads   int      // Read calls
+	outside []string // the calls made with no context of a Read
 }
 
-func (f *fakeViews) Views(context.Context) ([]FindingView, error) { return f.vs, f.err }
-func (f *fakeViews) Reasons(_ context.Context, ids []string) (map[string][]Reason, error) {
+// readKey marks a context a Read of fakeViews returned.
+type readKey struct{}
+
+func (f *fakeViews) Read(ctx context.Context) context.Context {
+	f.reads++
+	return context.WithValue(ctx, readKey{}, f.reads)
+}
+
+func (f *fakeViews) Views(ctx context.Context) ([]FindingView, error) {
+	if ctx.Value(readKey{}) == nil {
+		f.outside = append(f.outside, "Views")
+	}
+	return f.vs, f.err
+}
+
+func (f *fakeViews) Reasons(ctx context.Context, ids []string) (map[string][]Reason, error) {
+	if ctx.Value(readKey{}) == nil {
+		f.outside = append(f.outside, "Reasons")
+	}
 	f.asked = append(f.asked, ids...)
 	out := map[string][]Reason{}
 	for _, id := range ids {

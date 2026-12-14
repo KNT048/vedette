@@ -382,3 +382,20 @@ func TestSchemeForAWebPortNmapCouldNotName(t *testing.T) {
 		t.Fatalf("full jobs = %+v", jobs)
 	}
 }
+
+// A deep port's cap keeps the strongest matches: more info matches than the cap (panels, technologies) arrive before a match of the
+// port's exploited CVE and a critical one, and both are kept.
+func TestSanitizeTemplateResults_TheCapKeepsTheStrongestMatches(t *testing.T) {
+	t.Parallel()
+	var in []TemplateResult
+	for i := range maxTemplateRows + 10 {
+		in = append(in, TemplateResult{Port: 443, Template: fmt.Sprintf("some-panel-%d", i), Outcome: OutcomeMatched, Name: "A panel", Severity: "info"})
+	}
+	in = append(in,
+		TemplateResult{Port: 443, Template: "some-unauth-api", Outcome: OutcomeMatched, Name: "An API without authentication", Severity: "critical"},
+		TemplateResult{Port: 443, Template: "CVE-2024-3400", CVE: "CVE-2024-3400", Outcome: OutcomeMatched})
+	got, notKept := sanitizeTemplateResults(in, []TemplateJob{{Port: 443, Depth: DepthFull, CVEs: []string{"CVE-2024-3400"}}})
+	if len(got) != maxTemplateRows || notKept != 12 || got[0].CVE != "CVE-2024-3400" || got[1].Template != "some-unauth-api" {
+		t.Fatalf("kept %d, not kept %d, first %+v, second %+v", len(got), notKept, got[0], got[1])
+	}
+}

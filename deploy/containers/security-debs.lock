@@ -8,6 +8,9 @@
 # The hashes are those of the Packages index of trixie-security as apt verified it with the base's Debian archive key, and the
 # snapshot is one at which snapshot.debian.org serves the same bytes.
 #
+# A package may ship conffiles, files outside /usr and maintainer scripts only as the base already has them (security-deb.sh checks
+# it byte for byte and runs no script): its comment below says what the scripts' upgrade path would do and why the image needs none of it.
+#
 # Add an update: one line here, and the package's name in the two Debian rows of THIRD_PARTY_NOTICES.md.
 # Retire one: the build fails once a re-pinned DEBIAN_IMAGE carries the pinned version or a newer one; delete its line here and its
 # name from those rows. Nothing else names a package of this file.
@@ -17,3 +20,9 @@ libzstd1 libzstd 1.5.7+dfsg-1+deb13u1 20261125T074405Z 23a6f8a774d5dceda5f759b4e
 # CVE-2026-107494 and CVE-2026-124709 (HIGH), read on 2026-12-04 (every package of the source that the base holds)
 libssl3t64 openssl 3.5.10-1~deb13u1 20261204T051318Z 0637cf06d62cb22ef7b285b2e9b43a2ad6c27efcd6cc477e4b17115ded573031 4b4eaf64e5c5eccbbd561f30620f4e37e66b32de0cde5f90c7c44f5c2a42fc56
 openssl-provider-legacy openssl 3.5.10-1~deb13u1 20261204T051318Z 15c713d20c7a6793d71cd1fc701410d4dd263ca4dd993361387dce1d48bb0bda 2ed2256deb20080a662c1e503c2b6000f21b11d9930c59dc93ce9b379fc76e2f
+# CVE-2026-136270 (HIGH, DSA-6693-1), read on 2026-12-11 (every package of the source that the base holds). Their conffiles and
+# maintainer scripts are the base's own, byte for byte. On an upgrade from 2.41 the scripts would re-add the two diversions the base
+# already has, check the kernel version, re-execute a running systemd and run ldconfig: an image has no running service, and the paths
+# of the libraries are the base's, so its ld.so.cache stays right (images-check and honeypot-check regenerate one and compare).
+libc6 glibc 2.41-12+deb13u6 20261208T173612Z e9bb3497fa0def62266ef6300d07ce830ef52d52922352723417d3719ef87f0e ebcfd639bfc151e63d4826ea573aebc2a1cda2e0558b544fe712ea0fbd58ac30
+libc-bin glibc 2.41-12+deb13u6 20261208T173612Z dd40c7d860e114b554160c0c2834b91dd2d8f01d0ed20c7c429621aee15dd3b0 4974b72a1dbe563e3331c9072a670707773bd4c416cb06d3aad7c1962703e468

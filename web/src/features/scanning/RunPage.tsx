@@ -14,10 +14,10 @@ import { fmtDateTime, fmtNumber } from '@/lib/format'
 import { useNavPlace } from '@/lib/navPlace'
 import { useForecast, useRun, useRunAction } from './api'
 import { ForecastLine, isRefused } from './ForecastLine'
-import { useScanNode } from '@/features/exposure/api'
+import { useScanNode, useScanReport } from '@/features/exposure/api'
 import { useCan } from '@/lib/session'
 import { fromScans, laneEngine, runHref, runPlace, runsHref, SCANS, type RunPlace } from './places'
-import { RunBar, RunStateChip, tallySteps, useKindLabel, useStartedBy, useStepsLine } from './RunParts'
+import { RunBar, RunStateChip, leftOutBySettings, tallySteps, useKindLabel, useStartedBy, useStepsLine } from './RunParts'
 import { RunSteps } from './RunSteps'
 import { runMoves, runWaits } from './api'
 import type { Run, RunDetail, RunItem } from './types'
@@ -158,6 +158,15 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
   const outcome = (o: string) => (r.module === 'scan' ? ts(`result.${o}`, { defaultValue: '' }) : '') || t(`runs.outcome.${o}`, { defaultValue: o })
   // an external scan's report leads its page (#1516); the steps, items and log fold below it. Read again when the run's state changes.
   const report = r.kind === 'exposure_scan'
+  // the steps the run's own settings left out: named under the steps line, and each links to where those settings are changed (the
+  // target's automatic scan settings, or its scan settings; the report says which set the run used)
+  const leftOut = r.steps.filter(leftOutBySettings)
+  const set = useScanReport(r.id, report && leftOut.length > 0).data?.set
+  const target = r.subject?.kind === 'target' ? r.subject.id : null
+  const settings = target && leftOut.length > 0
+    ? set === 'automatic' ? { to: `/exposure/${encodeURIComponent(target)}?tab=scans#auto-scan`, text: t('runs.changeAutoSettings') }
+    : { to: `/exposure/${encodeURIComponent(target)}?tab=scans`, text: t('runs.changeScanSettings') }
+    : null
   // a run that ended and has steps is told by its steps (tallySteps); a run that goes on, waits, or counts no steps by the box's line
   const ended = !runMoves(r.status) && !runWaits(r.status)
   // a run that ended partly done because steps did not run is told by its steps too: each says why, so the box's line would repeat it
@@ -174,6 +183,7 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
               say what ran, so a "Done" never covers a step that did not run */}
           <span className="text-meta">{showSummary ? r.summary : stepsLine(r.steps, r.steps_not_run, true)}</span>
         </div>
+        {ended && leftOut.length > 0 ? <p className="text-meta text-muted">{t('runs.stepsLeftOut', { list: leftOut.map((s) => s.name).join(', ') })}</p> : null}
         {ended && !showSummary && r.status === 'done' && r.error ? <p className="text-meta text-warn">{r.error}</p> : null}
         {/* a run that ended otherwise keeps the box's line (why it stopped or failed) and adds what its steps did */}
         {ended && showSummary && r.steps.length > 1 ? <p className="text-meta text-muted">{stepsLine(r.steps, r.steps_not_run)}</p> : null}
@@ -194,7 +204,7 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
       {r.steps.length > 1 || r.steps.some((s) => s.note) ? (
         <Part id="run-steps" title={report ? t('runs.stepsCount', { count: r.steps.length }) : t('runs.steps')} fold={report}>
           <Card flush>
-            <RunSteps steps={r.steps} engine={laneEngine(r.lane)} label={t('runs.stepsOf', { title: r.title })} />
+            <RunSteps steps={r.steps} engine={laneEngine(r.lane)} settings={settings} label={t('runs.stepsOf', { title: r.title })} />
           </Card>
         </Part>
       ) : null}

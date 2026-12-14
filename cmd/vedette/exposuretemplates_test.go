@@ -178,3 +178,46 @@ func TestExposureTemplateJobsShareTheBoundFromTheirGrant(t *testing.T) {
 		}
 	})
 }
+
+// A port nuclei gave up as unresponsive in a run says nothing of what is clear there: a device that answered a few templates and then
+// died leaves no-match lines without an error, so every result of that run carries GaveUp and none of them is a template that ran to
+// the end and found nothing (exposure's TemplatesCovered). A run on a port that kept answering covers its no-match templates.
+func TestExposureTemplatesAPortNucleiGaveUpCoversNothing(t *testing.T) {
+	t.Parallel()
+	run := func(gaveUp bool) exposure.TemplateScan {
+		t.Helper()
+		f := &templatesFake{}
+		f.answer = func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+			o := nucleiOnOnePort(r, func(int) bool { return false }) // every template printed a line with no error and no match
+			if gaveUp {
+				addr := fmt.Sprintf("%s:%d", r.Targets[0].Host, r.Targets[0].Port)
+				o.HostErrors = []nucleiout.HostError{{Target: addr, Errors: r.MaxHostErrors, Unreachable: true}}
+			}
+			return o
+		}
+		st := fullTarget(true)
+		st.Mode = modeAllGroups
+		got, err := f.scanner().ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{fullJobOf()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Results) == 0 {
+			t.Fatal("no result")
+		}
+		return got
+	}
+	jobs := []exposure.TemplateJob{fullJobOf()}
+	dead := run(true)
+	for _, r := range dead.Results {
+		if !r.GaveUp || r.Outcome != exposure.OutcomeNoMatch {
+			t.Fatalf("a result of the run nuclei gave the port up in: %+v", r)
+		}
+	}
+	if got := exposure.TemplatesCovered(ownPublicIP, jobs, dead); len(got) != 0 {
+		t.Fatalf("%d templates of a port nuclei gave up are taken as clear: %v", len(got), got[:min(3, len(got))])
+	}
+	alive := run(false)
+	if got := exposure.TemplatesCovered(ownPublicIP, jobs, alive); len(got) != len(alive.Results) {
+		t.Fatalf("%d of %d templates of a port that kept answering are taken as clear", len(got), len(alive.Results))
+	}
+}

@@ -70,7 +70,7 @@ func (h *FindingHandlers) FindingsGetFindingsHandled(ctx context.Context, p oas.
 	}
 	f := HandledFilter{Q: p.Q.Or(""), Resolutions: rs, Device: p.Device.Or(""), From: p.From.Or(time.Time{}), To: p.To.Or(time.Time{}),
 		Corrections: p.Corrections.Or("") == "true"}
-	out, err := h.svc.Handled(ctx, f, ParsePage(p.Offset.Or(""), p.Limit.Or("")))
+	out, err := h.svc.Handled(h.pub(ctx), f, ParsePage(p.Offset.Or(""), p.Limit.Or("")))
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
@@ -88,7 +88,7 @@ func (h *FindingHandlers) FindingsGetFindingsOverview(ctx context.Context) (*oas
 
 // FindingsGetFindingsIDView implements findings_get_findings_id_view.
 func (h *FindingHandlers) FindingsGetFindingsIDView(ctx context.Context, p oas.FindingsGetFindingsIDViewParams) (*oas.FindingsGetFindingsIDViewOK, error) {
-	v, err := h.svc.View(ctx, p.ID)
+	v, err := h.svc.View(h.pub(ctx), p.ID)
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
@@ -114,6 +114,13 @@ func (h *FindingHandlers) FindingsPostFindingsHandle(ctx context.Context, req *o
 	}
 	device, fix := req.Device.Or(""), req.Fix.Or("")
 	ids := req.Ids
+	public, err := publicIDs(ids)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	if public || isPublic(device) { // a public target's findings: the whole request goes to External exposure
+		ctx = h.pub(ctx)
+	}
 	switch {
 	case len(ids) > 0 && (device != "" || fix != "" || req.Software.Or("") != ""):
 		return nil, apierr.Invalid("Name the findings by their ids, or by a device and one of its fixes, not both.")
@@ -130,6 +137,9 @@ func (h *FindingHandlers) FindingsPostFindingsHandle(ctx context.Context, req *o
 		if len(ids) > MaxBulk {
 			return nil, ToAPIError(ErrFixTooBig)
 		}
+	}
+	if public || isPublic(device) {
+		return h.handlePublic(ctx, ids, req, p.Email)
 	}
 	res := Resolution(req.Resolution)
 	until, review := req.Until.Or(time.Time{}), req.Review.Or(time.Time{})
@@ -167,6 +177,13 @@ func (h *FindingHandlers) FindingsPostFindingsMitigationPorts(ctx context.Contex
 	if _, ok := server.PrincipalFrom(ctx); !ok {
 		return nil, apierr.Unauthenticated()
 	}
+	public, err := publicIDs(req.Ids)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	if public { // a public target has no ports Vedette checks
+		return nil, refusePublic(req.Ids[0])
+	}
 	c, err := h.svc.MitigationPorts(ctx, req.Ids)
 	if err != nil {
 		return nil, ToAPIError(err)
@@ -188,6 +205,13 @@ func (h *FindingHandlers) FindingsPostFindingsIDReopen(ctx context.Context, req 
 	if err := cleanNote(req.Note); err != nil {
 		return nil, err
 	}
+	if isPublic(params.ID) { // exposure keeps no note of a reopening: the note is not kept
+		v, err := h.reopenPublic(ctx, params.ID, p.Email)
+		if err != nil {
+			return nil, ToAPIError(err)
+		}
+		return Into[oas.FindingsPostFindingsIDReopenOK](v.JSON())
+	}
 	if _, err := h.svc.Reopen(ctx, params.ID, req.Note, p.Email); err != nil {
 		return nil, ToAPIError(err)
 	}
@@ -207,6 +231,9 @@ func (h *FindingHandlers) FindingsPostFindingsIDVerify(ctx context.Context, req 
 	if err := cleanNote(req.Note); err != nil {
 		return nil, err
 	}
+	if err := refusePublic(params.ID); err != nil {
+		return nil, err
+	}
 	if _, err := h.svc.Verify(ctx, params.ID, req.Note, p.Email); err != nil {
 		return nil, ToAPIError(err)
 	}
@@ -223,6 +250,9 @@ func (h *FindingHandlers) FindingsPostFindingsIDUnverify(ctx context.Context, pa
 	p, ok := server.PrincipalFrom(ctx)
 	if !ok {
 		return nil, apierr.Unauthenticated()
+	}
+	if err := refusePublic(params.ID); err != nil {
+		return nil, err
 	}
 	if _, err := h.svc.Unverify(ctx, params.ID, p.Email); err != nil {
 		return nil, ToAPIError(err)

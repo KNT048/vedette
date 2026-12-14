@@ -111,8 +111,10 @@ func (f aiFacts) CVE(ctx context.Context, id string) (ai.CVEFacts, bool, error) 
 	return out, true, nil
 }
 
+// AffectedAssets is the devices and public targets of External exposure with an open finding of cve (one read of the public issues,
+// as Home counts them).
 func (f aiFacts) AffectedAssets(ctx context.Context, cve string) ([]ai.AssetFact, error) {
-	open, err := f.cases.Many(ctx, findings.ViewFilter{CVE: cve, OpenOnly: true})
+	open, err := f.cases.Many(f.cases.findings.WithPublic(ctx), findings.ViewFilter{CVE: cve, OpenOnly: true})
 	if err != nil || len(open) == 0 {
 		return nil, err
 	}
@@ -132,6 +134,11 @@ func (f aiFacts) AffectedAssets(ctx context.Context, cve string) ([]ai.AssetFact
 	}
 	out := make([]ai.AssetFact, 0, len(open))
 	for _, c := range open {
+		if t := c.View.Device; t.Public != nil { // a public target: no device of the inventory, named by its address
+			out = append(out, ai.AssetFact{Name: aiVal(t.Name, 64), IP: aiPublicIP(t), Kind: aiPublicKind(t), Basis: aiBasisWord(c.View.Finding),
+				Status: aiOpenWord(c.View.Finding), Fix: c.FixText(), Confirmation: c.ConfirmText()})
+			continue
+		}
 		a, ok := assets[c.View.Finding.AssetID]
 		if !ok || a.Ignored { // a device a person ignored is left out, as on every list
 			continue
@@ -144,6 +151,22 @@ func (f aiFacts) AffectedAssets(ctx context.Context, cve string) ([]ai.AssetFact
 			Fix: c.FixText(), Confirmation: c.ConfirmText(), IsBox: a.ID == box && box != ""})
 	}
 	return out, nil
+}
+
+// aiPublicIP is the IP address of a public target ("" for a domain).
+func aiPublicIP(a findings.AssetView) string {
+	if a.Public.Kind == "ip" {
+		return a.Public.Value
+	}
+	return ""
+}
+
+// aiPublicKind is the kind of a public target in the tools' words.
+func aiPublicKind(a findings.AssetView) string {
+	if a.Public.Kind == "ip" {
+		return "public IP address"
+	}
+	return "public domain"
 }
 
 // aiOpenWord is "confirmed" for an open finding a safe check, the device itself or a person confirmed, else "suspected": the words the
@@ -971,6 +994,8 @@ func aiFindingRow(c findingCase, devs map[string]inventory.Device) ai.FindingRow
 	}
 	if d, ok := devs[f.AssetID]; ok {
 		row.Asset, row.AssetIP = aiDeviceName(d), d.IP
+	} else if t := c.View.Device; t.Public != nil { // a public target of External exposure: named by its address
+		row.Asset, row.AssetIP = aiVal(t.Name, 64), aiPublicIP(t)
 	}
 	if f.Evidence != nil {
 		row.Evidence = f.Evidence.Summary
@@ -1005,8 +1030,10 @@ func aiConfidence(f findings.Finding) float64 {
 	return findings.ConfVersion
 }
 
+// Findings is every finding as list_findings searches it: the devices' and the public targets' of External exposure (one read of the
+// public issues, as Home counts them).
 func (a aiAsk) Findings(ctx context.Context) ([]ai.FindingRow, error) {
-	vs, err := a.findings.Views(ctx, findings.ViewFilter{})
+	vs, err := a.findings.Views(a.findings.WithPublic(ctx), findings.ViewFilter{})
 	if err != nil {
 		return nil, fmt.Errorf("ai ask: findings: %w", err)
 	}
@@ -1021,8 +1048,9 @@ func (a aiAsk) Findings(ctx context.Context) ([]ai.FindingRow, error) {
 	return out, nil
 }
 
+// Finding is one finding as get_finding reads it: a public target's too (list_findings names it).
 func (a aiAsk) Finding(ctx context.Context, id string) (ai.FindingRow, bool, error) {
-	c, err := a.cases.One(ctx, id)
+	c, err := a.cases.One(a.findings.WithPublic(ctx), id)
 	if errors.Is(err, findings.ErrNotFound) {
 		return ai.FindingRow{}, false, nil
 	}

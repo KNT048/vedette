@@ -270,7 +270,9 @@ func TestBinaryDependencies(t *testing.T) {
 func TestUsageAndUnknownCommand(t *testing.T) {
 	t.Parallel()
 	log := slog.New(slog.DiscardHandler)
-	for _, args := range [][]string{nil, {"passive"}, {"healthcheck"}, {"active", "stray"}, {"active", "--creds", "/nonexistent/sensor.pem"},
+	// healthcheck with no argument is a valid command whose answer depends on the heartbeat file (another test process on the same
+	// machine may write the default one): only its usage error belongs here; health_test.go checks the heartbeat itself.
+	for _, args := range [][]string{nil, {"passive"}, {"healthcheck", "stray"}, {"active", "stray"}, {"active", "--creds", "/nonexistent/sensor.pem"},
 		{"passive", "stray"}, {"passive", "--bogus"}, {"passive", "--creds", "/nonexistent/sensor.pem"}, {"passive", "--nmap", "/usr/bin/nmap"}} {
 		if err := run(t.Context(), args, &bytes.Buffer{}, log); err == nil {
 			t.Errorf("run(%q) succeeded", args)

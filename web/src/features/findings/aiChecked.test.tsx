@@ -14,7 +14,7 @@ const T = { timeout: 8000 }
 
 describe('AI checked', () => {
   it('a finding confirmed from an AI proposal says so on its page, with the pages and the model', async () => {
-    renderApp('/devices/a-srvacc?tab=findings')
+    renderApp('/devices/a-srvacc?tab=possible')
     const section = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     for (const b of await within(section).findAllByRole('button', { expanded: false }, T)) await userEvent.click(b) // the software line opens onto its CVEs
     await userEvent.click(await within(section).findByRole('button', { name: 'Accept: CVE-2026-245501 affects SRV-ACCOUNTS' }, T))

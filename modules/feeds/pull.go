@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/orgtime"
@@ -153,6 +154,10 @@ type pullPlan struct {
 	distroKEV  map[string]bool // the CISA list's CVEs: only their changed rows are news for findings
 	distroKeep []string        // the packages and releases the tier rows were kept for (distroKeep); nil: no tier row
 	hasDistro  bool
+	// distroListed is what the whole file lists for each release (DistroResult.Listed), stored with distroContentAt; nil for a feed
+	// whose file states no rows of a release (feeds_distro_listed keeps what it had)
+	distroListed    map[string]cveset.Set
+	distroContentAt time.Time
 
 	epssAll    []EPSSAllScore // epss-all: every CVE's score, written in chunks (applyEPSSAll)
 	hasEPSSAll bool
@@ -647,6 +652,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				}
 				if _, err = tx.ExecContext(ctx, `UPDATE feeds_source SET distro_packages = ? WHERE id = ?`, kept, src.ID); err != nil {
 					return fmt.Errorf("feeds: distro print: %w", err)
+				}
+				if p.distroListed != nil {
+					if err := writeDistroListed(ctx, tx, src.ID, distroOfFeed[src.ID], p.distroListed, p.distroContentAt); err != nil {
+						return err
+					}
 				}
 			case p.hasSignals:
 				if err := applyPublicSignals(ctx, tx, p.out.Finished, src.ID, p.signals); err != nil {

@@ -19,8 +19,8 @@ const row = (cve: string, over: Partial<PossibleRow> = {}): PossibleRow => ({
   cause: 'distro_silent', held: null, older_build: null, distro_pending: true, distro: { distribution: 'Ubuntu', release: '26.04' }, deferred: null, ...over,
 })
 const ubuntu = (over: Partial<PossibleCounts['distro_waiting'][number]> = {}): PossibleCounts['distro_waiting'][number] => ({
-  distribution: 'Ubuntu', release: '26.04', count: 603, exploited: 1, device_count: 3,
-  packages: [{ name: 'linux', count: 419 }, { name: 'busybox', count: 36 }, { name: 'python3.14', count: 22 }], packages_total: 14, ...over,
+  distribution: 'Ubuntu', release: '26.04', count: 603, exploited: 2, device_count: 3,
+  packages: [{ name: 'linux', count: 419, exploited: 1 }, { name: 'busybox', count: 36, exploited: 0 }, { name: 'python3.14', count: 22, exploited: 0 }, { name: 'curl', count: 1, exploited: 1 }], packages_total: 14, ...over,
 })
 const serve = (items: PossibleRow[], groups: PossibleCounts['distro_waiting']) => server.use(
   http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items, total: items.length, counts: { ...possibleCounts(), distro_pending: groups.reduce((n, g) => n + g.count, 0), distro_waiting: groups } })),
@@ -35,7 +35,7 @@ describe('CVEs the distribution has not assessed', () => {
     renderApp('/devices/a-web01?tab=findings')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     const line = await within(s).findByTestId('distro-waiting-line', {}, T)
-    expect(line).toHaveTextContent("Ubuntu has not assessed 602 CVEs for 26.04 yet. Vedette checks Ubuntu's data daily.")
+    expect(line).toHaveTextContent("Ubuntu has not assessed 601 CVEs for 26.04 yet. Vedette checks Ubuntu's data daily.")
     // the CVEs of the count line have no row; the exploited one has, above the line, saying who is still assessing it
     expect(within(s).queryByRole('button', { name: 'Open CVE-2026-9001' })).toBeNull()
     await userEvent.click((await within(s).findByText('Kernel 7.0.0')).closest('button')!)
@@ -47,7 +47,7 @@ describe('CVEs the distribution has not assessed', () => {
     expect(within(line).queryByRole('button', { name: /Mark|Answer/ })).toBeNull()
     expect(line).not.toHaveTextContent('Critical')
     await userEvent.click(within(line).getByRole('button'))
-    expect(line).toHaveTextContent('linux 419 · busybox 36 · python3.14 22 · and 11 more')
+    expect(line).toHaveTextContent('linux 418 · busybox 36 · python3.14 22 · and 10 more')
   })
 
   it('the software line header takes severity and exploited counts from rows that are not waiting', async () => {
@@ -77,10 +77,10 @@ describe('CVEs the distribution has not assessed', () => {
   })
 
   it('Needs review across devices: one line per distribution and release with the devices it is on', async () => {
-    serve(waitingRows, [ubuntu(), ubuntu({ distribution: 'Debian', release: '12', count: 20, exploited: 0, device_count: 1, packages: [{ name: 'openssl', count: 20 }], packages_total: 1 })])
+    serve(waitingRows, [ubuntu(), ubuntu({ distribution: 'Debian', release: '12', count: 20, exploited: 0, device_count: 1, packages: [{ name: 'openssl', count: 20, exploited: 0 }], packages_total: 1 })])
     renderApp('/findings?tab=review&show=waiting')
     const lines = await screen.findAllByTestId('distro-waiting-line', {}, T)
-    expect(lines.map((l) => l.textContent)).toEqual(['Ubuntu 26.04: 602 CVEs not assessed on 3 devices', 'Debian 12: 20 CVEs not assessed on 1 device'])
+    expect(lines.map((l) => l.textContent)).toEqual(['Ubuntu 26.04: 601 CVEs not assessed on 3 devices', 'Debian 12: 20 CVEs not assessed on 1 device'])
   })
 
   it('an exploited CVE names the distribution and release of its own row; the device page link says what the CVEs wait on', async () => {

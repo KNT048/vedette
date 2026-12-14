@@ -217,6 +217,8 @@ function DistroCountLines({ groups, devices }: { groups: DistroGroup[]; devices:
         const isOpen = open.has(key)
         // the exploited ones are rows of their own: each CVE is counted once
         const left = g.count - g.exploited
+        // each package's exploited CVEs are rows of their own too: a package with none left is not named
+        const packages = g.packages.map((p) => ({ name: p.name, left: p.count - p.exploited })).filter((p) => p.left > 0).sort((x, y) => y.left - x.left)
         const cves = t('nr.distro.cves', { count: left, n: fmt(left) })
         return (
           <div key={key} className="rounded-md border border-rule px-3 py-2 text-sm" data-testid="distro-waiting-line">
@@ -228,7 +230,7 @@ function DistroCountLines({ groups, devices }: { groups: DistroGroup[]; devices:
             {isOpen ? (
               <div className="mt-2 grid gap-1 pl-6 text-meta text-muted">
                 {devices ? <p>{t('nr.distro.daily', { distro: g.distribution })}</p> : null}
-                <p>{g.packages.map((p) => `${p.name} ${fmt(p.count)}`).join(' · ')}{g.packages_total > g.packages.length ? ` · ${t('nr.distro.more', { n: fmt(g.packages_total - g.packages.length) })}` : ''}</p>
+                <p>{packages.map((p) => `${p.name} ${fmt(p.left)}`).join(' · ')}{g.packages_total > g.packages.length ? ` · ${t('nr.distro.more', { n: fmt(g.packages_total - g.packages.length) })}` : ''}</p>
               </div>
             ) : null}
           </div>

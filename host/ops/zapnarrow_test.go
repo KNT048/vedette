@@ -28,7 +28,7 @@ var zapFixedPathRules = []int{10045, 40028, 40029, 40032, 40034, 40035, 40042}
 // The disruptive rules per class: denial of service, and the checks that may change data (with the ones that make the server fetch
 // something elsewhere).
 var (
-	zapDoSRules    = []int{20015, 30001, 30002, 40044}
+	zapDoSRules    = []int{20015, 30001, 30002, 40019, 40020, 40021, 40022, 40044}
 	zapChangeRules = []int{7, 40014, 40016, 40017, 90026, 90034}
 )
 

@@ -766,7 +766,7 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 			}
 			continue
 		}
-		var entry io.Reader = io.LimitReader(tr, distroMaxEntry)
+		entry := io.Reader(io.LimitReader(tr, distroMaxEntry))
 		switch {
 		case lister != nil && !want(m[1]): // only what it lists: scanned as it streams
 			if h.Size == 0 { // an empty entry states nothing of its CVE, not that no release has it

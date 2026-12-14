@@ -808,7 +808,7 @@ type CatalogueProduct struct {
 // one of the exploited lists.
 func (s *Store) CatalogueProducts(ctx context.Context) ([]CatalogueProduct, error) {
 	q := `SELECT r.vendor, r.product, r.cpe = '', count(DISTINCT r.cve), count(DISTINCT k.cve), 0 FROM feeds_cve_range r
-		LEFT JOIN (SELECT DISTINCT cve FROM feeds_kev) k ON k.cve = r.cve GROUP BY 1, 2, 3
+		LEFT JOIN (SELECT DISTINCT cve FROM feeds_kev) k ON k.cve = r.cve WHERE r.vendor NOT IN ('wordpressplugin', 'wordpresstheme') GROUP BY 1, 2, 3
 		UNION ALL
 		SELECT vendor, product, 1, count(DISTINCT cve), count(DISTINCT cve), 1 FROM feeds_kev WHERE vendor <> '' AND product <> '' GROUP BY 1, 2`
 	rows, err := s.db.Reader().QueryContext(ctx, q)
@@ -1575,6 +1575,13 @@ func (s *Store) kevAffected(ctx context.Context, only ...string) (map[string][]A
 			out[cve] = append(out[cve], r)
 		}
 	}
+	slugRows, _, err := kevSlugView(ctx, db, only...) // the plugins and themes the record names by folder (cverecord_wp.go)
+	if err != nil {
+		return nil, err
+	}
+	for cve, rs := range slugRows {
+		out[cve] = append(out[cve], rs...)
+	}
 	cf, cargs := onlyCVEs("c.cve", only)
 	answered, err := stringSet(ctx, db, `SELECT c.cve FROM feeds_cve c WHERE c.nvd_at IS NOT NULL AND c.nvd_status <> 'Rejected'
 AND c.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))`+cf, cargs...)
@@ -1629,6 +1636,15 @@ func (s *Store) rangesFromCVEOrg(ctx context.Context, only ...string) (map[strin
 	_, src, nvd, err := kevRecordView(ctx, s.db.Reader(), only...)
 	for cve := range nvd {
 		delete(src, cve) // NVD's rows lead: the record's are read beside them
+	}
+	if err != nil {
+		return src, err
+	}
+	slugRows, slugNVD, err := kevSlugView(ctx, s.db.Reader(), only...)
+	for cve := range slugRows {
+		if _, has := src[cve]; !has && !nvd[cve] && !slugNVD[cve] {
+			src[cve] = rangesCVEOrgPartial // a third party's folder rows: findings may raise a match on them, never close one
+		}
 	}
 	return src, err
 }

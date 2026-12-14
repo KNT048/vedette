@@ -243,7 +243,7 @@ func ParseCVERecord(data []byte, cve string) (CVERecord, error) {
 			out.SSVC = ssvcOf(c)
 		}
 	}
-	out.Ranges, out.Skipped, out.StatedDropped = recordRanges(cve, out.Assigner, out.Description, cna.Affected, r.Containers.ADP)
+	out.Ranges, out.Skipped, out.StatedDropped = recordRanges(cve, out.Assigner, out.Description, cna.Affected, r.Containers.ADP, newWPHints(refURLs(out.Refs)))
 	return out, nil
 }
 
@@ -370,4 +370,13 @@ func ssvcOf(c rawContainer) SSVC {
 		return s
 	}
 	return s
+}
+
+// refURLs is the addresses of references.
+func refURLs(refs []RecordRef) []string {
+	out := make([]string, len(refs))
+	for i, r := range refs {
+		out[i] = r.URL
+	}
+	return out
 }

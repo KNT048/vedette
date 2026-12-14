@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -110,7 +111,7 @@ var refPatterns = []refPattern{
 // Patchstack); ok is false when none names one or two name different folders.
 func SlugFromRefs(urls []string) (kind, slug string, ok bool) {
 	for _, raw := range urls {
-		k, s, found := slugOf(raw)
+		k, s, found, _ := slugOf(raw)
 		if !found {
 			continue
 		}
@@ -122,13 +123,41 @@ func SlugFromRefs(urls []string) (kind, slug string, ok bool) {
 	return kind, slug, slug != ""
 }
 
-func slugOf(raw string) (kind, slug string, ok bool) {
+// RefSlug is one folder a reference names: Explicit says the address itself states the kind (a wordpress.org plugins or themes
+// page, a Trac, Wordfence's or Patchstack's plugin or theme path), not Patchstack's short forms, where the kind is a guess.
+type RefSlug struct {
+	Kind, Slug string
+	Explicit   bool
+}
+
+// RefSlugs is every distinct folder (and kind) the reference URLs name, in order of first appearance.
+func RefSlugs(urls []string) []RefSlug {
+	var out []RefSlug
+	for _, raw := range urls {
+		k, s, found, explicit := slugOf(raw)
+		if !found {
+			continue
+		}
+		i := slices.IndexFunc(out, func(r RefSlug) bool { return r.Kind == k && r.Slug == s })
+		if i < 0 {
+			out = append(out, RefSlug{Kind: k, Slug: s, Explicit: explicit})
+		} else {
+			out[i].Explicit = out[i].Explicit || explicit
+		}
+	}
+	return out
+}
+
+// ValidSlug says s is a folder name the scan may ask a site about.
+func ValidSlug(s string) bool { return slugRE.MatchString(s) && !forbiddenSlug[s] }
+
+func slugOf(raw string) (kind, slug string, ok, explicit bool) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return "", "", false
+		return "", "", false, false
 	}
 	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
-	for _, p := range refPatterns {
+	for i, p := range refPatterns {
 		if p.host != host {
 			continue
 		}
@@ -138,16 +167,18 @@ func slugOf(raw string) (kind, slug string, ok bool) {
 		}
 		s := strings.ToLower(m[1])
 		if forbiddenSlug[s] || !slugRE.MatchString(s) {
-			return "", "", false
+			return "", "", false, false
 		}
 		kind := p.kind
+		explicit := i < len(refPatterns)-1 // the last pattern is Patchstack's short form of either kind
 		if p.host == "patchstack.com" && strings.HasPrefix(m[0], "/database/vulnerability/") {
+			explicit = false
 			// the short form names the kind only in the title that follows the folder ("wordpress-xstore-theme-9-3-5-...")
 			if strings.Contains(strings.TrimPrefix(u.Path, m[0]), "-theme-") {
 				kind = KindTheme
 			}
 		}
-		return kind, s, true
+		return kind, s, true, explicit
 	}
-	return "", "", false
+	return "", "", false, false
 }

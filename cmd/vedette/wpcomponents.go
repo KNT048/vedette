@@ -9,6 +9,7 @@ import (
 
 	"github.com/knt048/vedette/content/wpcomponents"
 	"github.com/knt048/vedette/modules/exposure"
+	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/scan/surface"
 )
@@ -60,6 +61,7 @@ func wordPressPlan(vulns []findings.Vuln, refs map[string][]string, lookup func(
 		}
 	}
 	plan := wpPlan{CPEs: map[string][]string{wpCoreKey: {wpCoreCPE}}}
+	curatedKeys := map[string]bool{} // folders the table, NVD's names or a CVE's references give (the others only a record names)
 	add := func(key, name string) {
 		if !slices.Contains(plan.CPEs[key], name) {
 			plan.CPEs[key] = append(plan.CPEs[key], name)
@@ -81,7 +83,9 @@ func wordPressPlan(vulns []findings.Vuln, refs map[string][]string, lookup func(
 			continue
 		}
 		kind, slug, ok := "", "", false
-		if c, found := lookup(k.vendor, k.product, k.edition); found {
+		if feeds.IsWordPressSlugVendor(k.vendor) && k.edition == "" {
+			kind, slug, ok = strings.TrimPrefix(k.vendor, "wordpress"), k.product, true
+		} else if c, found := lookup(k.vendor, k.product, k.edition); found {
 			kind, slug, ok = c.Kind, c.Slug, true
 		} else {
 			for _, id := range ids {
@@ -95,6 +99,9 @@ func wordPressPlan(vulns []findings.Vuln, refs map[string][]string, lookup func(
 			plan.None++
 		case ok && (kind == wpcomponents.KindPlugin || kind == wpcomponents.KindTheme) && slug != "":
 			key := kind + ":" + slug
+			if !feeds.IsWordPressSlugVendor(k.vendor) {
+				curatedKeys[key] = true
+			}
 			if _, seen := plan.CPEs[key]; !seen {
 				plan.Asks = append(plan.Asks, surface.WPComponent{Kind: kind, Slug: slug})
 			}
@@ -102,6 +109,9 @@ func wordPressPlan(vulns []findings.Vuln, refs map[string][]string, lookup func(
 		default:
 			plan.Missing = append(plan.Missing, wpUnresolved{Vendor: k.vendor, Product: k.product, Edition: k.edition, CVEs: ids})
 		}
+	}
+	for i, a := range plan.Asks { // a folder only a record names is asked about when the site's pages link to it
+		plan.Asks[i].OnlyIfLinked = !curatedKeys[a.Kind+":"+a.Slug]
 	}
 	slices.SortFunc(plan.Asks, func(a, b surface.WPComponent) int {
 		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Slug, b.Slug))
@@ -159,7 +169,10 @@ func buildWordPressPlan(ctx context.Context, vulns func(context.Context) ([]find
 	}
 	var ids []string
 	for _, v := range list {
-		if slices.ContainsFunc(v.Affected, func(a findings.Affected) bool { _, ok := wpProduct(a.CPE); return ok }) {
+		if slices.ContainsFunc(v.Affected, func(a findings.Affected) bool {
+			p, ok := wpProduct(a.CPE)
+			return ok && !feeds.IsWordPressSlugVendor(p[0])
+		}) {
 			ids = append(ids, v.CVE)
 		}
 	}

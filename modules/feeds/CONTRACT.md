@@ -502,8 +502,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   order strictly inside the range by their leading numbers (a hotfix build "3.0.5-h2" beside "3.0.5", a commit), a product with a
   version scheme, or more changes than `recordMaxVersions` in the whole entry (its versions together) leave the entry unread, as before (its product's rows `record-lost`). A
   WordPress add-on's entry (a CNA that writes them, Patchstack, WPScan or Wordfence, or a collection on wordpress.org, ThemeForest or
-  CodeCanyon, `wordpressEntry`) keeps the reading of reader `ranges-20`: its product's name can be a device's software's ("Brave"),
-  and only a fix at its end is read. `TestParseCVERecord_RangeChanges`, `TestParseCVERecord_RangeChangesBounded`,
+  CodeCanyon, `wordpressEntry`) whose folder is not known keeps the reading of reader `ranges-20`: its product's name can be a device's
+  software's ("Brave"), and only a fix at its end is read. An entry whose folder is known (below) has its changes read as any other's.
+  **Plugins and themes by folder** (reader `ranges-23`, `cverecord_wp.go`): the folder of a plugin or theme under /wp-content/plugins/ or
+  /themes/ (the slug) is an identity no installed software can share. An entry of the CNA container whose slug is known is stored as a
+  CPE-named row `cpe:2.3:a:wordpressplugin:<slug>:*:*:*:*:*:wordpress:*:*` (vendor `wordpressplugin` or `wordpresstheme`, product the slug
+  as written, never normalised, so "bit-form" and "bitform" are two products). The slug is, in order: `packageName` with a
+  `collectionURL` of wordpress.org/plugins or /themes (the kind is an explicit reference's when one names the same folder under another
+  kind: Patchstack writes /plugins for themes); for a one-entry record of a WordPress CNA, the one folder its references name in an address
+  that states the kind (`wpcomponents.RefSlugs`). Every slug comes from the public CVE record itself (its own fields and its references); none is fetched from or copied out of a WordPress CNA's own database, and a name is never given a folder from other records. A one-entry record whose references name another folder, a marketplace's item
+  (themeforest, codecanyon, envato) and an entry the record gives no folder for give no slug: the entry keeps its words and its unread
+  changes. `kevSlugView` (read by `KevAffected` and `RangesFromCVEOrg`) gives an exploited CVE its folder rows whatever the list's own
+  words for the product are, as the CVE record's partial list (`VendorList` false; only "affected" beside NVD's rows); `CatalogueProducts`
+  leaves the two vendors out. `TestWPSlug_*`, `TestKevAffected_AFolderRowReachesTheListedCVEWhateverTheListCallsTheProduct`. `TestParseCVERecord_RangeChanges`, `TestParseCVERecord_RangeChangesBounded`,
   `TestCVE5Matrix_ReaderAndMatcher` (cmd/vedette).
   One kind of vendor row may say "affected": a CNA's `vendor:semver` range for one release line (start and end both plain numbers, same
   major.minor, no model limit) of a product with no version scheme and no vendor findings compares itself (`Range.OpensOnly`). `matchRows` hands it

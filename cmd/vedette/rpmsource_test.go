@@ -178,7 +178,7 @@ func TestRpmSourcePackage_OneFindingPerSourceRPM(t *testing.T) {
 			if r.Row.Open() {
 				st = "open " + st
 			}
-			out[r.CVE+" "+names[r.SoftwareID]] = st
+			out[r.CVE+" "+strings.ToLower(names[r.SoftwareID])] = st // "RPM" once the catalogue names the package, "rpm" before
 		}
 		qs, err := b.s.d.Findings.Questions(ctx, id)
 		if err != nil {
@@ -187,7 +187,7 @@ func TestRpmSourcePackage_OneFindingPerSourceRPM(t *testing.T) {
 		var asked []string
 		for _, q := range qs {
 			if q.CVE == alma {
-				asked = append(asked, names[q.SoftwareID])
+				asked = append(asked, strings.ToLower(names[q.SoftwareID]))
 			}
 		}
 		return out, asked

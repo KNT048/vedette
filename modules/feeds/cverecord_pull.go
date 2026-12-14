@@ -126,7 +126,9 @@ const (
 	// a WordPress add-on's entry (wordpressEntry), and keeps an unread row per system of a product without a version scheme whose
 	// statement it left out and of which it keeps no row (leftOutSystems).
 	// "ranges-22" keeps whether the record's own CNA tagged a reference patch or release notes, or only vendor advisory, whatever NVD has (cnaFixLevel).
-	recordReader = "ranges-22"
+	// "ranges-23" keeps a WordPress plugin or theme whose folder the record gives (or the name table names) as that folder, a row of vendor
+	// wordpressplugin or wordpresstheme (cverecord_wp.go), and reads the status changes of such an entry.
+	recordReader = "ranges-23"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

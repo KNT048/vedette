@@ -1,22 +1,48 @@
 package findings
 
 import (
+	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
+	catalogdata "github.com/knt048/vedette/content/catalog"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 )
 
-// openjdkCover is the OpenJDK advisories' cover of a CVE (feeds line-sources.json: listed last_affected per train, absent unknown, for
-// every build of OpenJDK's source but Oracle's own; releases numbered as OpenJDK numbers them for all of those but Corretto).
+// openjdkCover is the OpenJDK advisories' cover of a CVE as feeds gives it: listed last_affected per train, absent unknown, and the
+// builds of the shipped line-sources.json (the builds it speaks for: OpenJDK's source built by a vendor whose numbering is known, not
+// Oracle's own; those it may call fixed: the same without Corretto), so a change of that data is tested here too.
 var (
 	openjdkDay   = time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
-	openjdkCover = LineCover{Source: "openjdk-advisories", Product: "oracle|java se", Ref: "https://openjdk.org/groups/vulnerability/advisories/2026-11-17",
-		Name: "The OpenJDK Vulnerability Group", StatedAt: openjdkDay, Absent: "unknown", Listed: "last_affected",
-		Builds:     []string{"Temurin", "Zulu", "Microsoft", "Liberica", "Semeru", "Red Hat", "OpenJDK"},
-		OnlyBuilds: []string{"Temurin", "Zulu", "Corretto", "Microsoft", "Liberica", "Semeru", "Red Hat", "OpenJDK"}}
+	openjdkCover = func() LineCover {
+		var f struct {
+			Sources []struct {
+				Source     string   `json:"source"`
+				Builds     []string `json:"builds"`
+				OnlyBuilds []string `json:"only_builds"`
+			} `json:"sources"`
+		}
+		if err := json.Unmarshal(catalogdata.LineSources, &f); err != nil {
+			panic(err)
+		}
+		c := LineCover{Source: "openjdk-advisories", Product: "oracle|java se", Ref: "https://openjdk.org/groups/vulnerability/advisories/2026-11-17",
+			Name: "The OpenJDK Vulnerability Group", StatedAt: openjdkDay, Absent: "unknown", Listed: "last_affected"}
+		for _, s := range f.Sources {
+			if s.Source == c.Source {
+				c.Builds, c.OnlyBuilds = s.Builds, s.OnlyBuilds
+			}
+		}
+		return c
+	}()
 )
+
+// openjdkRPM is a Red Hat family package of OpenJDK the match reads as its upstream build (no package release: as a person might enter
+// it, or another party's rpm).
+func openjdkRPM(pkg, display, version string) Software {
+	return Software{ID: "s-rpm", Display: display, Vendor: "Oracle", Product: "Java SE", Version: version, Source: "agent", PkgSource: pkg, KevKeys: []string{"oracle|java se"}}
+}
 
 func openjdkRow(line, status, last string) LineRow {
 	return LineRow{Source: openjdkCover.Source, Product: openjdkCover.Product, Line: line, Status: status, LastAffected: last, Explicit: true}
@@ -66,7 +92,15 @@ func TestLineJudge_OpenJDKAdvisories(t *testing.T) {
 		{"Temurin 25: a train the advisory does not name", "", javaRow("Eclipse Temurin JDK with Hotspot 25.0.1+8 (x64)", "25.0.1"), rows, lineNone, outNone},
 		{"Temurin 8u512 past 8u504: fixed", "", javaRow("Eclipse Temurin JDK with Hotspot 8u512-b07 (x64)", "1.8.0_512"), rows, lineFixed, outNotAffected},
 		{"Oracle's own JDK: OpenJDK's word is not Oracle's", "", javaRow("Java(TM) SE Development Kit 17.0.21 (64-bit)", "17.0.21"), rows, lineNone, outNone},
+		{"Oracle's own JDK 11.0.20, a train the advisory leaves empty: still not OpenJDK's to say", "", javaRow("Java(TM) SE Development Kit 11.0.20 (64-bit)", "11.0.20"), rows, lineNone, outNone},
+		{"Oracle's own JDK 17.0.19, below the train's release: still not OpenJDK's to say", "", javaRow("Java(TM) SE Development Kit 17.0.19 (64-bit)", "17.0.19"), rows, lineNone, outNone},
 		{"a build no name tells", "", javaRow("Java SE", "17.0.21"), rows, lineNone, outNone},
+		{"a build no name tells, 11.0.20 on a train left empty", "", javaRow("Java SE", "11.0.20"), rows, lineNone, outNone},
+		// the Red Hat family's packages write the build as a fifth number (17.0.21.0.9 is 17.0.21 build 9), and a name of OpenJDK alone
+		// says nothing of its numbering (ojdkbuild writes 11.0.15.9): neither is a build the advisories speak for
+		{"a Red Hat family rpm read as its upstream build: its numbering is not OpenJDK's", "", openjdkRPM("java-17-openjdk", "Java SE", "17.0.21.0.9"), oob, lineNone, outNone},
+		{"the same rpm named by its package", "", openjdkRPM("java-17-openjdk", "java-17-openjdk-headless", "17.0.21.0.9"), oob, lineNone, outNone},
+		{"a program named OpenJDK alone", "", javaRow("OpenJDK 17.0.21", "17.0.21"), oob, lineNone, outNone},
 		{"Ubuntu's own OpenJDK package: the distribution decides", vbNoble, vbOpenJDK("17.0.21.1+2-1~24.04.1", "ubuntu.com"), rows, lineNone, outNone},
 	} {
 		v := Vuln{CVE: cve, Published: openjdkDay.AddDate(0, 0, -1), NVDAnswered: true, Lines: tc.rows, LineCovers: []LineCover{openjdkCover}}
@@ -158,4 +192,43 @@ func mustProduct(t *testing.T, id string) productid.Product {
 		t.Fatalf("no catalogue product %s", id)
 	}
 	return p
+}
+
+// Temurin's Windows name of a patch release, "Eclipse Temurin JDK with Hotspot 17.0.20.1+1", reads as 17.0.20.1 (the agent's intake and
+// inventory read the release from the name through the catalogue): against the out-of-band advisory whose newest affected release is
+// 17.0.20 it is past it, against 17.0.20.1 it is that release. A name that keeps three numbers would read 17.0.20, the release itself,
+// and open a finding the patch release does not have.
+func TestLineJudge_OpenJDKPatchReleaseName(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		display, want string
+	}{
+		{"Eclipse Temurin JDK with Hotspot 17.0.20.1+1 (x64)", "17.0.20.1"},
+		{"Eclipse Temurin JDK with Hotspot 21.0.7+6 (x64)", "21.0.7"},
+		{"Microsoft Build of OpenJDK with Hotspot 11.0.32.1+1 (x64)", "11.0.32.1"},
+		{"Azul Zulu JDK 17.62.17 (17.0.20.1)", "17.0.20.1"},
+		{"Amazon Corretto 17.0.16.8", "17.0.16"}, // Corretto's fourth number is its build: not read
+		{"Java(TM) SE Development Kit 17.0.20 (64-bit)", "17.0.20"},
+	} {
+		p, ok := productid.Resolve(productid.Windows, tc.display, "", "")
+		if !ok || p.Version != tc.want {
+			t.Errorf("%q reads %q (%v), want %q", tc.display, p.Version, ok, tc.want)
+		}
+	}
+	p, _ := productid.Resolve(productid.Windows, "Eclipse Temurin JDK with Hotspot 17.0.20.1+1 (x64)", "", "")
+	sw := javaRow("Eclipse Temurin JDK with Hotspot 17.0.20.1+1 (x64)", p.Version)
+	for _, tc := range []struct {
+		last string
+		want lineVerdict
+	}{{"17.0.20", lineFixed}, {"17.0.20.1", lineAffected}} {
+		v := Vuln{CVE: "CVE-2026-91003", Published: openjdkDay.AddDate(0, 0, -1), NVDAnswered: true, Lines: []LineRow{openjdkRow("17", "affected", tc.last)},
+			LineCovers: []LineCover{openjdkCover}}
+		a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{sw}}
+		if got := lineJudge(a, sw, swInfoOn(sw, a), v).verdict; got != tc.want {
+			t.Errorf("Temurin 17.0.20.1 against %s: verdict %d, want %d", tc.last, got, tc.want)
+		}
+	}
+	if slices.Contains(openjdkCover.OnlyBuilds, "Oracle") || slices.Contains(openjdkCover.Builds, "Corretto") || len(openjdkCover.Builds) == 0 {
+		t.Errorf("line-sources.json builds %v, only_builds %v", openjdkCover.Builds, openjdkCover.OnlyBuilds)
+	}
 }

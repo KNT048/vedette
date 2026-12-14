@@ -150,7 +150,7 @@ reading of a product serves the others (`core/communityfeed`, `modules/core/comm
 
 The OpenJDK Vulnerability Group's advisories (`openjdk.org/groups/vulnerability/advisories/`) state, per advisory, the newest
 affected release of every release train ("The affected versions are 27, 25.0.4.1, …, 8u504, and earlier") and, per CVE, the trains
-it affects. They speak for every build of OpenJDK's source (Temurin, Zulu, Microsoft's, Red Hat's, Liberica, Semeru, Corretto), where
+it affects. They speak for the builds of OpenJDK's source (Temurin, Zulu, Microsoft's, Red Hat's, Liberica, Semeru, Corretto), where
 Oracle's CSAF speaks for Oracle's own builds only. The site's terms of use allow no automated access, so no box and no scheduled job
 reads it:
 
@@ -170,4 +170,5 @@ reads it:
    release-line rows (built-in feed "OpenJDK release lines", `modules/feeds/lines_openjdk.go`). Findings read them for the builds of
    OpenJDK other than Oracle's: a version up to a train's release is affected, one past it is fixed only for the builds numbered as
    OpenJDK numbers (not Corretto), a train the advisory names and the CVE leaves empty is not affected, a train it does not name says
-   nothing. A distribution's own OpenJDK package stays with the distribution's data.
+   nothing. A distribution's own OpenJDK package stays with the distribution's data, and a build named for OpenJDK alone (its
+   numbering not known: ojdkbuild writes the build as a fourth number, the Red Hat family's packages as a fifth) is not decided by them.

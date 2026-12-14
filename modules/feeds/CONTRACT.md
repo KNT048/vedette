@@ -682,8 +682,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   reads the file only after `Deps.VerifyRelease` (the release keys pinned in the build) accepts the signature over its statement; a
   missing or other signature, a file that does not parse whole (`openjdkfacts.Parse`: unknown fields, caps, order, a CVE twice), or a
   version older than the one applied (`feeds_source.catalog_version`) fails the pull and keeps what is stored. Each CVE is one
-  statement dated by its advisory and linking it, limited to line-sources.json `only_builds` (every build of OpenJDK's source but
-  Oracle's own, which Oracle's CSAF speaks for), with one explicit row per train the advisory names: `affected` up to the train's
+  statement dated by its advisory and linking it, limited to line-sources.json `only_builds` (the builds of OpenJDK's source a vendor
+  numbers in a known way, not Oracle's own, which Oracle's CSAF speaks for, nor a build named for OpenJDK alone, whose numbering is
+  not known), with one explicit row per train the advisory names: `affected` up to the train's
   release read through the product's `version_map` ("8u512" = 1.8.0_512), or `unaffected`; a train whose release the product's
   scheme does not read, or reads as another release line, gives no row (counted). `TestOpenJDKStatements`, `TestOpenJDKLinesPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records

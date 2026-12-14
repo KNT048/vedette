@@ -72,9 +72,9 @@ type LineSourceDef struct {
 	// Builds are the distributions of the product whose releases the source numbers ("Oracle"): a release past the newest affected one
 	// of a line is fixed only for them. Empty: every build.
 	Builds []string `json:"builds"`
-	// OnlyBuilds are the builds the source speaks for at all (the OpenJDK advisories: every build of OpenJDK's source but Oracle's own,
-	// which Oracle's CSAF speaks for): every statement of the source is limited to them (LineCover.OnlyBuilds), a build not named and an
-	// unknown one included. Each must be a build the product's catalogue entry names, and Builds a subset. Empty: every build.
+	// OnlyBuilds are the builds the source speaks for at all (the OpenJDK advisories: the builds of OpenJDK's source a vendor numbers in
+	// a known way, not Oracle's own, which Oracle's CSAF speaks for): every statement of the source is limited to them
+	// (LineCover.OnlyBuilds), a build not named and an unknown one included. Each must be a build the product's catalogue entry names, and Builds a subset. Empty: every build.
 	OnlyBuilds []string `json:"only_builds"`
 	// CSAF says, per catalogue product id, how the source's CSAF documents name the product (listed last_affected).
 	CSAF map[string]CSAFSelector `json:"csaf"`

@@ -13,7 +13,7 @@ import (
 
 // The OpenJDK Vulnerability Group's advisories (openjdk-advisories). Each advisory names, per release train, the newest affected
 // release ("The affected versions are 27, 25.0.4.1, 21.0.12.1, 17.0.20.1, 11.0.32.1, 8u504, and earlier") and per CVE the trains it
-// affects. They speak for every build of OpenJDK's source (Temurin, Zulu, Microsoft's, Red Hat's, …), where Oracle's CSAF speaks for
+// affects. They speak for the builds of OpenJDK's source (Temurin, Zulu, Microsoft's, Red Hat's, …), where Oracle's CSAF speaks for
 // Oracle's own builds only. A box never reads openjdk.org: the project reads the advisories it saves by hand into a facts file
 // (core/openjdkfacts, written by cmd/vedette-feed) and publishes it signed with the release key in the GitHub releases of the feed
 // repository, next to the research feed. A box downloads the file and its signature only while a device runs the product, checks the

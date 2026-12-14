@@ -113700,6 +113700,7 @@ const (
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonProductNotNamed         FindingsGetFindingsPossibleAuditOKGroupsItemReason = "product_not_named"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonNamedAsPlatformOnly     FindingsGetFindingsPossibleAuditOKGroupsItemReason = "named_as_platform_only"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "exact_releases_only"
+	FindingsGetFindingsPossibleAuditOKGroupsItemReasonListedReleaseNoFix      FindingsGetFindingsPossibleAuditOKGroupsItemReason = "listed_release_no_fix"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ranges_do_not_decide"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ranges_of_other_cves"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ranges_start_at_branch_only"
@@ -113731,6 +113732,7 @@ func (FindingsGetFindingsPossibleAuditOKGroupsItemReason) AllValues() []Findings
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonProductNotNamed,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonNamedAsPlatformOnly,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly,
+		FindingsGetFindingsPossibleAuditOKGroupsItemReasonListedReleaseNoFix,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly,
@@ -113772,6 +113774,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) MarshalText() ([]byt
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonNamedAsPlatformOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonListedReleaseNoFix:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide:
 		return []byte(s), nil
@@ -113842,6 +113846,9 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly
+		return nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonListedReleaseNoFix:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonListedReleaseNoFix
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide
@@ -118357,6 +118364,7 @@ const (
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonProductNotNamed         FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "product_not_named"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNamedAsPlatformOnly     FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "named_as_platform_only"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "exact_releases_only"
+	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonListedReleaseNoFix      FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "listed_release_no_fix"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ranges_do_not_decide"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ranges_of_other_cves"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ranges_start_at_branch_only"
@@ -118388,6 +118396,7 @@ func (FindingsGetFindingsPossibleOKItemsItemUndecidedReason) AllValues() []Findi
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonProductNotNamed,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNamedAsPlatformOnly,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly,
+		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonListedReleaseNoFix,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly,
@@ -118429,6 +118438,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) MarshalText() ([]
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNamedAsPlatformOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonListedReleaseNoFix:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide:
 		return []byte(s), nil
@@ -118499,6 +118510,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) UnmarshalText(da
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonListedReleaseNoFix:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonListedReleaseNoFix
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide
@@ -123924,6 +123938,7 @@ const (
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonProductNotNamed         FindingsGetFindingsReviewOKItemsItemUndecidedReason = "product_not_named"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonNamedAsPlatformOnly     FindingsGetFindingsReviewOKItemsItemUndecidedReason = "named_as_platform_only"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "exact_releases_only"
+	FindingsGetFindingsReviewOKItemsItemUndecidedReasonListedReleaseNoFix      FindingsGetFindingsReviewOKItemsItemUndecidedReason = "listed_release_no_fix"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ranges_do_not_decide"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ranges_of_other_cves"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ranges_start_at_branch_only"
@@ -123955,6 +123970,7 @@ func (FindingsGetFindingsReviewOKItemsItemUndecidedReason) AllValues() []Finding
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonProductNotNamed,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonNamedAsPlatformOnly,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly,
+		FindingsGetFindingsReviewOKItemsItemUndecidedReasonListedReleaseNoFix,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly,
@@ -123996,6 +124012,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) MarshalText() ([]by
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonNamedAsPlatformOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonListedReleaseNoFix:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide:
 		return []byte(s), nil
@@ -124066,6 +124084,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) UnmarshalText(data
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonListedReleaseNoFix:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonListedReleaseNoFix
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide

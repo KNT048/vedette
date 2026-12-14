@@ -8,7 +8,7 @@ import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 import { api } from '@/lib/api'
 import { modulesStore, sessionStore } from '@/mocks/stores'
-import type { Overview, PossibleList, ReviewList } from './types'
+import type { Overview, PossibleList } from './types'
 
 const T = { timeout: 5000 }
 const STRONG = 'ext:xt-14:xs-14-6:CVE-2024-21762'
@@ -96,7 +96,7 @@ describe('the drawer of a public finding', () => {
 describe('Needs review: the public targets whose version is not confirmed', () => {
   it('lists them apart, read only, linked to the target page; their count joins the tab\'s', async () => {
     asAdmin()
-    const [o, review, possible] = await Promise.all([api.get<Overview>('/findings/overview'), api.get<ReviewList>('/findings/review?limit=1'), api.get<PossibleList>('/findings/possible?limit=1')])
+    const [o, possible] = await Promise.all([api.get<Overview>('/findings/overview'), api.get<PossibleList>('/findings/possible?limit=1')])
     expect(o.public_review).toBe(1)
     renderApp('/findings?tab=review')
     const group = await screen.findByRole('region', { name: 'Public targets: version not confirmed' }, T)
@@ -106,7 +106,9 @@ describe('Needs review: the public targets whose version is not confirmed', () =
     expect(cve).toHaveTextContent('Product name only: may be a false alarm')
     expect(within(group).queryByRole('button', { name: /Confirm|Not affected|Check with AI|Answer/ })).toBeNull()
     const tab = screen.getByRole('tab', { name: /^Needs review/ })
-    await waitFor(() => expect(Number(/(\d+)/.exec(tab.textContent ?? '')?.[1])).toBe(review.total + Math.max(0, possible.counts.possible - review.total) + 1), T)
+    // the tab counts the rows it lists: the possible CVEs (the AI suggestions among them), those waiting for data, and this public one
+    const c = possible.counts
+    await waitFor(() => expect(Number(/(\d+)/.exec(tab.textContent ?? '')?.[1])).toBe(c.possible + c.older_build + c.distro_pending + c.deferred + 1), T)
     await userEvent.click(cve)
     const drawer = await screen.findByRole('dialog', { name: /^CVE-2021-22205/ }, T)
     expect(await within(drawer).findByText(/does not prove the flaw/, {}, T)).toBeInTheDocument()

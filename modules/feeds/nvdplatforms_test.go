@@ -24,8 +24,9 @@ func nvdRunningOnRecord(id string, negate bool, env ...string) string {
 }
 
 // The systems of a "running on" condition are kept with the row, and PlatformsMore ends the list when the condition holds anything
-// else: an application the product runs with, a negated node ("not on"), a name that does not read, or more systems than the reader
-// keeps. Hardware beside the systems is kept apart and adds nothing. Before, only the systems were kept, so "Chrome running on
+// else: an application the product runs with, a negated node ("not on"), a name that does not read, more systems than the reader
+// keeps, or hardware in the systems' own node ("on Android or on device H": the device may be H whatever it runs). Hardware in a node
+// of its own (an AND beside the systems) is kept apart and adds nothing. Before, only the systems were kept, so "Chrome running on
 // macOS or with another application" read as "on macOS only".
 func TestParseNVD_MarksARunningOnConditionWithMoreThanSystems(t *testing.T) {
 	t.Parallel()
@@ -43,6 +44,9 @@ func TestParseNVD_MarksARunningOnConditionWithMoreThanSystems(t *testing.T) {
 		nvdRunningOnRecord("CVE-2026-40006", false, os("apple", "iphone_os"), "cpe:2.3:o:*:anything:-:*:*:*:*:*:*:*"),
 		nvdRunningOnRecord("CVE-2026-40007", false, "cpe:2.3:a:wordpress:wordpress:*:*:*:*:*:*:*:*"),
 		strings.Replace(nvdRunningOnRecord("CVE-2026-40008", true, os("google", "android")), `"vulnerable":false`, `"vulnerable":true`, 1),
+		// the hardware in a node of its own: "on Android, and on device H"
+		strings.Replace(nvdRunningOnRecord("CVE-2026-40009", false, os("google", "android")), `]}]},`,
+			`]},{"operator":"OR","cpeMatch":[{"vulnerable":false,"criteria":"cpe:2.3:h:google:pixel_8:-:*:*:*:*:*:*:*"}]}]},`, 1),
 	}
 	d, err := ParseNVD([]byte(fmt.Sprintf(`{"totalResults":%d,"vulnerabilities":[%s]}`, len(recs), strings.Join(recs, ","))))
 	if err != nil {
@@ -62,10 +66,11 @@ func TestParseNVD_MarksARunningOnConditionWithMoreThanSystems(t *testing.T) {
 				}
 			}
 		}), PlatformsMore),
-		{"google:android"},
+		{"google:android", PlatformsMore}, // hardware in the systems' node
 		{"apple:iphone_os", PlatformsMore},
 		{PlatformsMore},
 		{PlatformsMore}, // a negated node of vulnerable entries only
+		{"google:android"},
 	} {
 		r := d.Records[i]
 		if len(r.Platforms) != len(r.Affected) || len(r.Affected) != 2 {
@@ -78,8 +83,10 @@ func TestParseNVD_MarksARunningOnConditionWithMoreThanSystems(t *testing.T) {
 			t.Errorf("%s: v8 row platforms %q", r.CVE, r.Platforms[1])
 		}
 	}
-	if h := d.Records[4].Hardware[0]; !slices.Equal(h, []string{"google:pixel_8"}) {
-		t.Errorf("hardware beside the systems: %q", h)
+	for _, i := range []int{4, 8} {
+		if h := d.Records[i].Hardware[0]; !slices.Equal(h, []string{"google:pixel_8"}) {
+			t.Errorf("%s: hardware %q", d.Records[i].CVE, h)
+		}
 	}
 }
 
@@ -235,8 +242,8 @@ func TestNVDPlatforms_AWalkIsOwedForRowsWrittenBefore(t *testing.T) {
 }
 
 // The rows of the product's own CNA that the generic comparison does not read (a vendor findings reads with its own rules, a range in
-// the vendor's notation) reach findings by their names and systems (MatchRead.VendorUnread); a row the comparison reads, a third
-// party's and NVD's do not. Names are as stored (lower case).
+// the vendor's notation, and beside NVD's rows its "X lessThan X" rows that describedAside sets aside) reach findings by their names
+// and systems (MatchRead.VendorUnread); a row the comparison reads, a third party's and NVD's do not. Names are as stored (lower case).
 func TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead(t *testing.T) {
 	t.Parallel()
 	rows := []Range{
@@ -244,10 +251,53 @@ func TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead(t *testing.T) {
 		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "acme", Product: "widget", EndExcl: "2.0", VersionType: "vendor:custom", VendorCNA: true},
 		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "acme", Product: "gadget", EndExcl: "2.0", VersionType: "semver", VendorCNA: true},
 		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "microsoft", Product: "teams", EndExcl: "2.0", VersionType: "custom"},
+		{CVE: "CVE-2026-40010", Origin: OriginCNA, Vendor: "acme", Product: "kiosk", EndExcl: "3.0", VersionType: DescribedNotation, VendorCNA: true, Platforms: []string{"android"}},
 		{CVE: "CVE-2026-40010", Origin: OriginNVD, Part: "a", Vendor: "microsoft", Product: ".net", CPE: "cpe:2.3:a:microsoft:.net:*:*:*:*:*:*:*:*", EndExcl: "10.0.5", VendorCNA: true},
 	}
-	got := vendorUnread(rows)
+	got := vendorUnread(rows, false) // without NVD's rows the comparison reads the described row
 	if len(got) != 2 || !strings.Contains(got[0].CPE, ":microsoft:") || !strings.Contains(got[1].CPE, ":acme:widget:") {
 		t.Fatalf("vendor rows the match does not read: %+v", got)
+	}
+	got = vendorUnread(rows, true)
+	if len(got) != 3 || !strings.Contains(got[2].CPE, ":acme:kiosk:") || !strings.Contains(got[2].CPE, ":android:") {
+		t.Fatalf("beside NVD's rows, the described row with its system: %+v", got)
+	}
+	if aside := describedAside(rows); slices.ContainsFunc(aside, Range.Described) {
+		t.Fatalf("describedAside keeps the described row: %+v", aside)
+	}
+}
+
+// Through MatchReads: beside NVD's running-on row, the vendor's "X lessThan X" row that describedAside sets aside from the compared
+// rows still reaches findings as the vendor's word on the product (VendorUnread), so NVD's condition does not outrank it.
+func TestMatchReads_TheVendorsDescribedRowBesideNVD(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	s, db := newStore(t)
+	const cve = "CVE-2026-40012"
+	nvd := NVDRecord{CVE: cve, Published: epoch0.AddDate(0, -1, 0), LastModified: epoch0, Status: "Analyzed",
+		Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: "2.0"}}, Platforms: [][]string{{"google:android"}}, Hardware: [][]string{{}}}
+	rec := CVERecord{CVE: cve, State: RecordPublished, Assigner: "acme", Ranges: []Range{
+		{CVE: cve, Origin: OriginCNA, Vendor: "acme", Product: "box", EndExcl: "2.0", VersionType: DescribedNotation, DefaultStatus: DefaultUnaffected}}}
+	write(t, db, func(tx *sql.Tx) error {
+		if err := storeRecords(ctx, tx, []NVDRecord{nvd}, epoch0); err != nil {
+			return err
+		}
+		k, err := recordKeepOf(ctx, tx, epoch0, nil)
+		if err != nil {
+			return err
+		}
+		_, err = writeRecords(ctx, tx, []CVERecord{rec}, k, epoch0)
+		return err
+	})
+	got, err := s.MatchReads(ctx, []string{cve})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := got[cve]
+	if slices.ContainsFunc(m.Ranges, func(r Range) bool { return r.Origin == OriginCNA && r.Product == "box" }) {
+		t.Errorf("the described row is compared beside NVD's: %+v", m.Ranges)
+	}
+	if len(m.VendorUnread) != 1 || !strings.Contains(m.VendorUnread[0].CPE, ":acme:box:") {
+		t.Errorf("the vendor's described row: %+v", m.VendorUnread)
 	}
 }

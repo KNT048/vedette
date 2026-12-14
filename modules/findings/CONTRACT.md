@@ -1419,7 +1419,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `runsElsewhere`). NVD writes a product affected only on some operating systems either in the product's CPE (`target_sw`: INV-14v)
   or as a configuration that ANDs the vulnerable product with non-vulnerable operating-system entries ("Chrome running on Android").
   feeds keeps those systems with the row (`Affected.Platforms`; "*" last when the condition holds anything else: an application, a
-  negated node, a name it cannot read, more systems than it keeps) and whether its reader kept the whole condition
+  negated node, a name it cannot read, more systems than it keeps, hardware in the systems' own node) and whether its reader kept the whole condition
   (`PlatformsRead`; feeds CONTRACT, NVD's running-on systems). Such a row is about builds for other systems only when all of these hold:
   - feeds read the row with the reader that keeps the whole condition, and the condition names systems alone (no "*");
   - every system it names is surely one family (`runningOnFamily`: Microsoft's "windows..." products, macOS, iOS and iPadOS,
@@ -1429,7 +1429,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   - the line's system is the one the device's own agent reports (`osReported`: never a system a person set or a guess, in the
     matcher too), and the line's own CPE states no system;
   - a line read from a package database is on a Linux device (on another system such a package runs in a Linux environment beside
-    it: WSL, a container);
+    it: WSL, a container), and a distribution's build (`distroBuilt`: its package, the kernel it builds) is one NVD's rows judge
+    (`upstreamJudges`), as `nvdReaches` reads them: otherwise its distribution's data alone judges it;
   - the CVE is on no exploited list: an exploited CVE's rows read as before, and a person decides;
   - every NVD row of the CVE that names the row's product or the line is about other systems too (its running-on condition as read
     here, or its `target_sw`: `otherSystem`). Where NVD gives a row for the device's system, its configurations for other systems
@@ -1438,8 +1439,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   - the product's own CNA does not speak for the product beside NVD's condition (`vendorSpeaks`: the vendor's word ranks above
     NVD's): no row of the CVE record from the product's own CNA (`VendorCNA`; NVD's rows are told apart by `PlatformsRead`) names
     the row's product, the line's, or a product near either (`nearRowsApart`'s rule of names: ".NET 10.0 runtime" beside NVD's
-    ".net") without being limited to a system the device does not run (`otherSystem`), nor was such a row lost. A record that names
-    no such product says nothing of it, and NVD's condition decides.
+    ".net") without being limited to a system the device does not run (`otherSystem`), nor was such a row lost. Its rows the match
+    does not compare count too (`Vuln.VendorRecord`: a vendor findings reads with rules of its own, a range in its notation, and the
+    "X lessThan X" rows feeds sets aside beside NVD's). A record that names no such product says nothing of it, and NVD's condition
+    decides.
   Then the matcher reads the row as not applying (No), whatever versions it lists: such rows reach the line through NVD's list
   (`nvdReaches`, `viaNVD`: `ruledOutByRunningOn`) even when they name exact releases only, and `decide` does not read them as a list
   of the build's releases that leaves the version undecided (`exactListProves`) nor as a fix it is past; the readings that take a row's fix or affected span as the line's own skip it

@@ -1820,14 +1820,12 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 	if _, ok := statedUnaffected(in, v, nil); ok { // the vendor's own record states the version unaffected, and no row says otherwise
 		return true
 	}
-	if in.ruledOutByRunningOn(&v) { // NVD's rows name the product for other systems only, whatever versions they list (INV-14vr)
-		return true
-	}
-	if !nvdNames(in, v, true) || edgeLegacyRow(s, in) {
+	if edgeLegacyRow(s, in) || distroBuilt(in) && !upstreamJudges(in, v) {
 		return false
 	}
-	_, ok := distroVerdict(in, v)
-	return ok || !distroBuilt(in) || upstreamJudges(in, v)
+	// NVD's rows name the line with a range that ends, or name the product for other systems only, whatever versions they list
+	// (INV-14vr)
+	return nvdNames(in, v, true) || in.ruledOutByRunningOn(&v)
 }
 
 // nvdNames says whether an entry of NVD's list for v names the row's software (its CPE, name or alias, appliesTo) with a range

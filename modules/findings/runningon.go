@@ -49,7 +49,8 @@ func runningOnFamily(p string) string {
 //   - the line's system is the one the device's own agent reports (osReported: never a person's word or a guess), and the line's own CPE
 //     does not state a system (pinnedAttrs reads that);
 //   - a line read from a package database is on a Linux device: on another system such a package runs in a Linux environment beside it
-//     (WSL, a container), which the agent's system says nothing about;
+//     (WSL, a container), which the agent's system says nothing about; and a distribution's build (distroBuilt: the package, the
+//     kernel it builds) is one NVD's rows judge (upstreamJudges), as nvdReaches reads them: otherwise its distribution's data alone does;
 //   - v is on no exploited list: there NVD's rows read as before, and a person decides;
 //   - every NVD row of the CVE that names the row's product or the line is about other systems too (this reading, or its target_sw:
 //     otherSystem): where NVD gives a row for the device's system, its configurations for other systems may name release lines that
@@ -95,7 +96,8 @@ func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok boo
 func (in swInfo) runsElsewhereAlone(af Affected, v *Vuln) bool {
 	at := in.install
 	if !af.PlatformsRead || len(af.Platforms) == 0 || !at.osReported || at.platform == "" || v == nil || v.exploited() ||
-		in.hasCPE && in.cpe.TargetSW.Kind != Any || (in.packaged || in.upstreamBuild || in.pkgSrc != "") && at.platform != "linux" {
+		in.hasCPE && in.cpe.TargetSW.Kind != Any || (in.packaged || in.upstreamBuild || in.pkgSrc != "") && at.platform != "linux" ||
+		distroBuilt(in) && !upstreamJudges(in, *v) {
 		return false
 	}
 	for _, p := range af.Platforms {

@@ -913,8 +913,9 @@ type MatchRead struct {
 	// whose vendor states its releases in the description (Described) the rows the description gives.
 	Schemed []Range
 	// VendorUnread are the rows of the CVE record its product's own CNA wrote (Range.VendorCNA) that Ranges does not hand to the
-	// generic comparison (recordSkipped, or kept in the vendor's notation), as RecordRow names them: findings reads only their products
-	// and systems, so the vendor's word on which systems a product is affected on still ranks above NVD's running-on condition.
+	// generic comparison (recordSkipped, kept in the vendor's notation, or set aside beside NVD's rows: describedAside), as RecordRow
+	// names them: findings reads only their products and systems, so the vendor's word on which systems a product is affected on still
+	// ranks above NVD's running-on condition.
 	VendorUnread []AffectedRow
 	// Stamp is the CVE's record stamp (RecordStamps); "" when the catalogue does not hold the CVE.
 	Stamp string
@@ -937,7 +938,9 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 		err := s.readChunk(ctx, chunk, func(ctx context.Context, q queryer, c chunkRead) error {
 			var worded [][]Range // the rows of each CVE with a row of a product whose vendor may state its releases in the description
 			for _, per := range groupByCVE(c.rows) {
-				if hasNVD(per) {
+				nvd := hasNVD(per)
+				unread := vendorUnread(per, nvd) // before describedAside: the vendor's rows it sets aside still name products
+				if nvd {
 					per = describedAside(per) // every reading below takes the CVE's rows the same way (matchRows)
 				}
 				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE]}
@@ -948,7 +951,7 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 					}
 				}
 				m.Schemed = schemeRows(per, nvdNamed)
-				m.VendorUnread = vendorUnread(per)
+				m.VendorUnread = unread
 				if slices.ContainsFunc(per, func(r Range) bool { return r.Origin != OriginNVD && describedProduct(r) }) {
 					worded = append(worded, per)
 				}
@@ -984,11 +987,12 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 	return out, nil
 }
 
-// vendorUnread is MatchRead's VendorUnread of one CVE's rows: the product's own CNA's rows the generic comparison does not read.
-func vendorUnread(rows []Range) []AffectedRow {
+// vendorUnread is MatchRead's VendorUnread of one CVE's rows as stored: the product's own CNA's rows the generic comparison does not
+// read, and beside NVD's rows (nvd) those read from its "X lessThan X" (Described), which describedAside sets aside.
+func vendorUnread(rows []Range, nvd bool) []AffectedRow {
 	var out []AffectedRow
 	for _, r := range rows {
-		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) {
+		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) && !(nvd && r.Described()) {
 			continue
 		}
 		if row, ok := r.RecordRow(); ok {

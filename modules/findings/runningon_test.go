@@ -136,8 +136,9 @@ func TestRunningOnFamily(t *testing.T) {
 	}
 }
 
-// A line read from a package database is ruled out by a running-on condition only on a Linux device: on Windows such a package runs
-// in WSL or a container beside the system the agent reports.
+// A line read from a package database is ruled out by a running-on condition only on a Linux device (on Windows such a package runs
+// in WSL or a container beside the system the agent reports), and only where NVD's rows judge the package: Alpine's data lists fixed
+// releases only, so with no row of its own NVD's ranges decide (upstreamJudges); Ubuntu's build is judged by Ubuntu's data alone.
 func TestRunsElsewhere_APackageOnlyOnLinux(t *testing.T) {
 	t.Parallel()
 	v := gpVuln(false, roRow(false, "google:android"))
@@ -146,14 +147,34 @@ func TestRunsElsewhere_APackageOnlyOnLinux(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, x := range []struct {
-		name, os string
-		want     bool
-	}{{"Windows", gpWin, false}, {"Ubuntu", "Ubuntu 24.04.1 LTS", true}} {
+		name, os, pkg string
+		want          bool
+	}{{"Windows", gpWin, "5.2.0-1", false}, {"Ubuntu", "Ubuntu 24.04.1 LTS", "5.2.0-1ubuntu1", false}, {"Alpine", "Alpine Linux v3.23", "5.2.0-r1", true}} {
 		a := gpDevice(x.os, "Larkspur Pocketnote", false)
-		a.Software[0].Packaged, a.Software[0].PkgVersion, a.Software[0].PkgSource = true, "5.2.0-1ubuntu1", "pocketnote"
+		a.Software[0].Packaged, a.Software[0].PkgVersion, a.Software[0].PkgSource = true, x.pkg, "pocketnote"
 		in := rowInfo(a.Software[0], a)
 		if _, got := in.runsElsewhere(v.Affected[0], c, &v); got != x.want {
 			t.Errorf("a package on %s ruled out %v, want %v", x.name, got, x.want)
+		}
+	}
+}
+
+// A distribution's build is judged by its distribution's data only: NVD's running-on condition never rules out a kernel that a
+// distribution builds (the agent's reading of an Ubuntu machine's running kernel), as NVD's ranges never judge it. The kernel an Alpine
+// machine runs is the upstream release (runningUpstream), which NVD's rows judge, so the condition reads there.
+func TestRunsElsewhere_ADistributionKernelIsJudgedByItsData(t *testing.T) {
+	t.Parallel()
+	v := Vuln{CVE: "CVE-2026-990735", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{
+		CPE: "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "6.1", EndExcl: "6.12"},
+		Platforms: []string{"google:android"}, PlatformsRead: true}}}
+	for _, x := range []struct {
+		name, os, origin string
+		want             bool
+	}{{"Ubuntu", "Ubuntu 24.04.1 LTS", "", false}, {"Alpine", "Alpine Linux v3.23", PkgOriginUpstream, true}} {
+		a := Asset{ID: "a-1", Name: "srv01", OS: x.os, AgentOS: x.os, Software: []Software{
+			{ID: "s-1", Display: "Kernel", Vendor: "Linux", Product: "Kernel", Version: "6.8.0", Source: "agent", PkgOrigin: x.origin}}}
+		if na, _, _, _ := gateOfLine(t, a, "s-1", v); na != x.want {
+			t.Errorf("the running kernel on %s ruled out %v, want %v", x.name, na, x.want)
 		}
 	}
 }

@@ -348,6 +348,7 @@ func ParseNVD(data []byte) (NVDPage, error) {
 			more := false      // the condition holds more than plats and hw name (PlatformsMore)
 			if strings.EqualFold(c.Operator, "AND") {
 				for _, n := range c.Nodes {
+					var nodeOS, nodeHW bool // the node's entries name systems and hardware: "on Windows or on device H" is no list of systems
 					for _, m := range n.CPEMatch {
 						if n.Negate {
 							more = true // "not running on" (or not with): a condition the list of systems cannot state
@@ -357,6 +358,8 @@ func ParseNVD(data []byte) (NVDPage, error) {
 							continue
 						}
 						p, isOS := platformOf(m.Criteria)
+						nodeOS = nodeOS || isOS
+						nodeHW = nodeHW || hasPrefixFold(m.Criteria, hardwarePrefix)
 						switch {
 						case isOS && slices.Contains(plats, p):
 						case isOS && len(plats) < nvdMaxPlatforms:
@@ -377,6 +380,7 @@ func ParseNVD(data []byte) (NVDPage, error) {
 							hw = append(hw, h)
 						}
 					}
+					more = more || nodeOS && nodeHW
 				}
 			}
 			if more {

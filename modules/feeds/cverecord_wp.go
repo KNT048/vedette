@@ -2,12 +2,10 @@ package feeds
 
 import (
 	"context"
-	_ "embed" // wpNamesJSON
 	"encoding/json"
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/knt048/vedette/content/wpcomponents"
 )
@@ -22,15 +20,13 @@ import (
 // exposure scan, which compares a site's component by CPE, reaches it. An entry with no slug keeps the identity it had (the
 // vendor's and product's words), and its status changes stay unread (wordpressEntry).
 //
-// Where the slug comes from, in order:
+// Where the slug comes from, in order (a name the record gives no folder for is never guessed from other records):
 //  1. packageName with a collectionURL of wordpress.org/plugins or /themes (Patchstack writes it). The kind is the collection's,
 //     unless a reference names the same folder under another kind in an explicit address (a theme under .../plugins).
 //  2. A record with one entry and a reference that names one folder in an address that states the kind (Wordfence's
 //     threat-intel pages, the Trac of plugins and themes, wordpress.org, Patchstack's plugin and theme pages).
-//  3. The name table (wpnames.json): the same CNA's other records name this vendor and product with one slug and no other.
 //
-// A record whose references name another folder than the entry's (for a one-entry record at 1 and 2, for any record at 3) gives no
-// slug. The marketplaces (themeforest, codecanyon, envato, crocoblock, woocommerce.com) name an item, not the installed folder: no slug.
+// A one-entry record whose references name another folder than the entry's gives no slug. The marketplaces (themeforest, codecanyon, envato, crocoblock, woocommerce.com) name an item, not the installed folder: no slug.
 const (
 	wpPluginVendor = "wordpressplugin"
 	wpThemeVendor  = "wordpresstheme"
@@ -154,105 +150,6 @@ func collectionKind(a cnaAffected) string {
 		return wpcomponents.KindTheme
 	}
 	return ""
-}
-
-// slugOf is the folder entry a of a record by assigner is, from the record itself or the name table. unlearned: the name table is
-// not read (the generator of the table reads the record's own slugs only).
-func (h wpHints) slugOf(a cnaAffected, assigner string, entries int, unlearned bool) (kind, slug string, ok bool) {
-	if k, s, found := h.ownSlug(a, assigner, entries); found {
-		return k, s, true
-	}
-	if unlearned || !wpCNA(assigner) || !unnamedPackage(a) {
-		return "", "", false
-	}
-	n, found := wpNames()[wpNameKey(assigner, a.Vendor, a.Product)]
-	if !found || h.other(n.Slug) || h.explicitKindOther(n) || collectionKind(a) != "" && collectionKind(a) != n.Kind {
-		return "", "", false
-	}
-	return n.Kind, n.Slug, true
-}
-
-// explicitKindOther says a reference names the table's folder under another kind than the table's.
-func (h wpHints) explicitKindOther(n wpName) bool {
-	k := h.explicitKind(n.Slug)
-	return k != "" && k != n.Kind
-}
-
-// wpNameKey is the key of a name in the table: the CNA, vendor and product, each lower case with blanks collapsed.
-func wpNameKey(cna, vendor, product string) string {
-	f := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
-	return f(cna) + "\x00" + f(vendor) + "\x00" + f(product)
-}
-
-// wpName is one row of the name table: a CNA's vendor and product as its records write them, the folder they name.
-type wpName struct {
-	CNA     string `json:"cna"`
-	Vendor  string `json:"vendor"`
-	Product string `json:"product"`
-	Kind    string `json:"kind"`
-	Slug    string `json:"slug"`
-}
-
-//go:embed wpnames.json
-var wpNamesJSON []byte
-
-var (
-	wpNamesOnce sync.Once
-	wpNamesMap  map[string]wpName
-)
-
-// wpNames is the name table by wpNameKey. A table that does not read is empty: no name is a folder (fail closed).
-func wpNames() map[string]wpName {
-	wpNamesOnce.Do(func() { wpNamesMap = parseWPNames(wpNamesJSON) })
-	return wpNamesMap
-}
-
-func parseWPNames(raw []byte) map[string]wpName {
-	m := map[string]wpName{}
-	var rows []wpName
-	if json.Unmarshal(raw, &rows) != nil {
-		return m
-	}
-	for _, r := range rows {
-		if (r.Kind == wpcomponents.KindPlugin || r.Kind == wpcomponents.KindTheme) && wpcomponents.ValidSlug(r.Slug) && wpCNA(r.CNA) {
-			m[wpNameKey(r.CNA, r.Vendor, r.Product)] = r
-		}
-	}
-	return m
-}
-
-// learnedName is one entry of a record that names its own folder: the votes of the name table.
-type learnedName struct{ cna, vendor, product, kind, slug string }
-
-// learnNames makes the name table of the votes: a name (a CNA's vendor and product) is kept when every vote for it names one
-// folder of one kind, and left out when two records disagree.
-func learnNames(votes []learnedName) []wpName {
-	type pick struct {
-		first wpName
-		clash bool
-	}
-	byKey := map[string]*pick{}
-	var order []string
-	for _, v := range votes {
-		key := wpNameKey(v.cna, v.vendor, v.product)
-		n := wpName{CNA: strings.ToLower(v.cna), Vendor: strings.Join(strings.Fields(strings.ToLower(v.vendor)), " "),
-			Product: strings.Join(strings.Fields(strings.ToLower(v.product)), " "), Kind: v.kind, Slug: v.slug}
-		p, seen := byKey[key]
-		if !seen {
-			byKey[key] = &pick{first: n}
-			order = append(order, key)
-			continue
-		}
-		p.clash = p.clash || p.first.Slug != n.Slug || p.first.Kind != n.Kind
-	}
-	slices.Sort(order)
-	var out []wpName
-	for _, k := range order {
-		if !byKey[k].clash {
-			out = append(out, byKey[k].first)
-		}
-	}
-	return out
 }
 
 // slugVendorsSQL is the condition of a row that names a plugin or theme by its folder.

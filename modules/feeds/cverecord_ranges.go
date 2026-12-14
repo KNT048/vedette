@@ -112,7 +112,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 			part, vendor, product, cpe, ok := entryIdentity(a, fallback)
 			slugged := false
 			if origin == OriginCNA { // a plugin or theme whose folder is known is that folder, wherever the record says its name (cverecord_wp.go)
-				if k, s, found := wp.slugOf(a, assigner, len(list), false); found {
+				if k, s, found := wp.ownSlug(a, assigner, len(list)); found {
 					if v, c := wpSlugCPE(k, s); v != "" {
 						part, vendor, product, cpe, ok, slugged = "a", v, s, c, true, true
 					}

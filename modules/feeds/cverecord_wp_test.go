@@ -25,18 +25,6 @@ func wpRows(t *testing.T, raw []byte, cve string) []Range {
 	return rec.Ranges
 }
 
-// withWPNames sets the name table for one test.
-func withWPNames(t *testing.T, rows ...wpName) {
-	t.Helper()
-	wpNames()
-	old := wpNamesMap
-	wpNamesMap = map[string]wpName{}
-	for _, r := range rows {
-		wpNamesMap[wpNameKey(r.CNA, r.Vendor, r.Product)] = r
-	}
-	t.Cleanup(func() { wpNamesMap = old })
-}
-
 const patchstackEntry = `[{"vendor":%q,"product":%q,"packageName":%q,"collectionURL":%q,"defaultStatus":"unaffected",
 "versions":[{"version":"0","versionType":"custom","status":"affected","lessThanOrEqual":"4.13.1","changes":[{"at":"4.13.2","status":"unaffected"}]}]}]`
 
@@ -129,32 +117,7 @@ func TestWPSlug_AWordfenceEntryWithOneReferencedFolderIsThatFolder(t *testing.T)
 	}
 }
 
-func TestWPSlug_TheNameTableIsStrict(t *testing.T) {
-	withWPNames(t, wpName{CNA: "wpscan", Vendor: "QantumThemes", Product: "QT KenthaRadio", Kind: "theme", Slug: "kentharadio"})
-	entry := fmt.Sprintf(noPackage, " qantumthemes ", "qt  kentharadio")
-	rows := wpRows(t, wpRecord("CVE-2025-90005", "WPScan", entry), "CVE-2025-90005")
-	if len(rows) != 1 || rows[0].Vendor != "wordpresstheme" || rows[0].Product != "kentharadio" {
-		t.Fatalf("rows = %+v, want the learned theme (case and blanks only differ)", rows)
-	}
-	for name, c := range map[string]struct {
-		cve string
-		raw []byte
-	}{
-		"another CNA":           {"CVE-2025-90006", wpRecord("CVE-2025-90006", "Wordfence", entry)},
-		"another vendor":        {"CVE-2025-90007", wpRecord("CVE-2025-90007", "WPScan", fmt.Sprintf(noPackage, "other", "QT KenthaRadio"))},
-		"a reference elsewhere": {"CVE-2025-90008", wpRecord("CVE-2025-90008", "WPScan", entry, "https://plugins.trac.wordpress.org/browser/another-folder/trunk/x.php", "https://wordpress.org/themes/kentharadio/")},
-		"another kind named":    {"CVE-2025-90009", wpRecord("CVE-2025-90009", "WPScan", entry, "https://wordpress.org/plugins/kentharadio/", "https://wordpress.org/themes/kentharadio/")},
-	} {
-		for _, r := range wpRows(t, c.raw, c.cve) {
-			if r.Vendor == "wordpresstheme" || r.Vendor == "wordpressplugin" {
-				t.Errorf("%s: keyed as a folder: %+v", name, r)
-			}
-		}
-	}
-}
-
 func TestWPSlug_AnUnknownNameKeepsItsWordsAndItsUnreadChanges(t *testing.T) {
-	withWPNames(t)
 	rows := wpRows(t, wpRecord("CVE-2025-900010", "WPScan", fmt.Sprintf(noPackage, "Acme", "Widget")), "CVE-2025-900010")
 	if len(rows) != 1 || rows[0].Part != "" || rows[0].Vendor != "acme" {
 		t.Fatalf("rows = %+v, want the vendor's and product's words as before", rows)

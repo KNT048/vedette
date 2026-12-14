@@ -500,10 +500,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   as written, never normalised, so "bit-form" and "bitform" are two products). The slug is, in order: `packageName` with a
   `collectionURL` of wordpress.org/plugins or /themes (the kind is an explicit reference's when one names the same folder under another
   kind: Patchstack writes /plugins for themes); for a one-entry record of a WordPress CNA, the one folder its references name in an address
-  that states the kind (`wpcomponents.RefSlugs`); then the name table `wpnames.json`, the same CNA's other records' folders for this exact
-  vendor and product (case and blanks aside) when they all name one folder of one kind (`TestWPNames_Generate` makes it from a box's
-  records). A reference naming another folder (any record for the table; a one-entry record otherwise), a marketplace's item
-  (themeforest, codecanyon, envato) and a name no record gives a folder for give no slug: the entry keeps its words and its unread
+  that states the kind (`wpcomponents.RefSlugs`). Every slug comes from the public CVE record itself (its own fields and its references); none is fetched from or copied out of a WordPress CNA's own database, and a name is never given a folder from other records. A one-entry record whose references name another folder, a marketplace's item
+  (themeforest, codecanyon, envato) and an entry the record gives no folder for give no slug: the entry keeps its words and its unread
   changes. `kevSlugView` (read by `KevAffected` and `RangesFromCVEOrg`) gives an exploited CVE its folder rows whatever the list's own
   words for the product are, as the CVE record's partial list (`VendorList` false; only "affected" beside NVD's rows); `CatalogueProducts`
   leaves the two vendors out. `TestWPSlug_*`, `TestKevAffected_AFolderRowReachesTheListedCVEWhateverTheListCallsTheProduct`. `TestParseCVERecord_RangeChanges`, `TestParseCVERecord_RangeChangesBounded`,

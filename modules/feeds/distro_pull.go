@@ -358,10 +358,15 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 	p.out.fill(res.Stats, len(res.Rows))
 	p.distro, p.hasDistro, p.distroKEV, p.distroKeep = res.Rows, true, want.KEV, keep
 	if res.Listed != nil { // what the whole file lists for each release, stored with the rows (feeds_distro_listed)
-		if p.distroListed, err = res.Listed.sets(); err != nil {
+		sets, err := res.Listed.sets()
+		if err != nil {
 			return p, err
 		}
-		p.distroContentAt = contentAt(resp.LastModified, started)
+		if res.Listed.drift > 0 { // the scan read less than the decoder: what it read is not what the file lists, the last listing stays
+			s.Log.WarnContext(ctx, "feeds: distribution file lists releases its scan missed; the last listing is kept", "feed", src.ID, "entries", res.Listed.drift)
+		} else {
+			p.distroListed, p.distroContentAt = sets, listedAt(src, resp.LastModified, started, res.Listed)
+		}
 	}
 	if !ready { // kept for the catalogue as it is now: no record, so the pull after nvd-recent loads runs in full (distroWindowWaits)
 		p.distroKeep = nil
@@ -807,10 +812,11 @@ next:
 			}
 			fd.Listed[r] = cveset.Union(sets...)
 		}
+		first := true
 		for _, l := range lists {
 			for _, row := range l {
-				if fd.ContentAt.IsZero() || row.contentAt.Before(fd.ContentAt) {
-					fd.ContentAt = row.contentAt
+				if first || row.contentAt.Before(fd.ContentAt) {
+					fd.ContentAt, first = row.contentAt, false // a zero time (listedAt) stays the oldest
 				}
 			}
 		}
@@ -889,6 +895,22 @@ func contentAt(lastModified string, started time.Time) time.Time {
 		return t.UTC()
 	}
 	return started
+}
+
+// listedAt is the content time stored with what a file lists (l): no later than contentAt, nor than the newest date its decoded entries
+// were last changed (Ubuntu's files date every entry), so a server whose clock or Last-Modified runs ahead of its content makes no CVE
+// look older than the file. A dated file none of whose decoded entries reads a date, and Debian's undated file at an address other than
+// its built-in one served with no Last-Modified (a mirror can serve an old copy), get the zero time: their silence rules nothing out
+// (findings INV-14 reads only CVEs published before the content).
+func listedAt(src sourceRow, lastModified string, started time.Time, l *distroListed) time.Time {
+	at := contentAt(lastModified, started)
+	switch {
+	case l.dated:
+		return minTime(at, l.newest) // l.newest is zero when no decoded entry reads a date
+	case lastModified == "" && (src.DefaultURL == nil || src.URL != *src.DefaultURL):
+		return time.Time{}
+	}
+	return at
 }
 
 // kevCanArrive is true while the CISA list the distribution feeds wait for (errDistroWaits) is on the box or can still come: its

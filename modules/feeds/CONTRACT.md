@@ -65,16 +65,25 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now. Such a file is read whole at each pull that
   parses it, beside the rows it keeps, for what it lists (`DistroResult.Listed`): for each release, every CVE an entry names for it in
   any package (source or binary), stream or pocket (Ubuntu Pro, FIPS, ESM) and status, and the CVE of an entry the reader cannot read in
-  every release (`DistroListedEvery`, "*"). Canonical's entries are scanned as they stream for their Ubuntu ecosystems and distro
-  qualifiers (`osvScan`, `vexScan`, `scanEntry`: never decoded nor held whole; on 2026-12-14 this added about 7% to the ubuntu-osv parse
-  and 40% to ubuntu-vex's on a desktop, and no lasting memory), Debian's from the releases of each entry. The pull stores it in its transaction (`feeds_distro_listed`, one row per release, the ids
-  as a `core/cveset` blob) with the time of the file's content (`contentAt`: its Last-Modified, else the start of the download); a pull
-  answered "not modified" keeps both (the file did not change), and more than `distroListedMaxReleases` releases or
-  `distroListedMaxCVEs` CVEs of one release fails the pull. `DistroFresh` then lists, per fresh distribution, the releases every file
-  lists, the oldest content time of the files and per release the CVEs any file lists (decoded once: the wiring keeps it per
-  `DistroFreshStamp`, which changes with every pull, failure and switch of those feeds); a distribution with a stale feed, or one whose
-  file was not parsed since the box kept this, has none. `TestParse_EachFileListsEveryReleasesCVEsWhateverThePackage`,
-  `TestDistroPull_StoresWhatTheFileListsAndKeepsItWhenNotModified`, `TestDistroFresh_WhatEveryFreshFeedLists`.
+  every release (`DistroListedEvery`, "*"): an empty entry, a value whose JSON escape or percent-encoding does not read, and an entry
+  the decoder rejects too. Canonical's entries are scanned as they stream for their Ubuntu ecosystems and distro qualifiers (`osvScan`,
+  `vexScan`, `scanEntry`: never decoded nor held whole, a value's escapes read as the decoder reads them, each release once per entry;
+  on 2026-12-14 this added about 7% to the ubuntu-osv parse and 40% to ubuntu-vex's on a desktop, and no lasting memory), Debian's from
+  the releases of each entry. Every entry the devices need is decoded anyway, and the releases the decoder reads in it (before the
+  devices' packages narrow them) are checked against its scan (`distroListed.check`): a release the scan missed lists the CVE in every
+  release and counts as drift, and a pull with any drift keeps the last listing and logs a warning with the count (the scan reads less
+  than the file says). The pull stores it in its transaction (`feeds_distro_listed`, one row per release, the ids as a `core/cveset`
+  blob) with the time of the file's content (`listedAt`: its Last-Modified, a time ahead of the download's start read as the start,
+  else the start of the download; for Ubuntu's files, whose entries carry the date they were last changed (OSV's `modified`, OpenVEX's
+  `timestamp` and `last_updated`), never later than the newest such date of a decoded entry; for Debian's undated file served with no
+  Last-Modified from an address other than its built-in one, the zero time, so its silence rules nothing out); a pull answered "not
+  modified" keeps both (the file did not change), and more than `distroListedMaxReleases` releases or `distroListedMaxCVEs` CVEs of one
+  release fails the pull, which writes nothing (rows nor listing). `DistroFresh` then lists, per fresh distribution, the releases every
+  file lists, the oldest content time of the files (a zero time included) and per release the CVEs any file lists (decoded once: the
+  wiring keeps it per `DistroFreshStamp`, which changes with every pull, failure and switch of those feeds); a distribution with a stale
+  feed, or one whose file was not parsed since the box kept this, has none. `TestParse_EachFileListsEveryReleasesCVEsWhateverThePackage`,
+  `TestParse_WhatTheScanCannotReadIsListedEverywhere`, `TestDistroPull_StoresWhatTheFileListsAndKeepsItWhenNotModified`,
+  `TestDistroPull_DatesTheListingByItsEntriesAndNeverWritesAPartOne`, `TestDistroFresh_WhatEveryFreshFeedLists`.
   redhat-osv and alma-osv
   read OSV.dev's archives of advisories (one record per RHSA/RHBA/RHEA or ALSA/ALBA/ALEA, its CVEs in `upstream` and `related`) and
   keep, under distro `rhel` and the major release ("8", "9"), each binary package's fixed epoch:version-release as written

@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ulikunitz/xz"
 
@@ -242,6 +243,47 @@ type DistroResult struct {
 type distroListed struct {
 	releases map[string][]uint64
 	unread   []uint64
+	// drift counts the decoded entries naming a release their scan missed (check): the scan reads less than the decoder, so what the
+	// file lists is not stored (buildDistro). dated: the file's entries carry the date they were last changed, newest the latest of them
+	// among the decoded entries (dateOf).
+	drift  int
+	dated  bool
+	newest time.Time
+}
+
+// listedLast says the entry scanned last listed cve for release (a scanner appends an entry's ids last, each release once).
+func (l *distroListed) listedLast(release, cve string) bool {
+	k, ok := cveset.Key(cve)
+	ids := l.releases[release]
+	return ok && len(ids) > 0 && ids[len(ids)-1] == k
+}
+
+// unreadLast says the entry scanned last was listed in every release.
+func (l *distroListed) unreadLast(cve string) bool {
+	k, ok := cveset.Key(cve)
+	return ok && len(l.unread) > 0 && l.unread[len(l.unread)-1] == k
+}
+
+// check compares the releases the decoder read of an entry (decoded) with what its scan listed: a release the scan missed lists the
+// entry in every release and counts as drift. Every pull decodes the entries the devices need, so the scan is checked on real data.
+func (l *distroListed) check(cve string, decoded []string) {
+	if l.unreadLast(cve) {
+		return
+	}
+	for _, r := range decoded {
+		if !l.listedLast(r, cve) {
+			l.addUnread(cve)
+			l.drift++
+			return
+		}
+	}
+}
+
+// dateOf keeps the latest entry date seen (RFC 3339); a date that does not read is left out.
+func (l *distroListed) dateOf(s string) {
+	if t, err := time.Parse(time.RFC3339, strings.TrimSpace(s)); err == nil && t.After(l.newest) {
+		l.newest = t.UTC()
+	}
 }
 
 func newDistroListed() *distroListed { return &distroListed{releases: map[string][]uint64{}} }
@@ -320,6 +362,7 @@ var ubuntuAnchor = []byte("Ubuntu:")
 // file than a quote) right after a quote; such a value anywhere else in the entry only lists more. An entry cut inside such a string, or
 // an Ubuntu ecosystem that names no release, lists the CVE in every release.
 func osvScan(l *distroListed, cve string) listScan {
+	var seen []string // the releases listed so far for the entry
 	return func(w []byte, eof bool) int {
 		pos := 0
 		for {
@@ -335,7 +378,7 @@ func osvScan(l *distroListed, cve string) listScan {
 				pos = at + 1
 				continue
 			}
-			j := bytes.IndexByte(w[at:], '"')
+			j := stringEnd(w[at:])
 			if j < 0 {
 				if eof {
 					l.addUnread(cve)
@@ -343,14 +386,76 @@ func osvScan(l *distroListed, cve string) listScan {
 				}
 				return at - 1 // the string comes again whole, with its quote
 			}
-			if m := ubuntuAnyEcosystemRE.FindSubmatch(w[at : at+j]); m != nil {
-				l.add(string(m[1]), cve)
-			} else {
-				l.addUnread(cve)
-			}
 			pos = at + j + 1
+			text, ok := jsonText(w[at : at+j])
+			m := ubuntuAnyEcosystemRE.FindStringSubmatch(text)
+			switch {
+			case !ok || m == nil:
+				l.addUnread(cve)
+			case !slices.Contains(seen, m[1]):
+				seen = append(seen, m[1])
+				l.add(m[1], cve)
+			}
 		}
 	}
+}
+
+// stringEnd is the index in b of the quote that ends the JSON string b starts inside (an escaped quote does not end it), -1 when b
+// holds none.
+func stringEnd(b []byte) int {
+	for i := 0; i < len(b); i++ {
+		switch b[i] {
+		case '\\':
+			i++
+		case '"':
+			return i
+		}
+	}
+	return -1
+}
+
+// jsonText is the text of b, the inside of a JSON string, its escapes ("\/", "&") read; ok false when an escape does not read.
+func jsonText(b []byte) (string, bool) {
+	if bytes.IndexByte(b, '\\') < 0 {
+		return string(b), true
+	}
+	var t string
+	err := json.Unmarshal(append(append([]byte{'"'}, b...), '"'), &t)
+	return t, err == nil
+}
+
+// purlRelease is the Ubuntu release a decoded product's distro qualifier names, whatever its pocket ("distro=esm-apps/noble"): what
+// vexScan must have read in the file's bytes (distroListed.check). It costs no allocation but a percent-encoded value's: a document
+// can name tens of thousands of products.
+func purlRelease(id string) (string, bool) {
+	_, q, _ := strings.Cut(id, "?")
+	for q != "" {
+		var kv string
+		kv, q, _ = strings.Cut(q, "&")
+		v, found := strings.CutPrefix(kv, "distro=")
+		if !found {
+			continue
+		}
+		v, _, _ = strings.Cut(v, "#")
+		if strings.Contains(v, "%") {
+			var ok bool
+			if v, ok = unescapedQuery(v); !ok {
+				return "", false
+			}
+		}
+		if k := strings.LastIndexByte(v, '/'); k >= 0 {
+			v = v[k+1:]
+		}
+		rel, known := ubuntuCodenames[v]
+		return rel, known
+	}
+	return "", false
+}
+
+// unescapedQuery is a purl qualifier's value with its percent-encoding read; ok false when it does not read.
+func unescapedQuery(q string) (string, bool) {
+	u, err := url.QueryUnescape(q)
+	return u, err == nil
 }
 
 // vexScan lists, from one entry of Canonical's VEX file, every Ubuntu release a product of it names in its distro qualifier
@@ -374,7 +479,7 @@ func vexScan(l *distroListed, cve string) listScan {
 			if at < len("distro") || string(w[at-len("distro"):at]) != "distro" {
 				continue
 			}
-			end := bytes.IndexAny(w[pos:], "&\"#\\")
+			end := bytes.IndexAny(w[pos:], "&\"#") // the value, its JSON escapes ("esm-apps\/noble") still in
 			if end < 0 {
 				if !eof {
 					return at - len("distro") // the qualifier comes again whole
@@ -383,12 +488,19 @@ func vexScan(l *distroListed, cve string) listScan {
 			}
 			q := w[pos : pos+end]
 			pos += end
-			if bytes.IndexByte(q, '%') >= 0 {
-				u, err := url.QueryUnescape(string(q))
-				if err != nil {
+			if bytes.IndexByte(q, '\\') >= 0 || bytes.IndexByte(q, '%') >= 0 { // escaped: read it as text first (rare)
+				t, ok := jsonText(q)
+				if k := strings.IndexAny(t, "&#"); k >= 0 {
+					t = t[:k] // an escaped "&" ends the value
+				}
+				if ok && strings.Contains(t, "%") {
+					t, ok = unescapedQuery(t)
+				}
+				if !ok {
+					l.addUnread(cve)
 					continue
 				}
-				q = []byte(u)
+				q = []byte(t)
 			}
 			if k := bytes.LastIndexByte(q, '/'); k >= 0 {
 				q = q[k+1:]
@@ -613,6 +725,10 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 		var entry io.Reader = io.LimitReader(tr, distroMaxEntry)
 		switch {
 		case lister != nil && !want(m[1]): // only what it lists: scanned as it streams
+			if h.Size == 0 { // an empty entry states nothing of its CVE, not that no release has it
+				lister.unread(m[1])
+				continue
+			}
 			if win == nil {
 				win = make([]byte, listWindow+listCarry)
 			}
@@ -759,6 +875,7 @@ func zipEnd(data []byte) (files, dir int, ok bool) {
 
 type osvRecord struct {
 	ID        string `json:"id"`
+	Modified  string `json:"modified"`  // when Canonical last changed the record (RFC 3339): the content time of a file is no later (buildDistro)
 	Withdrawn string `json:"withdrawn"` // a withdrawn record decides nothing
 	// Severity: Ubuntu's own priority of the CVE is the entry of type "Ubuntu" ("negligible", "low", "medium", "high", "critical")
 	Severity []struct {
@@ -797,14 +914,18 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
 	var out []DistroFix
 	listed := newDistroListed()
+	listed.dated = true
 	row := 0
 	err := eachTarEntry(r, osvEntryRE, want.CVE, tl, func(cve string, body io.Reader) error {
 		row++
 		var rec osvRecord
 		if err := json.NewDecoder(body).Decode(&rec); err != nil {
 			tl.reject(row, "%s: not an OSV record", cve)
+			listed.addUnread(cve) // an entry not read lists its CVE everywhere
 			return nil
 		}
+		listed.dateOf(rec.Modified)
+		var decoded []string // the releases the record names, before the devices' packages narrow them: what its scan must have listed
 		type key struct{ release, pkg string }
 		got := map[key]DistroFix{}
 		var open []key // a public release's package with no fixed event: Ubuntu has no fix yet
@@ -812,6 +933,9 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 			m := ubuntuEcosystemRE.FindStringSubmatch(a.Package.Ecosystem)
 			if m == nil {
 				continue
+			}
+			if !slices.Contains(decoded, m[2]) {
+				decoded = append(decoded, m[2])
 			}
 			pro := m[1] != ""
 			fixed := false
@@ -833,10 +957,12 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 					}
 					if !debPackageRE.MatchString(a.Package.Name) {
 						tl.reject(row, "%s: package %s is not a Debian package name", cve, quoteVal(a.Package.Name))
+						listed.addUnread(cve)
 						return nil
 					}
 					if !debver.Valid(e.Fixed) {
 						tl.reject(row, "%s: version %s is not a Debian version", cve, quoteVal(e.Fixed))
+						listed.addUnread(cve)
 						return nil
 					}
 					if !want.Row(cve, m[2], a.Package.Name) {
@@ -851,6 +977,7 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 				}
 			}
 		}
+		listed.check(cve, decoded)
 		reason := rec.noFixReason()
 		for _, k := range open { // a fix for the same release and package elsewhere in the record wins
 			if _, ok := got[k]; !ok {
@@ -859,6 +986,7 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 		}
 		if len(got) > distroMaxRowsPerCVE {
 			tl.reject(row, "%s: more than 20,000 packages", cve)
+			listed.addUnread(cve)
 			return nil
 		}
 		for _, f := range got {
@@ -1140,7 +1268,10 @@ func preferFix(f, old DistroFix) bool {
 }
 
 type vexDoc struct {
-	Statements []struct {
+	// Timestamp and LastUpdated: when the document was made and last changed (RFC 3339): the content time of a file is no later
+	Timestamp   string `json:"timestamp"`
+	LastUpdated string `json:"last_updated"`
+	Statements  []struct {
 		Vulnerability struct {
 			Name string `json:"name"`
 		} `json:"vulnerability"`
@@ -1182,14 +1313,27 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
 	var out []DistroFix
 	listed := newDistroListed()
+	listed.dated = true
 	row := 0
 	err := eachTarEntry(r, vexEntryRE, want.CVE, tl, func(cve string, body io.Reader) error {
 		row++
 		var doc vexDoc
 		if err := json.NewDecoder(body).Decode(&doc); err != nil {
 			tl.reject(row, "%s: not an OpenVEX document", cve)
+			listed.addUnread(cve) // an entry not read lists its CVE everywhere
 			return nil
 		}
+		listed.dateOf(doc.Timestamp)
+		listed.dateOf(doc.LastUpdated)
+		var decoded []string // the releases its products name, before the devices' packages narrow them: what its scan must have listed
+		for _, st := range doc.Statements {
+			for _, p := range st.Products {
+				if rel, ok := purlRelease(p.ID); ok && !slices.Contains(decoded, rel) {
+					decoded = append(decoded, rel)
+				}
+			}
+		}
+		listed.check(cve, decoded)
 		type key struct{ release, pkg string }
 		type word struct {
 			status string
@@ -1205,6 +1349,7 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 			status, known := vexStatuses[st.Status]
 			if !known {
 				tl.reject(row, "%s: status %s is not an OpenVEX status this Vedette reads", cve, quoteVal(st.Status))
+				listed.addUnread(cve)
 				return nil
 			}
 			for _, p := range st.Products {
@@ -1216,6 +1361,7 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 				name, codename, pro, ok, bad := sourcePurl(p.ID)
 				if bad {
 					tl.reject(row, "%s: product %s is not a Debian package", cve, quoteVal(p.ID))
+					listed.addUnread(cve)
 					return nil
 				}
 				if !ok {
@@ -1245,6 +1391,7 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 		}
 		if len(got) > distroMaxRowsPerCVE {
 			tl.reject(row, "%s: more than 20,000 packages", cve)
+			listed.addUnread(cve)
 			return nil
 		}
 		for k, w := range got {

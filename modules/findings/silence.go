@@ -213,7 +213,8 @@ func distroUnlisted(a Asset, _ Software, in swInfo, v Vuln) (string, bool) {
 //   - the package is the distribution's own build of the device's release (the el mark names it, the package manager says the family
 //     built it), its data is not waiting (distroWaits), the CVE's id is one a listing can hold, and no row the box keeps names the
 //     release for the CVE in any package;
-//   - when the package is listed in other releases, the installed build is at or above every fixed release they name (as distroUnlisted).
+//   - when the package, or another binary of the source rpm the row stands for, is listed in other releases, the installed build is at
+//     or above every fixed release they name (as distroUnlisted).
 func rhelUnlisted(a Asset, in swInfo, v Vuln) (string, bool) {
 	d := in.pkgDistro
 	if d != rhelData || in.pkgRel == "" || in.pkgOrigin != PkgOriginDistribution || !distroDecides(in, v) {
@@ -235,13 +236,17 @@ func rhelUnlisted(a Asset, in swInfo, v Vuln) (string, bool) {
 		return "", false
 	}
 	pkg := d.source(in.pkgSrc)
+	names := map[string]bool{} // every binary of the source rpm the row stands for (sourcenames.go): a fix listed under a part counts
+	for _, n := range in.pkgNames() {
+		names[d.source(n)] = true
+	}
 	ver := d.release(in.pkgVer)
 	for _, f := range v.Distro {
 		switch {
 		case f.Distro != d.id:
 		case f.Release == in.pkgRel:
 			return "", false // a row of the release, any package, any status (a triage too): Red Hat speaks of it
-		case f.Package == pkg && f.Status == "fixed" && f.Fixed != "":
+		case names[f.Package] && f.Status == "fixed" && f.Fixed != "":
 			if c, ok := d.compare(ver, f.Fixed); !ok || c < 0 {
 				return "", false // below another release's fix: it may be that release's build
 			}

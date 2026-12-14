@@ -599,7 +599,7 @@ func TestRedHatVEXPullInParts(t *testing.T) {
 		t.Fatalf("too large: %+v %q", f, deref(f.Error))
 	}
 	asked := o.count(vexPath("CVE-2026-42946"))
-	vexDocMaxBytes = max
+	vexDocMaxBytes = maxBytes
 	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil || o.count(vexPath("CVE-2026-42946")) != asked {
 		t.Fatalf("the large document asked again: %v", err)
 	}

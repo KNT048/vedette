@@ -293,6 +293,44 @@ func lineOrder(c CPE, lit, ver string) (int, bool) {
 	return cmp.Compare(rl, el), true
 }
 
+// affectedLine places a row of the line's product by release line against the software version ver (lineOrder: Java SE, Junos), from the
+// one release an exact row names (exact true) or the end of a range; ok is false for a row whose line no notation tells.
+func affectedLine(c CPE, af Affected, ver string) (o int, exact, ok bool) {
+	if lit, _, isExact := exactRow(af); isExact {
+		o, ok = lineOrder(c, lit, ver)
+		return o, true, ok
+	}
+	end := cmp.Or(af.Range.EndExcl, af.Range.EndIncl)
+	if end == "" {
+		return 0, false, false
+	}
+	o, ok = lineOrder(c, end, ver)
+	return o, false, ok
+}
+
+// oracleJava says c names Oracle's own JRE or JDK: its releases are Oracle's builds as Oracle numbers them. Before Java 9 that is not
+// how OpenJDK numbers a build of the same quarter (Oracle's 8u503 beside OpenJDK's 8u504), so such a row bounds no other build of
+// Java 8 or older (javaNumberedApart); from Java 11 on both number a release alike.
+func oracleJava(c CPE) bool {
+	v, okV := c.Vendor.Literal()
+	p, okP := c.Product.Literal()
+	return okV && okP && productid.Norm(v) == "oracle" && (productid.Norm(p) == "jre" || productid.Norm(p) == "jdk")
+}
+
+// javaNumberedApart says ver is a Java SE release of line 8 or older (javaRelease), where Oracle's update numbers are its own.
+func javaNumberedApart(ver string) bool {
+	l, _, ok := javaRelease(ver)
+	return ok && l <= 8
+}
+
+// oracleBuilt says the line is Oracle's own build of Java SE: the catalogue reads Oracle's installer names ("Java 8 Update 491",
+// "Java(TM) SE Development Kit 8u511": productid Distribution "Oracle"). A build its name does not tell (no distribution stated, a row
+// resolved by its CPE alone) is not known to be Oracle's.
+func oracleBuilt(s Software) bool {
+	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
+	return ok && p.Distribution == "Oracle"
+}
+
 // leadingRE is the release numbers a version starts with and what follows them: "7.2.1" and "-69057-5" of DSM's "7.2.1-69057-5",
 // "8.0.3" and " build-24022510", "6.6.1" and "p1". What follows never starts with a digit, a dot and a digit, or a colon (an epoch,
 // "1:9.6p1", is not a release number).

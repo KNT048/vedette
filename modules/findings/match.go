@@ -2499,8 +2499,8 @@ type swInfo struct {
 	// the device's release as that data names it ("26.04", "12", "3.23"; "" when the OS names none).
 	pkgDistro *distroData
 	pkgRel    string
-	// pkgOrigin: Software.PkgOrigin of a packaged row, "" otherwise.
-	pkgOrigin string
+	// pkgOrigin and pkgMaint: Software.PkgOrigin and the maintainer's domain (Software.Meta.Maint) of a packaged row, "" otherwise.
+	pkgOrigin, pkgMaint string
 	// winNamed: the software is a Windows release row and NVD names its release in some entry of the list.
 	winNamed bool
 	// winBuild: the month of the monthly update a Windows release row's build carries, read from the list's fix builds
@@ -2614,10 +2614,10 @@ func newSWInfo(s Software, osName string) swInfo {
 	}
 	in.packaged = s.Packaged && s.builtBy() == "agent"
 	if in.packaged {
-		in.pkgVer, in.pkgSrc, in.pkgOrigin = s.PkgVersion, s.PkgSource, s.PkgOrigin
+		in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgMaint = s.PkgVersion, s.PkgSource, s.PkgOrigin, s.Meta.Maint
 		switch d, upstream := distroBuild(osName, s); {
 		case upstream:
-			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.upstreamBuild = false, "", "", "", true
+			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgMaint, in.upstreamBuild = false, "", "", "", "", true
 		case d != nil:
 			in.pkgDistro, in.pkgRel = d, d.rel(osName)
 		}

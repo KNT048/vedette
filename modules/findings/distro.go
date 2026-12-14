@@ -330,14 +330,15 @@ var debianArch = map[string]bool{"amd64": true, "arm64": true, "i386": true, "ar
 //   - Ubuntu: a revision with Ubuntu's own mark ("3ubuntu13.14", "0ubuntu0.24.04.1", "1ubuntu0.1~22.04.1", "2build1",
 //     "1~exp2ubuntu1.1" of an upload Ubuntu took from Debian experimental), followed by any of Ubuntu's later marks in any order: an
 //     Ubuntu Pro (ESM) upload ("4ubuntu0.13+esm3" after the release's last update, "1ubuntu0.1~esm1" of a package with no update of
-//     its own, written to sort below a public "1ubuntu0.1") and a release backport ("~22.04.1", "0~16.04.18+esm1"); or a plain
-//     Debian revision ("43.43" of a kernel, "2" of a package Ubuntu took from Debian unchanged; a vendor's own .deb of that form is
-//     told apart by its maintainer: vendorPlainBuild) for a fix;
+//     its own, written to sort below a public "1ubuntu0.1") and a release backport ("~22.04.1", "0~16.04.18+esm1"); or, for a fix,
+//     Ubuntu's unchanged build for a release ("1~24.04.1": ubuntuBackport) or a plain Debian revision ("43.43" of a kernel, "2" of a
+//     package Ubuntu took from Debian unchanged; a vendor's own .deb of that form is told apart by its maintainer: vendorPlainBuild);
 //   - Debian: a plain revision, optionally a stable update ("+deb12u3", "~deb12u1") and a binNMU ("+b1").
 //
 // A PPA (~ppa, ondrej's +deb.sury.org), a backport (~bpo12+1), a vendor suffix (~noble, ~ubuntu.24.04, ~bookworm) or a
 // native version with no revision does not match. "Not affected" has no version to compare, so on Ubuntu it needs
-// Ubuntu's own mark (a plain revision may be a vendor's own .deb).
+// Ubuntu's own mark (a plain revision may be a vendor's own .deb), or an unchanged build for a release with a maintainer of Ubuntu's
+// builders (strictOwn).
 var (
 	ubuntuOwnRE = regexp.MustCompile(`^[0-9][0-9.]*(~exp[0-9]+)?((build|ubuntu)[0-9][0-9.]*)+([+~]esm[0-9]+|~[0-9][0-9.]*)*$`)
 	debianOwnRE = regexp.MustCompile(`^[0-9][0-9.]*([+~]deb[0-9]+u[0-9]+)?(\+b[0-9]+)?$`)
@@ -379,7 +380,7 @@ func ownBuild(distro, pkg, version string, strict bool) bool {
 	if !strict && (pkg == "linux" || strings.HasPrefix(pkg, "linux-")) && ubuntuKernelRE.MatchString(rev) {
 		return true
 	}
-	return ubuntuOwn(rev) || !strict && debianOwnRE.MatchString(rev) && !strings.Contains(rev, "deb")
+	return ubuntuOwn(rev) || !strict && (ubuntuBackport(rev) || debianOwnRE.MatchString(rev) && !strings.Contains(rev, "deb"))
 }
 
 // debBuild is who built a dpkg package as far as the Debian version conventions tell (debBuildOf).
@@ -422,12 +423,13 @@ func debBuildOf(distro, pkg, version string) debBuild {
 }
 
 // distroDecides says only the distribution's own data judges row in for v: a package an agent read from an Ubuntu or Debian package
-// database whose release is the distribution's own build (its revision carries the distribution's mark, "1ubuntu2", "+deb13u1", or it
-// is a kernel the distribution built), on a box where that distribution's security feeds are on (Vuln.DistroOn). NVD's upstream ranges
-// do not see the fixes a distribution backports, so they never raise a finding on such a package (an exploited kernel CVE whose NVD
-// range names the upstream 7.0.0 on Ubuntu's 7.0.0-44.44): its finding waits for the distribution's word, fixed or "affected, no fix
-// yet" (status open). A plain revision ("131.0.6778.85-1") whose maintainer is unknown and a distribution whose feeds are off keep NVD;
-// a vendor's own .deb known by its maintainer is no package of the distribution (packaged is false: vendorPlainBuild).
+// database whose release is the distribution's own build (its revision carries the distribution's mark, "1ubuntu2", "+deb13u1", it is
+// Ubuntu's unchanged build for a release, "1~24.04.1", or a kernel the distribution built), on a box where that distribution's
+// security feeds are on (Vuln.DistroOn). NVD's upstream ranges do not see the fixes a distribution backports, so they never raise a
+// finding on such a package (an exploited kernel CVE whose NVD range names the upstream 7.0.0 on Ubuntu's 7.0.0-44.44): its finding
+// waits for the distribution's word, fixed or "affected, no fix yet" (status open). A plain revision ("131.0.6778.85-1") whose
+// maintainer is unknown and a distribution whose feeds are off keep NVD; a vendor's own .deb known by its maintainer is no package of
+// the distribution (packaged is false: vendorPlainBuild).
 func distroDecides(in swInfo, v Vuln) bool {
 	if !in.packaged || in.pkgVer == "" || in.pkgSrc == "" {
 		return false
@@ -447,7 +449,7 @@ func distroDecides(in swInfo, v Vuln) bool {
 	if d == "debian" {
 		return strings.Contains(rev, "deb") && debianOwnRE.MatchString(rev)
 	}
-	return ubuntuOwn(rev)
+	return ubuntuOwn(rev) || ubuntuBackport(rev)
 }
 
 // distroVerdict reads v.Distro for the software row through its distribution's adapter (distroData), the same way for every
@@ -504,7 +506,7 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 			}
 		}
 	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself; never another build's word
-		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) || !speaksFor(f, rows, d, in.pkgRel, ver) {
+		if !strictOwn(d, in, pkg, ver) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) || !speaksFor(f, rows, d, in.pkgRel, ver) {
 			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
 			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
 			// cautious word stands

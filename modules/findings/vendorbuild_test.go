@@ -21,6 +21,13 @@ func vbTemurin(full, maint string) Software {
 	return s
 }
 
+// vbOpenJDK is Ubuntu's own OpenJDK 17 built unchanged for 24.04, as an agent reads it.
+func vbOpenJDK(full, maint string) Software {
+	s := silPkg("s-jdk", "OpenJDK", "OpenJDK", "17.0.21.1+2", full, "openjdk-17", "oracle|java se")
+	s.Display, s.Meta = "openjdk-17-jre-headless", observe.PkgMeta{Maint: maint}
+	return s
+}
+
 // vbOn is what the match says of v for row s on a device whose OS is osName (silOutcome), a pair decided not affected told apart
 // from one the match does not relate: "proof" for the upstream statements' proof, "proof Ubuntu" for Ubuntu's.
 func vbOn(t *testing.T, osName string, s Software, v Vuln) string {
@@ -166,6 +173,54 @@ func TestVendorBuild_EachFactAloneKeepsTheLineAsItWas(t *testing.T) {
 			if was, now := vbOn(t, c.os, bare, v), vbOn(t, c.os, c.s, v); (was != now) != c.changes {
 				t.Errorf("%s, %s: %q, with no maintainer %q", c.name, v.CVE, now, was)
 			}
+		}
+	}
+	// Ubuntu's unchanged build for 24.04, whoever the maintainer: its own build, and Ubuntu's fix of it applies
+	for _, maint := range []string{"eclipse.org", "", "packages.debian.org"} {
+		s := with(func(s *Software) { s.PkgVersion, s.Meta.Maint = "17.0.21.1.0+2-1~24.04.1", maint })
+		in := rowInfo(s, Asset{OS: vbNoble})
+		if !in.packaged || in.upstreamBuild {
+			t.Errorf("Ubuntu's unchanged build, maintainer %q: packaged %v, upstream %v", maint, in.packaged, in.upstreamBuild)
+		}
+		if got := vbOn(t, vbNoble, s, own); got != "proof Ubuntu" {
+			t.Errorf("Ubuntu's unchanged build, maintainer %q, below Ubuntu's fix's later build: %q, want Ubuntu's proof", maint, got)
+		}
+	}
+}
+
+// Ubuntu builds a newer OpenJDK for its released LTS releases unchanged ("17.0.21.1+2-1~24.04.1"): its own build. Its fixed rows decide
+// it (at or past the fix it is fixed here, below it a finding), a CVE its fresh data lists for no package of the release is ruled out,
+// and the build of another release left on the device is never proved fixed by this release's rows. A "not affected", which compares no
+// version, holds only with a maintainer of Ubuntu's builders.
+func TestDistroVerdict_UbuntuNoChangeBackportIsUbuntusBuild(t *testing.T) {
+	t.Parallel()
+	const deb = "packages.debian.org"
+	fixed := func(cve, fix string) Vuln {
+		return silKEV(cve, "Oracle", "Java Runtime Environment (JRE)", []DistroFix{silRow("ubuntu", "24.04", "openjdk-17", "fixed", fix)})
+	}
+	notAffected := silKEV("CVE-2026-71111", "Oracle", "Java Runtime Environment (JRE)", []DistroFix{silRow("ubuntu", "24.04", "openjdk-17", "not_affected", "")})
+	unlisted := silFresh(Vuln{CVE: "CVE-2015-4902", Vendor: "Oracle", Product: "Java Runtime Environment (JRE)", Source: "cisa-kev", NVDAnswered: true,
+		Origin: RangeNVD, Published: silPublished, Affected: silExact(true, "cpe:2.3:a:oracle:jre:1.8.0:update60:*:*:*:*:*:*"),
+		RequiredAction: "Apply updates per vendor instructions."})
+	for _, c := range []struct {
+		name string
+		s    Software
+		v    Vuln
+		want string
+	}{
+		{"a fix at an earlier build of 24.04", vbOpenJDK("17.0.21.1+2-1~24.04.1", deb), fixed("CVE-2026-71107", "17.0.21.0.3+1-1~24.04.1"), "proof Ubuntu"},
+		{"a fix at the installed build", vbOpenJDK("17.0.21.1+2-1~24.04.1", deb), fixed("CVE-2026-71108", "17.0.21.1+2-1~24.04.1"), "proof Ubuntu"},
+		{"a fix at a later build", vbOpenJDK("17.0.21.1+2-1~24.04.1", deb), fixed("CVE-2026-71109", "17.0.22+7-1~24.04.1"), "finding"},
+		{"a CVE Ubuntu's fresh data lists for no package of 24.04", vbOpenJDK("17.0.21.1+2-1~24.04.1", deb), unlisted, "ruled out distro_unlisted"},
+		{"the build for 22.04 left on 24.04, a fix of 24.04 below it", vbOpenJDK("17.0.21.1+2-1~22.04.1", deb), fixed("CVE-2026-71110", "17.0.21.0.3+1-1~24.04.1"), "asked distro_other_build"},
+		{"not affected, a maintainer of Ubuntu's builders", vbOpenJDK("17.0.21.1+2-1~24.04.1", deb), notAffected, "proof Ubuntu"},
+		{"not affected, no maintainer known", vbOpenJDK("17.0.21.1+2-1~24.04.1", ""), notAffected, "asked distro_other_build"},
+		{"not affected, a vendor's maintainer", vbOpenJDK("17.0.21.1+2-1~24.04.1", "vendor.example"), notAffected, "asked distro_other_build"},
+	} {
+		got := vbOn(t, vbNoble, c.s, c.v)
+		t.Logf("%s: %s", c.name, got)
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
 }

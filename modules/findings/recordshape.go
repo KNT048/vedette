@@ -400,7 +400,7 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 		if err != nil || af.Lost || af.Range.VendorBranch { // the vendor's range for one line says nothing of the lines it does not name
 			continue
 		}
-		if o, _, _ := entryFor(c, in, key); !o || otherSystem(in, c) || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
+		if o, _, _ := entryFor(c, in, key); !o || otherSystemRow(in, af, c, &v) || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
 			continue
 		}
 		own = append(own, af)
@@ -604,7 +604,7 @@ func (ar *asideReader) aside(af Affected) (string, bool) {
 	if own, _, _ := entryFor(ac, in, ar.key); !own {
 		return "", false // a row only the exploited list's key reaches: decide never reads its "affected" (decide)
 	}
-	if t, _ := in.eval(ac, af.Range, in.ver, ar.sib); t != Yes {
+	if t, _ := in.eval(ac, af, in.ver, ar.sib); t != Yes {
 		return "", false // the row does not hold the version: nothing to set aside
 	}
 	if !ar.read {
@@ -658,7 +658,7 @@ func (ar *asideReader) lineFix() {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, ar.key); !own || otherSystem(in, c) || naVersionApart(c, in.ver, v.Affected) ||
+		if own, _, _ := entryFor(c, in, ar.key); !own || otherSystemRow(in, d, c, v) || naVersionApart(c, in.ver, v.Affected) ||
 			earlierMarker(c, d, v.Affected) || !buildRow(in, c, d.Range, ar.sib) {
 			continue
 		}
@@ -693,7 +693,7 @@ func (ar *asideReader) lineFix() {
 		if !on {
 			continue
 		}
-		if t, _ := in.eval(cpes[i], r, in.ver, ar.sib); t != No {
+		if t, _ := in.eval(cpes[i], d, in.ver, ar.sib); t != No {
 			continue
 		}
 		if fix == "" || compareOr(r.EndExcl, fix) > 0 {

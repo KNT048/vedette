@@ -331,7 +331,19 @@ func TestZapActive_Gentle(t *testing.T) {
 
 // planExcludes reads the excludePaths of the plan's context, as ZAP would (a YAML double-quoted scalar is a JSON string), turned into
 // Go regular expressions (ZAP's Java patterns use the same syntax for what the host writes).
+// planExcludes are the excludes of a plan's context after the link guard's own two (the lock and the URL words, which
+// TestZapGuard_EveryPlanStartsLockedAndArmsTheGuardFirst checks).
 func planExcludes(t *testing.T, plan string) []string {
+	t.Helper()
+	ex := rawPlanExcludes(t, plan)
+	if len(ex) >= 2 && ex[0] == zapGuardLock && strings.Contains(ex[1], "(?:delete|") {
+		return ex[2:]
+	}
+	return ex
+}
+
+// rawPlanExcludes are every exclude of a plan's context, in order.
+func rawPlanExcludes(t *testing.T, plan string) []string {
 	t.Helper()
 	i := strings.Index(plan, "      excludePaths:\n")
 	if i < 0 {

@@ -86,7 +86,7 @@ func fixTrainReadings(in swInfo, v Vuln, key []identity, name string) (agreement
 		if err != nil {
 			return agreement{}, false
 		}
-		if t, _ := in.eval(c, af.Range, in.ver, sib); t != No {
+		if t, _ := in.eval(c, af, in.ver, sib); t != No {
 			return agreement{}, false // inside a row (decide said so) or a row that does not compare
 		}
 		r := af.Range

@@ -283,10 +283,10 @@ var fixRefTags = []string{"patch", "vendor-advisory", "release-notes"}
 type FixRef uint8
 
 const (
-	// FixRefAdvisory: a reference is tagged vendor advisory, none patch or release notes. An advisory may give a workaround only, so
+	// FixRefAdvisory means a reference is tagged vendor advisory, none patch or release notes. An advisory may give a workaround only, so
 	// alone it does not say a fix exists (findings reads it only beside a release of the version's own line the version is past).
 	FixRefAdvisory FixRef = 1
-	// FixRefShipped: a reference is tagged patch or release notes, the fix itself or the release that carries it.
+	// FixRefShipped means a reference is tagged patch or release notes, the fix itself or the release that carries it.
 	FixRefShipped FixRef = 2
 )
 

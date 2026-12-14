@@ -94,12 +94,12 @@ func TestPerfRematchAll(t *testing.T) {
 	// (no download), so a build that reads records differently shows what that does to the findings; a copy whose records were all read
 	// by this build's reader is left alone. The releases are learned first, as the box does at start, and again after, as after a pull.
 	t0 := time.Now()
-	before, reread, missing, err := fs.RereadStoredRecords(ctx)
+	reader, before, reread, skipped, err := fs.RereadStoredRecords(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("re-read: %d stored records read again in %v; readers before: %v; %d records without a copy (not read again)",
-		reread, time.Since(t0).Round(time.Second), before, missing)
+	t.Logf("re-read: reader=%s; %d stored records read again in %v; readers before: %v; feed off: %v",
+		reader, reread, time.Since(t0).Round(time.Second), before, skipped)
 	if err := fs.LearnWindowsReleases(ctx); err != nil {
 		t.Fatal(err)
 	}

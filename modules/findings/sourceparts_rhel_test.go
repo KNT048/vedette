@@ -342,7 +342,7 @@ func TestSourceParts_AnAnswerOnAPartMovesToTheLineThatStands(t *testing.T) {
 					return err
 				}
 				for _, r := range c.rows {
-					if _, err := tx.ExecContext(t.Context(), `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at) VALUES (`+r+`)`); err != nil {
+					if _, err := tx.ExecContext(t.Context(), `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at) VALUES (`+r+`)`); err != nil { //nolint:gosec // rows written by this test, no outside input
 						return err
 					}
 				}

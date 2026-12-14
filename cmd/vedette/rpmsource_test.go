@@ -148,7 +148,7 @@ func TestRpmSourcePackage_OneFindingPerSourceRPM(t *testing.T) {
 		snap := func(name string, rows ...map[string]string) map[string]any {
 			return map[string]any{"name": name, "action": "snapshot", "snapshot": rows}
 		}
-		m.post("/intake/osquery/log", map[string]any{"node_key": m.key, "log_type": "result", "data": []any{
+		m.post("/intake/osquery/log", map[string]any{"node_key": m.key, "log_type": "result", "data": []any{ //nolint:contextcheck // the test machine posts with its own request context
 			snap("os_version", m.os),
 			snap("interfaces", map[string]string{"mac": "52:54:00:aa:bb:42", "address": addr}),
 			snap("rpm_packages", pkg("rpm", "rpm"), pkg("rpm-libs", "rpm"), pkg("python3-rpm", "rpm")),
@@ -168,7 +168,7 @@ func TestRpmSourcePackage_OneFindingPerSourceRPM(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		names, err := softwareNames(b.s, id)
+		names, err := softwareNames(b.s, id) //nolint:contextcheck // the stack's own helper, as the other end-to-end tests use it
 		if err != nil {
 			t.Fatal(err)
 		}

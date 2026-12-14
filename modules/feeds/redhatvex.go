@@ -81,6 +81,9 @@ var (
 	vexReadBudget = 6 * time.Minute
 	// vexDocTimeout bounds one document's request (the largest, 34 MB unpacked, took 1.5 s).
 	vexDocTimeout = 2 * time.Minute
+	// vexAfterRead is the part of pullBudget kept after the reading, to put the rows together: the reading ends that long before the
+	// pull's own deadline, so what was read is never lost to it.
+	vexAfterRead = 30 * time.Second
 )
 
 var (
@@ -130,6 +133,7 @@ type vexRemedy struct {
 // vexRead is what the parser keeps of a document.
 type vexRead struct {
 	category, trackingID string
+	released             string // tracking.current_release_date: when Red Hat last changed the document
 	products             map[string]vexProduct
 	rels                 map[string]vexRel
 	cves                 []string
@@ -274,11 +278,15 @@ func readVEXDocument(r io.Reader) (vexRead, error) {
 					d.category, err = j.str(64)
 				case "tracking":
 					_, err = j.object(func(k string) (err error) {
-						if k == "id" {
+						switch k {
+						case "id":
 							d.trackingID, err = j.str(64)
-							return err
+						case "current_release_date":
+							d.released, err = j.str(64)
+						default:
+							err = j.skip()
 						}
-						return j.skip()
+						return err
 					})
 				default:
 					err = j.skip()
@@ -366,15 +374,21 @@ func vexDebug(name string) bool {
 // no statement about those streams keeps no row: most of Red Hat's documents are about other products.
 func ParseRedHatVEX(r io.Reader, cve string) (DistroResult, error) {
 	tl := newTally()
-	rows, err := parseRedHatVEX(r, cve, tl)
+	rows, err := parseRedHatVEX(r, cve, "", tl)
 	if err != nil {
 		return DistroResult{}, err
 	}
 	return DistroResult{Rows: rows, Stats: tl.stats()}, nil
 }
 
-// parseRedHatVEX is ParseRedHatVEX counting into the pull's tally.
-func parseRedHatVEX(r io.Reader, cve string, tl *tally) ([]DistroFix, error) {
+// errVEXOlderCopy is a document older than the change Red Hat's list names for it: a cache's copy (Red Hat's CDN keeps documents),
+// asked for again at the next pull.
+var errVEXOlderCopy = fail(ErrBadSample, "The copy is older than the list says.")
+
+// parseRedHatVEX is ParseRedHatVEX counting into the pull's tally. at is the list's change time of the document ("" when none): a
+// document Red Hat last changed before it is errVEXOlderCopy (its tracking.current_release_date equals the list's time on every
+// document seen; a document with no date, or one that does not read as a time, is not compared).
+func parseRedHatVEX(r io.Reader, cve, at string, tl *tally) ([]DistroFix, error) {
 	d, err := readVEXDocument(r)
 	if err != nil {
 		return nil, err
@@ -384,6 +398,8 @@ func parseRedHatVEX(r io.Reader, cve string, tl *tally) ([]DistroFix, error) {
 		return nil, fail(ErrBadSample, "%s: the document is not CSAF VEX (category %q).", cve, d.category)
 	case d.trackingID != cve || len(d.cves) != 1 || d.cves[0] != cve:
 		return nil, fail(ErrBadSample, "%s: the document is not this CVE's.", cve)
+	case vexOlder(d.released, at):
+		return nil, errVEXOlderCopy
 	}
 	reasons := map[string]map[string]bool{} // product id → the reasons of its "affected" statement (vexReason)
 	for _, rm := range d.remedies {
@@ -505,6 +521,13 @@ func parseRedHatVEX(r io.Reader, cve string, tl *tally) ([]DistroFix, error) {
 // module build from a plain one by it, so a fixed build of a module stream must carry it.
 var rpmModuleMarkRE = regexp.MustCompile(`(?i)module[+_]el[0-9]`)
 
+// vexOlder says the document's own change time released is before at, the list's; false when either does not read as a time.
+func vexOlder(released, at string) bool {
+	r, err1 := time.Parse(time.RFC3339, released)
+	a, err2 := time.Parse(time.RFC3339, at)
+	return err1 == nil && err2 == nil && r.Before(a)
+}
+
 // parseVEXChanges reads changes.csv: one row per document, its path and its last change ("2026/cve-2026-33818.json",
 // "2026-12-11T06:58:06+00:00"). It returns each CVE's last change (UTC, RFC 3339); a row Vedette cannot read is counted, and a list
 // with no row it can read fails.
@@ -563,11 +586,12 @@ type vexMemory struct {
 	Loaded bool                `json:"loaded,omitempty"`
 }
 
-// vexRetry is a document whose request failed (vexFailed): the list's change time of the copy asked for, and in how many pulls in a
-// row its request failed.
+// vexRetry is a document whose request failed (vexFailed, vexCorrupt, vexBroken): the list's change time of the copy asked for, in
+// how many pulls in a row its request failed, and in how many of the last of them in a row its compressed body did not decode.
 type vexRetry struct {
-	At string `json:"at"`
-	N  int    `json:"n"`
+	At      string `json:"at"`
+	N       int    `json:"n"`
+	Corrupt int    `json:"corrupt,omitempty"`
 }
 
 // newVEXMemory is an empty memory of the list at url.
@@ -757,13 +781,18 @@ const (
 	vexReadOK vexAnswer = iota
 	vexGone             // 404, 410: not asked again until the list shows another change
 	vexBad              // too large, or not a document Vedette can read: the same
-	// vexFailed: the source answered this document with another error status (403, 429, 5xx), its body was cut, or it took longer
-	// than vexDocTimeout. Not the document's fault: it keeps its CVE's rows and is asked again at the next pull, after every other.
+	// vexFailed: the source answered this document with another error status (403, 429, 5xx), its body was cut, it is not a JSON
+	// document (an error page served as 200), it is older than the change the list names (a cache's copy: errVEXOlderCopy), or it took
+	// longer than vexDocTimeout. Not the document's fault: it keeps its CVE's rows (vexStale) and is asked again at the next pull, after
+	// every other.
 	vexFailed
 	// vexCorrupt: a compressed body that does not decode (gzip's checksum or header, a corrupt deflate stream), most often a fault on
-	// the way: as vexFailed, until it fails so vexCorruptPulls pulls in a row, then as vexBad.
+	// the way: as vexFailed, until its body did not decode at vexCorruptPulls pulls in a row, then as vexBad.
 	vexCorrupt
-	vexBroken // no answer at all (the connection failed): the pull stops reading and keeps what it read
+	// vexBroken: no answer at all (the connection failed, a redirect to another host refused, a stream reset): the pull stops reading
+	// and keeps what it read, and the document goes after every other at the next pull, as vexFailed, so one that never answers
+	// never holds back the rest.
+	vexBroken
 )
 
 // vexFailsInRow is how many documents in a row may fail (vexFailed, vexCorrupt) before the pull stops reading: the source is in
@@ -773,10 +802,16 @@ var vexFailsInRow = 5
 const (
 	// vexCorruptPulls is in how many pulls in a row a document's compressed body may not decode before it is skipped until it changes.
 	vexCorruptPulls = 3
+	// vexStaleRuns is in how many pulls in a row the copy the list names may fail (vexRetry.N) before the stored statements of an
+	// older copy stop counting (vexStale).
+	vexStaleRuns = 3
 )
 
-// readVEXDoc asks for cve's document and reads it.
-func (s *Service) readVEXDoc(ctx context.Context, list *url.URL, cve string, tl *tally) ([]DistroFix, int, vexAnswer, error) {
+// vexNotJSON is an answer whose first character is not a JSON object's: an error page served with status 200.
+var vexNotJSON = fail(ErrBadSample, "Not a JSON document (an error page?).")
+
+// readVEXDoc asks for cve's document, of the list's change time at, and reads it.
+func (s *Service) readVEXDoc(ctx context.Context, list *url.URL, cve, at string, tl *tally) ([]DistroFix, int, vexAnswer, error) {
 	var (
 		res     []DistroFix
 		perr    error
@@ -784,11 +819,11 @@ func (s *Service) readVEXDoc(ctx context.Context, list *url.URL, cve string, tl 
 		parseOK bool
 	)
 	req := Request{URL: vexDocURL(list, cve), MaxBytes: vexDocMaxBytes}
-	cr := &vexCorruptReader{}
+	cr := &vexBodyReader{}
 	req.Stream = func(r io.Reader) error {
 		cr.r = r
 		c := &countReader{r: &transportReader{r: cr}}
-		res, perr = parseRedHatVEX(c, cve, tl)
+		res, perr = parseRedHatVEX(c, cve, at, tl)
 		size = c.n
 		var te transportErr
 		switch {
@@ -817,24 +852,34 @@ func (s *Service) readVEXDoc(ctx context.Context, list *url.URL, cve string, tl 
 		return res, size, vexBroken, err
 	case !parseOK && cr.corrupt:
 		return res, size, vexCorrupt, perr
+	case !parseOK && cr.first != '{':
+		return res, size, vexFailed, vexNotJSON
+	case !parseOK && errors.Is(perr, errVEXOlderCopy):
+		return res, size, vexFailed, perr
 	case !parseOK:
 		return res, size, vexBad, perr
 	}
 	return res, size, vexReadOK, nil
 }
 
-// vexCorruptReader notes a compressed body that does not decode on its way to the reader, which reports it as a document it cannot
-// read (readFail).
-type vexCorruptReader struct {
+// vexBodyReader notes, on a body's way to the reader (which reports both as a document it cannot read, readFail), a compressed body
+// that does not decode and the body's first character that is not white space (0 when none came).
+type vexBodyReader struct {
 	r       io.Reader
 	corrupt bool
+	first   byte
 }
 
-func (c *vexCorruptReader) Read(p []byte) (int, error) {
+func (c *vexBodyReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
 	var bad flate.CorruptInputError
 	if errors.Is(err, gzip.ErrChecksum) || errors.Is(err, gzip.ErrHeader) || errors.As(err, &bad) {
 		c.corrupt = true
+	}
+	for i := 0; c.first == 0 && i < n; i++ {
+		if b := p[i]; b != ' ' && b != '\t' && b != '\r' && b != '\n' {
+			c.first = b
+		}
 	}
 	return n, err
 }
@@ -881,10 +926,13 @@ func (s *Service) keepVEXListing(l *vexListing) {
 // is new or changed since the copy the box read (vexDue), at most vexDocsPerPull, vexPause apart, within vexReadBudget. The rows of the
 // documents read replace their CVE's rows; every other kept CVE keeps its stored rows, and a CVE the feed no longer keeps loses them.
 // Like the other rpm feeds it waits for the CISA list and is fetched only while a device states Red Hat Enterprise Linux, Rocky Linux
-// or AlmaLinux (statedOnly). A document that is gone or cannot be read keeps its CVE's rows and is not asked again until it changes. A
-// document whose request fails (an error status, a cut body, its own timeout: vexFailed) keeps its CVE's rows and is asked again at
-// the next pull, after every other; the reading goes on. A connection that does not answer, or vexFailsInRow failures in a row, end
-// the reading (what was read is kept, the rest goes on at the next check), and fail the pull when no document was read at all.
+// or AlmaLinux (statedOnly). A document that is gone or cannot be read is not asked again until it changes. A document whose request
+// fails (an error status, a cut body, an error page, a cache's older copy, its own timeout: vexFailed) is asked again at the next
+// pull, after every other; the reading goes on. A request with no answer at all (vexBroken), or vexFailsInRow failures in a row, end
+// the reading (what was read is kept, the rest goes on at the next check), and fail the pull when no document was read at all; the
+// failed documents still go after the others at the next pull. A CVE whose document was not read keeps its stored rows, but only its
+// fixed builds once those rows are of a copy Red Hat no longer serves as its word (vexStale). The reading ends vexAfterRead before the
+// pull's own deadline at the latest.
 func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan) (pullPlan, error) {
 	cisa, err := s.st.kevCVEs(ctx)
 	if err != nil {
@@ -934,7 +982,11 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 	read := map[string][]DistroFix{}
 	learned, asked, failed, inRow := 0, 0, 0, 0
 	var stop error
-	rctx, cancel := context.WithTimeout(ctx, vexReadBudget) // the reading's own budget: when it ends, what was read is kept
+	budget := vexReadBudget // the reading's own budget, inside the pull's: when it ends, what was read is kept
+	if dl, ok := ctx.Deadline(); ok {
+		budget = min(budget, time.Until(dl)-vexAfterRead)
+	}
+	rctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	var last time.Time
 	for _, c := range due {
@@ -955,7 +1007,7 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 		asked++
 		last = s.now()
 		dctx, dcancel := context.WithTimeout(rctx, vexDocTimeout)
-		res, n, answer, err := s.readVEXDoc(dctx, list, c, tl)
+		res, n, answer, err := s.readVEXDoc(dctx, list, c, listing.docs[c], tl)
 		timedOut := dctx.Err() != nil // this document's own time, or the reading's, ran out
 		dcancel()
 		if ctx.Err() != nil {
@@ -969,7 +1021,7 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 			answer, err = vexFailed, &Error{Err: context.DeadlineExceeded, Detail: fmt.Sprintf("No whole answer within %s.", vexDocTimeout)}
 		}
 		bytes += n
-		if answer == vexCorrupt && vexRetryOf(mem, c, listing.docs[c]).N+1 >= vexCorruptPulls {
+		if answer == vexCorrupt && vexRetryOf(mem, c, listing.docs[c]).Corrupt+1 >= vexCorruptPulls {
 			answer = vexBad // it did not decode at vexCorruptPulls pulls in a row: the document itself is broken
 		}
 		settled := true // the document's answer stands until the list shows another change
@@ -988,21 +1040,27 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 			} else {
 				tl.reject(0, "%s: the document could not be read: %s", c, userError(err, ""))
 			}
-		case vexFailed, vexCorrupt:
+		case vexFailed, vexCorrupt, vexBroken:
 			r := vexRetryOf(mem, c, listing.docs[c])
 			r.N++
+			if answer == vexCorrupt {
+				r.Corrupt++
+			} else {
+				r.Corrupt = 0
+			}
 			mem.Retry[c] = r
 			failed++
+			settled = false
+			if answer == vexBroken {
+				stop = err
+				break
+			}
 			why := userError(err, src.URL)
 			tl.reject(0, "%s: the document could not be fetched and is asked again at the next pull: %s", c, why)
-			settled = false
 			if inRow++; inRow == vexFailsInRow {
 				stop = &Error{Err: err, Detail: fmt.Sprintf("%s documents in a row could not be fetched (the last: %s)", grouped(vexFailsInRow),
 					strings.TrimSuffix(why, "."))}
 			}
-		case vexBroken:
-			settled, stop = false, err
-			asked--
 		}
 		if settled {
 			delete(mem.Retry, c)
@@ -1028,9 +1086,12 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 	var rows []DistroFix
 	for _, c := range want {
 		keep[c] = true
-		if r, ok := read[c]; ok {
+		switch r, ok := read[c]; {
+		case ok:
 			rows = append(rows, r...)
-		} else {
+		case vexStale(c, listing.docs, mem): // Red Hat's word now may differ: its fixes stand, its statements no longer count
+			rows = append(rows, slices.DeleteFunc(slices.Clone(stored[c]), func(f DistroFix) bool { return f.Status != DistroFixed })...)
+		default:
 			rows = append(rows, stored[c]...)
 		}
 	}
@@ -1063,6 +1124,23 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 	s.Log.InfoContext(ctx, "feeds: Red Hat VEX pull read", "feed", src.ID, "wanted", len(want), "due", len(due), "asked", asked, "read", len(read),
 		"failed", failed, "owed", mem.Owed, "rows", len(rows))
 	return p, nil
+}
+
+// vexStale says the stored rows of cve are of a copy of its document Red Hat no longer serves as its word: the list no longer names
+// the document (withdrawn), or the newer copy it names was skipped (gone, unreadable, too large) or failed vexStaleRuns pulls in a row.
+// Its "not affected" and "affected" then no longer count (a "not affected" may have become "affected" in the copy the box cannot read,
+// and a closing proof must not rest on it); a fixed build stays fixed.
+func vexStale(cve string, listed map[string]string, mem vexMemory) bool {
+	at, ok := listed[cve]
+	switch {
+	case !ok:
+		return true
+	case mem.Read[cve] == at:
+		return false
+	case mem.Skip[cve] == at:
+		return true
+	}
+	return vexRetryOf(mem, cve, at).N >= vexStaleRuns
 }
 
 // vexRetryOf is the failures of cve's document so far, counted afresh when the list shows another change (at) than the one that failed.

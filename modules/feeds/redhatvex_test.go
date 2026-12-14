@@ -2,12 +2,15 @@ package feeds
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -356,6 +359,23 @@ func vexList(o *origin, etag string, docs map[string]string) {
 
 func vexPath(cve string) string { return "/vex/" + cve[4:8] + "/" + strings.ToLower(cve) + ".json" }
 
+// vexServe serves cve's real document as Red Hat does, its tracking's current_release_date the list's change time of it (listed, read at
+// each request).
+func vexServe(t *testing.T, o *origin, cve string, listed map[string]string) {
+	t.Helper()
+	doc := vexFixture(t, cve)
+	o.serve(vexPath(cve), func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, vexDated(doc, listed[cve]))
+	})
+}
+
+// vexDated is a real document with its tracking's current_release_date set to at.
+func vexDated(doc, at string) string {
+	return vexReleasedRE.ReplaceAllString(doc, `"current_release_date": "`+at+`"`)
+}
+
+var vexReleasedRE = regexp.MustCompile(`"current_release_date": "[^"]*"`)
+
 // docsAsked is how many document requests the origin saw (every path but the list).
 func docsAsked(o *origin) int {
 	n := 0
@@ -379,8 +399,8 @@ func TestRedHatVEXPull(t *testing.T) {
 		"CVE-2026-42946": "2026-11-24T10:51:46+00:00", "CVE-2026-90001": "2026-11-01T00:00:00+00:00", "CVE-2026-90002": "2026-11-01T00:00:00+00:00",
 		"CVE-2019-90003": "2026-11-01T00:00:00+00:00", "CVE-2026-99999": "2026-11-01T00:00:00+00:00"}
 	vexList(o, `"l1"`, listed)
-	o.body(vexPath("CVE-2024-6387"), `"d1"`, vexFixture(t, "CVE-2024-6387"))
-	o.body(vexPath("CVE-2026-28386"), `"d2"`, vexFixture(t, "CVE-2026-28386"))
+	vexServe(t, o, "CVE-2024-6387", listed)
+	vexServe(t, o, "CVE-2026-28386", listed)
 	o.serve(vexPath("CVE-2026-42946"), func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
 	docs := func() int {
 		return o.count(vexPath("CVE-2024-6387")) + o.count(vexPath("CVE-2026-28386")) + o.count(vexPath("CVE-2026-42946"))
@@ -451,18 +471,19 @@ func TestRedHatVEXPull(t *testing.T) {
 	// two documents change: both are read again; the one that was gone is there now
 	listed["CVE-2026-28386"], listed["CVE-2026-42946"] = "2026-12-01T00:00:00+00:00", "2026-12-02T00:00:00+00:00"
 	vexList(o, `"l2"`, listed)
-	o.body(vexPath("CVE-2026-42946"), `"d3"`, vexFixture(t, "CVE-2026-42946"))
+	vexServe(t, o, "CVE-2026-42946", listed)
 	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil || o.count(vexPath("CVE-2024-6387")) != 1 || docs() != 5 {
 		t.Fatalf("changed: %v, %d documents", err, docs())
 	}
 	if n := rowsOf(t, e.db, "feeds_distro_fix"); n != 18 {
 		t.Fatalf("%d rows, want 18 (nginx's three added)", n)
 	}
-	// a document Vedette cannot read keeps its CVE's rows and is not asked for again until it changes
+	// a document Vedette cannot read is not asked for again until it changes, and the statements of the older copy the box read stop
+	// counting (OpenSSL's nine rows are all statements: none is left)
 	listed["CVE-2026-28386"] = "2026-12-03T00:00:00+00:00"
 	vexList(o, `"l3"`, listed)
 	o.body(vexPath("CVE-2026-28386"), `"d4"`, `{"document":{"category":"csaf_vex"`)
-	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil || rowsOf(t, e.db, "feeds_distro_fix") != 18 {
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil || rowsOf(t, e.db, "feeds_distro_fix") != 9 {
 		t.Fatalf("a bad document: %v, %d rows", err, rowsOf(t, e.db, "feeds_distro_fix"))
 	}
 	if f := e.svc.live(t.Context(), e.feed(redhatVEXFeedID)); f.Status != "ok" || !strings.Contains(deref(f.Error), "could not be read") {
@@ -504,8 +525,8 @@ func TestRedHatVEXPullInParts(t *testing.T) {
 	listed := map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00", "CVE-2026-28386": "2026-11-20T00:00:00+00:00",
 		"CVE-2026-42946": "2026-11-24T10:51:46+00:00"}
 	vexList(o, `"l1"`, listed)
-	o.body(vexPath("CVE-2024-6387"), `"d1"`, vexFixture(t, "CVE-2024-6387"))
-	o.body(vexPath("CVE-2026-28386"), `"d2"`, vexFixture(t, "CVE-2026-28386"))
+	vexServe(t, o, "CVE-2024-6387", listed)
+	vexServe(t, o, "CVE-2026-28386", listed)
 	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +541,8 @@ func TestRedHatVEXPullInParts(t *testing.T) {
 	if len(got) != 1 || !got[0].First {
 		t.Fatalf("the first part: %+v, want one baseline", got)
 	}
-	// the next document's connection is closed with no answer: nothing read, the pull fails and the rows stay
+	// the next document's connection is closed with no answer: nothing read, the pull fails and the rows stay; the document goes after
+	// the others next time
 	o.serve(vexPath("CVE-2026-42946"), func(w http.ResponseWriter, _ *http.Request) {
 		c, _, err := http.NewResponseController(w).Hijack()
 		if err == nil {
@@ -533,8 +555,8 @@ func TestRedHatVEXPullInParts(t *testing.T) {
 	if f := e.feed(redhatVEXFeedID); f.Status != "error" || rowsOf(t, e.db, "feeds_distro_fix") != 6 {
 		t.Fatalf("no answer: %+v, %d rows", f, rowsOf(t, e.db, "feeds_distro_fix"))
 	}
-	if mem, _ := vexMemoryOf(t.Context(), e.db.Reader()); len(mem.Retry) != 0 {
-		t.Fatalf("a connection that does not answer is not the document's: %+v", mem.Retry)
+	if mem, _ := vexMemoryOf(t.Context(), e.db.Reader()); len(mem.Retry) != 1 || mem.Retry["CVE-2026-42946"].N != 1 {
+		t.Fatalf("no answer: %+v", mem.Retry)
 	}
 	// two a pull: the exploited CVE's document changed and is read first, the first load goes on, still a baseline
 	vexDocsPerPull = 2
@@ -542,7 +564,7 @@ func TestRedHatVEXPullInParts(t *testing.T) {
 	vexList(o, `"l2"`, listed)
 	o.body(vexPath("CVE-2024-6387"), `"d1b"`, vexDocOf("CVE-2024-6387", vexStmt{list: "fixed", plat: "BaseOS-9.6.0.Z.MAIN", cpe: rhel9,
 		purl: "pkg:rpm/redhat/openssh-server@8.7p1-45.el9_6?arch=x86_64"}))
-	o.body(vexPath("CVE-2026-42946"), `"d3"`, vexFixture(t, "CVE-2026-42946"))
+	vexServe(t, o, "CVE-2026-42946", listed)
 	e.setNow(e.clock().Add(2 * time.Hour)) // past the back-off
 	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
 		t.Fatal(err)
@@ -559,7 +581,7 @@ func TestRedHatVEXPullInParts(t *testing.T) {
 	// the load is done: the exploited CVE's next change rematches it alone, and may alert
 	listed["CVE-2024-6387"] = "2026-12-02T00:00:00+00:00"
 	vexList(o, `"l3"`, listed)
-	o.body(vexPath("CVE-2024-6387"), `"d1c"`, vexFixture(t, "CVE-2024-6387"))
+	vexServe(t, o, "CVE-2024-6387", listed)
 	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
 		t.Fatal(err)
 	}
@@ -609,8 +631,8 @@ func TestRedHatVEXPull_AFailingDocumentHoldsNothingBack(t *testing.T) {
 	unavailable := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }
 	slow := func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() } // answers when the client gives up
 	o.serve(vexPath("CVE-2024-6387"), unavailable)                                // the exploited list's CVE, first in the queue
-	o.body(vexPath("CVE-2026-42946"), `"d3"`, vexFixture(t, "CVE-2026-42946"))
-	o.body(vexPath("CVE-2026-28386"), `"d2"`, vexFixture(t, "CVE-2026-28386"))
+	vexServe(t, o, "CVE-2026-42946", listed)
+	vexServe(t, o, "CVE-2026-28386", listed)
 	pull := func(why string, wantOrder ...string) vexMemory {
 		t.Helper()
 		from := len(o.all())
@@ -642,7 +664,7 @@ func TestRedHatVEXPull_AFailingDocumentHoldsNothingBack(t *testing.T) {
 		t.Fatalf("count %+v", mem.Retry)
 	}
 	// the source answers again: the document is read, its count gone
-	o.body(vexPath("CVE-2024-6387"), `"d1"`, vexFixture(t, "CVE-2024-6387"))
+	vexServe(t, o, "CVE-2024-6387", listed)
 	if mem = pull("the source back", "CVE-2024-6387"); len(mem.Retry) != 0 || rowsOf(t, e.db, "feeds_distro_fix") != 18 {
 		t.Fatalf("read again: %+v, %d rows", mem, rowsOf(t, e.db, "feeds_distro_fix"))
 	}
@@ -675,7 +697,7 @@ func TestRedHatVEXPull_AFailingDocumentHoldsNothingBack(t *testing.T) {
 	}
 	// the third is read first; with one failure the reading stops, keeps what it read, and the pull is good
 	vexFailsInRow = 1
-	o.body(vexPath("CVE-2026-28386"), `"d2b"`, vexFixture(t, "CVE-2026-28386"))
+	vexServe(t, o, "CVE-2026-28386", listed)
 	e.setNow(e.clock().Add(2 * time.Hour)) // past the back-off
 	mem = pull("after the failed pull", "CVE-2026-28386", "CVE-2024-6387")
 	if f := e.feed(redhatVEXFeedID); f.Status != "ok" || mem.Read["CVE-2026-28386"] != "2026-12-04T00:00:00Z" || mem.Owed != 1 ||
@@ -702,21 +724,41 @@ func TestRedHatVEXPull_AFailingDocumentHoldsNothingBack(t *testing.T) {
 		mem.Retry["CVE-2024-6387"].N != 1 || mem.Retry["CVE-2026-42946"].N != 1 || mem.Owed != 0 {
 		t.Fatalf("a run of failures broken by a read: %+v, memory %+v", f, mem)
 	}
+	// the head document gets no answer at all (a redirect to another host, refused before any request): the reading stops and the pull,
+	// which read nothing, fails, but the document goes after the others, which the next pull reads; the first load completes
+	vexFailsInRow = inRow
+	for c := range listed {
+		listed[c] = "2026-12-06T00:00:00+00:00"
+	}
+	vexList(o, `"l6"`, listed)
+	o.serve(vexPath("CVE-2024-6387"), func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://elsewhere.example/vex/2024/cve-2024-6387.json", http.StatusMovedPermanently)
+	})
+	vexServe(t, o, "CVE-2026-42946", listed)
+	mem = pull("no answer at the head", "CVE-2024-6387")
+	if f := e.feed(redhatVEXFeedID); f.Status != "error" || mem.Retry["CVE-2024-6387"] != (vexRetry{At: "2026-12-06T00:00:00Z", N: 1}) {
+		t.Fatalf("no answer at the head: %+v, memory %+v", f, mem)
+	}
+	e.setNow(e.clock().Add(2 * time.Hour)) // past the back-off
+	mem = pull("after no answer", "CVE-2026-50001", "CVE-2026-42946", "CVE-2026-28386", "CVE-2024-6387")
+	if f := e.feed(redhatVEXFeedID); f.Status != "ok" || mem.Read["CVE-2026-42946"] != "2026-12-06T00:00:00Z" || mem.Retry["CVE-2024-6387"].N != 2 ||
+		mem.Owed != 0 || !mem.Loaded {
+		t.Fatalf("after no answer: %+v, memory %+v", f, mem)
+	}
 }
 
-// A compressed body that does not decode is most often a fault on the way: the document keeps its CVE's rows and is asked again, for
-// vexCorruptPulls pulls in a row, then skipped until it changes.
+// A compressed body that does not decode is most often a fault on the way: the document keeps its CVE's rows and is asked again, until
+// its body did not decode at vexCorruptPulls pulls in a row (other failures before them do not count), then it is skipped until it
+// changes.
 func TestRedHatVEXPull_ACorruptBodyIsAskedAgainABoundedNumberOfTimes(t *testing.T) {
 	t.Parallel()
 	e, o, inv := vexEnv(t)
 	inv.got, inv.rel = map[string]map[string]bool{DistroRHEL: {"openssh-server": true}}, map[string]map[string]bool{DistroRHEL: {"9": true}}
-	vexList(o, `"l1"`, map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00", "CVE-2026-42946": "2026-11-24T10:51:46+00:00"})
-	o.body(vexPath("CVE-2024-6387"), `"d1"`, vexFixture(t, "CVE-2024-6387"))
-	o.serve(vexPath("CVE-2026-42946"), func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Encoding", "gzip")
-		_, _ = w.Write([]byte("not a gzip stream"))
-	})
-	for i := 1; i <= vexCorruptPulls; i++ {
+	listed := map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00", "CVE-2026-42946": "2026-11-24T10:51:46+00:00"}
+	vexList(o, `"l1"`, listed)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	pull := func() (vexMemory, string) {
+		t.Helper()
 		e.setNow(e.clock().Add(25 * time.Hour))
 		if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
 			t.Fatal(err)
@@ -725,19 +767,218 @@ func TestRedHatVEXPull_ACorruptBodyIsAskedAgainABoundedNumberOfTimes(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		f := e.svc.live(t.Context(), e.feed(redhatVEXFeedID))
+		return mem, deref(e.svc.live(t.Context(), e.feed(redhatVEXFeedID)).Error)
+	}
+	unavailable := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }
+	corrupt := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Encoding", "gzip")
+		_, _ = w.Write([]byte("not a gzip stream"))
+	}
+	// failures of another kind do not count, and one between two corrupt bodies starts the count again
+	for i, step := range []struct {
+		h       http.HandlerFunc
+		corrupt int // the corrupt bodies in a row after the pull
+		skipped bool
+	}{{unavailable, 0, false}, {unavailable, 0, false}, {corrupt, 1, false}, {corrupt, 2, false}, {unavailable, 0, false},
+		{corrupt, 1, false}, {corrupt, 2, false}, {corrupt, 0, true}} {
+		o.serve(vexPath("CVE-2026-42946"), step.h)
+		mem, note := pull()
 		switch {
-		case i < vexCorruptPulls && (mem.Retry["CVE-2026-42946"].N != i || mem.Skip["CVE-2026-42946"] != "" ||
-			!strings.Contains(deref(f.Error), "asked again at the next pull")):
-			t.Fatalf("pull %d: %q, memory %+v", i, deref(f.Error), mem)
-		case i == vexCorruptPulls && (len(mem.Retry) != 0 || mem.Skip["CVE-2026-42946"] != "2026-11-24T10:51:46Z" ||
-			!strings.Contains(deref(f.Error), "the document could not be read")):
-			t.Fatalf("pull %d: %q, memory %+v", i, deref(f.Error), mem)
+		case !step.skipped && (mem.Retry["CVE-2026-42946"].Corrupt != step.corrupt || mem.Retry["CVE-2026-42946"].N != i+1 ||
+			mem.Skip["CVE-2026-42946"] != "" || !strings.Contains(note, "asked again at the next pull")):
+			t.Fatalf("pull %d: %q, memory %+v", i+1, note, mem)
+		case step.skipped && (len(mem.Retry) != 0 || mem.Skip["CVE-2026-42946"] != "2026-11-24T10:51:46Z" ||
+			!strings.Contains(note, "the document could not be read")):
+			t.Fatalf("pull %d: %q, memory %+v", i+1, note, mem)
 		}
 	}
 	asked := o.count(vexPath("CVE-2026-42946"))
+	if pull(); asked != 8 || o.count(vexPath("CVE-2026-42946")) != asked {
+		t.Fatalf("skipped until it changes: asked %d then %d", asked, o.count(vexPath("CVE-2026-42946")))
+	}
+}
+
+// Red Hat's word on a CVE stops counting when the box cannot read the copy Red Hat serves now: its "not affected" may have become
+// "affected", and a closing proof must not rest on the older copy. The stored statements ("not affected", "affected") of a CVE go, its
+// fixed builds stay, when the newer copy failed vexStaleRuns pulls in a row, when it is gone or cannot be read, and when the list no
+// longer names the document; reading a copy again brings them back. Each change rematches the exploited CVE (findings' closing gate
+// loses the proof it rested on).
+func TestRedHatVEXPull_StatementsOfACopyNoLongerServedStopCounting(t *testing.T) {
+	t.Parallel()
+	e, o, inv := vexEnv(t)
+	inv.got, inv.rel = map[string]map[string]bool{DistroRHEL: {"openssh-server": true}}, map[string]map[string]bool{DistroRHEL: {"8": true}}
+	var got []RangesUpdatedEvent
+	e.svc.Events = publishFunc(func(ev events.Event) {
+		if r, ok := ev.Data.(RangesUpdatedEvent); ok && len(r.CVEs) > 0 {
+			got = append(got, r)
+		}
+	})
+	listed := map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00"}
+	vexList(o, `"l1"`, listed)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	// RHEL 8's three "not affected" (the proof that closes a finding of OpenSSH on Rocky Linux 8) and RHEL 9's three fixed builds
+	statements := func(why string, want int) {
+		t.Helper()
+		e.setNow(e.clock().Add(25 * time.Hour))
+		if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := e.svc.st.KevDistroFixesOf(t.Context(), []string{"CVE-2024-6387"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		na, fixed := 0, 0
+		for _, r := range rows["CVE-2024-6387"] {
+			switch r.Status {
+			case DistroNotAffected:
+				na++
+			case DistroFixed:
+				fixed++
+			}
+		}
+		if na != want || fixed != 3 {
+			t.Fatalf("%s: %d not affected, %d fixed, want %d and 3", why, na, fixed, want)
+		}
+	}
+	rematched := func(why string, n int) {
+		t.Helper()
+		if len(got) != n || got[n-1].First || !slices.Equal(got[n-1].CVEs, []string{"CVE-2024-6387"}) {
+			t.Fatalf("%s: rematches %+v, want %d", why, got, n)
+		}
+	}
+	statements("read", 3)
+	// a newer copy whose request keeps failing: the older statements count for vexStaleRuns-1 pulls, then go
+	listed["CVE-2024-6387"] = "2026-12-01T00:00:00+00:00"
+	vexList(o, `"l2"`, listed)
+	o.serve(vexPath("CVE-2024-6387"), func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	for i := 1; i < vexStaleRuns; i++ {
+		statements(fmt.Sprintf("failed %d", i), 3)
+	}
+	statements("failed in vexStaleRuns pulls in a row", 0)
+	rematched("failed", 2)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	statements("read again", 3)
+	rematched("read again", 3)
+	// a newer copy that is gone: at once
+	listed["CVE-2024-6387"] = "2026-12-02T00:00:00+00:00"
+	vexList(o, `"l3"`, listed)
+	o.serve(vexPath("CVE-2024-6387"), func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	statements("gone", 0)
+	rematched("gone", 4)
+	listed["CVE-2024-6387"] = "2026-12-03T00:00:00+00:00"
+	vexList(o, `"l4"`, listed)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	statements("there again", 3)
+	// a newer copy that cannot be read: at once
+	listed["CVE-2024-6387"] = "2026-12-04T00:00:00+00:00"
+	vexList(o, `"l5"`, listed)
+	o.serve(vexPath("CVE-2024-6387"), func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"document":{"category":"csaf_vex"`)
+	})
+	statements("unreadable", 0)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	listed["CVE-2024-6387"] = "2026-12-05T00:00:00+00:00"
+	vexList(o, `"l6"`, listed)
+	statements("readable again", 3)
+	// the list no longer names the document (withdrawn): at once, and nothing is asked
+	delete(listed, "CVE-2024-6387")
+	listed["CVE-2026-28386"] = "2026-12-05T00:00:00+00:00"
+	vexList(o, `"l7"`, listed)
+	vexServe(t, o, "CVE-2026-28386", listed)
+	before := o.count(vexPath("CVE-2024-6387"))
+	statements("withdrawn", 0)
+	if o.count(vexPath("CVE-2024-6387")) != before {
+		t.Fatalf("a withdrawn document asked for")
+	}
+}
+
+// An error page served with status 200 and a cache's copy older than the change the list names are not the document: each is asked
+// again at the next pull (never skipped until it changes) and counts as a failure toward vexFailsInRow. (Not parallel: it sets the
+// bounds.)
+func TestRedHatVEXPull_AnErrorPageOrACachedCopyIsAskedAgain(t *testing.T) {
+	inRow := vexFailsInRow
+	t.Cleanup(func() { vexFailsInRow = inRow })
+	e, o, inv := vexEnv(t)
+	inv.got, inv.rel = map[string]map[string]bool{DistroRHEL: {"openssh-server": true}}, map[string]map[string]bool{DistroRHEL: {"9": true}}
+	listed := map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00", "CVE-2026-42946": "2026-11-24T10:51:46+00:00"}
+	vexList(o, `"l1"`, listed)
+	page := func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "\n<html><body>Service temporarily unavailable</body></html>")
+	}
+	o.serve(vexPath("CVE-2024-6387"), page)
+	vexServe(t, o, "CVE-2026-42946", listed)
+	memory := func() vexMemory {
+		t.Helper()
+		mem, err := vexMemoryOf(t.Context(), e.db.Reader())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mem
+	}
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	f := e.svc.live(t.Context(), e.feed(redhatVEXFeedID))
+	if mem := memory(); mem.Retry["CVE-2024-6387"].N != 1 || mem.Skip["CVE-2024-6387"] != "" || mem.Read["CVE-2026-42946"] == "" ||
+		!strings.Contains(deref(f.Error), "Not a JSON document") {
+		t.Fatalf("an error page: %q, memory %+v", deref(f.Error), mem)
+	}
+	// it counts toward vexFailsInRow: with one allowed, the reading stops at it
+	vexFailsInRow = 1
+	listed["CVE-2024-6387"], listed["CVE-2026-42946"] = "2026-12-01T00:00:00+00:00", "2026-12-01T00:00:00+00:00"
+	vexList(o, `"l2"`, listed)
 	e.setNow(e.clock().Add(25 * time.Hour))
-	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil || asked != vexCorruptPulls || o.count(vexPath("CVE-2026-42946")) != asked {
-		t.Fatalf("skipped until it changes: %v, asked %d then %d", err, asked, o.count(vexPath("CVE-2026-42946")))
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if f := e.feed(redhatVEXFeedID); f.Status != "error" || o.count(vexPath("CVE-2026-42946")) != 1 {
+		t.Fatalf("the error page stops the reading: %+v, %d", f, o.count(vexPath("CVE-2026-42946")))
+	}
+	vexFailsInRow = inRow
+	// a copy older than the list's change (the CDN's): asked again, the older copy's statements still count meanwhile
+	vexServe(t, o, "CVE-2024-6387", listed)
+	o.serve(vexPath("CVE-2026-42946"), func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, vexDated(vexFixture(t, "CVE-2026-42946"), "2026-11-24T10:51:46+00:00"))
+	})
+	e.setNow(e.clock().Add(2 * time.Hour)) // past the back-off
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	f = e.svc.live(t.Context(), e.feed(redhatVEXFeedID))
+	if mem := memory(); mem.Read["CVE-2024-6387"] != "2026-12-01T00:00:00Z" || mem.Read["CVE-2026-42946"] != "2026-11-24T10:51:46Z" ||
+		mem.Retry["CVE-2026-42946"].N != 1 || !strings.Contains(deref(f.Error), "The copy is older than the list says.") ||
+		rowsOf(t, e.db, "feeds_distro_fix") != 9 {
+		t.Fatalf("a cached copy: %q, memory %+v, %d rows", deref(f.Error), mem, rowsOf(t, e.db, "feeds_distro_fix"))
+	}
+	// the cache serves the new copy: read
+	vexServe(t, o, "CVE-2026-42946", listed)
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if mem := memory(); mem.Read["CVE-2026-42946"] != "2026-12-01T00:00:00Z" || len(mem.Retry) != 0 {
+		t.Fatalf("the new copy: %+v", mem)
+	}
+}
+
+// The reading ends vexAfterRead before the pull's own deadline at the latest: a slow document then goes on at the next check, and what
+// was read before it is kept, never lost with the pull. (Not parallel: it sets the bounds.)
+func TestRedHatVEXPull_TheReadingEndsBeforeThePullsDeadline(t *testing.T) {
+	after := vexAfterRead
+	t.Cleanup(func() { vexAfterRead = after })
+	vexAfterRead = 2 * time.Second
+	e, o, inv := vexEnv(t)
+	inv.got, inv.rel = map[string]map[string]bool{DistroRHEL: {"openssh-server": true}}, map[string]map[string]bool{DistroRHEL: {"9": true}}
+	listed := map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00", "CVE-2026-42946": "2026-11-24T10:51:46+00:00"}
+	vexList(o, `"l1"`, listed)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	o.serve(vexPath("CVE-2026-42946"), func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }) // answers when the client gives up
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	if err := e.svc.Fetch(ctx, redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	mem, err := vexMemoryOf(t.Context(), e.db.Reader())
+	if f := e.feed(redhatVEXFeedID); err != nil || f.Status != "ok" || mem.Read["CVE-2024-6387"] == "" || mem.Owed != 1 || len(mem.Retry) != 0 {
+		t.Fatalf("the pull's deadline: %+v, memory %+v %v", f, mem, err)
 	}
 }

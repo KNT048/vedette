@@ -121,19 +121,31 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   its changed rows rematch as a baseline (`RangesUpdatedEvent.First`), as the first pull's do, so no part of the first load sends an
   alert. Where the release's own statements of one package
   disagree (fixed beside affected or not affected, a triage beside a word, two reasons) none of them is kept (`TestParseRedHatVEX_*`,
-  the real `dotnet-host` case). A document that is not the CVE's own CSAF VEX document, breaks a bound or cannot be read keeps its CVE's
-  stored rows and is not asked for again until the list shows another change, nor is one that is gone (404, 410). A document whose
-  request fails without saying anything about the document (another error status such as 403, 429 or 5xx, a body cut on the way, its
-  own `vexDocTimeout` running out, told from the reading's `vexReadBudget`; `vexFailed`) keeps its CVE's stored rows, is not skipped,
-  and is asked again at the next pull after every other document (`vexMemory.Retry`, `vexDue`), so a document that keeps failing at
-  the head of the queue never holds back the rest; a compressed body that does not decode is asked again so for `vexCorruptPulls` (3)
-  pulls in a row, then skipped until it changes. The reading stops at a connection that does not answer or at `vexFailsInRow` (5)
-  failed documents in a row: it keeps what was read and fails the pull only when no document was read (the failed documents' place at
-  the back is written then too). Every kept CVE's stored rows stay until its document is read again, and a CVE the feed no longer keeps
-  loses them. What was read of each document (the list's change time of the copy, or of the answer that skipped it), the documents
-  whose request failed, how many are still to read and whether a pull read every document due are kept in `core_setting`
-  (`feeds.redhat_vex`, `vexMemory`), written in the transaction that writes the rows, so a restart reads nothing again.
-  `TestRedHatVEXPull`, `TestRedHatVEXPullInParts`, `TestRedHatVEXPull_AFailingDocumentHoldsNothingBack`, `FuzzParseRedHatVEX`.
+  the real `dotnet-host` case). A document that is not the CVE's own CSAF VEX document, breaks a bound or cannot be read is not asked
+  for again until the list shows another change, nor is one that is gone (404, 410). A document whose request fails without saying
+  anything about the document (another error status such as 403, 429 or 5xx, a body cut on the way, an answer that is not a JSON
+  document such as an error page served with 200 (`vexNotJSON`), a copy older than the change the list names, by its
+  `tracking.current_release_date` (a cache's copy: `errVEXOlderCopy`), its own `vexDocTimeout` running out, told from the reading's
+  budget; `vexFailed`), and one that gets no answer at all (a connection that fails, a redirect to another host refused, a stream
+  reset; `vexBroken`), is not skipped and is asked again at the next pull after every other document (`vexMemory.Retry`, `vexDue`),
+  so a document that keeps failing at the head of the queue never holds back the rest; a compressed body that does not decode is asked
+  again until it did not decode at `vexCorruptPulls` (3) pulls in a row (another failure between them starts the count again), then
+  skipped until it changes. The reading stops at a request with no answer or at `vexFailsInRow` (5) failed documents in a row: it
+  keeps what was read and fails the pull only when no document was read (the failed documents' place at the back is written then
+  too, so a network outage moves one document back a pull). The reading ends `vexAfterRead` (30 s) before the pull's own deadline
+  (`pullBudget`) at the latest, so what was read is never lost to it. A kept CVE whose document was not read keeps its stored rows,
+  but only its fixed builds once those rows are of a copy Red Hat no longer serves as its word (`vexStale`): the list no longer names
+  the document (withdrawn), the newer copy the list names was skipped (gone, unreadable, too large), or its request failed at
+  `vexStaleRuns` (3) pulls in a row. Its "not affected" and "affected" statements then go (a "not affected" may have become
+  "affected" in the copy the box cannot read, and findings' closing gate must not rest on an older copy's proof; the exploited CVE
+  is rematched), and come back when a copy is read; a fixed build stays fixed. A CVE the feed no longer keeps loses its rows. What
+  was read of each document (the list's change time of the copy, or of the answer that skipped it), the documents whose request
+  failed, how many are still to read and whether a pull read every document due are kept in `core_setting` (`feeds.redhat_vex`,
+  `vexMemory`), written in the transaction that writes the rows, so a restart reads nothing again. `TestRedHatVEXPull`,
+  `TestRedHatVEXPullInParts`, `TestRedHatVEXPull_AFailingDocumentHoldsNothingBack`,
+  `TestRedHatVEXPull_ACorruptBodyIsAskedAgainABoundedNumberOfTimes`, `TestRedHatVEXPull_StatementsOfACopyNoLongerServedStopCounting`,
+  `TestRedHatVEXPull_AnErrorPageOrACachedCopyIsAskedAgain`, `TestRedHatVEXPull_TheReadingEndsBeforeThePullsDeadline`,
+  `FuzzParseRedHatVEX`.
 - **INV-38** Spamhaus DROP (`spamhaus-drop`) is on on a new box and, by migration 0014, on a box that holds the row off and never
   attempted a pull; an administrator can turn it off (Settings → Feeds, the first-run setup) and the box then asks `www.spamhaus.org` nothing. While on, it reads Spamhaus's
   `drop_v4.json` once a day by default, conditional on the last file. Spamhaus asks that the list be downloaded at most once a day,

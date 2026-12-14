@@ -51,10 +51,11 @@ type distroData struct {
 	// own says the installed release is the distribution's own build of the package (a PPA, a backport or a vendor's build is not);
 	// strict is the rule for "not affected", which compares no version.
 	own func(pkg, ver string, strict bool) bool
-	// upstream says the installed release carries none of the distribution's packaging marks (debBuildOf): another builder's package or
-	// a native one, judged as its upstream product by the upstream ranges and never by this data; nil when every release is the
+	// upstream says another builder made agent package row s, its source package pkg as the data names it: its release carries none of
+	// the distribution's packaging marks (debBuildOf), or on Ubuntu its plain revision is a vendor's by its maintainer
+	// (vendorPlainBuild); judged as its upstream product by the upstream ranges and never by this data. nil when every release is the
 	// distribution's (Alpine's apk releases).
-	upstream func(pkg, ver string) bool
+	upstream func(pkg string, s Software) bool
 	// applies says a fixed release of the data is about the installed build, so the two compare (the same upstream release of a
 	// backport, a later one the distribution built, an own build below the fix, Debian's kernel moving inside its series).
 	applies func(pkg, release, installed, fixed string) bool
@@ -112,8 +113,10 @@ var (
 )
 
 // debUpstreamBuild is distroData.upstream of Ubuntu and Debian.
-func debUpstreamBuild(distro string) func(pkg, ver string) bool {
-	return func(pkg, ver string) bool { return debBuildOf(distro, pkg, ver) == buildUpstream }
+func debUpstreamBuild(distro string) func(pkg string, s Software) bool {
+	return func(pkg string, s Software) bool {
+		return debBuildOf(distro, pkg, s.PkgVersion) == buildUpstream || vendorPlainBuild(distro, pkg, s)
+	}
 }
 
 // debReleaseOf is the Debian version of an agent's deb row as the data compares it ("1:9.6p1-3ubuntu13.14"); "" when it is none.

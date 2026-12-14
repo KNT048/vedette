@@ -88,7 +88,7 @@ func TestCoverage_EveryRelatedPairIsDecidedOrAsked(t *testing.T) {
 		{name: "no data of the distribution", device: "r-2", sw: "s-rwid", vuln: nvd("CVE-2026-61006", widget, "2.5"),
 			cause: CauseDistroSilent, detail: DistroNoData},
 		{name: "a package its upstream ranges judge, listed at one release", device: "a-3", sw: "s-abox", vuln: nvd("CVE-2026-61013", boxer, ""),
-			cause: CauseNeedsReading, detail: UndecidedExactOnly},
+			cause: CauseNeedsReading, detail: UndecidedListedNoFix},
 		{name: "a version read from the network, a CVE on no list", device: "w-4", sw: "s-ban",
 			vuln: nvd("CVE-2026-61010", "cpe:2.3:a:acmesoft:gateway:*:*:*:*:*:*:*:*", "3.2"), cause: CauseVersionNeeded, detail: UndecidedNetworkVersion},
 		{name: "no version, a CVE on no list", device: "w-4", sw: "s-nov",

@@ -353,6 +353,8 @@ func (z *zapPlanWriter) env(p zapPage) {
 		"      includePaths:",
 		"        - "+zapQuote(zapScopeRE(p.url)),
 		"      excludePaths:",
+		"        - "+zapQuote(zapGuardLock), // the link guard lifts it once it works (zapguard.go)
+		"        - "+zapQuote(zapGuardURLRE(p.url)),
 		"        - "+zapQuote(zapNeverRE(p.url)))
 	for _, prefix := range p.skip {
 		z.w("        - " + zapQuote(zapExcludeRE(p.url, prefix)))
@@ -362,13 +364,15 @@ func (z *zapPlanWriter) env(p zapPage) {
 		"    failOnWarning: false",
 		"    progressToStdout: true",
 		"jobs:")
+	z.guard()
 }
 
 // spiderSeeds writes the spider's seeds that the context's excludes do not hold: the version-control and .DS_Store parsers always
 // off (they would fetch /.git/index, /.svn/entries or wc.db as seeds; off is ZAP's default, written so a newer image cannot turn
-// them on), and its reading of robots.txt and sitemap.xml off when a path to skip covers the file.
+// them on), its reading of URLs in HTML comments off (a link commented out has no label the link guard reads), and its reading of
+// robots.txt and sitemap.xml off when a path to skip covers the file.
 func (z *zapPlanWriter) spiderSeeds(p zapPage) {
-	z.w("      parseGit: false", "      parseSVNEntries: false", "      parseDsStore: false")
+	z.w("      parseComments: false", "      parseGit: false", "      parseSVNEntries: false", "      parseDsStore: false")
 	for _, f := range []struct{ path, param string }{{"/robots.txt", "parseRobotsTxt"}, {"/sitemap.xml", "parseSitemapXml"}} {
 		if slices.ContainsFunc(p.skip, func(prefix string) bool { return strings.HasPrefix(f.path, strings.ToLower(prefix)) }) {
 			z.w("      " + f.param + ": false")
@@ -378,7 +382,9 @@ func (z *zapPlanWriter) spiderSeeds(p zapPage) {
 
 func (z *zapPlanWriter) report() { z.reportAs(zapReportName) }
 
+// reportAs writes a report, after the check of the link guard up to it (zapcheck.js).
 func (z *zapPlanWriter) reportAs(name string) {
+	z.check()
 	z.w("  - type: report",
 		"    parameters:",
 		"      template: traditional-json",
@@ -413,7 +419,8 @@ func zapPlanActive(p zapPage, o zapActiveOpts) string {
 		"      threadCount: "+strconv.Itoa(threads),
 		"      processForm: true",
 		"      postForm: "+strconv.FormatBool(o.postsForms()),
-		"      acceptCookies: true")
+		"      acceptCookies: true",
+		"      logoutAvoidance: true")
 	z.spiderSeeds(p)
 	// The passive rules read every page the spiders found, then their report is written before any attack request. With the AJAX
 	// spider their wait is split around it: the regular spider's pages before the browser starts, the browser's after.
@@ -423,16 +430,19 @@ func zapPlanActive(p zapPage, o zapActiveOpts) string {
 	case o.passive && o.runsAjax():
 		z.passiveWait(zapAjaxWaitBefore)
 		z.reportAs(zapPrePassiveReportName)
+		z.check()
 		z.spiderAjax(p)
 		z.passiveWait(zapAjaxWaitAfter)
 	case o.passive:
 		z.passiveWait(zapPassiveWaitMinutes)
 	case o.runsAjax():
+		z.check()
 		z.spiderAjax(p)
 	}
 	if o.passive {
 		z.reportAs(zapPassiveReportName)
 	}
+	z.check() // a guard that stopped locks the context before the attack starts
 	z.w("  - type: activeScan",
 		"    parameters:",
 		"      context: page",
@@ -476,7 +486,8 @@ func zapPassivePlan(p zapPage) string {
 		"      maxDuration: "+strconv.Itoa(zapPassiveSpiderMinutes),
 		"      threadCount: 1",
 		"      processForm: false",
-		"      postForm: false")
+		"      postForm: false",
+		"      logoutAvoidance: true")
 	z.spiderSeeds(p)
 	z.w("  - type: passiveScan-wait",
 		"    parameters:",

@@ -43,7 +43,8 @@ func (a *activeWeb) Active(_ context.Context, st ScanTarget, p WebPage) (WebScan
 	}
 	a.calls, a.urls = append(a.calls, st), append(a.urls, p.URL)
 	a.logRows = append(a.logRows, len(a.log.rows))
-	return a.ajaxOf(WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, RoughRules: a.rough, SkippedRules: a.skipped}), nil
+	return a.ajaxOf(WebScan{Report: a.active(p.URL), CutShort: a.cut, DisruptiveRules: zapTestDisruptiveRules, RoughRules: a.rough, SkippedRules: a.skipped,
+		Guard: a.guard, GuardSkipped: a.guardSkipped}), nil
 }
 
 // zapTestDisruptiveRules are the rules the host names as run only with the disruptive rules (ZapActiveResult.DisruptiveRules).

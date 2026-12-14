@@ -383,6 +383,13 @@ type Content struct {
 	// WebSkippedPaths are "<site> <path prefix>" of the web paths a pass of this run left out of a page because of the target's
 	// settings (ZAP never requested them): an alert of that site seen under one of them is not "gone".
 	WebSkippedPaths []string `json:"-"`
+	// WebGuardSites are the sites whose web pass ran the link guard (WebScan.Guard set): an issue seen there at a path with an address
+	// word (GuardURLWords) is not "gone". WebGuardSkips are "<site>\t<path>\t<word>" of the URLs the guard kept ZAP from requesting
+	// (WebScan.GuardSkipped): an issue seen at one of them is not "gone". WebGuardFailed are the sites of a page whose guard did not
+	// keep working: the run closes no web issue there.
+	WebGuardSites  []string `json:"-"`
+	WebGuardSkips  []string `json:"-"`
+	WebGuardFailed []string `json:"-"`
 	// webOK are the pages the passive web scan of this run read (a report with the page in it): the active pass takes these.
 	webOK []WebPage
 	// webAhead are the active scans that ran in the same ZAP run as their page's passive scan (webPassive), by page URL: the active

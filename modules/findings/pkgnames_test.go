@@ -69,6 +69,7 @@ var pkgReaders = map[string]pkgRead{
 	"streamJudge":        {kind: "other", pkgSrc: 2}, // Ubuntu Pro's streams: an Ubuntu row, never one that stands for a group
 	"streamKeys":         {kind: "other", pkgSrc: 1}, // the same
 	"distroUnlisted":     {kind: "other", pkgSrc: 1}, // a distribution whose data names the source: the Red Hat family's data asks (silenceAsks)
+	"lineProduct":        {kind: "other", src: 1},    // the build a package's name names, read by the line verdicts for an upstream build only (a vendor's own .deb)
 	"distroNative":       {kind: "other", src: 2},    // an upstream build's row (upstreamBuild), never grouped
 	"metaQueryOf":        {kind: "other", src: 1},    // the identity from package metadata, not the distribution's data
 	"installedKernel":    {kind: "other", src: 3},    // Ubuntu's and Debian's kernel images

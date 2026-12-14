@@ -18,6 +18,12 @@
 //
 // Bad files, bad claims and pages that cannot be read are listed in the summary and never stop the run; it fails only when the
 // reviewed feed cannot be read whole or a file cannot be written.
+//
+// With --openjdk-dir DIR it also writes the facts of the OpenJDK Vulnerability Group's advisories (openjdk.go), read from the pages a
+// person saved by hand into DIR (YYYY-MM-DD.html, an optional .meta, and index.html; nothing is fetched), to --openjdk-out (default:
+// openjdk.json next to --out), the file there being the current one whose version is counted on from. Without --submissions only
+// that step runs. One page that does not read, or an index that links an advisory not saved, writes no facts file: every error is
+// printed and the command exits 3 (after the research feed's files, when asked, are written).
 package main
 
 import (
@@ -33,6 +39,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
+	"github.com/knt048/vedette/core/openjdkfacts"
 )
 
 func main() {
@@ -43,11 +50,14 @@ func main() {
 		if errors.Is(err, errUsage) {
 			os.Exit(2)
 		}
+		if errors.Is(err, errOpenJDK) {
+			os.Exit(exitOpenJDK)
+		}
 		os.Exit(1)
 	}
 }
 
-var errUsage = errors.New("usage: vedette-feed aggregate --submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]")
+var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]] [--openjdk-dir DIR [--openjdk-out FILE]]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
@@ -65,31 +75,51 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	maintainer := fs.String("maintainer", "", "the directory of the maintainer's withdrawal files (the submissions branch's maintainer/)")
 	reportPath := fs.String("report", "", "where to write the run's report as JSON for a release tool (optional)")
 	maxTime := fs.Duration("max-time", 40*time.Minute, "time for every fetch of the run; pages not read by then are tried on the next run")
+	ojDir := fs.String("openjdk-dir", "", "the directory of the OpenJDK advisory pages saved by hand (YYYY-MM-DD.html, .meta, index.html); read only, never fetched")
+	ojOut := fs.String("openjdk-out", "", "the OpenJDK facts file to read and update (default: openjdk.json next to --out)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return errUsage
 	}
-	if *subs == "" || *out == "" || *summary == "" || fs.NArg() > 0 || *maxTime <= 0 {
+	research := *subs != ""
+	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && *ojDir == "" ||
+		*ojDir != "" && *ojOut == "" && *out == "" {
 		return errUsage
 	}
-	a.maxTime, a.maintainer = *maxTime, *maintainer
-	rep, feed, err := a.aggregate(ctx, *subs, *out)
+	if *ojDir != "" && *ojOut == "" {
+		*ojOut = filepath.Join(filepath.Dir(*out), openjdkfacts.File)
+	}
+	if research {
+		if err := a.research(ctx, *subs, *out, *summary, *maintainer, *reportPath, *maxTime, stdout); err != nil {
+			return err
+		}
+	}
+	if *ojDir != "" {
+		return runOpenJDK(*ojDir, *ojOut, a.now(), stdout, stderr)
+	}
+	return nil
+}
+
+// research is the research feed's step: the submissions read, checked and merged into the feed at out, the summary and the report.
+func (a *aggregator) research(ctx context.Context, subs, out, summary, maintainer, reportPath string, maxTime time.Duration, stdout io.Writer) error {
+	a.maxTime, a.maintainer = maxTime, maintainer
+	rep, feed, err := a.aggregate(ctx, subs, out)
 	if err != nil {
 		return err
 	}
 	if feed != nil {
-		if err := writeFile(*out, feed); err != nil {
+		if err := writeFile(out, feed); err != nil {
 			return err
 		}
 	}
-	if err := writeFile(*summary, []byte(summaryMarkdown(rep))); err != nil {
+	if err := writeFile(summary, []byte(summaryMarkdown(rep))); err != nil {
 		return err
 	}
-	if *reportPath != "" {
+	if reportPath != "" {
 		data, err := reportJSON(rep)
 		if err != nil {
 			return err
 		}
-		if err := writeFile(*reportPath, data); err != nil {
+		if err := writeFile(reportPath, data); err != nil {
 			return err
 		}
 	}

@@ -2,8 +2,9 @@
 
 Each box pulls every feed **directly from its publisher**, parses it on the box and keeps one vulnerability catalogue plus the signals
 that make a CVE urgent. No feed data goes through the project's repository or a server of the project. The project's GitHub
-publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs inside them (§4), and one
-data file of its own: the signed shared research feed, built from what boxes' research read on public pages (§5).
+publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs inside them (§4), and two
+data files of its own: the signed shared research feed, built from what boxes' research read on public pages (§5), and the signed
+facts of the OpenJDK Vulnerability Group's advisories (§6).
 The rules the code holds to are in [`modules/feeds/CONTRACT.md`](../modules/feeds/CONTRACT.md); every host a pull reaches, and what it
 sends, is flow 1 of [PRIVACY.md](../PRIVACY.md).
 
@@ -47,6 +48,7 @@ The list is `builtinSources` in [`modules/feeds/sources.go`](../modules/feeds/so
 | AlmaLinux fixed versions | OSV.dev's AlmaLinux file, under the same condition | daily | fixed rpm builds per binary package of AlmaLinux 8 and 9 |
 | Windows releases | Microsoft's Windows release information pages | daily | builds, dates and monthly security updates of Windows 10, 11 and Server |
 | Oracle release lines | Oracle's CSAF feed of its Critical Patch Update and Security Alert documents, and each document it lists | 6 hours | which Java release lines each CVE affects |
+| OpenJDK release lines | the project's signed facts of the OpenJDK advisories (§6), from the feed repository's GitHub releases, only while a device runs Java | 6 hours | which Java release lines each CVE affects, for the builds of OpenJDK other than Oracle's |
 | Node.js release lines | the Node.js security working group's vulnerability index on GitHub | daily | which Node.js release lines each CVE affects and which release fixes it |
 | endoflife.date release support | `endoflife.date/api/v1/products/full` | daily | which release lines a vendor still assesses, and the day each release line was first released (one fact of a "not affected" proof) |
 | NVD fix dates | NVD CVE Change History API 2.0, one CVE at a time (at most 60 an hour) | 1 hour | the day NVD first stated each fix of a CVE |
@@ -143,3 +145,30 @@ reading of a product serves the others (`core/communityfeed`, `modules/core/comm
    coming from the shared research) only with a quote the box can check; a version inside a shared "not affected" range or past a
    shared fix is a proposal for a person in Review AI answers, and the box's own research still runs beside it. A fact the maintainer
    withdraws leaves the feed, and a finding only that fact opened closes.
+
+## 6. The OpenJDK advisories' facts
+
+The OpenJDK Vulnerability Group's advisories (`openjdk.org/groups/vulnerability/advisories/`) state, per advisory, the newest
+affected release of every release train ("The affected versions are 27, 25.0.4.1, …, 8u504, and earlier") and, per CVE, the trains
+it affects. They speak for the builds of OpenJDK's source (Temurin, Zulu, Microsoft's, Red Hat's, Liberica, Semeru, Corretto), where
+Oracle's CSAF speaks for Oracle's own builds only. The site's terms of use allow no automated access, so no box and no scheduled job
+reads it:
+
+1. **Saving** (by hand): a person of the project saves the new advisory pages and the index into a directory outside the repository,
+   with the page's address and SHA-256 next to each.
+2. **Reading**: `cmd/vedette-feed aggregate --openjdk-dir <dir>` reads only that directory (no network): each page with an HTML
+   tokenizer under caps, checked strictly (its title names its day, one "affected versions" sentence, one OpenJDK risk matrix whose
+   cells are bullets or empty; the OpenJFX matrix is not read), and the index must link exactly the saved advisories. One page that
+   does not read writes nothing (the current facts stay) and every error is printed. A row that marks no train, a CVE more than one
+   advisory lists, and a train only the sentence or only the matrix names state nothing. The result is `openjdk.json`
+   (`core/openjdkfacts`: dates, trains, releases and CVE ids only, no text), rewritten with a newer version only when the facts change.
+3. **Publishing**: the release tool signs the file's statement (`vedette openjdk facts v1`, the version, the SHA-256 of `openjdk.json`)
+   with the release key and attaches `openjdk.json` and `openjdk.json.minisig` to the feed repository's release, next to the research
+   feed.
+4. **Receiving**: every 6 hours, only while a device runs Java, the box downloads both files, verifies the signature with the release
+   keys built into Vedette before it reads the file, refuses a version older than the one it applied, and states each CVE's trains as
+   release-line rows (built-in feed "OpenJDK release lines", `modules/feeds/lines_openjdk.go`). Findings read them for the builds of
+   OpenJDK other than Oracle's: a version up to a train's release is affected, one past it is fixed only for the builds numbered as
+   OpenJDK numbers (not Corretto), a train the advisory names and the CVE leaves empty is not affected, a train it does not name says
+   nothing. A distribution's own OpenJDK package stays with the distribution's data, and a build named for OpenJDK alone (its
+   numbering not known: ojdkbuild writes the build as a fourth number, the Red Hat family's packages as a fifth) is not decided by them.

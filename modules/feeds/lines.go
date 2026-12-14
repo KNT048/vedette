@@ -72,6 +72,10 @@ type LineSourceDef struct {
 	// Builds are the distributions of the product whose releases the source numbers ("Oracle"): a release past the newest affected one
 	// of a line is fixed only for them. Empty: every build.
 	Builds []string `json:"builds"`
+	// OnlyBuilds are the builds the source speaks for at all (the OpenJDK advisories: the builds of OpenJDK's source a vendor numbers in
+	// a known way, not Oracle's own, which Oracle's CSAF speaks for): every statement of the source is limited to them
+	// (LineCover.OnlyBuilds), a build not named and an unknown one included. Each must be a build the product's catalogue entry names, and Builds a subset. Empty: every build.
+	OnlyBuilds []string `json:"only_builds"`
 	// CSAF says, per catalogue product id, how the source's CSAF documents name the product (listed last_affected).
 	CSAF map[string]CSAFSelector `json:"csaf"`
 	// OSV says, per catalogue product id, the OSV packages whose records speak for it ("Go:github.com/caddyserver/caddy/v2": the
@@ -157,7 +161,8 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		return p.Key, nil
 	}
 	for _, s := range f.Sources {
-		if _, ok := BuiltinByID(s.Source); !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 ||
+		src, ok := BuiltinByID(s.Source)
+		if !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 ||
 			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges && s.Listed != ListedFixedRelease ||
 			s.Absent != AbsentUnaffectedIfSupported && s.Absent != AbsentUnaffectedIfAssessed && s.Absent != AbsentUnknown ||
 			s.Rank != "" && s.Rank != RankVendor && s.Rank != RankReviewedDatabase {
@@ -171,6 +176,11 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		if s.Listed == ListedFixedRelease && (s.Absent != AbsentUnknown || len(s.CSAF) > 0) || s.ConventionNeedsRanges && s.Listed != ListedFixedRelease {
 			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: listed fixed_release goes with absent unknown and no csaf; convention_needs_ranges with fixed_release only", s.Source)
 		}
+		// only Oracle's CSAF reads CSAF documents; the builds a source numbers are among those it speaks for
+		if len(s.CSAF) > 0 && src.Decoder != DecoderOracleCSAF ||
+			len(s.OnlyBuilds) > 0 && slices.ContainsFunc(s.Builds, func(b string) bool { return !slices.Contains(s.OnlyBuilds, b) }) {
+			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: csaf without Oracle's CSAF feed, or builds outside only_builds", s.Source)
+		}
 		if err := c.addOSV(s); err != nil {
 			return lineCatalogue{}, err
 		}
@@ -179,8 +189,14 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 			if err != nil {
 				return lineCatalogue{}, err
 			}
-			if sel := s.CSAF[id]; s.Listed == ListedLastAffected && len(sel.CPE) == 0 && strings.TrimSpace(sel.Branch) == "" {
+			if sel := s.CSAF[id]; src.Decoder == DecoderOracleCSAF && len(sel.CPE) == 0 && strings.TrimSpace(sel.Branch) == "" {
 				return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: product %q has no csaf entry", s.Source, id)
+			}
+			p, _ := productid.ByID(id)
+			for _, b := range append(slices.Clone(s.OnlyBuilds), s.Builds...) {
+				if !slices.Contains(p.Builds, b) {
+					return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: build %q is not one the catalogue names for %q", s.Source, b, id)
+				}
 			}
 			c.keys[s.Source] = append(c.keys[s.Source], k)
 		}
@@ -500,6 +516,8 @@ func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec
 		return s.buildOSVLines(ctx, src, p)
 	case DecoderDotnet:
 		return s.buildDotnetLines(ctx, src, p)
+	case DecoderOpenJDK:
+		return s.buildOpenJDKLines(ctx, src, p)
 	}
 	cat, err := lineCat()
 	if err != nil {

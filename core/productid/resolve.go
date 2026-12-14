@@ -185,6 +185,22 @@ func withPatterns(e *entry, name string) Product {
 	return e.p
 }
 
+// BuildOf is the build (distribution) the patterns of product key's catalogue entry name for name, the name a program or package is
+// known by ("temurin-17-jre" -> "Temurin", "msopenjdk-17" -> "Microsoft"); "" when no pattern of the product matches it or the
+// matching one names no build. A package row keeps the product's own name as its display, so its build is read from its package name.
+func BuildOf(key, name string) string {
+	e, ok := cat.byKey[NormalizeKey(key)]
+	if !ok || len(name) > maxName {
+		return ""
+	}
+	for _, pt := range e.patterns {
+		if pt.re.MatchString(name) {
+			return pt.distribution
+		}
+	}
+	return ""
+}
+
 func applied(e *entry, pt pattern, name string, m []int) Product {
 	p := e.p
 	p.Distribution = pt.distribution

@@ -72,8 +72,14 @@ func TestResolve(t *testing.T) {
 		{Windows, "Microsoft Build of OpenJDK with Hotspot 17.0.15+6 (x64)", "openjdk", "Microsoft", "17.0.15", "17", false, true},
 		{Windows, "Amazon Corretto 21.0.7.6.1 (x64)", "openjdk", "Corretto", "21.0.7", "21", false, true},
 		{Windows, "Zulu JDK 17.44 (17.0.8), 64-bit", "openjdk", "Zulu", "17.0.8", "17", false, true},
-		{Windows, "IBM Semeru Runtime Open Edition 21.0.7.0 (x64)", "openjdk", "Semeru", "21.0.7", "21", false, true},
+		{Windows, "IBM Semeru Runtime Open Edition 21.0.7.0 (x64)", "openjdk", "Semeru", "21.0.7", "21", false, true}, // a fourth number not followed by "+build" may be a build: not read
+		{Windows, "Eclipse Temurin JDK with Hotspot 17.0.20.1+1 (x64)", "openjdk", "Temurin", "17.0.20.1", "17", false, true},
+		{Windows, "Red Hat build of OpenJDK 17.0.13.0.11-1", "openjdk", "Red Hat", "17.0.13", "17", false, true},       // no "+build": the release's first three numbers
+		{Windows, "Red Hat build of OpenJDK 17.0.13.1+11 (x64)", "openjdk", "Red Hat", "17.0.13.1", "17", false, true}, // Red Hat's fifth number is its build: four at most
+		{Windows, "Amazon Corretto 17.0.16.8.1 (x64)", "openjdk", "Corretto", "17.0.16", "17", false, true},            // Corretto's fourth number is its build
 		{Windows, "Liberica JDK 21.0.7+9 (64-bit)", "openjdk", "Liberica", "21.0.7", "21", false, true},
+		{Windows, "AdoptOpenJDK JDK with Hotspot 11.0.6.10 (x64)", "openjdk", "Temurin", "11.0.6", "11", false, true}, // the old installers' fourth number is the build
+		{Windows, "Microsoft Build of OpenJDK with Hotspot 11.0.32.1+1 (x64)", "openjdk", "Microsoft", "11.0.32.1", "11", false, true},
 		{Linux, "openjdk-17-jre-headless", "openjdk", "OpenJDK", "", "", false, false},
 		{Linux, "java-21-openjdk-headless", "openjdk", "OpenJDK", "", "", false, false},
 		{Windows, "Microsoft .NET Runtime - 8.0.19 (x64)", "dotnet", "", "8.0.19", "8.0", false, true},

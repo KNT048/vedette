@@ -19,12 +19,15 @@ const row = (cve: string, over: Partial<PossibleRow> = {}): PossibleRow => ({
   exploited: false, state: 'possible', undecided: { reason: 'distro_triage' }, line: null, fixes: [], check: null, checkable: false, bulk: false,
   cause: 'distro_silent', held: null, older_build: null, distro_pending: true, distro: { distribution: 'Ubuntu', release: '26.04' }, deferred: null, ...over,
 })
-const ubuntu = (over: Partial<PossibleCounts['distro_waiting'][number]> = {}): PossibleCounts['distro_waiting'][number] => ({
+const ubuntu = (over: Partial<PossibleCounts['distro_waiting'][number]> = {}): PossibleCounts['distro_waiting'][number] => {
+  const g = {
   distribution: 'Ubuntu', release: '26.04', count: 603, exploited: 2, device_count: 3,
   packages: [{ name: 'linux', count: 419, exploited: 1 }, { name: 'busybox', count: 36, exploited: 0 }, { name: 'python3.14', count: 22, exploited: 0 }, { name: 'curl', count: 1, exploited: 1 }], packages_total: 14, ...over,
-})
-const serve = (items: PossibleRow[], groups: PossibleCounts['distro_waiting']) => server.use(
-  http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items, total: items.length, counts: { ...possibleCounts(), distro_pending: groups.reduce((n, g) => n + g.count, 0), distro_waiting: groups } })),
+  }
+  return { rows: g.count - g.exploited, exploited_rows: g.exploited, ...g }
+}
+const serve = (items: PossibleRow[], groups: PossibleCounts['distro_waiting'], counts: Partial<PossibleCounts> = {}) => server.use(
+  http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items, total: items.length, counts: { ...possibleCounts(), distro_pending: groups.reduce((n, g) => n + g.count, 0), distro_waiting: groups, ...counts } })),
   http.get('*/api/v1/findings/review', () => HttpResponse.json({ items: [], total: 0 })),
 )
 const waitingRows = [row('CVE-2026-9001'), row('CVE-2026-9002'), row('CVE-2026-9003', { exploited: true })]
@@ -36,7 +39,7 @@ describe('CVEs the distribution has not assessed', () => {
     renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     const line = await within(s).findByTestId('distro-waiting-line', {}, T)
-    expect(line).toHaveTextContent("Ubuntu has not assessed 601 CVEs for 26.04 yet. Vedette checks Ubuntu's data daily.")
+    expect(line).toHaveTextContent("Ubuntu has not assessed 601 CVEs for 26.04 yet. Vedette downloads Ubuntu's security data once a day for as long as a device runs it.")
     // the CVEs of the count line have no row; the exploited one has, above the line, saying who is still assessing it
     expect(within(s).queryByRole('button', { name: 'Open CVE-2026-9001' })).toBeNull()
     await userEvent.click((await within(s).findByText('Kernel 7.0.0')).closest('button')!)
@@ -56,8 +59,9 @@ describe('CVEs the distribution has not assessed', () => {
     renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
     const header = (await within(s).findByText('Kernel 7.0.0', {}, T)).closest('button')!
-    // one exploited, critical CVE is in the line, but it waits: the header does not call the line exploited or critical
-    expect(header).not.toHaveTextContent(/exploited/i)
+    // one exploited, critical CVE is in the line, but it waits: the line is marked exploited (its row stays apart because it is), and the
+    // severity comes from the rows that are not waiting
+    expect(header).toHaveTextContent(/1 exploited/i)
     expect(header).not.toHaveTextContent(/critical/i)
   })
 
@@ -74,7 +78,30 @@ describe('CVEs the distribution has not assessed', () => {
     serve([row('CVE-2026-9001'), row('CVE-2026-9004', { cause: 'version_needed', distro_pending: false, undecided: { reason: 'no_version' } })], [ubuntu({ count: 1, exploited: 0, device_count: 1 })])
     renderApp('/findings?tab=review')
     await waitFor(() => expect(chip(/^Needs you/)).toHaveAttribute('aria-checked', 'true'), T)
-    expect(chip(/^Waiting for data/)).toHaveTextContent(/0$/)
+    // the count line is one row of Waiting, so the chips add up to the tab's badge
+    expect(chip(/^Waiting for data/)).toHaveTextContent(/1$/)
+  })
+
+  it('the chips add up to the badge: two devices sharing triage CVEs and one exploited CVE on both', async () => {
+    const other = { ...device, id: 'a-web02', name: 'WEB-02' }
+    const rows = [row('CVE-2026-9001'), row('CVE-2026-9001', { id: 'q2', device: other }), row('CVE-2026-9003', { exploited: true }), row('CVE-2026-9003', { id: 'q4', device: other, exploited: true })]
+    const group = ubuntu({ count: 2, exploited: 1, device_count: 2, rows: 2, exploited_rows: 2 })
+    const counts = { possible: 0, older_build: 0, deferred: 0, distro_pending: 4 }
+    serve(rows, [group], counts)
+    renderApp('/findings?tab=review')
+    await waitFor(() => expect(chip(/^Waiting for data/)).toHaveAttribute('aria-checked', 'true'), T)
+    // two exploited rows, one count line
+    expect(chip(/^Waiting for data/)).toHaveTextContent(/3$/)
+    expect(reviewRows({ ...possibleCounts(), ...counts, distro_waiting: [group] })).toBe(3)
+  })
+
+  it('a triage row whose distribution was not recorded yet stays a row: no count line stands for it', async () => {
+    serve([row('CVE-2026-9001', { distro: null }), row('CVE-2026-9002')], [ubuntu({ count: 1, exploited: 0, device_count: 1 })])
+    renderApp('/devices/a-web01?tab=possible')
+    const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
+    await userEvent.click((await within(s).findByText('Kernel 7.0.0', {}, T)).closest('button')!)
+    expect(within(s).getByRole('button', { name: 'Open CVE-2026-9001' })).toBeInTheDocument()
+    expect(within(s).queryByRole('button', { name: 'Open CVE-2026-9002' })).toBeNull()
   })
 
   it('Needs review across devices: one line per distribution and release with the devices it is on', async () => {
@@ -98,9 +125,11 @@ describe('CVEs the distribution has not assessed', () => {
     expect(screen.getByRole('link', { name: '603 CVEs waiting on Ubuntu 26.04' })).toBeInTheDocument()
   })
 
-  it('the Needs review badge counts a release once, plus its exploited CVEs and the other waiting rows one by one', () => {
-    const c: PossibleCounts = { ...possibleCounts(), possible: 10, older_build: 1, deferred: 2, distro_pending: 640, distro_waiting: [ubuntu({ count: 603, exploited: 2 }), ubuntu({ distribution: 'Debian', release: '12', count: 30, exploited: 0 })] }
-    // 10 + 1 + 2, the 7 distribution rows that are not triage, 2 exploited rows, 2 count lines
-    expect(reviewRows(c)).toBe(10 + 1 + 2 + 7 + 2 + 2)
+  it('the Needs review badge counts items, not CVEs: three devices sharing triage CVEs, an exploited one among them', () => {
+    // 3 devices x 600 shared triage CVEs and 1 exploited CVE on all three: 603 CVEs by the group, 1803 items by distro_pending
+    const g = ubuntu({ count: 601, exploited: 1, device_count: 3, rows: 1800, exploited_rows: 3 })
+    const c: PossibleCounts = { ...possibleCounts(), possible: 10, older_build: 1, deferred: 2, distro_pending: 1803 + 7, distro_waiting: [g] }
+    // 10 + 1 + 2, the 3 exploited rows, the 7 other waiting items, one count line
+    expect(reviewRows(c)).toBe(10 + 1 + 2 + 3 + 7 + 1)
   })
 })

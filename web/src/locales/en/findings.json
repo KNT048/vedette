@@ -1586,9 +1586,9 @@
       "cves_other": "{{n}} CVEs",
       "devices_one": "{{count}} device",
       "devices_other": "{{count}} devices",
-      "line": "{{distro}} has not assessed {{cves}} for {{release}} yet. Vedette checks {{distro}}'s data daily.",
+      "line": "{{distro}} has not assessed {{cves}} for {{release}} yet. Vedette downloads {{distro}}'s security data once a day for as long as a device runs it.",
       "across": "{{distro}} {{release}}: {{cves}} not assessed on {{devices}}",
-      "daily": "Vedette checks {{distro}}'s data daily.",
+      "daily": "Vedette downloads {{distro}}'s security data once a day for as long as a device runs it.",
       "more": "and {{n}} more",
       "exploited": "{{distro}} is still assessing this exploited CVE for {{release}}",
       "exploitedAny": "The distribution is still assessing this exploited CVE for this release"

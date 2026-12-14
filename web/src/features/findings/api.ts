@@ -222,11 +222,10 @@ export const usePossibleCounts = (device: string | undefined, enabled = true) =>
  *  per release, their exploited CVEs one by one) and those an update their line already needs covers.
  *  The tab's badge on Findings and on a device page is this number, so it never says less than the list below it shows. */
 export const reviewRows = (c: PossibleCounts) => {
-  // the CVEs a distribution has not assessed yet are one count line per distribution and release, apart from their exploited ones, which are rows
-  const triage = c.distro_waiting.reduce((n, g) => n + g.count, 0)
-  const lines = c.distro_waiting.filter((g) => g.count > g.exploited).length
-  const exploited = c.distro_waiting.reduce((n, g) => n + g.exploited, 0)
-  return c.possible + c.older_build + c.deferred + (c.distro_pending - triage) + exploited + lines
+  // the items a count line stands for are one row (a line per distribution and release); the exploited ones, and the other waiting items, are rows of their own
+  const inLines = c.distro_waiting.reduce((n, g) => n + g.rows, 0)
+  const lines = c.distro_waiting.filter((g) => g.rows > 0).length
+  return c.possible + c.older_build + c.deferred + (c.distro_pending - inLines) + lines
 }
 /** Whether a check can run and how the last one stands; read again every 2 s while one runs. */
 export const usePossibleCheck = (enabled = true) =>

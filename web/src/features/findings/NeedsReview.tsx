@@ -53,7 +53,10 @@ export function stateOf(r: PossibleRow): ReviewState {
 
 type DistroGroup = PossibleCounts['distro_waiting'][number]
 /** A CVE the distribution is still triaging: the count line of its group stands for it, unless it is exploited (that one keeps its row). */
-const onCountLine = (r: PossibleRow, groups: DistroGroup[]) => groups.length > 0 && r.distro_pending && r.undecided?.reason === 'distro_triage' && !r.exploited
+const onCountLine = (r: PossibleRow, groups: DistroGroup[]) => r.distro_pending && r.undecided?.reason === 'distro_triage' && !r.exploited && !!r.distro
+  && groups.some((g) => g.distribution === r.distro!.distribution && g.release === r.distro!.release)
+/** The chips' counts: the rows of each state, and the waiting state's count lines (one row each), so they add up to the tab's badge. */
+const withLines = (counts: Record<ReviewState, number>, groups: DistroGroup[]): Record<ReviewState, number> => ({ ...counts, waiting: counts.waiting + groups.filter((g) => g.rows > 0).length })
 
 /** A CVE with its state: one row of the tab. */
 type Item = { r: PossibleRow; state: ReviewState }
@@ -214,7 +217,7 @@ function DistroCountLines({ groups, devices }: { groups: DistroGroup[]; devices:
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   return (
     <div className="grid gap-1" data-testid="distro-waiting">
-      {groups.filter((g) => g.count > g.exploited).map((g) => {
+      {groups.filter((g) => g.rows > 0).map((g) => {
         const key = `${g.distribution} ${g.release}`
         const isOpen = open.has(key)
         // the exploited ones are rows of their own: each CVE is counted once
@@ -256,9 +259,9 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
   const full = nameOf(sw, t('possible.theSoftware'))
   const asks = l.items.filter((i) => i.state === 'you').map((i) => i.r)
   const need = asks.length ? inputOf({ ...l.line, rows: asks }) : null
-  // the header's severity and exploited count come from the rows that are not waiting: a waiting row never raises its line
+  // the severity comes from the rows that are not waiting; an exploited row marks its line wherever it waits
   const decided = l.items.filter((i) => i.state !== 'waiting').map((i) => i.r)
-  const exploited = decided.filter((r) => r.exploited).length
+  const exploited = l.items.filter((i) => i.r.exploited).length
   // a platform question opens in the list's host: the line leaves the list once it is answered, the dialog stays on the result
   const ask = usePlatformAsk()
   const askFor = (n: Exclude<LineInput, null>) => (n === 'platform' && ask ? ask.ask(l.line.rows) : setInput(n))
@@ -295,7 +298,7 @@ function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onS
   const checkable = d.all.filter((i) => i.state !== 'confirm' && i.r.checkable).length
   const key = `device:${d.device.id}`
   const decided = d.items.filter((i) => i.state !== 'waiting').map((i) => i.r)
-  const exploited = decided.filter((r) => r.exploited).length
+  const exploited = d.items.filter((i) => i.r.exploited).length
   return (
     <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
       status={exploited ? 'exploited' : undefined} severity={worstOf(decided)} count={d.items.length}
@@ -335,6 +338,7 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
   }, [q.data, review.data, device, groups])
   const counts = Object.fromEntries(REVIEW_STATES.map((s) => [s, all.filter((i) => i.state === s).length])) as Record<ReviewState, number>
   const picked: ReviewState = REVIEW_STATES.includes(show as ReviewState) ? show as ReviewState : (counts.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
+  const chips = withLines(counts, groups)
   const needle = search.trim().toLowerCase()
   const devices = useMemo<Device[]>(() => {
     const byDevice = new Map<string, Device>()
@@ -362,7 +366,7 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
             <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
               actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
               <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => onShow(v as ReviewState)}
-                options={REVIEW_STATES.map((s) => ({ value: s, label: t(`nr.state.${s}`), count: s === 'confirm' && review.isPending ? undefined : counts[s], title: t(`nr.stateHint.${s}`) }))} />
+                options={REVIEW_STATES.map((s) => ({ value: s, label: t(`nr.state.${s}`), count: s === 'confirm' && review.isPending ? undefined : chips[s], title: t(`nr.stateHint.${s}`) }))} />
             </ListToolbar>
             {picked === 'confirm' && review.isPending ? <ListSkeleton /> : devices.length ? (
               <ListTable label={t(`nr.state.${picked}`)} devices={false}>
@@ -420,6 +424,7 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   }, [q.data, review.data, assetId, groups])
   const counts = Object.fromEntries(REVIEW_STATES.map((s) => [s, all.filter((i) => i.state === s).length])) as Record<ReviewState, number>
   const picked: ReviewState = show ?? (counts.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
+  const chips = withLines(counts, groups)
   const needle = search.trim().toLowerCase()
   const lines = useMemo<Line[]>(() => {
     const items = all.filter((i) => i.state === picked && (!needle || textOf(i.r, t).includes(needle)))
@@ -443,7 +448,7 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
           <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
             actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
             <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => setShow(v as ReviewState)}
-              options={REVIEW_STATES.filter((s) => counts[s] || s === picked).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: counts[s], title: t(`nr.stateHint.${s}`) }))} />
+              options={REVIEW_STATES.filter((s) => chips[s] || s === picked).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: chips[s], title: t(`nr.stateHint.${s}`) }))} />
           </ListToolbar>
           {lines.length ? (
             <ListTable label={t(`nr.state.${picked}`)} devices={false}>

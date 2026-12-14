@@ -292,6 +292,23 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 		{name: "a version with both lessThan and lessThanOrEqual is not read", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"2.0","lessThanOrEqual":"2.0","status":"affected"}]}`,
 			probes: probes("1.5", "undecided", "2.5", "undecided")},
+		// a list of exact releases with the fix above them (BusyBox's records): a release the CNA lists is affected by the CNA's word, the
+		// vendor's or a third party's (its tested build), when the fix on its train is stated; with no fix stated, or from an ADP, it stays
+		// a question
+		{name: "exact releases with the fix above them, from the vendor", assigner: "acme",
+			cna:    `{` + acme + `,"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.1","status":"affected"},{"version":"1.36.2","status":"unaffected"}]}`,
+			probes: probes("1.35.0", "undecided", "1.36.0", "open", "1.36.1", "open", "1.36.2", "na")},
+		{name: "exact releases with the fix above them, from a third party", assigner: "VulnCheck",
+			cna:    `{` + acme + `,"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.1","status":"affected"},{"version":"1.36.2","status":"unaffected"}]}`,
+			probes: probes("1.35.0", "undecided", "1.36.0", "open", "1.36.1", "open", "1.36.2", "na")},
+		{name: "exact releases with no fix stated, from a third party", assigner: "VulnCheck",
+			cna:    `{` + acme + `,"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.1","status":"affected"}]}`,
+			probes: probes("1.36.0", "undecided", "1.36.1", "undecided")},
+		{name: "an ADP's exact releases with the fix above them", assigner: "mitre",
+			cna: `{"vendor":"n/a","product":"n/a","versions":[{"version":"n/a","status":"affected"}]}`,
+			adp: `{"providerMetadata":{"shortName":"CISA-ADP"},"affected":[{"vendor":"acme","product":"gateway","cpes":["cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*"],` +
+				`"versions":[{"version":"1.36.0","status":"affected"},{"version":"1.36.2","status":"unaffected"}]}]}`,
+			probes: probes("1.36.0", "undecided")},
 		// a range that ends where it starts (Chrome, Tanium, Elastic)
 		{name: "version equal to lessThan, alone: every version before it", assigner: "acme",
 			cna:    `{` + acme + `,"versions":[{"version":"148.0.7778.216","lessThan":"148.0.7778.216","status":"affected","versionType":"custom"}]}`,
@@ -356,16 +373,42 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 		{name: "changes at the end of the range: the fix", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"2.0","status":"affected","changes":[{"at":"2.0","status":"unaffected"}]}]}`,
 			probes: probes("1.5", "open", "2.0", "na")},
-		// the standard: 1.2 and 2.5 affected, 1.7 not; a status change inside a range is not read (as before): Patchstack's records of
-		// WordPress add-ons, most of this shape, name their product in words a device's software can share ("Brave"), so reading them
-		// waits for their identity to be the add-on's
-		{name: "changes inside the range: not read, as before", assigner: "acme",
+		// the standard: 1.2 and 2.5 affected, 1.7 not: every change to unaffected is followed by one back to affected (changeRows)
+		{name: "changes inside the range: the stretches they alternate between", assigner: "acme",
+			cna: `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","versionType":"semver",` +
+				`"changes":[{"at":"1.5","status":"unaffected"},{"at":"2.0","status":"affected"}]}]}`,
+			probes: probes("1.2", "open", "1.7", "na", "2.5", "open", "3.0", "na")},
+		// a WordPress add-on's record (Patchstack's, most of this shape) names its product in words a device's software can share
+		// ("Brave"): its changes are not read until its identity is the add-on's (wordpressEntry)
+		{name: "changes inside the range of a WordPress add-on's record: not read, as before", assigner: "Patchstack",
 			cna: `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","versionType":"semver",` +
 				`"changes":[{"at":"1.5","status":"unaffected"},{"at":"2.0","status":"affected"}]}]}`,
 			probes: probes("1.2", "undecided", "1.7", "undecided", "2.5", "undecided")},
-		{name: "a change at a hotfix build does not order: not read", assigner: "acme",
+		{name: "a WordPress add-on's fix after its last affected version: not read, as before", assigner: "Patchstack",
+			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"n/a","lessThanOrEqual":"6.5.5","status":"affected","changes":[{"at":"6.5.6","status":"unaffected"}]}]}`,
+			probes: probes("6.5.5", "undecided", "6.5.6", "undecided")},
+		// a fix inside the range the range does not leave: a fix per release line (EEF's, Hitachi's), where the schema's letter says
+		// every later version is unaffected; only the stretch before it is said, affected, and nothing is proved past it
+		{name: "a change at a hotfix build: affected below it, nothing proved above", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"10.2.0","lessThan":"10.2.9","status":"affected","changes":[{"at":"10.2.5-h6","status":"unaffected"}]}]}`,
-			probes: probes("10.2.1", "undecided", "10.2.9", "undecided")},
+			probes: probes("10.2.1", "open", "10.2.5-h7", "undecided", "10.2.6", "undecided", "10.2.9", "undecided")},
+		{name: "a fix per line from version 0: past the first fix is not proved fixed", assigner: "acme",
+			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"0","lessThan":"1.15.5","status":"affected","changes":[{"at":"1.14.10","status":"unaffected"}]}]}`,
+			probes: probes("1.14.2", "open", "1.15.2", "undecided", "1.16.0", "undecided")},
+		{name: "fixes per line to every later version: none of them proves a later line fixed", assigner: "acme",
+			cna: `{` + acme + `,"versions":[{"version":"17.0","lessThan":"*","status":"affected","changes":[{"at":"25.3.2.20","status":"unaffected"},` +
+				`{"at":"26.2.5.11","status":"unaffected"},{"at":"27.3.3","status":"unaffected"}]}]}`,
+			probes: probes("25.3.2.10", "open", "26.2.5.10", "undecided", "27.3.3", "undecided", "28.0", "undecided")},
+		// "through 3.8.14", unaffected from 3.8.15: the fix after the last affected version, read as an unaffected version alone
+		{name: "a fix after the last affected version", assigner: "acme",
+			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"0","lessThanOrEqual":"3.8.14","status":"affected","changes":[{"at":"3.8.15","status":"unaffected"}]}]}`,
+			probes: probes("3.8.14", "open", "3.8.15", "na", "3.9.0", "na")},
+		{name: "a third party's fix after the last affected version", assigner: "certpl",
+			cna:    `{` + acme + `,"versions":[{"version":"0","lessThanOrEqual":"3.8.14","status":"affected","changes":[{"at":"3.8.15","status":"unaffected"}]}]}`,
+			probes: probes("3.8.14", "open", "3.8.15", "na", "4.0.0", "undecided")},
+		{name: "a change to a status the reader does not read: not read", assigner: "acme",
+			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","changes":[{"at":"1.5","status":"unknown"}]}]}`,
+			probes: probes("1.2", "undecided", "2.5", "undecided")},
 		{name: "git commits only: NVD's rows decide", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`,
 			nvd:    []cve5NVD{{cpe: "cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*", startIncl: "1.0", endExcl: "2.0"}},

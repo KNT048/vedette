@@ -21,7 +21,8 @@ import (
 // leaves out: counted apart.
 
 // notationReason is why the generic comparison refuses one affected entry (the first rule it breaks), "" when it reads it.
-func notationReason(a cnaAffected) string {
+func notationReason(a cnaAffected, assigner string) string {
+	a.changesRead = !wordpressEntry(a, assigner) // as recordRanges reads it
 	if _, _, ok := entryRows(a, nil); ok {
 		return ""
 	}
@@ -147,7 +148,7 @@ func auditNotations(t *testing.T) notationAudit {
 					groups = append(groups, g)
 					j = len(groups) - 1
 				}
-				if why := notationReason(e); why != "" && groups[j].reason == "" {
+				if why := notationReason(e, raw.Meta.Assigner); why != "" && groups[j].reason == "" {
 					groups[j].reason = why
 				}
 			}
@@ -225,11 +226,13 @@ func auditNotations(t *testing.T) notationAudit {
 // Since every range an entry states unaffected is kept (unaffectedRows, complementEntry), the kernel's five products keep 34 more rows
 // (625 kept, 62 read by a scheme before); since Microsoft's name of a Windows release is the release's NVD product (windowsRelease),
 // a release's entry and its Server Core installation's are one product, so 9 duplicate rows of recordSkipVendors' vendors go (139).
+// Since status changes before a range's end are read (changeRows), PAN-OS in CVE-2026-0322 is read by the generic comparison, its fixes
+// per hotfix line as a row that only says "affected" (89 refused, 659 rows, 68 display-only before).
 const (
-	notationRefused      = 89
-	notationRefusedRows  = 659
+	notationRefused      = 88
+	notationRefusedRows  = 654
 	notationSchemeRows   = 96
-	notationDisplayOnly  = 68
+	notationDisplayOnly  = 67
 	notationDropped      = 9
 	notationSkipVendors  = 0
 	notationSkipRows     = 130

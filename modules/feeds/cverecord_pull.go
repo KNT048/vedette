@@ -121,8 +121,12 @@ const (
 	// on the systems the description names, marked so that NVD's rows decide beside it (degenerateRead, DescribedNotation), Microsoft's
 	// name of a Windows release as the release's NVD product (windowsRelease), a package of its own source repository as that project
 	// (packageIdentity), and keeps no generic stated range of a product an affected statement of which it could not read (statedOfLost);
-	// "ranges-21" keeps whether the record's own CNA tagged a reference patch or release notes, or only vendor advisory, whatever NVD has (cnaFixLevel).
-	recordReader = "ranges-21"
+	// "ranges-21" reads a range's status changes before its end (changeRows: the stretches they alternate between; a fix per release
+	// line as the stretch before the first fix, only "affected"; a fix after an included end as an unaffected version alone), except in
+	// a WordPress add-on's entry (wordpressEntry), and keeps an unread row per system of a product without a version scheme whose
+	// statement it left out and of which it keeps no row (leftOutSystems).
+	// "ranges-22" keeps whether the record's own CNA tagged a reference patch or release notes, or only vendor advisory, whatever NVD has (cnaFixLevel).
+	recordReader = "ranges-22"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

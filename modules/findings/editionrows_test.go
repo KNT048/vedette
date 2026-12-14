@@ -61,7 +61,7 @@ func TestInstallAttrs_AnEditionTheRowsDoNotNameIsNotRuledOut(t *testing.T) {
 		if tc.at.edition == mozillaPlain {
 			ver = "35.0"
 		}
-		t1, _ := in.eval(c, tc.rows[tc.judged].Range, ver, sib)
+		t1, _ := in.eval(c, tc.rows[tc.judged], ver, sib)
 		if got := t1 == Unknown; got != tc.unknown {
 			t.Errorf("%s: %s read as %v, want unknown = %v", tc.name, ver, t1, tc.unknown)
 		}

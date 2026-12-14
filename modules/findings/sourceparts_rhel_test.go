@@ -460,3 +460,31 @@ func TestSourceParts_RedHatRowsThatLoseTheSourceRPMKeepOneFinding(t *testing.T) 
 		}
 	}
 }
+
+// Red Hat's document rule (rhelUnlisted) on a row that stands for a group reads the fixes other releases list under every binary: a
+// fix listed in release 8 under openssl-libs only, above the installed build, keeps the pair asked, as it does for openssl itself; a
+// fix below the installed build leaves the rule to rule the pair out.
+func TestSourceParts_RedHatDocumentRuleReadsEveryBinary(t *testing.T) {
+	t.Parallel()
+	group := func(evr string) Asset {
+		ssl := rhelSSL(evr)
+		ssl.Meta = observe.PkgMeta{Origin: observe.OriginDistribution, Vendor: "Rocky Enterprise Software Foundation", SourcePackage: "openssl"}
+		return Asset{ID: "d-1", Name: "host-01", OS: silRocky, AgentOS: silRocky, Software: []Software{ssl, rpmBin("openssl-libs", "openssl", evr)}}
+	}
+	fixedIn8 := func(fixed string) Vuln {
+		v := rhelHeartbleed(true, "6", "7")
+		v.Distro = []DistroFix{silRow(DistroRHEL, "8", "openssl-libs", "fixed", fixed)}
+		return v
+	}
+	for _, c := range []struct {
+		name, evr, fixed, want string
+	}{
+		{"installed below the fix another release lists under a part", "1:1.0.2k-1.el9", "1:1.1.1k-9.el8", "asked distro_other_releases"},
+		{"installed above it", "1:3.0.7-27.el9", "1:1.1.1k-9.el8", "ruled out distro_unlisted"},
+	} {
+		v := fixedIn8(c.fixed)
+		if got := silOutcome(t, group(c.evr), []Vuln{v})[v.CVE]; got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

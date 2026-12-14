@@ -64,6 +64,7 @@ var pkgReaders = map[string]pkgRead{
 	"rpmPkgOf":           {kind: "raw", src: 1},
 	"apkPkgOf":           {kind: "raw", src: 2},
 	"debPkg":             {kind: "raw", src: 3},
+	"rhelUnlisted":       {kind: "names", pkgSrc: 1}, // its name in the sentence: the row's own; the fixes of other releases: every name
 	"distroUnlisted":     {kind: "other", pkgSrc: 1}, // a distribution whose data names the source: the Red Hat family's data asks (silenceAsks)
 	"distroNative":       {kind: "other", src: 2},    // an upstream build's row (upstreamBuild), never grouped
 	"metaQueryOf":        {kind: "other", src: 1},    // the identity from package metadata, not the distribution's data

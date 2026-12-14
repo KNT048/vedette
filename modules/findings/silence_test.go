@@ -842,7 +842,7 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	}
 	// the software as the device pages name its lines, not the source package ("linux"): the name most questions give
 	want := []DistroWaiting{{Distribution: "Ubuntu", Release: "26.04", Count: 3, Exploited: 1, DeviceCount: 3,
-		Packages: []DistroWaitingPackage{{Name: "Kernel", Count: 2}, {Name: "BusyBox", Count: 1}}, PackagesTotal: 2}}
+		Packages: []DistroWaitingPackage{{Name: "Kernel", Count: 2, Exploited: 1}, {Name: "BusyBox", Count: 1}}, PackagesTotal: 2}}
 	if got := list.Counts.DistroWaiting; len(got) != 1 || got[0].Distribution != want[0].Distribution || got[0].Release != want[0].Release ||
 		got[0].Count != 3 || got[0].Exploited != 1 || got[0].DeviceCount != 3 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, want[0].Packages) {
 		t.Fatalf("distro_waiting %+v, want %+v", got, want)
@@ -857,13 +857,13 @@ func TestSilence_TriageWaitsByDistributionAndRelease(t *testing.T) {
 	}
 	// source packages whose lines go by one name are one software
 	item := func(cve, pkg, name string) PossibleItem {
-		return PossibleItem{CVE: cve, State: PossibleOpen, Question: Question{AssetID: "u-1", Detail: QuestionDetail{Software: name,
+		return PossibleItem{CVE: cve, State: PossibleOpen, Exploited: cve == "CVE-2026-63011", Question: Question{AssetID: "u-1", Detail: QuestionDetail{Software: name,
 			Undecided: &Undecided{Reason: DistroTriaging}, Distro: &DistroWait{Distribution: "Ubuntu", Release: "24.04", Package: pkg}}}}
 	}
 	got := distroWaiting([]PossibleItem{item("CVE-2026-63011", "linux", "Linux kernel"), item("CVE-2026-63012", "linux-hwe-6.8", "Linux kernel"),
 		item("CVE-2026-63011", "linux-hwe-6.8", "Linux kernel"), item("CVE-2026-63013", "python3.12", "python3.12-minimal"),
 		item("CVE-2026-63013", "python3.12", "Python 3.12"), item("CVE-2026-63014", "python3.12", "Python 3.12")})
-	if len(got) != 1 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, []DistroWaitingPackage{{Name: "Linux kernel", Count: 2}, {Name: "Python 3.12", Count: 2}}) {
+	if len(got) != 1 || got[0].PackagesTotal != 2 || !slices.Equal(got[0].Packages, []DistroWaitingPackage{{Name: "Linux kernel", Count: 2, Exploited: 1}, {Name: "Python 3.12", Count: 2}}) {
 		t.Errorf("one name, two source packages: %+v", got)
 	}
 }

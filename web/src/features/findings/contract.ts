@@ -673,7 +673,7 @@ export const DistroWaiting = z.object({
   count: z.number().int().min(1).describe('The CVEs the distribution states it is still triaging for its packages of this release on the devices, each once'),
   exploited: z.number().int().min(0).describe('How many of count are on an exploited list'),
   device_count: z.number().int().min(1).describe('The devices with one of them'),
-  packages: z.array(z.object({ name: z.string().describe('The software, as the device pages name its lines ("Linux kernel", "BusyBox"): the name most of the questions of its source package give; source packages whose lines go by one name are one software'), count: z.number().int().min(1).describe('Its CVEs of count') }))
+  packages: z.array(z.object({ name: z.string().describe('The software, as the device pages name its lines ("Linux kernel", "BusyBox"): the name most of the questions of its source package give; source packages whose lines go by one name are one software'), count: z.number().int().min(1).describe('Its CVEs of count'), exploited: z.number().int().min(0).describe('How many of its count are on an exploited list (each CVE once)') }))
     .max(10).describe('The software with the most of them, at most 10, the most first'),
   packages_total: z.number().int().min(1).describe('How many software names have one of them'),
 }).describe('What one distribution has not assessed yet for one release: "Ubuntu has not assessed 603 CVEs for 26.04 yet"')

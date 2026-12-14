@@ -204210,14 +204210,19 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) enc
 		e.Int(s.Count)
 	}
 	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
 		e.FieldStart("name")
 		e.Str(s.Name)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem = [2]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem = [3]string{
 	0: "count",
-	1: "name",
+	1: "exploited",
+	2: "name",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem from json.
@@ -204241,8 +204246,20 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Dec
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"count\"")
 			}
-		case "name":
+		case "exploited":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -204263,7 +204280,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Dec
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -206751,14 +206768,19 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) encod
 		e.Int(s.Count)
 	}
 	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
 		e.FieldStart("name")
 		e.Str(s.Name)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem = [2]string{
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem = [3]string{
 	0: "count",
-	1: "name",
+	1: "exploited",
+	2: "name",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem from json.
@@ -206782,8 +206804,20 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) Decod
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"count\"")
 			}
-		case "name":
+		case "exploited":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -206804,7 +206838,7 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

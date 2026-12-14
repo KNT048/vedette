@@ -112445,6 +112445,8 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItem) SetRelease(val 
 type FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem struct {
 	// Its CVEs of count.
 	Count int `json:"count"`
+	// How many of its count are on an exploited list (each CVE once).
+	Exploited int `json:"exploited"`
 	// The software, as the device pages name its lines ("Linux kernel", "BusyBox"): the name most of the
 	// questions of its source package give; source packages whose lines go by one name are one software.
 	Name string `json:"name"`
@@ -112455,6 +112457,11 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Get
 	return s.Count
 }
 
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) GetExploited() int {
+	return s.Exploited
+}
+
 // GetName returns the value of Name.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) GetName() string {
 	return s.Name
@@ -112463,6 +112470,11 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Get
 // SetCount sets the value of Count.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) SetCount(val int) {
 	s.Count = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) SetExploited(val int) {
+	s.Exploited = val
 }
 
 // SetName sets the value of Name.
@@ -113788,6 +113800,8 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItem) SetRelease(val st
 type FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem struct {
 	// Its CVEs of count.
 	Count int `json:"count"`
+	// How many of its count are on an exploited list (each CVE once).
+	Exploited int `json:"exploited"`
 	// The software, as the device pages name its lines ("Linux kernel", "BusyBox"): the name most of the
 	// questions of its source package give; source packages whose lines go by one name are one software.
 	Name string `json:"name"`
@@ -113798,6 +113812,11 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) GetCo
 	return s.Count
 }
 
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) GetExploited() int {
+	return s.Exploited
+}
+
 // GetName returns the value of Name.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) GetName() string {
 	return s.Name
@@ -113806,6 +113825,11 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) GetNa
 // SetCount sets the value of Count.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetCount(val int) {
 	s.Count = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetExploited(val int) {
+	s.Exploited = val
 }
 
 // SetName sets the value of Name.

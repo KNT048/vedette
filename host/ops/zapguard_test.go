@@ -46,7 +46,7 @@ func TestZapGuard_EveryPlanStartsLockedAndArmsTheGuardFirst(t *testing.T) {
 					first = i
 				}
 			}
-			if guard < 0 || !(guard < arm && arm < check && check < run && run < first) {
+			if guard < 0 || guard >= arm || arm >= check || check >= run || run >= first {
 				t.Errorf("%s %s: the guard (%d), its scripts (%d, %d) and its arming (%d) come before the first job that requests (%d)", kind, name, guard, arm, check, run, first)
 			}
 			jobs := strings.Split(plan, "\n  - type: ")

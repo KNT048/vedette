@@ -1,7 +1,8 @@
 // Findings (S-MIT-1, S-TIER-1): one screen for what to fix, what needs a person's word and what was done, in three tabs.
 // Open: every open finding in one list, by fix (default) or by device (the header's view switch), urgency sections, filter chips with
 // their counts, a CVE row opening the finding's drawer. Needs review: what only a person can settle, under one count: the AI's
-// "not affected" suggestions to accept or reject, and the maybe-affected CVEs. Closed: every closed finding (by whom and how), its
+// "not affected" suggestions to accept or reject, the maybe-affected CVEs, and the public targets' exploited CVEs whose evidence does not
+// prove the flaw. Closed: every closed finding (by whom and how), its
 // resolution a filter chip, and the devices a person chose to ignore as the last chip, each with its way back (Reopen, Ask again,
 // Restore). The open findings with no known exploit are the earlier "recommended updates" (`/plan` opens them here). Older links (the six tabs of before, `?cve=`, `?by=fix`) are
 // rewritten to this state on load.
@@ -69,8 +70,7 @@ function Screen() {
   // search or one device's list shows everything (the link aims at one thing)
   const counted = useOverview()
   const byStatus = counted.data?.open.by_status
-  // the exploited vulnerabilities on the public addresses sit at the Exploited layer: they make it the first with something in it too
-  const has = (s: OpenFindingStatus) => (byStatus?.[s] ?? 0) > 0 || (s === 'exploited' && !!counted.data?.public?.exploited)
+  const has = (s: OpenFindingStatus) => (byStatus?.[s] ?? 0) > 0
   const auto = q || device || counted.isError ? 'all' : byStatus ? (OPEN_FINDING_STATUSES.find(has) ?? 'all') : undefined
   const state: OpenState = {
     group: (params.get('group') === 'device' || device ? 'device' : 'fix') as Grouping,
@@ -91,9 +91,10 @@ function Screen() {
   const fixes = useFixCards({}, { offset: 0, limit: 1 }).data?.total
   const review = useReviewTotal().data
   const possible = usePossibleCounts(undefined).data
-  // the AI suggestions that wait for review are listed apart from the maybe-affected CVEs (the possible count holds them too)
+  // the AI suggestions that wait for review are listed apart from the maybe-affected CVEs (the possible count holds them too); the
+  // public targets' CVEs not proved join them
   const undecided = review === undefined || !possible ? undefined : Math.max(0, possible.possible - review)
-  const needs = review === undefined || undecided === undefined ? undefined : review + undecided
+  const needs = review === undefined || undecided === undefined || !overview ? undefined : review + undecided + overview.public_review
   // what was closed, and apart from it the mitigations: still affected, never counted as closed
   const handled = useHandledList({ resolution: CLOSING_RESOLUTIONS.join(',') }, { offset: 0, limit: 1 }).data?.total
   const mitigatedN = useHandledList({ resolution: 'mitigated' }, { offset: 0, limit: 1 }).data?.total
@@ -105,9 +106,7 @@ function Screen() {
 
   const open = overview?.open.findings
   const devices = overview ? Object.values(overview.devices.affected).reduce((a, b) => a + b, 0) : undefined
-  const pub = overview?.public?.exploited ?? 0
-  // nothing open on the devices, but the public addresses have exploited issues: "No open findings" alone would hide them
-  const summary = open === undefined ? null : open === 0 ? (stillLoading ? t('titleLoading') : pub ? t('titlePublicOnly', { count: pub }) : t('titleNone'))
+  const summary = open === undefined ? null : open === 0 ? (stillLoading ? t('titleLoading') : t('titleNone'))
     : fixes === undefined || devices === undefined ? t('page.title', { count: open })
     : t('page.summary', { count: fixes, fixes: t('page.fixes', { count: fixes }), devices: t('byDevice.devices', { count: devices }) })
 
@@ -135,7 +134,7 @@ function Screen() {
         },
         {
           id: 'review', label: t('tabs.review'), badge: needs ? { count: needs, label: t('tabs.reviewBadge'), tone: 'off' } : undefined,
-          panel: <NeedsReview show={show === 'ai' ? 'confirm' : show} onShow={(v) => patch({ show: v })} device={device} />,
+          panel: <NeedsReview show={show === 'ai' ? 'confirm' : show} onShow={(v) => patch({ show: v })} device={device} finding={finding} onOpenFinding={(id) => patch({ finding: id })} />,
         },
         {
           id: 'closed', label: t('tabs.closed'),

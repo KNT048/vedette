@@ -175,7 +175,7 @@ describe('the answers of a platform question', () => {
 
   it('on the device page the dialog stays open on the result after the line leaves the list, and the software line keeps the answer', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-sw02?tab=findings')
+    renderApp('/devices/a-sw02?tab=possible')
     const section = await screen.findByRole('region', { name: 'Maybe affected' }, { timeout: 5000 })
     await user.click(await within(section).findByRole('button', { name: /OpenSSH 6\.9/, expanded: false }, { timeout: 5000 }))
     await user.click(await within(section).findByRole('button', { name: 'Answer which system OpenSSH 6.9 runs on, on SW-ACCESS' }))

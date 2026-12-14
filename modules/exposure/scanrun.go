@@ -1177,7 +1177,7 @@ func (s *Service) runOf(ctx context.Context, id string) (ScanRun, bool, error) {
 // scanView reads one scan as the tree shows it.
 func (s *Service) scanView(ctx context.Context, runID string) (ScanView, error) {
 	return scanScanView(s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT r.id, x.target_id, r.status, r.trigger, r.requested_by, x.mode, r.queued_at, r.started_at,
-		r.ended_at, r.waiting_for, r.stop_reason, r.error, x.summary FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.run_id = ?`, runID))
+		r.ended_at, r.waiting_for, r.stop_reason, r.error, x.summary, x.auto FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.run_id = ?`, runID))
 }
 
 // CurrentScan is GET /exposure/scan: the scan that runs now, else the first that waits, else the newest one; nil when there is none.

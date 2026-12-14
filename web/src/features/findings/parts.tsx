@@ -1,12 +1,37 @@
 // Small pieces the Findings screen's lists share: the fix in words, the severity count line, a device's name line and the link of
-// a device's badge.
+// a device's badge, and what a public target of External exposure is where a device would be.
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { Globe, type LucideIcon } from 'lucide-react'
 import { RowTitle } from '@/components/common/ListParts'
 import { StatusBadge } from '@/components/common/status'
-import type { DeviceRef, DeviceStatus, Fix, SeverityCounts, SoftwareRef } from './types'
+import { kindIcon } from '@/features/inventory/kinds'
+import type { DeviceRef, DeviceStatus, Fix, Handled, SeverityCounts, SoftwareRef } from './types'
 import { NotAddedChip } from './NotAdded'
 import { deviceFindingsLink } from '@/features/inventory/RiskMarker'
+
+/** A public target's page on External exposure: where its scan results are, and where it is scanned. */
+export const targetPage = (targetId: string) => `/exposure/${encodeURIComponent(targetId)}`
+/** Where a device's name leads: its page, or the target's page for a public target of External exposure (it is no device of the
+ *  inventory). */
+export const deviceLink = (d: Pick<DeviceRef, 'id' | 'public'>) => (d.public ? targetPage(d.public.target_id) : `/devices/${encodeURIComponent(d.id)}`)
+/** The icon of a device's kind; a globe for a public target. */
+export const deviceIcon = (d: Pick<DeviceRef, 'kind' | 'public'>): LucideIcon => (d.public ? Globe : kindIcon(d.kind))
+/** A finding closed because a later scan of its public target no longer found it (External exposure's "gone"): no person closed it,
+ *  and it cannot be reopened from here (the next scan that finds it opens it again). */
+export const isGone = (d: Pick<DeviceRef, 'public'>, h: Pick<Handled, 'via'> | null | undefined) => !!d.public && h?.via === 'scan_clear'
+
+/** What a public target is, in place of a device's kind: "Public IP", "Public domain", "Public domain under example.com" for a name
+ *  found under a domain. Null for a device of the inventory. */
+export function usePublicKind() {
+  const { t } = useTranslation('findings')
+  return (d: Pick<DeviceRef, 'public'>): string | null => {
+    const p = d.public
+    if (!p) return null
+    const kind = t(`public.kind.${p.kind}`)
+    return p.parent ? t('public.under', { kind, parent: p.parent }) : kind
+  }
+}
 
 /** Where a device's badge leads: the device's Findings tab filtered to that status, or its questions (one rule, inventory's). */
 export const deviceStatusLink = (device: string, status: NonNullable<DeviceStatus>['code']): string => deviceFindingsLink(device, status)
@@ -81,10 +106,12 @@ export function DeviceLine({ device, status, badge = true, link = true, to }: { 
  *  "Not added yet" and its badge. */
 export function useDeviceRow() {
   const { t } = useTranslation('findings')
+  const publicKind = usePublicKind()
   return (device: DeviceRef, { status, badge = true, link = true, to }: { status?: DeviceStatus; badge?: boolean; link?: boolean; to?: string } = {}) => ({
     title: device.name,
-    to: link ? (to ?? `/devices/${encodeURIComponent(device.id)}`) : undefined,
-    sub: device.ip ?? t('noIp'),
+    to: link ? (to ?? deviceLink(device)) : undefined,
+    // a public target is named by its address: what it is says more than the address again
+    sub: publicKind(device) ?? device.ip ?? t('noIp'),
     badges: <>
       <NotAddedChip asset={{ approved: device.added, ignored: device.ignored }} />
       {badge && status ? <StatusBadge code={status.code} count={status.count} older={status.older_build} to={deviceStatusLink(device.id, status.code)} /> : null}

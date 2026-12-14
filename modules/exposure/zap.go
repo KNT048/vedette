@@ -673,7 +673,9 @@ type PathExcluder interface {
 }
 
 // notWebPaths is the line of a ZAP step left out because this box's ZAP cannot leave out the target's web paths to skip.
-const notWebPaths = notSettings + " This target has web paths to skip, and this box's web scan cannot leave them out yet, so it did not run (it follows links wherever they go)."
+func notWebPaths(set ScanSet) string {
+	return NotBySettings(set) + " This target has web paths to skip, and this box's web scan cannot leave them out yet, so it did not run (it follows links wherever they go)."
+}
 
 // addSkippedPaths adds the web paths to skip of a pass on page to list (Content.WebSkippedPaths), each once.
 func addSkippedPaths(list []string, page string, paths []string) []string {
@@ -724,7 +726,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 		return c, nil
 	}
 	if !s.webKeepsPaths(st) { // its spider would follow links into the paths to skip
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: "Passive web scan (ZAP): " + notWebPaths})
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: "Passive web scan (ZAP): " + notWebPaths(st.Set)})
 		return c, nil
 	}
 	pages, skipped := webPages(st, c)
@@ -811,7 +813,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 				pst.SkipPaths = intersect(DeepSettings{SkipPaths: st.SkipPaths}, it.Deep).SkipPaths
 			}
 			if !s.webKeepsPaths(pst) { // that target's paths, which this box's ZAP cannot leave out
-				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebPaths, maxLineText)})
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebPaths(st.Set), maxLineText)})
 				continue
 			}
 		}

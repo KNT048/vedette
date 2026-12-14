@@ -75,6 +75,10 @@ type (
 		Product string `json:"product,omitempty"`
 		Version string `json:"version,omitempty"`
 		FixedIn string `json:"fixed_in,omitempty"`
+		// CPE and Fix: the CPE base the matcher compared and the fix it computed, kept with the match issue (IssueMatch); empty and nil
+		// for a row whose matcher computed none (a JavaScript library).
+		CPE string    `json:"-"`
+		Fix *IssueFix `json:"-"`
 		// Site and Component: a row of a WordPress component's version (wordpress.go): the site it was read on and "<kind>:<slug>"
 		// ("core:" for WordPress itself). Its issue is keyed by site, and goes only by the coverage of that site's reads. Not stored.
 		Site      string `json:"-"`

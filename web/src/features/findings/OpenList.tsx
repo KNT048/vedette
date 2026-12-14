@@ -5,8 +5,9 @@
 // hundreds of CVEs costs one request until then). A CVE row opens the finding's drawer. Under each fix: its advisory, what the AI found
 // and "Close these"; a CVE the vendor lists only on other hardware than the device's model is tagged, and its device's such findings
 // that are not exploited are offered "Not relevant" at once (OtherHardware.tsx). The server groups, orders and pages (GET
-// /findings/fixes, GET /findings/devices). The exploited vulnerabilities
-// External exposure found on the public addresses join the list as groups of their own in the Exploited section (External.tsx).
+// /findings/fixes, GET /findings/devices). A public target of External exposure (an IP address or a domain) is one device of the
+// list: its exploited CVEs proved by a scan are its findings, in the same fix and CVE rows, closed from here (the box hands the handling
+// to External exposure); its name leads to its target page.
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -14,7 +15,7 @@ import { ChevronDown, Search, ShieldCheck, X } from 'lucide-react'
 import { FilterChips, type FilterChip } from '@/components/common/FilterChips'
 import { CveRow, DeviceRow, FixRow, ListActions, ListFoot, ListHead, ListSection, ListSkeleton, ListTable, ShowMore } from '@/components/common/ListTable'
 import { ListToolbar } from '@/components/common/ListParts'
-import { EmptyState, ErrorState, QueryState } from '@/components/common/States'
+import { EmptyState, QueryState } from '@/components/common/States'
 import { Tag } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
 import { Button } from '@/components/ui/button'
@@ -23,8 +24,8 @@ import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { usePossibleSame } from '@/features/inventory/api'
-import { kindIcon } from '@/features/inventory/kinds'
 import { kindLabel } from '@/lib/deviceTypes'
+import { useModuleEnabled } from '@/lib/modules'
 import { BackgroundLoadNote, DataReadinessCard, NoFindingsYet, useStillLoading } from '@/features/feeds/DataReadiness'
 import { useAllPossible, useDeviceCards, useDevicePages, useFixPages, useFixRows, useOverview, usePossibleCounts } from './api'
 import { NOT_DECIDED } from './Possible'
@@ -34,8 +35,7 @@ import { AiFoundCount } from './FoundByAi'
 import { HandleDialog } from './HandleDialog'
 import { NotAdded } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
-import { byIssueFix, byTarget, ExternalOff, IssueFixRow, TargetGroupRow, useExternal } from './External'
-import { asAsset, FixLink, shortLine, useFixTitle } from './parts'
+import { asAsset, deviceIcon, deviceLink, FixLink, shortLine, useFixTitle, usePublicKind } from './parts'
 import { when } from './sections'
 import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, SeverityCounts } from './types'
 
@@ -56,17 +56,6 @@ const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUS
 const layer = (s: string) => { const i = (OPEN_FINDING_STATUSES as readonly string[]).indexOf(s); return i < 0 ? 9 : i }
 const byUrgency = (a: Item, b: Item) => layer(a.row.status) - layer(b.row.status) || (b.row.severity?.score ?? -1) - (a.row.severity?.score ?? -1) || a.row.cve.localeCompare(b.row.cve)
 const fmt = (n: number) => n.toLocaleString('en-US')
-/** The devices' groups (ordered by urgency) with the public addresses' groups in the Exploited section: the ones with strong evidence
- *  at its head, after the devices under attack; the ones that may be a false alarm at its end, before the next layer. */
-function placeExternal<L, E extends { items: { strong: boolean }[] }>(lan: L[], statusOf: (l: L) => string, ext: E[]) {
-  const at = (from: number) => { const i = lan.findIndex((l) => layer(statusOf(l)) >= from); return i < 0 ? lan.length : i }
-  const head = at(1)
-  const tail = Math.max(head, at(2))
-  const strong = (g: E) => g.items.some((i) => i.strong)
-  const own = (xs: L[]) => xs.map((item) => ({ kind: 'lan' as const, item }))
-  const theirs = (xs: E[]) => xs.map((item) => ({ kind: 'ext' as const, item }))
-  return [...own(lan.slice(0, head)), ...theirs(ext.filter(strong)), ...own(lan.slice(head, tail)), ...theirs(ext.filter((g) => !strong(g))), ...own(lan.slice(tail))]
-}
 const listOf = (xs: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs)
 /** A line the vendor has no fix for yet, at the least urgent status: nothing to install, so it waits after the device's updates. */
 const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status === 'update_recommended'
@@ -97,17 +86,14 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
   const state = { ...asked, status: asked.status === 'all' ? '' : asked.status }
   const { group, status, q, device } = state
   const byDevice = group === 'device' || !!device // one device's findings read as that device
-  const counted = useOverview(!device).data
-  const overview = counted?.open
-  // the public addresses' exploited issues sit under the Exploited chip: it stays while there are some, its count the devices' own
-  const external = !device && !!counted?.public?.exploited
+  const overview = useOverview(!device).data?.open
   const own = useDeviceCards({ device }, { offset: 0, limit: 1 }, !!device).data?.items[0]
   const counts = device ? own?.counts : overview?.by_status
   const total = device ? own?.findings : overview?.findings
   const filtered = !!(q || status)
   // the most urgent first, All last
   const chips: FilterChip<string>[] = [
-    ...OPEN_FINDING_STATUSES.filter((s) => (counts?.[s] ?? 0) > 0 || status === s || (s === 'exploited' && external)).map((s) => ({
+    ...OPEN_FINDING_STATUSES.filter((s) => (counts?.[s] ?? 0) > 0 || status === s).map((s) => ({
       value: s, label: t(`common:findingStatus.${s}`), count: counts?.[s], title: t(`common:findingStatus.meaning.${s}`), exploited: s === 'under_attack' || s === 'exploited',
     })),
     { value: 'all', label: t('open.all'), count: total },
@@ -124,7 +110,7 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
       <DataReadinessCard />
       <BackgroundLoadNote />
       {/* External exposure off: the public addresses are not checked (not on one device's list) */}
-      {device ? null : <ExternalOff />}
+      {device ? null : <ExposureOff />}
       {/* the device's own page: its CVEs the vendor lists only on other hardware, from every open finding whatever the filter shows */}
       {onPage && own ? <OtherHardwareDevice device={own.device} rows={own.blocks.flatMap((b) => b.findings)} onHandle={setHandling} /> : null}
       <ListToolbar label={t('open.filters')} searchEnd search={{ value: q, onChange: (v) => set({ q: v }), label: t('open.search'), placeholder: t('open.searchPlaceholder') }}>
@@ -158,6 +144,20 @@ function Empty({ filtered, clear }: { filtered: boolean; clear: () => void }) {
   )
 }
 
+/** External exposure off: one quiet line above the list, with the way to turn it on for an admin, since the public addresses are not
+ *  checked and so are in no count. Nothing while it is on. */
+function ExposureOff() {
+  const { t } = useTranslation('findings')
+  const on = useModuleEnabled('exposure')
+  const admin = useCan('admin')
+  if (on !== false) return null
+  return (
+    <p data-testid="external-off" className="text-meta text-muted">
+      {t('external.off')}{admin ? <>{' '}<TextLink to="/settings/modules#module-exposure">{t('external.turnOn')}</TextLink></> : null}
+    </p>
+  )
+}
+
 /** Opened groups: every group starts closed; the person opens what they want to read. */
 function useOpenSet() {
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -172,10 +172,6 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
   const total = pages.data?.pages[0]?.total ?? 0
   const rest = Math.min(FIX_PAGE, total - cards.length)
   const { isOpen, toggle } = useOpenSet()
-  const ext = useExternal(state)
-  const groups = useMemo(() => byIssueFix(ext.items), [ext.items])
-  const rows = placeExternal(cards, (c) => c.status, groups)
-  const statusOf = (r: (typeof rows)[number]) => (r.kind === 'lan' ? r.item.status : 'exploited')
   const pairs = usePossibleSame().data?.items // decoration only: without it (module off, no right) no device says "possibly the same"
   // the CVEs an update covers, by that update's fix key (read only when a count says there are some, and not under a search or filter)
   const deferred = usePossibleCounts(undefined, !filtered).data?.deferred ?? 0
@@ -186,17 +182,15 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
     return m
   }, [covered])
   return (
-    <QueryState query={{ data: pages.data, error: pages.error, isPending: pages.isPending || ext.pending, refetch: pages.refetch }}>
+    <QueryState query={pages}>
       {() => (<>
-        {ext.error ? <ErrorState error={ext.error} onRetry={ext.refetch} /> : null}
-        {total === 0 && !groups.length ? (ext.error ? null : <Empty filtered={filtered} clear={() => set({ q: '', status: 'all' })} />) : (
+        {total === 0 ? <Empty filtered={filtered} clear={() => set({ q: '', status: 'all' })} /> : (
         <ListTable label={t('open.byFix')}>
           <ListHead first={t('open.colFix')} count={t('open.colCount')} />
-          {rows.map((r, i) => (
-            <Fragment key={r.kind === 'lan' ? r.item.fix.key : r.item.key}>
-              {i === 0 || statusOf(rows[i - 1]!) !== statusOf(r) ? <ListSection status={statusOf(r)} /> : null}
-              {r.kind === 'ext' ? <IssueFixRow group={r.item} open={isOpen(r.item.key)} onToggle={() => toggle(r.item.key)} />
-                : <FixCardRow card={r.item} state={state} open={isOpen(r.item.fix.key)} onToggle={() => toggle(r.item.fix.key)} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={coveredBy.get(r.item.fix.key) ?? 0} />}
+          {cards.map((c, i) => (
+            <Fragment key={c.fix.key}>
+              {i === 0 || cards[i - 1]!.status !== c.status ? <ListSection status={c.status} /> : null}
+              <FixCardRow card={c} state={state} open={isOpen(c.fix.key)} onToggle={() => toggle(c.fix.key)} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={coveredBy.get(c.fix.key) ?? 0} />
             </Fragment>
           ))}
           {pages.hasNextPage && rest > 0 ? (
@@ -360,19 +354,13 @@ function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = 
   const total = pages.data?.pages[0]?.total ?? 0
   const rest = Math.min(PAGE_DEFAULT, total - cards.length)
   const { isOpen, toggle } = useOpenSet()
-  const ext = useExternal(state) // none on one device's list
-  const targets = useMemo(() => byTarget(ext.items), [ext.items])
-  // each public target as a device, in the devices' exploited ones: the strong first, the ones that may be a false alarm last
-  const rows = placeExternal(cards, (c) => c.status?.code ?? '', targets)
   return (
-    <QueryState query={{ data: pages.data, error: pages.error, isPending: pages.isPending || ext.pending, refetch: pages.refetch }}>
+    <QueryState query={pages}>
       {() => (<>
-        {ext.error ? <ErrorState error={ext.error} onRetry={ext.refetch} /> : null}
-        {total === 0 && !targets.length ? (ext.error ? null : <Empty filtered={filtered || (!!state.device && !own)} clear={() => set({ q: '', status: 'all', ...(own ? {} : { device: '' }) })} />) : (
+        {total === 0 ? <Empty filtered={filtered || (!!state.device && !own)} clear={() => set({ q: '', status: 'all', ...(own ? {} : { device: '' }) })} /> : (
         <ListTable label={t('open.byDevice')} devices={false}>
           <ListHead first={own ? t('open.colFix') : t('open.colDevice')} devices="" count={t('open.colCount')} />
-          {rows.map((r) => r.kind === 'ext' ? <TargetGroupRow key={r.item.key} group={r.item} open={isOpen(r.item.key)} onToggle={() => toggle(r.item.key)} />
-            : <DeviceGroup key={r.item.device.id} card={r.item} state={state} isOpen={isOpen} toggle={toggle} activeId={activeId} onOpen={onOpen} onHandle={onHandle} own={own} />)}
+          {cards.map((c) => <DeviceGroup key={c.device.id} card={c} state={state} isOpen={isOpen} toggle={toggle} activeId={activeId} onOpen={onOpen} onHandle={onHandle} own={own} />)}
           {pages.hasNextPage && rest > 0 ? (
             <ListFoot>
               <Button size="sm" busy={pages.isFetchingNextPage} busyLabel={t('common:loading')} onClick={() => void pages.fetchNextPage()}>{t('open.moreDevices', { count: rest })}</Button>
@@ -387,12 +375,15 @@ function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = 
 }
 
 /** One device: a summary row (its name, kind, address, worst urgency and severity, its fix count and first fix, its CVEs) that opens
- *  onto its fix rows, each opening onto its CVE rows. A device nobody added says so, with Add device and Ignore first inside. */
+ *  onto its fix rows, each opening onto its CVE rows. A device nobody added says so, with Add device and Ignore first inside. A public
+ *  target says what it is ("Public IP", "Public domain under example.com") where a device says its kind, and its name leads to its
+ *  target page; it is never added or ignored. */
 function DeviceGroup({ card, state, isOpen, toggle, activeId, onOpen, onHandle, own = false }: {
   card: DeviceCard; state: OpenState; isOpen: (k: string) => boolean; toggle: (k: string) => void; activeId: string; onOpen: (id: string) => void; onHandle: (h: Handling) => void; own?: boolean
 }) {
   const { t } = useTranslation('findings')
   const title = useFixTitle()
+  const publicKind = usePublicKind()
   const d = card.device
   const code = card.status?.code
   const blocks = [...card.blocks.filter((b) => !waits(b)), ...card.blocks.filter(waits)]
@@ -400,7 +391,7 @@ function DeviceGroup({ card, state, isOpen, toggle, activeId, onOpen, onHandle, 
     { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0 }))
   const first = blocks[0]
   const note = t('open.deviceNote', { count: blocks.length, fix: first ? title(first.fix, null) : '' })
-  const notAdded = !d.added && !d.ignored
+  const notAdded = !d.added && !d.ignored && !d.public
   const findings = blocks.flatMap((b) => b.findings)
   const key = `device:${d.id}`
   const rows = blocks.map((b) => {
@@ -410,7 +401,7 @@ function DeviceGroup({ card, state, isOpen, toggle, activeId, onOpen, onHandle, 
   // on the device's own page the page names the device (and asks to add it): its fix rows only
   if (own) return <>{rows}</>
   return (
-    <DeviceRow icon={kindIcon(d.kind)} name={d.name} to={`/devices/${encodeURIComponent(d.id)}`} kind={kindLabel(d.kind)} address={d.ip}
+    <DeviceRow icon={deviceIcon(d)} name={d.name} to={deviceLink(d)} kind={publicKind(d) ?? kindLabel(d.kind)} address={d.public ? null : d.ip}
       status={code && isOpenStatus(code) ? code : undefined} severity={severity} count={card.findings} note={note}
       tags={notAdded ? <Tag>{t('notAdded.chip')}</Tag> : null}
       open={isOpen(key)} onToggle={() => toggle(key)} toggleLabel={t('byDevice.toggle', { device: d.name })}>

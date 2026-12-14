@@ -191,9 +191,12 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 			row := exposure.VulnRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Basis: string(x.Basis), Summary: x.Evidence.Summary}
 			kevRow(&row, *v)
 			row.Product, row.Version = l.Display, l.Version // what Home's headline names: update <product> to <fixed_in> on <address:port>
-			if f := findings.FixOf(a, l, *v); f.Kind == findings.FixUpdate || f.Kind == findings.FixFeatureUpdate {
+			f := findings.FixOf(a, l, *v)
+			if f.Kind == findings.FixUpdate || f.Kind == findings.FixFeatureUpdate {
 				row.FixedIn = f.Version
 			}
+			// kept with the issue so that findings keys its fix as a LAN line of the same product is (public targets in findings)
+			row.CPE, row.Fix = cpeBase(l.CPE), &exposure.IssueFix{Kind: string(f.Kind), Version: f.Version, Channel: string(f.Chan())}
 			out.Vulns = append(out.Vulns, row)
 		}
 		for _, x := range res.NotAffected { // a proof for this port: its open issue of the CVE closes

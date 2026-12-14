@@ -900,7 +900,7 @@ describe('inventory: device detail (S-INV-1)', () => {
     expect(within(screen.getByRole('heading', { level: 1 }).closest('header')!).getByText(/^last seen /)).toBeInTheDocument()
     // The page frame: the findings lead (the first tab, with its count), then one tab per area of the device; the facts sit beside them
     expect(await screen.findByRole('tab', { name: /^Findings \d+ open findings$/, selected: true }, T)).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((x) => x.firstChild?.textContent?.trim())).toEqual(['Findings', 'Software', 'Services', 'Sources and checks', 'Observations'])
+    expect(screen.getAllByRole('tab').map((x) => x.firstChild?.textContent?.trim())).toEqual(['Findings', 'Needs review', 'Software', 'Services', 'Sources and checks', 'Observations'])
     expect(screen.getByRole('tab', { name: 'Services 3 open services' })).toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'About this device' })).toHaveTextContent('QTS 5.0.1')
     await expectNoA11yViolations()

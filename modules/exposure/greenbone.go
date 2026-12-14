@@ -179,7 +179,6 @@ const (
 	gbFirstDownload = "about 7 GB of images and the feed download, then about 15 minutes to load the feed"
 	// gbDefaultStarting is the page's line while OpenVAS, on by default, starts by itself.
 	gbDefaultStarting = "OpenVAS starts now, on by default because a target is proven: " + gbFirstDownload + "."
-	notGBSettings     = "OpenVAS: " + NotBySettings
 	// notGBNoDeep: a domain with accepted terms whose deep scan reached no address this run.
 	notGBNoDeep      = "OpenVAS did not scan: no address of this domain's names got the deep scan this run."
 	notGBStarting    = "OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan."
@@ -846,7 +845,7 @@ func (s *Service) greenbonePlan(ctx context.Context, st ScanTarget) (run bool, l
 		return false, clipText(why, maxLineText), nil
 	}
 	if !st.Mode.OpenVAS { // the target's settings turned OpenVAS off
-		return false, notGBSettings, nil
+		return false, notGBSettings(st.Set), nil
 	}
 	switch state, reason := s.gbStatus(ctx, true); state {
 	case GBReady:
@@ -1029,7 +1028,7 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	}
 	st.Mode = runMode(t, st.Set).And(st.Mode) // the settings of the run's set as they are now, never above the run's snapshot
 	if !st.Mode.OpenVAS {                     // the settings turned OpenVAS off for this target while the run ran
-		return line(notGBSettings, "not done: turned off in the target's settings")
+		return line(notGBSettings(st.Set), "not done: turned off in the settings")
 	}
 	plog, _ := s.cfg.Probes.(GreenboneProbeLog)
 	if plog == nil {
@@ -1134,7 +1133,7 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	if text != "" {
 		out.not = append([]NotCheckedRow{{Kind: "greenbone", Text: clipText(text, maxLineText)}}, out.not...)
 	}
-	if l := gbSafeChecksLine(st.Mode); l != "" {
+	if l := gbSafeChecksLine(st.Set, st.Mode); l != "" {
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: l})
 	}
 	if fu.failed.Load() {
@@ -1816,3 +1815,6 @@ func reportOpenVAS(ctx context.Context, pct int) {
 	}
 	vprogress.Report(ctx, u)
 }
+
+// notGBSettings is the line of an OpenVAS scan the settings of the run's set turned off.
+func notGBSettings(set ScanSet) string { return "OpenVAS: " + NotBySettings(set) }

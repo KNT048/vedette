@@ -36,6 +36,7 @@ type View struct {
 	// Identity is the AI's identification of the software a finding rests on (Evidence.Identity), with the AI's reason and model when
 	// the choice is still stored; nil for any other finding.
 	Identity *IdentityView
+	public   *publicUnit // a public target's finding (publicset.go): the issues behind it; nil for a LAN finding
 }
 
 // IdentityView is the identification shown on a finding opened through it.
@@ -58,6 +59,9 @@ type SourceNames func(ctx context.Context) (map[string]string, error)
 // View reads one finding as every place shows it: its device, line, severity, the reasons of its urgency, its history and the other
 // findings of its CVE on the device.
 func (s *Service) View(ctx context.Context, id string) (View, error) {
+	if isPublic(id) { // a public target's finding: from the answer's read of External exposure, never from fnd_finding
+		return s.publicView(ctx, id)
+	}
 	q := s.cfg.DB.Reader()
 	f, err := loadFinding(ctx, q, id)
 	if err != nil {
@@ -177,7 +181,8 @@ func (s *Service) views(ctx context.Context, fs []Finding) ([]View, error) {
 	out := make([]View, len(fs))
 	for i, f := range fs {
 		out[i] = ref.view(f)
-		out[i].SafeCheck = s.cfg.SafeCheck != nil && s.cfg.SafeCheck(f.CVE) && out[i].Device.HasIP()
+		// a public target is outside the network: no safe check of the box reaches it
+		out[i].SafeCheck = s.cfg.SafeCheck != nil && s.cfg.SafeCheck(f.CVE) && out[i].Device.HasIP() && out[i].Device.Public == nil
 	}
 	return out, nil
 }
@@ -192,13 +197,25 @@ type refs struct {
 func (s *Service) refs(ctx context.Context, assets, lines, cves []string) (refs, error) {
 	var r refs
 	var err error
-	if r.assets, err = s.cfg.Inventory.Assets(ctx, assets); err != nil {
+	if r.assets, err = s.assetsOf(ctx, assets); err != nil {
 		return r, fmt.Errorf("findings: reading devices: %w", err)
 	}
 	r.lines = map[string]Line{}
-	if len(lines) > 0 {
-		if r.lines, err = s.cfg.Inventory.Lines(ctx, lines); err != nil {
+	lan := slices.DeleteFunc(slices.Clone(lines), isPublic)
+	if len(lan) > 0 {
+		if r.lines, err = s.cfg.Inventory.Lines(ctx, lan); err != nil {
 			return r, fmt.Errorf("findings: reading software lines: %w", err)
+		}
+	}
+	if len(lan) < len(lines) { // External exposure is read only for a public target's line: a LAN finding never depends on it
+		ps, err := s.public(ctx)
+		if err != nil {
+			return r, err
+		}
+		for _, id := range lines {
+			if l, ok := ps.lines[id]; ok {
+				r.lines[id] = l
+			}
 		}
 	}
 	r.scores = map[string]CVSS{}
@@ -208,6 +225,30 @@ func (s *Service) refs(ctx context.Context, assets, lines, cves []string) (refs,
 		}
 	}
 	return r, nil
+}
+
+// assetsOf is the devices of ids as the lists name them: inventory's, and the public targets of ctx's read (publicset.go).
+func (s *Service) assetsOf(ctx context.Context, ids []string) (map[string]AssetView, error) {
+	lan := slices.DeleteFunc(slices.Clone(ids), isPublic)
+	out, err := s.cfg.Inventory.Assets(ctx, lan)
+	if err != nil || len(lan) == len(ids) {
+		return out, err
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all := make(map[string]AssetView, len(ids))
+	for id, a := range out {
+		all[id] = a
+	}
+	out = all
+	for _, id := range ids {
+		if a, ok := ps.assets[id]; ok {
+			out[id] = a
+		}
+	}
+	return out, nil
 }
 
 func (r refs) view(f Finding) View {
@@ -352,12 +393,20 @@ func (s *Service) listViews(ctx context.Context, fs []Finding) ([]View, error) {
 // ---- the API shape of the view (contract.ts, "The findings model") ----
 
 type deviceRefJS struct {
-	ID      string  `json:"id"`
-	Name    string  `json:"name"`
-	IP      *string `json:"ip"`
-	Kind    string  `json:"kind"`
-	Added   bool    `json:"added"`
-	Ignored bool    `json:"ignored"`
+	ID      string       `json:"id"`
+	Name    string       `json:"name"`
+	IP      *string      `json:"ip"`
+	Kind    string       `json:"kind"`
+	Added   bool         `json:"added"`
+	Ignored bool         `json:"ignored"`
+	Public  *publicRefJS `json:"public"`
+}
+
+// publicRefJS is contract.ts DeviceRef.public: the External exposure target a device row is.
+type publicRefJS struct {
+	TargetID string  `json:"target_id"`
+	Kind     string  `json:"kind"`
+	Parent   *string `json:"parent"`
 }
 
 func deviceRef(a AssetView) deviceRefJS {
@@ -366,6 +415,9 @@ func deviceRef(a AssetView) deviceRefJS {
 	if a.HasIP() {
 		ip := a.IP
 		d.IP = &ip
+	}
+	if t := a.Public; t != nil {
+		d.Public = &publicRefJS{TargetID: t.ID, Kind: t.Kind, Parent: optional(t.ParentValue)}
 	}
 	return d
 }
@@ -548,7 +600,7 @@ type urgencyJS struct {
 
 func urgencyOf(v View) urgencyJS {
 	f := v.Finding
-	u := urgencyJS{Layer: f.Urgency, Since: store.FormatTS(cmp.Or(f.UrgencyAt, f.FirstSeen)), Reasons: []reasonJS{}}
+	u := urgencyJS{Layer: f.Urgency, Since: store.FormatTS(cmp.Or(f.UrgencyAt, f.FirstSeen)), Reasons: []reasonJS{}, Internet: publicInternet(f)}
 	for _, r := range v.Reasons {
 		src, ok := shownSource(r)
 		if !ok {
@@ -817,6 +869,9 @@ type ViewJS struct {
 	Identity     *identityJS    `json:"identity"`
 	// OtherHardware is CveRow's: the finding page says what the vendor lists and offers "Not relevant" with that evidence
 	OtherHardware *otherHardwareJS `json:"other_hardware"`
+	// Public is what External exposure states of a public target's finding (the issues behind it, the place, the evidence); nil for a
+	// LAN finding
+	Public *publicFactsJS `json:"public"`
 }
 
 // identityJS is contract.ts View.identity.
@@ -855,7 +910,7 @@ func (v View) JSON() ViewJS {
 		Severity: severityJS(v.Severity), Verification: verificationOf(f, v.Events), Handled: handledOf(f), Reopened: reopenedOf(f, v.Events),
 		Held: heldOf(f, v.Events), Fix: fixOf(f.FixKey, f.Fix, productName(f, v.Line)), SameCVE: []sameJS{}, FirstSeen: store.FormatTS(f.FirstSeen),
 		LastSeen: store.FormatTS(f.LastSeen), Events: []eventJS{}, AICheck: checkJS(v.AICheck), Identity: identityOfView(v.Identity),
-		OtherHardware: otherHardwareOf(f)}
+		OtherHardware: otherHardwareOf(f), Public: publicFactsOf(v.public)}
 	for _, o := range v.Same {
 		out.SameCVE = append(out.SameCVE, sameJS{ID: o.Finding.ID, Software: softwareRef(o), Status: o.Status()})
 	}

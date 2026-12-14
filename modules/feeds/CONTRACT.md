@@ -420,7 +420,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   system (2.3 name or 2.2 URI), under that CPE's vendor and product, each release line with a name and a release day; a CPE two
   products name (a core and its community package, a product and its fork: numbered differently) is ambiguous and gives none. Replaced
   whole with the support by each successful pull, which writes only the rows that differ (`TestApplyReleaseLines_SameResultAsReplacingEveryRow`, `TestApplySupport_SameResultAsReplacingEveryRow`), kept while the feed is off. `ReleaseLines` gives findings the lines of the products
-  asked for while the feed is on, and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
+  asked for while the feed is on (matched by normalised names, `productid.NormKey`, so what a product gets never depends on its spelling
+  or on the other products asked with it, `TestWithReleases_LinesDoNotDependOnTheBatch`), and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
   sources (each row counts with its own source's: NVD's `modified`, or the record's `record_at`, the time the box's copy of the record
   was current; a fix NVD's change history dates is dated by that day when it is earlier, INV-43), an upper bound of when the last fix
   read was stated. A product has no bound when any of its rows (every source and
@@ -550,7 +551,8 @@ distribution (`statedOnly`: alpine-osv; redhat-osv and alma-osv) for the first s
   matching, "I have this", the distributions and packages in use).
 - **Used by** (adapters in `cmd/vedette`): inventory and findings (`wiring.go`: exploited entries, ranges, distribution fixes, CVSS,
   published dates, `HaveSince`, `Catalogue`, `MatchStamp`, `MatchChanges`: the CVEs each committed write changed in the tables a match
-  entry is built from, `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
+  entry is built from, and the products whose release lines it changed (`MatchChange.Products`, normalised product names: an entry
+  whose rows name one is built again), `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
   `notifyfindings.go`: `UrgencyReader`), logs (`logsioc.go`: indicator lookups), ai and mcp-server (`Brief`, indicator lookups, the
   hot table), reports (`reports.go`: `KevVulns`, feed staleness), `core/winrel` (Windows releases), `scripts/release` (signal seed).
 

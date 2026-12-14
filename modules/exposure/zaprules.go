@@ -440,6 +440,7 @@ func (s *Service) withWebVersions(ctx context.Context, snap *vulnSet) {
 					continue
 				}
 				if add(VulnRow{IP: h.host, Port: h.port, CVE: c, Name: clipText(v.Name, maxWebName), Basis: "js_library", DateAdded: v.DateAdded, Ransomware: v.Ransomware,
+					Product: clipText(h.w.Product, 200), Version: clipText(h.w.Version, 100),
 					Summary: jsSummary(h.port, h.w.Product, h.w.Version, c), Web: h.web}) {
 					matched++
 				}

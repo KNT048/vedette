@@ -424,6 +424,11 @@ func TestExposureMatcher_SameCVEsAndFixAsADevice(t *testing.T) {
 	if !maps.Equal(seen, device) {
 		t.Errorf("exposure: %+v, the device: %+v", seen, device)
 	}
+	// The row keeps what findings needs to key the fix as the device's line is keyed: the CPE base and the whole fix.
+	if len(got.Vulns) != 1 || got.Vulns[0].CPE != "a:apache:http_server" || got.Vulns[0].Fix == nil ||
+		*got.Vulns[0].Fix != (exposure.IssueFix{Kind: "update", Version: "2.4.50", Channel: "public"}) {
+		t.Errorf("the row's CPE and fix: %+v", got.Vulns)
+	}
 	if len(got.Gaps) != 0 || len(got.RuledOut) != 0 {
 		t.Errorf("the catalogue CVE is silent, not a gap or a ruled-out line: %+v %+v", got.Gaps, got.RuledOut)
 	}

@@ -11,8 +11,8 @@ import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { records as modelRecords } from '@/features/findings/modelMocks'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
 
-/** External exposure off: Home has only the devices' fixes to order (the sample's public addresses carry proved exploited issues,
- *  which would lead it). */
+/** External exposure off: Home has only the devices' fixes to order (the sample's public targets add a finding of their own to
+ *  the open count and to Home's order). */
 const noPublicAddresses = () => modulesStore.update((l) => l.map((m) => (m.id === 'exposure' ? { ...m, enabled: false } : m)))
 
 /** Settings → Feeds: opens a feed's drawer from its row (the row's name is its button) and returns the drawer. */

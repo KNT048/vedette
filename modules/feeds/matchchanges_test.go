@@ -9,7 +9,7 @@ import (
 )
 
 // matchNotRead are the tables of this package no match entry is built from, with why: a new table is classified here or in
-// matchTables before it ships (TestMatchTablesCoverTheFeedsTables).
+// matchTables or productTables before it ships (TestMatchTablesCoverTheFeedsTables).
 var matchNotRead = map[string]string{
 	"feeds_cve_copy":      "the record copies a re-read starts from; entries read the rows written from them",
 	"feeds_line_cve":      "the line sources' word, read for every set (withLines, LineCVEs), never kept",
@@ -29,8 +29,9 @@ var matchNotRead = map[string]string{
 	"feeds_winrel_update": "Windows releases, which findings learns at the start, not from the match set",
 }
 
-// Every table of this package is either one match entries are built from (matchTables: by its CVE column, or whole) or one they never
-// read (matchNotRead, with the reason). A table missing from both would change entries the kept match data never builds again.
+// Every table of this package is either one match entries are built from (matchTables: by its CVE column, or whole; productTables: by
+// its product column) or one they never read (matchNotRead, with the reason). A table missing from all would change entries the kept
+// match data never builds again.
 func TestMatchTablesCoverTheFeedsTables(t *testing.T) {
 	t.Parallel()
 	_, db := newStore(t)
@@ -49,22 +50,30 @@ func TestMatchTablesCoverTheFeedsTables(t *testing.T) {
 	}
 	for _, n := range tables {
 		col, watched := matchTables[n]
+		pcol, byProduct := productTables[n]
 		why, notRead := matchNotRead[n]
+		if byProduct {
+			col = pcol
+		}
 		switch {
-		case watched && notRead:
+		case watched && byProduct:
+			t.Errorf("%s is watched both by CVE and by product", n)
+		case (watched || byProduct) && notRead:
 			t.Errorf("%s is both watched and not read", n)
-		case !watched && (!notRead || why == ""):
-			t.Errorf("%s is neither in matchTables nor in matchNotRead with a reason: say whether match entries are built from it", n)
-		case watched && col != "":
+		case !watched && !byProduct && (!notRead || why == ""):
+			t.Errorf("%s is neither in matchTables, productTables nor matchNotRead with a reason: say whether match entries are built from it", n)
+		case byProduct && col == "":
+			t.Errorf("%s is watched by product with no column", n)
+		case col != "":
 			var has int
 			if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, n, col).Scan(&has); err != nil || has != 1 {
 				t.Errorf("%s has no column %s (%v)", n, col, err)
 			}
 		}
 	}
-	for n := range matchTables {
+	for _, n := range MatchTables() {
 		if !slices.Contains(tables, n) {
-			t.Errorf("matchTables names %s, which is no table", n)
+			t.Errorf("matchTables or productTables names %s, which is no table", n)
 		}
 	}
 }
@@ -108,8 +117,19 @@ func TestMatchChangesNameTheChangedCVEs(t *testing.T) {
 	if ch, err := s.MatchChanges(ctx, got.Seq); err != nil || ch.All || !slices.Equal(ch.CVEs, []string{"CVE-2026-1002"}) {
 		t.Fatalf("after a delete: %+v %v", ch, err)
 	}
+	// release lines name their products, normalised and whatever the vendor; a product's lines written twice name it once
+	exec(`INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES ('acme', 'Widget_Server', '160', 'endoflife-date', '2026-11-10'),
+('globex', 'widget-server', '2', 'endoflife-date', '2026-01-10'), ('acme', 'mail_gateway', '17', 'endoflife-date', '2026-01-10')`)
+	exec(`UPDATE feeds_release_line SET released = '2026-11-11' WHERE product = 'Widget_Server'`)
+	lines, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil || lines.All || !slices.Equal(lines.CVEs, []string{"CVE-2026-1002"}) || !slices.Equal(lines.Products, []string{"mailgateway", "widgetserver"}) {
+		t.Fatalf("after release-line writes: %+v %v", lines, err)
+	}
+	if ch, err := s.MatchChanges(ctx, lines.Seq); err != nil || ch.All || len(ch.Products) != 0 {
+		t.Fatalf("nothing written since the release lines: %+v %v", ch, err)
+	}
 	exec(`INSERT INTO feeds_cna (source_id, short_name, organization, may_be_vendor) VALUES ('cve-cna-list', 'acme', 'Acme', 1)`)
-	if ch, err := s.MatchChanges(ctx, got.Seq); err != nil || !ch.All {
+	if ch, err := s.MatchChanges(ctx, got.Seq); err != nil || !ch.All || ch.CVEs != nil || ch.Products != nil {
 		t.Fatalf("after a change of the CNA list: %+v %v, want All", ch, err)
 	}
 	exec(`UPDATE feeds_source SET enabled = 1 - enabled WHERE id = 'ubuntu-osv'`)
@@ -182,5 +202,24 @@ func TestMatchJournalKeepsItsBound(t *testing.T) {
 	j.note(store.RowChanges{Keys: map[string][]string{"feeds_cve_copy": {"CVE-11"}}}) // not a table entries read
 	if ch := since(5); ch.Seq != 5 {
 		t.Fatalf("a write of a table entries never read moved the journal: %+v", ch)
+	}
+	lines := func(products ...string) {
+		j.note(store.RowChanges{Keys: map[string][]string{"feeds_release_line": products}})
+	}
+	lines("Chrome", "chrome", "linux-kernel") // seq 6: two products, counted toward the bound
+	note("CVE-12")                            // seq 7
+	if ch := since(5); ch.All || !slices.Equal(ch.CVEs, []string{"CVE-12"}) || !slices.Equal(ch.Products, []string{"chrome", "linuxkernel"}) {
+		t.Fatalf("since 5: %+v", ch)
+	}
+	lines("nginx", "openssl") // seq 8: 5 held, the commits up to seq 6 go
+	if ch := since(5); !ch.All {
+		t.Fatalf("a reader behind the oldest commit kept, products counted: %+v, want All", ch)
+	}
+	if ch := since(7); ch.All || len(ch.CVEs) != 0 || !slices.Equal(ch.Products, []string{"nginx", "openssl"}) {
+		t.Fatalf("since 7: %+v", ch)
+	}
+	lines("a", "b", "c", "d", "e") // more products than kept: All
+	if ch := since(8); !ch.All || ch.Products != nil {
+		t.Fatalf("after a commit of more products than kept: %+v, want All", ch)
 	}
 }

@@ -119,8 +119,10 @@ type Overview struct {
 	Exploited ExploitedEvidence `json:"exploited"`
 	Input     int               `json:"input"`
 	Possible  PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
-	Public    *PublicExploited  `json:"public"`   // External exposure's exploited issues, read at every call; null while it is off
-	Held      []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
+	// PublicReview: the public targets' CVEs whose evidence does not prove the flaw (publicset.go), listed in Needs review and counted
+	// apart from the open findings, like Possible
+	PublicReview int         `json:"public_review"`
+	Held         []HeldCount `json:"held"` // of the open findings, those held open by the closing gate, by cause
 	// Mitigations: the findings a person marked mitigated (still affected, not closed), and those that need their eyes
 	Mitigations OverviewMitigations `json:"mitigations"`
 	First       []FirstItem         `json:"first"`
@@ -134,12 +136,16 @@ type Overview struct {
 
 type overviewCache struct {
 	val      *Overview
-	gen      uint64 // Service.gen when it was computed; staleGen: read back from fnd_overview_kept (another process's count)
+	gen      uint64 // ovGen when it was computed; staleGen: read back from fnd_overview_kept (another process's count)
 	notifyOn bool
 	at       time.Time
 }
 
 const staleGen = ^uint64(0)
+
+// ovGen is what Home's answer counts, as one number: the findings' writes (Service.gen) and the changes of the public issues
+// (PublicChanged). Both only grow, so their sum moves exactly when either does.
+func (h *FindingHandlers) ovGen() uint64 { return h.svc.gen.Load() + h.pubGen.Load() }
 
 // current says c counts what gen and notifyOn say now: no write of the findings since, notify not switched.
 func (c overviewCache) current(gen uint64, notifyOn bool) bool {
@@ -155,7 +161,7 @@ func (c overviewCache) fresh(gen uint64, notifyOn bool, now time.Time) bool {
 // due); the first answer of a box that has none is computed now. The incidents are read now.
 func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	now := h.svc.now()
-	gen := h.svc.gen.Load()
+	gen := h.ovGen()
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
 	h.watchWrites()
 	h.mu.Lock()
@@ -196,17 +202,6 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		}
 		o.Incidents = &SummaryIncidents{Open: open, Urgent: urgent}
 	}
-	o.Public = nil // never from a kept answer: exposure's issues are read now, so they follow every scan and every handling at once
-	if src.Public != nil {
-		p, err := src.Public(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("findings: overview: reading the public exploited issues: %w", err)
-		}
-		if p != nil && len(p.Items) > PublicTop {
-			p.Items = p.Items[:PublicTop]
-		}
-		o.Public = p
-	}
 	return &o, nil
 }
 
@@ -216,7 +211,7 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 	h.sumMu.Lock()
 	defer h.sumMu.Unlock()
 	now := h.svc.now()
-	gen := h.svc.gen.Load() // read before: a write during the computation leaves the answer stale
+	gen := h.ovGen() // read before: a write during the computation leaves the answer stale
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
 	h.mu.RLock()
 	c := h.ov
@@ -405,6 +400,7 @@ func (h *FindingHandlers) saveKept(ctx context.Context, c overviewCache) {
 }
 
 func (h *FindingHandlers) computeOverview(ctx context.Context, src HomeSources, notifyOn bool, now time.Time) (*Overview, error) {
+	ctx = withPublic(ctx, h.kept.publicSource()) // one read of the public issues for the whole answer
 	var out *Overview
 	err := h.svc.readTx(ctx, func(ctx context.Context) error {
 		var err error
@@ -448,17 +444,23 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 	if err != nil {
 		return nil, err
 	}
+	publicDevices := 0 // the public targets with an open finding: devices of By device, so of Home's total too
 	for id, st := range statuses {
 		if ignored[id] {
 			continue
 		}
+		if _, ok := layerOf(st.Code); ok && isPublic(id) {
+			publicDevices++
+		}
 		l, ok := layerOf(st.Code)
 		if ok {
-			o.Devices.Affected.add(l, 1)
+			o.Devices.Affected.add(l, 1) // a public target too: it is one device of By device
 		}
-		if ok {
+		switch {
+		case isPublic(id): // by_status is the Devices page's badges: a public target is not one of its devices
+		case ok:
 			o.Devices.ByStatus.add(l, 1)
-		} else {
+		default:
 			o.Devices.ByStatus.Possible++
 		}
 	}
@@ -478,6 +480,11 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 	rs := s.ReadState(ctx)
 	s.markOlderBuilds(ctx, pi, rs)
 	o.Possible = countPossible(pi, rs)
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	o.PublicReview = len(ps.weak())
 	if o.First, err = s.firstBlocks(ctx, gs); err != nil {
 		return nil, err
 	}
@@ -498,6 +505,7 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 		}
 		o.Devices.Total = len(all)
 	}
+	o.Devices.Total += publicDevices // affected never counts more devices than the total
 	if src.Alerts != nil && notifyOn {
 		sent, failed, err := src.Alerts(ctx, now.Add(-alertDays*24*time.Hour))
 		if err != nil {
@@ -526,7 +534,17 @@ func (s *Service) openByLayer(ctx context.Context, c *StatusCounts) error {
 		}
 		c.add(l, n)
 	}
-	return errors.Join(r.Err(), r.Close())
+	if err := errors.Join(r.Err(), r.Close()); err != nil {
+		return err
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return err
+	}
+	for _, u := range ps.open() {
+		c.add(u.f.Urgency, 1)
+	}
+	return nil
 }
 
 // openBySeverity counts the open findings of devices nobody ignored by the band of their CVE's score, as By fix counts each card
@@ -555,6 +573,16 @@ func (s *Service) openBySeverity(ctx context.Context) (SeverityCounts, error) {
 	}
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
 		return c, fmt.Errorf("findings: overview: counting open findings by severity: %w", err)
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return c, err
+	}
+	for _, u := range ps.open() {
+		if n[u.f.CVE] == 0 {
+			cves = append(cves, u.f.CVE)
+		}
+		n[u.f.CVE]++
 	}
 	if len(cves) == 0 {
 		return c, nil
@@ -606,6 +634,15 @@ func (s *Service) exploitedEvidence(ctx context.Context) (ExploitedEvidence, err
 	if err != nil {
 		return out, fmt.Errorf("findings: overview: reading the exploited findings: %w", err)
 	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, u := range ps.open() {
+		if u.f.Urgency <= UrgencyExploited {
+			fs = append(fs, u.f)
+		}
+	}
 	out.Findings = len(fs)
 	if len(fs) == 0 {
 		return out, nil
@@ -639,7 +676,7 @@ func (s *Service) exploitedEvidence(ctx context.Context) (ExploitedEvidence, err
 		return cmp.Or(b.Findings-a.Findings, cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Name, b.Name))
 	})
 	if newest != nil {
-		as, err := s.cfg.Inventory.Assets(ctx, []string{newest.AssetID})
+		as, err := s.assetsOf(ctx, []string{newest.AssetID})
 		if err != nil {
 			return out, fmt.Errorf("findings: overview: reading the device of the newest signal: %w", err)
 		}
@@ -730,7 +767,8 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem,
 		all = append(all, a)
 	}
 	slices.SortFunc(all, func(a, b *agg) int {
-		return cmp.Or(cmp.Compare(a.urgency, b.urgency), cmp.Compare(b.n, a.n), cmp.Compare(a.k.asset, b.k.asset), cmp.Compare(a.k.key, b.k.key))
+		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(reachable(a.k.asset), reachable(b.k.asset)), cmp.Compare(b.n, a.n),
+			cmp.Compare(a.k.asset, b.k.asset), cmp.Compare(a.k.key, b.k.key))
 	})
 	all = all[:min(len(all), FirstTop)]
 	assets := map[string]bool{}
@@ -834,6 +872,33 @@ func (s *Service) trend(ctx context.Context, now time.Time, ignored map[string]b
 	}
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
 		return nil, fmt.Errorf("findings: overview: trend: %w", err)
+	}
+	// the public findings by exposure's dates: open since first seen, closed when handled, or when last seen for one a scan no longer
+	// found (the closest time exposure keeps)
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range ps.units {
+		if !u.strong || u.f.FirstSeen.After(now) {
+			continue
+		}
+		var resolved time.Time
+		if u.f.State == StateHandled {
+			if resolved = u.f.ResolvedAt; resolved.Before(start) {
+				continue
+			}
+			if resolved.After(now) {
+				resolved = now
+			}
+		} else {
+			open++
+		}
+		for i, e := range ends {
+			if !u.f.FirstSeen.After(e) && (resolved.IsZero() || resolved.After(e)) {
+				out[i]++
+			}
+		}
 	}
 	out[TrendDays-1] = open
 	return out, nil

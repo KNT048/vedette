@@ -116,6 +116,13 @@ func (s *Service) live(ctx context.Context, r sourceRow) sourceRow {
 			r.Error = &note
 			return r
 		}
+		if r.ID == redhatVEXFeedID && r.Status == "ok" && s.distroNote(r.ID) == "" { // documents still to read go on at the next check
+			if n := s.st.vexOwed(ctx, r); n > 0 {
+				note := withHeld(orEmpty(r.Error), vexOwedNote(n)) // what it holds and the pull's own note come first
+				r.Error = &note
+				return r
+			}
+		}
 		if note := s.distroNote(r.ID); note != "" { // The rows of an earlier pull stay; a real error keeps its text, then says why it waits
 			switch {
 			case r.Status == "error" && r.Error != nil:

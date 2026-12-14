@@ -182,8 +182,10 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 		if f.Distro != distro || f.Package != d.pkg || f.Release != d.release || f.Status != distroTriage && (f.Status != "open" || d.kind == distroNotAffected) {
 			continue
 		}
-		if t, _ := (OriginSet{Builds: rowBuilds(f, v.Distro)}).contains(build); t != Yes || publicBelowProFix(decided, f) {
-			continue // about a pocket the installation is not of, or about the public archive's builds below the Pro fix
+		if t, _ := (OriginSet{Builds: rowBuilds(f, v.Distro)}).contains(build); t != Yes || publicBelowProFix(decided, f) ||
+			!rpmStatementSpeaksFor(f, strings.TrimSpace(in.pkgVer), in.pkgOrigin) {
+			continue // about a pocket the installation is not of, about the public archive's builds below the Pro fix, or Red Hat's word
+			// on the release's package beside a module stream's build or a build the family did not make
 		}
 		c := CauseRecordClash
 		if f.Status == distroTriage {

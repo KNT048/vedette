@@ -114,17 +114,26 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   Fix deferred `postponed`, Will not fix `ignored`, Out of support scope `end_of_life`, Affected none); under investigation keeps
   nothing, nor does an unfixed statement of a module stream's package or of one build. Every binary package's rows of a document read
   are kept, not only the devices' packages: a device's new package then needs no document read again (about 25 rows a document; about
-  60,000 for the 2,400 documents a lab box keeps, 2026-12-11). Its rows are kept for no package, so it takes no part in `DistroKept`,
-  `distroPartial` or `distroWindowWaits`, and its first load holds back no finding (`DistroFirstLoad`: Red Hat's fixed builds come with
-  redhat-osv); it is a feed of fixed and affected rows for `DistroOn` and `DistroLoading`. Where the release's own statements of one package
+  65,000 for the 2,900 documents a test box keeps, 2026-12-14). Its rows are kept for no package, so it takes no part in `DistroKept`,
+  `distroPartial` or `distroWindowWaits`, and its first load holds back no finding nor keeps a question waiting (`DistroFirstLoad`,
+  `DistroLoading`: the load comes in parts over several checks, and Red Hat's fixed builds come with redhat-osv); it is a feed of fixed
+  and affected rows for `DistroOn`. Every pull until one has read every document due (`vexMemory.Loaded`) is part of the first load:
+  its changed rows rematch as a baseline (`RangesUpdatedEvent.First`), as the first pull's do, so no part of the first load sends an
+  alert. Where the release's own statements of one package
   disagree (fixed beside affected or not affected, a triage beside a word, two reasons) none of them is kept (`TestParseRedHatVEX_*`,
   the real `dotnet-host` case). A document that is not the CVE's own CSAF VEX document, breaks a bound or cannot be read keeps its CVE's
-  stored rows and is not asked for again until the list shows another change, nor is one that is gone (404, 410); a failed connection
-  ends the reading, keeps what was read and fails the pull only when nothing was. Every kept CVE's stored rows stay until its document
-  is read again, and a CVE the feed no longer keeps loses them. What was read of each document (the list's change time of the copy, or
-  of the answer that skipped it) and how many are still to read are kept in `core_setting` (`feeds.redhat_vex`, `vexMemory`), written in
-  the transaction that writes the rows, so a restart reads nothing again. `TestRedHatVEXPull`, `TestRedHatVEXPullInParts`,
-  `FuzzParseRedHatVEX`.
+  stored rows and is not asked for again until the list shows another change, nor is one that is gone (404, 410). A document whose
+  request fails without saying anything about the document (another error status such as 403, 429 or 5xx, a body cut on the way, its
+  own `vexDocTimeout` running out, told from the reading's `vexReadBudget`; `vexFailed`) keeps its CVE's stored rows, is not skipped,
+  and is asked again at the next pull after every other document (`vexMemory.Retry`, `vexDue`), so a document that keeps failing at
+  the head of the queue never holds back the rest; a compressed body that does not decode is asked again so for `vexCorruptPulls` (3)
+  pulls in a row, then skipped until it changes. The reading stops at a connection that does not answer or at `vexFailsInRow` (5)
+  failed documents in a row: it keeps what was read and fails the pull only when no document was read (the failed documents' place at
+  the back is written then too). Every kept CVE's stored rows stay until its document is read again, and a CVE the feed no longer keeps
+  loses them. What was read of each document (the list's change time of the copy, or of the answer that skipped it), the documents
+  whose request failed, how many are still to read and whether a pull read every document due are kept in `core_setting`
+  (`feeds.redhat_vex`, `vexMemory`), written in the transaction that writes the rows, so a restart reads nothing again.
+  `TestRedHatVEXPull`, `TestRedHatVEXPullInParts`, `TestRedHatVEXPull_AFailingDocumentHoldsNothingBack`, `FuzzParseRedHatVEX`.
 - **INV-38** Spamhaus DROP (`spamhaus-drop`) is on on a new box and, by migration 0014, on a box that holds the row off and never
   attempted a pull; an administrator can turn it off (Settings → Feeds, the first-run setup) and the box then asks `www.spamhaus.org` nothing. While on, it reads Spamhaus's
   `drop_v4.json` once a day by default, conditional on the last file. Spamhaus asks that the list be downloaded at most once a day,

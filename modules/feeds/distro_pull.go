@@ -566,9 +566,10 @@ func (s *Store) KevDistroFixesOf(ctx context.Context, cves []string) (map[string
 // completed, not yet failed DistroGiveUpFailures times in a row, and the CISA list it waits for on the box or still coming
 // (kevCanArrive). findings then keeps an Alpine CVE of the platform list, or a RHEL package's CVE, a question ("not loaded yet")
 // instead of letting NVD decide; a feed that is off is not loading (its distribution falls back to NVD), and one with rows from an
-// earlier good pull decides with them.
+// earlier good pull decides with them. Red Hat's VEX documents (redhat-vex) are not waited for, as in DistroFirstLoad: their first
+// load comes in parts over several checks, and redhat-osv carries Red Hat's fixed builds.
 func (s *Store) DistroLoading(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'redhat-vex', 'ubuntu-osv', 'ubuntu-vex')
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex')
 AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s.last_success IS NULL AND s.failures < ? AND `+kevCanArrive, DistroGiveUpFailures, DistroGiveUpFailures)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro loading: %w", err)

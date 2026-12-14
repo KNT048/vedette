@@ -2,6 +2,8 @@ package feeds
 
 import (
 	"cmp"
+	"compress/flate"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"encoding/csv"
@@ -68,14 +70,14 @@ var (
 	// vexListMaxBytes bounds changes.csv after the transport's decoding (4.5 MB, 81,843 documents on 2026-12-11).
 	vexListMaxBytes int64 = 32 << 20
 	// vexDocMaxBytes bounds one document after the transport's decoding: most are under 1 MB, OpenShift's container images make some
-	// a few MB, and the largest a lab box keeps was 34.2 MB on 2026-12-11 (CVE-2023-44487, HTTP/2 Rapid Reset, on the CISA list).
+	// a few MB, and the largest a test box keeps was 34.2 MB on 2026-12-11 (CVE-2023-44487, HTTP/2 Rapid Reset, on the CISA list).
 	vexDocMaxBytes int64 = 64 << 20
 	// vexDocsPerPull is how many documents one pull asks for at most; the rest go on at the next check (vexMemory.Owed).
 	vexDocsPerPull = 1_000
 	// vexPause is the least time between the starts of two document requests: at most four a second.
 	vexPause = 250 * time.Millisecond
 	// vexReadBudget bounds the time one pull reads documents, well inside pullBudget (the list, the CVEs to read and the write take the
-	// rest): what is read by then is kept, the rest goes on at the next check. About 900 documents fit on a lab box (2026-12-11).
+	// rest): what is read by then is kept, the rest goes on at the next check. About 900 documents fit on a test box (2026-12-11).
 	vexReadBudget = 6 * time.Minute
 	// vexDocTimeout bounds one document's request (the largest, 34 MB unpacked, took 1.5 s).
 	vexDocTimeout = 2 * time.Minute
@@ -549,18 +551,33 @@ func parseVEXChanges(r io.Reader) (map[string]string, Stats, error) {
 
 // vexMemory is what the box remembers of Red Hat's documents (core_setting redhatVEXMemoryKey), written in the transaction that
 // writes the rows read: for each CVE the feed keeps, the list's change time of the copy read, and of a document that was gone (404,
-// 410) or could not be read, so it is not asked again until it changes; and how many documents were still to read after the pull.
-// A memory of another address is not used: the documents are read again.
+// 410) or could not be read, so it is not asked again until it changes; the documents whose request failed (Retry), asked again at
+// the next pull after every other; how many documents were still to read after the pull; and whether a pull has read every document
+// due (Loaded: until then each pull is part of the first load). A memory of another address is not used: the documents are read again.
 type vexMemory struct {
-	URL  string            `json:"url"`
-	Read map[string]string `json:"read"`
-	Skip map[string]string `json:"skip"`
-	Owed int               `json:"owed"`
+	URL    string              `json:"url"`
+	Read   map[string]string   `json:"read"`
+	Skip   map[string]string   `json:"skip"`
+	Retry  map[string]vexRetry `json:"retry,omitempty"`
+	Owed   int                 `json:"owed"`
+	Loaded bool                `json:"loaded,omitempty"`
+}
+
+// vexRetry is a document whose request failed (vexFailed): the list's change time of the copy asked for, and in how many pulls in a
+// row its request failed.
+type vexRetry struct {
+	At string `json:"at"`
+	N  int    `json:"n"`
+}
+
+// newVEXMemory is an empty memory of the list at url.
+func newVEXMemory(url string) vexMemory {
+	return vexMemory{URL: url, Read: map[string]string{}, Skip: map[string]string{}, Retry: map[string]vexRetry{}}
 }
 
 // vexMemoryOf reads the memory; an empty one when there is none or it cannot be read.
 func vexMemoryOf(ctx context.Context, q coredb.DBTX) (vexMemory, error) {
-	m := vexMemory{Read: map[string]string{}, Skip: map[string]string{}}
+	m := newVEXMemory("")
 	raw, err := coredb.New(q).GetSetting(ctx, redhatVEXMemoryKey)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, nil
@@ -569,7 +586,7 @@ func vexMemoryOf(ctx context.Context, q coredb.DBTX) (vexMemory, error) {
 		return m, fmt.Errorf("feeds: read what was read of Red Hat's documents: %w", err)
 	}
 	if json.Unmarshal([]byte(raw), &m) != nil {
-		return vexMemory{Read: map[string]string{}, Skip: map[string]string{}}, nil // unreadable: every document is read again
+		return newVEXMemory(""), nil // unreadable: every document is read again
 	}
 	if m.Read == nil {
 		m.Read = map[string]string{}
@@ -577,10 +594,13 @@ func vexMemoryOf(ctx context.Context, q coredb.DBTX) (vexMemory, error) {
 	if m.Skip == nil {
 		m.Skip = map[string]string{}
 	}
+	if m.Retry == nil {
+		m.Retry = map[string]vexRetry{}
+	}
 	return m, nil
 }
 
-// saveVEXMemory writes the memory in the pull's transaction.
+// saveVEXMemory writes the memory in the pull's transaction (or alone, when a pull that read nothing fails: vexKeepRetries).
 func saveVEXMemory(ctx context.Context, tx *sql.Tx, m vexMemory, now time.Time) error {
 	b, err := json.Marshal(m)
 	if err != nil {
@@ -646,7 +666,7 @@ func (s *Store) vexWanted(ctx context.Context, now time.Time) (want []string, ke
 		return nil, nil, err
 	}
 	// the named CVEs through the ranges' product index (each name a seek), then those every box keeps for a public reason: one join of
-	// both made the planner scan the ranges of every public CVE against the names (90 s on a lab box's copy)
+	// both made the planner scan the ranges of every public CVE against the names (90 s on a test box's copy)
 	named, err := stringSet(ctx, s.db.Reader(), `SELECT DISTINCT r.cve FROM json_each(?) j
 CROSS JOIN feeds_cve_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]')`, string(pairs))
 	if err != nil {
@@ -693,8 +713,10 @@ WHERE source_id = ?`, sourceID)
 	return out, rows.Err()
 }
 
-// vexDue is the documents of want to ask for, in order: the exploited lists' CVEs first, then the newest IDs. A document is due when
-// the list names it and the copy the box read, or the answer it got (gone, unreadable), is of another change.
+// vexDue is the documents of want to ask for, in order: the exploited lists' CVEs first, then the newest IDs, and a document whose
+// request failed at an earlier pull after every other (the fewest failures first), so one that keeps failing never holds back the
+// rest. A document is due when the list names it and the copy the box read, or the answer it got (gone, unreadable), is of another
+// change.
 func vexDue(want []string, listed map[string]string, mem vexMemory, kev map[string]bool) []string {
 	var due []string
 	for _, c := range want {
@@ -705,6 +727,9 @@ func vexDue(want []string, listed map[string]string, mem vexMemory, kev map[stri
 		due = append(due, c)
 	}
 	slices.SortFunc(due, func(a, b string) int {
+		if c := cmp.Compare(vexRetryOf(mem, a, listed[a]).N, vexRetryOf(mem, b, listed[b]).N); c != 0 {
+			return c
+		}
 		if kev[a] != kev[b] {
 			if kev[a] {
 				return -1
@@ -732,7 +757,22 @@ const (
 	vexReadOK vexAnswer = iota
 	vexGone             // 404, 410: not asked again until the list shows another change
 	vexBad              // too large, or not a document Vedette can read: the same
-	vexBroken           // the connection or the source failed: the pull stops reading and keeps what it read
+	// vexFailed: the source answered this document with another error status (403, 429, 5xx), its body was cut, or it took longer
+	// than vexDocTimeout. Not the document's fault: it keeps its CVE's rows and is asked again at the next pull, after every other.
+	vexFailed
+	// vexCorrupt: a compressed body that does not decode (gzip's checksum or header, a corrupt deflate stream), most often a fault on
+	// the way: as vexFailed, until it fails so vexCorruptPulls pulls in a row, then as vexBad.
+	vexCorrupt
+	vexBroken // no answer at all (the connection failed): the pull stops reading and keeps what it read
+)
+
+// vexFailsInRow is how many documents in a row may fail (vexFailed, vexCorrupt) before the pull stops reading: the source is in
+// trouble, not one document. A var: the tests set it.
+var vexFailsInRow = 5
+
+const (
+	// vexCorruptPulls is in how many pulls in a row a document's compressed body may not decode before it is skipped until it changes.
+	vexCorruptPulls = 3
 )
 
 // readVEXDoc asks for cve's document and reads it.
@@ -744,8 +784,10 @@ func (s *Service) readVEXDoc(ctx context.Context, list *url.URL, cve string, tl 
 		parseOK bool
 	)
 	req := Request{URL: vexDocURL(list, cve), MaxBytes: vexDocMaxBytes}
+	cr := &vexCorruptReader{}
 	req.Stream = func(r io.Reader) error {
-		c := &countReader{r: &transportReader{r: r}}
+		cr.r = r
+		c := &countReader{r: &transportReader{r: cr}}
 		res, perr = parseRedHatVEX(c, cve, tl)
 		size = c.n
 		var te transportErr
@@ -760,19 +802,41 @@ func (s *Service) readVEXDoc(ctx context.Context, list *url.URL, cve string, tl 
 		}
 		return nil // a bad document is counted, not a failed pull
 	}
-	_, err := s.Fetcher.Fetch(ctx, req)
+	resp, err := s.Fetcher.Fetch(ctx, req)
 	var se *StatusError
 	switch {
 	case errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone):
 		return res, size, vexGone, nil
+	case errors.As(err, &se):
+		return res, size, vexFailed, err
 	case errors.Is(err, ErrTooLarge):
 		return res, size, vexBad, err
+	case err != nil && resp != nil: // the source answered, then the body stopped
+		return res, size, vexFailed, err
 	case err != nil:
 		return res, size, vexBroken, err
+	case !parseOK && cr.corrupt:
+		return res, size, vexCorrupt, perr
 	case !parseOK:
 		return res, size, vexBad, perr
 	}
 	return res, size, vexReadOK, nil
+}
+
+// vexCorruptReader notes a compressed body that does not decode on its way to the reader, which reports it as a document it cannot
+// read (readFail).
+type vexCorruptReader struct {
+	r       io.Reader
+	corrupt bool
+}
+
+func (c *vexCorruptReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	var bad flate.CorruptInputError
+	if errors.Is(err, gzip.ErrChecksum) || errors.Is(err, gzip.ErrHeader) || errors.As(err, &bad) {
+		c.corrupt = true
+	}
+	return n, err
 }
 
 // vexListingOf reads changes.csv: the list the box keeps in memory when the source says it did not change (304), else the new one.
@@ -817,9 +881,10 @@ func (s *Service) keepVEXListing(l *vexListing) {
 // is new or changed since the copy the box read (vexDue), at most vexDocsPerPull, vexPause apart, within vexReadBudget. The rows of the
 // documents read replace their CVE's rows; every other kept CVE keeps its stored rows, and a CVE the feed no longer keeps loses them.
 // Like the other rpm feeds it waits for the CISA list and is fetched only while a device states Red Hat Enterprise Linux, Rocky Linux
-// or AlmaLinux (statedOnly). A document that is gone or cannot be read keeps its CVE's rows and is not asked again until it changes; a
-// failed connection ends the reading (what was read is kept, the rest goes on at the next check), and fails the pull when nothing was
-// read at all.
+// or AlmaLinux (statedOnly). A document that is gone or cannot be read keeps its CVE's rows and is not asked again until it changes. A
+// document whose request fails (an error status, a cut body, its own timeout: vexFailed) keeps its CVE's rows and is asked again at
+// the next pull, after every other; the reading goes on. A connection that does not answer, or vexFailsInRow failures in a row, end
+// the reading (what was read is kept, the rest goes on at the next check), and fail the pull when no document was read at all.
 func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan) (pullPlan, error) {
 	cisa, err := s.st.kevCVEs(ctx)
 	if err != nil {
@@ -842,8 +907,9 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 		return p, err
 	}
 	if mem.URL != src.URL {
-		mem = vexMemory{URL: src.URL, Read: map[string]string{}, Skip: map[string]string{}}
+		mem = newVEXMemory(src.URL)
 	}
+	firstLoad := !mem.Loaded
 	listing, st, bytes, err := s.vexListingOf(ctx, src)
 	if err != nil {
 		return p, err
@@ -866,7 +932,7 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 		tl.order, tl.counts[r.Reason], tl.examples[r.Reason] = append(tl.order, r.Reason), r.Count, r.Example
 	}
 	read := map[string][]DistroFix{}
-	learned, asked := 0, 0
+	learned, asked, failed, inRow := 0, 0, 0, 0
 	var stop error
 	rctx, cancel := context.WithTimeout(ctx, vexReadBudget) // the reading's own budget: when it ends, what was read is kept
 	defer cancel()
@@ -890,12 +956,23 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 		last = s.now()
 		dctx, dcancel := context.WithTimeout(rctx, vexDocTimeout)
 		res, n, answer, err := s.readVEXDoc(dctx, list, c, tl)
+		timedOut := dctx.Err() != nil // this document's own time, or the reading's, ran out
 		dcancel()
-		if answer == vexBroken && ctx.Err() == nil && rctx.Err() != nil { // the budget ended during this document: it goes on next time
+		if ctx.Err() != nil {
+			return p, ctx.Err()
+		}
+		if answer >= vexFailed && timedOut && rctx.Err() != nil { // the reading's budget ended during this document: it goes on next time
 			asked--
 			break
 		}
+		if answer >= vexFailed && timedOut { // its own time ran out (a large document on a slow line): the others go on
+			answer, err = vexFailed, &Error{Err: context.DeadlineExceeded, Detail: fmt.Sprintf("No whole answer within %s.", vexDocTimeout)}
+		}
 		bytes += n
+		if answer == vexCorrupt && vexRetryOf(mem, c, listing.docs[c]).N+1 >= vexCorruptPulls {
+			answer = vexBad // it did not decode at vexCorruptPulls pulls in a row: the document itself is broken
+		}
+		settled := true // the document's answer stands until the list shows another change
 		switch answer {
 		case vexReadOK:
 			read[c] = res
@@ -911,16 +988,37 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 			} else {
 				tl.reject(0, "%s: the document could not be read: %s", c, userError(err, ""))
 			}
+		case vexFailed, vexCorrupt:
+			r := vexRetryOf(mem, c, listing.docs[c])
+			r.N++
+			mem.Retry[c] = r
+			failed++
+			why := userError(err, src.URL)
+			tl.reject(0, "%s: the document could not be fetched and is asked again at the next pull: %s", c, why)
+			settled = false
+			if inRow++; inRow == vexFailsInRow {
+				stop = &Error{Err: err, Detail: fmt.Sprintf("%s documents in a row could not be fetched (the last: %s)", grouped(vexFailsInRow),
+					strings.TrimSuffix(why, "."))}
+			}
 		case vexBroken:
-			stop = err
+			settled, stop = false, err
 			asked--
+		}
+		if settled {
+			delete(mem.Retry, c)
+			learned++
+			inRow = 0
 		}
 		if stop != nil {
 			break
 		}
-		learned++
 	}
 	if stop != nil && learned == 0 {
+		if failed > 0 { // the documents that failed go after the others at the next pull, though this one fails
+			if err := writeDB(ctx, s.st.db, func(tx *sql.Tx) error { return saveVEXMemory(ctx, tx, mem, s.now()) }); err != nil {
+				return p, err
+			}
+		}
 		return p, stop
 	}
 	if stop != nil {
@@ -946,7 +1044,13 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 			delete(mem.Skip, c)
 		}
 	}
+	for c := range mem.Retry {
+		if !keep[c] {
+			delete(mem.Retry, c)
+		}
+	}
 	mem.Owed = len(due) - asked
+	mem.Loaded = mem.Loaded || mem.Owed == 0
 	kevSet := make(map[string]bool, len(cisa))
 	for _, c := range cisa {
 		kevSet[c] = true
@@ -955,10 +1059,18 @@ func (s *Service) buildRedHatVEX(ctx context.Context, src sourceRow, p pullPlan)
 	p.out.fill(tl.stats(), len(rows))
 	p.out.Bytes = bytes
 	p.distro, p.hasDistro, p.distroKEV, p.distroKeep = rows, true, kevSet, nil
-	p.vexMem, p.vexList = &mem, listing
+	p.vexMem, p.vexList, p.vexFirstLoad = &mem, listing, firstLoad
 	s.Log.InfoContext(ctx, "feeds: Red Hat VEX pull read", "feed", src.ID, "wanted", len(want), "due", len(due), "asked", asked, "read", len(read),
-		"owed", mem.Owed, "rows", len(rows))
+		"failed", failed, "owed", mem.Owed, "rows", len(rows))
 	return p, nil
+}
+
+// vexRetryOf is the failures of cve's document so far, counted afresh when the list shows another change (at) than the one that failed.
+func vexRetryOf(mem vexMemory, cve, at string) vexRetry {
+	if r, ok := mem.Retry[cve]; ok && r.At == at {
+		return r
+	}
+	return vexRetry{At: at}
 }
 
 // vexOwed is how many documents the last pull of the feed left to read (vexMemory.Owed); 0 when none or unknown.

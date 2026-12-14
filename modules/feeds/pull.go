@@ -155,6 +155,9 @@ type pullPlan struct {
 	hasDistro  bool
 	vexMem     *vexMemory  // redhat-vex: what the box read of each document, written with the rows
 	vexList    *vexListing // redhat-vex: the list the pull read, kept in memory once the rows are written
+	// redhat-vex: the pull is part of the first load (no pull read every due document yet): its changed rows rematch as a baseline,
+	// as the first pull's do, so the load's later parts send no alert either
+	vexFirstLoad bool
 
 	epssAll    []EPSSAllScore // epss-all: every CVE's score, written in chunks (applyEPSSAll)
 	hasEPSSAll bool
@@ -637,6 +640,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if rangesChanged, rangesFirst, err = applyDistro(ctx, tx, src.ID, p.distro); err != nil {
 					return err
 				}
+				rangesFirst = rangesFirst || p.vexFirstLoad
 				// the devices of the exploited-list CVEs are rematched now; a changed row of another CVE (the catalogue's last 12 months)
 				// runs findings' match pass, its one reader, now instead of at its next hour (Catalogue)
 				catalogue = slices.ContainsFunc(rangesChanged, func(c string) bool { return !p.distroKEV[c] })

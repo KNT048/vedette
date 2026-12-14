@@ -134,6 +134,11 @@ func TestDistroOn(t *testing.T) {
 	if got := on(); got[DistroRHEL] {
 		t.Fatalf("redhat-osv off, alma-osv given up: %v", got)
 	}
+	// Red Hat's VEX documents never pulled are not waited for (their first load comes in parts; redhat-osv has the fixed builds)
+	set(redhatVEXFeedID, `enabled = 1`)
+	if l, err := e.svc.st.DistroLoading(t.Context()); err != nil || l[DistroRHEL] {
+		t.Fatalf("redhat-vex never pulled: loading %v %v", l, err)
+	}
 	// Red Hat's VEX documents give fixed builds too: on and loaded, they decide the family's packages alone
 	set(redhatVEXFeedID, `enabled = 1, last_success = '2026-11-05T11:00:00.000Z', status = 'ok', failures = 0`)
 	if got := on(); !got[DistroRHEL] {

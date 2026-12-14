@@ -332,7 +332,7 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildCNAList(ctx, src, p)
 	case DecoderNVDHistory:
 		return s.buildFixHistory(ctx, src, p)
-	case DecoderNodeLines, DecoderEOL, DecoderOracleCSAF:
+	case DecoderNodeLines, DecoderEOL, DecoderOracleCSAF, DecoderOSVGo:
 		return s.buildLines(ctx, src, p, dec)
 	case DecoderMetasploit, DecoderExploitDB, DecoderPoCGitHub:
 		return s.buildPublicExploit(ctx, src, p, dec)

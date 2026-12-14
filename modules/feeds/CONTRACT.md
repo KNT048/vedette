@@ -565,6 +565,33 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`feeds_line_cve.only_builds`, `LineCover.OnlyBuilds`); one of any other component, or none named, for every build.
   `TestParseNodeLines_Count`, `TestParseNodeLines_FailsClosed`, `TestParseEOL_Count`, `TestLineSourcesPull`, `TestOracleLines_Count`,
   `TestOracleLines_FailsClosed`, `TestOracleLinesPull`, `TestOracleLines_OwnBuildParts`.
+  Each source has a rank in findings' source precedence (line-sources.json `rank`: `vendor`, the default, or `reviewed_database`),
+  given with its covers (`LineCover.Rank`, `LineCover.Listed`). The reviewed Go databases (`osv-go`, on by default, every 24 hours, rank
+  `reviewed_database`, listed `osv_ranges`, absent `unknown`) are OSV.dev's Go all.zip (`lines_osv.go`), fetched only while a device
+  runs (yes or maybe) a product line-sources.json reads a module for (`osvNeeds`; an inventory that is off or cannot be read counts as
+  yes; otherwise nothing is fetched, the rows stay and the Feeds page and the readiness panel say it is not needed): whether it is
+  fetched follows the devices, what is fetched never does (the whole archive, the same for every box). One GET, read whole under its
+  own `zipLimits` (64 MiB, 60,000 files, 1 MiB a file, 400 MiB unpacked; a cut, damaged or oversized archive, or one with no GHSA or GO
+  file, fails the pull and keeps what is stored); after a good pull of the same address and modules it is conditional (the archive's
+  `ETag`/`Last-Modified`) and a 304 applies the statements read then again (`osvMemory`, in memory: a CVE that entered the catalogue
+  since is stored; after a restart, another address or other modules, the archive is read whole again). Only GitHub's reviewed
+  advisories (`database_specific.github_reviewed` true) and the Go database's REVIEWED entries count; a withdrawn record, a
+  malicious-package record (MAL, never read) and one with no CVE alias state nothing. Each catalogue product names one module
+  (line-sources.json `osv`: "Go:<module path>"); a package under the module's path ("<module>/modules/caddyhttp", never another
+  major's "<module>/v3") is the module. Every SEMVER range of the module is one `feeds_line_status` row (`line` is the range's first
+  release, "0" from the first release; `introduced`, `fixed` or `last_affected`), in releases: without "v" or "+incompatible",
+  "introduced 0" of a `/vN` module that major's first release ("2.0.0"), a pre-release bound the release it precedes ("fixed
+  2.5.0-beta.1" is a fix in 2.5.0; a range of pre-releases only is left out). The ranges of one record (the module's own and its
+  packages') are merged into their union. Records that state the module's ranges of a CVE alike give explicit rows (`explicit` 1);
+  records that disagree (GitHub and Go) give the union of their ranges as affected-only rows (`explicit` 0: inside is affected,
+  outside nothing is proved). A record whose ranges of the module do not read (another range type, an event Vedette does not read, a
+  last affected pre-release, a bound of another major than the path's, a range that ends before it starts), or that does not decode
+  (its CVEs read from its aliases, else from its text), drops those CVEs for the product, counted as rejected. The statement links
+  GitHub's advisory page of its first GHSA record, else the Go database's page, and is dated by its earliest record's publication.
+  A distribution's own build is read by it only where findings reads the package as its upstream release (Alpine's package of a CVE
+  its data names no fix of, findings M-13), and its proof then speaks for the upstream build only: the closing gate holds such a
+  package (`origin_other_build`), as it holds NVD's word on it. `TestParseOSVGo_Caddy`,
+  `TestParseOSVGo_ReviewedAndWhole`, `TestOSVUnion`, `TestParseOSVGo_ArchiveFailsClosed`, `TestOSVGoPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

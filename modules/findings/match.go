@@ -2182,7 +2182,8 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	schemed := false
 	var lined lineRead      // a vendor's release-line statement decided (M-13)
 	var schemeRd schemeRead // the vendor's rows read in its scheme decided (schemeJudge)
-	if lr := lineJudge(a, s, in, v); !isWin && ps.ask == askNone && !ps.below && lr.decides() {
+	lr := lineJudge(a, s, in, v)
+	if !isWin && ps.ask == askNone && !ps.below && lr.decides() {
 		tri, within, vendorNote = lineDecision(s, v, lr)
 		proof, schemed, lined = proofRange, true, lr
 	} else if !isWin {
@@ -2345,6 +2346,9 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		}
 		if pinned == "" && !schemed && !isWin && !described.decides() {
 			m.Evidence.Summary = withInstall(m.Evidence.Summary, in.installClause(v, key, &within))
+		}
+		if lr.clash != "" && !lined.decides() { // a line source's "not affected" the record's ranges contradict: held (precedence.go)
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " " + lr.clash)
 		}
 	case every && (!in.given || !versionKnown(in.ver)): // the version does not matter (#939: also one Vedette cannot read)
 		m.every = true

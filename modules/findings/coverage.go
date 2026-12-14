@@ -765,8 +765,8 @@ func proofBy(a Asset, s Software, in swInfo, v Vuln, m Match) string {
 		}
 		return RangeDistro
 	}
-	if lineJudge(a, s, in, v).decides() {
-		return RangeVendorLine
+	if lr := lineJudge(a, s, in, v); lr.decides() {
+		return lr.origin()
 	}
 	if r, ok := schemeJudge(a, s, in, v); ok && r.origin != "" {
 		return r.origin

@@ -1112,6 +1112,7 @@
       "distro_no_fix": "Distribution data: affected, no fix yet (not exploited, no finding until a fix)",
       "released_after_fix": "Distribution data: release published after every fix",
       "vendor_line": "Vendor release lines",
+      "reviewed_database": "Reviewed advisory databases (GitHub, Go)",
       "advisory": "Vendor advisory read by the box",
       "ai_confirmed": "AI suggestion a person accepted",
       "ai_read": "Vendor statement read by AI",

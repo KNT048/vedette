@@ -127,6 +127,18 @@ func (s *Service) live(ctx context.Context, r sourceRow) sourceRow {
 		}
 		return r
 	}
+	if r.ID == osvGoFeedID && r.Enabled { // fetched only while a device runs a product it is read for
+		if note := s.distroNote(r.ID); note != "" {
+			switch {
+			case r.Status == "error" && r.Error != nil:
+				note = *r.Error + " " + note
+			case held != "":
+				note = held + " " + note
+			}
+			r.Error = &note
+		}
+		return r
+	}
 	if r.ID == recentFeedID { // How far the paged pull of the last 12 months got
 		s.nvdMu.Lock()
 		text := ""

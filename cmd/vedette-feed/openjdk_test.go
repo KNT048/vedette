@@ -252,7 +252,7 @@ func TestOpenJDK_AnyBadPageWritesNothing(t *testing.T) {
 			t.Parallel()
 			dir, out := ojDir(t), filepath.Join(t.TempDir(), "openjdk.json")
 			const current = "{\"schema\":\"vedette.openjdk.v1\",\"version\":\"2026.12.01.1\",\"advisories\":[]}\n"
-			if err := os.WriteFile(out, []byte(current), 0o600); err != nil { //nolint:gosec // a file this test made in its own temporary directory
+			if err := os.WriteFile(out, []byte(current), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			c.edit(t, dir)
@@ -318,7 +318,7 @@ func TestOpenJDK_TrainsOnlyOneSideNames(t *testing.T) {
 func TestOpenJDK_CurrentFileUnreadable(t *testing.T) {
 	t.Parallel()
 	dir, out := ojDir(t), filepath.Join(t.TempDir(), "openjdk.json")
-	if err := os.WriteFile(out, []byte("{not json"), 0o600); err != nil { //nolint:gosec // a file this test made in its own temporary directory
+	if err := os.WriteFile(out, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer

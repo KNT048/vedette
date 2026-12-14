@@ -101,8 +101,12 @@ type zapRule struct {
 // zapActiveRules classifies every active rule of the pinned image. Disruptive = ZAP's denial-of-service style checks (oversized or
 // malformed input meant to crash a parser or server, a memory read of the TLS library), checks that store data in the site or call
 // other actions of a service, and checks that make the server fetch something itself (its hosting provider's own infrastructure,
-// a third-party URL). ZAP's active rules
-// guess no password and try no login: none is brute force, and the forced-browse add-on is not run. SQL Injection (40018) runs on
+// a third-party URL), and the time-based SQL injection rules whose payload is an expression in the query (MySQL, Hypersonic, Oracle,
+// PostgreSQL): the database runs its sleep once per row the query reads, so one request can keep a query, and its locks, for many
+// minutes after ZAP gave up on it (an hour and more on a table of a few hundred rows); they run with the denial-of-service checks.
+// MsSQL's time-based rule (a WAITFOR DELAY statement) and the time-based OS command injection (a shell's sleep, timeout or
+// Start-Sleep) sleep once per request and stay on (the payloads of ascanrules 84 in the pinned image). ZAP's
+// active rules guess no password and try no login: none is brute force, and the forced-browse add-on is not run. SQL Injection (40018) runs on
 // every page at strength low (error and expression payloads: a quote or an arithmetic value, never "OR 1=1"); its boolean and UNION
 // payloads (strength medium), which in an UPDATE or DELETE would touch every row, run only with Disruptive.
 var zapActiveRules = []zapRule{
@@ -129,10 +133,10 @@ var zapActiveRules = []zapRule{
 	{40016, zapRuleDisruptive, "Cross Site Scripting (Persistent) - Prime: stores data in the site"},
 	{40017, zapRuleDisruptive, "Cross Site Scripting (Persistent) - Spider: stores data in the site"},
 	{40018, zapRuleOn, "SQL Injection: strength low, medium with Disruptive"},
-	{40019, zapRuleOn, "SQL Injection - MySQL (Time Based)"},
-	{40020, zapRuleOn, "SQL Injection - Hypersonic SQL (Time Based)"},
-	{40021, zapRuleOn, "SQL Injection - Oracle (Time Based)"},
-	{40022, zapRuleOn, "SQL Injection - PostgreSQL (Time Based)"},
+	{40019, zapRuleDisruptive, "SQL Injection - MySQL (Time Based): its sleep runs once per row the query reads"},
+	{40020, zapRuleDisruptive, "SQL Injection - Hypersonic SQL (Time Based): its sleep runs once per row the query reads"},
+	{40021, zapRuleDisruptive, "SQL Injection - Oracle (Time Based): its sleep runs once per row the query reads"},
+	{40022, zapRuleDisruptive, "SQL Injection - PostgreSQL (Time Based): its sleep runs once per row the query reads"},
 	{40026, zapRuleOff, "Cross Site Scripting (DOM Based): drives a browser in the container, beyond its memory cap"},
 	{40027, zapRuleOn, "SQL Injection - MsSQL (Time Based)"},
 	{40028, zapRuleOn, "ELMAH Information Leak"},
@@ -167,7 +171,7 @@ const zapSQLi = 40018
 // zapDenialRules are the disruptive rules of denial of service (api.ZapSettings.NoDoS turns them off); every other disruptive rule
 // may change data or makes the server fetch something elsewhere (NoChange turns them off, with form posting and SQL Injection's
 // stronger payloads).
-var zapDenialRules = []int{20015, 30001, 30002, 40044}
+var zapDenialRules = []int{20015, 30001, 30002, 40019, 40020, 40021, 40022, 40044}
 
 // zapFixedFileRules request fixed file names under a page's folders (.env, .htaccess, ELMAH, trace.axd, hidden files, Spring
 // actuators, /WEB-INF), not a URL the spider found: ZAP does not apply the context's excludes to them, so a page with paths to skip
@@ -293,6 +297,18 @@ func zapSettingsNote(p zapPage, o zapActiveOpts) string {
 		return ""
 	}
 	return "; the target's settings: " + strings.Join(parts, ", ")
+}
+
+// zapRoughRuleIDs are the rules of the disruptive class (api.ZapActiveResult.RoughRules): SQL Injection, whose stronger payloads alone
+// need Disruptive, is not one.
+func zapRoughRuleIDs() []int {
+	var ids []int
+	for _, r := range zapActiveRules {
+		if r.class == zapRuleDisruptive {
+			ids = append(ids, r.id)
+		}
+	}
+	return ids
 }
 
 // zapDisruptiveRuleIDs are the rules a run without Disruptive does not run as a run with it does: the disruptive class, and SQL

@@ -760,8 +760,8 @@
     "group": {
       "dos": {
         "label": "Denial-of-service checks",
-        "help": "May slow down or crash a service or device. Off unless you turn it on.",
-        "info": "Checks that try to exhaust or crash a service, such as slow-connection and oversized-request tests. Turning them on needs two-step sign-in on your account."
+        "help": "May slow down or crash a service or device, or keep its database busy for minutes or hours. Off unless you turn it on.",
+        "info": "Checks that try to exhaust or crash a service, such as slow-connection and oversized-request tests, and the web scan's time-based SQL injection checks whose delay a database repeats for every row it reads. Turning them on needs two-step sign-in on your account."
       },
       "logins": {
         "label": "Password guessing and default logins",

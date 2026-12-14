@@ -54,11 +54,11 @@ func TestSet_HoldsExactlyItsIDsAndRoundTrips(t *testing.T) {
 		"empty":         nil,
 		"count too big": {0xff, 0xff, 0xff, 0xff, 0x0f},
 	} {
-		max := 4
+		limit := 4
 		if name == "larger" {
-			max = 3
+			limit = 3
 		}
-		if _, err := Decode(blob, max); !errors.Is(err, ErrBad) {
+		if _, err := Decode(blob, limit); !errors.Is(err, ErrBad) {
 			t.Errorf("%s: %v, want ErrBad", name, err)
 		}
 	}

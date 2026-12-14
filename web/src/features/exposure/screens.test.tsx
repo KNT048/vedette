@@ -272,7 +272,7 @@ describe('exposure screens: the Scan drawer remembers the checks', () => {
     const drawer = await openScan()
     expect(within(drawer).getByRole('switch', { name: 'Denial-of-service checks' })).not.toBeChecked()
     for (const name of ['Password guessing and default logins', 'Active web attacks', 'Exploit checks that may change data', 'OpenVAS for this target']) expect(within(drawer).getByRole('switch', { name })).toBeChecked()
-    expect(within(drawer).getByText('May slow down or crash a service or device. Off unless you turn it on.')).toBeInTheDocument()
+    expect(within(drawer).getByText('May slow down or crash a service or device, or keep its database busy for minutes or hours. Off unless you turn it on.')).toBeInTheDocument()
     // speed and exclusions are one click away, their summary beside it
     expect(within(drawer).getByRole('button', { name: 'Speed and exclusions' })).toHaveAttribute('aria-expanded', 'false')
     expect(within(drawer).getByText('Normal')).toBeInTheDocument()

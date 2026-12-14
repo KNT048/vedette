@@ -21,8 +21,8 @@ import (
 // has given none (NVD's English description wins as soon as NVD answers), the weaknesses (cwe) while NVD has not answered or listed none,
 // and the references (feeds_cve_ref) while NVD has tagged none (nvdRefs): NVD's record carries the CNA's and CISA's weaknesses and
 // references, tagged by an analyst. CVSS scores stay NVD's: NVD's record carries the CNA's and CISA's scores too. Whatever NVD has, it
-// keeps whether the record's own CNA tagged a reference patch, vendor advisory or release notes (feeds_cve.cna_fix_ref, cnaFixTagged):
-// NVD's copy of the reference carries its analyst's tags, not the vendor's word that it shipped a fix (FixReferenced).
+// keeps whether the record's own CNA tagged a reference patch or release notes, or only vendor advisory (feeds_cve.cna_fix_ref,
+// cnaFixLevel): NVD's copy of the reference carries its analyst's tags, not the vendor's word that it shipped a fix (FixReferenced).
 
 // recordKeep says which records the box stores.
 type recordKeep struct {
@@ -167,7 +167,7 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 		}
 		if _, err := st.update.ExecContext(ctx, readAt, r.Title, string(cwe), r.Solution, r.Workaround, nullWord(r.SSVC.Exploitation),
 			nullWord(r.SSVC.Automatable), nullWord(r.SSVC.Impact), r.Description, published, clipAssigner(r.Assigner), tsOrNull(r.Updated),
-			boolInt(cnaFixTagged(r)), r.CVE); err != nil {
+			int(cnaFixLevel(r)), r.CVE); err != nil {
 			return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
 		}
 		changed, matched, err := replaceRecordRanges(ctx, tx, st, r)

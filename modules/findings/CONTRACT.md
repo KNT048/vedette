@@ -1598,8 +1598,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows state a fix above every version they state affected (`rangeFix`: an excluded end or `LineFix` at or above every included end and
   exact row; a fix below a later affected release did not hold), the vendor's own complete record states every other version
   unaffected (`VendorList` with `VendorCNA`), feeds' fix bounds name the product (`Vuln.FixBounds`), a record the product's own vendor
-  assigned (`Affected.VendorCNA`) carries a reference that record's CNA tagged patch, vendor advisory or release notes (`Vuln.FixRefs`,
-  feeds `FixReferenced`, kept once NVD has analysed the CVE too; NVD's tags, its analysts' reading of any reference, a fork's commit included, are not read), or the exploited
+  assigned (`Affected.VendorCNA`) carries a reference that record's CNA tagged patch or release notes (`Vuln.FixRefs`, feeds
+  `FixReferenced`, kept once NVD has analysed the CVE too), or vendor advisory alone where that record lists the last affected release
+  of the version's own line and the version is past it (`Vuln.FixAdvisory`, `pastRead.ownRelease`: Oracle's Critical Patch Update beside
+  its one release per line; an advisory alone may give a workaround only, so past another product's list it states no fix); NVD's tags, its analysts' reading of any reference, a fork's commit included, are not read), or the exploited
   list's entry whose key reaches the row tells to apply the vendor's updates and nothing else (`Vuln.RequiredAction`, exactly "Apply
   updates per vendor instructions."; "… or discontinue use of the product if updates are unavailable" states no fix); else a line
   source of the product states a fixed release for the version's own part of it and none of those rows holds the version
@@ -1619,7 +1621,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestSilence_AVersionPastEveryAffectedOneWithAFixKnown` (each case on a made-up product too),
   `TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild` (a test per guard), `TestSilence_APlatformQuestionIsNeverRuledOut`,
   `TestSilence_AJavaVersionPastItsOwnLineIsNotHeldByTheReleasesOfLaterLines`, `TestSilence_TheSentenceNamesTheLaterLinesReleasesApart`,
-  `TestPastEveryAffected_JunosOwnLineIsNeverPassed`,
+  `TestPastEveryAffected_JunosOwnLineIsNeverPassed`, `TestSilence_AnAdvisoryAloneStatesAFixOnlyPastTheVersionsOwnLine`,
   `TestUnchecked_NewerThanListed_Class`, `TestEveryReading_DecidesOnlyWhenAllAgree`, `TestRecordShape_PartialRecordPastItsFix`, and
   end to end on the binary's wiring `TestCVE5Status_EndToEnd`, `TestRecordReader_EndToEnd` (cmd/vedette).
 - **INV-14z** An exploited CVE whose latest evidence of exploitation is more than ten years old opens nothing (`evidenceAged`,

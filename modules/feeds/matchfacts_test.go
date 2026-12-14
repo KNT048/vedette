@@ -90,7 +90,8 @@ func TestFixReferenced_PatchAdvisoryOrReleaseNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]bool{"CVE-2026-0001": true, "CVE-2026-0002": true, "CVE-2026-0003": true}; !maps.Equal(got, want) {
+	// a stored reference of the CNA (kept while NVD lists none) reads as the fix shipped, an advisory too
+	if want := map[string]FixRef{"CVE-2026-0001": FixRefShipped, "CVE-2026-0002": FixRefShipped, "CVE-2026-0003": FixRefShipped}; !maps.Equal(got, want) {
 		t.Fatalf("fix references %v, want %v", got, want)
 	}
 }

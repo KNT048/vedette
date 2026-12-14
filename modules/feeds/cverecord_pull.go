@@ -121,7 +121,7 @@ const (
 	// on the systems the description names, marked so that NVD's rows decide beside it (degenerateRead, DescribedNotation), Microsoft's
 	// name of a Windows release as the release's NVD product (windowsRelease), a package of its own source repository as that project
 	// (packageIdentity), and keeps no generic stated range of a product an affected statement of which it could not read (statedOfLost);
-	// "ranges-21" keeps whether the record's own CNA tagged a reference patch, vendor advisory or release notes, whatever NVD has (cnaFixTagged).
+	// "ranges-21" keeps whether the record's own CNA tagged a reference patch or release notes, or only vendor advisory, whatever NVD has (cnaFixLevel).
 	recordReader = "ranges-21"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"

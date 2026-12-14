@@ -125,14 +125,20 @@ func opens(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m Ma
 	return ok
 }
 
+// DistroTriageGrace is how long before the content of a distribution's files a CVE must have been published for their silence about it
+// to decide anything: Debian's tracker leaves a new CVE unchecked, with no package, for days, and Ubuntu triages within days too, so a CVE
+// published since may simply not be in the files yet (an exploited one most of all).
+const DistroTriageGrace = 14 * 24 * time.Hour
+
 // distroUnlisted is the sentence that rules out a distribution's own build whose data never lists the CVE for the device's release
 // (INV-14), ok false when the rule does not apply. Ubuntu and Debian track a CVE for every release it affects (Ubuntu closes a CVE before
 // a later release exists and never adds it), and Grype and Trivy report a distribution's package by its data alone. It applies to a
 // package Ubuntu or Debian built for the device's release (distroDecides, not a build left from another release: otherReleaseBuild), whose
 // data on the box is not waiting (distroWaits), when that distribution's data is fresh and every file of it that states rows lists the
-// release (Vuln.DistroFresh), the CVE was published before the oldest of those files' content (a CVE published later may not be in them
-// yet; no publication day known, nothing is ruled out) and while the data still tracked the release (trackedWhen: after an interim
-// release's end, or an LTS release's last support, it lists nothing new), and no file lists the CVE for the release at all, in any package
+// release (Vuln.DistroFresh), the data still tracks the release at the files' content time (trackedWhen: after an interim release's end
+// Ubuntu deletes almost all of its data, yet the files still name it), the CVE was published at least DistroTriageGrace before the oldest
+// of those files' content (a CVE published later may not be triaged in them yet; no publication day known, nothing is ruled out), no row
+// of the box names the release for the CVE in any package, and no file lists the CVE for the release at all, in any package
 // and any status (DistroFresh.Listed: the whole files, read at their last parse, not the rows kept for the devices' packages). A CVE a
 // file lists for the release in another package keeps the pair asked (distroSilence: other packages; the package may be named otherwise
 // there). When the package is listed in other releases, the installed build is at or above every fixed release they name (as INV-14r reads
@@ -145,17 +151,21 @@ func distroUnlisted(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 		return "", false
 	}
 	fresh, ok := v.DistroFresh[d.id]
-	if _, held := slices.BinarySearch(fresh.Releases, in.pkgRel); !ok || !held || v.Published.IsZero() || !v.Published.Before(fresh.ContentAt) ||
-		!trackedWhen(d.id, in.pkgRel, v.Published) || v.listedHere(d.id, in.pkgRel) {
+	if _, held := slices.BinarySearch(fresh.Releases, in.pkgRel); !ok || !held || v.Published.IsZero() ||
+		!v.Published.Before(fresh.ContentAt.Add(-DistroTriageGrace)) || !trackedWhen(d.id, in.pkgRel, fresh.ContentAt) || v.listedHere(d.id, in.pkgRel) {
 		return "", false
 	}
 	if _, wait := distroWaits(in, v); wait {
 		return "", false
 	}
 	pkg := d.source(in.pkgSrc)
-	samePkg := false // the rows of the release are none: the files list the CVE for no package of it (listedHere)
+	samePkg := false
 	for _, f := range v.Distro {
-		if f.Distro == d.id && f.Package == pkg {
+		switch {
+		case f.Distro != d.id:
+		case f.Release == in.pkgRel:
+			return "", false // a row of the release, any package: the data lists it there, whatever its listing says
+		case f.Package == pkg:
 			samePkg = true
 		}
 	}

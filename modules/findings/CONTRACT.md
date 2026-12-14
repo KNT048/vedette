@@ -1195,7 +1195,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `silence.go`): Ubuntu and Debian track a CVE for every release it affects, and close it before a later release exists without ever
   adding that release, so the pair of the distribution's own build of the device's release (`distroDecides`; not a build left from
   another release, `otherReleaseBuild`; not while the data waits, `distroWaits`) is ruled out, no question and no finding, exploited or
-  not, when no file of the distribution lists the CVE for that release at all, in any package and any status. That is read from the
+  not, when no file of the distribution lists the CVE for that release at all, in any package and any status, and the box keeps no row
+  of the CVE for that release (a row is the data's word whatever the listing read: one of any package keeps the rule off). That is read from the
   whole files, not from the rows the box keeps (feeds keeps rows for the devices' packages only): each pull that parses ubuntu-osv,
   ubuntu-vex or debian-tracker stores what the file lists for each release (feeds `feeds_distro_listed`, `Vuln.DistroFresh.Listed`), as
   Grype keeps the whole namespace, so "not listed" is the files' fact. A CVE a file lists for the release in another package keeps the
@@ -1209,11 +1210,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   data is fresh, every feed of it that states rows on, not given up and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and
   ubuntu-vex, debian-tracker; Grype refuses a database older than 120 hours; a pull answered "not modified" counts, the file did not
   change); every such file lists the device's release (`DistroFresh.Releases`: a release too new for one file says nothing); and the
-  CVE was published before the oldest of those files' content (`DistroFresh.ContentAt`: the file's Last-Modified, else the start of its
-  download, kept from the last parse), so the files had the chance to list it, and while the data still tracked the release
-  (`trackedWhen`: distro-info's support columns the data covers, Ubuntu's standard, ESM and Legacy, Debian's security and LTS; after an
-  interim release's end its files list nothing new, so Ubuntu 25.04's silence about a CVE published after 2026-01-15 decides nothing);
-  with no publication day known nothing is ruled out. An
+  CVE was published at least `DistroTriageGrace` (14 days) before the oldest of those files' content (`DistroFresh.ContentAt`: the
+  file's Last-Modified, else the start of its download, never later than the newest date a decoded entry of Ubuntu's files was last
+  changed, and unknown, which rules nothing out, for Debian's undated file served with no Last-Modified from an address other than its
+  built-in one; kept from the last parse), so the files had the chance to list it and the distribution to triage it, while the data
+  still tracked the release when the files were made (`trackedWhen` at the content time: distro-info's support columns the data
+  covers, Ubuntu's standard, ESM and Legacy, Debian's security and LTS; after an interim release's end Ubuntu deletes almost all of its
+  data, yet the files still name it, so once Ubuntu 25.04 or 25.10 left support their silence decides nothing, whenever the CVE was
+  published); with no publication day known nothing is ruled out. Known limit: a CVE the distribution lists for the release only
+  more than 14 days after its publication, of which the box keeps no row, is ruled out until a file lists it; the parse that reads it
+  listed asks the pair again. An
   old CVE that came into the window or onto the CISA list after the last parse is decided by what the files list like any other. What
   the files list is read once per pass and again whenever a distribution feed pulls, fails or is switched (`distroFresh` in
   cmd/vedette, keyed by feeds' `DistroFreshStamp`). The sentence

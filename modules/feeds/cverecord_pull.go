@@ -125,7 +125,8 @@ const (
 	// line as the stretch before the first fix, only "affected"; a fix after an included end as an unaffected version alone), except in
 	// a WordPress add-on's entry (wordpressEntry), and keeps an unread row per system of a product without a version scheme whose
 	// statement it left out and of which it keeps no row (leftOutSystems).
-	recordReader = "ranges-21"
+	// "ranges-22" keeps whether the record's own CNA tagged a reference patch or release notes, or only vendor advisory, whatever NVD has (cnaFixLevel).
+	recordReader = "ranges-22"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

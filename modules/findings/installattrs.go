@@ -643,6 +643,13 @@ func (at installAttrs) otherEditionOnly(val string, c CPE, sib *siblings) bool {
 func swInfoOn(s Software, a Asset) swInfo {
 	in := newSWInfo(s, a.OS)
 	in.install = installFor(s, a, in.ver)
+	if in.packaged && in.pkgDistro == rhelData && s.Meta.SourcePackage != "" { // the binaries of its source rpm it stands for
+		for _, n := range sourceNames(a, s) {
+			if n != strings.TrimSpace(in.pkgSrc) {
+				in.pkgAlso = append(in.pkgAlso, n)
+			}
+		}
+	}
 	return in
 }
 

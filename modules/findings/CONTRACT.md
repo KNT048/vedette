@@ -115,9 +115,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   a finding on a part goes to that line, folded with its own, before the device's findings are read (`foldSourceParts`), so no exit
   or gate ever reads it on the part; and when the binary that holds a finding is updated alone, the binary that still has the flaw
   takes it (`applyMatch`, `sourceLines`) rather than one closing and another opening. A vendor's or another party's package (read as
-  its upstream product), a row whose product was chosen (`AIProduct`), a catalogue product's row, a kernel's parts and the Red Hat
-  family (fixes by binary package) are never grouped. Known limit: when the binary that stands for the others is uninstalled alone,
-  its finding closes as `software_removed` and the next binary's opens. `TestSourceParts_*`.
+  its upstream product), a row whose product was chosen (`AIProduct`), a catalogue product's row and a kernel's parts are never
+  grouped; the Red Hat family, whose data names a fix by binary package, groups the binaries of one source rpm (INV-61). Known limit:
+  when the binary that stands for the others is uninstalled alone, its finding closes as `software_removed` and the next binary's opens. `TestSourceParts_*`.
 - **M-2 Three facts, one writer each.** Detection (`detected` … `evidence`) is written by the match pass and safe checks; handling
   (`state` … `to_version`) only through `Transition`; urgency (`urgency`, `urgency_at`) only by the urgency pass. `evidence` and
   event `detail` are for display; no logic reads them, except the closing gate's two stored-only marks in `evidence` (`held`, `recheck`,
@@ -1603,7 +1603,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   2.1 and 3.1). It reads the rows that name the line (`rowEntries`) and holds only when every fact holds: every row has an upper bound
   (the fix a record states above it, `LineFix`; one exact version; an excluded or included end) and the version is later than each in
   the product's own scheme (`pastEveryAffected` through `laterThan`: Java's "1.6.0 update 18" is line 6, a SQL Server release name its
-  major, any other product its leading release numbers; never a raw string), at a fix counting as past it; no row is open (every
+  major, any other product its leading release numbers; never a raw string), at a fix counting as past it; where the rows' notation
+  tells release lines (`affectedLine` through `lineOrder`: Oracle's Java SE, Junos), an exact release of a later line than the
+  version's is that line's own and is skipped, provided an exact release of the version's own line is listed and the version is past
+  it (Temurin 17.0.21.1 beside Oracle's 17.0.20.1 and 21.0.12.1; with none of its own line listed the pair stays asked), and an Oracle
+  JRE or JDK row of the version's own line 8 or older bounds only Oracle's own build (`oracleBuilt`; Oracle numbers its Java 8 updates
+  apart from OpenJDK's, 8u503 beside 8u504), deciding nothing for any other; no row is open (every
   version, "-", a range with no end), a distribution's release (`distroRelease`: decide reads none as the version of the package it
   shipped, so "Ubuntu Linux 22.04" keyed to the kernel stays a product match of CVE-2021-3493), or of a product name that does not read
   (any vendor, a wildcard), and the record reader lost no row naming the line (`lostRow`, as the matcher reads it); a row limited to an
@@ -1621,8 +1626,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows state a fix above every version they state affected (`rangeFix`: an excluded end or `LineFix` at or above every included end and
   exact row; a fix below a later affected release did not hold), the vendor's own complete record states every other version
   unaffected (`VendorList` with `VendorCNA`), feeds' fix bounds name the product (`Vuln.FixBounds`), a record the product's own vendor
-  assigned (`Affected.VendorCNA`) carries a reference that record's CNA tagged patch, vendor advisory or release notes (`Vuln.FixRefs`,
-  feeds `FixReferenced`; NVD's tags, its analysts' reading of any reference, a fork's commit included, are not read), or the exploited
+  assigned (`Affected.VendorCNA`) carries a reference that record's CNA tagged patch or release notes (`Vuln.FixRefs`, feeds
+  `FixReferenced`, kept once NVD has analysed the CVE too), or vendor advisory alone where that record lists the last affected release
+  of the version's own line and the version is past it (`Vuln.FixAdvisory`, `pastRead.ownRelease`: Oracle's Critical Patch Update beside
+  its one release per line; an advisory alone may give a workaround only, so past another product's list it states no fix); NVD's tags, its analysts' reading of any reference, a fork's commit included, are not read), or the exploited
   list's entry whose key reaches the row tells to apply the vendor's updates and nothing else (`Vuln.RequiredAction`, exactly "Apply
   updates per vendor instructions."; "… or discontinue use of the product if updates are unavailable" states no fix); else a line
   source of the product states a fixed release for the version's own part of it and none of those rows holds the version
@@ -1641,6 +1648,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   finding of the pair is held with it, never closed, and the coverage counts it undecided under `unproved` with that cause.
   `TestSilence_AVersionPastEveryAffectedOneWithAFixKnown` (each case on a made-up product too),
   `TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild` (a test per guard), `TestSilence_APlatformQuestionIsNeverRuledOut`,
+  `TestSilence_AJavaVersionPastItsOwnLineIsNotHeldByTheReleasesOfLaterLines`, `TestSilence_TheSentenceNamesTheLaterLinesReleasesApart`,
+  `TestPastEveryAffected_JunosOwnLineIsNeverPassed`, `TestSilence_AnAdvisoryAloneStatesAFixOnlyPastTheVersionsOwnLine`,
   `TestUnchecked_NewerThanListed_Class`, `TestEveryReading_DecidesOnlyWhenAllAgree`, `TestRecordShape_PartialRecordPastItsFix`, and
   end to end on the binary's wiring `TestCVE5Status_EndToEnd`, `TestRecordReader_EndToEnd` (cmd/vedette).
 - **INV-14z** An exploited CVE whose latest evidence of exploitation is more than ten years old opens nothing (`evidenceAged`,
@@ -1853,6 +1862,28 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   notify's notice of a findings event never tells a public finding: exposure alerts on a new exploited public issue itself, once.
   Tests: `TestPublic_*` (public_test.go, publicreaders_test.go), cmd/vedette `TestWiringReportOpenTotalEqualsHome`,
   `TestWiringAssistantAndMCPCountAsHomeAndNoticesStayOnDevices`, `TestWiringUnmatchedExploitedLeavesOutAPublicTargetsCVE`.
+- **INV-61** **One flaw of a source rpm is one finding on the Red Hat family.** On a device of the Red Hat family the agent's rpm rows
+  the family built (its el mark, no vendor's origin) that name their source rpm (inventory INV-61, agent-intake INV-32) are, at one
+  binary release, one software (`rpmGroups`, `rpmStand`): the catalogue product's row built from that source stands for its unnamed
+  siblings (OpenSSL for openssl-devel), else the binary named as the source rpm (case aside), else the shortest name, then the first by
+  name; another catalogue product's row, a kernel's packages, a row whose product was chosen (`AIProduct`), a binary at another release
+  and a row without its source rpm (an older agent, Wazuh) keep their own rows. The family's data lists each binary under its own
+  name, so the row that stands is read under every binary's name (`swInfo.pkgAlso`, set by `swInfoOn` from `sourceNames`; `pkgNames`):
+  `distroVerdict`, `distroSpeaks`, `distroWaits` and `distroSilence` read each binary alone (`withPkg`) and take one word for the group
+  (`groupVerdict`: a binary affected makes the group affected, "affected, no fix yet" over a fix, else the highest fix; else a binary
+  still being triaged leaves the group without a word; else fixed here, else not affected; `groupSilence`: the most telling cause of the
+  binaries'); the candidate indexes (`distroCandidates`, `speakIndex`), the missed pairs (`distroMissedOf`) and the closing gate's
+  installation (`installationOf`: one product per binary) name every binary, so a fix listed only under a part opens and closes the
+  group's finding. The evidence names the binary whose word decided; `DistroWait.Package` keeps the row's own name (one wait per
+  group). `TestDistroPackageReadsKnowTheGroup` lists every function that reads a package name with the reads it makes, each with why
+  it reads one name or all. Rows that stop naming their source rpm (a list from an agent without the column: an older one, Wazuh, the
+  package reporter) undo the group: the group's finding goes to the binary of the same release that now finds the flaw (`sourceLines`
+  keys such a row by its binary release), never left open on the row that stood for it beside a new one. A finding on a part folds into the row that stands as M-1 says; of findings that rank the same, the newest decision of a
+  person keeps its id, else the finding already on that row, else the oldest (`foldOrder`); a person's answered question on a part
+  moves to that row, the newest answer of each CVE and kind staying (`moveAnswers`). Known limit: a person's decision on a finding still
+  detected covers the folded findings of its siblings. `TestSourceParts_RedHat*`, `TestSourceParts_FoldKeepsThePersonsDecision`,
+  `TestSourceParts_AnAnswerOnAPartMovesToTheLineThatStands`, `TestDevicePackages_RedHatNamesEveryBinary`, `TestDistroPackageReadsCatchANewRead`,
+  `TestRpmSourcePackage_OneFindingPerSourceRPM` (cmd/vedette).
 **Consistency**
 - **INV-7** Deleting a device deletes its findings and questions inside inventory's transaction (M-6).
 - **INV-9** The events findings reads come through the event log (core/events): the `findings.match` reader is durable, so an event a

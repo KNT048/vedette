@@ -22,6 +22,13 @@ type scheduleQuery struct {
 const debPackagesQuery = `SELECT name, version, arch, source, CASE WHEN instr(maintainer, '@') > 0 ` +
 	`THEN rtrim(substr(maintainer, instr(maintainer, '@') + 1), '> ') ELSE '' END AS maintainer FROM deb_packages;`
 
+// rpmPackagesQuery is the rpm package list with the source rpm each package was built from (RPMTAG_SOURCERPM), cut on the machine to
+// the source package's name when the source's version-release is the package's own ("rpm" of rpm-4.16.1.3-43.el9_9.src.rpm for
+// rpm-libs), which keeps the snapshot line short: osquery drops a log line over logger_tls_max_linesize whole. A package with a version
+// of its own (perl's modules) sends the whole file name, which the mapper cuts (sourceRPMName).
+const rpmPackagesQuery = `SELECT name, version, release, arch, epoch, vendor, ` +
+	`replace(source, '-' || version || '-' || release || '.src.rpm', '') AS source FROM rpm_packages;`
+
 // programsQuery is the Windows package list with the versions the machine itself registers for what runs: each SQL Server
 // instance's PatchLevel, and each installed version of the .NET shared frameworks. The registry arms are first: a compound SELECT
 // takes its column names from the first, and their rows come before the list's. reg_key is the registry key of a registry row,
@@ -41,9 +48,9 @@ var schedule = []scheduleQuery{
 	{name: "system_info", query: "SELECT hostname, hardware_vendor, hardware_model FROM system_info;", interval: 3600},
 	{name: "interfaces", query: "SELECT d.mac, a.address FROM interface_details d JOIN interface_addresses a USING (interface) WHERE a.address NOT LIKE '%:%' AND a.address NOT LIKE '127.%' AND a.address NOT LIKE '169.254.%' AND d.mac != '00:00:00:00:00:00';", interval: 3600},
 	// Who built each package (pkgorigin.go): a deb's maintainer is sent as the domain of its address only, cut on the machine, so no
-	// person's name or address leaves it; an rpm's Vendor is an organisation's name.
+	// person's name or address leaves it; an rpm's Vendor is an organisation's name, its source the source package's name.
 	{name: "deb_packages", query: debPackagesQuery, interval: 3600, platform: "linux"},
-	{name: "rpm_packages", query: "SELECT name, version, release, arch, epoch, vendor FROM rpm_packages;", interval: 3600, platform: "linux"},
+	{name: "rpm_packages", query: rpmPackagesQuery, interval: 3600, platform: "linux"},
 	// With the installed programs, the versions the machine registers for what runs, where an Uninstall entry does not say it:
 	// - the build of each SQL Server instance (Setup\PatchLevel, cumulative and security updates included), whose release's own
 	//   Uninstall entry has no version or the one it was installed with. The key pattern is exact: osquery lists the subkeys of
@@ -122,6 +129,22 @@ func nodeSchedule(n nodeRow, now time.Time, src netip.Addr) map[string]int {
 	return out
 }
 
+// What osquery's TLS logger may send (INV-33), set on every node through the config's options: neither flag is startup-only, so a node
+// takes them with its next config (--config_refresh=300) without being installed again. osquery 5.24.1 reads logger_tls_max_linesize at
+// every send and logger_tls_max_lines when its config changes (plugins/logger/tls_logger.cpp, plugins/config/parsers/options.cpp).
+//
+// A snapshot is one log line, and osquery drops a line longer than logger_tls_max_linesize whole: under its default of 1 MiB an rpm
+// list of about 6,400 packages (about 162 bytes a package with the source rpm, Rocky Linux 9's repositories) sent nothing at all.
+// maxLogLine holds about 10,000 packages of 200 bytes, more than the inventory keeps (maxRows). A request holds at most logLinesPerPost
+// lines (osquery's default is 1,024), so the longest request, two lines of maxLogLine and osquery's few hundred bytes around them, stays
+// under maxLogBody: osquery reads the box's 413 answer as a failure and sends the same oldest lines again, so a request over the limit
+// would stop the node's results for good. maxLogLine is 2,064,384 bytes.
+const (
+	logLinesPerPost = 2
+	maxLogLine      = (maxLogBody - logEnvelopeRoom) / logLinesPerPost
+	logEnvelopeRoom = 64 << 10 // the request around its lines: node_key, log_type, the data array
+)
+
 // configResponse is the body of config for a valid node, with the intervals of nodeSchedule.
 func configResponse(intervals map[string]int) *oas.InventoryPostIntakeOsqueryConfigOK {
 	m := make(oas.InventoryPostIntakeOsqueryConfigOKSchedule, len(schedule))
@@ -132,5 +155,7 @@ func configResponse(intervals map[string]int) *oas.InventoryPostIntakeOsqueryCon
 		}
 		m[q.name] = item
 	}
-	return &oas.InventoryPostIntakeOsqueryConfigOK{Schedule: oas.NewOptInventoryPostIntakeOsqueryConfigOKSchedule(m)}
+	return &oas.InventoryPostIntakeOsqueryConfigOK{Schedule: oas.NewOptInventoryPostIntakeOsqueryConfigOKSchedule(m),
+		Options: oas.NewOptInventoryPostIntakeOsqueryConfigOKOptions(oas.InventoryPostIntakeOsqueryConfigOKOptions{
+			LoggerTLSMaxLinesize: maxLogLine, LoggerTLSMaxLines: logLinesPerPost})}
 }

@@ -179058,13 +179058,21 @@ func (s *InventoryPatchInventorySensorsIDReq) SetSpan(val bool) {
 }
 
 type InventoryPostIntakeOsqueryConfigOK struct {
-	NodeInvalid OptBool                                       `json:"node_invalid"`
-	Schedule    OptInventoryPostIntakeOsqueryConfigOKSchedule `json:"schedule"`
+	NodeInvalid OptBool `json:"node_invalid"`
+	// Osquery flags the box sets on every node through its config (osquery applies them at run time: none
+	// is a startup-only flag).
+	Options  OptInventoryPostIntakeOsqueryConfigOKOptions  `json:"options"`
+	Schedule OptInventoryPostIntakeOsqueryConfigOKSchedule `json:"schedule"`
 }
 
 // GetNodeInvalid returns the value of NodeInvalid.
 func (s *InventoryPostIntakeOsqueryConfigOK) GetNodeInvalid() OptBool {
 	return s.NodeInvalid
+}
+
+// GetOptions returns the value of Options.
+func (s *InventoryPostIntakeOsqueryConfigOK) GetOptions() OptInventoryPostIntakeOsqueryConfigOKOptions {
+	return s.Options
 }
 
 // GetSchedule returns the value of Schedule.
@@ -179077,9 +179085,45 @@ func (s *InventoryPostIntakeOsqueryConfigOK) SetNodeInvalid(val OptBool) {
 	s.NodeInvalid = val
 }
 
+// SetOptions sets the value of Options.
+func (s *InventoryPostIntakeOsqueryConfigOK) SetOptions(val OptInventoryPostIntakeOsqueryConfigOKOptions) {
+	s.Options = val
+}
+
 // SetSchedule sets the value of Schedule.
 func (s *InventoryPostIntakeOsqueryConfigOK) SetSchedule(val OptInventoryPostIntakeOsqueryConfigOKSchedule) {
 	s.Schedule = val
+}
+
+// Osquery flags the box sets on every node through its config (osquery applies them at run time: none
+// is a startup-only flag).
+type InventoryPostIntakeOsqueryConfigOKOptions struct {
+	// Osquery flag: the most log lines in one log request, so that lines of the longest size still fit the
+	// log body limit.
+	LoggerTLSMaxLines int `json:"logger_tls_max_lines"`
+	// Osquery flag: the longest log line (one query's snapshot) the TLS logger sends, bytes; a longer one
+	// is dropped whole. Large enough for a package list of the inventory's size.
+	LoggerTLSMaxLinesize int `json:"logger_tls_max_linesize"`
+}
+
+// GetLoggerTLSMaxLines returns the value of LoggerTLSMaxLines.
+func (s *InventoryPostIntakeOsqueryConfigOKOptions) GetLoggerTLSMaxLines() int {
+	return s.LoggerTLSMaxLines
+}
+
+// GetLoggerTLSMaxLinesize returns the value of LoggerTLSMaxLinesize.
+func (s *InventoryPostIntakeOsqueryConfigOKOptions) GetLoggerTLSMaxLinesize() int {
+	return s.LoggerTLSMaxLinesize
+}
+
+// SetLoggerTLSMaxLines sets the value of LoggerTLSMaxLines.
+func (s *InventoryPostIntakeOsqueryConfigOKOptions) SetLoggerTLSMaxLines(val int) {
+	s.LoggerTLSMaxLines = val
+}
+
+// SetLoggerTLSMaxLinesize sets the value of LoggerTLSMaxLinesize.
+func (s *InventoryPostIntakeOsqueryConfigOKOptions) SetLoggerTLSMaxLinesize(val int) {
+	s.LoggerTLSMaxLinesize = val
 }
 
 type InventoryPostIntakeOsqueryConfigOKSchedule map[string]InventoryPostIntakeOsqueryConfigOKScheduleItem
@@ -236332,6 +236376,52 @@ func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Get() (v Inve
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Or(d InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryPostIntakeOsqueryConfigOKOptions returns new OptInventoryPostIntakeOsqueryConfigOKOptions with value set to v.
+func NewOptInventoryPostIntakeOsqueryConfigOKOptions(v InventoryPostIntakeOsqueryConfigOKOptions) OptInventoryPostIntakeOsqueryConfigOKOptions {
+	return OptInventoryPostIntakeOsqueryConfigOKOptions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryPostIntakeOsqueryConfigOKOptions is optional InventoryPostIntakeOsqueryConfigOKOptions.
+type OptInventoryPostIntakeOsqueryConfigOKOptions struct {
+	Value InventoryPostIntakeOsqueryConfigOKOptions
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryPostIntakeOsqueryConfigOKOptions was set.
+func (o OptInventoryPostIntakeOsqueryConfigOKOptions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryPostIntakeOsqueryConfigOKOptions) Reset() {
+	var v InventoryPostIntakeOsqueryConfigOKOptions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryPostIntakeOsqueryConfigOKOptions) SetTo(v InventoryPostIntakeOsqueryConfigOKOptions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryPostIntakeOsqueryConfigOKOptions) Get() (v InventoryPostIntakeOsqueryConfigOKOptions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryPostIntakeOsqueryConfigOKOptions) Or(d InventoryPostIntakeOsqueryConfigOKOptions) InventoryPostIntakeOsqueryConfigOKOptions {
 	if v, ok := o.Get(); ok {
 		return v
 	}

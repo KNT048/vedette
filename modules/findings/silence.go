@@ -213,7 +213,8 @@ func distroUnlisted(a Asset, _ Software, in swInfo, v Vuln) (string, bool) {
 //   - the package is the distribution's own build of the device's release (the el mark names it, the package manager says the family
 //     built it), its data is not waiting (distroWaits), the CVE's id is one a listing can hold, and no row the box keeps names the
 //     release for the CVE in any package;
-//   - when the package is listed in other releases, the installed build is at or above every fixed release they name (as distroUnlisted).
+//   - when the package, or another binary of the source rpm the row stands for, is listed in other releases, the installed build is at
+//     or above every fixed release they name (as distroUnlisted).
 func rhelUnlisted(a Asset, in swInfo, v Vuln) (string, bool) {
 	d := in.pkgDistro
 	if d != rhelData || in.pkgRel == "" || in.pkgOrigin != PkgOriginDistribution || !distroDecides(in, v) {
@@ -235,13 +236,17 @@ func rhelUnlisted(a Asset, in swInfo, v Vuln) (string, bool) {
 		return "", false
 	}
 	pkg := d.source(in.pkgSrc)
+	names := map[string]bool{} // every binary of the source rpm the row stands for (sourcenames.go): a fix listed under a part counts
+	for _, n := range in.pkgNames() {
+		names[d.source(n)] = true
+	}
 	ver := d.release(in.pkgVer)
 	for _, f := range v.Distro {
 		switch {
 		case f.Distro != d.id:
 		case f.Release == in.pkgRel:
 			return "", false // a row of the release, any package, any status (a triage too): Red Hat speaks of it
-		case f.Package == pkg && f.Status == "fixed" && f.Fixed != "":
+		case names[f.Package] && f.Status == "fixed" && f.Fixed != "":
 			if c, ok := d.compare(ver, f.Fixed); !ok || c < 0 {
 				return "", false // below another release's fix: it may be that release's build
 			}
@@ -291,19 +296,24 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 		return "", false // a row that does not read may be this product's: the matcher caps its answer at unknown too
 	}
 	own := rowEntries(s, in, v)
-	bounds, ok := pastEveryAffected(in, siblingsOf(&v), own, in.ver)
+	past, ok := pastEveryAffected(in, siblingsOf(&v), own, in.ver, javaNumberedApart(in.ver) && oracleBuilt(s))
 	if !ok {
 		return "", false
 	}
-	how, ok := fixKnown(v, own, keyed)
+	how, ok := fixKnown(v, own, keyed, past.ownRelease)
 	if !ok {
 		how, ok = lineFixStated(a, s, in, v) // a line source's fix of the product: a reviewed database's, a vendor's
 	}
 	if !ok {
 		return "", false
 	}
+	if len(past.later) > 0 { // releases of later lines, each about its own line: the version is not later than those
+		return fmt.Sprintf("%s is later than every version %s lists as affected on its own and older release lines (%s; %s are releases of "+
+			"later release lines, each about its own line), and %s, so it is not matched.", withVersion(s.Display, in.ver), v.CVE,
+			strings.Join(past.bounds, ", "), strings.Join(past.later, ", "), how), true
+	}
 	return fmt.Sprintf("%s is later than every version %s lists as affected (%s), and %s, so it is not matched.",
-		withVersion(s.Display, in.ver), v.CVE, strings.Join(bounds, ", "), how), true
+		withVersion(s.Display, in.ver), v.CVE, strings.Join(past.bounds, ", "), how), true
 }
 
 // laterFixStated says a line source states, on the version's own release line of the product, a release that fixes v above the version
@@ -344,6 +354,14 @@ func unreadRow(af Affected) bool {
 	return !okV || !okP
 }
 
+// pastRead is what pastEveryAffected read past: the bounds, as the rows write them; the releases of later lines it skipped, each about
+// its own line (later); ownRelease: an exact release of the version's own line, from a record the product's own vendor assigned
+// (Affected.VendorCNA), is listed and the version is past it (a vendor's advisory alone then states a fix: fixKnown).
+type pastRead struct {
+	bounds, later []string
+	ownRelease    bool
+}
+
 // pastEveryAffected says ver is later than every version own (the rows that name the line, rowEntries) states affected for the line's
 // build, in the product's version scheme (laterThan: Java's "1.6.0 update 18" is line 6, a SQL Server release name its major, every
 // other product its leading release numbers, never a raw string), and the bounds it is past, as the rows write them. Every row must have
@@ -358,19 +376,29 @@ func unreadRow(af Affected) bool {
 // counts, one the version may be inside keeps the pair asked). A row of the other Mozilla edition where no row speaks for the line's
 // own (installAttrs.unspoken) is past only by the fix the line's release carries (esrFixCarried: Firefox 160 past ESR 140.9.0, not
 // 145.0). At least one row must speak for the build.
-func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string) ([]string, bool) {
-	var bounds []string
+//
+// Where the rows' notation tells release lines (affectedLine: Oracle's Java SE, Junos), a vendor that lists one release per line it
+// patches (Oracle's 8u503, 11.0.32.1, 17.0.20.1, 21.0.12.1) states, with an exact release of a later line, the last affected release of
+// that line only: such a row is skipped (returned apart, pastRead.later, for the sentence) when an exact release of the version's own line is
+// listed too and the version is past it. With none of its own line the pair stays undecided: a line the CVE does not list is not ruled
+// out by the releases of the others. Ranges and the rows of older lines are read as above. Oracle numbers its Java 8 (and older)
+// updates apart from OpenJDK's builds (8u503 beside OpenJDK's 8u504 of the same quarter), so an Oracle JRE or JDK row of the version's
+// own line 8 or older bounds only Oracle's own build (oracleBuild: the catalogue reads it so); for any other build such a row decides
+// nothing.
+func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, oracleBuild bool) (pastRead, bool) {
+	var bounds, later []string
+	ownLine, ownRelease := false, false
 	for _, af := range own {
 		c, err := af.cpe()
 		if err != nil || distroRelease(c) {
-			return nil, false // distroRelease: a distribution's release is not the version of the package it shipped (decide)
+			return pastRead{}, false // distroRelease: a distribution's release is not the version of the package it shipped (decide)
 		}
 		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			// a row of the other Mozilla edition alone, which says nothing of the line's own (eval reads it as unknown): past it only
 			// where the line's release carries its fix
 			bound, ok := esrFixCarried(in.install, af.Range, ver)
 			if !ok {
-				return nil, false
+				return pastRead{}, false
 			}
 			if !slices.Contains(bounds, bound) {
 				bounds = append(bounds, bound)
@@ -380,43 +408,61 @@ func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string) ([]
 		if _, applies := in.install.judge(c, in.cpe, in.hasCPE, sib); !applies {
 			continue // about another edition, platform or hardware than the line's build
 		}
+		if o, exact, known := affectedLine(c, af, ver); known {
+			switch {
+			case o == 0 && oracleJava(c) && javaNumberedApart(ver) && !oracleBuild:
+				return pastRead{}, false // Oracle's Java 8 update numbers are not another build's
+			case o < 0 && exact: // the last affected release of a later line: about that line only
+				lit, _, _ := exactRow(af)
+				if !slices.Contains(later, lit) {
+					later = append(later, lit)
+				}
+				continue
+			case o == 0 && exact:
+				ownLine = true // passed below, or the pair is not ruled out
+				ownRelease = ownRelease || af.VendorCNA
+			}
+		}
 		var bound string
 		switch r := af.Range; {
 		case af.LineFix != "": // the record states the fix above the row: nothing says what is between its end and the fix
 			bound = "fixed in " + af.LineFix
 			if !laterThan(c, af.LineFix, ver) && !atFix(af.LineFix, ver) {
-				return nil, false
+				return pastRead{}, false
 			}
 		case r.IsZero():
 			lit, ok := c.Version.Literal()
 			if !ok || isPlaceholder(lit) {
-				return nil, false
+				return pastRead{}, false
 			}
 			bound = lit
 			if u, ok := c.Update.Literal(); ok && u != "" && u != "*" && u != "-" {
 				bound += " " + u
 			}
 			if !laterThan(c, lit, ver) {
-				return nil, false
+				return pastRead{}, false
 			}
 		case r.EndExcl != "":
 			bound = "before " + r.EndExcl
 			if !laterThan(c, r.EndExcl, ver) && !atFix(r.EndExcl, ver) {
-				return nil, false
+				return pastRead{}, false
 			}
 		case r.EndIncl != "":
 			bound = "up to " + r.EndIncl
 			if !laterThan(c, r.EndIncl, ver) {
-				return nil, false
+				return pastRead{}, false
 			}
 		default:
-			return nil, false
+			return pastRead{}, false
 		}
 		if !slices.Contains(bounds, bound) {
 			bounds = append(bounds, bound)
 		}
 	}
-	return bounds, len(bounds) > 0
+	if len(later) > 0 && !ownLine {
+		return pastRead{}, false // no release of the version's own line listed: the later lines' releases do not rule it out
+	}
+	return pastRead{bounds: bounds, later: later, ownRelease: ownRelease}, len(bounds) > 0
 }
 
 // esrFixCarried says a normal Mozilla release ver carries the fix a row of the ESR edition states (its excluded end M.k): Mozilla
@@ -496,12 +542,15 @@ var applyUpdatesRE = regexp.MustCompile(`(?i)^\s*apply updates per vendor instru
 // fixKnown says some source states that a fix of the line's product exists for v, and how, for the sentence: the rows of the product (own:
 // the rows that name the line) state a fix above every version they state affected (rangeFix), the product's own complete list states
 // every other version unaffected (VendorList of the vendor's own record), the feeds' fix bounds name the product (Vuln.FixBounds), a
-// reference of a record the product's own vendor assigned is tagged patch, vendor advisory or release notes (Vuln.FixRefs with
-// Affected.VendorCNA), or the exploited list's entry whose key reaches the row tells to apply the vendor's updates
-// (Vuln.RequiredAction, keyed). Every such statement reads here, so a new source of fixes (a GitHub or OSV advisory's patched
-// release, a vendor's CSAF) is one more case. A third party's record with no fix (MITRE's "up to (including) 8.0.1", references to
-// an exploit and a third party's advisory) states none.
-func fixKnown(v Vuln, own []Affected, keyed bool) (string, bool) {
+// reference of a record the product's own vendor assigned is tagged patch or release notes by that record's CNA (Vuln.FixRefs with
+// Affected.VendorCNA; feeds keeps the CNA's tag once NVD has analysed the CVE too), or tagged vendor advisory only (Vuln.FixAdvisory)
+// where that record lists the last affected release of the version's own line and the version is past it (ownRelease, pastRead: Oracle
+// lists one release per line it patches, and its advisory is the Critical Patch Update that ships the next one; an advisory alone may
+// give a workaround only, beside "affected up to 4.2.1" with no fix), or the exploited list's entry whose key reaches the row tells to
+// apply the vendor's updates (Vuln.RequiredAction, keyed). Every such statement reads here, so a new source of fixes (a GitHub or OSV
+// advisory's patched release, a vendor's CSAF) is one more case. A third party's record with no fix (MITRE's "up to (including) 8.0.1",
+// references to an exploit and a third party's advisory) states none.
+func fixKnown(v Vuln, own []Affected, keyed, ownRelease bool) (string, bool) {
 	if rangeFix(own) {
 		return "the CVE's data names the release that fixes it", true
 	}
@@ -521,6 +570,9 @@ func fixKnown(v Vuln, own []Affected, keyed bool) (string, bool) {
 	}
 	if v.FixRefs && slices.ContainsFunc(own, func(af Affected) bool { return af.VendorCNA }) {
 		return "the vendor's own CVE record links its fix (a patch, an advisory or release notes)", true
+	}
+	if v.FixAdvisory && ownRelease {
+		return "the vendor's own CVE record links its advisory and lists an older release of the same line as the last affected one", true
 	}
 	if keyed && applyUpdatesRE.MatchString(v.RequiredAction) {
 		return fmt.Sprintf("%s tells to apply the vendor's updates", v.listName()), true

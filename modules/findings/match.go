@@ -193,11 +193,14 @@ type Asset struct {
 // agentArch: each reads every row) and its rows' readings (newDevMatch). The closing gate reads each gone finding through its own
 // devMatch, so a device closing thousands of findings at once (a kernel row whose running release arrived after its first list)
 // derived them thousands of times inside the write transaction; set by applyMatch for its Asset and by newDevMatch for its own
-// construction, never stored past them.
+// construction, never stored past them. groups: the device's binaries of one source package (sourceGroupsOf), which every row's
+// reading looks up (swInfoOn: sourceNames).
 type deviceMemo struct {
 	archDone        bool
 	arch, agentArch string
 	rows            *memoRows
+	groupsDone      bool
+	groups          sourceGroups
 }
 
 // memoRows is newDevMatch's reading of the device's rows for one Windows list (winList, compared by identity: one pass's list).
@@ -383,10 +386,12 @@ type Vuln struct {
 	// distribution's silence about a release it lists, for a CVE published before that content, decides its own build (distroUnlisted,
 	// INV-14). Shared by every entry of a pass: read only.
 	DistroFresh map[string]DistroFresh
-	// FixRefs: the CVE record's own CNA tagged a reference patch, vendor advisory or release notes (feeds' FixReferenced; NVD's tags are
-	// not read); read with the rows of a record the product's own vendor assigned (Affected.VendorCNA), it states that the vendor shipped
-	// a fix (fixKnown).
-	FixRefs bool
+	// FixRefs: the CVE record's own CNA tagged a reference patch or release notes, or any fix tag while its stored references are still
+	// the CNA's (feeds' FixReferenced FixRefShipped; NVD's tags are not read); read with the rows of a record the product's own vendor
+	// assigned (Affected.VendorCNA), it states that the vendor shipped a fix (fixKnown). FixAdvisory: its CNA tagged a vendor advisory
+	// only (FixRefAdvisory), which may give a workaround alone: read so only beside a release of the version's own line the version is
+	// past (fixKnown).
+	FixRefs, FixAdvisory bool
 	// RequiredAction is the exploited list's required action for the entry ("Apply updates per vendor instructions."); "" for a CVE
 	// on no list. Read only by fixKnown, for a row the entry's own key reaches.
 	RequiredAction string
@@ -1965,8 +1970,10 @@ func distroCandidates(infos []swInfo, vulns []Vuln, named []map[int]bool) {
 		case rel == "":
 			continue
 		}
-		k := d.id + "|" + rel + "|" + d.source(in.pkgSrc)
-		byPkg[k] = append(byPkg[k], i)
+		for _, n := range in.pkgNames() {
+			k := d.id + "|" + rel + "|" + d.source(n)
+			byPkg[k] = append(byPkg[k], i)
+		}
 	}
 	if len(byPkg) == 0 {
 		return
@@ -2514,6 +2521,10 @@ type swInfo struct {
 	runningUpstream bool
 	// pkgVer and pkgSrc: the full Debian version and source package of a packaged row, "" otherwise.
 	pkgVer, pkgSrc string
+	// pkgAlso: on the Red Hat family, the binary package names of the other binaries of the source rpm the row stands for at its release
+	// (sourceNames: their rows are its parts, never matched on their own); nil elsewhere. Every rule that reads the row's package in
+	// the distribution's data reads them too (pkgNames).
+	pkgAlso []string
 	// pkgDistro and pkgRel: the distribution whose security data judges a packaged row (nil when the feeds supply none for the OS) and
 	// the device's release as that data names it ("26.04", "12", "3.23"; "" when the OS names none).
 	pkgDistro *distroData
@@ -3542,8 +3553,10 @@ func (d *devMatch) speakIndex() *speakIndex {
 			x.win = append(x.win, i)
 		}
 		if dd := in.pkgDistro; dd != nil && in.pkgSrc != "" {
-			k := dd.id + "|" + dd.source(in.pkgSrc)
-			x.byPkg[k] = append(x.byPkg[k], i)
+			for _, n := range in.pkgNames() {
+				k := dd.id + "|" + dd.source(n)
+				x.byPkg[k] = append(x.byPkg[k], i)
+			}
 		}
 	}
 	d.speak = x

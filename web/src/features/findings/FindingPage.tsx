@@ -1,4 +1,4 @@
-import { useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
 import { PageHeader, Section, Notice } from '@/components/common/PageHeader'
@@ -20,7 +20,7 @@ import { briefSentence } from '@/features/feeds/brief'
 import { AffectedAll, BriefFacts, BriefSources } from '@/features/feeds/BriefParts'
 import type { CveBrief } from '@/features/feeds/types'
 import { FindingStatus, legacySeverity } from './legacyStatus'
-import { useFinding, useView } from './api'
+import { isPublicFinding, useFinding, useView } from './api'
 import { useFindingAgentGone } from './agentNow'
 import { AskMyAi } from './AskMyAi'
 import { basisLabel, deviceName, hasIp, isOpen, unverified } from './basis'
@@ -210,7 +210,7 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
   const agentHeadline = (f.status === 'suspected' || f.status === 'confirmed') && f.basis === 'version' && !!f.evidence?.agent
   const agentGone = useFindingAgentGone(f)
   const open = isOpen(f.status)
-  const device: DeviceRef | null = v?.device ?? (f.asset ? { id: f.asset.id, name, ip: hasIp(f.asset) ? f.asset.ip : null, kind: f.asset.kind, added: f.asset.approved, ignored: f.asset.ignored } : null)
+  const device: DeviceRef | null = v?.device ?? (f.asset ? { id: f.asset.id, name, ip: hasIp(f.asset) ? f.asset.ip : null, kind: f.asset.kind, added: f.asset.approved, ignored: f.asset.ignored, public: null } : null)
   const todo = f.pack ? <RequireModule module="mitigation"><PackView finding={f} fix={<FixLineOf f={f} />} /></RequireModule> : <FixGuide f={f} walls={walls} />
   const evidence = <Evidence f={f} aiCheck={v?.ai_check} view={v} />
   return (
@@ -305,6 +305,8 @@ export default function FindingPage() {
   const { t } = useTranslation('findings')
   const { id = '' } = useParams()
   const q = useFinding(id)
+  // a public target's finding has no page of its own (External exposure keeps it): the Findings drawer shows all of it
+  if (isPublicFinding(id)) return <Navigate replace to={`/findings?finding=${encodeURIComponent(id)}`} />
   // docs/UI.md §3: the parent above the title, also while the finding loads or is missing, so the way back is always there.
   const crumbs = [{ label: t('common:shell.findings'), to: '/findings' }]
   return (

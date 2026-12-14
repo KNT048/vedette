@@ -115,6 +115,48 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-18** Scan now returns 202 after the gate; the gate's errors stay synchronous.
 - **INV-37** Results are rows (`exp_host`, `exp_address`, `exp_service`, `exp_issue`), never a document per scan. What changed is
   read from `first_seen`, `last_seen` and `state`.
+- **INV-53** An issue goes "gone" only where the engine that reported it read its place (a page, a port, a certificate, a template or
+  a script on a port, an address) again in this run, to the end, and did not report it. A step that did not really read a place (no
+  page, no answer, cut short, an error, output it could not read, a port it was not given, skipped or lost) closes nothing there,
+  never as "scanned, nothing found", and the run says what it did not check (a "Not checked" line or its step's note). Per engine
+  (`scanCoverage`, `openVASCoverage`, `writeDisruptive`): ZAP's passive and active alerts only on a page whose report has the page
+  (`WebPages`, `WebActivePages`); a report with no page at the address is a "Not checked" line (`notWebNoPage`, `notActiveNoPage`)
+  and the active step does not count the page as attacked. A nuclei template only on a port where it ran to the end and found
+  nothing, never in a run in which nuclei gave the port up as unresponsive (`TemplateResult.GaveUp`: its no-match lines may come from
+  requests that got no answer; one "Not checked" line per port of the step's jobs). nmap's scripts on a port whose service run
+  finished, and a finding about the address as a whole only when every port the run was meant to read finished (`ScriptsRan`: the
+  address, or `scriptPortKey` "ip|port", a shape no address takes); the disruptive scripts the same way on the ports they were given
+  and finished on. A certificate's expiry only when this run read that certificate (`Certs`). An admin page only where the surface
+  scan read that very URL at its address (`Result.Read`, `PagesRead`: another name answering on the address says nothing of it) and
+  no request of that name on the port got a firewall's block page (INV-48); a page by the address itself also where the deep scan's
+  scripts ran to the end on the port and read its page or certificate. Such a certificate or admin page kept on a port seen open is
+  named in a "Not checked" line (`heldPageLines`). The comparison with exploited CVEs only where it had what the CVE rests on
+  (`matchSource`, `IssueMatch.Web`; an issue stored before it reads its basis from its evidence line, its header from the sentence
+  ZAP's comparison added to its description wherever it stands (a distribution's backport note may follow it), and its product from
+  the summary's "runs <product> <version>" sentence): a version nmap read only on a service nmap printed a CPE for, and not for a CVE
+  its version gap names (`VersionGaps`, by CVE), and only for a CVE the comparison decided on that port: one it looked the port up
+  for and could neither match nor prove not to apply (`Matches.Held`: about what the port runs, by the list's key (a vendor's
+  "Multiple Products" entry for each product of the vendor) or a row of NVD or of the CVE record naming its vendor and product, and
+  undecided whatever the kind: only the product name matched, NVD lists exact releases only, the platform
+  is not known…) stays open, named in a "Not checked" line that says what was read and why it is undecided (`heldMatchLines`), until
+  a scan can decide it or a person who knows the port runs a fixed release marks it patched (one issue per CVE and port: a CVE held
+  by one reading of the port, nmap's or a header's, stays open although the other decided it; while it is held, a domain on that
+  address does not reuse the IP target's run there); a port the comparison did not look up (`ComparedPorts`: no
+  exploited CVE listed under its name today) closes an issue only once another product than the issue's runs there
+  (`productChanged`) (`TestUnread_AnUndecidedCVEStaysOpenAndSaysWhy`, `cmd/vedette` `TestExposureMatcher_HeldPairs`); a version ZAP read in a Server or X-Powered-By header only where that header showed
+  a version of the same product that the comparison decided (`webCompared`), or nmap read that product's version on a port the
+  comparison looked up, and not for a CVE
+  the comparison held there (`webHeld`, `TestUnread_AnUndecidedHeaderCVEStaysOpen`, `TestUnread_AHeaderCVEStaysOpenWhenThePortWasNotCompared`; a WordPress
+  component still installed: only where the comparison looked it up, `wpLooked`, and not for a CVE held there, `wpHeld`,
+  `TestUnread_AnUndecidedWordPressCVEStaysOpen`), never because nmap
+  read another product on the port or the header showed another product (one whose product cannot be told stays open until its port
+  closes); a JavaScript library's CVE (basis `js_library`) only where the alert of rule 10003 that showed it would go (its site's
+  page read, the path it was seen under not left out, the AJAX spider run again if it found it), with the versions ZAP read compared
+  (`webVersionsCompared`). OpenVAS only on an address it scanned to the end, on the ports its task was given (`gbOutcome.given`:
+  never a port that stopped answering earlier in the run or that the settings skip), its configuration facts only where they were
+  read (`notGBFactsUnread`), and never a result the cap of rows kept out of the scan (`gbCut`: a test the cap left out on one port,
+  though kept on another). `unread_test.go` (`TestUnread_*`), `cmd/vedette` `TestExposureTemplatesAPortNucleiGaveUpCoversNothing`,
+  `modules/scan/surface` `TestIPScanListsThePagesItRead`.
 - **INV-8** (retired) The per-day snapshot and diff endpoints are gone; see INV-37.
 - **INV-22** A stored port is opened, kept, closed or retired only from the verdict this scan gave it (INV-45), never from one
   probe: "No longer seen" keeps first and last seen. `open` opens or keeps it. `closed` (missed while the address answered, no sign
@@ -246,7 +288,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   confirmation, INV-52), on every deep-scanned address of a
   domain too, then the liveness check; skipped with why otherwise. What they confirm is an
   issue of the surface engine in its own key space (`nse-disruptive:`), closed only by a later run of these scripts that finished on
-  the address, never by the first nmap run. `TestScanPlan_TheDisruptiveScriptsRunLast`,
+  its port (a finding about the address as a whole: on every port open there, INV-53), never by the first nmap run. `TestScanPlan_TheDisruptiveScriptsRunLast`,
   `TestDisruptive_TheScriptsRunLastOnTheOpenPorts`, `TestDisruptive_SkippedWhenTheRunMayNotRunThem`, `cmd/vedette`
   `TestExposureDisruptiveScriptsRunOnTheOpenPorts`, sensor-active `TestScanDisruptiveRunsOnTheOpenPortsOnly`.
 - **INV-46** Each target has deep-scan settings (`exp_deep_setting`, one row per target, removed with it; no row is the defaults),
@@ -272,7 +314,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   and why (`cmd/vedette` `templatePathOf`, `pathsLine`). Redirects: nuclei runs with `-dr`, which overrides a
   template's `redirects: true` / `host-redirects: true` for its http client, so no redirect reaches a skipped path that way; the one
   exception in nuclei 3.11.1 is an `unsafe: true` raw request with `redirects: true` (its raw client follows them), which the pack
-  builder lists as unknown, so such a template is left out too (none in pack 2026.11.5). A server can still answer a request outside
+  builder lists as unknown, so such a template is left out too (none in pack 2026.12.1). A server can still answer a request outside
   the prefixes with a page that names a skipped path: nuclei does not follow it; nmap's full sweep runs the script groups the settings of the run's set allow
   (`ScanTarget.Groups`: an automatic scan's own, never the deep-scan settings') and its disruptive scripts those of the groups the run allows, narrowed again right
   before the job (`cmd/vedette` `ownGate.GroupsNow`; sensor-active INV-19a), and the ports to skip go to nmap as `--exclude-ports`
@@ -288,7 +330,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `max_hosts` 1, and its port list leaves out the ports to skip. A skipped port is not observed (INV-45): it is dropped
   from what the runner and the sweep report, gets no engine, liveness check or re-check, and its stored row keeps its state and
   issues (`dropSkipped`, `observation`). The check step names the settings a run used (an automatic run says "This target's automatic scan settings") and
-  `exp_scan.summary` (`settings`) keeps them, with the set (`manual`, `automatic`) and the groups the run allowed; every group or step the settings removed says "Turned off in this target's settings." A value the box cannot read narrows: a
+  `exp_scan.summary` (`settings`) keeps them, with the set (`manual`, `automatic`) and the groups the run allowed; every group or step the settings removed says which settings did (`NotBySettings(set)`, the one source): "Turned off in this target's automatic scan settings." on the automatic set, "Turned off for this scan." on the manual set (`TestDeepSettings_LeftOutStepNamesTheSet`). A step the settings left out, from the start or while the run goes, is `not_needed` and never makes the run partly done; settings turned off while the active web scan goes end its step done with "Turned off while this scan ran: N of M pages done." (`TestZapActive_TurnedOffWhileTheScanRanKeepsTheRunDone`). The set a run used is `set` (`automatic`, `manual`) on the scan (`ScanView`) and its report (`ScanReport`), from `exp_scan.auto`, and from the run's trigger when that is NULL (runs before the two sets: a schedule's run is automatic, any other manual; `TestScanSetOf`). A value the box cannot read narrows: a
   toggle counts as off, the speed as gentle, and an exclusion list it cannot parse makes the scan refuse at its check step
   (`settings_unreadable`), so nothing is sent without the person's exclusions. `PUT /exposure/tree/{id}/deep-settings` is an
   administrator's, needs two-step sign-in to turn `dos` on (the one change that adds risk), refuses ports outside 1-65535, more than
@@ -371,13 +413,16 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestDomainScanSaysWhichPagesAFirewallBlocked`, `cmd/vedette` `TestExposureRunnerPassesTheBlockedPages`.
 - **INV-19** Service identification runs before results are stored.
 - **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`). So are the versions
-  of the WordPress components the surface scan read (INV-50): a new exploited CVE shows on them at the next scan.
+  of the WordPress components the surface scan read (INV-50): a new exploited CVE shows on them at the next scan. A CVE that stands
+  on several ports of one address (two Apache versions on two ports) is a row on each port, with that port's version and evidence,
+  so each port's issue is decided by its own service (`cmd/vedette` `TestExposureMatcher_EveryPortOfAnAddress`): each port is its
+  own asset to findings' matcher, so every outcome, and every proof that a CVE does not apply, is that port's own.
 - **INV-23** nuclei templates run only for exploited CVEs matched on a service identified in this run.
   A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
   name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate
   (`schemeFor`, `TestSchemeForAWebPortNmapCouldNotName`): ZAP reads the same answer, so the two engines agree on which ports are web.
   On a web port a deep scan sends, after the technologies templates: the KEV templates of the port's exploited CVEs, the templates
-  with a product tag found there, the pack's generic templates (deep set, naming no product), and the checks of every web port that
+  with a product tag found there, and the checks of every web port that
   core chooses from the index (`cmd/vedette` `everyWebPort`), each only when every request it can send is a known GET or HEAD
   (`pack.Template.Requests`) and never of the login or denial-of-service groups: the exposure checks of the database web consoles
   that the active web scan never enters (host-api §6.15a; tags `phpmyadmin`, `adminer`, `phppgadmin`, `pgadmin`, `webmin`, `mongo` on
@@ -387,9 +432,18 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   checks (`http/vulnerabilities/generic/` of the disruptive set, no product tag, data-change group: reflected XSS, local file
   inclusion, CRLF, error-based SQL injection, host header injection, an exposed `.env`), which leave core only when the run's mode allows the disruptive
   checks with the data-change group (`tplFilter`; a run the box starts by itself has none), whoever started the run. Pack
-  2026.11.5: 9 generic attack checks of 114 request lines, 8 console checks of 63 lines beyond the generic ones (4 of 16 lines in the
+  2026.12.1: 9 generic attack checks of 114 request lines, 5 console checks of 49 lines beyond the generic ones (1 of 2 lines in the
   deep set) (`TestExposureEveryPort_TheChecksArePinned`, `TestExposureEveryPort_Budget`,
-  `TestExposureEveryPort_OnlyWithDisruptiveAndChange`).
+  `TestExposureEveryPort_OnlyWithDisruptiveAndChange`); then, on https, the TLS checks. Once every port ran that, a second pass
+  sends each web port the checks every web port gets (`laterPlan`): the pack's generic templates (the exposure, misconfiguration,
+  panel and miscellaneous folders, no product tag: no detection can choose them), and only with the disruptive checks and the
+  data-change group the deep checks of a product's flaw that nothing on the port can name (`undetectedCheck`: not generic, no product
+  tag, every request a GET or a HEAD), within the port's cap. The first pass of every port (its exploited CVEs' and found products'
+  templates) runs before any second pass; when the step's time runs out or a run fails in a first pass, a line names the ports whose
+  second pass was not sent. Every deep http check of the pack has one of these ways, and the counts sent blind are pinned (`cmd/vedette`
+  `TestExposureFull_EveryDeepCheckHasAWay`, `TestExposureFull_TheChecksOfEveryWebPortComeInASecondPass`,
+  `TestExposureFull_ASecondPassNotSentIsSaid`). Of a port's results the 128 kept are the matches of its exploited CVEs first, then the
+  other matches by severity (`sanitizeTemplateResults`, `TestSanitizeTemplateResults_TheCapKeepsTheStrongestMatches`).
 - **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate (INV-1). Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's
   `zap.prepare`), so the first scan does not find it missing; a scan whose ZAP image is still downloading (`*NotRun`, `engine_unavailable`)
@@ -399,7 +453,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   baseline read in this run, of a proven target, when the settings of the run's set leave `web_active` on (a person's scan its
   deep-scan settings; an automatic scan its automatic checks, off unless an administrator turned it on there, INV-52), with the mode
   and settings read again right before each page (`ModeNow`). A run whose settings turn it off keeps the passive baseline only and
-  says so in one line ("Active web scan (ZAP): Turned off in this target's settings.") on the scan and as the note of its run step
+  says so in one line ("Active web scan (ZAP): " and the set's sentence, INV-52's settings above) on the scan and as the note of its run step
   "Active web scan (ZAP)", skipped. The disruptive rules of the host's rule split (denial of service, data-changing checks, SQL injection's boolean
   and UNION payloads, the hosting provider's metadata service, remote file inclusion's third-party URLs) and form posting run on
   every page of the scan when the run's mode allows the disruptive checks (`runMode`: a disruptive group left on in the settings of the
@@ -418,7 +472,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   issues of the `zap` engine apart from the exploited CVEs (except the active rules that test one named CVE, `zapActiveCVEs` in `zaprules.go`, the
   one table: an alert of 10048, 20017, 20018, 40045, 40048 or 20015 carries its CVE, so the exploited check and the alert see it, but only at medium, high or confirmed confidence: a low-confidence alert stays an issue without the CVE; `TestZapActive_ACVERuleCarriesItsCVEAndAlerts`), one per alert and site (an alert both passes report is one issue), with
   ZAP's risk, confidence and pass in `detail.zap`; an active alert goes "gone" only when the active scan finished on its page again
-  (a page cut short does not close one), never because a scan without the active pass read the page; an alert of a rule the host runs only
+  (a page cut short, or whose report has no page, does not close one, INV-53), never because a scan without the active pass read the page; an alert of a rule the host runs only
   with the disruptive rules (`ZapActiveResult.disruptive_rules`), found by a pass that ran them, carries `detail.zap.disruptive`
   and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open). An active page asks the host
   for ZAP's AJAX spider (`ZapActiveArgs.ajax`; a headless browser after the spider, so the links and requests a page's scripts
@@ -603,20 +657,21 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestContract_INV50_WordPressHTTPAndHTTPSAreOneSite`), `TestDeepSettings_WordPressReadsTakeTheIPTargetsWebSettings`,
   `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`, `TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads`,
   `TestExposureMatcher_CPE23Strings`, `TestExposureMatcher_WordPressComponents`.
-- **INV-51** (S-EXP-2; `exploited.go`, `writer.go`, `reuse.go`; `cmd/vedette` `publicExploited`, `exposurematch.go`) **The open issues
-  that name a CVE an exploited list names now are one list for Home and Findings, each with how it was found.** `ExploitedIssues` (`GET
-  /exposure/issues/exploited`, and Home's `public` through findings' `HomeSources.Public`) reads every open issue with a CVE, keeps
-  the CVEs exploited now by the rule the exposure alerts use (`Config.Exploited`), with the exploited list's ransomware flag (the Matcher's `ExploitedLookup`; Feeds off leaves it false), an unreadable row skipped and logged, and states its
+- **INV-51** (S-EXP-2; `exploited.go`, `writer.go`, `reuse.go`; `publicissues.go`; `cmd/vedette` `exposurepublic.go`, `exposurematch.go`) **The issues that
+  name a CVE of a public target are read by findings, each with how it was found.** An issue states its
   basis: a match issue's own (`version`, `product`, `js_library`, `template`), `template` for nuclei, an nmap script or a ZAP active rule that
-  confirmed the finding, `openvas` with the result's QoD. Strong: a version without a distribution's possible backport, a template, or
-  OpenVAS at QoD 95 or more (an active check; a banner's version is 80). The order is strong, severity, ransomware, then the last seen
-  first; at most 500 with the total. A match issue stores how it was matched and an OpenVAS one its QoD in its detail
+  confirmed the finding, `openvas` with the result's QoD (`issueBasis`). Strong (`strongBasis`): a version without a distribution's possible backport, a template, or
+  OpenVAS at QoD 95 or more (an active check; a banner's version is 80). A match issue stores how it was matched and an OpenVAS one its QoD in its detail
   (`storedDetail`: `match` with the product, version and first fixed release the matcher read, `openvas`), written at every scan and
-  kept by a reuse; the issue lists do not show them (their contract has no such field). An issue stored before reads its basis from
+  kept by a reuse; `match` also keeps `cpe` (the CPE base the matcher compared, "a:php:php") and `fix` (`IssueFix`: findings' `FixOf` kind, version, channel), which an issue written before has only after its next scan (no migration); the issue lists do not show them (their contract has no such field). An issue stored before reads its basis from
   its evidence line and its backport from its severity (high on a version basis), with no product, version, fix or QoD. A WordPress
   component's issue, bound to no service, takes its site's address and port from its key (`wpSiteOf`)
-  (`TestExploitedIssues_StrongFirstWithHowEachWasFound`, `TestExploitedIssues_StopsAtTheMaxAndCountsEvery`,
-  `TestExploitedIssues_TheEndpoint`, `TestIssues_MatchAndOpenVASKeepHowTheyFound`).
+  (`TestIssues_MatchAndOpenVASKeepHowTheyFound`). **Public issues reach findings:** `PublicIssues`
+  returns every issue with a CVE of every target, in every state (open, handled, gone), with no cap and no exploited filter, with the
+  fields above plus the target (and its parent), service, host and port, the CPE, product, version, fix, and how it was handled; the
+  binary hands it to findings through `findings.PublicSource` (`cmd/vedette/exposurepublic.go`), and findings counts them in its open
+  findings, applies its own exploited rule to their CVEs and hands a person's handling back through `HandleIssues` and `ReopenIssues`
+  (`TestPublicIssues_EveryStateWithItsFields`, `TestPublicIssues_NoCap`).
 ## Preconditions and postconditions
 
 - **PRE-1 / POST-1** `StartScan`: operator and INV-1 (first scan of a target: INV-17); when the run ends, its rows are written and
@@ -649,7 +704,10 @@ FORBID-2 (no typed-in IPs) is retired: typed-in IPs are allowed with proof (INV-
 | Event | Subscribers |
 |---|---|
 | `exposure.scan.written` | response (new open port trigger) |
+| `exposure.issues.changed` | findings (counts the public issues again) |
 | `exposure.target.verified` | none today |
+
+`exposure.issues.changed` (`{reason, count}`) says issues changed outside a scan: a person handled or reopened some, an accepted risk ran out, a target was deleted, or a target added or edited moved names (with their issues) or targets in the tree (`tree_moved`) (`TestIssuesChanged_EventOutsideAScan`, `TestIssuesChanged_WhenTheTreeMoves`).
 
 New findings of a scan are announced through `Config.Alert`, which `cmd/vedette` sends through notify, only when a new issue carries a CVE exploited in the wild (`Config.Exploited`, wired to `exploitedCVEs` in `cmd/vedette/urgency.go`: findings' `Urgency` over feeds' facts, the rule a finding's alert follows); such an alert is critical and counts the other new rows in a line. A new open port, and an issue whose CVEs nobody is known to exploit, send no alert: `NewSince(ctx, from, to)` counts them (issues and services first seen in the span, still open) for notify's daily summary (notify INV-32). An issue whose CVE becomes exploited after the scan alerts at that moment, once: `exp_issue.exploited` is 0 for an issue checked and not exploited, 1 once told; the `exploited-check` job (every 15 minutes, `RunExploitedCheck`) alerts the 0s that are exploited now, one critical alert per target, and marks them 1 (a row written before the column, NULL, has its state read once silently; the baseline marks its already-exploited issues told silently). An issue that opens again (found again after a scan closed it, a fix that did not take, an ended risk acceptance) starts at 0 again: told again if exploited, once per re-open. `opened_at` (service and issue) is when the row last became open, so `NewSince` counts what opened again in the span too. Tests: `TestAlerts_OnlyAnIssueWithAnExploitedCVEAlerts`, `TestAlerts_AnExploitedIssueAlertsOnce`, `TestAlerts_AnIssueWhoseCVEBecomesExploitedLaterAlertsOnce`, `TestAlerts_FoundAgainIsNewsOncePerReopen`.
 

@@ -11,7 +11,7 @@ import type { ZodType } from 'zod'
 import { server } from '@/test/server'
 import { sessionStore } from '@/mocks/stores'
 import type { Role } from '@/lib/session'
-import { DeviceCards, FindingDetail, FIRST_TOP, FixCards, HandledList, Overview, PAGE_DEFAULT, TREND_DAYS, View } from './contract'
+import { DeviceCards, FindingDetail, FIRST_TOP, FixCards, HandledList, Overview, PAGE_DEFAULT, PublicReview, TREND_DAYS, View } from './contract'
 import type { DeviceCards as Cards, FixCards as Fixes } from './types'
 
 const REAL = import.meta.env.VITE_FINDINGS_REAL_URL as string | undefined
@@ -175,6 +175,27 @@ const steps: Step[] = [
       for (const r of b.urgency.reasons) expect(r.layer).toBeGreaterThanOrEqual(b.urgency.layer)
     } },
   { name: 'the view of an unknown finding', role: 'viewer', method: 'GET', path: '/findings/fv-nope/view', status: 404, code: 'not_found' },
+  // A public target of External exposure is one device of the lists: its proved CVEs are open findings, the others are Needs review's.
+  { name: 'Needs review\'s public group', role: 'viewer', method: 'GET', path: '/findings/public-review', status: 200, schema: PublicReview,
+    check: (b, c) => {
+      expect(b.total).toBe(b.items.length)
+      for (const r of b.items) { expect(r.public.strong).toBe(false); expect(r.device.public?.target_id).toBe(r.public.target_id) }
+      if (b.items[0]) c.weak = b.items[0].id
+    } },
+  { name: 'a public target in By device', role: 'viewer', method: 'GET', path: '/findings/devices?limit=100', status: 200, schema: DeviceCards, mockOnly: true,
+    check: (b: Cards, c) => {
+      const pub = b.items.find((d) => d.device.public)
+      if (!pub) throw new Error('the sample needs a public target with an open finding')
+      expect(pub.device.id).toBe(`ext:${pub.device.public!.target_id}`)
+      c.pub = pub.blocks[0]!.findings[0]!.id
+    } },
+  { name: 'the view of a public finding says what External exposure found', role: 'viewer', method: 'GET', path: (c) => `/findings/${encodeURIComponent(c.pub!)}/view`, status: 200, schema: View, mockOnly: true,
+    check: (b, c) => { expect(b.id).toBe(c.pub); expect(b.public).toMatchObject({ strong: true, gone: false }); expect(b.public.issues.length).toBeGreaterThan(0) } },
+  { name: 'the view of a CVE in Needs review is a public finding\'s', role: 'viewer', method: 'GET', path: (c) => `/findings/${encodeURIComponent(c.weak!)}/view`, status: 200, schema: View, mockOnly: true,
+    check: (b) => expect(b.public).toMatchObject({ strong: false }) },
+  { name: 'a public finding has no ports to mark', role: 'operator', method: 'POST', path: '/findings/mitigation-ports', body: (c) => ({ ids: [c.pub] }), status: 400, code: 'public_finding', mockOnly: true },
+  { name: 'Closed lists a public finding a later scan no longer found', role: 'viewer', method: 'GET', path: '/findings/handled?limit=100', status: 200, schema: HandledList, mockOnly: true,
+    check: (b) => expect(b.items.some((r: { device: { public: unknown }; handled: { via: string } }) => r.device.public && r.handled.via === 'scan_clear')).toBe(true) },
   // Every list links a finding to its page by the same id: the page's detail answers for it.
   { name: 'the page of a listed finding', role: 'viewer', method: 'GET', path: (c) => `/findings/${c.fid}`, status: 200, schema: FindingDetail,
     check: (b, c) => { expect([b.id, b.asset?.id]).toEqual([c.fid, c.device]); expect(['confirmed', 'suspected']).toContain(b.status) } },

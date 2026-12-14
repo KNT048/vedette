@@ -31,12 +31,16 @@ type Inventory interface {
 // handled findings never arrive. Severity is one of critical, high, medium, low, info.
 type Finding struct {
 	ID, AssetID, CVE string
+	// DeviceName names an asset the inventory does not hold (a public target of External exposure: its IP address or domain); ""
+	// for a device, which the inventory names.
+	DeviceName       string
 	Status, Severity string
 	FirstSeen        time.Time
 	Agent            bool // the version compared is the one the device's own agent reports
 }
 
-// Findings lists every open finding of a watched device, for the PDPL assessment.
+// Findings lists every open finding of a watched device and of a public target of External exposure (the open count Home shows), for
+// the PDPL assessment.
 type Findings interface {
 	All(ctx context.Context) ([]Finding, error)
 }
@@ -66,9 +70,12 @@ type FindingEvent struct {
 	Handled *Handled
 }
 
-// FindingViews reads the findings of the watched devices (a device a person ignored is left out, as on every findings list) and
-// the urgency reasons of the few the document lists.
+// FindingViews reads the findings of the watched devices (a device a person ignored is left out, as on every findings list) and of
+// the public targets of External exposure, as Home and the Findings page count them, and the urgency reasons of the few the document
+// lists. Read gives ctx the one read of the findings a document makes: Views and Reasons called with the context it returns answer
+// from it, so the reasons are those of the findings listed.
 type FindingViews interface {
+	Read(ctx context.Context) context.Context
 	Views(ctx context.Context) ([]FindingView, error)
 	Reasons(ctx context.Context, ids []string) (map[string][]Reason, error)
 }

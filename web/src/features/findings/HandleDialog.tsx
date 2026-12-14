@@ -4,7 +4,9 @@
 // positive), or live with it until a day (Accept risk). Confirming a finding is not a way to close it: "Confirm affected" is its own
 // button (Confirm.tsx). The handlings always act on findings of one device (accepting a risk on device A never touches device B), say
 // on how many findings and CVEs they act, and send one request (POST /findings/handle) with one note; the box writes one history and
-// audit row per finding.
+// audit row per finding. A public target's findings are External exposure's: the box hands the handling to it, so the dialog asks
+// nothing External exposure does not keep (no ports to watch, no review day) and says when closing one closes a scan result that names
+// other CVEs too.
 import { useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +21,7 @@ import { ApiError } from '@/lib/api'
 import { FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { AcceptUntil } from './AcceptRisk'
 import { defaultReview, untilOk, watchWords } from './accept'
-import { useHandle, useMitigationPorts, type HandleInput, type MarkPort } from './api'
+import { useHandle, useMitigationPorts, usePublicOthers, type HandleInput, type MarkPort } from './api'
 import { MAX_HANDLE } from './contract'
 import { MarkPorts, ReviewOn } from './Mitigate'
 import { fmtDate } from '@/lib/format'
@@ -80,7 +82,7 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
   const toggle = (rid: string, on: boolean) => { setPickError(undefined); setStill(undefined); setPicked((s) => { const n = new Set(s); if (on) n.add(rid); else n.delete(rid); return n }) }
   // Mitigated: the open ports of the chosen findings' lines, ticked: all of them, or, marking a mitigation again, the ones its mark
   // watches (a port opened since is new, unticked); the person's own ticks win. They untick the ones the measure leaves open.
-  const markPorts = useMitigationPorts(chosen.map((r) => r.id), mitigated)
+  const markPorts = useMitigationPorts(chosen.map((r) => r.id), mitigated && !device.public)
   const [ticks, setTicks] = useState<ReadonlyMap<number, boolean>>(new Map())
   const portList = markPorts.data ? markPorts.data.ports : null
   const portsRead = markPorts.data?.read ?? false
@@ -90,6 +92,11 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
   // open port of each line, the same ports (and a long list never meets the request's limit)
   const sentPorts = mitigated && portsRead && portList?.some((p) => !ticked(p)) ? portList.filter(ticked).map((p) => p.port) : undefined
   const queries = useQueryClient()
+  // a public target: its scan results may name other CVEs, which close with them
+  const pub = !!device.public
+  const othersOf = usePublicOthers(pub ? rows.map((r) => r.id) : [])
+  const picks = new Set(chosen.map((r) => r.cve))
+  const alsoCloses = [...new Set(chosen.flatMap((r) => othersOf.get(r.id) ?? []))].filter((c) => !picks.has(c)).sort()
 
   function submit(confirm = false) {
     const noPick = chosen.length === 0
@@ -97,7 +104,7 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
     setPickError(noPick ? t('handle.pickOne') : tooMany ? t('handle.tooMany', { max: MAX_HANDLE }) : undefined)
     const badUntil = accept && !untilOk(until)
     setUntilError(badUntil ? t('accept.untilRequired') : undefined)
-    const badReview = mitigated && !untilOk(review)
+    const badReview = mitigated && !pub && !untilOk(review)
     setReviewError(badReview ? t('mitigate.reviewRequired') : undefined)
     const badNote = needNote && note.trim().length < 3
     setError(badNote ? t(mitigated ? 'handle.measureRequired' : 'handle.noteRequired') : undefined)
@@ -108,12 +115,13 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
     if (first) document.getElementById(first)?.focus()
     if (first || !resolution) return
     const target = fix && complete && all ? { device: device.id, fix, ...(software ? { software } : {}) } : { ids: chosen.map((r) => r.id) }
-    const body: HandleInput = { ...target, resolution, note: note.trim(), ...(accept ? { until } : {}), ...(mitigated ? { review } : {}), ...(confirm ? { confirm: true } : {}),
+    const body: HandleInput = { ...target, resolution, note: note.trim(), ...(accept ? { until } : {}), ...(mitigated && !pub ? { review } : {}), ...(confirm ? { confirm: true } : {}),
       ...(excludeExploited ? { exclude_exploited: true } : {}), ...(sentPorts ? { ports: sentPorts } : {}) }
     handle.mutate(body, {
       onSuccess: (r) => {
         // the status in a sentence: "Risk accepted until 31 Dec 2026", not the option's "Accept risk"; a mitigation is not a close
-        const done = mitigated ? [t('handle.doneMitigated', { count: r.handled, date: fmtDate(review) }), r.handled > 0 ? watchWords(t, r.ports) : ''].filter(Boolean).join(' ')
+        const done = mitigated && pub ? t('handle.donePublicMitigated', { count: r.handled })
+          : mitigated ? [t('handle.doneMitigated', { count: r.handled, date: fmtDate(review) }), r.handled > 0 ? watchWords(t, r.ports) : ''].filter(Boolean).join(' ')
           : t('handle.done', { count: r.handled, status: label(resolution, { until: accept ? until : null }) })
         // what was left out: already handled this way, and (a bulk offer) exploited by now, which a person decides one at a time
         const exploited = r.exploited ?? 0
@@ -180,9 +188,10 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
           <Textarea id={`${id}-note`} value={note} maxLength={500} placeholder={mitigated ? t('handle.measurePlaceholder') : undefined} onChange={(e) => { setNote(e.target.value); setError(undefined) }}
             aria-invalid={!!error} aria-describedby={error ? `${id}-note-error` : undefined} />
         </Field>
-        {mitigated ? <MarkPorts id={id} ports={portList} read={portsRead} failed={markPorts.isError} remark={remark} ticked={ticked}
+        {mitigated && !pub ? <MarkPorts id={id} ports={portList} read={portsRead} failed={markPorts.isError} remark={remark} ticked={ticked}
           onToggle={(port, on) => setTicks((s) => new Map(s).set(port, on))} /> : null}
-        {mitigated ? <ReviewOn id={`${id}-review`} value={review} onChange={(v) => { setReview(v); setReviewError(undefined) }} error={reviewError} /> : null}
+        {mitigated && !pub ? <ReviewOn id={`${id}-review`} value={review} onChange={(v) => { setReview(v); setReviewError(undefined) }} error={reviewError} /> : null}
+        {alsoCloses.length ? <p className="text-meta text-muted" data-testid="also-closes">{t('handle.alsoCloses', { count: alsoCloses.length, cves: alsoCloses.join(', ') })}</p> : null}
         {still ? (
           <Notice tone="warn" role="alert" className="mb-0" title={still}
             actions={<Button size="sm" busy={handle.isPending} busyLabel={t('common:busy.saving')} onClick={() => submit(true)}>{t('handle.patchedAnyway')}</Button>} />

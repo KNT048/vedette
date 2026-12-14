@@ -253,6 +253,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          # go-test's own result decides whether it failed: the jobs API can still lack the conclusion of a shard that finished
+          # seconds ago (a green run once filed a flaky issue saying go-test failed)
+          GO_TEST_RESULT: ${{ needs.go-test.result }}
         run: make ci-flaky
 
   go-release:

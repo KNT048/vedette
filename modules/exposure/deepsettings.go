@@ -32,10 +32,14 @@ const (
 	maxSkipPathLen = 200
 )
 
-// NotBySettings is the one sentence of a group or step that this target's settings turned off (the run page, every engine).
-const NotBySettings = "Turned off in this target's settings."
-
-const notSettings = NotBySettings
+// NotBySettings is the one sentence of a group or step that the settings of the run's set turned off (the run page, every engine).
+// It names the set, so a step left out by a person's choice does not read like one that could not run.
+func NotBySettings(set ScanSet) string {
+	if set == SetAutomatic {
+		return "Turned off in this target's automatic scan settings."
+	}
+	return "Turned off for this scan."
+}
 
 // DeepSettings is the deep-scan settings of one target. The toggles say a group may run (still only where the scan's rules allow
 // it); SkipPorts and SkipPaths are what every engine, and the web scans, leave out.

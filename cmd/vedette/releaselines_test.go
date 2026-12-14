@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -150,5 +151,62 @@ func TestMatchSet_FixBoundFromNVDHistory(t *testing.T) {
 	}
 	if seen != len(want) {
 		t.Errorf("%d of the CVEs in the match set", seen)
+	}
+}
+
+// The release lines an entry carries depend on the products its rows name alone, never on the other entries read with it: a product
+// the catalogue spells two ways (apple ipad_os and ipados, one normalised name) gets the lines the table holds under either spelling,
+// whichever spelling the first entry of the batch names.
+func TestWithReleases_LinesDoNotDependOnTheBatch(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES
+('apple', 'ipados', '17', 'endoflife-date', '2023-09-18'), ('apple', 'ipados', '18', 'endoflife-date', '2024-09-16')`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := findingsFeeds{st: fs.Store()}
+	entry := func(cve, cpe string) findings.Vuln {
+		return findings.Vuln{CVE: cve, Affected: []findings.Affected{{CPE: cpe}}}
+	}
+	underscore := entry("CVE-2026-100801", "cpe:2.3:o:apple:ipad_os:*:*:*:*:*:*:*:*")
+	joined := entry("CVE-2026-100802", "cpe:2.3:o:apple:ipados:*:*:*:*:*:*:*:*")
+	other := entry("CVE-2026-100803", "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*")
+	linesOf := func(batch ...findings.Vuln) map[string][]findings.ProductReleases {
+		t.Helper()
+		vs := slices.Clone(batch)
+		if err := f.withReleases(ctx, vs); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string][]findings.ProductReleases{}
+		for _, v := range vs {
+			out[v.CVE] = v.Releases
+		}
+		return out
+	}
+	want := linesOf(joined)["CVE-2026-100802"]
+	if len(want) != 1 || len(want[0].Lines) != 2 {
+		t.Fatalf("the table's own spelling: %+v, want its two lines", want)
+	}
+	for _, batch := range [][]findings.Vuln{{underscore}, {underscore, joined}, {joined, underscore}, {other, underscore}, {underscore, other, joined}} {
+		got := linesOf(batch...)
+		for _, v := range batch {
+			if v.CVE == other.CVE {
+				if len(got[v.CVE]) != 0 {
+					t.Errorf("batch %v: %s names no dated product but carries %+v", cvesOf(batch), v.CVE, got[v.CVE])
+				}
+				continue
+			}
+			if !reflect.DeepEqual(got[v.CVE], want) {
+				t.Errorf("batch %v: %s carries %+v, want %+v", cvesOf(batch), v.CVE, got[v.CVE], want)
+			}
+		}
 	}
 }

@@ -346,6 +346,7 @@ export const CveRow = z.object({
   ai: z.boolean().describe('The finding rests on the AI\'s reading of the vendor\'s statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not right?". Not set for an AI proposal a person confirmed'),
   community: z.boolean().describe('The reading behind this finding was shared by other Vedette boxes (research mode community), not made by this box\'s own AI; ai is true too. The list marks it "From the community" instead of "Found by your AI", with the source and "Not right?"'),
   other_hardware: OtherHardware.nullable().describe('The same as the finding\'s View: the vendor lists the CVE only on other hardware than the device\'s model. The device\'s list offers "Not relevant" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled'),
+  ransomware: z.boolean().describe('The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
 export const SeverityCounts = z.object({
   critical: z.number().int().min(0), high: z.number().int().min(0), medium: z.number().int().min(0), low: z.number().int().min(0),

@@ -57738,6 +57738,10 @@
                                           }
                                         ],
                                         "description": "The same as the finding's View: the vendor lists the CVE only on other hardware than the device's model. The device's list offers \"Not relevant\" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled"
+                                      },
+                                      "ransomware": {
+                                        "type": "boolean",
+                                        "description": "The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike"
                                       }
                                     },
                                     "required": [
@@ -57752,7 +57756,8 @@
                                       "held",
                                       "ai",
                                       "community",
-                                      "other_hardware"
+                                      "other_hardware",
+                                      "ransomware"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -60911,6 +60916,10 @@
                                         }
                                       ],
                                       "description": "The same as the finding's View: the vendor lists the CVE only on other hardware than the device's model. The device's list offers \"Not relevant\" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled"
+                                    },
+                                    "ransomware": {
+                                      "type": "boolean",
+                                      "description": "The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike"
                                     }
                                   },
                                   "required": [
@@ -60925,7 +60934,8 @@
                                     "held",
                                     "ai",
                                     "community",
-                                    "other_hardware"
+                                    "other_hardware",
+                                    "ransomware"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"

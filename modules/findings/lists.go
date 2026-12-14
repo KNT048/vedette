@@ -733,7 +733,37 @@ func (s *Service) deviceCards(ctx context.Context, f ListFilter, assets []string
 		}
 	}
 	s.linkAdvisories(ctx, fxs, causes)
+	s.markRansomware(ctx, out)
 	return out, nil
+}
+
+// markRansomware marks each CVE row of the cards whose exploited-list entry says ransomware campaigns use it, a LAN device's or a public
+// target's alike: the same fact the finding's page shows (KevInfo.Ransomware). Best-effort: without the list no row is marked.
+func (s *Service) markRansomware(ctx context.Context, cards []DeviceCardJS) {
+	want := map[string]bool{}
+	for _, c := range cards {
+		for _, b := range c.Blocks {
+			for _, r := range b.Findings {
+				want[r.CVE] = true
+			}
+		}
+	}
+	if len(want) == 0 {
+		return
+	}
+	kev, err := s.cfg.Feeds.KevInfo(ctx, keys(want))
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "findings: the ransomware marks of the exploited list could not be read", "error", err)
+		return
+	}
+	for i := range cards {
+		for j := range cards[i].Blocks {
+			for k := range cards[i].Blocks[j].Findings {
+				r := &cards[i].Blocks[j].Findings[k]
+				r.Ransomware = kev[r.CVE].Ransomware
+			}
+		}
+	}
 }
 
 // noFix reports whether a fix names no release to install: the block says "No fix known yet" or "See the vendor advisory", and its link is the

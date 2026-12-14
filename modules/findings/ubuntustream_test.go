@@ -103,6 +103,8 @@ func TestUbuntuStream_TheBuildsMark(t *testing.T) {
 		{"openssh", "1:7.2p2-4ubuntu2.fips.2.8", familyFIPS},
 		{"openssh", "1:7.2p2-4ubuntu2.fips.2.8.1", familyFIPS},
 		{"openssl", "3.0.2-0ubuntu1.12+fips1", familyFIPS},
+		{"openssl", "1.1.1-1ubuntu2.fips.2.1~18.04.23.8", familyFIPS}, // a backport's suffix after the mark (18.04)
+		{"libgcrypt20", "1.12.0-2ubuntu0.1~Fips1~rc11", familyFIPS},   // "~Fips" with a release candidate (24.04)
 		{"openssl", "3.0.2-0ubuntu1.12+Fips1", familyFIPS},
 		{"openssl", "3.0.2-0ubuntu1.18", familyNone},
 		{"openssl", "3.0.2-1+fips1", familyNone},            // no Ubuntu form before the mark: another builder's

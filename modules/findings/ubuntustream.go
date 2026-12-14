@@ -77,8 +77,10 @@ func streamOfKey(key string) (pkg, stream string, ok bool) {
 }
 
 // fipsRevisionRE is a revision with the FIPS streams' mark after Ubuntu's own form: ".fips.N[.N…]" (16.04, 18.04, 20.04:
-// "4ubuntu2.fips.2.8.1") or "+fipsN[.N…]" (later releases: "0ubuntu1.12+fips1").
-var fipsRevisionRE = regexp.MustCompile(`^(.+?)(?:\.(?i:fips)\.[0-9]+(?:\.[0-9]+)*|\+(?i:fips)[0-9]+(?:\.[0-9]+)*)$`)
+// "4ubuntu2.fips.2.8.1"), with a backport's "~YY.MM.N…" after it (18.04's OpenSSL: "1ubuntu2.fips.2.1~18.04.23.8"), or "+fipsN[.N…]"
+// or "~FipsN[.N…]" with a release candidate's "~rcN" after it (later releases: "0ubuntu1.12+fips1", 24.04's libgcrypt20
+// "2ubuntu0.1~Fips1~rc11"), as the FIPS streams' fixes in Ubuntu's data are written (2026-12-14).
+var fipsRevisionRE = regexp.MustCompile(`^(.+?)(?:\.(?i:fips)\.[0-9]+(?:\.[0-9]+)*(?:~[0-9]{2}\.[0-9]{2}(?:\.[0-9]+)*)?|[+~](?i:fips)[0-9]+(?:\.[0-9]+)*(?:~rc[0-9]+)?)$`)
 
 // fipsBuild says revision rev is Ubuntu's own form with the FIPS mark after it: a build of the FIPS streams.
 func fipsBuild(rev string) bool {

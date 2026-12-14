@@ -239,8 +239,12 @@ type Affected struct {
 	LineFix string
 	// Platforms are the operating systems ("vendor:product") of NVD's "running on" condition of the entry's configuration: the
 	// environment the affected product runs on (cpeMatch vulnerable false), never an affected product itself (platformOnly). nil for
-	// none and for the CVE record's rows.
-	Platforms []string
+	// none and for the CVE record's rows. "*" (feeds PlatformsMore) ends the list when the condition holds more than those systems.
+	// PlatformsRead says feeds read the row with a reader that keeps the whole condition (feeds AffectedRow.PlatformsRead): false for a
+	// row written before (its systems may lack the condition's applications) and for the CVE record's rows. A CVE's NVD rows are written
+	// together, so beside a row with it set, a row without it is the CVE record's (runsElsewhere).
+	Platforms     []string
+	PlatformsRead bool
 	// Hardware is the hardware ("juniper:srx300"; "*" for more than feeds keeps) of NVD's "running on" condition of the entry's
 	// configuration: the OS is affected on that hardware only. HardwareRead says feeds read the row with a reader that keeps it
 	// (feeds AffectedRow.HardwareRead); false for a row written before (NVD may name hardware it does not show) and the record's rows.
@@ -336,6 +340,10 @@ type Vuln struct {
 	// affected. Read only by the closing gate (rangeProofs), which states every other version of the product unaffected; the matcher
 	// reads its own rows (Affected).
 	VendorLists []Affected
+	// VendorRecord are the rows of the CVE record its product's own CNA wrote that the match does not compare (feeds
+	// MatchRead.VendorUnread: a vendor whose versions findings reads with rules of its own, a product with a version scheme, a range
+	// in the vendor's notation): only their products and systems are read, by vendorSpeaks.
+	VendorRecord []Affected
 	// StatedUnaffected are the ranges the product's own CNA states unaffected in the CVE record (CVE JSON 5 "status": "unaffected",
 	// feeds MatchRead.Unaffected) of products the generic comparison reads: a version inside one is not affected by the vendor's word
 	// when no row that names the line may say it is affected (statedUnaffected); the closing gate reads them as such (rangeProofs).
@@ -1775,7 +1783,7 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 	}
 	m, out := judge(a, s, in, v, nil, now)
 	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
-		!describedJudge(s, in, v).decides() {
+		!describedJudge(s, in, v).decides() && !in.ruledOutByRunningOn(&v) {
 		if _, ok := distroVerdict(in, v); !ok {
 			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
@@ -1812,11 +1820,12 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 	if _, ok := statedUnaffected(in, v, nil); ok { // the vendor's own record states the version unaffected, and no row says otherwise
 		return true
 	}
-	if !nvdNames(in, v, true) || edgeLegacyRow(s, in) {
+	if edgeLegacyRow(s, in) || distroBuilt(in) && !upstreamJudges(in, v) {
 		return false
 	}
-	_, ok := distroVerdict(in, v)
-	return ok || !distroBuilt(in) || upstreamJudges(in, v)
+	// NVD's rows name the line with a range that ends, or name the product for other systems only, whatever versions they list
+	// (INV-14vr)
+	return nvdNames(in, v, true) || in.ruledOutByRunningOn(&v)
 }
 
 // nvdNames says whether an entry of NVD's list for v names the row's software (its CPE, name or alias, appliesTo) with a range
@@ -2975,7 +2984,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			continue // the row is not about this install (NA), or it only repeats a bounded row's "and earlier" (legacy NVD)
 		}
 		if af.AffectedOnly || af.Lost { // only "affected" counts from it, and only for a version it states: outside it, it neither applies nor proves
-			if t, r := in.eval(c, af.Range, in.ver, sib); t == Yes && own && versionEvidence(af) && !ar.asideOf(af) {
+			if t, r := in.eval(c, af, in.ver, sib); t == Yes && own && versionEvidence(af) && !ar.asideOf(af) {
 				if yes == nil || explainsBetter(r, *yes) {
 					yes = &r
 				}
@@ -2997,7 +3006,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 				jl.rels = append(jl.rels, e) // "12.1r": a row of another release, in a form junosRow does not read
 			}
 		}
-		t, r := in.eval(c, af.Range, in.ver, sib)
+		t, r := in.eval(c, af, in.ver, sib)
 		if t != No && (af.Range.IsZero() || af.Range.fromZero()) && everyVersion(c) {
 			every = true
 		}
@@ -3031,6 +3040,10 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			result = Unknown
 		case No:
 			decided = true
+			// a row of other systems by its running-on condition is no list of this build's releases, nor a fix it is past (INV-14vr)
+			if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {
+				break
+			}
 			if own {
 				nos = append(nos, af)
 			}

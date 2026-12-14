@@ -1,0 +1,81 @@
+{
+ "channel-version": "11.0",
+ "eol-date": "2028-11-14",
+ "releases": [
+  {
+   "release-date": "2026-11-10",
+   "release-version": "11.0.0",
+   "security": true,
+   "release-notes": "https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md",
+   "cve-list": [
+    {
+     "cve-id": "CVE-2026-70175",
+     "cve-url": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-70175"
+    },
+    {
+     "cve-id": "CVE-2026-118746",
+     "cve-url": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-118746"
+    },
+    {
+     "cve-id": "CVE-2026-118747",
+     "cve-url": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-118747"
+    }
+   ],
+   "runtime": {
+    "version": "11.0.0"
+   },
+   "aspnetcore-runtime": {
+    "version": "11.0.0"
+   }
+  },
+  {
+   "release-date": "2026-10-13",
+   "release-version": "11.0.0-rc.2",
+   "security": true,
+   "release-notes": "https://github.com/dotnet/core/blob/main/release-notes/11.0/preview/rc2/11.0.0-rc.2.md",
+   "cve-list": [
+    {
+     "cve-id": "CVE-2026-96957",
+     "cve-url": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-96957"
+    }
+   ],
+   "runtime": {
+    "version": "11.0.0-rc.2.26504.105"
+   },
+   "aspnetcore-runtime": {
+    "version": "11.0.0-rc.2.26504.105"
+   }
+  },
+  {
+   "release-date": "2026-09-08",
+   "release-version": "11.0.0-rc.1",
+   "security": true,
+   "release-notes": "https://github.com/dotnet/core/blob/main/release-notes/11.0/preview/rc1/11.0.0-rc.1.md",
+   "cve-list": [
+    {
+     "cve-id": "CVE-2026-58649",
+     "cve-url": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-58649"
+    }
+   ],
+   "runtime": {
+    "version": "11.0.0-rc.1.26425.128"
+   },
+   "aspnetcore-runtime": {
+    "version": "11.0.0-rc.1.26425.128"
+   }
+  },
+  {
+   "release-date": "2026-03-10",
+   "release-version": "11.0.0-preview.2",
+   "security": false,
+   "release-notes": "https://github.com/dotnet/core/blob/main/release-notes/11.0/preview/preview2/11.0.0-preview.2.md",
+   "cve-list": [],
+   "runtime": {
+    "version": "11.0.0-preview.2.26159.112"
+   },
+   "aspnetcore-runtime": {
+    "version": "11.0.0-preview.2.26159.112"
+   }
+  }
+ ]
+}

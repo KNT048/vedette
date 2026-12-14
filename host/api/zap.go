@@ -1,5 +1,7 @@
 package api
 
+import "strings"
+
 // zap.baseline (docs/specs/host-api.md §6.15): ZAP's passive baseline scan of one page of a verified exposure target, in a
 // one-shot container on the network vedette-zap whose only way out is the one address and port of the page.
 
@@ -67,6 +69,58 @@ const (
 	ZapMaxSkipPathLen = 200
 )
 
+// What the link guard of a ZAP run did (ZapBaselineResult.Guard, ZapActiveResult.Guard): the plan's context stays locked until
+// the guard passed its own test (armed); an error in the guard, the guard stopping (ZAP disables a script whose call fails), or more
+// URLs to leave out than it keeps locks it or ends it (error, overflow); a guard that never armed left the run's requests to the
+// page's first ones (failed); armed, but some of the URLs it left out could not be named (incomplete: core closes nothing of the
+// page). Empty: a host older than the guard.
+const (
+	ZapGuardArmed      = "armed"
+	ZapGuardFailed     = "failed"
+	ZapGuardError      = "error"
+	ZapGuardOverflow   = "overflow"
+	ZapGuardIncomplete = "incomplete"
+)
+
+// The limits of the URLs a run's link guard left out (ZapGuardSkip).
+const (
+	ZapMaxGuardSkips   = 200
+	ZapMaxGuardPathLen = 300
+)
+
+// ZapGuardURLWords are the words that, as a whole word anywhere in a URL's path or query, keep ZAP from requesting it (core reads
+// them too: an issue seen at a path with one was not looked at again). Fewer than the labels' (the AJAX spider's words): an address
+// names an article or a product ("clear", "drop" in a title), a label names an action. Measured on the URLs Common Crawl fetched
+// from 63 sites of every size: 9 of 14,935 (0.06%) have one.
+var ZapGuardURLWords = []string{
+	"delete", "remove", "reset", "drop", "destroy", "purge", "erase", "wipe", "truncate", "uninstall", "reboot", "shutdown",
+	"logout", "logoff", "signout",
+}
+
+// ZapGuardSkip is a URL of the page's own origin that the link guard kept ZAP from requesting, because its label or its address has
+// Word (one of the guard's words): Path is the URL's escaped path, with "?" and its query when it has one (the characters of a path
+// to skip, and ? & = +). Partial: the path is the root or the scanned page, which stays scanned; only a destructive form's
+// submission to it was blocked (an attack of that form did not run).
+type ZapGuardSkip struct {
+	Path    string `json:"path"`
+	Word    string `json:"word"`
+	Partial bool   `json:"partial,omitempty"`
+}
+
+// ZapGuardPathOK says path is a URL path the link guard may name: it starts with "/", at most ZapMaxGuardPathLen characters of
+// letters, digits and - . _ ~ % ! & ' , ; = : @ / ? +.
+func ZapGuardPathOK(path string) bool {
+	if !strings.HasPrefix(path, "/") || len(path) > ZapMaxGuardPathLen {
+		return false
+	}
+	for _, r := range path {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && !strings.ContainsRune("-._~%!&',;=:@/?+", r) {
+			return false
+		}
+	}
+	return true
+}
+
 // ZapBaselineArgs are the args of zap.baseline. URL is http(s)://Host[:Port]/; IP is the public IPv4 address ZAP is pinned to and
 // Port its TCP port. Kind ip: Host is the IP itself. Kind domain: Host is
 // Domain or a name under it, pinned to IP.
@@ -108,6 +162,9 @@ type ZapBaselineResult struct {
 	ReportID string `json:"report_id"`
 	Size     int64  `json:"size"`
 	ExitCode int    `json:"exit_code"`
+	// Guard is what the run's link guard did (ZapGuardArmed, ...), GuardSkipped the URLs it kept ZAP from requesting.
+	Guard        string         `json:"guard,omitempty"`
+	GuardSkipped []ZapGuardSkip `json:"guard_skipped,omitempty"`
 }
 
 // ZapActiveArgs are the args of zap.active: the page as in zap.baseline, and whether the disruptive rules run.
@@ -159,6 +216,10 @@ type ZapActiveResult struct {
 	// settings of the run (ZapSettings) where the same run without them would have: core closes no issue of one of them with this
 	// page.
 	SkippedRules []int `json:"skipped_rules,omitempty"`
+	// Guard and GuardSkipped are what the run's link guard did, as in ZapBaselineResult: one guard for both reports of a run with
+	// Passive.
+	Guard        string         `json:"guard,omitempty"`
+	GuardSkipped []ZapGuardSkip `json:"guard_skipped,omitempty"`
 	// PassiveReportID and PassiveSize are the report of the passive pass of a run with Passive (served like ReportID). Such a run that
 	// kept it answers succeeded even when its active part ended without a report: ActiveFailed then names why (CodeZapTimedOut,
 	// CodeZapFailed, CodeZapReportTooLarge), ReportID is empty and CutShort is set.

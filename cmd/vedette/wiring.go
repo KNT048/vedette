@@ -764,7 +764,7 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
 			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, DefaultUnaffected: r.DefaultUnaffected, LineFix: r.LineFix,
-				Platforms: r.Platforms, Hardware: r.Hardware, HardwareRead: r.HardwareRead, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
+				Platforms: r.Platforms, PlatformsRead: r.PlatformsRead, Hardware: r.Hardware, HardwareRead: r.HardwareRead, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
 		}
 		for _, d := range distro[v.CVE] {
 			out[i].Distro = append(out[i].Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason, AlmaOwn: d.AlmaOwn})
@@ -1105,7 +1105,7 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 	for _, c := range covers {
 		i := at[c.CVE]
 		vulns[i].LineCovers = append(vulns[i].LineCovers, findings.LineCover{Source: c.Source, Product: c.Product, Ref: c.Ref, Name: c.Name, StatedAt: c.StatedAt, Absent: c.Absent, Builds: c.Builds,
-			OnlyBuilds: c.OnlyBuilds, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed})
+			OnlyBuilds: c.OnlyBuilds, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed, NeedsRanges: c.NeedsRanges})
 		if !slices.ContainsFunc(vulns[i].LineSupport, func(l findings.LineSupport) bool { return l.Product == c.Product }) {
 			vulns[i].LineSupport = append(vulns[i].LineSupport, sup[c.Product]...)
 		}
@@ -1409,8 +1409,11 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			}
 			if row, ok := r.MatchRow(); ok {
 				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA, DefaultUnaffected: row.DefaultUnaffected,
-					LineFix: row.LineFix, Platforms: row.Platforms, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
+					LineFix: row.LineFix, Platforms: row.Platforms, PlatformsRead: row.PlatformsRead, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
 			}
+		}
+		for _, row := range read.VendorUnread { // the vendor's own rows the match does not compare: their products and systems only
+			v.VendorRecord = append(v.VendorRecord, findings.Affected{CPE: row.CPE, AffectedOnly: true, Lost: row.Lost, VendorCNA: true})
 		}
 		switch {
 		case v.Origin == feeds.OriginNVD || len(rows) == 0:

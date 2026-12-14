@@ -529,6 +529,9 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 		if err := os.WriteFile(filepath.Join(wrk, zapPlanName), []byte(zapPlanActive(p, opts)), 0o644); err != nil { //nolint:gosec // ZAP's user reads it in the container
 			return nil, fail(api.CodeZapFailed, "The host could not write the plan of the active web scan.")
 		}
+		if err := writeZapGuard(wrk, p.url); err != nil {
+			return nil, fail(api.CodeZapFailed, "The host could not write the link guard of the active web scan.")
+		}
 		argv = p.activeArgv(wrk, opts.runsAjax())
 		rules := "the disruptive rules off"
 		if pass.disruptive {
@@ -552,11 +555,18 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 		if err := os.WriteFile(filepath.Join(wrk, zapPlanName), []byte(zapPassivePlan(p)), 0o644); err != nil { //nolint:gosec // ZAP's user reads it in the container
 			return nil, fail(api.CodeZapFailed, "The host could not write the plan of the passive web scan.")
 		}
+		if err := writeZapGuard(wrk, p.url); err != nil {
+			return nil, fail(api.CodeZapFailed, "The host could not write the link guard of the passive web scan.")
+		}
 		argv = p.passiveArgv(wrk)
 		logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP passive plan, spider 1 minute, passive rules" + zapSettingsNote(p, opts) + ")")
 	}
 	res, code, err := o.zx()(ctx, binPodman, nil, argv...)
 	stopped, slow := errors.Is(context.Cause(ctx), errZapStopped), ctx.Err() != nil
+	guard, guardSkipped := zapReadGuard(wrk, p) // every result below carries what the link guard did
+	if guard != api.ZapGuardArmed {
+		logf("the web scan's link guard did not keep working, or left out URLs it could not name (" + guard + "): no issue of this page closes with this run")
+	}
 	if opts.runsAjax() {
 		ajax = zapAjaxOutcome(res.Stdout)
 	}
@@ -572,7 +582,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			}
 		} else {
 			passive = &api.ZapActiveResult{PassiveReportID: pid, PassiveSize: psize, ExitCode: code, CutShort: true, DisruptiveRules: zapDisruptiveRuleIDs(),
-				RoughRules: zapRoughRuleIDs(), SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts)}
+				RoughRules: zapRoughRuleIDs(), SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts), Guard: guard, GuardSkipped: guardSkipped}
 			zapAjaxResult(passive, ajax, mem)
 			if opts.runsAjax() { // the passive report of the regular spider's pages, written before the browser started
 				if id, size, err := o.zapKeepReportAs(wrk, zapPrePassiveReportName); err == nil {
@@ -645,7 +655,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			logf("the AJAX spider found no URL (its browser did not load the page): the page was attacked on the regular spider's pages")
 		}
 		out := api.ZapActiveResult{ReportID: id, Size: size, ExitCode: code, CutShort: cut, DisruptiveRules: zapDisruptiveRuleIDs(),
-			RoughRules: zapRoughRuleIDs(), SkippedRules: zapSkippedRules(p, opts)}
+			RoughRules: zapRoughRuleIDs(), SkippedRules: zapSkippedRules(p, opts), Guard: guard, GuardSkipped: guardSkipped}
 		zapAjaxResult(&out, ajax, mem)
 		if passive != nil {
 			out.PassiveReportID, out.PassiveSize, out.Rules = passive.PassiveReportID, passive.PassiveSize, passive.Rules
@@ -653,7 +663,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 		}
 		return out, nil
 	}
-	return api.ZapBaselineResult{ReportID: id, Size: size, ExitCode: code}, nil
+	return api.ZapBaselineResult{ReportID: id, Size: size, ExitCode: code, Guard: guard, GuardSkipped: guardSkipped}, nil
 }
 
 // zapAjaxResult writes what became of the AJAX spider into a result, with the memory the guard read and the thresholds it used.

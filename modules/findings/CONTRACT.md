@@ -479,6 +479,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   end, for a CVE on no exploited list, opens no finding (as NVD's open ranges, `viaNVD`'s bounded rule).
   `TestLineJudge_ReviewedDatabaseGolden`, `TestLineJudge_ReviewedDatabaseSilence`, `TestLineJudge_ReviewedDatabaseAlpinePackage`,
   `TestLineJudge_ReviewedDatabaseLastAffectedIsNoFix`, `TestLineJudge_ReviewedDatabaseUnproved`, `TestLineJudge_ReviewedDatabaseOrigin`.
+  A source listing `fixed_release` (Microsoft's .NET release data, feeds `dotnet-releases`, rank `vendor`) states one way that a release
+  line is fixed from a release on: a plain release of the line at or past the row's fix is fixed (a vendor's proof, `ProofFixedAt` from
+  the fix on the line), one below it is not stated (never affected: Microsoft's list of a release's fixes also holds the SDK's CVEs,
+  CVE-2026-58649 in 8.0.31), and the line counts as listed. Its fix holds only when no NVD row (or the record's, where NVD has none)
+  covers the version, as a reviewed database's. Its convention rows (`explicit` false) hold as every convention does (fresh, not older
+  than the CVE, no NVD row covering the version, never a proof) and, with line-sources.json `convention_needs_ranges`
+  (`LineCover.NeedsRanges`), only where an NVD or record row names the product (`productRows`): a CVE no one else assessed is not decided
+  by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
@@ -1468,6 +1476,45 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
   `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
   `oNVDPlatform`).
+- **INV-14vr** NVD's "running on" condition speaks for the systems it names (matcher `swInfo.eval`, closing gate `rangeProofs`;
+  `runsElsewhere`). NVD writes a product affected only on some operating systems either in the product's CPE (`target_sw`: INV-14v)
+  or as a configuration that ANDs the vulnerable product with non-vulnerable operating-system entries ("Chrome running on Android").
+  feeds keeps those systems with the row (`Affected.Platforms`; "*" last when the condition holds anything else: an application, a
+  negated node, a name it cannot read, more systems than it keeps, hardware in the systems' own node) and whether its reader kept the whole condition
+  (`PlatformsRead`; feeds CONTRACT, NVD's running-on systems). Such a row is about builds for other systems only when all of these hold:
+  - feeds read the row with the reader that keeps the whole condition, and the condition names systems alone (no "*");
+  - every system it names is surely one family (`runningOnFamily`: Microsoft's "windows..." products, macOS, iOS and iPadOS,
+    Android, the Linux kernel and the common distributions' OS names), and none is the line's family or one whose builds run on it
+    (`platformsMeet`: an iOS build on a Mac). Chrome OS, Fuchsia, tvOS, watchOS, macOS Server, a network system (Cisco's "ios" is no
+    iPhone OS, Junos, FortiOS) or any other name keeps the row as it is;
+  - the line's system is the one the device's own agent reports (`osReported`: never a system a person set or a guess, in the
+    matcher too), and the line's own CPE states no system;
+  - a line read from a package database is on a Linux device (on another system such a package runs in a Linux environment beside
+    it: WSL, a container), and a distribution's build (`distroBuilt`: its package, the kernel it builds) is one NVD's rows judge
+    (`upstreamJudges`), as `nvdReaches` reads them: otherwise its distribution's data alone judges it;
+  - the CVE is on no exploited list: an exploited CVE's rows read as before, and a person decides;
+  - every NVD row of the CVE that names the row's product or the line is about other systems too (its running-on condition as read
+    here, or its `target_sw`: `otherSystem`). Where NVD gives a row for the device's system, its configurations for other systems
+    may name release lines that row lacks (".NET 10" on macOS and Linux only, beside ".NET 8 and 9" on Windows), so every row reads
+    as before;
+  - the product's own CNA does not speak for the product beside NVD's condition (`vendorSpeaks`: the vendor's word ranks above
+    NVD's): no row of the CVE record from the product's own CNA (`VendorCNA`; NVD's rows are told apart by `PlatformsRead`) names
+    the row's product, the line's, or a product near either (`nearRowsApart`'s rule of names: ".NET 10.0 runtime" beside NVD's
+    ".net") without being limited to a system the device does not run (`otherSystem`), nor was such a row lost. Its rows the match
+    does not compare count too (`Vuln.VendorRecord`: a vendor findings reads with rules of its own, a range in its notation, and the
+    "X lessThan X" rows feeds sets aside beside NVD's). A record that names no such product says nothing of it, and NVD's condition
+    decides, unless the product's own vendor wrote it (NVD's row `VendorCNA`: the record's assigner is the vendor of NVD's product):
+    its record names the product, so no row of it naming one is a word the record reader left out (a group of more rows than it
+    keeps, or of versions it cannot read on entries each limited to some systems), and the row reads as before.
+  Then the matcher reads the row as not applying (No), whatever versions it lists: such rows reach the line through NVD's list
+  (`nvdReaches`, `viaNVD`: `ruledOutByRunningOn`) even when they name exact releases only, and `decide` does not read them as a list
+  of the build's releases that leaves the version undecided (`exactListProves`) nor as a fix it is past; the readings that take a row's fix or affected span as the line's own skip it
+  as they skip a `target_sw` row of another system (`otherSystemRow`: `unlistedLine` and the aside reader's `lineFix`;
+  and the gate's `lineAfterFix`); and when every NVD row naming the line is such a row or one `platformApart` rules out,
+  none lost, the gate has INV-14v's `ProofOtherPlatform` of NVD's format (`Except` the rows' families), noted as read from the
+  systems the product runs on. A row written before the reader kept the whole condition never is one, so nothing changes until NVD's
+  rows are read again. `TestGateShadow_NVDRunningOnOtherSystems`, `TestGateShadow_NVDRunningOnMore`,
+  `TestRunsElsewhere_APackageOnlyOnLinux`, `TestLineAfterFix_RowsOfOtherSystemsProveNothing`, `TestRunningOnFamily`.
 - **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A row of such a list read beside NVD's rows is never set aside by NVD's fix of a line (INV-4a). A record
   every entry of which for the product comes from the product's own CNA with `defaultStatus` "unaffected" (feeds reads it as a
   complete list: `Affected.VendorList`; a third party's "unaffected" is read as unknown, an ADP's is never read so) lists every
@@ -1553,6 +1600,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   source of the product states a fixed release for the version's own part of it and none of those rows holds the version
   (`lineFixStated`: a vendor's row of the version's release line; a reviewed database's agreeing ranges that span the version's major
   version; never while the line sources' own verdict is affected, not public yet or held by a clash; `TestPastAffected_ReviewedDatabaseFix`).
+  Never where a line source of the product states, on the version's own release line, a fix above the version or one it cannot compare
+  (`laterFixStated`: a source above NVD says the version may still be affected, and a one-way fixed release states no verdict below its
+  fix; NVD's rows of CVE-2026-118747 end at 8.0.2 on .NET 8.0, Microsoft fixed 8.0 in 8.0.34; `TestPastAffected_LaterFixStated`).
   A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
   and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
   release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it

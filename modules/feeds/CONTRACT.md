@@ -416,6 +416,24 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   started and this one finished marks nothing, so the next pull walks again; a box whose rows this reader wrote owes none.
   `TestParseNVD_KeepsTheHardwareOfARunningOnCondition`, `TestNVDHardware_StoredAndReadWithTheRow`,
   `TestNVDHardware_AWalkIsOwedOnceForRowsWrittenBefore`, `TestNVDHardware_AWalkAnOlderBuildStartedIsReadAgain`.
+  NVD's operating systems of a configuration's "running on" condition (`NVDRecord.Platforms`, `feeds_cve_range.platforms`: the
+  vendor:product of each operating-system CPE, at most `nvdMaxPlatforms`) end with `PlatformsMore` ("*") when the condition holds
+  anything else: an application the product runs with, a negated node, a name the reader cannot read, more systems than it keeps, or
+  hardware in the systems' own node ("on Windows or on device H"), so a list of systems is never read as the whole environment when it is not; hardware is kept apart, as above. A row this reader
+  wrote has `platforms_read` 1 (`Range.PlatformsRead`, `AffectedRow.PlatformsRead`, `KevAffected`, `Range.MatchRow`); a row
+  written before reads it NULL (its systems may lack the condition's applications), and a stored value that does not read is
+  `["*"]` for a row read whole and none for one written before. Findings rules out a row whose condition names only systems of other
+  families than the device's agent reports (findings INV-14vr). A record whose condition's systems changed is news
+  (`sameNVDRanges`), and so is one read again whose row was written before with systems in its condition; neither the mark nor the
+  flag stamps the row (`readChunkRanges`), so the reader's change does not make every kept match and research look changed (the
+  match reads the rows themselves). The brief lists the systems without the mark. `nvdReader` is "nvd-3": a box with an NVD row
+  written before (`hardware` or `platforms_read` NULL) reads NVD's whole set once (`walkReaderOwed`), as for the hardware. So that
+  the vendor's word on its product's systems still ranks above NVD's condition, `MatchReads` hands findings the rows of the
+  product's own CNA that the generic comparison does not read (`MatchRead.VendorUnread`, as `Range.RecordRow` names them: a vendor
+  findings reads with rules of its own, a range in the vendor's notation, and beside NVD's rows the "X lessThan X" rows
+  `describedAside` sets aside), for their names and systems only.
+  `TestParseNVD_MarksARunningOnConditionWithMoreThanSystems`, `TestNVDPlatforms_StoredAndReadWithTheRow`,
+  `TestNVDPlatforms_AWholeReadIsOwedForRowsWrittenBefore`, `TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead`.
   When the reader cannot keep an entry of a product (it gives no generic row: an "unspecified", "n/a" or unknown-status version and no
   defaultStatus, or the product's entries do not read; or an affected version of it names no version beside its ranges), every
   generic row of that product in the record, named by its CPE or by its own words (`lostKey`), is stored with version_type
@@ -628,6 +646,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   its data names no fix of, findings M-13), and its proof then speaks for the upstream build only: the closing gate holds such a
   package (`origin_other_build`), as it holds NVD's word on it. `TestParseOSVGo_Caddy`,
   `TestParseOSVGo_ReviewedAndWhole`, `TestOSVUnion`, `TestParseOSVGo_ArchiveFailsClosed`, `TestOSVGoPull`.
+  Microsoft's .NET release metadata (`dotnet-releases`, on by default, every 24 hours, rank `vendor`, listed `fixed_release`, absent
+  `unknown`, `convention_needs_ranges`; `lines_dotnet.go`) is `releases-index.json` and, one after another, the `releases.json` it names
+  for each channel whose end of support (or latest release) is less than three years old, whatever the devices run. Every channel of
+  the index must be a release channel ("8.0") whose file is on the index's own scheme, host and path, at most eight are read, and every
+  file must read (each plain release of the channel with its day and the runtime and ASP.NET Core runtime versions of the channel;
+  previews and release candidates are skipped), or the pull fails and keeps what is stored: a CVE's first listing read from part of the
+  channels would be dated wrong. For `dotnet` (the runtime's version) and `aspnet-core` (the ASP.NET Core runtime's), each channel that
+  lists a CVE in a release is a row `fixed` from the highest version of its releases that list it (`explicit` 1; `fixed_release` is one
+  way: below it nothing is stated, as a release's list also holds the SDK's CVEs); a channel read that never lists the CVE but has a
+  release the day it was first listed (D) is a convention row (`unaffected`, `explicit` 0) when its support ends more than 30 days after
+  D (9.0.23, 9.0's last release, did not list CVE-2026-118747, which affected 9.0) and no channel not read has a release on or after D.
+  A statement is dated D and links the release notes of the first release that lists the CVE. `TestDotnetStatements_RealDays`,
+  `TestDotnetParse_FailsClosed`, `TestDotnetPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

@@ -1275,7 +1275,7 @@ func (a findingsFeeds) distroFresh(ctx context.Context) (map[string]findings.Dis
 	}
 	out := make(map[string]findings.DistroFresh, len(got))
 	for d, f := range got {
-		out[d] = findings.DistroFresh{Releases: f.Releases, ContentAt: f.ContentAt, Listed: f.Listed}
+		out[d] = findings.DistroFresh{Releases: f.Releases, ContentAt: f.ContentAt, Listed: f.Listed, Docs: f.Docs, NamesAny: f.NamesAny}
 	}
 	if c := a.cache; c != nil {
 		c.mu.Lock()

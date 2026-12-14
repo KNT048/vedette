@@ -134,8 +134,17 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   products are skipped) and whose component's purl an rpm binary package (source and debug packages skipped). It keeps, under distro
   `rhel` and the major release, fixed with the build's epoch:version-release (a module stream's build keeps its stream's mark), not
   affected and affected (`open`) of the release's package with no version, with Red Hat's reason in `DistroReasons`'s words (`vexReason`:
-  Fix deferred `postponed`, Will not fix `ignored`, Out of support scope `end_of_life`, Affected none); under investigation keeps
-  nothing, nor does an unfixed statement of a module stream's package or of one build. Every binary package's rows of a document read
+  Fix deferred `postponed`, Will not fix `ignored`, Out of support scope `end_of_life`, Affected none); a release's word on a package
+  that is only "under investigation" is kept as a triage row (`feeds_distro_triage`, distro `rhel`, migration 0019; beside another word
+  it is a disagreement and none is kept); an unfixed statement of a module stream's package or of one build keeps nothing.
+  The document's releases of Red Hat Enterprise Linux (`vexNamedReleases`: any product family, package, status and release, by the
+  platform's CPE; a status whose product is a platform counts by its own) are kept per CVE in `vexMemory.Named` (an empty list: names
+  none; no entry: not read by this code, so `vexDue` reads the held document once more) only while the document is held at the copy the
+  list names; `DistroFresh` answers for `rhel` from it when the feed is fresh (`FreshDistro.Docs`, `.NamesAny`, `.Listed` for
+  `RHELFreshReleases`, content time the earlier of `vexMemory.ListAt` and the latest change among the documents held), which findings
+  reads for INV-14's Red Hat rule (`rhelUnlisted`). `TestParseRedHatVEX_NamedReleases`, `TestVexDue_ReadsAHeldDocumentThatHasNoNamedReleases`,
+  `TestDistroFresh_RedHatFamily`, `TestRedHatVEXPull_ReadsHeldDocumentsAgainForTheirReleases`,
+  `TestRedHatVEXPull_UnderInvestigationIsATriageRow`, `TestMigration0019_TriageRowsMayBeRedHats`. Every binary package's rows of a document read
   are kept, not only the devices' packages: a device's new package then needs no document read again (about 25 rows a document; about
   65,000 for the 2,900 documents a test box keeps, 2026-12-14). Its rows are kept for no package, so it takes no part in `DistroKept`,
   `distroPartial` or `distroWindowWaits`, and its first load holds back no finding nor keeps a question waiting (`DistroFirstLoad`,

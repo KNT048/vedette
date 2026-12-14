@@ -191,7 +191,8 @@ func TestParseRedHatVEX_Cases(t *testing.T) {
 		{"a module stream's unfixed statements", []vexStmt{aff("red_hat_enterprise_linux_9", rhel9, "pkg:rpm/redhat/nginx?rpmmod=nginx:1.24", "none_available|Fix deferred"),
 			na("red_hat_enterprise_linux_9", rhel9, "pkg:rpm/redhat/cargo?rpmmod=rust-toolset:rhel8")}, nil, 0},
 		{"one build's statement", []vexStmt{na("AppStream-9.9.0.Z.MAIN", rhel9App, "pkg:rpm/redhat/httpd@2.4.62-13.el9_9.10?arch=x86_64")}, nil, 0},
-		{"under investigation", []vexStmt{{list: "under_investigation", plat: "red_hat_enterprise_linux_9", cpe: rhel9, purl: widget}}, nil, 0},
+		{"under investigation", []vexStmt{{list: "under_investigation", plat: "red_hat_enterprise_linux_9", cpe: rhel9, purl: widget}},
+			[]string{"9 widget under_investigation"}, 0},
 		{"under investigation beside not affected", []vexStmt{{list: "under_investigation", plat: "red_hat_enterprise_linux_9", cpe: rhel9, purl: widget},
 			na("red_hat_enterprise_linux_8", rhel8, widget), na("AppStream-9.9.0.Z.MAIN", rhel9App, widget)}, []string{"8 widget not_affected"}, 0},
 		{"fixed beside affected: the release disagrees; a module fix stands", []vexStmt{fixed("AppStream-9.4.0.Z.MAIN", rhel9App, widgetFix),
@@ -305,7 +306,7 @@ func FuzzParseRedHatVEX(f *testing.F) {
 			return
 		}
 		for _, r := range res.Rows {
-			okStatus := r.Status == DistroFixed && rpmFixed(r.Fixed) || (r.Status == DistroNotAffected || r.Status == DistroOpen) && r.Fixed == ""
+			okStatus := r.Status == DistroFixed && rpmFixed(r.Fixed) || (r.Status == DistroNotAffected || r.Status == DistroOpen || r.Status == DistroTriage) && r.Fixed == ""
 			if r.Distro != DistroRHEL || r.Release != "8" && r.Release != "9" || !rpmPackageRE.MatchString(r.Package) || r.CVE != cve || !okStatus ||
 				r.Reason != "" && (r.Status != DistroOpen || !slices.Contains(DistroReasons, r.Reason)) {
 				t.Fatalf("row %+v", r)
@@ -980,5 +981,280 @@ func TestRedHatVEXPull_TheReadingEndsBeforeThePullsDeadline(t *testing.T) {
 	mem, err := vexMemoryOf(t.Context(), e.db.Reader())
 	if f := e.feed(redhatVEXFeedID); err != nil || f.Status != "ok" || mem.Read["CVE-2024-6387"] == "" || mem.Owed != 1 || len(mem.Retry) != 0 {
 		t.Fatalf("the pull's deadline: %+v, memory %+v %v", f, mem, err)
+	}
+}
+
+// vexPlatformDoc is a document whose status statement names a platform product itself (no relationship), by its CPE.
+func vexPlatformDoc(cve, cpe string) string {
+	return `{"document":{"category":"csaf_vex","tracking":{"id":"` + cve + `"}},"product_tree":{"branches":[{"category":"product_name","name":"p",` +
+		`"product":{"name":"p","product_id":"P","product_identification_helper":{"cpe":"` + cpe + `"}}}]},` +
+		`"vulnerabilities":[{"cve":"` + cve + `","product_status":{"known_not_affected":["P"]}}]}`
+}
+
+// The releases of Red Hat Enterprise Linux a document names, in any product family, package, status and release (not only the 8 and 9
+// the rows are kept for): the real documents', and synthetic ones for the families and the layered products. A document of a layered
+// product names none (an empty list, not nil: "read, names none").
+func TestParseRedHatVEX_NamedReleases(t *testing.T) {
+	t.Parallel()
+	for cve, want := range map[string][]string{"CVE-2024-6387": {"7", "8", "9", "10"}, "CVE-2026-119374": {"8", "9", "10"},
+		"CVE-2026-28386": {"8", "9", "10"}, "CVE-2026-62899": {"8", "9"}} {
+		_, named, err := parseRedHatVEX(strings.NewReader(vexFixture(t, cve)), cve, "", newTally())
+		if err != nil || !slices.Equal(named, want) {
+			t.Errorf("%s: %v %v, want %v", cve, named, err, want)
+		}
+	}
+	const cve = "CVE-2026-90100"
+	widget := "pkg:rpm/redhat/widget"
+	stmt := func(list, plat, cpe, rel string) vexStmt {
+		return vexStmt{list: list, plat: plat, cpe: cpe, purl: widget, rel: rel}
+	}
+	for _, c := range []struct {
+		name  string
+		doc   string
+		named []string
+	}{
+		{"releases 5 to 7 only", vexDocOf(cve, stmt("known_not_affected", "5", "cpe:/o:redhat:enterprise_linux:5", ""),
+			stmt("known_affected", "6", "cpe:/o:redhat:enterprise_linux:6::server", ""), stmt("fixed", "7", "cpe:/o:redhat:enterprise_linux:7::server", "")),
+			[]string{"5", "6", "7"}},
+		{"extended support and extras families", vexDocOf(cve, stmt("known_not_affected", "a", "cpe:/a:redhat:rhel_eus:9.2::appstream", ""),
+			stmt("known_not_affected", "b", "cpe:/o:redhat:rhel_els:7", ""), stmt("known_not_affected", "c", "cpe:/a:redhat:rhel_e4s:9.0::baseos", ""),
+			stmt("known_not_affected", "d", "cpe:/a:redhat:rhel_aus:8.4::appstream", ""), stmt("known_not_affected", "e", "cpe:/a:redhat:rhel_tus:8.8::baseos", ""),
+			stmt("known_not_affected", "f", "cpe:/a:redhat:rhel_extras_rt:7", ""), stmt("known_not_affected", "g", "cpe:/a:redhat:enterprise_linux_eus:8.6", "")),
+			[]string{"7", "8", "9"}},
+		{"layered products and containers only", vexDocOf(cve, stmt("known_affected", "a", "cpe:/a:redhat:ansible_automation_platform:2.5::el9", ""),
+			stmt("known_affected", "b", "cpe:/a:redhat:openshift_ai:2.16::el9", ""), stmt("known_affected", "c", "cpe:/a:redhat:rhel_software_collections:3", ""),
+			stmt("known_affected", "d", "", "")), []string{}},
+		{"a relationship of any category counts by its platform", vexDocOf(cve, stmt("known_not_affected", "a", "cpe:/o:redhat:enterprise_linux:6", "installed_on")),
+			[]string{"6"}},
+		{"a platform itself counts by its own product", vexPlatformDoc(cve, "cpe:/o:redhat:enterprise_linux:7"), []string{"7"}},
+		{"any status counts", vexDocOf(cve, stmt("under_investigation", "a", "cpe:/o:redhat:enterprise_linux:8", ""),
+			stmt("recommended", "b", "cpe:/o:redhat:enterprise_linux:10.1", "")), []string{"8", "10"}},
+		{"a document with no statement", `{"document":{"category":"csaf_vex","tracking":{"id":"` + cve + `"}},"vulnerabilities":[{"cve":"` + cve + `"}]}`, []string{}},
+	} {
+		_, named, err := parseRedHatVEX(strings.NewReader(c.doc), cve, "", newTally())
+		if err != nil || named == nil || !slices.Equal(named, c.named) {
+			t.Errorf("%s: %#v %v, want %#v", c.name, named, err, c.named)
+		}
+	}
+}
+
+// A document held at its current copy with no record of the releases it names is due once more (kept for the pull's usual limit and
+// order); one with the record, and one whose copy was skipped, is not.
+func TestVexDue_ReadsAHeldDocumentThatHasNoNamedReleases(t *testing.T) {
+	t.Parallel()
+	listed := map[string]string{"CVE-2026-10001": "t1", "CVE-2026-10002": "t1", "CVE-2026-10003": "t1", "CVE-2026-10004": "t2", "CVE-2024-10005": "t1"}
+	mem := newVEXMemory("u")
+	mem.Read = map[string]string{"CVE-2026-10001": "t1", "CVE-2026-10002": "t1", "CVE-2026-10003": "t1", "CVE-2026-10004": "t1", "CVE-2024-10005": "t1"}
+	mem.Named = map[string][]string{"CVE-2026-10001": {}, "CVE-2026-10002": {"9"}}
+	mem.Skip = map[string]string{"CVE-2026-10003": "t1"}
+	got := vexDue([]string{"CVE-2026-10001", "CVE-2026-10002", "CVE-2026-10003", "CVE-2026-10004", "CVE-2024-10005"}, listed, mem,
+		map[string]bool{"CVE-2024-10005": true})
+	if wantGot := []string{"CVE-2024-10005", "CVE-2026-10004"}; !slices.Equal(got, wantGot) {
+		t.Fatalf("due %v, want %v (KEV first, then the newest IDs)", got, wantGot)
+	}
+	delete(mem.Named, "CVE-2026-10001")
+	got = vexDue([]string{"CVE-2026-10001", "CVE-2026-10002"}, listed, mem, nil)
+	if !slices.Equal(got, []string{"CVE-2026-10001"}) {
+		t.Fatalf("due %v, want the held document with no record", got)
+	}
+}
+
+// vexNamedEnv is a pull env of redhat-vex with one Red Hat family device, and the documents of four CVEs the feed keeps: OpenSSL's
+// real one (names RHEL 8, 9 and 10), nginx's synthetic one naming RHEL 7 only, one naming a layered product only, and the exploited
+// list's real one (7, 8, 9, 10). It has pulled them all.
+func vexNamedEnv(t *testing.T) (*env, *origin, map[string]string) {
+	t.Helper()
+	e, o, inv := vexEnv(t)
+	vexCatalogue(t, e, "CVE-2026-90010", "2026-10-01", "a", "openssl", "openssl")
+	inv.got = map[string]map[string]bool{DistroRHEL: {"openssl": true}}
+	inv.rel = map[string]map[string]bool{DistroRHEL: {"9": true}}
+	listed := map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00", "CVE-2026-28386": "2026-11-20T00:00:00+00:00",
+		"CVE-2026-42946": "2026-11-24T10:51:46+00:00", "CVE-2026-90010": "2026-11-22T00:00:00+00:00", "CVE-2026-99999": "2026-12-05T00:00:00+00:00"}
+	vexList(o, `"l1"`, listed)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	vexServe(t, o, "CVE-2026-28386", listed)
+	serve := func(cve, doc string) {
+		o.serve(vexPath(cve), func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, doc) })
+	}
+	serve("CVE-2026-42946", vexDocOf("CVE-2026-42946", vexStmt{list: "known_not_affected", plat: "7", cpe: rhel7, purl: "pkg:rpm/redhat/nginx"}))
+	serve("CVE-2026-90010", vexDocOf("CVE-2026-90010", vexStmt{list: "known_affected", plat: "a", cpe: "cpe:/a:redhat:openshift_ai:2.16::el9", purl: "pkg:rpm/redhat/openssl"}))
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	return e, o, listed
+}
+
+// DistroFresh answers for the Red Hat family from what the feed remembers of its documents: the CVEs held at their current copy
+// (Docs), those whose document names some release of Red Hat Enterprise Linux (NamesAny), and per release those that name it (Listed);
+// the content time is the latest change among the documents held (the list's newest row is later still). A document whose newer copy
+// the box could not read is not held. The feed not fresh (old pull, off, given up) or the memory of another address gives no entry.
+func TestDistroFresh_RedHatFamily(t *testing.T) {
+	t.Parallel()
+	e, o, listed := vexNamedEnv(t)
+	ctx := t.Context()
+	st := e.svc.st
+	got, err := st.DistroFresh(ctx, e.clock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fd, ok := got[DistroRHEL]
+	if !ok {
+		t.Fatalf("no entry: %+v", got)
+	}
+	has := func(set interface{ Has(string) bool }, want map[string]bool) {
+		t.Helper()
+		for c, w := range want {
+			if set.Has(c) != w {
+				t.Errorf("%s: held %v, want %v", c, set.Has(c), w)
+			}
+		}
+	}
+	if !slices.Equal(fd.Releases, RHELFreshReleases) || !slices.Equal(fd.Releases, []string{"8", "9"}) {
+		t.Errorf("releases %v", fd.Releases)
+	}
+	has(fd.Docs, map[string]bool{"CVE-2024-6387": true, "CVE-2026-28386": true, "CVE-2026-42946": true, "CVE-2026-90010": true, "CVE-2026-99999": false})
+	has(fd.NamesAny, map[string]bool{"CVE-2024-6387": true, "CVE-2026-28386": true, "CVE-2026-42946": true, "CVE-2026-90010": false})
+	has(fd.Listed["9"], map[string]bool{"CVE-2024-6387": true, "CVE-2026-28386": true, "CVE-2026-42946": false, "CVE-2026-90010": false})
+	has(fd.Listed["8"], map[string]bool{"CVE-2024-6387": true, "CVE-2026-28386": true, "CVE-2026-42946": false, "CVE-2026-90010": false})
+	if want, _ := time.Parse(time.RFC3339, "2026-11-26T12:59:10Z"); !fd.ContentAt.Equal(want) {
+		t.Errorf("content time %v, want the latest change among the documents held, %v", fd.ContentAt, want)
+	}
+	stamp, err := st.DistroFreshStamp(ctx)
+	if err != nil || !strings.Contains(stamp, redhatVEXFeedID+"=") {
+		t.Errorf("stamp %q %v: the feed's pull must change it", stamp, err)
+	}
+	// a pull changes the stamp
+	e.setNow(e.clock().Add(time.Hour))
+	if err := e.svc.Fetch(ctx, redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if s2, _ := st.DistroFreshStamp(ctx); s2 == stamp {
+		t.Errorf("the stamp did not change with a pull: %q", s2)
+	}
+	// a newer copy of a document the box cannot read: not held at its current copy (and not named), the others still are
+	listed["CVE-2026-28386"] = "2026-12-01T00:00:00+00:00"
+	vexList(o, `"l2"`, listed)
+	o.serve(vexPath("CVE-2026-28386"), func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "busy", http.StatusServiceUnavailable) })
+	if err := e.svc.Fetch(ctx, redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = st.DistroFresh(ctx, e.clock()); err != nil {
+		t.Fatal(err)
+	}
+	has(got[DistroRHEL].Docs, map[string]bool{"CVE-2026-28386": false, "CVE-2024-6387": true, "CVE-2026-42946": true})
+	// stale: the last good pull is older than DistroFreshAge
+	if got, err = st.DistroFresh(ctx, e.clock().Add(DistroFreshAge)); err != nil || got[DistroRHEL].Releases != nil {
+		t.Errorf("a stale pull: %+v %v", got[DistroRHEL], err)
+	}
+	// off, or given up
+	for _, q := range []string{`UPDATE feeds_source SET enabled = 0 WHERE id = 'redhat-vex'`,
+		fmt.Sprintf(`UPDATE feeds_source SET enabled = 1, failures = %d WHERE id = 'redhat-vex'`, DistroGiveUpFailures)} {
+		write(t, e.db, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q); return err })
+		if got, err = st.DistroFresh(ctx, e.clock()); err != nil || got[DistroRHEL].Releases != nil {
+			t.Errorf("%s: %+v %v", q, got[DistroRHEL], err)
+		}
+	}
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET failures = 0 WHERE id = 'redhat-vex'`)
+		return err
+	})
+	write(t, e.db, func(tx *sql.Tx) error { // a memory of another address is not used
+		m, err := vexMemoryOf(ctx, tx)
+		if err != nil {
+			return err
+		}
+		m.URL = "https://example.invalid/changes.csv"
+		return saveVEXMemory(ctx, tx, m, e.clock())
+	})
+	if got, err = st.DistroFresh(ctx, e.clock()); err != nil || got[DistroRHEL].Releases != nil {
+		t.Errorf("another address: %+v %v", got[DistroRHEL], err)
+	}
+}
+
+// A box that held documents before the releases were recorded reads each of them once more, at the pull's usual limit: the memory
+// without the record gives no entry, and the next pull asks for the held documents (and for nothing else) and brings it back.
+func TestRedHatVEXPull_ReadsHeldDocumentsAgainForTheirReleases(t *testing.T) {
+	t.Parallel()
+	e, o, _ := vexNamedEnv(t)
+	ctx := t.Context()
+	asked := docsAsked(o)
+	write(t, e.db, func(tx *sql.Tx) error {
+		m, err := vexMemoryOf(ctx, tx)
+		if err != nil {
+			return err
+		}
+		m.Named, m.ListAt = nil, ""
+		return saveVEXMemory(ctx, tx, m, e.clock())
+	})
+	if got, err := e.svc.st.DistroFresh(ctx, e.clock()); err != nil || len(got[DistroRHEL].Releases) != 0 {
+		t.Fatalf("a memory with no record: %+v %v", got[DistroRHEL], err)
+	}
+	if err := e.svc.Fetch(ctx, redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if n := docsAsked(o) - asked; n != 4 {
+		t.Errorf("%d documents asked again, want the 4 held", n)
+	}
+	mem, err := vexMemoryOf(ctx, e.db.Reader())
+	if err != nil || len(mem.Named) != 4 || mem.Named["CVE-2026-90010"] == nil || len(mem.Named["CVE-2026-90010"]) != 0 || !slices.Equal(mem.Named["CVE-2026-42946"], []string{"7"}) {
+		t.Errorf("memory %+v %v", mem.Named, err)
+	}
+	asked = docsAsked(o)
+	if err := e.svc.Fetch(ctx, redhatVEXFeedID); err != nil || docsAsked(o) != asked {
+		t.Errorf("held documents with their releases asked again: %v", err)
+	}
+	// a read document that is gone loses its entry and its read: its statements stop counting
+	e.setNow(e.clock().Add(time.Hour))
+	write(t, e.db, func(tx *sql.Tx) error {
+		m, err := vexMemoryOf(ctx, tx)
+		if err != nil {
+			return err
+		}
+		delete(m.Named, "CVE-2026-42946")
+		return saveVEXMemory(ctx, tx, m, e.clock())
+	})
+	o.serve(vexPath("CVE-2026-42946"), func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	if err := e.svc.Fetch(ctx, redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if mem, _ = vexMemoryOf(ctx, e.db.Reader()); mem.Read["CVE-2026-42946"] != "" || mem.Skip["CVE-2026-42946"] == "" {
+		t.Errorf("a gone document: read %q, skip %q", mem.Read["CVE-2026-42946"], mem.Skip["CVE-2026-42946"])
+	}
+	if _, in := mem.Named["CVE-2026-42946"]; in {
+		t.Errorf("a gone document keeps its releases")
+	}
+}
+
+// A release's word that is only "under investigation" is kept as a triage row of the Red Hat family (feeds_distro_triage), which
+// findings reads as waiting for Red Hat's word.
+func TestRedHatVEXPull_UnderInvestigationIsATriageRow(t *testing.T) {
+	t.Parallel()
+	e, o, inv := vexEnv(t)
+	inv.got = map[string]map[string]bool{DistroRHEL: {"openssl": true}}
+	inv.rel = map[string]map[string]bool{DistroRHEL: {"9": true}}
+	listed := map[string]string{"CVE-2024-6387": "2026-11-26T12:59:10+00:00", "CVE-2026-28386": "2026-11-20T00:00:00+00:00"}
+	vexList(o, `"l1"`, listed)
+	vexServe(t, o, "CVE-2024-6387", listed)
+	o.serve(vexPath("CVE-2026-28386"), func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, vexDocOf("CVE-2026-28386", vexStmt{list: "under_investigation", plat: "9", cpe: rhel9, purl: "pkg:rpm/redhat/openssl"}))
+	})
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if n := rowsOf(t, e.db, "feeds_distro_triage"); n != 1 {
+		t.Fatalf("%d triage rows, want 1", n)
+	}
+	rows, err := e.svc.st.DistroFixesFor(t.Context(), []string{"CVE-2026-28386"})
+	if want := (DistroFix{Distro: DistroRHEL, Release: "9", Package: "openssl", CVE: "CVE-2026-28386", Status: DistroTriage}); err != nil || !slices.Equal(rows["CVE-2026-28386"], []DistroFix{want}) {
+		t.Fatalf("findings reads %v %v", rows, err)
+	}
+	// the document says something else later: the triage row goes
+	listed["CVE-2026-28386"] = "2026-12-01T00:00:00+00:00"
+	vexList(o, `"l2"`, listed)
+	o.serve(vexPath("CVE-2026-28386"), func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, vexDocOf("CVE-2026-28386", vexStmt{list: "known_not_affected", plat: "9", cpe: rhel9, purl: "pkg:rpm/redhat/openssl"}))
+	})
+	if err := e.svc.Fetch(t.Context(), redhatVEXFeedID); err != nil || rowsOf(t, e.db, "feeds_distro_triage") != 0 {
+		t.Fatalf("after the next copy: %v, %d triage rows", err, rowsOf(t, e.db, "feeds_distro_triage"))
 	}
 }

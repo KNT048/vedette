@@ -744,7 +744,14 @@ type FreshDistro struct {
 	Releases  []string
 	ContentAt time.Time
 	Listed    map[string]cveset.Set
+	// Docs and NamesAny are for DistroRHEL only: the CVEs whose Red Hat document the box holds at its current copy and read with the
+	// releases it names (vexMemory.Named), and those of them whose document names some release of Red Hat Enterprise Linux
+	// (any product family, any release). Listed then holds, for each of RHELFreshReleases, the CVEs whose document names it.
+	Docs, NamesAny cveset.Set
 }
+
+// RHELFreshReleases are the releases of the Red Hat family DistroFresh answers for (FreshDistro.Releases of DistroRHEL).
+var RHELFreshReleases = []string{"8", "9"}
 
 // DistroFresh is, per distribution of distroRowFeeds every feed of which is on, not given up (fewer than DistroGiveUpFailures
 // failures in a row) and had a good pull less than DistroFreshAge before now, what those feeds' files list (feeds_distro_listed, as
@@ -758,9 +765,10 @@ func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string]Fres
 		enabled  bool
 		failures int
 		success  sql.NullString
+		url      string
 	}
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, enabled, failures, last_success FROM feeds_source WHERE builtin = 1 AND id IN (?, ?, ?)`,
-		ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, enabled, failures, last_success, url FROM feeds_source WHERE builtin = 1 AND id IN (?, ?, ?, ?)`,
+		ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, redhatVEXFeedID)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
 	}
@@ -768,7 +776,7 @@ func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string]Fres
 	for rows.Next() {
 		var id string
 		var f feedState
-		if err := rows.Scan(&id, &f.enabled, &f.failures, &f.success); err != nil {
+		if err := rows.Scan(&id, &f.enabled, &f.failures, &f.success, &f.url); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("feeds: distro fresh: %w", err)
 		}
@@ -838,7 +846,65 @@ next:
 		}
 		out[d] = fd
 	}
+	if fresh(redhatVEXFeedID) {
+		fd, ok, err := s.redhatFresh(ctx, state[redhatVEXFeedID].url)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out[DistroRHEL] = fd
+		}
+	}
 	return out, nil
+}
+
+// redhatFresh is the Red Hat family's entry of DistroFresh, read from what the redhat-vex feed remembers of its documents (vexMemory):
+// the documents held at their current copy and read with the releases they name. ok is false when the memory is of another address
+// or holds none. The content time is the earlier of the list's own (the newest change its last pull read, vexMemory.ListAt) and the
+// latest change among the documents held: the list says nothing newer than its newest row, and a document is held no later than its
+// own change, so no CVE is judged against a moment the box had not read up to.
+func (s *Store) redhatFresh(ctx context.Context, url string) (FreshDistro, bool, error) {
+	mem, err := vexMemoryOf(ctx, s.db.Reader())
+	if err != nil {
+		return FreshDistro{}, false, err
+	}
+	listAt, err := time.Parse(time.RFC3339, mem.ListAt)
+	if mem.URL != url || len(mem.Named) == 0 || err != nil {
+		return FreshDistro{}, false, nil
+	}
+	fd := FreshDistro{Releases: slices.Clone(RHELFreshReleases), ContentAt: listAt, Listed: map[string]cveset.Set{}}
+	var docs, any []uint64
+	byRelease := map[string][]uint64{}
+	for c, named := range mem.Named {
+		key, ok := cveset.Key(c)
+		if !ok {
+			continue
+		}
+		docs = append(docs, key)
+		if len(named) > 0 {
+			any = append(any, key)
+		}
+		for _, r := range named {
+			byRelease[r] = append(byRelease[r], key)
+		}
+	}
+	var latest time.Time
+	for c := range mem.Named {
+		if t, err := time.Parse(time.RFC3339, mem.Read[c]); err == nil && t.After(latest) {
+			latest = t
+		}
+	}
+	if latest.IsZero() {
+		return FreshDistro{}, false, nil
+	}
+	if latest.Before(fd.ContentAt) {
+		fd.ContentAt = latest
+	}
+	fd.Docs, fd.NamesAny = cveset.Of(docs), cveset.Of(any)
+	for _, r := range fd.Releases {
+		fd.Listed[r] = cveset.Of(byRelease[r])
+	}
+	return fd, true, nil
 }
 
 // listedRow is one row of feeds_distro_listed: the encoded CVEs and the file's content time.
@@ -879,8 +945,8 @@ func (s *Store) listedRows(ctx context.Context, id, d string) (map[string]listed
 func (s *Store) DistroFreshStamp(ctx context.Context) (string, error) {
 	var stamp sql.NullString
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT group_concat(id || '=' || enabled || '/' || failures || '/' || COALESCE(last_fetch, '') || '/' ||
-COALESCE(last_success, '') || '/' || rev, ',') FROM (SELECT * FROM feeds_source WHERE id IN (?, ?, ?) ORDER BY id)`, ubuntuOSVFeedID, ubuntuVEXFeedID,
-		debianTrackerFeedID).Scan(&stamp)
+COALESCE(last_success, '') || '/' || rev, ',') FROM (SELECT * FROM feeds_source WHERE id IN (?, ?, ?, ?) ORDER BY id)`, ubuntuOSVFeedID, ubuntuVEXFeedID,
+		debianTrackerFeedID, redhatVEXFeedID).Scan(&stamp)
 	if err != nil {
 		return "", fmt.Errorf("feeds: distro fresh stamp: %w", err)
 	}

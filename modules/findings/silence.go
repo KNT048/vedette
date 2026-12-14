@@ -11,6 +11,7 @@ import (
 
 	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/rpmver"
 )
 
 // What the matcher no longer opens (INV-14 for a distribution's build, INV-14y, INV-14z). Three rules take a pair whose reading would
@@ -78,6 +79,8 @@ func quieted(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m 
 			"both more than %d years ago, so Vedette no longer opens a finding or a question for it on %s.", v.CVE, orgtime.CalendarDay(v.Published),
 			orgtime.CalendarDay(v.EvidenceAt), EvidenceAge, withVersion(s.Display, in.ver))
 	} else if n, ok := distroUnlisted(a, s, in, v); ok {
+		producer, note = prodDistroUnlisted, n
+	} else if n, ok := rhelUnlisted(a, in, v); ok {
 		producer, note = prodDistroUnlisted, n
 	} else if n, ok := pastAffected(a, s, in, v, keyed, m, out); ok {
 		producer, note = prodPastAffected, n
@@ -191,6 +194,64 @@ func distroUnlisted(a Asset, _ Software, in swInfo, v Vuln) (string, bool) {
 	return fmt.Sprintf("The %s security data Vedette keeps has no entry for %s on %s %s%s; %s tracks a CVE for every release it "+
 		"affects, so its build of %s %s on %s is not matched.", d.name, v.CVE, d.name, in.pkgRel, also, d.name, pkg, clean(in.pkgVer),
 		clean(a.Name)), true
+}
+
+// rhelUnlisted is the sentence that rules out a Red Hat family build (Red Hat Enterprise Linux, Rocky Linux, AlmaLinux 8 or 9, built by
+// the distribution) for a CVE whose Red Hat document names releases of Red Hat Enterprise Linux but not the device's (INV-14 for Red
+// Hat's data, ok false when the rule does not apply). Red Hat's data lists the fixes of its builds only, so its silence about a CVE says
+// nothing by itself (silenceAsks: distroUnlisted never applies); its VEX document of a CVE does: Red Hat lists every release of Red Hat
+// Enterprise Linux a CVE affects or not, in any product family, once it has assessed the product, and a document that names no release
+// of it at all is a container or layered product's (assessed first), saying nothing of the distribution's packages. All of these hold:
+//   - the redhat-vex feed is fresh and holds the CVE's document at the copy its list names, read with the releases it names
+//     (DistroFresh.Docs; feeds' vexMemory.Named), and the device's release is one it answers for (DistroFresh.Releases);
+//   - the document names some release of Red Hat Enterprise Linux (DistroFresh.NamesAny) and not the device's (Listed: any package, any
+//     status, any product family; a release's extended support stream names it as well);
+//   - the CVE was published before the device's release came out (rhelReleaseDays), so Red Hat's assessment of it, which names the
+//     releases that existed, could not name it; and at least DistroTriageGrace before the content time of the documents held (DistroFresh.ContentAt: a CVE published later may not be assessed
+//     yet), the release still tracked then (trackedWhen);
+//   - the package is the distribution's own build of the device's release (the el mark names it, the package manager says the family
+//     built it), its data is not waiting (distroWaits), the CVE's id is one a listing can hold, and no row the box keeps names the
+//     release for the CVE in any package;
+//   - when the package is listed in other releases, the installed build is at or above every fixed release they name (as distroUnlisted).
+func rhelUnlisted(a Asset, in swInfo, v Vuln) (string, bool) {
+	d := in.pkgDistro
+	if d != rhelData || in.pkgRel == "" || in.pkgOrigin != PkgOriginDistribution || !distroDecides(in, v) {
+		return "", false
+	}
+	if e, ok := rpmver.Parse(in.pkgVer); !ok || rpmElRE.FindStringSubmatch(e.Release) == nil || rpmElRE.FindStringSubmatch(e.Release)[1] != in.pkgRel {
+		return "", false // a build left from another release
+	}
+	fresh, ok := v.DistroFresh[d.id]
+	if _, coded := cveset.Key(v.CVE); !coded || !ok { // an id no listing can hold (core/cveset): its absence from them says nothing
+		return "", false
+	}
+	day, known := rhelReleaseDays[in.pkgRel]
+	if _, held := slices.BinarySearch(fresh.Releases, in.pkgRel); !held || !known || !fresh.Docs.Has(v.CVE) || !fresh.NamesAny.Has(v.CVE) || v.listedHere(d.id, in.pkgRel) ||
+		v.Published.IsZero() || !v.Published.Before(day) || !v.Published.Before(fresh.ContentAt.Add(-DistroTriageGrace)) || !trackedWhen(d.id, in.pkgRel, fresh.ContentAt) {
+		return "", false
+	}
+	if _, wait := distroWaits(in, v); wait {
+		return "", false
+	}
+	pkg := d.source(in.pkgSrc)
+	ver := d.release(in.pkgVer)
+	for _, f := range v.Distro {
+		switch {
+		case f.Distro != d.id:
+		case f.Release == in.pkgRel:
+			return "", false // a row of the release, any package, any status (a triage too): Red Hat speaks of it
+		case f.Package == pkg && f.Status == "fixed" && f.Fixed != "":
+			if c, ok := d.compare(ver, f.Fixed); !ok || c < 0 {
+				return "", false // below another release's fix: it may be that release's build
+			}
+		}
+	}
+	whose := "the"
+	if name := rhelName(in.osName); name != "Red Hat Enterprise Linux" {
+		whose = clean(name) + "'s"
+	}
+	return fmt.Sprintf("Red Hat's statement on %s names releases of Red Hat Enterprise Linux but not release %s, and Red Hat lists every release a CVE affects, "+
+		"so %s %s build %s on %s is not matched.", v.CVE, in.pkgRel, whose, clean(pkg), clean(in.pkgVer), clean(a.Name)), true
 }
 
 // pastAffected is the sentence that rules out an upstream product's version later than every version the CVE states affected, a fix of

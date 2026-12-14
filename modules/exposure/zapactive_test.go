@@ -47,7 +47,7 @@ func (a *activeWeb) Active(_ context.Context, st ScanTarget, p WebPage) (WebScan
 }
 
 // zapTestDisruptiveRules are the rules the host names as run only with the disruptive rules (ZapActiveResult.DisruptiveRules).
-var zapTestDisruptiveRules = []string{"7", "20015", "30001", "30002", "40014", "40016", "40017", "40018", "40044", "90026", "90034"}
+var zapTestDisruptiveRules = []string{"7", "20015", "30001", "30002", "40014", "40016", "40017", "40018", "40019", "40020", "40021", "40022", "40044", "90026", "90034"}
 
 func xssReport(page string) []byte {
 	return []byte(fmt.Sprintf(`{"site":[{"@name":%q,"alerts":[{"pluginid":"40012","alert":"Cross Site Scripting (Reflected)","riskcode":"3","confidence":"2","cweid":"79","instances":[{"uri":%q}]},`+
@@ -417,14 +417,18 @@ func TestZapActive_ARuleThatJoinedTheDisruptiveClassKeepsItsIssueOpen(t *testing
 	t.Parallel()
 	e := newEnv(t)
 	timeBased := func(page string) []byte {
-		return []byte(fmt.Sprintf(`{"site":[{"@name":%q,"alerts":[{"pluginid":"40019","alert":"SQL Injection - MySQL (Time Based)","riskcode":"3","confidence":"2","cweid":"89","instances":[{"uri":%q}]}]}]}`,
-			strings.TrimSuffix(page, "/"), page+"search"))
+		return []byte(fmt.Sprintf(`{"site":[{"@name":%q,"alerts":[{"pluginid":"40019","alert":"SQL Injection - MySQL (Time Based)","riskcode":"3","confidence":"2","cweid":"89","instances":[{"uri":%q}]},`+
+			`{"pluginid":"40012","alert":"Cross Site Scripting (Reflected)","riskcode":"3","confidence":"2","cweid":"79","instances":[{"uri":%q}]}]}]}`,
+			strings.TrimSuffix(page, "/"), page+"search", page+"guestbook"))
 	}
 	w := e.wireActive(timeBased) // an older host: 40019 ran on every page and is in no rule list
 	id := e.committedIP(ipA).ID
 	e.acceptTerms(id, false)
 	open := func() int {
 		return e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'zap' AND key LIKE '40019@%' AND state = 'open'`)
+	}
+	xssOpen := func() int {
+		return e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'zap' AND key LIKE '40012@%' AND state = 'open'`)
 	}
 	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
 		t.Fatal(err)
@@ -444,6 +448,20 @@ func TestZapActive_ARuleThatJoinedTheDisruptiveClassKeepsItsIssueOpen(t *testing
 	if open() != 3 {
 		t.Fatalf("a pass that no longer runs the rule closed %d of its issues", 3-open())
 	}
+	if xssOpen() != 0 { // the list is per rule: an alert of a rule the pass ran goes as before
+		t.Fatalf("%d issues of 40012, a rule the pass ran, stayed open", xssOpen())
+	}
+	// The default groups (data changes on, denial of service off): the host runs the disruptive rules without these four and says so.
+	e.acceptTerms(id, true)
+	w.skipped = []string{"40019", "40020", "40021", "40022"}
+	e.advance(ScanEvery)
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	if open() != 3 {
+		t.Fatalf("a pass with the denial-of-service checks off closed %d issues of 40019", 3-open())
+	}
+	w.skipped = nil
 	// A pass with the disruptive rules that no longer finds them closes them.
 	e.acceptTerms(id, true)
 	e.advance(ScanEvery)

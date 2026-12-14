@@ -104,7 +104,8 @@ type zapRule struct {
 // a third-party URL), and the time-based SQL injection rules whose payload is an expression in the query (MySQL, Hypersonic, Oracle,
 // PostgreSQL): the database runs its sleep once per row the query reads, so one request can keep a query, and its locks, for many
 // minutes after ZAP gave up on it (an hour and more on a table of a few hundred rows); they run with the denial-of-service checks.
-// MsSQL's time-based rule (a WAITFOR statement) and the time-based OS command injection sleep once per request and stay on. ZAP's
+// MsSQL's time-based rule (a WAITFOR DELAY statement) and the time-based OS command injection (a shell's sleep, timeout or
+// Start-Sleep) sleep once per request and stay on (the payloads of ascanrules 84 in the pinned image). ZAP's
 // active rules guess no password and try no login: none is brute force, and the forced-browse add-on is not run. SQL Injection (40018) runs on
 // every page at strength low (error and expression payloads: a quote or an arithmetic value, never "OR 1=1"); its boolean and UNION
 // payloads (strength medium), which in an UPDATE or DELETE would touch every row, run only with Disruptive.

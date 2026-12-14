@@ -311,19 +311,24 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 				`{"version":"8.0.0","lessThanOrEqual":"8.19.6","status":"affected","versionType":"semver"},{"version":"9.0.0","lessThanOrEqual":"9.1.6","status":"affected","versionType":"semver"},` +
 				`{"version":"9.2.0","lessThan":"9.2.0","status":"affected","versionType":"semver"}]}`,
 			probes: probes("6.9", "undecided", "7.17.20", "open", "8.0.0", "open", "9.1.5", "open", "9.2.0", "undecided", "9.2.1", "undecided")},
+		// the vendor's own single "X lessThan X" beside defaultStatus unaffected (Elastic's form, which means that one release): read as
+		// the versions before X it would prove X itself not affected (X past the end of a partial list is its fix); not read
+		{name: "version equal to lessThan alone, defaultStatus unaffected: that release, not read", assigner: "acme",
+			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"9.2.0","lessThan":"9.2.0","status":"affected","versionType":"semver"}]}`,
+			probes: probes("9.1.0", "undecided", "9.2.0", "undecided", "9.3.0", "undecided")},
 		// where the CNA writes ranges in the same record, its single "X lessThan X" is that release (Microsoft's, Elastic's): not read
 		{name: "version equal to lessThan alone beside another entry's ranges: not read", assigner: "acme",
 			cna: `{` + acme + `,"versions":[{"version":"9.2.0","lessThan":"9.2.0","status":"affected","versionType":"semver"}]},` +
 				`{"vendor":"Acme","product":"Console","defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"1.4","status":"affected","versionType":"semver"}]}`,
 			probes: probes("9.1.0", "undecided", "9.2.0", "undecided")},
-		// NVD has analysed the CVE: its rows decide, the CNA's form is not read (Node.js's "24.12.0" lessThan "24.12.0", NVD [24.0.0,
-		// 24.12.0): 22.x is not called affected)
+		// NVD has analysed the CVE: its rows decide, the CNA's form is not read ("24.12.0" lessThan "24.12.0" with NVD's [24.0.0,
+		// 24.12.0), as Node.js's record and NVD read it: 22.x is not called affected)
 		{name: "version equal to lessThan alone, NVD's rows beside: NVD decides", assigner: "acme",
-			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"24.12.0","lessThan":"24.12.0","status":"affected","versionType":"semver"}]}`,
+			cna:    `{` + acme + `,"versions":[{"version":"24.12.0","lessThan":"24.12.0","status":"affected","versionType":"semver"}]}`,
 			nvd:    []cve5NVD{{cpe: "cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*", startIncl: "24.0.0", endExcl: "24.12.0"}},
 			probes: probes("22.19.0", "notopen", "24.5.0", "open", "24.12.0", "notopen")},
 		{name: "version equal to lessThan alone, NVD's rows beside, an exploited CVE: NVD decides", assigner: "acme", kev: [2]string{"Acme", "Gateway"},
-			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"24.12.0","lessThan":"24.12.0","status":"affected","versionType":"semver"}]}`,
+			cna:    `{` + acme + `,"versions":[{"version":"24.12.0","lessThan":"24.12.0","status":"affected","versionType":"semver"}]}`,
 			nvd:    []cve5NVD{{cpe: "cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*", startIncl: "24.0.0", endExcl: "24.12.0"}},
 			probes: probes("22.19.0", "notopen", "24.5.0", "open", "24.12.0", "notopen")},
 		// the systems the description names (Chrome's "Google Chrome on Android prior to …") are the rows' systems
@@ -441,6 +446,12 @@ func TestCVE5Golden_RealRecords(t *testing.T) {
 		// "Use after free in WebView in Google Chrome on on Android prior to …": Android only, never Chrome on Windows
 		{"CVE-2026-147875", cve5Case{vendor: "Google", product: "Chrome",
 			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "158.0.8127.108", "notopen"), probesOn("Android 15", "158.0.8127.108", "open"))}},
+		// "Incorrect authorization in WebView in Google Chrome prior to …": no system after the name, but WebView is Android's
+		{"CVE-2026-147949", cve5Case{vendor: "Google", product: "Chrome",
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "158.0.8127.108", "notopen"), probesOn("Android 15", "158.0.8127.108", "open"))}},
+		// "Use after free in Linux Toolkit Theming in Google Chrome prior to …": the Linux builds' component
+		{"CVE-2026-141700", cve5Case{vendor: "Google", product: "Chrome",
+			probes: slices.Concat(probesOn("Microsoft Windows 11 Pro", "158.0.8127.100", "notopen"), probesOn("Ubuntu 24.04 LTS", "158.0.8127.100", "open"))}},
 		// "Google Chrome on ChromeOS prior to …": a system Vedette has no word for, so the entry is not read
 		{"CVE-2026-12026", cve5Case{vendor: "Google", product: "Chrome", probes: probesOn("Microsoft Windows 11 Pro", "149.0.7827.100", "notopen")}},
 		// Elastic's "9.2.0" lessThan "9.2.0" beside Kibana's ranges: passed over, the list no longer proves 9.2.0 (or anything) not affected

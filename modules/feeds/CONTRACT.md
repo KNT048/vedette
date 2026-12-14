@@ -398,12 +398,18 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   "148.0.7778.216") names no version by the schema's letter; Chrome's CNA means the versions before it ("prior to" in its description),
   Elastic and Microsoft that one release (Kibana's "9.2.0" lessThan "9.2.0" beside its ranges, which NVD reads as exactly 9.2.0;
   "Azure CycleCloud 8.9.2"). It is read as the versions before it (`degenerateRead`) only where nothing in the record says otherwise:
-  every affected version of the entry is written so; for one item, no other entry of the container states a version or range written
+  every affected version of the entry is written so; the entry states no `defaultStatus` (a CNA that says what its unlisted versions
+  are writes the form for that release: read as the versions before X, Elastic's single "9.2.0" lessThan "9.2.0" with `defaultStatus`
+  unaffected would prove 9.2.0 itself not affected, X past the end of a partial list being its fix; Chrome's CNA writes none, so a
+  described row never makes a complete list); the product has no version scheme (its scheme reads the form itself: Synology's "7.2.1"
+  lessThan "7.2.1" is that line not affected); for one item, no other entry of the container states a version or range written
   otherwise and the product's name names no release (`rangesBeside`, `namesRelease`); several items are one fixed release per train,
   each before its own, in the order written (`trainEnds`, Tanium's "5.29.251", "5.37.156"; two items newest first or a list in no order
   stay unread). The systems the description names right after the product and before "prior to" ("Google Chrome on Android prior to
   …", `describedSystems`) become the entry's platforms when it names none, so its rows hold only there (`recordSystems`, the CPE's
-  target_sw); a system outside the vocabulary ("on ChromeOS") leaves the entry unread. Such rows are `DescribedNotation`
+  target_sw); where no system follows the name, the component named right before it says which builds have it (`componentSystems`:
+  "WebView" is Android's, "Linux Toolkit Theming" and "Ozone" the Linux builds', "Chrome for iOS" iOS's, "Mobile" Android's and iOS's).
+  A system outside the vocabulary ("on ChromeOS", a component of ChromeOS) leaves the entry unread. Such rows are `DescribedNotation`
   (`Range.Described`, lost or not): beside NVD's rows of the CVE they are set aside, with the product's other generic rows of that
   container marked lost and its generic stated ranges dropped, so NVD's analysis decides (`describedAside`, in `matchRows`,
   `MatchReads` and the exploited-list view): Node.js's "24.12.0" lessThan "24.12.0" never calls 22.x affected where NVD reads [24.0.0,
@@ -430,7 +436,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`TestCVE5Golden_ExploitedListRowsReachALineNamedByItsCPE`). `TestCVE5Matrix_ReaderAndMatcher`, `TestCVE5Golden_RealRecords`,
   `TestCVE5Golden_TheVendorsUnaffectedRangeClosesAWrongFinding`, `TestCVE5Gate_TheVendorsStatedRangeCloses` (cmd/vedette),
   `TestParseCVERecord_Ranges`, `TestParseCVERecord_VendorRows`, `TestComplementEntry_Refuses`, `TestMergeUnaffected_OnlyTheFirstReleaseCandidate`,
-  `TestDegenerateRead`, `TestDescribedSystems`, `TestDescribedAside`, `TestOnlyUnaffected`, `TestPackageIdentity_SourceRepositoryOnly`,
+  `TestDegenerateRead`, `TestDescribedSystems`, `TestDescribedAside`, `TestParseCVERecord_ASchemeKeepsXLessThanX`, `TestOnlyUnaffected`, `TestPackageIdentity_SourceRepositoryOnly`,
   `TestParseCVERecord_StatedRangesOfALostProduct`.
   Every product's record keeps the ranges its entries state unaffected as rows of their own (`unaffectedRows`), which no reader of
   affected ranges reads: for a product with a version scheme the scheme reads them (`StatementScheme`), for any other the generic

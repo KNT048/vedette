@@ -355,10 +355,11 @@ func Judge(installed Version, spans []Span) Verdict {
 	return decide(spans)
 }
 
-// trainFirst says v is its train's first release: no place inside the train past its start (the kernel's "7.2" is 7.2.0, Java's "17"
-// is 17.0.0).
+// trainFirst says v is its train's first release: a place inside the train that is its start (the kernel's "7.2" is 7.2.0, Java's
+// "17" is 17.0.0). A version with no place (LineFloor: a line no release of which is affected, Synology's "7.2.1" lessThan "7.2.1") is
+// none: such an end decides its line by itself.
 func trainFirst(v Version) bool {
-	return !v.LineStart && !slices.ContainsFunc(v.Build, func(n int) bool { return n != 0 })
+	return !v.LineStart && len(v.Build) > 0 && !slices.ContainsFunc(v.Build, func(n int) bool { return n != 0 })
 }
 
 // Conflicts is the trains (Version.Train) in which two ranges of one product end at two different releases while naming the same

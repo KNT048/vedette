@@ -352,11 +352,17 @@ func degenerate(v cnaVersion) bool {
 //   - One item is read as every version before it only when no other entry of the container states an affected version or range
 //     written otherwise (where the CNA writes ranges, its single "X lessThan X" is that release) and the product's name names no
 //     release (rangesBeside, namesRelease). Else the entry stays as written: no rows, as before.
+//   - The entry states no defaultStatus (below).
 //   - Several items are one fixed release per release train, each train before its own (trainEnds: Tanium's "5.29.251", "5.37.156",
 //     "5.47.112", as NVD reads them), in the order written: trainEnds keeps a list in no order, or two items newest first, unread.
 //   - The description's systems ("Google Chrome on Android prior to …": describedSystems) become the entry's platforms when it names
 //     none, so its rows hold only there (recordSystems, the CPE's target_sw). A system outside the vocabulary ("on ChromeOS") leaves the
 //     entry as written.
+//
+// An entry that states a defaultStatus is not read so: a CNA that says what its unlisted versions are writes "X lessThan X" for that
+// release (Elastic's single "9.2.0" lessThan "9.2.0" with defaultStatus "unaffected"), and read as the versions before X it would
+// prove X itself not affected (X past the row's end is the fix of a partial list: findings' pastRecordFix). Chrome's CNA writes none.
+// So a described row's defaultStatus is always unknown: it never makes a complete list.
 //
 // read says the entry was read so: its rows are DescribedNotation, which matchRows passes over beside NVD's rows (the CNA's form is
 // read only while NVD has not analysed the CVE). dropped says items were passed over.
@@ -382,7 +388,7 @@ func degenerateRead(a cnaAffected, description string, container []cnaAffected) 
 	if other {
 		return b, false, true
 	}
-	if len(ends) == 1 && (namesRelease(a.Product) || slices.ContainsFunc(container, rangesBeside)) {
+	if len(ends) == 1 && (namesRelease(a.Product) || slices.ContainsFunc(container, rangesBeside)) || cnaDefault(a.DefaultStatus) != DefaultUnknown {
 		return a, false, false
 	}
 	systems, ok := describedSystems(description, a.Product)
@@ -439,9 +445,11 @@ var describedOS = map[string]string{
 }
 
 // describedSystems are the systems a description limits the product to, as platforms an entry writes ("Android", "macOS"): the
-// systems named after the product's name and before "prior to" or "before", every mention of the name together. None (ok) when no
-// mention says it in that form (unclear: no limit), or one says it with no system (every system). ok is false when a mention names a
-// word that is no system of the vocabulary ("ChromeOS", "Desktop"): which devices it means is not known.
+// systems named after the product's name and before "prior to" or "before", every mention of the name together. Where the name is
+// followed by "prior to" with no system, the component named right before it says which builds have it ("Use after free in WebView in
+// Google Chrome prior to …": Android's; componentSystems). None (ok) when no mention says it in that form (unclear: no limit), or one
+// names neither a system nor a component built for some (every system). ok is false when a mention names a word that is no system of
+// the vocabulary ("ChromeOS", "Desktop"), or a component built for such a system: which devices it means is not known.
 func describedSystems(description, product string) ([]string, bool) {
 	name := strings.TrimSpace(product)
 	if name == "" || description == "" || len(description) > recordMaxText {
@@ -460,8 +468,20 @@ func describedSystems(description, product string) ([]string, bool) {
 			continue // inside a word
 		}
 		rest := description[at:]
-		if describedProductAll.MatchString(rest) {
-			return nil, true
+		if describedProductAll.MatchString(rest) { // no system after the name: the component before it may name one
+			sys, ok := componentSystems(description[max(0, i-80):i])
+			if !ok {
+				return nil, false
+			}
+			if len(sys) == 0 {
+				return nil, true // every system
+			}
+			for _, x := range sys {
+				if !slices.Contains(out, x) {
+					out = append(out, x)
+				}
+			}
+			continue
 		}
 		m := describedProductOS.FindStringSubmatch(rest)
 		if m == nil {
@@ -478,6 +498,44 @@ func describedSystems(description, product string) ([]string, bool) {
 			}
 			if !slices.Contains(out, sys) {
 				out = append(out, sys)
+			}
+		}
+	}
+	return out, true
+}
+
+// describedComponent reads the component a description names right before the product ("Use after free in WebView in Google ").
+var describedComponent = regexp.MustCompile(`(?i)\bin ([A-Za-z0-9][A-Za-z0-9 -]{0,40}?) in (?:[A-Za-z]+ )?$`)
+
+// componentOS are the words of a component's name that say which builds have it, as an entry's platforms write the systems: Chrome's
+// "Linux Toolkit Theming", "Chrome for iOS", "Android Autofill", "Ozone" (the windowing layer of the Linux builds), "Mobile" (the
+// Android and iOS builds). componentNoOS are the words of a system the vocabulary has no word for ("ChromeOS"): a component of it
+// leaves the entry unread.
+var (
+	componentOS   = map[string][]string{"android": {"Android"}, "ios": {"iOS"}, "linux": {"Linux"}, "ozone": {"Linux"}, "windows": {"Windows"}, "mac": {"macOS"}, "macos": {"macOS"}, "mobile": {"Android", "iOS"}}
+	componentNoOS = map[string]bool{"chromeos": true, "cros": true, "fuchsia": true, "lacros": true, "chromebook": true}
+)
+
+// componentSystems are the systems the component named at the end of text (the description before the product's name) is built for:
+// none when it names no component, or one built for every system. "WebView" alone is Android's System WebView (the desktop's "WebView
+// tag" is not). ok is false for a component of a system the vocabulary has no word for.
+func componentSystems(text string) ([]string, bool) {
+	m := describedComponent.FindStringSubmatch(text)
+	if m == nil {
+		return nil, true
+	}
+	words := strings.Fields(strings.ToLower(m[1]))
+	if strings.Join(words, " ") == "webview" {
+		return []string{"Android"}, true
+	}
+	var out []string
+	for i, w := range words {
+		if componentNoOS[w] || w == "chrome" && i+1 < len(words) && words[i+1] == "os" {
+			return nil, false
+		}
+		for _, x := range componentOS[w] {
+			if !slices.Contains(out, x) {
+				out = append(out, x)
 			}
 		}
 	}

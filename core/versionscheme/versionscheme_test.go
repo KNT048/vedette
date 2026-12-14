@@ -297,6 +297,16 @@ func TestSpan_LineNotAffected(t *testing.T) {
 			t.Errorf("%s: %+v", v, got)
 		}
 	}
+	// the empty span decides its line by itself: a range across the line ("before 7.3.2-86009-5") does not make it affected by
+	// release order
+	across, ok := SynologyDSM.Span("", "7.3.2-86009-5", "")
+	if !ok {
+		t.Fatal("span across the line")
+	}
+	installed, _ := SynologyDSM.Installed("7.2.1-69057-5", "")
+	if got := Judge(installed, []Span{sp, across}); got.State != NotAffected || got.Fix != nil {
+		t.Errorf("the line beside a range across it: %+v", got)
+	}
 	if _, ok := SynologyDSM.Span("7.2.1", "7.2.2", ""); ok {
 		t.Error("an end at another line's start reads")
 	}

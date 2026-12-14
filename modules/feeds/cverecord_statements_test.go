@@ -151,6 +151,17 @@ func TestDescribedSystems(t *testing.T) {
 		{"in Google Chrome on ChromeOS prior to 1.0", nil, false},
 		{"in Google Chrome on Linux and ChromeOS prior to 1.0", nil, false},
 		{"Use after free in QUIC in Google Chrome on prior to 148.0.7778.179 allowed", nil, true},
+		// the component named right before the product, when no system follows it
+		{"Incorrect authorization in WebView in Google Chrome prior to 159.0.8154.58 allowed", []string{"Android"}, true},
+		{"Use after free in WebView tag in Google Chrome prior to 1.0 allowed", nil, true},
+		{"Use after free in Linux Toolkit Theming in Google Chrome prior to 158.0.8127.107 allowed", []string{"Linux"}, true},
+		{"Inappropriate implementation in iOS in Google Chrome prior to 1.0", []string{"iOS"}, true},
+		{"Use after free in Mobile in Google Chrome prior to 1.0", []string{"Android", "iOS"}, true},
+		{"Use after free in Ozone in Google Chrome prior to 1.0", []string{"Linux"}, true},
+		{"Inappropriate implementation in Desktop in Google Chrome prior to 1.0", nil, true},
+		{"Use after free in ChromeOS Settings in Google Chrome prior to 1.0", nil, false},
+		{"Use after free in Chrome OS Shell in Google Chrome prior to 1.0", nil, false},
+		{"Use after free in WebView in Google Chrome on Mac prior to 1.0", []string{"macOS"}, true},
 		{"A flaw in Chromebook firmware", nil, true},
 		{"", nil, true},
 	} {
@@ -191,6 +202,9 @@ func TestDegenerateRead(t *testing.T) {
 		{name: "a release inside a word of the name", a: cnaAffected{Vendor: "Apache", Product: "log4j2", Versions: []cnaVersion{deg("2.17.1")}}, read: true, end: "2.17.1"},
 		{name: "one per train, in the order written", a: chrome(deg("5.37.156"), deg("5.29.251")), container: []cnaAffected{other}, read: true, end: "5.37.156, 5.29.251"},
 		{name: "a git commit beside", a: chrome(deg("1.0"), cnaVersion{Version: "abc", LessThan: sp("def"), Status: "affected", VersionType: "git"}), read: true, end: "1.0"},
+		{name: "defaultStatus unaffected", a: cnaAffected{Vendor: "Elastic", Product: "Kibana", DefaultStatus: "unaffected", Versions: []cnaVersion{deg("9.2.0")}}},
+		{name: "defaultStatus affected", a: cnaAffected{Vendor: "Acme", Product: "Gateway", DefaultStatus: "affected", Versions: []cnaVersion{deg("9.2.0")}}},
+		{name: "defaultStatus unknown", a: cnaAffected{Vendor: "Acme", Product: "Gateway", DefaultStatus: "unknown", Versions: []cnaVersion{deg("9.2.0")}}, read: true, end: "9.2.0"},
 	} {
 		container := append([]cnaAffected{c.a}, c.container...)
 		b, read, drp := degenerateRead(c.a, c.desc, container)
@@ -219,6 +233,33 @@ func TestDegenerateRead(t *testing.T) {
 	}
 }
 
+// A product with a version scheme keeps its own reading of "X lessThan X" (Synology's "7.2.1" lessThan "7.2.1": that line is not
+// affected, which its scheme reads; statedRows): the reader neither rewrites it as the versions before X nor passes it over and makes
+// the product lost.
+func TestParseCVERecord_ASchemeKeepsXLessThanX(t *testing.T) {
+	t.Parallel()
+	got, err := ParseCVERecord(record(`{"vendor":"Synology","product":"DiskStation Manager (DSM)","defaultStatus":"unaffected","versions":[`+
+		`{"version":"7.2.1","lessThan":"7.2.1","status":"affected"},{"version":"7.2.2","lessThan":"7.2.2-72806-7","status":"affected"}]}`), "CVE-2026-1000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(got.Ranges, func(r Range) bool {
+		return r.Described() || r.Lost() || r.Unread() || r.EndExcl == "7.2.1" && r.StartIncl != "7.2.1"
+	}) ||
+		!slices.ContainsFunc(got.Ranges, func(r Range) bool {
+			return r.StartIncl == "7.2.2" && r.EndExcl == "7.2.2-72806-7" && r.DefaultStatus == DefaultUnaffected
+		}) {
+		t.Errorf("rows %+v, want the scheme's rows as written", got.Ranges)
+	}
+	alone, err := ParseCVERecord(record(`{"vendor":"Synology","product":"DiskStation Manager (DSM)","versions":[{"version":"7.2.1","lessThan":"7.2.1","status":"affected"}]}`), "CVE-2026-1000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(alone.Ranges, func(r Range) bool { return r.Described() || r.EndExcl == "7.2.1" && r.StartIncl != "7.2.1" }) {
+		t.Errorf("alone: rows %+v, never the versions before 7.2.1", alone.Ranges)
+	}
+}
+
 // The rows of "X lessThan X" read as the versions before X are marked (Described), lost or not; an item passed over beside other
 // ranges makes its product lost, so its list proves nothing; a record's versionType never names one of the reader's marks.
 func TestParseCVERecord_DescribedAndPassedOver(t *testing.T) {
@@ -234,6 +275,10 @@ func TestParseCVERecord_DescribedAndPassedOver(t *testing.T) {
 	rows := read(`{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0","lessThan":"3.0","status":"affected","versionType":"custom"}]}`)
 	if len(rows) != 1 || !rows[0].Described() || rows[0].Lost() || rows[0].EndExcl != "3.0" || !rows[0].Generic() {
 		t.Errorf("alone: %+v, want one described row before 3.0", rows)
+	}
+	rows = read(`{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"3.0","lessThan":"3.0","status":"affected"}]}`)
+	if slices.ContainsFunc(rows, func(r Range) bool { return r.Described() || r.EndExcl == "3.0" && r.StatesUnlisted() }) {
+		t.Errorf("alone, defaultStatus unaffected: %+v, want it not read (that release)", rows)
 	}
 	rows = read(`{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"9.0.0","lessThanOrEqual":"9.1.6","status":"affected","versionType":"semver"},` +
 		`{"version":"9.2.0","lessThan":"9.2.0","status":"affected","versionType":"semver"}]}`)

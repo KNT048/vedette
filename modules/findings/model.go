@@ -541,7 +541,8 @@ const (
 	UndecidedNoRanges         = "no_ranges"                   // the CVE names the product with no affected versions at all
 	UndecidedNotNamed         = "product_not_named"           // the CVE's rows name other products than this line's
 	UndecidedPlatformOnly     = "named_as_platform_only"      // the CVE names this operating system only as the system the affected software runs on
-	UndecidedExactOnly        = "exact_releases_only"         // the rows list exact releases, none of them this one
+	UndecidedExactOnly        = "exact_releases_only"         // the rows list exact releases only, which alone do not decide this one
+	UndecidedListedNoFix      = "listed_release_no_fix"       // a row lists this very release as affected and no fix on its train is known
 	UndecidedRangesDoNotCover = "ranges_do_not_decide"        // ranges are listed, none decides this version
 	UndecidedOtherCVEsRanges  = "ranges_of_other_cves"        // the page states ranges only under other CVEs, none in what it says of this one
 	UndecidedBranchOnly       = "ranges_start_at_branch_only" // the vendor's ranges start at later branches and say nothing about this one
@@ -562,7 +563,7 @@ var distroSilentReasons = []string{DistroNotListed, DistroTriaging, DistroOtherP
 
 // UndecidedReasons lists every reason.
 var UndecidedReasons = []string{UndecidedNoVersion, UndecidedPlatform, UndecidedPackage, UndecidedAttribute, UndecidedSchemeMismatch, UndecidedNVDPending,
-	UndecidedNoRanges, UndecidedNotNamed, UndecidedPlatformOnly, UndecidedExactOnly, UndecidedRangesDoNotCover, UndecidedOtherCVEsRanges, UndecidedBranchOnly, UndecidedEOLUnlisted, UndecidedThirdPartyBuild, UndecidedNoReference, UndecidedFetchFailed,
+	UndecidedNoRanges, UndecidedNotNamed, UndecidedPlatformOnly, UndecidedExactOnly, UndecidedListedNoFix, UndecidedRangesDoNotCover, UndecidedOtherCVEsRanges, UndecidedBranchOnly, UndecidedEOLUnlisted, UndecidedThirdPartyBuild, UndecidedNoReference, UndecidedFetchFailed,
 	UndecidedUnparsedVendor, UndecidedAIUnsure, UndecidedNetworkVersion, DistroNotListed, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild,
 	DistroNoData, DistroTriaging}
 

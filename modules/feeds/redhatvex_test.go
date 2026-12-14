@@ -318,8 +318,8 @@ func FuzzParseRedHatVEX(f *testing.F) {
 func vexCatalogue(t *testing.T, e *env, cve, day, part, vendor, product string) {
 	t.Helper()
 	write(t, e.db, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, published, nvd_status, updated_at, stored_at) VALUES (?, ?, 'Analyzed', ?, ?)`,
-			cve, day+"T00:00:00.000Z", "2026-11-01T00:00:00.000Z", "2026-11-01T00:00:00.000Z"); err != nil {
+		if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, published, nvd_status, updated_at) VALUES (?, ?, 'Analyzed', ?)`,
+			cve, day+"T00:00:00.000Z", "2026-11-01T00:00:00.000Z"); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)

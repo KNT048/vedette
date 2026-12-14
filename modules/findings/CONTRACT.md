@@ -1350,13 +1350,27 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   for Ubuntu's "not affected" statements), or, for a CVE that is not a CISA list entry, the stored rows were kept for other packages or
   releases (`Vuln.DistroKept`, feeds' `DistroKept`), the pair is ruled out without a proof: no finding opens and an open one is not
   proved gone (`TestDistroWaits_*`, the "first load" rows of `TestDistroPackageFindingScenarios`).
-  A vendor's own .deb with a plain revision, and a distribution whose feeds are off, keep NVD's ranges. Who built a dpkg package is
-  read from its version alone (`debBuildOf`, Debian policy: the revision is the packager's): a version that carries none of the
+  A plain revision whose maintainer is not known, and a distribution whose feeds are off, keep NVD's ranges. Who built a dpkg package
+  is decided in one place, at match time and never stored (`upstreamPackage`; inventory's `pkg_meta` origin stays the package manager's
+  word), and every rule reads that (`pkgBuilt`, `askRow`, `distroDecides`, `distroVerdict`, `judgedUpstream`, `distroUnlisted`, the
+  coverage, the fix; `TestVendorBuild_EveryRuleReadsOneClassification`). It is read from the version (`debBuildOf`, Debian policy: the
+  revision is the packager's): a version that carries none of the
   distribution's packaging marks (not the distribution's own revision form, no Ubuntu `ubuntuN`/`buildN`/`+esmN`/`~YY.MM` mark, no
   Debian `+debNuM`/`~debNuM`/`+bN`/`~bpoN` mark) is a vendor's or PPA's build (`1.28.0-1~noble`, `17.6-1.pgdg24.04+1`,
   `22.20.0-1nodesource1`, `8.3.27-1+ubuntu24.04.1+deb.sury.org+1`), another distribution's build or a native package: it is matched
   as its upstream product, by the upstream ranges on every CVE and both ways, and the distribution's data never decides it
-  (`TestMatchAsset_UpstreamBuildIsJudgedAsTheUpstreamProduct`). A version with the distribution's mark outside its own revision form
+  (`TestMatchAsset_UpstreamBuildIsJudgedAsTheUpstreamProduct`). On Ubuntu a plain revision (`17.0.21.1.0+2-0`, the form of a package
+  Ubuntu took from Debian unchanged) with no archive known is the vendor's build when its maintainer's domain (`Software.Meta.Maint`) is
+  known and none of Ubuntu's builders (ubuntu.com, canonical.com, debian.org, debian.net or a subdomain; Launchpad's is none), a
+  kernel's excepted (`vendorPlainBuild`): matched as its upstream product the same way
+  (`TestMatchAsset_VendorDebWithPlainRevisionIsItsUpstreamProduct`); no maintainer known, an archive's word or Debian (whose own
+  maintainers write their own addresses) change nothing (`TestVendorBuild_EachFactAloneKeepsTheLineAsItWas`). Ubuntu's unchanged build
+  for one of its releases (`17.0.21.1+2-1~24.04.1`, `ubuntuBackport`) is its own: its fixes compare with it and its data's silence
+  rules it out like any own build, a build of another release stays apart (`otherReleaseBuild`), and its "not affected" holds only with
+  a maintainer of Ubuntu's builders (`strictOwn`; `TestDistroVerdict_UbuntuNoChangeBackportIsUbuntusBuild`). A finding the
+  distribution's word opened (`range_origin` distro) on a line later read as another party's build is never closed by a statement about
+  the upstream build: the gate holds it with `origin_other_build` (`TestGate_DistroOpenedFindingHeldWhenBuildBecomesUpstream`).
+  A version with the distribution's mark outside its own revision form
   (`1ubuntu24.04`, `~ubuntu24.04.3`) has a builder Vedette cannot tell: the distribution's word never closes it and it stays
   undecided (`distro_other_build`). A Debian tilde orders before the release itself whatever word follows it (`10.1.61~us1`), so an
   upstream range compares a repacked upstream release; the word does not say whether it is that release repacked or a snapshot
@@ -1585,7 +1599,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   140.9.0 and Firefox 145 is not); the version is a plain release (`notPlainRelease`) on no pre-release channel; the line is its
   upstream release as the matcher reads it (`judgedUpstream`: a program, a vendor's or a PPA's package, `upstreamPackage`, and an
   Alpine package its data names no fix of, `upstreamJudges`; never a package the distribution's question is about, `askRow`: its own
-  build, a build of unknown origin with its marks such as openjdk-17 `17.0.17+10-1~24.04.1`, one of a distribution whose feeds are off
+  build, a build of unknown origin with its marks such as `3.2.5+dfsg-3~ubuntu24.04.3`, one of a distribution whose feeds are off
   or whose data Vedette does not read; never a Windows release, which INV-15 decides), and its version is one the match compares (a
   reading from the network is not, for a CVE on no exploited list); no reading of the match puts the version inside (a finding with
   version evidence: a vendor's scheme, a release line, NVD's description; the question of a platform-limited CVE, asked only then);

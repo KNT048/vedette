@@ -459,6 +459,22 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   fixed): the match reads it as the fix of that line (`LineFix`, findings `pastRecordFix`): a release past every fix the entry states.
   Any other unaffected version stays as before. `TestParseCVERecord_Ranges`, `TestRecordRanges_LineFixReachesTheMatcher`,
   `TestRecordRanges_SeveralFixedReleasesGiveTheLineFix`.
+  A range's `changes` (the status from a version on, cve-schema `versions.md`) are read before its end for a product with no version
+  scheme (`changeRows`, reader `ranges-21`); a change to unaffected at an excluded end is the range's fix, as always. Inside a range
+  whose end is excluded or "*" (a change inside an included end leaves the entry unread), changes that alternate (each change to unaffected followed by one back to affected: HashiCorp's "1.19.25"
+  unaffected, "1.20.0" affected) give one row per affected stretch, each fixed at the change that ends it. Changes written any other way
+  inside the range (two changes to unaffected in a row, or one the range does not leave before its end: EEF's "2.1.3.4", "2.1.9.1",
+  "2.2.1", Hitachi's and Palo Alto's fix per release line) are read only as far as the schema's letter and the CNAs' habit (a fix per
+  line) agree: the stretch before the first change is affected, stored `record-lost` (`Range.Lost`, it only says "affected"), and
+  nothing is said of the versions from that change on; such an entry never makes the list complete and gives no line fix. After an
+  included end ("0" lessThanOrEqual "6.5.5", "6.5.6" unaffected) a change to unaffected is read as an unaffected version alone
+  (`highestAbove`, `lineFixOf`). A change of another status, a change to affected while the range is affected, changes that do not
+  order strictly inside the range by their leading numbers (a hotfix build "3.0.5-h2" beside "3.0.5", a commit), a product with a
+  version scheme, or more changes than `recordMaxVersions` leave the entry unread, as before (its product's rows `record-lost`). A
+  WordPress add-on's entry (a CNA that writes them, Patchstack, WPScan or Wordfence, or a collection on wordpress.org, ThemeForest or
+  CodeCanyon, `wordpressEntry`) keeps the reading of reader `ranges-20`: its product's name can be a device's software's ("Brave"),
+  and only a fix at its end is read. `TestParseCVERecord_RangeChanges`, `TestParseCVERecord_RangeChangesBounded`,
+  `TestCVE5Matrix_ReaderAndMatcher` (cmd/vedette).
   One kind of vendor row may say "affected": a CNA's `vendor:semver` range for one release line (start and end both plain numbers, same
   major.minor, no model limit) of a product with no version scheme and no vendor findings compares itself (`Range.OpensOnly`). `matchRows` hands it
   to the match as an affected-only row that names no fix and says nothing of unlisted versions (`VendorBranch`): it never makes a record's list

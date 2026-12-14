@@ -19,22 +19,29 @@ import "github.com/knt048/vedette/core/productid"
 // origin is whose rows v holds (Vuln.rangeOrigin) as v came to judge, before its texts named the record. It only ever lets an affected
 // answer stand (judge's bounded); it never says a version is not affected.
 func cnaExactDecided(s Software, in swInfo, v Vuln, origin string, key []identity, within VersionRange) bool {
+	_, ok := cnaExactFix(s, in, v, origin, key, within)
+	return ok
+}
+
+// cnaExactFix is cnaExactDecided with the update the finding names (FixOf): the highest numbered fix the rows state above the version on
+// its train, so no row of the train calls the update affected (a fix of one stretch may lie inside another row's range).
+func cnaExactFix(s Software, in swInfo, v Vuln, origin string, key []identity, within VersionRange) (string, bool) {
 	lit := within.StartIncl
 	if lit == "" || lit != within.EndIncl || within.StartExcl != "" || within.EndExcl != "" {
-		return false
+		return "", false
 	}
 	if in.pkgBuilt() || distroBuilt(in) || pkgReleaseText(in.ver) {
-		return false
+		return "", false
 	}
 	if o, ok := compareBound(in.ver, lit); !ok || o != 0 {
-		return false
+		return "", false
 	}
 	train := majorMinor(in.ver)
 	if train == nil {
-		return false
+		return "", false
 	}
 	sib := siblingsOf(&v)
-	listed, fixed := false, false
+	listed, highest := false, ""
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || af.Lost || af.Range.VendorBranch {
@@ -55,16 +62,43 @@ func cnaExactDecided(s Software, in swInfo, v Vuln, origin string, key []identit
 		for _, fix := range []string{af.LineFix, af.Range.EndExcl} {
 			if f := majorMinor(fix); f != nil && *f == *train {
 				if o, ok := compareBound(fix, in.ver); ok && o > 0 {
-					fixed = true
+					if b, ok := compareBound(fix, highest); highest == "" || ok && b > 0 {
+						highest = fix
+					}
 				}
 			}
 		}
 	}
-	if !listed || !fixed {
-		return false
+	if !listed || highest == "" {
+		return "", false
 	}
-	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
-	return !ok || p.Scheme == ""
+	if p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE); ok && p.Scheme != "" {
+		return "", false
+	}
+	return highest, true
+}
+
+// cnaExactFixOf is the fix a finding cnaExactDecided opened names: the release of the line a CNA container row lists exactly (the
+// within decide found the version at) and cnaExactFix's fix of it; ok is false for any other pair.
+func cnaExactFixOf(s Software, in swInfo, v Vuln, key []identity) (string, bool) {
+	origin := v.rangeOrigin()
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || !af.CNARow {
+			continue
+		}
+		lit := af.Range.StartIncl
+		if af.Range.IsZero() {
+			lit, _ = c.Version.Literal()
+		}
+		if lit == "" || !exactRowAt(c, af, lit) {
+			continue
+		}
+		if fix, ok := cnaExactFix(s, in, v, origin, key, VersionRange{StartIncl: lit, EndIncl: lit}); ok {
+			return fix, true
+		}
+	}
+	return "", false
 }
 
 // recordCNARow says row af of a CVE whose rows are origin's (Vuln.rangeOrigin) is the CVE record's CNA container's (CNARow) and is read

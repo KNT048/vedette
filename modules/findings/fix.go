@@ -41,6 +41,10 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 	if keyedTo(s, v) {
 		key = keyIDs(v)
 	}
+	exact := func() (Fix, bool) { // an exact release the CVE record's CNA lists, and the fix on its train its finding rests on
+		fix, ok := cnaExactFixOf(s, in, v, key)
+		return Fix{Kind: FixUpdate, Version: fix}, ok
+	}
 	if f := fixedInSoftware(in, v, key); f != nil {
 		switch f.Kind {
 		case "fixed":
@@ -55,6 +59,9 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 			}
 			return fx
 		}
+		if fx, ok := exact(); ok {
+			return fx
+		}
 		return Fix{Kind: FixUnknown}
 	}
 	if d, ok := distroVerdict(in, v); ok {
@@ -65,6 +72,9 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 			return Fix{Kind: FixNoneYet}
 		}
 		return Fix{Kind: FixUnknown} // the distribution says it is fixed or not affected here: nothing to install
+	}
+	if fx, ok := exact(); ok {
+		return fx
 	}
 	if noEnd(in, v, key) {
 		return Fix{Kind: FixNoneYet}

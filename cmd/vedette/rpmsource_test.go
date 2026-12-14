@@ -25,6 +25,9 @@ func TestRpmSourcePackage_AnOsqueryListReachesTheMatcher(t *testing.T) {
 	if !strings.Contains(string(raw), `replace(source, '-' || version || '-' || release || '.src.rpm', '') AS source FROM rpm_packages;`) {
 		t.Fatalf("the schedule does not ask for the source rpm: %s", raw)
 	}
+	if !strings.Contains(string(raw), `"options":{"logger_tls_max_lines":2,"logger_tls_max_linesize":2064384}`) {
+		t.Fatalf("the config does not set the logger for a list of this size: %s", raw) // agent-intake INV-33
+	}
 
 	const rocky = "Rocky Enterprise Software Foundation"
 	pkg := func(name, version, release, epoch, source string) map[string]string {

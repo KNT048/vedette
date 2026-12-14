@@ -74,6 +74,8 @@ Request `{ "node_key": "…" }` → Response `{ "schedule": { … }, "decorators
 
 All are `snapshot: true`. Changing the schedule = changing the code + `THIRD_PARTY_NOTICES`/PRIVACY if another kind of data is collected; there is no per-machine configuration.
 
+The response also sets two osquery flags on every node through `options` (agent-intake INV-33): `logger_tls_max_linesize` = 2,064,384 bytes and `logger_tls_max_lines` = 2. A snapshot is one log line, and osquery drops a line longer than `logger_tls_max_linesize` whole (default 1 MiB: an rpm list of about 6,400 packages with its source rpm). The new size holds about 10,000 packages of 200 bytes, more than the box keeps (5,000 rows). Two lines of that size still fit one `log` body (4 MiB). This matters because osquery treats the box's `413` answer (`{"error": …}`) as a failure and sends the same oldest lines again, so a request over the limit would stop the node's results for good. Neither flag is startup-only: osquery 5.24.1 applies `options` at run time (`plugins/config/parsers/options.cpp`), reads the line size at every send and the line count when its config changes (`plugins/logger/tls_logger.cpp`). A running node therefore takes them at its next config fetch (`--config_refresh=300`), with no reinstall.
+
 ### 4.3 `log`
 
 Request `{ "node_key": "…", "log_type": "result"|"status", "data": [ … ] }`. Core processes only a `result` whose `name` ∈ the schedule in §4.2, with `action: "snapshot"` and columns of the right name/number; every other `result` is dropped and counted. `status` (the log of osqueryd itself) keeps at most the 100 most recent lines per host for diagnosis (it does not go into an error report unless the user previews it).
@@ -172,7 +174,7 @@ sequenceDiagram
 | An unknown `result` row/type | dropped, counted, shown on the Agents page |
 | Body too large | `413` |
 
-Limits (default, not measured): the `log` body ≤ 5 MiB; each host ≤ 30,000 package rows per snapshot; `enroll` ≤ 10 times/minute/IP and 5 wrong tries/minute/IP before `429`; at most 500 hosts per box (ARCH §8 targets 1,000 assets); each token creates ≤ 100 hosts. Mirrored packages: the box serves only **the five package files + `SHA256SUMS`** (six fixed names, agent-intake INV-17 (d)) listed in §4, with names matching a fixed regex; it does not serve files by an arbitrary path (against path traversal).
+Limits: the `log` body ≤ 4 MiB, at most 2 log lines of at most 2,064,384 bytes each per request (§4.2); each host ≤ 5,000 package rows kept per snapshot (a longer list is cut); `enroll` ≤ 10 times/minute/IP and 5 wrong tries/minute/IP before `429`; at most 500 hosts per box (ARCH §8 targets 1,000 assets); each token creates ≤ 100 hosts. Mirrored packages: the box serves only **the five package files + `SHA256SUMS`** (six fixed names, agent-intake INV-17 (d)) listed in §4, with names matching a fixed regex; it does not serve files by an arbitrary path (against path traversal).
 
 ## 10. Security considerations (mapping to SYS)
 

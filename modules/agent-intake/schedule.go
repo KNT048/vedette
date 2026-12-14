@@ -129,6 +129,22 @@ func nodeSchedule(n nodeRow, now time.Time, src netip.Addr) map[string]int {
 	return out
 }
 
+// What osquery's TLS logger may send (INV-33), set on every node through the config's options: neither flag is startup-only, so a node
+// takes them with its next config (--config_refresh=300) without being installed again. osquery 5.24.1 reads logger_tls_max_linesize at
+// every send and logger_tls_max_lines when its config changes (plugins/logger/tls_logger.cpp, plugins/config/parsers/options.cpp).
+//
+// A snapshot is one log line, and osquery drops a line longer than logger_tls_max_linesize whole: under its default of 1 MiB an rpm
+// list of about 6,400 packages (about 162 bytes a package with the source rpm, Rocky Linux 9's repositories) sent nothing at all.
+// maxLogLine holds about 10,000 packages of 200 bytes, more than the inventory keeps (maxRows). A request holds at most logLinesPerPost
+// lines (osquery's default is 1,024), so the longest request, two lines of maxLogLine and osquery's few hundred bytes around them, stays
+// under maxLogBody: osquery reads the box's 413 answer as a failure and sends the same oldest lines again, so a request over the limit
+// would stop the node's results for good. maxLogLine is 2,064,384 bytes.
+const (
+	logLinesPerPost = 2
+	maxLogLine      = (maxLogBody - logEnvelopeRoom) / logLinesPerPost
+	logEnvelopeRoom = 64 << 10 // the request around its lines: node_key, log_type, the data array
+)
+
 // configResponse is the body of config for a valid node, with the intervals of nodeSchedule.
 func configResponse(intervals map[string]int) *oas.InventoryPostIntakeOsqueryConfigOK {
 	m := make(oas.InventoryPostIntakeOsqueryConfigOKSchedule, len(schedule))
@@ -139,5 +155,7 @@ func configResponse(intervals map[string]int) *oas.InventoryPostIntakeOsqueryCon
 		}
 		m[q.name] = item
 	}
-	return &oas.InventoryPostIntakeOsqueryConfigOK{Schedule: oas.NewOptInventoryPostIntakeOsqueryConfigOKSchedule(m)}
+	return &oas.InventoryPostIntakeOsqueryConfigOK{Schedule: oas.NewOptInventoryPostIntakeOsqueryConfigOKSchedule(m),
+		Options: oas.NewOptInventoryPostIntakeOsqueryConfigOKOptions(oas.InventoryPostIntakeOsqueryConfigOKOptions{
+			LoggerTLSMaxLinesize: maxLogLine, LoggerTLSMaxLines: logLinesPerPost})}
 }

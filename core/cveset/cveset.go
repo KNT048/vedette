@@ -81,11 +81,11 @@ func (s Set) Encode() []byte {
 // ErrBad is a blob that is not an encoded set (Decode).
 var ErrBad = errors.New("cveset: not an encoded set")
 
-// Decode reads a blob Encode wrote; a blob of more than max ids, cut short, with bytes after its last id or ids out of order is
+// Decode reads a blob Encode wrote; a blob of more than limit ids, cut short, with bytes after its last id or ids out of order is
 // refused whole.
-func Decode(b []byte, max int) (Set, error) {
+func Decode(b []byte, limit int) (Set, error) {
 	n, w := binary.Uvarint(b)
-	if w <= 0 || n > uint64(max) {
+	if w <= 0 || limit < 0 || n > uint64(limit) { //nolint:gosec // limit is not negative here
 		return Set{}, ErrBad
 	}
 	b = b[w:]

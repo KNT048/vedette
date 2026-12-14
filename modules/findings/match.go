@@ -193,11 +193,14 @@ type Asset struct {
 // agentArch: each reads every row) and its rows' readings (newDevMatch). The closing gate reads each gone finding through its own
 // devMatch, so a device closing thousands of findings at once (a kernel row whose running release arrived after its first list)
 // derived them thousands of times inside the write transaction; set by applyMatch for its Asset and by newDevMatch for its own
-// construction, never stored past them.
+// construction, never stored past them. groups: the device's binaries of one source package (sourceGroupsOf), which every row's
+// reading looks up (swInfoOn: sourceNames).
 type deviceMemo struct {
 	archDone        bool
 	arch, agentArch string
 	rows            *memoRows
+	groupsDone      bool
+	groups          sourceGroups
 }
 
 // memoRows is newDevMatch's reading of the device's rows for one Windows list (winList, compared by identity: one pass's list).
@@ -231,6 +234,10 @@ type Affected struct {
 	// VendorCNA: the CVE record's assigner is the row's vendor (feeds Range.VendorCNA): a list of exact releases it gives is the vendor's
 	// enumeration, where a third party's names the build it tested (explainUnchecked); with the record's fix references, a fix of the vendor's (fixKnown).
 	VendorCNA bool
+	// CNARow: the row is the CVE record's CNA container's (feeds Range.Origin OriginCNA), whoever the CNA is; false for NVD's and an
+	// ADP's rows and wherever the caller does not know (only the catalogue's entries set it): a release it lists exactly may open a
+	// finding when a fix on its train is known (cnaExactDecided), so a missing flag never opens one.
+	CNARow bool
 	// DefaultUnaffected: a CVE record row of an entry whose defaultStatus is "unaffected" as the row is read (feeds
 	// AffectedRow.DefaultUnaffected: a third party's is read as unknown): the entry states every version it does not list unaffected.
 	DefaultUnaffected bool
@@ -702,9 +709,9 @@ type Match struct {
 	// distribution's blanket word); stored on the finding it closes (Finding.ProvedVersion).
 	provedOn string
 	// bounded: a version match inside a range with an end (a fix to install), a CVE record's "every version" (fromZero), below the
-	// distribution's fixed package, or an exact patch level NVD pins for the version's own patch level (patchLevelDecided); not an
-	// exact version NVD lists, a range with only a start, or every version (#910: the only match a row NVD alone ties to the entry
-	// may give, viaNVD; #913).
+	// distribution's fixed package, an exact patch level NVD pins for the version's own patch level (patchLevelDecided), or a release
+	// the CVE record's CNA lists with a fix stated above it on its train (cnaExactDecided); not an exact version NVD lists, a range
+	// with only a start, or every version (#910: the only match a row NVD alone ties to the entry may give, viaNVD; #913).
 	bounded bool
 	// Lines are the matches of the same entry on the device's other software lines (another ID than SoftwareID) that stand on their
 	// own (version evidence, or a CVE a safe check reads), the best match of each line: a CVE on Java 8 and Java 21 is two findings.
@@ -1961,8 +1968,10 @@ func distroCandidates(infos []swInfo, vulns []Vuln, named []map[int]bool) {
 		case rel == "":
 			continue
 		}
-		k := d.id + "|" + rel + "|" + d.source(in.pkgSrc)
-		byPkg[k] = append(byPkg[k], i)
+		for _, n := range in.pkgNames() {
+			k := d.id + "|" + rel + "|" + d.source(n)
+			byPkg[k] = append(byPkg[k], i)
+		}
 	}
 	if len(byPkg) == 0 {
 		return
@@ -2201,6 +2210,8 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			}
 		}
 	}
+	// whose rows v holds, before the texts name the record below (cnaExactDecided tells NVD's rows by it)
+	origin := v.rangeOrigin()
 	if tri == Yes && !schemed && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
 		v.RangesFrom = RangesCVEOrgPartial
 	}
@@ -2310,7 +2321,8 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	switch {
 	case tri == Yes:
-		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() || !schemed && !isWin && patchLevelDecided(in, v, key, within)
+		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() ||
+			!schemed && !isWin && (patchLevelDecided(in, v, key, within) || cnaExactDecided(s, in, v, origin, key, within))
 		if v.Ransomware || v.EPSS >= 0.5 {
 			m.Severity = SeverityCritical
 		}
@@ -2507,6 +2519,10 @@ type swInfo struct {
 	runningUpstream bool
 	// pkgVer and pkgSrc: the full Debian version and source package of a packaged row, "" otherwise.
 	pkgVer, pkgSrc string
+	// pkgAlso: on the Red Hat family, the binary package names of the other binaries of the source rpm the row stands for at its release
+	// (sourceNames: their rows are its parts, never matched on their own); nil elsewhere. Every rule that reads the row's package in
+	// the distribution's data reads them too (pkgNames).
+	pkgAlso []string
 	// pkgDistro and pkgRel: the distribution whose security data judges a packaged row (nil when the feeds supply none for the OS) and
 	// the device's release as that data names it ("26.04", "12", "3.23"; "" when the OS names none).
 	pkgDistro *distroData
@@ -3535,8 +3551,10 @@ func (d *devMatch) speakIndex() *speakIndex {
 			x.win = append(x.win, i)
 		}
 		if dd := in.pkgDistro; dd != nil && in.pkgSrc != "" {
-			k := dd.id + "|" + dd.source(in.pkgSrc)
-			x.byPkg[k] = append(x.byPkg[k], i)
+			for _, n := range in.pkgNames() {
+				k := dd.id + "|" + dd.source(n)
+				x.byPkg[k] = append(x.byPkg[k], i)
+			}
 		}
 	}
 	d.speak = x

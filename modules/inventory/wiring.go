@@ -322,9 +322,13 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		}
 		linePorts, lineReadAt := linePortsOf(l.readings, svcs, open)
 		row := func(r Reading) MatchSoftware {
+			meta := r.pkgMeta
+			if r.Packaged && agentSource(r.Source) { // an rpm's source package is a fact of the line's release, whichever agent's reading is taken (INV-61)
+				meta.SourcePackage = lineSourcePackage(l.readings, r.PkgVersion)
+			}
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,
-				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: r.pkgMeta, Ports: readingPorts(r, svcs), Platform: said,
+				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: meta, Ports: readingPorts(r, svcs), Platform: said,
 				LinePorts: slices.Clone(linePorts), LineReadAt: lineReadAt}
 		}
 		entry, det := entryOf(l.readings), detectedOf(l.readings)

@@ -543,6 +543,7 @@
       "findings.question_unanswered": "Asked a question about a finding again",
       "findings.risk_accepted_in_bulk": "Accepted the risk of a device or software until a day",
       "findings.questions_ignored": "Ignored the open questions of a device or software",
+      "findings.answers_moved_with_line": "Moved answered questions to the package that stands for its source rpm",
       "findings.mitigated_in_bulk": "Marked the questions of a device or software mitigated",
       "findings.mitigation_not_seen": "A scan still reached a finding marked mitigated",
       "findings.mitigation_review_due": "A mitigation is due for review",

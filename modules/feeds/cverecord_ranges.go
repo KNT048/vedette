@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -117,6 +118,17 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					if names := cpeProducts(a.CPEs); len(names) > 0 {
 						for _, n := range names { // its CPEs name the products (CPE 2.2, or more than one): only theirs are lost
 							lost[lostKey(n[0], n[1])] = true
+							if origin != OriginCNA {
+								continue
+							}
+							// and the CNA's word on them was left out: an unread row per system the entry names (leftOutSystems)
+							for _, sys := range leftOutSystems([]cnaAffected{a}) {
+								r := Range{CVE: cve, Origin: origin, Vendor: n[0], Product: n[1], VersionType: UnreadNotation, DefaultStatus: DefaultUnknown}
+								if sys != "" {
+									r.Platforms = []string{sys}
+								}
+								rows = append(rows, r)
+							}
 						}
 						lostIn[origin] = true
 					} else {
@@ -125,6 +137,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				}
 				continue
 			}
+			a.changesRead = !wordpressEntry(a, assigner)
 			// the entry's word as CVE JSON 5 states it, written in the form the rules below read (cverecord_statements.go): a range
 			// that ends where it starts (not for a product with a version scheme: its scheme reads that form itself, Synology's "7.2.1"
 			// lessThan "7.2.1" being the whole line not affected), and the unaffected ranges of an entry whose unlisted versions are affected
@@ -176,6 +189,8 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				g.unusable, g.rows = true, nil
 				continue
 			}
+			// a range whose changes leave versions it cannot say (changeRows): every generic row of the product only says "affected"
+			g.lostPart = g.lostPart || slices.ContainsFunc(got, Range.Lost)
 			if described { // read from the CNA's "X lessThan X" (degenerateRead): passed over beside NVD's rows (matchRows)
 				for i := range got {
 					got[i].VersionType = DescribedNotation
@@ -238,6 +253,21 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 			// also when the group keeps no row, so that the product's rows under another identity (a CPE-named entry beside one in words)
 			// are not read as the vendor's whole list either
 			unread := func() Range { return Range{VersionType: UnreadNotation, DefaultStatus: DefaultUnknown} }
+			// a product without one that the CNA's list names and of which the group keeps no row: one unread row per system its
+			// entries are limited to, so a reader of the record's systems (findings' running-on rule, vendorSpeaks) sees the product
+			// named and which systems the left-out word was about (Foxit's "Versions 2026.2 and earlier" on macOS)
+			leftOut := func() {
+				if origin != OriginCNA {
+					return
+				}
+				for _, sys := range leftOutSystems(g.entries) {
+					r := unread()
+					if sys != "" {
+						r.Platforms = []string{sys}
+					}
+					own([]Range{r})
+				}
+			}
 			switch {
 			case g.unusable:
 				skipped++
@@ -246,8 +276,13 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					statedDropped++
 					if schemed {
 						own([]Range{unread()})
+					} else {
+						leftOut()
 					}
 					continue
+				}
+				if partial && len(got) == 0 && !schemed {
+					leftOut()
 				}
 				if partial && (len(got) > 0 || schemed) { // an affected version left out: the rows kept are not the vendor's whole list
 					for i := range got {
@@ -263,8 +298,11 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				continue
 			case len(g.rows) == 0:
 				unaffected()
-				if dropped && schemed {
+				switch {
+				case dropped && schemed:
 					own([]Range{unread()})
+				case dropped:
+					leftOut()
 				}
 				continue
 			}
@@ -418,6 +456,25 @@ func cpeProducts(cpes []string) [][2]string {
 // lostKey names a product the same way whether an entry names it by its CPE ("acme", "meeting_app") or by its own words ("Acme",
 // "Meeting App"): a lost entry of either form marks the rows of both (markLost).
 func lostKey(vendor, product string) ProductKey { return RecordProductKey(vendor, product) }
+
+// leftOutSystems are the operating systems (target_sw words, recordSystems) a product's entries are limited to, once each: one ""
+// (every system) when an entry is limited to none or names a platform that is not one the reader can tell.
+func leftOutSystems(entries []cnaAffected) []string {
+	var out []string
+	for _, a := range entries {
+		systems, _, ok := recordSystems(a.Platforms, a.Vendor, a.Product)
+		if !ok || len(systems) == 0 {
+			return []string{""}
+		}
+		for _, s := range systems {
+			if !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 // dropsVersion says an affected version of entry a names no version and no range ("unspecified", "n/a" alone): the reader drops it,
 // so the entry's rows are not its whole word.
@@ -1141,7 +1198,11 @@ func entryRows(a cnaAffected, reads func(start, end string, incl bool) bool) (ro
 
 // entryVersions is entryRows for every platform of the entry.
 func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool) (rows []Range, complete, ok bool) {
-	if len(a.Versions) > recordMaxVersions {
+	changes := 0 // an entry's status changes, all its versions together: the work on them grows with their number and the rows'
+	for _, v := range a.Versions {
+		changes += len(v.Changes)
+	}
+	if len(a.Versions) > recordMaxVersions || changes > recordMaxVersions {
 		return nil, false, false
 	}
 	if cnaDefault(a.DefaultStatus) == DefaultAffected { // versions not listed are affected
@@ -1159,6 +1220,7 @@ func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool)
 	var lone []string  // its unaffected versions stated alone (no range)
 	partial := false   // a letter-release version was left out
 	unknown := false   // a version's status is unknown
+	holed := false     // a range's changes left versions whose status the rows cannot say (changeRows): its rows only say "affected"
 	for _, v := range a.Versions {
 		switch strings.ToLower(strings.TrimSpace(v.Status)) {
 		case "affected":
@@ -1190,11 +1252,17 @@ func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool)
 		for _, n := range noted {
 			start, end, incl, bounded := n.start, n.end, n.incl, n.bounded
 			changedAtEnd := false
+			var cuts []cnaChange // the changes before the end, read below (changesRead)
 			for _, c := range v.Changes {
-				if withoutProduct(strings.TrimSpace(c.At), a) != end || !strings.EqualFold(strings.TrimSpace(c.Status), "unaffected") || incl {
-					return nil, false, false // a status change inside the range (a hotfix): holes
+				at, st := withoutProduct(strings.TrimSpace(c.At), a), strings.ToLower(strings.TrimSpace(c.Status))
+				if at == end && st == "unaffected" && !incl {
+					changedAtEnd = true
+					continue
 				}
-				changedAtEnd = true
+				if !a.changesRead || reads != nil || !bounded || st != "affected" && st != "unaffected" {
+					return nil, false, false // a status change the reader does not read: holes it cannot say
+				}
+				cuts = append(cuts, cnaChange{at: at, affected: st == "affected"})
 			}
 			r := Range{VersionType: recordWord(vt)}
 			if genericMarks[r.VersionType] { // a record's versionType never names one of the reader's own marks
@@ -1252,6 +1320,29 @@ func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool)
 					return nil, false, false
 				}
 			}
+			if len(cuts) > 0 {
+				got, above, hole, ok := changeRows(r, start, end, incl, cuts)
+				if !ok {
+					return nil, false, false
+				}
+				for _, y := range above { // a fix after a last affected version: read as an unaffected version alone (highestAbove)
+					unaffected++
+					fixed, lone = append(fixed, y), append(lone, y)
+				}
+				holed = holed || hole
+				for _, g := range got {
+					rows = append(rows, g)
+					s, e := g.StartIncl, g.EndExcl
+					if s == "" {
+						s = g.StartExcl
+					}
+					if e == "" {
+						e = g.EndIncl
+					}
+					spans = append(spans, cnaSpan{start: s, end: e, incl: g.EndIncl != ""})
+				}
+				continue
+			}
 			rows = append(rows, r)
 			spans = append(spans, cnaSpan{start: start, end: end, incl: incl})
 		}
@@ -1263,14 +1354,119 @@ func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool)
 			}
 		}
 	}
-	if len(lone) > 0 && unaffected == len(lone) && !partial && reads == nil {
+	if len(lone) > 0 && unaffected == len(lone) && !partial && !holed && reads == nil {
 		if y, ok := highestAbove(lone, spans); ok {
 			if i, ok := lineFixOf(y, spans); ok {
 				rows[i].Fixed = y
 			}
 		}
 	}
-	return rows, cnaDefault(a.DefaultStatus) == DefaultUnaffected && !partial && !unknown, true
+	return rows, cnaDefault(a.DefaultStatus) == DefaultUnaffected && !partial && !unknown && !holed, true
+}
+
+// wordpressCNAs are the CNAs that write records of WordPress add-ons (by short name, lower case).
+var wordpressCNAs = map[string]bool{"patchstack": true, "wpscan": true, "wordfence": true}
+
+// wordpressEntry says the entry names a WordPress plugin or theme: its collection is WordPress's directory or an add-on marketplace,
+// or the record's CNA writes records of WordPress add-ons. Such an entry names its product in words a device's software can share (an
+// add-on called "Brave" beside the browser), so the reader keeps its changes as before: only a fix at a range's end.
+func wordpressEntry(a cnaAffected, assigner string) bool {
+	if wordpressCNAs[strings.ToLower(strings.TrimSpace(assigner))] {
+		return true
+	}
+	u, err := url.Parse(strings.TrimSpace(a.CollectionURL))
+	if err != nil {
+		return false
+	}
+	switch strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.") {
+	case "wordpress.org", "themeforest.net", "codecanyon.net":
+		return true
+	}
+	return false
+}
+
+// cnaChange is one change of a version range's status (CVE JSON 5 changes[]): from at on, the versions are affected or not.
+type cnaChange struct {
+	at       string
+	affected bool
+}
+
+// changeRows reads the changes of range r that are not the fix at its end (an entry the reader reads them for, changesRead: not a
+// WordPress add-on's, whose words a device's software can share). start and end are the range's bounds as entryVersions reads them
+// ("" for none), incl says end is the last affected version.
+//
+//   - Past an included end ("0" lessThanOrEqual "6.5.5", a change at "6.5.6" to unaffected): the range is as written, and each change is
+//     a fixed release above it (above), read as an unaffected version alone is (highestAbove, lineFixOf): only the highest, on the
+//     line of the highest row, is a row's fix.
+//   - Inside a range that ends where it is fixed: the stretches the changes alternate between, when every change to unaffected is
+//     followed by one back to affected (HashiCorp's "1.19.25" unaffected, "1.20.0" affected): [from, change) with that change its fix.
+//   - Inside, any other way (a change to unaffected the range does not leave, or two of them in a row: EEF's "2.1.3.4", "2.1.9.1",
+//     "2.2.1" unaffected in "1.3.7" to "*", Hitachi's fix per release line): CNAs write a fix per release line so, where the schema's
+//     letter says every version from the change on is unaffected. Only what both readings agree on is kept: the stretch before the
+//     first change is affected (hole: the row only says "affected", Range.Lost); nothing is said of the versions from it on.
+//
+// Every change must order strictly inside the range and after the one before it by its leading numbers (cmpLead, as entryVersions
+// orders a range's bounds); ok is false otherwise (a hotfix build of the same release, "3.0.5-h2" beside "3.0.5", or a commit), and
+// for a change to affected while the range is affected.
+func changeRows(r Range, start, end string, incl bool, cuts []cnaChange) (rows []Range, above []string, hole, ok bool) {
+	if incl {
+		if end == "" {
+			return nil, nil, false, false
+		}
+		for _, c := range cuts {
+			if o, ok := cmpLead(c.at, end); c.affected || !ok || o <= 0 || !cnaVersionOK(c.at) {
+				return nil, nil, false, false
+			}
+			above = append(above, c.at)
+		}
+		return []Range{r}, above, false, true
+	}
+	cuts = slices.Clone(cuts)
+	slices.SortStableFunc(cuts, func(x, y cnaChange) int {
+		o, _ := cmpLead(x.at, y.at)
+		return o
+	})
+	for i, c := range cuts {
+		if !cnaVersionOK(c.at) {
+			return nil, nil, false, false
+		}
+		if o, ok := cmpLead(cuts[max(i-1, 0)].at, c.at); i > 0 && (!ok || o >= 0) {
+			return nil, nil, false, false // two changes the leading numbers do not order
+		}
+		if o, ok := cmpLead(c.at, start); start != "" && (!ok || o <= 0) {
+			return nil, nil, false, false
+		}
+		if o, ok := cmpLead(c.at, end); end != "" && (!ok || o >= 0) {
+			return nil, nil, false, false
+		}
+	}
+	affected := true
+	for _, c := range cuts {
+		switch {
+		case c.affected && affected:
+			return nil, nil, false, false // affected again while affected: a word the reader does not read
+		case !c.affected && !affected:
+			hole = true // a second fix in a row: a fix per release line
+		}
+		affected = c.affected
+	}
+	hole = hole || !affected // a fix the range does not leave before its end
+	first := r
+	first.EndIncl, first.EndExcl, first.Fixed = "", cuts[0].at, cuts[0].at
+	if hole {
+		first.VersionType = LostNotation
+		return []Range{first}, nil, true, true
+	}
+	rows = append(rows, first)
+	for i := 1; i < len(cuts); i += 2 { // cuts alternate: affected at i, unaffected at i+1, or the range's end
+		next := r
+		next.StartIncl, next.StartExcl = cuts[i].at, ""
+		if i+1 < len(cuts) {
+			next.EndIncl, next.EndExcl, next.Fixed = "", cuts[i+1].at, cuts[i+1].at
+		}
+		rows = append(rows, next)
+	}
+	return rows, nil, false, true
 }
 
 // highestAbove is the highest of an entry's lone unaffected versions when every one of them is above the end of every affected row

@@ -2273,6 +2273,8 @@ describe('inventory: agents (S-INV-4)', () => {
     for (const q of Object.values(sched)) expect(q.query).toMatch(/^SELECT /) // read-only queries
     expect(sched.programs!.platform).toBe('windows')
     expect(sched.deb_packages!.platform).toBe('linux')
+    // the source rpm each rpm package was built from, cut on the machine to the source package's name
+    expect(sched.rpm_packages!.query).toContain("replace(source, '-' || version || '-' || release || '.src.rpm', '') AS source")
     expect(sched.os_revision!.platform).toBe('windows') // Windows's update revision, a Windows-only column of os_version
     expect(sched.os_revision!.query).not.toMatch(/registry/) // the revision comes from os_version, not the registry table
     // The registry reads are in the Windows programs query: each SQL Server instance's PatchLevel and the installed .NET framework versions

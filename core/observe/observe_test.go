@@ -3,6 +3,7 @@ package observe_test
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/knt048/vedette/core/observe"
@@ -77,5 +78,23 @@ func TestAgentKind(t *testing.T) {
 		if got := observe.AgentKindOfOS(os); got != "" {
 			t.Errorf("AgentKindOfOS(%q) = %q, want none", os, got)
 		}
+	}
+}
+
+// The source package of an rpm row is kept only as a package name: what a source rpm can name, case kept; anything else (a space, a
+// quote, a path, a control character, more than 100 characters) is dropped, and the rest of the metadata stays.
+func TestCleanKeepsOnlyASourcePackageName(t *testing.T) {
+	for in, want := range map[string]string{
+		"rpm": "rpm", "python3.9": "python3.9", "NetworkManager": "NetworkManager", "libstdc++": "libstdc++", "perl-Errno": "perl-Errno",
+		"": "", "(none)": "", "a b": "", "-rpm": "", ".rpm": "", "rpm\x00": "", `rpm"`: "", "../rpm": "", "rpm\n": "", "jane@example.com": "",
+		strings.Repeat("a", 100): strings.Repeat("a", 100), strings.Repeat("a", 101): "",
+	} {
+		m := observe.PkgMeta{Vendor: "Rocky Enterprise Software Foundation", SourcePackage: in}.Clean()
+		if m.SourcePackage != want || m.Vendor != "Rocky Enterprise Software Foundation" {
+			t.Errorf("Clean of source package %q kept %+v, want %q", in, m, want)
+		}
+	}
+	if !(observe.PkgMeta{SourcePackage: "a b"}).Clean().IsZero() || (observe.PkgMeta{SourcePackage: "rpm"}).Clean().IsZero() {
+		t.Error("a metadata of only a source package is zero exactly when its name is dropped")
 	}
 }

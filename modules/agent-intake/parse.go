@@ -47,7 +47,7 @@ var columns = map[string][]string{
 	// the running kernel release; the package reporter adds the installed package that owns the running kernel's modules, "" when none
 	// does (a container, LXC: the kernel is the host's), the package that is the Kernel row of an apk or pacman list (mapper.go)
 	"kernel_info":  {"version", "package"},
-	"rpm_packages": {"name", "version", "release", "arch", "epoch", "vendor", "packager", "url"},
+	"rpm_packages": {"name", "version", "release", "arch", "epoch", "vendor", "packager", "url", "source"}, // source: the source rpm (INV-32)
 	// reg_key: the registry key of a version value the programs query reads with the list (programsQuery); '' on a program.
 	// sql_setup is its name in the query before .NET's values were read (a node on its last config until it fetches this one).
 	"programs":    {"name", "version", "publisher", "install_date", "reg_key", "sql_setup"},
@@ -295,8 +295,12 @@ func readEvent(item oas.InventoryPostIntakeOsqueryLogReqDataItem, ev *event) boo
 
 // blankable is, per query, the columns whose bad value is blanked instead of dropping the row: a program name is chosen by whoever
 // starts the process, and a name with a control character must not hide the port it listens on (INV-22, #933 review L3); a package's
-// maintainer, homepage or vendor is the packager's text, and must not hide the package (pkgMetaColumns).
-var blankable = map[string][]string{"listening_ports": {"name"}, "listening_ports_windows": {"name"}, "deb_packages": pkgMetaColumns, "rpm_packages": pkgMetaColumns}
+// maintainer, homepage or vendor is the packager's text, and must not hide the package (pkgMetaColumns), nor must an rpm's source rpm
+// (rpmBlankColumns). A deb's source stays as it is: it is the deb's identity in the distribution's data.
+var blankable = map[string][]string{"listening_ports": {"name"}, "listening_ports_windows": {"name"}, "deb_packages": pkgMetaColumns, "rpm_packages": rpmBlankColumns}
+
+// rpmBlankColumns are the blankable columns of an rpm row: who built it, and the source rpm it was built from (INV-32).
+var rpmBlankColumns = append(slices.Clone(pkgMetaColumns), "source")
 
 // wholeList are the queries whose list is not whole when one of its rows could not be read (INV-22, #933 review r2 M1).
 var wholeList = map[string]bool{"listening_ports": true, "listening_ports_windows": true}

@@ -1974,6 +1974,10 @@ func distroCandidates(infos []swInfo, vulns []Vuln, named []map[int]bool) {
 			k := d.id + "|" + rel + "|" + d.source(n)
 			byPkg[k] = append(byPkg[k], i)
 		}
+		for _, sk := range streamKeys(in) { // a build of Ubuntu Pro's streams: their rows name it by their keys
+			k := d.id + "|" + rel + "|" + sk
+			byPkg[k] = append(byPkg[k], i)
+		}
 	}
 	if len(byPkg) == 0 {
 		return
@@ -2529,6 +2533,9 @@ type swInfo struct {
 	// the device's release as that data names it ("26.04", "12", "3.23"; "" when the OS names none).
 	pkgDistro *distroData
 	pkgRel    string
+	// pkgStream: the family of Ubuntu Pro's streams an Ubuntu package row is a build of, by its mark (ubuntuFamilyOf); familyNone
+	// otherwise. Only those streams' rows speak for such a build (streamJudge).
+	pkgStream ubuntuFamily
 	// pkgOrigin and pkgMaint: Software.PkgOrigin and the maintainer's domain (Software.Meta.Maint) of a packaged row, "" otherwise.
 	pkgOrigin, pkgMaint string
 	// winNamed: the software is a Windows release row and NVD names its release in some entry of the list.
@@ -2650,6 +2657,9 @@ func newSWInfo(s Software, osName string) swInfo {
 			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgMaint, in.upstreamBuild = false, "", "", "", "", true
 		case d != nil:
 			in.pkgDistro, in.pkgRel = d, d.rel(osName)
+			if d == ubuntuData {
+				in.pkgStream = ubuntuFamilyOf(d.source(in.pkgSrc), in.pkgVer)
+			}
 		}
 	}
 	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() {
@@ -3556,6 +3566,9 @@ func (d *devMatch) speakIndex() *speakIndex {
 			for _, n := range in.pkgNames() {
 				k := dd.id + "|" + dd.source(n)
 				x.byPkg[k] = append(x.byPkg[k], i)
+			}
+			for _, k := range streamKeys(in) { // a build of Ubuntu Pro's streams: their rows reach it by their keys
+				x.byPkg[dd.id+"|"+k] = append(x.byPkg[dd.id+"|"+k], i)
 			}
 		}
 	}

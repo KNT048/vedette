@@ -30,9 +30,10 @@ import (
 // CVEs the matcher reads (the tier CVEs: tierCVEs) in the source packages and releases the devices run (DistroWant), which source
 // package of which release is fixed in which distribution version, not affected, affected with no fix yet, or still being triaged;
 // findings judges a package the distribution built by these rows:
-//   - ubuntu-osv: Canonical's osv-all.tar.xz, every Ubuntu release in one file; a "fixed" event is the first fixed version.
+//   - ubuntu-osv: Canonical's osv-all.tar.xz, every Ubuntu release in one file; a "fixed" event is the first fixed version, of a
+//     release and of Ubuntu Pro's streams of other builds (FIPS, Realtime, BlueField: under their own package keys, UbuntuStreams).
 //   - ubuntu-vex: Canonical's vex-all.tar.xz (OpenVEX); its not_affected, affected and under_investigation statements are kept, of
-//     a plain release and of the Ubuntu Pro pockets of a release (vexStatuses, vexChannel). Its "fixed" statements are not: they
+//     a plain release, of the Ubuntu Pro pockets of a release and of its streams' pockets (vexStatuses). Its "fixed" statements are not: they
 //     name the archive's current version, not the first fixed one, so they would keep a patched device suspected (the OSV file
 //     has the first fixed version).
 //   - debian-tracker: the Debian Security Tracker JSON, every Debian release in one file: resolved with a fixed version,
@@ -132,7 +133,9 @@ var (
 type DistroFix struct {
 	Distro  string // DistroUbuntu, DistroDebian, DistroAlpine or DistroRHEL
 	Release string // "24.04", "12", "3.23" (an Alpine branch), "9" (a RHEL major release)
-	Package string // the source package (DistroRHEL: the binary rpm package)
+	// Package is the source package (DistroRHEL: the binary rpm package); a row of one of Ubuntu Pro's streams of other builds is
+	// keyed by the stream's package key ("openssl:fips-updates", UbuntuStreamPackage), never by the release's package name.
+	Package string
 	CVE     string
 	Status  string // DistroFixed, DistroNotAffected, DistroOpen or DistroTriage
 	Fixed   string // the first fixed version (DistroFixed), "" otherwise
@@ -563,6 +566,45 @@ func ubuntuReleaseOfBytes(v []byte) (string, bool) {
 	return "", false
 }
 
+// Ubuntu Pro's streams of other builds than a release's own packages: the FIPS 140 certified modules (fips), FIPS with security
+// updates (fips-updates), the next certification's candidates (fips-preview), Real-time Ubuntu's kernels (realtime) and the kernels
+// of Ubuntu for NVIDIA BlueField (bluefield). A stream's build of a source package is another build than the release's package of
+// the same name: Ubuntu fixed CVE-2018-20685 in 16.04's openssh at 1:7.2p2-4ubuntu2.7 and in its FIPS stream at
+// 1:7.2p2-4ubuntu2.fips.2.8.1, and the FIPS revision sorts above the plain fix. So a stream's rows are kept under a package key of
+// their own (UbuntuStreamPackage: "openssh:fips"), which no source package name can be: a reader of the release's package by its
+// name never sees them, and findings reads them only for a build that carries the stream's mark. The same key in both files: OSV
+// names the stream in its ecosystem (ubuntuOSVStreams), the VEX file in its distro qualifier's pocket ("distro=fips-updates/jammy").
+// The release a stream's row is about is its release's number ("22.04"), as for every row: what the file lists for a release
+// already counts every stream (osvScan, vexScan).
+var (
+	// UbuntuStreams are the streams whose rows are kept, as the VEX file names their pockets (2026-11-28) and the package key ends.
+	UbuntuStreams = []string{"fips", "fips-updates", "fips-preview", "realtime", "bluefield"}
+	// ubuntuOSVStreams maps an OSV ecosystem's stream word, lower case, to the stream. BlueField's is read written either way
+	// ("Bluefield", "Nvidia-BlueField").
+	ubuntuOSVStreams = map[string]string{"fips": "fips", "fips-updates": "fips-updates", "fips-preview": "fips-preview",
+		"realtime": "realtime", "bluefield": "bluefield", "nvidia-bluefield": "bluefield"}
+	// ubuntuVEXStreams are the VEX file's pockets of the streams.
+	ubuntuVEXStreams = map[string]bool{"fips": true, "fips-updates": true, "fips-preview": true, "realtime": true, "bluefield": true}
+)
+
+// UbuntuStreamPackage is the package key of source package pkg's rows in Ubuntu Pro stream stream ("openssl:fips-updates"): a ":"
+// is in no Debian source package name, so the key never meets a release's own package. ok is false when the key would be longer than
+// a row's package may be (feeds_distro_fix: 100 characters): such a row is not kept.
+func UbuntuStreamPackage(pkg, stream string) (key string, ok bool) {
+	key = pkg + ":" + stream
+	return key, len(key) <= 100
+}
+
+// ubuntuOSVStream is the release and stream an OSV ecosystem of a stream names, ok false for any other ecosystem.
+func ubuntuOSVStream(ecosystem string) (release, stream string, ok bool) {
+	m := ubuntuStreamEcosystemRE.FindStringSubmatch(ecosystem)
+	if m == nil {
+		return "", "", false
+	}
+	stream, ok = ubuntuOSVStreams[strings.ToLower(m[1])]
+	return m[2], stream, ok
+}
+
 // Ubuntu names its releases by codename in VEX; OSV names them by number. A codename this table does not know is
 // counted as a rejected row, so Settings → Feeds says so. ponytail: a table, a few lines a year; upgrade path: read the
 // codenames from Canonical's releases list.
@@ -578,9 +620,13 @@ var (
 	// debPackageRE is a Debian source package name (Policy §5.6.1).
 	debPackageRE = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]{0,99}$`)
 	// ubuntuEcosystemRE is an OSV ecosystem of a plain Ubuntu release: "Ubuntu:24.04:LTS", "Ubuntu:26.10",
-	// "Ubuntu:Pro:20.04:LTS". FIPS and other streams are left out.
+	// "Ubuntu:Pro:20.04:LTS". The streams of other builds are ubuntuStreamEcosystemRE's.
 	ubuntuEcosystemRE = regexp.MustCompile(`^Ubuntu:(Pro:)?([0-9]{2}\.[0-9]{2})(:LTS)?$`)
-	osvEntryRE        = regexp.MustCompile(`^osv/cve/[0-9]{4}/UBUNTU-(CVE-[0-9]{4}-[0-9]{4,})\.json$`)
+	// ubuntuStreamEcosystemRE is an OSV ecosystem of one of Ubuntu Pro's streams of a release: "Ubuntu:Pro:FIPS:22.04:LTS",
+	// "Ubuntu:Pro:FIPS-updates:20.04:LTS", "Ubuntu:Pro:Realtime:24.04:LTS"; the stream's word is read through ubuntuOSVStreams, and
+	// a word it does not list is left out as before (never guessed).
+	ubuntuStreamEcosystemRE = regexp.MustCompile(`^Ubuntu:(?:Pro:)?([A-Za-z][A-Za-z-]{0,31}):([0-9]{2}\.[0-9]{2})(?::LTS)?$`)
+	osvEntryRE              = regexp.MustCompile(`^osv/cve/[0-9]{4}/UBUNTU-(CVE-[0-9]{4}-[0-9]{4,})\.json$`)
 	// alpineEntryRE is a file of OSV.dev's Alpine all.zip: one record per CVE, "ALPINE-CVE-2026-123158.json".
 	alpineEntryRE = regexp.MustCompile(`^ALPINE-(CVE-[0-9]{4}-[0-9]{4,})\.json$`)
 	// alpineEcosystemRE is the OSV ecosystem of an Alpine branch: "Alpine:v3.23". OSV.dev lists no edge (2026-11-17).
@@ -963,7 +1009,9 @@ func (rec osvRecord) noFixReason() string {
 
 // ParseUbuntuOSV reads Canonical's osv-all.tar.xz and keeps, for the CVEs in want (DistroWant.Row), the first fixed version
 // of each source package of each Ubuntu release. A fix of a release only Ubuntu Pro has is kept with Pro set unless the
-// release also has a public fix; of several fixed versions the highest is kept. A CVE file with a bad package name,
+// release also has a public fix; of several fixed versions the highest is kept. A fix of one of Ubuntu Pro's streams of other
+// builds (FIPS, FIPS-updates, FIPS-preview, Realtime, BlueField) is kept under the stream's package key (UbuntuStreamPackage), for
+// the devices' packages of its name. A CVE file with a bad package name,
 // version or too many rows is rejected whole (fail closed: findings never decide on half an entry).
 func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
@@ -985,23 +1033,36 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 		got := map[key]DistroFix{}
 		var open []key // a public release's package with no fixed event: Ubuntu has no fix yet
 		for _, a := range rec.Affected {
-			m := ubuntuEcosystemRE.FindStringSubmatch(a.Package.Ecosystem)
-			if m == nil {
+			var rel, stream string
+			pro := false
+			if m := ubuntuEcosystemRE.FindStringSubmatch(a.Package.Ecosystem); m != nil {
+				rel, pro = m[2], m[1] != ""
+			} else if r, s, ok := ubuntuOSVStream(a.Package.Ecosystem); ok {
+				rel, stream = r, s // a stream's build: its rows go under the stream's package key
+			} else {
 				continue
 			}
-			decoded[m[2]] = true
-			pro := m[1] != ""
+			decoded[rel] = true
 			fixed := false
 			for _, rg := range a.Ranges {
 				for _, e := range rg.Events {
 					fixed = fixed || e.Fixed != ""
 				}
 			}
-			// Known limit: an unfixed package is kept as open only from a public release's entry. Whether Canonical's OSV lists an
-			// unfixed package of a release in ESM (only "Ubuntu:Pro:<release>" entries) is not confirmed, so such a release gives no
-			// open row; findings then has no word and judges the package on NVD's ranges, not confirmed (awaitingDistro).
-			if !fixed && !pro && debPackageRE.MatchString(a.Package.Name) && want.Row(cve, m[2], a.Package.Name) {
-				open = append(open, key{m[2], a.Package.Name})
+			// Known limit: an unfixed package is kept as open only from a public release's or a stream's entry. Whether Canonical's
+			// OSV lists an unfixed package of a release in ESM (only "Ubuntu:Pro:<release>" entries) is not confirmed, so such a release
+			// gives no open row (the VEX file's "affected" of a pocket does). A stream's unfixed entry is kept under the stream's key: it
+			// never reaches the plain package and only makes a build of the stream family that another stream calls fixed a question.
+			if !fixed && !pro && debPackageRE.MatchString(a.Package.Name) && want.Row(cve, rel, a.Package.Name) {
+				pkg := a.Package.Name
+				if stream != "" {
+					sk, ok := UbuntuStreamPackage(pkg, stream)
+					if !ok {
+						continue
+					}
+					pkg = sk
+				}
+				open = append(open, key{rel, pkg})
 			}
 			for _, rg := range a.Ranges {
 				for _, e := range rg.Events {
@@ -1018,11 +1079,19 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 						listed.addUnread(cve)
 						return nil
 					}
-					if !want.Row(cve, m[2], a.Package.Name) {
+					if !want.Row(cve, rel, a.Package.Name) { // a stream's rows are kept for the devices' packages of its name
 						continue
 					}
-					k := key{m[2], a.Package.Name}
-					f := DistroFix{Distro: DistroUbuntu, Release: m[2], Package: a.Package.Name, CVE: cve, Status: DistroFixed, Fixed: e.Fixed, Pro: pro}
+					pkg := a.Package.Name
+					if stream != "" {
+						sk, ok := UbuntuStreamPackage(pkg, stream)
+						if !ok {
+							continue
+						}
+						pkg = sk
+					}
+					k := key{rel, pkg}
+					f := DistroFix{Distro: DistroUbuntu, Release: rel, Package: pkg, CVE: cve, Status: DistroFixed, Fixed: e.Fixed, Pro: pro}
 					if old, ok := got[k]; ok && !preferFix(f, old) {
 						continue
 					}
@@ -1352,15 +1421,19 @@ var vexRank = map[string]int{DistroNotAffected: 1, DistroFixed: 2, DistroTriage:
 
 // vexProPockets are the pockets of a release whose statements are about the release's own source package as Ubuntu Pro ships it:
 // Expanded Security Maintenance of the universe packages (esm-apps) and of main after standard support (esm-infra), and their Legacy
-// add-on after ESM. Canonical's VEX names a universe package of an LTS release only under esm-apps. The other pockets of the file
-// (fips, fips-updates, fips-preview, realtime, bluefield: 2026-11-28) are other builds and are never read. On 24.04 and 26.04 no
-// plain release and esm pocket state different statuses for one package (2026-11-28); vexRank settles it if one ever does.
+// add-on after ESM. Canonical's VEX names a universe package of an LTS release only under esm-apps. The file's pockets of Ubuntu
+// Pro's streams (fips, fips-updates, fips-preview, realtime, bluefield: 2026-11-28, ubuntuVEXStreams) are other builds: their
+// statements are kept under the stream's package key (UbuntuStreamPackage), never as the release's. Any other pocket is not read. On
+// 24.04 and 26.04 no plain release and esm pocket state different statuses for one package (2026-11-28); vexRank settles it if one
+// ever does.
 var vexProPockets = map[string]bool{"esm-apps": true, "esm-infra": true, "esm-apps-legacy": true, "esm-infra-legacy": true}
 
 // ParseUbuntuVEX reads Canonical's vex-all.tar.xz and keeps, for the CVEs in want (DistroWant.Row), each source product's stated status
 // ("pkg:deb/ubuntu/<source>@<version>?arch=source&distro=<codename>", or distro=<pocket>/<codename> for an Ubuntu Pro pocket) through
 // vexStatuses: not affected, affected with no fix (open) and under investigation (triage). One row per release and source package
-// (vexRank); Pro is set when only an Ubuntu Pro pocket states the kept status. Binary products and other pockets are left out. A
+// (vexRank); Pro is set when only an Ubuntu Pro pocket states the kept status. A pocket of one of Ubuntu Pro's streams
+// (ubuntuVEXStreams: "distro=fips-updates/jammy") keeps one row per release and package of its own, under the stream's package key
+// (UbuntuStreamPackage), for the devices' packages of its name. Binary products and other pockets are left out. A
 // codename this Vedette does not know is rejected with its name; a malformed product or an unknown status rejects the CVE file whole.
 func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
@@ -1417,7 +1490,7 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 				if n, named := purlName(p.ID); named && !want.KEV[cve] && !want.Packages[n] {
 					continue
 				}
-				name, codename, pro, ok, bad := sourcePurl(p.ID)
+				name, codename, pocket, ok, bad := sourcePurl(p.ID)
 				if bad {
 					tl.reject(row, "%s: product %s is not a Debian package", cve, quoteVal(p.ID))
 					listed.addUnread(cve)
@@ -1434,6 +1507,14 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 				// an older release's "not affected" and "fixed" are left out (Since); its affected and triage words are kept (Unfixed)
 				if !want.Row(cve, rel, name) && (status == DistroNotAffected || status == DistroFixed || !want.Unfixed(cve, rel, name)) {
 					continue
+				}
+				pro := vexProPockets[pocket]
+				if ubuntuVEXStreams[pocket] { // a stream's build: its own row, under the stream's package key, ranked apart (vexRank)
+					sk, fits := UbuntuStreamPackage(name, pocket)
+					if !fits {
+						continue
+					}
+					name = sk
 				}
 				k := key{rel, name}
 				old, seen := got[k]
@@ -1486,35 +1567,36 @@ func purlName(id string) (string, bool) {
 	return name, true
 }
 
-// sourcePurl reads an Ubuntu source product. ok is false for a product that is not about a source package of a release or of one of
-// its Ubuntu Pro pockets (vexProPockets; pro is then true): a binary, a fips or realtime pocket; bad is true for one that is not a
-// Debian package at all.
-func sourcePurl(id string) (name, codename string, pro, ok, bad bool) {
+// sourcePurl reads an Ubuntu source product. pocket is the pocket its distro qualifier names before the codename ("esm-apps" of
+// "esm-apps/noble", "fips-updates" of "fips-updates/jammy"), "" for the release itself. ok is false for a product that is not about a
+// source package of a release, of one of its Ubuntu Pro pockets (vexProPockets) or of one of Ubuntu Pro's streams (ubuntuVEXStreams):
+// a binary, another pocket; bad is true for one that is not a Debian package at all.
+func sourcePurl(id string) (name, codename, pocket string, ok, bad bool) {
 	rest, found := strings.CutPrefix(id, "pkg:deb/ubuntu/")
 	if !found {
-		return "", "", false, false, true
+		return "", "", "", false, true
 	}
 	path, query, _ := strings.Cut(rest, "?")
 	name, _, _ = strings.Cut(path, "@")
 	name, err := url.PathUnescape(name) // a purl percent-encodes its name (review L4 of #732)
 	if err != nil || !debPackageRE.MatchString(name) {
-		return "", "", false, false, true
+		return "", "", "", false, true
 	}
 	q, err := url.ParseQuery(query)
 	if err != nil {
-		return "", "", false, false, true
+		return "", "", "", false, true
 	}
 	codename = q.Get("distro")
-	if pocket, base, cut := strings.Cut(codename, "/"); cut {
-		if !vexProPockets[pocket] {
-			return "", "", false, false, false
+	if p, base, cut := strings.Cut(codename, "/"); cut {
+		if !vexProPockets[p] && !ubuntuVEXStreams[p] {
+			return "", "", "", false, false
 		}
-		codename, pro = base, true
+		codename, pocket = base, p
 	}
 	if q.Get("arch") != "source" || codename == "" || strings.Contains(codename, "/") {
-		return "", "", false, false, false
+		return "", "", "", false, false
 	}
-	return name, codename, pro, true, false
+	return name, codename, pocket, true, false
 }
 
 type debianRelease struct {

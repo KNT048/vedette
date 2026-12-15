@@ -36,6 +36,7 @@ export function VulnChecksButton({ targets, devices, selection = false, size = '
   const { t } = useTranslation(['scan', 'scanning'])
   const on = useModuleEnabled('scan') === true
   const can = useCan('operator')
+  const admin = useCan('admin') // a consent for devices outside the automatic scope is an administrator's (POST /scans/runs override)
   const runs = useRuns(on)
   const cfg = useScanConfig(on)
   const all = useTargets(on)
@@ -118,7 +119,7 @@ export function VulnChecksButton({ targets, devices, selection = false, size = '
           consent={sorted.consent.map((id) => ({ id, label: label(id), ip: ipOf(id), why: consentWhy(id) }))}
           blocked={sorted.blocked.map((x) => ({ id: x.id, label: label(x.id), ip: ipOf(x.id), why: blockedWhy(t, x.reason), link: x.reason === 'regular_scan_never' ? `/devices/${encodeURIComponent(x.id)}?tab=overview#scan-settings` : undefined }))}
           pick={sorted.pick.map((id) => ({ id, label: label(id), ip: ipOf(id) }))}
-          gentle={sorted.consent.some((id) => staysGentle(facts.get(id)))} failures={[start]} onRun={chosen} />
+          gentle={sorted.consent.some((id) => staysGentle(facts.get(id)))} canConsent={admin} failures={[start]} onRun={chosen} />
       ) : null}
     </div>
   )

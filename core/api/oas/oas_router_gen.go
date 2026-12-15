@@ -23670,7 +23670,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "POST":
 										r.name = ScanPostScansRunsOperation
-										r.summary = "Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400 needs_consent: a target needs consent and override does not list it; 400 bad_override: an override id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the message). A check already queued or running is no refusal: this one is queued after it"
+										r.summary = "Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400 needs_consent: a target needs consent and override does not list it; 400 bad_override: an override id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the message). 403 forbidden: override from a role other than administrator. A check already queued or running is no refusal: this one is queued after it"
 										r.operationID = "scan_post_scans_runs"
 										r.operationGroup = ""
 										r.pathPattern = "/scans/runs"

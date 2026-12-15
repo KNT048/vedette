@@ -28,7 +28,7 @@ type Pressed = 'once' | 'include' | 'skip' | 'rest'
  * scan on afterwards; Don't scan these sends the rest. Closing it cancels. A run takes at most `max` devices: the dialog says so
  * instead of cutting the list. Failures show in the dialog (DialogFooter), never only in a toast.
  */
-export function ScanPickDialog({ open, onOpenChange, mode, count, go, consent, blocked, pick = [], gentle, max, safety, discoveryOff = false, failures = [], onRun }: {
+export function ScanPickDialog({ open, onOpenChange, mode, count, go, consent, blocked, pick = [], gentle, max, safety, discoveryOff = false, canConsent = true, failures = [], onRun }: {
   open: boolean
   onOpenChange: (v: boolean) => void
   mode: 'nmap' | 'vuln'
@@ -47,6 +47,9 @@ export function ScanPickDialog({ open, onOpenChange, mode, count, go, consent, b
   safety?: Safety | null
   /** Network discovery is off: nothing can run from here; the dialog points at the switch. */
   discoveryOff?: boolean
+  /** The person may consent (an administrator): otherwise the devices that need it are named for an admin, with no button for them,
+   *  and the rest still runs. */
+  canConsent?: boolean
   failures?: DialogFailure[]
   /** Starts the run (and the inclusion); resolves when it is queued, rejects with the failure the footer shows. */
   onRun: (c: PickChoice) => Promise<unknown>
@@ -60,7 +63,8 @@ export function ScanPickDialog({ open, onOpenChange, mode, count, go, consent, b
   const needsTick = !!safety && !safety.scope.confirmed_at
   const chosen = pick.filter((p) => picked.has(p.id)).map((p) => p.id)
   const rest = go.length + chosen.length
-  const all = rest + consent.length
+  const offer = canConsent && consent.length > 0 // the consent buttons: an administrator's
+  const all = rest + (offer ? consent.length : 0)
   const tooMany = (n: number) => n > max
   const stopped = discoveryOff || (needsTick && !ticked)
   async function press(which: Pressed) {
@@ -75,14 +79,14 @@ export function ScanPickDialog({ open, onOpenChange, mode, count, go, consent, b
     }
   }
   const busy = pressed !== null
-  const limit = tooMany(consent.length ? all : rest) ? t('pick.tooMany', { max, count: consent.length ? all : rest }) : null
+  const limit = tooMany(offer ? all : rest) ? t('pick.tooMany', { max, count: offer ? all : rest }) : null
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!busy) onOpenChange(v) }}>
       <DialogContent wide title={mode === 'vuln' ? t('pick.titleVuln') : t('pick.titleNmap', { count })}
         description={consent.length ? t('pick.description') : blocked.length ? t('pick.descriptionBlocked') : t('pick.descriptionBox')}>
         <div className="grid gap-4">
           {consent.length ? (
-            <Group title={t('pick.consentTitle', { count: consent.length })} info={t('pick.consentInfo')} entries={consent} testId="pick-consent" />
+            <Group title={t('pick.consentTitle', { count: consent.length })} info={canConsent ? t('pick.consentInfo') : t('pick.consentAdmin')} entries={consent} testId="pick-consent" />
           ) : null}
           {blocked.length ? (
             <Group title={t('pick.blockedTitle', { count: blocked.length })} entries={blocked} testId="pick-blocked" />
@@ -99,7 +103,7 @@ export function ScanPickDialog({ open, onOpenChange, mode, count, go, consent, b
             </fieldset>
           ) : null}
           {go.length && (consent.length || blocked.length || pick.length) ? <p className="text-meta text-muted" data-testid="pick-go">{t('pick.goLine', { count: go.length })}</p> : null}
-          {consent.length && gentle ? <p className="text-meta text-muted">{t('pick.gentle')}</p> : null}
+          {offer && gentle ? <p className="text-meta text-muted">{t('pick.gentle')}</p> : null}
           {needsTick ? (
             <div className="grid gap-1.5 rounded-md bg-subtle px-3 py-2.5" data-testid="pick-scope">
               <p className="text-sm font-medium">{t('pick.scopeTitle')}</p>
@@ -117,17 +121,17 @@ export function ScanPickDialog({ open, onOpenChange, mode, count, go, consent, b
           {limit ? <p role="status" className="text-meta text-warn">{limit}</p> : null}
           {all === 0 ? <p className="text-meta text-muted">{t('pick.none')}</p> : null}
           <DialogFooter error={[confirm, ...failures]}>
-            {consent.length && rest > 0 ? (
+            {offer && rest > 0 ? (
               <Button disabled={busy || stopped || tooMany(rest)} busy={pressed === 'skip'} busyLabel={t('common:busy.starting')} onClick={() => void press('skip')}>{t('pick.skip')}</Button>
             ) : null}
-            {consent.length ? (
+            {offer ? (
               <>
                 <Button disabled={busy || stopped || tooMany(all)} busy={pressed === 'include'} busyLabel={t('common:busy.starting')} onClick={() => void press('include')}>{t('pick.include')}</Button>
                 <Button variant="primary" disabled={busy || stopped || tooMany(all)} busy={pressed === 'once'} busyLabel={t('common:busy.starting')} onClick={() => void press('once')}>{t('pick.once')}</Button>
               </>
             ) : rest > 0 ? (
               <Button variant="primary" disabled={busy || stopped || tooMany(rest)} busy={pressed === 'rest'} busyLabel={t('common:busy.starting')} onClick={() => void press('rest')}>
-                {blocked.length ? t('pick.rest', { count: rest }) : t('pick.scan', { count: rest })}
+                {blocked.length || consent.length ? t('pick.rest', { count: rest }) : t('pick.scan', { count: rest })}
               </Button>
             ) : null}
           </DialogFooter>

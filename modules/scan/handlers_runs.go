@@ -4,6 +4,9 @@ import (
 	"context"
 
 	"github.com/knt048/vedette/core/api/oas"
+	"github.com/knt048/vedette/core/api/routes"
+	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/server"
 )
 
 // ScanGetScansTargets implements scan_get_scans_targets (viewer).
@@ -36,11 +39,16 @@ func (h *ScanHandlers) ScanGetScansRuns(ctx context.Context, params oas.ScanGetS
 	}{items, h.svc.engineBusy()})
 }
 
-// ScanPostScansRuns implements scan_post_scans_runs (operator): Scan now.
+// ScanPostScansRuns implements scan_post_scans_runs (operator): Scan now. A consent for devices outside the automatic scope (override)
+// is an administrator's (403 forbidden otherwise), as turning a device's network scan on is: an operator's run checks what the scope
+// holds.
 func (h *ScanHandlers) ScanPostScansRuns(ctx context.Context, req *oas.ScanPostScansRunsReq) (*oas.ScanPostScansRunsCreated, error) {
 	user, err := actor(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if p, ok := server.PrincipalFrom(ctx); len(req.Override) > 0 && (!ok || p.Role != routes.Admin) {
+		return nil, apierr.Forbidden()
 	}
 	v, err := h.svc.StartRun(ctx, user, req.Targets, req.Override)
 	if err != nil {

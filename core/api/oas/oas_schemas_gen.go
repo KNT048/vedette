@@ -166523,7 +166523,7 @@ func (s *InventoryGetInventoryDevicesIDOKAssetRegularScan) UnmarshalText(data []
 
 // Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere.
 type InventoryGetInventoryDevicesIDOKAssetScanScope struct {
-	// The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when
+	// The network the address is inside (as saved, e.g. 192.168.10.0/24), whatever the reason; absent when
 	// it is inside none or the device has no address.
 	InsideCidr OptString `json:"inside_cidr"`
 	// Whether the box scans the device by itself (the scan window, its first check, the weekly scan of
@@ -174436,7 +174436,7 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRiskCode) UnmarshalText(data []b
 
 // Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere.
 type InventoryGetInventoryDevicesOKItemsItemScanScope struct {
-	// The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when
+	// The network the address is inside (as saved, e.g. 192.168.10.0/24), whatever the reason; absent when
 	// it is inside none or the device has no address.
 	InsideCidr OptString `json:"inside_cidr"`
 	// Whether the box scans the device by itself (the scan window, its first check, the weekly scan of
@@ -298697,7 +298697,8 @@ type ScanPostScansRunsReq struct {
 	// (the consent dialog): each must also be in targets (400 bad_override otherwise). The consent covers
 	// this run only, at the address the device has now (it is identified first, then checked; an address
 	// change stops it), and is audited per device (scan.pick). Nothing is stored on the device. It never
-	// crosses another reason. Schedules and KEV rescans never carry it.
+	// crosses another reason. Schedules and KEV rescans never carry it. Administrators only: a non-empty
+	// override from another role is 403 forbidden, nothing started.
 	Override []string `json:"override"`
 	Targets  []string `json:"targets"`
 }

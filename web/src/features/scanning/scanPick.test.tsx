@@ -8,6 +8,7 @@ import { server } from '@/test/server'
 import { assetsStore, sessionStore } from '@/mocks/stores'
 import { inventorySettingsStore, metaStore } from '@/features/inventory/mocks'
 import { ScanNowButton } from './ScanNow'
+import { ScanPickDialog, type PickChoice } from './ScanPickDialog'
 import type { ScanFacts } from './canScan'
 
 // The one consent dialog of a person's pick: who needs consent (with why), who is never scanned, the commitment's tick, and what
@@ -137,6 +138,19 @@ describe('the consent dialog of a person\'s pick', () => {
     await userEvent.click(scan)
     await waitFor(() => expect(sent.some((x) => x.path.endsWith('/nmap-discovery/run'))).toBe(true))
     expect(inventorySettingsStore.get().scope_confirmed_at).not.toBeNull()
+  })
+
+  it('an operator (vulnerability checks): the devices that need consent are named for an admin, with no consent button; the rest still runs', async () => {
+    const runs: PickChoice[] = []
+    renderHere(<ScanPickDialog open onOpenChange={() => {}} mode="vuln" count={3} go={['a-web01', 'a-srv']} max={200} gentle={false} canConsent={false}
+      consent={[{ id: 'a-far1', label: 'FAR-ONE', ip: '10.30.0.9', why: 'outside your networks' }]} blocked={[]}
+      onRun={async (c) => { runs.push(c) }} />)
+    const dlg = await screen.findByRole('dialog', { name: 'Run vulnerability checks' })
+    expect(within(dlg).getByTestId('pick-consent')).toHaveTextContent('FAR-ONE')
+    expect(dlg).toHaveTextContent('An admin can confirm these')
+    for (const name of ['Scan once', 'Scan and include in automatic scans', "Don't scan these"]) expect(within(dlg).queryByRole('button', { name })).toBeNull()
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Scan the other 2' }))
+    await waitFor(() => expect(runs).toEqual([{ consent: false, include: false, picked: [] }]))
   })
 
   it('Close cancels: nothing is sent', async () => {

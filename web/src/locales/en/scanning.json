@@ -711,6 +711,7 @@
     "consentTitle_one": "Outside the automatic scans ({{count}})",
     "consentTitle_other": "Outside the automatic scans ({{count}})",
     "consentInfo": "Scan once checks them now and changes nothing else. Scan and include in automatic scans also adds them to Scans, Scan policy, Devices, so Vedette scans them by itself from now on.",
+    "consentAdmin": "An admin can confirm these: only an administrator can scan a device outside the automatic scans, or include it in them. The other devices are checked now.",
     "consent": {
       "outside_networks": "outside your networks",
       "by_hand": "added by hand, not included",

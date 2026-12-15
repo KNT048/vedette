@@ -72216,7 +72216,7 @@
                                 "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (its network scan turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor, its address outside every network, network scan at its default: turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
                               },
                               "inside_cidr": {
-                                "description": "The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when it is inside none or the device has no address",
+                                "description": "The network the address is inside (as saved, e.g. 192.168.10.0/24), whatever the reason; absent when it is inside none or the device has no address",
                                 "type": "string"
                               }
                             },
@@ -73591,7 +73591,7 @@
                               "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (its network scan turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor, its address outside every network, network scan at its default: turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
                             },
                             "inside_cidr": {
-                              "description": "The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when it is inside none or the device has no address",
+                              "description": "The network the address is inside (as saved, e.g. 192.168.10.0/24), whatever the reason; absent when it is inside none or the device has no address",
                               "type": "string"
                             }
                           },
@@ -116189,7 +116189,7 @@
       },
       "post": {
         "operationId": "scan_post_scans_runs",
-        "summary": "Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400 needs_consent: a target needs consent and override does not list it; 400 bad_override: an override id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the message). A check already queued or running is no refusal: this one is queued after it",
+        "summary": "Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400 needs_consent: a target needs consent and override does not list it; 400 bad_override: an override id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the message). 403 forbidden: override from a role other than administrator. A check already queued or running is no refusal: this one is queued after it",
         "tags": [
           "scan"
         ],
@@ -116213,7 +116213,7 @@
                     }
                   },
                   "override": {
-                    "description": "Device ids of targets whose reason is needs_consent that the person consented to scan in this run (the consent dialog): each must also be in targets (400 bad_override otherwise). The consent covers this run only, at the address the device has now (it is identified first, then checked; an address change stops it), and is audited per device (scan.pick). Nothing is stored on the device. It never crosses another reason. Schedules and KEV rescans never carry it",
+                    "description": "Device ids of targets whose reason is needs_consent that the person consented to scan in this run (the consent dialog): each must also be in targets (400 bad_override otherwise). The consent covers this run only, at the address the device has now (it is identified first, then checked; an address change stops it), and is audited per device (scan.pick). Nothing is stored on the device. It never crosses another reason. Schedules and KEV rescans never carry it. Administrators only: a non-empty override from another role is 403 forbidden, nothing started",
                     "maxItems": 200,
                     "type": "array",
                     "items": {

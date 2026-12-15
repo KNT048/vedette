@@ -54479,7 +54479,8 @@ func (s *Server) handleScanPostScansCredentialedIDTestRequest(args [1]string, ar
 // (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400
 // needs_consent: a target needs consent and override does not list it; 400 bad_override: an override
 // id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the
-// message). A check already queued or running is no refusal: this one is queued after it.
+// message). 403 forbidden: override from a role other than administrator. A check already queued or
+// running is no refusal: this one is queued after it.
 //
 // POST /scans/runs
 func (s *Server) handleScanPostScansRunsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -54563,7 +54564,7 @@ func (s *Server) handleScanPostScansRunsRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ScanPostScansRunsOperation,
-			OperationSummary: "Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400 needs_consent: a target needs consent and override does not list it; 400 bad_override: an override id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the message). A check already queued or running is no refusal: this one is queued after it",
+			OperationSummary: "Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400 needs_consent: a target needs consent and override does not list it; 400 bad_override: an override id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the message). 403 forbidden: override from a role other than administrator. A check already queued or running is no refusal: this one is queued after it",
 			OperationID:      "scan_post_scans_runs",
 			Body:             request,
 			RawBody:          rawBody,

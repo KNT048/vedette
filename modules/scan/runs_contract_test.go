@@ -463,6 +463,20 @@ func TestHandlers_RunEndpoints(t *testing.T) {
 	if code, _ := h.call("POST", "/scans/runs", "viewer", `{"targets":["a-nas02"]}`); code != 403 {
 		t.Fatalf("viewer POST: %d", code)
 	}
+	// a consent for a device outside the automatic scope is an administrator's: an operator's is refused before anything is read
+	if code, b := h.call("POST", "/scans/runs", "operator", `{"targets":["a-far"],"override":["a-far"]}`); code != 403 {
+		t.Fatalf("operator consent: %d %v", code, b)
+	} else if c, _ := errOf(b); c != "forbidden" {
+		t.Fatalf("operator consent: code %s", c)
+	}
+	if code, b := h.call("POST", "/scans/runs", "admin", `{"targets":["a-nas02"],"override":["a-far"]}`); code != 400 {
+		t.Fatalf("admin consent for a device not picked: %d %v", code, b)
+	} else if c, _ := errOf(b); c != "bad_override" {
+		t.Fatalf("admin consent for a device not picked: code %s", c)
+	}
+	if n := r.count(`SELECT count(*) FROM core_run`); n != 0 {
+		t.Fatalf("a refused consent started %d runs", n)
+	}
 	// The fake scanner waits until the POST has answered: without it a one-device run could end before the handler reads
 	// the run back, and the answer would say done (a test race, not a product one: a real scan takes minutes).
 	release := make(chan struct{})

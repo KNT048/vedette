@@ -110,7 +110,7 @@ export const ScanScopeReason = z.enum(SCAN_SCOPE_REASONS).describe(
 export const ScanScope = z.object({
   on: z.boolean().describe('Whether the box scans the device by itself (the scan window, its first check, the weekly scan of every port, the scheduled vulnerability checks), before the device\'s own rules (a fragile or unclassified device: one gentle scan, then it listens; "never scan") and the box\'s switches (active scanning, the scope commitment), which GET /scanning tells and which are not repeated here. Off says nothing about a person\'s pick: Scan now checks devices outside the scope with the person\'s consent (needs_consent)'),
   reason: ScanScopeReason,
-  inside_cidr: z.string().optional().describe('The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when it is inside none or the device has no address'),
+  inside_cidr: z.string().optional().describe('The network the address is inside (as saved, e.g. 192.168.10.0/24), whatever the reason; absent when it is inside none or the device has no address'),
 }).describe('The device\'s place in the automatic scope (Scans › Policy: networks plus the devices included one by one, minus the exclusions)')
 /** A fragile device, or one of unknown kind, gets ONE gentle scan when first seen (lowest speed, no service/OS detection), then it is passive-only until classified or allowed; regular_scan=never means never for every kind; discovery never scans the box itself (only a person's pick in Scan now does). */
 const ScanInfo = z.object({

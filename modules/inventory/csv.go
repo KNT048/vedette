@@ -24,9 +24,15 @@ type ImportError struct {
 
 // ImportResult is POST /inventory/import.
 type ImportResult struct {
-	Created int           `json:"created"`
-	Skipped int           `json:"skipped"`
-	Errors  []ImportError `json:"errors"`
+	Created int `json:"created"`
+	// IDs are the created devices, in the order of their rows in the file.
+	IDs []string `json:"ids"`
+	// Included counts the created devices whose network scan the import turned on; IncludedOutside those of them outside every
+	// network.
+	Included        int           `json:"included"`
+	IncludedOutside int           `json:"included_outside"`
+	Skipped         int           `json:"skipped"`
+	Errors          []ImportError `json:"errors"`
 	// Notes are rows that were added but need a word: a public IP, an IP outside the saved network ranges, or a device added by hand
 	// that an older export lists without its product.
 	Notes []ImportError `json:"notes"`
@@ -331,7 +337,7 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 		rows = append(rows, r)
 	}
 
-	res := ImportResult{Errors: []ImportError{}, Notes: []ImportError{}}
+	res := ImportResult{IDs: []string{}, Errors: []ImportError{}, Notes: []ImportError{}}
 	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
 		res = ImportResult{Errors: []ImportError{}, Notes: []ImportError{}} // the transaction body must be safe to start from scratch
 		noIP, err := devicesWithoutIP(ctx, tx)
@@ -370,10 +376,12 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 				}
 				seenNoIP[key] = true
 			}
-			if _, err := s.createManual(ctx, tx, o, actor, a, r.kind); err != nil {
+			id, err := s.createManual(ctx, tx, o, actor, a, r.kind)
+			if err != nil {
 				return err
 			}
 			res.Created++
+			res.IDs = append(res.IDs, id)
 			for _, n := range r.notes {
 				res.Notes = append(res.Notes, ImportError{Line: r.line, Message: n})
 			}

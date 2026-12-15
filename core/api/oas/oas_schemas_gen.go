@@ -32117,15 +32117,18 @@ type CorePostCoreSetupReq struct {
 	AcceptTerms OptBool                       `json:"accept_terms"`
 	Admin       OptCorePostCoreSetupReqAdmin  `json:"admin"`
 	Bundle      OptCorePostCoreSetupReqBundle `json:"bundle"`
-	// True = the user confirms the ranges belong to their company and they may scan them actively.
+	// True = the user confirms the ranges, and the devices they include later, belong to their company and
+	// they may scan them actively; may be given with no range, and turns active scanning on.
 	Commitment OptBool `json:"commitment"`
 	// Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked
 	// box of the setup form. It sends to the built-in relay address (GET /core/setup/modules
 	// community_relay) or one an administrator sets later; with neither, nothing is sent.
-	CommunityShare OptBool                           `json:"community_share"`
-	Lan            []string                          `json:"lan"`
-	Modules        []CorePostCoreSetupReqModulesItem `json:"modules"`
-	Org            OptString                         `json:"org"`
+	CommunityShare OptBool `json:"community_share"`
+	// The networks of the automatic scope: 0 to 16 internal IPv4 CIDR; blank lines are left out. None is
+	// valid: devices can be included one by one later.
+	Lan     []string                          `json:"lan"`
+	Modules []CorePostCoreSetupReqModulesItem `json:"modules"`
+	Org     OptString                         `json:"org"`
 	// True = use sample data and sign in as the sample administrator; other fields are ignored.
 	Sample OptBool `json:"sample"`
 	// The one-time setup code the box prints in its log while setup is open. Required to create the first
@@ -163320,9 +163323,12 @@ type InventoryGetInventoryDevicesIDOKAsset struct {
 	// Per-device override of the type setting for regular scans after the one gentle scan; never = never
 	// actively scanned again, for every kind of device.
 	RegularScan InventoryGetInventoryDevicesIDOKAssetRegularScan `json:"regular_scan"`
+	// Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere.
+	ScanScope OptInventoryGetInventoryDevicesIDOKAssetScanScope `json:"scan_scope"`
 	// The box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's
-	// own scan settings decide; off: no scan packet goes to it. Default: on for a device a sensor found,
-	// off for one added by hand. Off is answered as regular_scan_never by the scan refusals.
+	// own scan settings decide; off: the box does not scan it by itself (a person's check with consent
+	// still does). Default: on for a device a sensor found, off for one added by hand. The resolved value:
+	// scan_scope tells a device turned on from one at its default.
 	ScanSource InventoryGetInventoryDevicesIDOKAssetScanSource     `json:"scan_source"`
 	Services   []InventoryGetInventoryDevicesIDOKAssetServicesItem `json:"services"`
 	Site       string                                              `json:"site"`
@@ -163454,6 +163460,11 @@ func (s *InventoryGetInventoryDevicesIDOKAsset) GetPrivateMAC() bool {
 // GetRegularScan returns the value of RegularScan.
 func (s *InventoryGetInventoryDevicesIDOKAsset) GetRegularScan() InventoryGetInventoryDevicesIDOKAssetRegularScan {
 	return s.RegularScan
+}
+
+// GetScanScope returns the value of ScanScope.
+func (s *InventoryGetInventoryDevicesIDOKAsset) GetScanScope() OptInventoryGetInventoryDevicesIDOKAssetScanScope {
+	return s.ScanScope
 }
 
 // GetScanSource returns the value of ScanSource.
@@ -163604,6 +163615,11 @@ func (s *InventoryGetInventoryDevicesIDOKAsset) SetPrivateMAC(val bool) {
 // SetRegularScan sets the value of RegularScan.
 func (s *InventoryGetInventoryDevicesIDOKAsset) SetRegularScan(val InventoryGetInventoryDevicesIDOKAssetRegularScan) {
 	s.RegularScan = val
+}
+
+// SetScanScope sets the value of ScanScope.
+func (s *InventoryGetInventoryDevicesIDOKAsset) SetScanScope(val OptInventoryGetInventoryDevicesIDOKAssetScanScope) {
+	s.ScanScope = val
 }
 
 // SetScanSource sets the value of ScanSource.
@@ -166505,9 +166521,201 @@ func (s *InventoryGetInventoryDevicesIDOKAssetRegularScan) UnmarshalText(data []
 	}
 }
 
+// Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere.
+type InventoryGetInventoryDevicesIDOKAssetScanScope struct {
+	// The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when
+	// it is inside none or the device has no address.
+	InsideCidr OptString `json:"inside_cidr"`
+	// Whether the box scans the device by itself (the scan window, its first check, the weekly scan of
+	// every port, the scheduled vulnerability checks), before the device's own rules (a fragile or
+	// unclassified device: one gentle scan, then it listens; "never scan") and the box's switches (active
+	// scanning, the scope commitment), which GET /scanning tells and which are not repeated here. Off says
+	// nothing about a person's pick: Scan now checks devices outside the scope with the person's consent
+	// (needs_consent).
+	On bool `json:"on"`
+	// On: inside_network (found by a sensor, its address inside a network, network scan left at its
+	// default), included (its network scan turned on: included as a device, scanned at whatever address it
+	// has now), included_inside (included as a device, and inside a network as well). Off:
+	// outside_networks (found by a sensor, its address outside every network, network scan at its default:
+	// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
+	// (its network scan turned off: not scanned automatically even inside a network), excluded (its
+	// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
+	// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
+	// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
+	// only by its address, and another device answered at that address in the last 72 hours, or one a
+	// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
+	// address outside the networks comes only from its agent, and no other source confirmed it in the last
+	// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
+	// rest.
+	Reason InventoryGetInventoryDevicesIDOKAssetScanScopeReason `json:"reason"`
+}
+
+// GetInsideCidr returns the value of InsideCidr.
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) GetInsideCidr() OptString {
+	return s.InsideCidr
+}
+
+// GetOn returns the value of On.
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) GetOn() bool {
+	return s.On
+}
+
+// GetReason returns the value of Reason.
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) GetReason() InventoryGetInventoryDevicesIDOKAssetScanScopeReason {
+	return s.Reason
+}
+
+// SetInsideCidr sets the value of InsideCidr.
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) SetInsideCidr(val OptString) {
+	s.InsideCidr = val
+}
+
+// SetOn sets the value of On.
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) SetOn(val bool) {
+	s.On = val
+}
+
+// SetReason sets the value of Reason.
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) SetReason(val InventoryGetInventoryDevicesIDOKAssetScanScopeReason) {
+	s.Reason = val
+}
+
+// On: inside_network (found by a sensor, its address inside a network, network scan left at its
+// default), included (its network scan turned on: included as a device, scanned at whatever address it
+// has now), included_inside (included as a device, and inside a network as well). Off:
+// outside_networks (found by a sensor, its address outside every network, network scan at its default:
+// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
+// (its network scan turned off: not scanned automatically even inside a network), excluded (its
+// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
+// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
+// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
+// only by its address, and another device answered at that address in the last 72 hours, or one a
+// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
+// address outside the networks comes only from its agent, and no other source confirmed it in the last
+// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
+// rest.
+type InventoryGetInventoryDevicesIDOKAssetScanScopeReason string
+
+const (
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonInsideNetwork   InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "inside_network"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncluded        InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "included"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside  InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "included_inside"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "outside_networks"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand          InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "by_hand"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff       InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "turned_off"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded        InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "excluded"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIgnored         InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "ignored"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonBox             InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "box"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNotLocal        InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "not_local"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNoIP            InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "no_ip"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAddressDoubt    InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "address_doubt"
+	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAgentAddress    InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "agent_address"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAssetScanScopeReason values.
+func (InventoryGetInventoryDevicesIDOKAssetScanScopeReason) AllValues() []InventoryGetInventoryDevicesIDOKAssetScanScopeReason {
+	return []InventoryGetInventoryDevicesIDOKAssetScanScopeReason{
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonInsideNetwork,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncluded,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIgnored,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonBox,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNotLocal,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNoIP,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAddressDoubt,
+		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAgentAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAssetScanScopeReason) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonInsideNetwork:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncluded:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIgnored:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonBox:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNotLocal:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNoIP:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAddressDoubt:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAgentAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScopeReason) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAssetScanScopeReason(data) {
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonInsideNetwork:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonInsideNetwork
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncluded:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncluded
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIgnored:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIgnored
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonBox:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonBox
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNotLocal:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNotLocal
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNoIP:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonNoIP
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAddressDoubt:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAddressDoubt
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAgentAddress:
+		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonAgentAddress
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's
-// own scan settings decide; off: no scan packet goes to it. Default: on for a device a sensor found,
-// off for one added by hand. Off is answered as regular_scan_never by the scan refusals.
+// own scan settings decide; off: the box does not scan it by itself (a person's check with consent
+// still does). Default: on for a device a sensor found, off for one added by hand. The resolved value:
+// scan_scope tells a device turned on from one at its default.
 type InventoryGetInventoryDevicesIDOKAssetScanSource string
 
 const (
@@ -170617,9 +170825,12 @@ type InventoryGetInventoryDevicesOKItemsItem struct {
 	// actively scanned again, for every kind of device.
 	RegularScan InventoryGetInventoryDevicesOKItemsItemRegularScan `json:"regular_scan"`
 	Risk        NilInventoryGetInventoryDevicesOKItemsItemRisk     `json:"risk"`
+	// Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere.
+	ScanScope OptInventoryGetInventoryDevicesOKItemsItemScanScope `json:"scan_scope"`
 	// The box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's
-	// own scan settings decide; off: no scan packet goes to it. Default: on for a device a sensor found,
-	// off for one added by hand. Off is answered as regular_scan_never by the scan refusals.
+	// own scan settings decide; off: the box does not scan it by itself (a person's check with consent
+	// still does). Default: on for a device a sensor found, off for one added by hand. The resolved value:
+	// scan_scope tells a device turned on from one at its default.
 	ScanSource InventoryGetInventoryDevicesOKItemsItemScanSource `json:"scan_source"`
 	// Number of the device's open services (ports); the services themselves are on the device page.
 	ServiceCount int    `json:"service_count"`
@@ -170775,6 +170986,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) GetRegularScan() InventoryGetI
 // GetRisk returns the value of Risk.
 func (s *InventoryGetInventoryDevicesOKItemsItem) GetRisk() NilInventoryGetInventoryDevicesOKItemsItemRisk {
 	return s.Risk
+}
+
+// GetScanScope returns the value of ScanScope.
+func (s *InventoryGetInventoryDevicesOKItemsItem) GetScanScope() OptInventoryGetInventoryDevicesOKItemsItemScanScope {
+	return s.ScanScope
 }
 
 // GetScanSource returns the value of ScanSource.
@@ -170955,6 +171171,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) SetRegularScan(val InventoryGe
 // SetRisk sets the value of Risk.
 func (s *InventoryGetInventoryDevicesOKItemsItem) SetRisk(val NilInventoryGetInventoryDevicesOKItemsItemRisk) {
 	s.Risk = val
+}
+
+// SetScanScope sets the value of ScanScope.
+func (s *InventoryGetInventoryDevicesOKItemsItem) SetScanScope(val OptInventoryGetInventoryDevicesOKItemsItemScanScope) {
+	s.ScanScope = val
 }
 
 // SetScanSource sets the value of ScanSource.
@@ -174213,9 +174434,201 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRiskCode) UnmarshalText(data []b
 	}
 }
 
+// Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere.
+type InventoryGetInventoryDevicesOKItemsItemScanScope struct {
+	// The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when
+	// it is inside none or the device has no address.
+	InsideCidr OptString `json:"inside_cidr"`
+	// Whether the box scans the device by itself (the scan window, its first check, the weekly scan of
+	// every port, the scheduled vulnerability checks), before the device's own rules (a fragile or
+	// unclassified device: one gentle scan, then it listens; "never scan") and the box's switches (active
+	// scanning, the scope commitment), which GET /scanning tells and which are not repeated here. Off says
+	// nothing about a person's pick: Scan now checks devices outside the scope with the person's consent
+	// (needs_consent).
+	On bool `json:"on"`
+	// On: inside_network (found by a sensor, its address inside a network, network scan left at its
+	// default), included (its network scan turned on: included as a device, scanned at whatever address it
+	// has now), included_inside (included as a device, and inside a network as well). Off:
+	// outside_networks (found by a sensor, its address outside every network, network scan at its default:
+	// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
+	// (its network scan turned off: not scanned automatically even inside a network), excluded (its
+	// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
+	// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
+	// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
+	// only by its address, and another device answered at that address in the last 72 hours, or one a
+	// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
+	// address outside the networks comes only from its agent, and no other source confirmed it in the last
+	// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
+	// rest.
+	Reason InventoryGetInventoryDevicesOKItemsItemScanScopeReason `json:"reason"`
+}
+
+// GetInsideCidr returns the value of InsideCidr.
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) GetInsideCidr() OptString {
+	return s.InsideCidr
+}
+
+// GetOn returns the value of On.
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) GetOn() bool {
+	return s.On
+}
+
+// GetReason returns the value of Reason.
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) GetReason() InventoryGetInventoryDevicesOKItemsItemScanScopeReason {
+	return s.Reason
+}
+
+// SetInsideCidr sets the value of InsideCidr.
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) SetInsideCidr(val OptString) {
+	s.InsideCidr = val
+}
+
+// SetOn sets the value of On.
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) SetOn(val bool) {
+	s.On = val
+}
+
+// SetReason sets the value of Reason.
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) SetReason(val InventoryGetInventoryDevicesOKItemsItemScanScopeReason) {
+	s.Reason = val
+}
+
+// On: inside_network (found by a sensor, its address inside a network, network scan left at its
+// default), included (its network scan turned on: included as a device, scanned at whatever address it
+// has now), included_inside (included as a device, and inside a network as well). Off:
+// outside_networks (found by a sensor, its address outside every network, network scan at its default:
+// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
+// (its network scan turned off: not scanned automatically even inside a network), excluded (its
+// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
+// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
+// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
+// only by its address, and another device answered at that address in the last 72 hours, or one a
+// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
+// address outside the networks comes only from its agent, and no other source confirmed it in the last
+// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
+// rest.
+type InventoryGetInventoryDevicesOKItemsItemScanScopeReason string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonInsideNetwork   InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "inside_network"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncluded        InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "included"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside  InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "included_inside"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "outside_networks"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand          InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "by_hand"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff       InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "turned_off"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded        InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "excluded"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIgnored         InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "ignored"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonBox             InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "box"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNotLocal        InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "not_local"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNoIP            InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "no_ip"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAddressDoubt    InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "address_doubt"
+	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAgentAddress    InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "agent_address"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemScanScopeReason values.
+func (InventoryGetInventoryDevicesOKItemsItemScanScopeReason) AllValues() []InventoryGetInventoryDevicesOKItemsItemScanScopeReason {
+	return []InventoryGetInventoryDevicesOKItemsItemScanScopeReason{
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonInsideNetwork,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncluded,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIgnored,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonBox,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNotLocal,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNoIP,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAddressDoubt,
+		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAgentAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemScanScopeReason) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonInsideNetwork:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncluded:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIgnored:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonBox:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNotLocal:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNoIP:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAddressDoubt:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAgentAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScopeReason) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemScanScopeReason(data) {
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonInsideNetwork:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonInsideNetwork
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncluded:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncluded
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIgnored:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIgnored
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonBox:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonBox
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNotLocal:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNotLocal
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNoIP:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonNoIP
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAddressDoubt:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAddressDoubt
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAgentAddress:
+		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonAgentAddress
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's
-// own scan settings decide; off: no scan packet goes to it. Default: on for a device a sensor found,
-// off for one added by hand. Off is answered as regular_scan_never by the scan refusals.
+// own scan settings decide; off: the box does not scan it by itself (a person's check with consent
+// still does). Default: on for a device a sensor found, off for one added by hand. The resolved value:
+// scan_scope tells a device turned on from one at its default.
 type InventoryGetInventoryDevicesOKItemsItemScanSource string
 
 const (
@@ -174821,6 +175234,50 @@ func (s *InventoryGetInventoryDevicesOKTopSoftwareReviewItem) SetName(val string
 	s.Name = val
 }
 
+// Included: the devices included one by one (their network scan turned on), whatever their scan_scope
+// is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does
+// not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped.
+type InventoryGetInventoryDevicesScan string
+
+const (
+	InventoryGetInventoryDevicesScanIncluded InventoryGetInventoryDevicesScan = "included"
+	InventoryGetInventoryDevicesScanOff      InventoryGetInventoryDevicesScan = "off"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesScan values.
+func (InventoryGetInventoryDevicesScan) AllValues() []InventoryGetInventoryDevicesScan {
+	return []InventoryGetInventoryDevicesScan{
+		InventoryGetInventoryDevicesScanIncluded,
+		InventoryGetInventoryDevicesScanOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesScan) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesScanIncluded:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesScanOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesScan) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesScan(data) {
+	case InventoryGetInventoryDevicesScanIncluded:
+		*s = InventoryGetInventoryDevicesScanIncluded
+		return nil
+	case InventoryGetInventoryDevicesScanOff:
+		*s = InventoryGetInventoryDevicesScanOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // True: the Devices list (state added); false: To review with its Seen briefly group (state review or
 // seen).
 type InventoryGetInventoryExportCsvApproved string
@@ -175003,6 +175460,50 @@ func (s InventoryGetInventoryExportCsvOK) Read(p []byte) (n int, err error) {
 		return 0, io.EOF
 	}
 	return s.Data.Read(p)
+}
+
+// Included: the devices included one by one (their network scan turned on), whatever their scan_scope
+// is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does
+// not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped.
+type InventoryGetInventoryExportCsvScan string
+
+const (
+	InventoryGetInventoryExportCsvScanIncluded InventoryGetInventoryExportCsvScan = "included"
+	InventoryGetInventoryExportCsvScanOff      InventoryGetInventoryExportCsvScan = "off"
+)
+
+// AllValues returns all InventoryGetInventoryExportCsvScan values.
+func (InventoryGetInventoryExportCsvScan) AllValues() []InventoryGetInventoryExportCsvScan {
+	return []InventoryGetInventoryExportCsvScan{
+		InventoryGetInventoryExportCsvScanIncluded,
+		InventoryGetInventoryExportCsvScanOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryExportCsvScan) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryExportCsvScanIncluded:
+		return []byte(s), nil
+	case InventoryGetInventoryExportCsvScanOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryExportCsvScan) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryExportCsvScan(data) {
+	case InventoryGetInventoryExportCsvScanIncluded:
+		*s = InventoryGetInventoryExportCsvScanIncluded
+		return nil
+	case InventoryGetInventoryExportCsvScanOff:
+		*s = InventoryGetInventoryExportCsvScanOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type InventoryGetInventoryImportTemplateCsvOK struct {
@@ -182420,6 +182921,13 @@ type InventoryPostInventoryDevicesReq struct {
 	// Must not contain < >.
 	Name    OptString `json:"name"`
 	Product OptString `json:"product"`
+	// Include the device in the automatic scans (its network scan turned on, audited as PUT
+	// /inventory/devices/{id}/sources), in the same transaction as the add. Administrators only: true from
+	// another role is 403 forbidden and nothing is added. A device with no address, or one that is not
+	// local, is added with its network scan at the default (off for a device added by hand). Left out or
+	// false: the default. The device's first check is not started here: the page asks for it (POST
+	// /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it.
+	Scan OptBool `json:"scan"`
 	// Entered manually when the product is not found; matched by vendor.
 	Vendor OptString `json:"vendor"`
 	// Letters, digits, . - + ( ) and spaces.
@@ -182444,6 +182952,11 @@ func (s *InventoryPostInventoryDevicesReq) GetName() OptString {
 // GetProduct returns the value of Product.
 func (s *InventoryPostInventoryDevicesReq) GetProduct() OptString {
 	return s.Product
+}
+
+// GetScan returns the value of Scan.
+func (s *InventoryPostInventoryDevicesReq) GetScan() OptBool {
+	return s.Scan
 }
 
 // GetVendor returns the value of Vendor.
@@ -182476,6 +182989,11 @@ func (s *InventoryPostInventoryDevicesReq) SetProduct(val OptString) {
 	s.Product = val
 }
 
+// SetScan sets the value of Scan.
+func (s *InventoryPostInventoryDevicesReq) SetScan(val OptBool) {
+	s.Scan = val
+}
+
 // SetVendor sets the value of Vendor.
 func (s *InventoryPostInventoryDevicesReq) SetVendor(val OptString) {
 	s.Vendor = val
@@ -182489,6 +183007,13 @@ func (s *InventoryPostInventoryDevicesReq) SetVersion(val OptString) {
 type InventoryPostInventoryImportOK struct {
 	Created int                                        `json:"created"`
 	Errors  []InventoryPostInventoryImportOKErrorsItem `json:"errors"`
+	// The ids of the devices created, in the order of their rows in the file (the page starts the first
+	// checks of the first 64).
+	Ids []string `json:"ids"`
+	// Created devices whose network scan was turned on by scan (0 without it).
+	Included int `json:"included"`
+	// Of included, those whose address is outside every network (included as devices only).
+	IncludedOutside int `json:"included_outside"`
 	// Rows that were added but need a word: a public IP, an IP outside the saved network ranges, or a
 	// device added by hand that an older export lists without its product.
 	Notes   []InventoryPostInventoryImportOKNotesItem `json:"notes"`
@@ -182503,6 +183028,21 @@ func (s *InventoryPostInventoryImportOK) GetCreated() int {
 // GetErrors returns the value of Errors.
 func (s *InventoryPostInventoryImportOK) GetErrors() []InventoryPostInventoryImportOKErrorsItem {
 	return s.Errors
+}
+
+// GetIds returns the value of Ids.
+func (s *InventoryPostInventoryImportOK) GetIds() []string {
+	return s.Ids
+}
+
+// GetIncluded returns the value of Included.
+func (s *InventoryPostInventoryImportOK) GetIncluded() int {
+	return s.Included
+}
+
+// GetIncludedOutside returns the value of IncludedOutside.
+func (s *InventoryPostInventoryImportOK) GetIncludedOutside() int {
+	return s.IncludedOutside
 }
 
 // GetNotes returns the value of Notes.
@@ -182523,6 +183063,21 @@ func (s *InventoryPostInventoryImportOK) SetCreated(val int) {
 // SetErrors sets the value of Errors.
 func (s *InventoryPostInventoryImportOK) SetErrors(val []InventoryPostInventoryImportOKErrorsItem) {
 	s.Errors = val
+}
+
+// SetIds sets the value of Ids.
+func (s *InventoryPostInventoryImportOK) SetIds(val []string) {
+	s.Ids = val
+}
+
+// SetIncluded sets the value of Included.
+func (s *InventoryPostInventoryImportOK) SetIncluded(val int) {
+	s.Included = val
+}
+
+// SetIncludedOutside sets the value of IncludedOutside.
+func (s *InventoryPostInventoryImportOK) SetIncludedOutside(val int) {
+	s.IncludedOutside = val
 }
 
 // SetNotes sets the value of Notes.
@@ -182587,8 +183142,13 @@ func (s *InventoryPostInventoryImportOKNotesItem) SetMessage(val string) {
 
 type InventoryPostInventoryImportReq struct {
 	Filename string `json:"filename"`
-	SHA256   string `json:"sha256"`
-	Size     int    `json:"size"`
+	// Include every imported device that has a local IPv4 address in the automatic scans (its network scan
+	// turned on, audited per device), as AddDeviceInput.scan; administrators only (403 forbidden, nothing
+	// imported). A file's network_scan off and regular_scan never are kept over it; a file's network_scan
+	// on is never taken. Left out or false: the default (off for a device added by hand).
+	Scan   OptBool `json:"scan"`
+	SHA256 string  `json:"sha256"`
+	Size   int     `json:"size"`
 	// UTF-8 CSV content, at most 200 KB and 500 rows.
 	Text string `json:"text"`
 }
@@ -182596,6 +183156,11 @@ type InventoryPostInventoryImportReq struct {
 // GetFilename returns the value of Filename.
 func (s *InventoryPostInventoryImportReq) GetFilename() string {
 	return s.Filename
+}
+
+// GetScan returns the value of Scan.
+func (s *InventoryPostInventoryImportReq) GetScan() OptBool {
+	return s.Scan
 }
 
 // GetSHA256 returns the value of SHA256.
@@ -182616,6 +183181,11 @@ func (s *InventoryPostInventoryImportReq) GetText() string {
 // SetFilename sets the value of Filename.
 func (s *InventoryPostInventoryImportReq) SetFilename(val string) {
 	s.Filename = val
+}
+
+// SetScan sets the value of Scan.
+func (s *InventoryPostInventoryImportReq) SetScan(val OptBool) {
+	s.Scan = val
 }
 
 // SetSHA256 sets the value of SHA256.
@@ -235506,6 +236076,52 @@ func (o OptInventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedBasis) Or(d 
 	return d
 }
 
+// NewOptInventoryGetInventoryDevicesIDOKAssetScanScope returns new OptInventoryGetInventoryDevicesIDOKAssetScanScope with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAssetScanScope(v InventoryGetInventoryDevicesIDOKAssetScanScope) OptInventoryGetInventoryDevicesIDOKAssetScanScope {
+	return OptInventoryGetInventoryDevicesIDOKAssetScanScope{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAssetScanScope is optional InventoryGetInventoryDevicesIDOKAssetScanScope.
+type OptInventoryGetInventoryDevicesIDOKAssetScanScope struct {
+	Value InventoryGetInventoryDevicesIDOKAssetScanScope
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAssetScanScope was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetScanScope) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetScanScope) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAssetScanScope
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetScanScope) SetTo(v InventoryGetInventoryDevicesIDOKAssetScanScope) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetScanScope) Get() (v InventoryGetInventoryDevicesIDOKAssetScanScope, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAssetScanScope) Or(d InventoryGetInventoryDevicesIDOKAssetScanScope) InventoryGetInventoryDevicesIDOKAssetScanScope {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInventoryGetInventoryDevicesIDOKAssetSoftwareItemBasis returns new OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemBasis with value set to v.
 func NewOptInventoryGetInventoryDevicesIDOKAssetSoftwareItemBasis(v InventoryGetInventoryDevicesIDOKAssetSoftwareItemBasis) OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemBasis {
 	return OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemBasis{
@@ -236014,6 +236630,52 @@ func (o OptInventoryGetInventoryDevicesOKItemsItemProductBasis) Or(d InventoryGe
 	return d
 }
 
+// NewOptInventoryGetInventoryDevicesOKItemsItemScanScope returns new OptInventoryGetInventoryDevicesOKItemsItemScanScope with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemScanScope(v InventoryGetInventoryDevicesOKItemsItemScanScope) OptInventoryGetInventoryDevicesOKItemsItemScanScope {
+	return OptInventoryGetInventoryDevicesOKItemsItemScanScope{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemScanScope is optional InventoryGetInventoryDevicesOKItemsItemScanScope.
+type OptInventoryGetInventoryDevicesOKItemsItemScanScope struct {
+	Value InventoryGetInventoryDevicesOKItemsItemScanScope
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemScanScope was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemScanScope) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemScanScope) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemScanScope
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemScanScope) SetTo(v InventoryGetInventoryDevicesOKItemsItemScanScope) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemScanScope) Get() (v InventoryGetInventoryDevicesOKItemsItemScanScope, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemScanScope) Or(d InventoryGetInventoryDevicesOKItemsItemScanScope) InventoryGetInventoryDevicesOKItemsItemScanScope {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInventoryGetInventoryDevicesOKItemsItemVendorBasis returns new OptInventoryGetInventoryDevicesOKItemsItemVendorBasis with value set to v.
 func NewOptInventoryGetInventoryDevicesOKItemsItemVendorBasis(v InventoryGetInventoryDevicesOKItemsItemVendorBasis) OptInventoryGetInventoryDevicesOKItemsItemVendorBasis {
 	return OptInventoryGetInventoryDevicesOKItemsItemVendorBasis{
@@ -236054,6 +236716,52 @@ func (o OptInventoryGetInventoryDevicesOKItemsItemVendorBasis) Get() (v Inventor
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryGetInventoryDevicesOKItemsItemVendorBasis) Or(d InventoryGetInventoryDevicesOKItemsItemVendorBasis) InventoryGetInventoryDevicesOKItemsItemVendorBasis {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesScan returns new OptInventoryGetInventoryDevicesScan with value set to v.
+func NewOptInventoryGetInventoryDevicesScan(v InventoryGetInventoryDevicesScan) OptInventoryGetInventoryDevicesScan {
+	return OptInventoryGetInventoryDevicesScan{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesScan is optional InventoryGetInventoryDevicesScan.
+type OptInventoryGetInventoryDevicesScan struct {
+	Value InventoryGetInventoryDevicesScan
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesScan was set.
+func (o OptInventoryGetInventoryDevicesScan) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesScan) Reset() {
+	var v InventoryGetInventoryDevicesScan
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesScan) SetTo(v InventoryGetInventoryDevicesScan) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesScan) Get() (v InventoryGetInventoryDevicesScan, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesScan) Or(d InventoryGetInventoryDevicesScan) InventoryGetInventoryDevicesScan {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -236238,6 +236946,52 @@ func (o OptInventoryGetInventoryExportCsvIgnored) Get() (v InventoryGetInventory
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryGetInventoryExportCsvIgnored) Or(d InventoryGetInventoryExportCsvIgnored) InventoryGetInventoryExportCsvIgnored {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryExportCsvScan returns new OptInventoryGetInventoryExportCsvScan with value set to v.
+func NewOptInventoryGetInventoryExportCsvScan(v InventoryGetInventoryExportCsvScan) OptInventoryGetInventoryExportCsvScan {
+	return OptInventoryGetInventoryExportCsvScan{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryExportCsvScan is optional InventoryGetInventoryExportCsvScan.
+type OptInventoryGetInventoryExportCsvScan struct {
+	Value InventoryGetInventoryExportCsvScan
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryExportCsvScan was set.
+func (o OptInventoryGetInventoryExportCsvScan) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryExportCsvScan) Reset() {
+	var v InventoryGetInventoryExportCsvScan
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryExportCsvScan) SetTo(v InventoryGetInventoryExportCsvScan) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryExportCsvScan) Get() (v InventoryGetInventoryExportCsvScan, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryExportCsvScan) Or(d InventoryGetInventoryExportCsvScan) InventoryGetInventoryExportCsvScan {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -294614,11 +295368,17 @@ type ScanGetScansTargetsOKItemsItem struct {
 	// Fragile, unclassified or added by hand: scanned only when a person ticks it in Scan now. The page
 	// never ticks it for you: not by default, not with Select all, not from a link.
 	PickOnly bool `json:"pick_only"`
-	// Null when the target can be scanned by picking it. no_ip: the device has no IP address in the
-	// inventory. regular_scan_never: a person set "never scan" on the device. not_supported: external
-	// targets are not scanned by this version yet.
-	Reason     NilScanGetScansTargetsOKItemsItemReason `json:"reason"`
-	Selectable bool                                    `json:"selectable"`
+	// Null when the target can be scanned by picking it. needs_consent: outside the automatic scope (its
+	// network scan turned off, added by hand and never turned on, or its address outside the networks): it
+	// can be scanned only when POST /scans/runs also lists it in override, the person's consent for this
+	// run; the device's scan_scope (GET /inventory/devices) says which. no_ip: the device has no IP
+	// address in the inventory. regular_scan_never: a person set "never scan" on the device. not_local:
+	// the device's address is not a local address. ignored: a person ignored the device. address_doubt:
+	// the device is known only by its address and another device answered at it in the last 72 hours.
+	// not_supported: external targets are not scanned by this version yet.
+	Reason NilScanGetScansTargetsOKItemsItemReason `json:"reason"`
+	// True when picking the target is enough (reason null); false otherwise, also for needs_consent.
+	Selectable bool `json:"selectable"`
 	// Open findings of the device not confirmed yet (distinct CVEs, closed ones left out); 0 for external
 	// targets.
 	Suspected int `json:"suspected"`
@@ -295508,6 +296268,10 @@ const (
 	ScanGetScansTargetsOKItemsItemReasonUnverified       ScanGetScansTargetsOKItemsItemReason = "unverified"
 	ScanGetScansTargetsOKItemsItemReasonExpired          ScanGetScansTargetsOKItemsItemReason = "expired"
 	ScanGetScansTargetsOKItemsItemReasonNotSupported     ScanGetScansTargetsOKItemsItemReason = "not_supported"
+	ScanGetScansTargetsOKItemsItemReasonNeedsConsent     ScanGetScansTargetsOKItemsItemReason = "needs_consent"
+	ScanGetScansTargetsOKItemsItemReasonNotLocal         ScanGetScansTargetsOKItemsItemReason = "not_local"
+	ScanGetScansTargetsOKItemsItemReasonIgnored          ScanGetScansTargetsOKItemsItemReason = "ignored"
+	ScanGetScansTargetsOKItemsItemReasonAddressDoubt     ScanGetScansTargetsOKItemsItemReason = "address_doubt"
 )
 
 // AllValues returns all ScanGetScansTargetsOKItemsItemReason values.
@@ -295521,6 +296285,10 @@ func (ScanGetScansTargetsOKItemsItemReason) AllValues() []ScanGetScansTargetsOKI
 		ScanGetScansTargetsOKItemsItemReasonUnverified,
 		ScanGetScansTargetsOKItemsItemReasonExpired,
 		ScanGetScansTargetsOKItemsItemReasonNotSupported,
+		ScanGetScansTargetsOKItemsItemReasonNeedsConsent,
+		ScanGetScansTargetsOKItemsItemReasonNotLocal,
+		ScanGetScansTargetsOKItemsItemReasonIgnored,
+		ScanGetScansTargetsOKItemsItemReasonAddressDoubt,
 	}
 }
 
@@ -295542,6 +296310,14 @@ func (s ScanGetScansTargetsOKItemsItemReason) MarshalText() ([]byte, error) {
 	case ScanGetScansTargetsOKItemsItemReasonExpired:
 		return []byte(s), nil
 	case ScanGetScansTargetsOKItemsItemReasonNotSupported:
+		return []byte(s), nil
+	case ScanGetScansTargetsOKItemsItemReasonNeedsConsent:
+		return []byte(s), nil
+	case ScanGetScansTargetsOKItemsItemReasonNotLocal:
+		return []byte(s), nil
+	case ScanGetScansTargetsOKItemsItemReasonIgnored:
+		return []byte(s), nil
+	case ScanGetScansTargetsOKItemsItemReasonAddressDoubt:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -295574,6 +296350,18 @@ func (s *ScanGetScansTargetsOKItemsItemReason) UnmarshalText(data []byte) error 
 		return nil
 	case ScanGetScansTargetsOKItemsItemReasonNotSupported:
 		*s = ScanGetScansTargetsOKItemsItemReasonNotSupported
+		return nil
+	case ScanGetScansTargetsOKItemsItemReasonNeedsConsent:
+		*s = ScanGetScansTargetsOKItemsItemReasonNeedsConsent
+		return nil
+	case ScanGetScansTargetsOKItemsItemReasonNotLocal:
+		*s = ScanGetScansTargetsOKItemsItemReasonNotLocal
+		return nil
+	case ScanGetScansTargetsOKItemsItemReasonIgnored:
+		*s = ScanGetScansTargetsOKItemsItemReasonIgnored
+		return nil
+	case ScanGetScansTargetsOKItemsItemReasonAddressDoubt:
+		*s = ScanGetScansTargetsOKItemsItemReasonAddressDoubt
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -297892,12 +298680,28 @@ func (s *ScanPostScansRunsIDStopOKTrigger) UnmarshalText(data []byte) error {
 }
 
 type ScanPostScansRunsReq struct {
-	Targets []string `json:"targets"`
+	// Device ids of targets whose reason is needs_consent that the person consented to scan in this run
+	// (the consent dialog): each must also be in targets (400 bad_override otherwise). The consent covers
+	// this run only, at the address the device has now (it is identified first, then checked; an address
+	// change stops it), and is audited per device (scan.pick). Nothing is stored on the device. It never
+	// crosses another reason. Schedules and KEV rescans never carry it.
+	Override []string `json:"override"`
+	Targets  []string `json:"targets"`
+}
+
+// GetOverride returns the value of Override.
+func (s *ScanPostScansRunsReq) GetOverride() []string {
+	return s.Override
 }
 
 // GetTargets returns the value of Targets.
 func (s *ScanPostScansRunsReq) GetTargets() []string {
 	return s.Targets
+}
+
+// SetOverride sets the value of Override.
+func (s *ScanPostScansRunsReq) SetOverride(val []string) {
+	s.Override = val
 }
 
 // SetTargets sets the value of Targets.
@@ -298713,7 +299517,10 @@ type ScanningGetRunsForecastOK struct {
 	// going), needs_update (the scan worker runs one job at a time until its container is updated),
 	// module_off (its module is turned off), scanner_restarting (the scan worker has not reported yet: it
 	// comes back by itself), waits_window (it waits for the scan window). A refusal says the code the
-	// press would answer with: module_off, engine_off (active discovery or scanning is off),
+	// press would answer with: needs_consent (device_check, vuln_check: the device is outside the
+	// automatic scope and the press without consent is refused; the page asks for the consent instead of
+	// disabling the button, and the press then sends override), no_ranges (lan_sweep with no network),
+	// not_local, address_doubt, ignored, module_off, engine_off (active discovery or scanning is off),
 	// scope_not_confirmed, scanner_unavailable (nmap, the scan container, the template pack or the SNMP
 	// reader is not there), too_soon (a LAN sweep ran in the last 10 minutes; see retry_after_s),
 	// rate_limited (an external scan of the target ran in the last 10 minutes; see retry_after_s), busy (a
@@ -303644,7 +304451,10 @@ func (s *ScanningGetScanningOKSafetyFragileRegularScanKindsItem) UnmarshalText(d
 type ScanningGetScanningOKSafetyScope struct {
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
-	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges.
+	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
+	// automatic scope is these networks plus the devices included one by one (scan_scope included), minus
+	// the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included
+	// devices are still scanned.
 	LanRanges []string `json:"lan_ranges"`
 }
 
@@ -305808,7 +306618,10 @@ func (s *ScanningPatchScanningEnginesIDOKSafetyFragileRegularScanKindsItem) Unma
 type ScanningPatchScanningEnginesIDOKSafetyScope struct {
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
-	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges.
+	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
+	// automatic scope is these networks plus the devices included one by one (scan_scope included), minus
+	// the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included
+	// devices are still scanned.
 	LanRanges []string `json:"lan_ranges"`
 }
 
@@ -307478,6 +308291,16 @@ func (s *ScanningPostScanningEnginesNmapDiscoveryRunAcceptedProgressUnit) Unmars
 }
 
 type ScanningPostScanningEnginesNmapDiscoveryRunReq struct {
+	// Device ids the person consented to check now although the automatic scope leaves them out: their
+	// network scan is turned off, they were added by hand and never turned on, or their address is outside
+	// the networks (needs_consent). Each must be a device targets names, by its id or its address (400
+	// bad_override otherwise); a listed device that needs no consent is checked as without it. The consent
+	// holds for this run only and for the address the device has now: nothing is stored on the device, a
+	// restart before the check starts or an address change since stops it ("confirm again"). It never
+	// crosses the exclusions, the box, an ignored device, "never scan", an address that is not local, an
+	// address in doubt, the commitment or the switches. Audited with the run (scanning.run names the
+	// overridden devices). Left out with targets left out.
+	Override []string `json:"override"`
 	// Leave out: sweep the whole LAN scope now, then identify the devices waiting for their scan ("Scan
 	// the LAN now"). Given: the devices to check now ("Check this device now", "Scan selected"), each an
 	// IPv4 address of a device or a device id. Every target must be a device inside the confirmed scope,
@@ -307486,9 +308309,19 @@ type ScanningPostScanningEnginesNmapDiscoveryRunReq struct {
 	Targets []string `json:"targets"`
 }
 
+// GetOverride returns the value of Override.
+func (s *ScanningPostScanningEnginesNmapDiscoveryRunReq) GetOverride() []string {
+	return s.Override
+}
+
 // GetTargets returns the value of Targets.
 func (s *ScanningPostScanningEnginesNmapDiscoveryRunReq) GetTargets() []string {
 	return s.Targets
+}
+
+// SetOverride sets the value of Override.
+func (s *ScanningPostScanningEnginesNmapDiscoveryRunReq) SetOverride(val []string) {
+	s.Override = val
 }
 
 // SetTargets sets the value of Targets.
@@ -308025,7 +308858,10 @@ func (s *ScanningPostScanningSafetyExclusionsOKFragileRegularScanKindsItem) Unma
 type ScanningPostScanningSafetyExclusionsOKScope struct {
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
-	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges.
+	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
+	// automatic scope is these networks plus the devices included one by one (scan_scope included), minus
+	// the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included
+	// devices are still scanned.
 	LanRanges []string `json:"lan_ranges"`
 }
 
@@ -308547,7 +309383,10 @@ func (s *ScanningPostScanningSafetyRangesOKFragileRegularScanKindsItem) Unmarsha
 type ScanningPostScanningSafetyRangesOKScope struct {
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
-	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges.
+	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
+	// automatic scope is these networks plus the devices included one by one (scan_scope included), minus
+	// the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included
+	// devices are still scanned.
 	LanRanges []string `json:"lan_ranges"`
 }
 
@@ -309112,7 +309951,10 @@ func (s *ScanningPutScanningSafetyOKFragileRegularScanKindsItem) UnmarshalText(d
 type ScanningPutScanningSafetyOKScope struct {
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
-	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges.
+	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
+	// automatic scope is these networks plus the devices included one by one (scan_scope included), minus
+	// the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included
+	// devices are still scanned.
 	LanRanges []string `json:"lan_ranges"`
 }
 
@@ -309562,10 +310404,15 @@ func (s *ScanningPutScanningSafetyReqFragileRegularScanKindsItem) UnmarshalText(
 }
 
 type ScanningPutScanningSafetyReqScope struct {
-	// Attestation: the ranges belong to the company and scanning them is permitted. Required true while
-	// nmap-discovery is on (400 scope_not_confirmed); changing the ranges asks for it again.
+	// Attestation: the ranges and the devices included one by one belong to the company and scanning them
+	// is permitted; it may be given with no range. Required true while nmap-discovery is on (400
+	// scope_not_confirmed); changing the ranges asks for it again. Without it no active packet leaves the
+	// box: automatic scans, a person's checks and SNMP reads alike.
 	Confirmed bool `json:"confirmed"`
-	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges.
+	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
+	// automatic scope is these networks plus the devices included one by one (scan_scope included), minus
+	// the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included
+	// devices are still scanned.
 	LanRanges []string `json:"lan_ranges"`
 }
 

@@ -183,6 +183,10 @@ const REASON: Record<NonNullable<ScanTarget['reason']>, string> = {
   unverified: 'has no verified ownership (do it on the External exposure page)',
   expired: 'verification expired, verify again (on the External exposure page)',
   not_supported: 'is an external target, and this version does not scan external targets yet',
+  needs_consent: 'is outside the automatic scope; confirm that you want it scanned',
+  not_local: 'does not have a local address',
+  ignored: 'is ignored in the inventory',
+  address_doubt: 'is known only by its address, and another device answered at it recently',
 }
 const reasonOf = (r: ScanTarget['reason']) => REASON[r ?? 'out_of_scope']
 

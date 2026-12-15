@@ -1670,7 +1670,7 @@ export const handlers = [
     const data = table.slice(hi + 1)
     if (!problems.size && !data.some((r) => r.some((c) => c.trim()))) return fail(400, 'no_rows', 'No device rows were found below the column headers. Add at least one row and choose the file again.')
     if (data.length > MAX_IMPORT_ROWS) return fail(400, 'too_many_rows', `At most ${MAX_IMPORT_ROWS} rows per import. This file has ${data.length} rows.`)
-    const res: ImportResult = { created: 0, skipped: 0, errors: [], notes: [] }
+    const res: ImportResult = { created: 0, ids: [], included: 0, included_outside: 0, skipped: 0, errors: [], notes: [] }
     const ranges = loadSettings().lan_ranges
     const seenIps = new Set<string>()
     // as noIPKey in Go: a device without an IP is told apart by its host name, else the name a person gave it, else its product
@@ -1722,7 +1722,7 @@ export const handlers = [
         if (key && (noIp.has(key) || seenNoIp.has(key))) return err(`A device ${what} (no IP yet) is already in the list. Add an IP to this row if it is a different device.`)
         if (key) seenNoIp.add(key)
       }
-      createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName, also: declared?.also })
+      res.ids.push(createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName, also: declared?.also }).id)
       res.created++
       for (const message of notes) res.notes.push({ line, message })
       const note = v.ip ? ipNote(v.ip, ranges) : ''

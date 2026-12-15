@@ -2994,14 +2994,15 @@ func (UnimplementedHandler) InventoryPutInventoryAgentsWazuh(ctx context.Context
 // InventoryPutInventoryDevicesIDSources implements inventory_put_inventory_devices_id_sources operation.
 //
 // Turn the network scan, the SNMP reads or the agents' data of one device on or off. On is the
-// person's consent to that traffic: a device added by hand gets it from then on, inside every other
-// safety rule (scope, exclusions, window, fragile, never scan); turning the network scan on queues the
-// device for the next window. Off stops it for any device (the run on it stops); what the source found
-// stays and manual values still win. Agent off: every agent's data for the device is refused and what
-// the agents read stops counting (their software readings and open ports go); on: taken again, and an
-// osquery agent is asked to send its software now. One audit row per source changed. 400 bad_source:
-// neither, or not on/off. 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored:
-// turning a source on for an ignored device.
+// person's consent to that traffic: network scan on includes the device in the automatic scope, at
+// whatever address it has now, inside or outside the networks, inside every other safety rule
+// (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the
+// device for the next window. Off stops the automatic scans of it for any device, even inside a
+// network (the run on it stops); what the source found stays and manual values still win. Agent off:
+// every agent's data for the device is refused and what the agents read stops counting (their software
+// readings and open ports go); on: taken again, and an osquery agent is asked to send its software
+// now. One audit row per source changed. 400 bad_source: neither, or not on/off. 404 not_found. 409
+// box_device: the Vedette box itself. 409 device_ignored: turning a source on for an ignored device.
 //
 // PUT /inventory/devices/{id}/sources
 func (UnimplementedHandler) InventoryPutInventoryDevicesIDSources(ctx context.Context, req *InventoryPutInventoryDevicesIDSourcesReq, params InventoryPutInventoryDevicesIDSourcesParams) (r *InventoryPutInventoryDevicesIDSourcesOK, _ error) {
@@ -4053,9 +4054,12 @@ func (UnimplementedHandler) ScanPostScansCredentialedIDTest(ctx context.Context,
 
 // ScanPostScansRuns implements scan_post_scans_runs operation.
 //
-// Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen
-// device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when
-// none has anything. A check already queued or running is no refusal: this one is queued after it.
+// Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target
+// whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check
+// (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400
+// needs_consent: a target needs consent and override does not list it; 400 bad_override: an override
+// id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the
+// message). A check already queued or running is no refusal: this one is queued after it.
 //
 // POST /scans/runs
 func (UnimplementedHandler) ScanPostScansRuns(ctx context.Context, req *ScanPostScansRunsReq) (r *ScanPostScansRunsCreated, _ error) {
@@ -4164,9 +4168,10 @@ func (UnimplementedHandler) ScanningGetScanningHistory(ctx context.Context, para
 // discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never
 // turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409
 // not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas
-// while External exposure is off), low_memory, low_disk; 400 no_ranges, no_days, scope_not_confirmed
-// (nmap-discovery on, checked before anything moves), core_module. Returns the whole page, since one
-// switch can change several engines.
+// while External exposure is off), low_memory, low_disk; 400 no_days, scope_not_confirmed
+// (nmap-discovery on, checked before anything moves; zero networks is allowed: devices included one by
+// one are scanned and no sweep runs), core_module. Returns the whole page, since one switch can change
+// several engines.
 //
 // PATCH /scanning/engines/{id}
 func (UnimplementedHandler) ScanningPatchScanningEnginesID(ctx context.Context, req *ScanningPatchScanningEnginesIDReq, params ScanningPatchScanningEnginesIDParams) (r *ScanningPatchScanningEnginesIDOK, _ error) {
@@ -4203,16 +4208,25 @@ func (UnimplementedHandler) ScanningPostRunsIDStop(ctx context.Context, params S
 // by then wait for the window). Audited before anything is sent (scanning.run: the run id and the
 // ranges or devices; no audit row, no run). Runs in the background: the answer is the run, which GET
 // /scanning lists in running[] with its progress until it ends. Works while the Vulnerability scans
-// module is off. 400 unknown_device, out_of_scope (outside the ranges, excluded, or the box),
-// scope_not_confirmed, not_scannable (the device's safety rules refuse it); 409 module_off
-// (sensor-active off), engine_off (active discovery off), busy (a LAN sweep is going on now, or gave
-// way to a check and goes on after it; any other run in the way queues this one behind it (queued
-// true), and its progress message says so with its place in line and when it starts: "Queued behind
-// “…” and 1 run queued before it (2nd in line); it starts in about 5 minutes"; a check asked
-// while the scan worker has not reported since a restart waits for it ("Waiting for the scan worker to
-// be available"); a device that already has a check queued, waiting or going answers that run),
-// too_soon (a sweep less than 10 minutes ago; retry_after in seconds); 503 scanner_unavailable (nmap
-// is not available; for a LAN sweep also while the scan worker has not reported).
+// module is off. A target outside the automatic scope that a person may check with consent (its
+// network scan off, added by hand, or outside the networks) is checked only when override names it,
+// with the scan its kind gets (fragile: the gentle scan; kind unknown: at a quarter of the speed). 400
+// unknown_device, out_of_scope (excluded, or the box or a decoy), needs_consent (the device needs the
+// person's consent: error.target names it, error.reason is outside_networks, by_hand, turned_off or
+// agent_address as in scan_scope), bad_override (an override id targets does not name), not_local (the
+// device's address is not a local address), address_doubt (another device answered at the address of a
+// device known only by its address: Merge it or add it again), ignored (a person ignored the device),
+// scope_not_confirmed, not_scannable (the device's safety rules refuse it: never scan, no address,
+// more than 64); 409 no_ranges (no targets and no network to sweep: add a network, or check devices
+// one by one), module_off (sensor-active off), engine_off (active discovery off), busy (a LAN sweep is
+// going on now, or gave way to a check and goes on after it; any other run in the way queues this one
+// behind it (queued true), and its progress message says so with its place in line and when it starts:
+// "Queued behind “…” and 1 run queued before it (2nd in line); it starts in about 5 minutes"; a
+// check asked while the scan worker has not reported since a restart waits for it ("Waiting for the
+// scan worker to be available"); a device that already has a check queued, waiting or going answers
+// that run), too_soon (a sweep less than 10 minutes ago; retry_after in seconds); 503
+// scanner_unavailable (nmap is not available; for a LAN sweep also while the scan worker has not
+// reported).
 //
 // POST /scanning/engines/nmap-discovery/run
 func (UnimplementedHandler) ScanningPostScanningEnginesNmapDiscoveryRun(ctx context.Context, req *ScanningPostScanningEnginesNmapDiscoveryRunReq) (r *ScanningPostScanningEnginesNmapDiscoveryRunAccepted, _ error) {

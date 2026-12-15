@@ -17001,13 +17001,14 @@
                     "additionalProperties": false
                   },
                   "lan": {
+                    "description": "The networks of the automatic scope: 0 to 16 internal IPv4 CIDR; blank lines are left out. None is valid: devices can be included one by one later",
                     "type": "array",
                     "items": {
                       "type": "string"
                     }
                   },
                   "commitment": {
-                    "description": "true = the user confirms the ranges belong to their company and they may scan them actively",
+                    "description": "true = the user confirms the ranges, and the devices they include later, belong to their company and they may scan them actively; may be given with no range, and turns active scanning on",
                     "type": "boolean"
                   },
                   "bundle": {
@@ -71519,6 +71520,19 @@
               "type": "string",
               "maxLength": 400
             }
+          },
+          {
+            "name": "scan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "included: the devices included one by one (their network scan turned on), whatever their scan_scope is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped",
+              "type": "string",
+              "enum": [
+                "included",
+                "off"
+              ]
+            }
           }
         ],
         "responses": {
@@ -72151,7 +72165,7 @@
                               "on",
                               "off"
                             ],
-                            "description": "the box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's own scan settings decide; off: no scan packet goes to it. Default: on for a device a sensor found, off for one added by hand. Off is answered as regular_scan_never by the scan refusals"
+                            "description": "the box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's own scan settings decide; off: the box does not scan it by itself (a person's check with consent still does). Default: on for a device a sensor found, off for one added by hand. The resolved value: scan_scope tells a device turned on from one at its default"
                           },
                           "snmp_source": {
                             "type": "string",
@@ -72173,6 +72187,44 @@
                               }
                             ],
                             "description": "When a person approved the device, or osquery enrolment did (\"Approved in the last 24 h\"); approving again does not move it; null = not approved, added by hand, or approved before this field existed"
+                          },
+                          "scan_scope": {
+                            "description": "Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere",
+                            "type": "object",
+                            "properties": {
+                              "on": {
+                                "type": "boolean",
+                                "description": "Whether the box scans the device by itself (the scan window, its first check, the weekly scan of every port, the scheduled vulnerability checks), before the device's own rules (a fragile or unclassified device: one gentle scan, then it listens; \"never scan\") and the box's switches (active scanning, the scope commitment), which GET /scanning tells and which are not repeated here. Off says nothing about a person's pick: Scan now checks devices outside the scope with the person's consent (needs_consent)"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "inside_network",
+                                  "included",
+                                  "included_inside",
+                                  "outside_networks",
+                                  "by_hand",
+                                  "turned_off",
+                                  "excluded",
+                                  "ignored",
+                                  "box",
+                                  "not_local",
+                                  "no_ip",
+                                  "address_doubt",
+                                  "agent_address"
+                                ],
+                                "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (its network scan turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor, its address outside every network, network scan at its default: turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
+                              },
+                              "inside_cidr": {
+                                "description": "The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when it is inside none or the device has no address",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "on",
+                              "reason"
+                            ],
+                            "additionalProperties": false
                           },
                           "ignored_at": {
                             "anyOf": [
@@ -72671,6 +72723,10 @@
                   "ip": {
                     "description": "IPv4; 409 if the IP already exists",
                     "type": "string"
+                  },
+                  "scan": {
+                    "description": "Include the device in the automatic scans (its network scan turned on, audited as PUT /inventory/devices/{id}/sources), in the same transaction as the add. Administrators only: true from another role is 403 forbidden and nothing is added. A device with no address, or one that is not local, is added with its network scan at the default (off for a device added by hand). Left out or false: the default. The device's first check is not started here: the page asks for it (POST /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it",
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -73484,7 +73540,7 @@
                             "on",
                             "off"
                           ],
-                          "description": "the box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's own scan settings decide; off: no scan packet goes to it. Default: on for a device a sensor found, off for one added by hand. Off is answered as regular_scan_never by the scan refusals"
+                          "description": "the box's network scan of this device (discovery's nmap and the vulnerability scans). on: the box's own scan settings decide; off: the box does not scan it by itself (a person's check with consent still does). Default: on for a device a sensor found, off for one added by hand. The resolved value: scan_scope tells a device turned on from one at its default"
                         },
                         "snmp_source": {
                           "type": "string",
@@ -73506,6 +73562,44 @@
                             }
                           ],
                           "description": "When a person approved the device, or osquery enrolment did (\"Approved in the last 24 h\"); approving again does not move it; null = not approved, added by hand, or approved before this field existed"
+                        },
+                        "scan_scope": {
+                          "description": "Set in GET /inventory/devices and GET /inventory/devices/{id}; absent elsewhere",
+                          "type": "object",
+                          "properties": {
+                            "on": {
+                              "type": "boolean",
+                              "description": "Whether the box scans the device by itself (the scan window, its first check, the weekly scan of every port, the scheduled vulnerability checks), before the device's own rules (a fragile or unclassified device: one gentle scan, then it listens; \"never scan\") and the box's switches (active scanning, the scope commitment), which GET /scanning tells and which are not repeated here. Off says nothing about a person's pick: Scan now checks devices outside the scope with the person's consent (needs_consent)"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "inside_network",
+                                "included",
+                                "included_inside",
+                                "outside_networks",
+                                "by_hand",
+                                "turned_off",
+                                "excluded",
+                                "ignored",
+                                "box",
+                                "not_local",
+                                "no_ip",
+                                "address_doubt",
+                                "agent_address"
+                              ],
+                              "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (its network scan turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor, its address outside every network, network scan at its default: turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
+                            },
+                            "inside_cidr": {
+                              "description": "The network the address is inside (as saved, e.g. 192.168.18.0/24), whatever the reason; absent when it is inside none or the device has no address",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "on",
+                            "reason"
+                          ],
+                          "additionalProperties": false
                         },
                         "ignored_at": {
                           "anyOf": [
@@ -76387,7 +76481,7 @@
       },
       "put": {
         "operationId": "inventory_put_inventory_devices_id_sources",
-        "summary": "Turn the network scan, the SNMP reads or the agents' data of one device on or off. On is the person's consent to that traffic: a device added by hand gets it from then on, inside every other safety rule (scope, exclusions, window, fragile, never scan); turning the network scan on queues the device for the next window. Off stops it for any device (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. One audit row per source changed. 400 bad_source: neither, or not on/off. 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on for an ignored device",
+        "summary": "Turn the network scan, the SNMP reads or the agents' data of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. One audit row per source changed. 400 bad_source: neither, or not on/off. 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on for an ignored device",
         "tags": [
           "inventory"
         ],
@@ -76766,6 +76860,19 @@
               "type": "string",
               "maxLength": 400
             }
+          },
+          {
+            "name": "scan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "included: the devices included one by one (their network scan turned on), whatever their scan_scope is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped",
+              "type": "string",
+              "enum": [
+                "included",
+                "off"
+              ]
+            }
           }
         ],
         "responses": {
@@ -76825,6 +76932,10 @@
                   "text": {
                     "type": "string",
                     "description": "UTF-8 CSV content, at most 200 KB and 500 rows"
+                  },
+                  "scan": {
+                    "description": "Include every imported device that has a local IPv4 address in the automatic scans (its network scan turned on, audited per device), as AddDeviceInput.scan; administrators only (403 forbidden, nothing imported). A file's network_scan off and regular_scan never are kept over it; a file's network_scan on is never taken. Left out or false: the default (off for a device added by hand)",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -76850,6 +76961,25 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The ids of the devices created, in the order of their rows in the file (the page starts the first checks of the first 64)"
+                    },
+                    "included": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Created devices whose network scan was turned on by scan (0 without it)"
+                    },
+                    "included_outside": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of included, those whose address is outside every network (included as devices only)"
                     },
                     "skipped": {
                       "type": "integer",
@@ -76902,6 +77032,9 @@
                   },
                   "required": [
                     "created",
+                    "ids",
+                    "included",
+                    "included_outside",
                     "skipped",
                     "errors",
                     "notes"
@@ -111198,7 +111331,7 @@
                       "description": "now: it gets a place at once; after: it is queued (or waits for the scan worker) and starts after the run in its way; window: it waits for the scan window to open; refused: the box would not take it, reason and message say why and the button is disabled"
                     },
                     "reason": {
-                      "description": "null with now. Why it does not start at once: engine_full (every place it may use is held), same_device (the engine is checking the same device, or the device already has this check queued or going), needs_update (the scan worker runs one job at a time until its container is updated), module_off (its module is turned off), scanner_restarting (the scan worker has not reported yet: it comes back by itself), waits_window (it waits for the scan window). A refusal says the code the press would answer with: module_off, engine_off (active discovery or scanning is off), scope_not_confirmed, scanner_unavailable (nmap, the scan container, the template pack or the SNMP reader is not there), too_soon (a LAN sweep ran in the last 10 minutes; see retry_after_s), rate_limited (an external scan of the target ran in the last 10 minutes; see retry_after_s), busy (a LAN sweep is going on, or a scan of the target is queued or going: after_run is it), unknown_device, out_of_scope, not_scannable, not_approved, not_set_up, secret_lost, moved, no_ip, declared_by_hand, box, excluded (SNMP), not_verified, expired, disabled, commitment_required, no_targets, too_many, nothing_to_check (vulnerability check)",
+                      "description": "null with now. Why it does not start at once: engine_full (every place it may use is held), same_device (the engine is checking the same device, or the device already has this check queued or going), needs_update (the scan worker runs one job at a time until its container is updated), module_off (its module is turned off), scanner_restarting (the scan worker has not reported yet: it comes back by itself), waits_window (it waits for the scan window). A refusal says the code the press would answer with: needs_consent (device_check, vuln_check: the device is outside the automatic scope and the press without consent is refused; the page asks for the consent instead of disabling the button, and the press then sends override), no_ranges (lan_sweep with no network), not_local, address_doubt, ignored, module_off, engine_off (active discovery or scanning is off), scope_not_confirmed, scanner_unavailable (nmap, the scan container, the template pack or the SNMP reader is not there), too_soon (a LAN sweep ran in the last 10 minutes; see retry_after_s), rate_limited (an external scan of the target ran in the last 10 minutes; see retry_after_s), busy (a LAN sweep is going on, or a scan of the target is queued or going: after_run is it), unknown_device, out_of_scope, not_scannable, not_approved, not_set_up, secret_lost, moved, no_ip, declared_by_hand, box, excluded (SNMP), not_verified, expired, disabled, commitment_required, no_targets, too_many, nothing_to_check (vulnerability check)",
                       "type": [
                         "string",
                         "null"
@@ -111325,7 +111458,7 @@
                               "items": {
                                 "type": "string"
                               },
-                              "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges"
+                              "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the automatic scope is these networks plus the devices included one by one (scan_scope included), minus the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included devices are still scanned"
                             },
                             "confirmed_at": {
                               "anyOf": [
@@ -112085,7 +112218,7 @@
     "/scanning/engines/{id}": {
       "patch": {
         "operationId": "scanning_patch_scanning_engines_id",
-        "summary": "Turn an engine on or off: its module switch (passive, osquery, wazuh, nuclei, honeypot), active discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409 not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas while External exposure is off), low_memory, low_disk; 400 no_ranges, no_days, scope_not_confirmed (nmap-discovery on, checked before anything moves), core_module. Returns the whole page, since one switch can change several engines",
+        "summary": "Turn an engine on or off: its module switch (passive, osquery, wazuh, nuclei, honeypot), active discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409 not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas while External exposure is off), low_memory, low_disk; 400 no_days, scope_not_confirmed (nmap-discovery on, checked before anything moves; zero networks is allowed: devices included one by one are scanned and no sweep runs), core_module. Returns the whole page, since one switch can change several engines",
         "tags": [
           "scanning"
         ],
@@ -112159,7 +112292,7 @@
                               "items": {
                                 "type": "string"
                               },
-                              "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges"
+                              "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the automatic scope is these networks plus the devices included one by one (scan_scope included), minus the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included devices are still scanned"
                             },
                             "confirmed_at": {
                               "anyOf": [
@@ -112919,7 +113052,7 @@
     "/scanning/engines/nmap-discovery/run": {
       "post": {
         "operationId": "scanning_post_scanning_engines_nmap_discovery_run",
-        "summary": "Scan the LAN now (no targets: a sweep of the whole scope, then the scans of the devices it queued) or check these devices now (targets), whatever the window, for at most one hour (devices not reached by then wait for the window). Audited before anything is sent (scanning.run: the run id and the ranges or devices; no audit row, no run). Runs in the background: the answer is the run, which GET /scanning lists in running[] with its progress until it ends. Works while the Vulnerability scans module is off. 400 unknown_device, out_of_scope (outside the ranges, excluded, or the box), scope_not_confirmed, not_scannable (the device's safety rules refuse it); 409 module_off (sensor-active off), engine_off (active discovery off), busy (a LAN sweep is going on now, or gave way to a check and goes on after it; any other run in the way queues this one behind it (queued true), and its progress message says so with its place in line and when it starts: \"Queued behind “…” and 1 run queued before it (2nd in line); it starts in about 5 minutes\"; a check asked while the scan worker has not reported since a restart waits for it (\"Waiting for the scan worker to be available\"); a device that already has a check queued, waiting or going answers that run), too_soon (a sweep less than 10 minutes ago; retry_after in seconds); 503 scanner_unavailable (nmap is not available; for a LAN sweep also while the scan worker has not reported)",
+        "summary": "Scan the LAN now (no targets: a sweep of the whole scope, then the scans of the devices it queued) or check these devices now (targets), whatever the window, for at most one hour (devices not reached by then wait for the window). Audited before anything is sent (scanning.run: the run id and the ranges or devices; no audit row, no run). Runs in the background: the answer is the run, which GET /scanning lists in running[] with its progress until it ends. Works while the Vulnerability scans module is off. A target outside the automatic scope that a person may check with consent (its network scan off, added by hand, or outside the networks) is checked only when override names it, with the scan its kind gets (fragile: the gentle scan; kind unknown: at a quarter of the speed). 400 unknown_device, out_of_scope (excluded, or the box or a decoy), needs_consent (the device needs the person's consent: error.target names it, error.reason is outside_networks, by_hand, turned_off or agent_address as in scan_scope), bad_override (an override id targets does not name), not_local (the device's address is not a local address), address_doubt (another device answered at the address of a device known only by its address: Merge it or add it again), ignored (a person ignored the device), scope_not_confirmed, not_scannable (the device's safety rules refuse it: never scan, no address, more than 64); 409 no_ranges (no targets and no network to sweep: add a network, or check devices one by one), module_off (sensor-active off), engine_off (active discovery off), busy (a LAN sweep is going on now, or gave way to a check and goes on after it; any other run in the way queues this one behind it (queued true), and its progress message says so with its place in line and when it starts: \"Queued behind “…” and 1 run queued before it (2nd in line); it starts in about 5 minutes\"; a check asked while the scan worker has not reported since a restart waits for it (\"Waiting for the scan worker to be available\"); a device that already has a check queued, waiting or going answers that run), too_soon (a sweep less than 10 minutes ago; retry_after in seconds); 503 scanner_unavailable (nmap is not available; for a LAN sweep also while the scan worker has not reported)",
         "tags": [
           "scanning"
         ],
@@ -112938,6 +113071,15 @@
                   "targets": {
                     "description": "Leave out: sweep the whole LAN scope now, then identify the devices waiting for their scan (\"Scan the LAN now\"). Given: the devices to check now (\"Check this device now\", \"Scan selected\"), each an IPv4 address of a device or a device id. Every target must be a device inside the confirmed scope, outside the exclusions, and one its safety rules let a person check (a fragile device gets its gentle scan; \"never scan\" is refused)",
                     "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 96
+                    }
+                  },
+                  "override": {
+                    "description": "Device ids the person consented to check now although the automatic scope leaves them out: their network scan is turned off, they were added by hand and never turned on, or their address is outside the networks (needs_consent). Each must be a device targets names, by its id or its address (400 bad_override otherwise); a listed device that needs no consent is checked as without it. The consent holds for this run only and for the address the device has now: nothing is stored on the device, a restart before the check starts or an address change since stops it (\"confirm again\"). It never crosses the exclusions, the box, an ignored device, \"never scan\", an address that is not local, an address in doubt, the commitment or the switches. Audited with the run (scanning.run names the overridden devices). Left out with targets left out",
                     "maxItems": 64,
                     "type": "array",
                     "items": {
@@ -113442,11 +113584,11 @@
                         "items": {
                           "type": "string"
                         },
-                        "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges"
+                        "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the automatic scope is these networks plus the devices included one by one (scan_scope included), minus the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included devices are still scanned"
                       },
                       "confirmed": {
                         "type": "boolean",
-                        "description": "Attestation: the ranges belong to the company and scanning them is permitted. Required true while nmap-discovery is on (400 scope_not_confirmed); changing the ranges asks for it again"
+                        "description": "Attestation: the ranges and the devices included one by one belong to the company and scanning them is permitted; it may be given with no range. Required true while nmap-discovery is on (400 scope_not_confirmed); changing the ranges asks for it again. Without it no active packet leaves the box: automatic scans, a person's checks and SNMP reads alike"
                       }
                     },
                     "required": [
@@ -113606,7 +113748,7 @@
                           "items": {
                             "type": "string"
                           },
-                          "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges"
+                          "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the automatic scope is these networks plus the devices included one by one (scan_scope included), minus the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included devices are still scanned"
                         },
                         "confirmed_at": {
                           "anyOf": [
@@ -114021,7 +114163,7 @@
                           "items": {
                             "type": "string"
                           },
-                          "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges"
+                          "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the automatic scope is these networks plus the devices included one by one (scan_scope included), minus the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included devices are still scanned"
                         },
                         "confirmed_at": {
                           "anyOf": [
@@ -114285,7 +114427,7 @@
                           "items": {
                             "type": "string"
                           },
-                          "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges"
+                          "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the automatic scope is these networks plus the devices included one by one (scan_scope included), minus the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included devices are still scanned"
                         },
                         "confirmed_at": {
                           "anyOf": [
@@ -116043,7 +116185,7 @@
       },
       "post": {
         "operationId": "scan_post_scans_runs",
-        "summary": "Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. A check already queued or running is no refusal: this one is queued after it",
+        "summary": "Scan the chosen targets now (inside the automatic scope, or with the person's consent for a target whose reason is needs_consent, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. 400 needs_consent: a target needs consent and override does not list it; 400 bad_override: an override id targets does not list; 400 out_of_scope: a target that cannot be picked (its reason in the message). A check already queued or running is no refusal: this one is queued after it",
         "tags": [
           "scan"
         ],
@@ -116064,6 +116206,15 @@
                     "type": "array",
                     "items": {
                       "type": "string"
+                    }
+                  },
+                  "override": {
+                    "description": "Device ids of targets whose reason is needs_consent that the person consented to scan in this run (the consent dialog): each must also be in targets (400 bad_override otherwise). The consent covers this run only, at the address the device has now (it is identified first, then checked; an address change stops it), and is audited per device (scan.pick). Nothing is stored on the device. It never crosses another reason. Schedules and KEV rescans never carry it",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 96
                     }
                   }
                 },
@@ -117077,7 +117228,8 @@
                             "description": "Fragile, unclassified or added by hand: scanned only when a person ticks it in Scan now. The page never ticks it for you: not by default, not with Select all, not from a link"
                           },
                           "selectable": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "true when picking the target is enough (reason null); false otherwise, also for needs_consent"
                           },
                           "reason": {
                             "anyOf": [
@@ -117091,14 +117243,18 @@
                                   "regular_scan_never",
                                   "unverified",
                                   "expired",
-                                  "not_supported"
+                                  "not_supported",
+                                  "needs_consent",
+                                  "not_local",
+                                  "ignored",
+                                  "address_doubt"
                                 ]
                               },
                               {
                                 "type": "null"
                               }
                             ],
-                            "description": "null when the target can be scanned by picking it. no_ip: the device has no IP address in the inventory. regular_scan_never: a person set \"never scan\" on the device. not_supported: external targets are not scanned by this version yet"
+                            "description": "null when the target can be scanned by picking it. needs_consent: outside the automatic scope (its network scan turned off, added by hand and never turned on, or its address outside the networks): it can be scanned only when POST /scans/runs also lists it in override, the person's consent for this run; the device's scan_scope (GET /inventory/devices) says which. no_ip: the device has no IP address in the inventory. regular_scan_never: a person set \"never scan\" on the device. not_local: the device's address is not a local address. ignored: a person ignored the device. address_doubt: the device is known only by its address and another device answered at it in the last 72 hours. not_supported: external targets are not scanned by this version yet"
                           },
                           "box": {
                             "type": "boolean",

@@ -11521,6 +11521,7 @@ type InventoryGetInventoryDevicesParams struct {
 	Risk        OptString                                  `json:",omitempty,omitzero"`
 	Q           OptString                                  `json:",omitempty,omitzero"`
 	Software    OptString                                  `json:",omitempty,omitzero"`
+	Scan        OptInventoryGetInventoryDevicesScan        `json:",omitempty,omitzero"`
 }
 
 func unpackInventoryGetInventoryDevicesParams(packed middleware.Parameters) (params InventoryGetInventoryDevicesParams) {
@@ -11603,6 +11604,15 @@ func unpackInventoryGetInventoryDevicesParams(packed middleware.Parameters) (par
 		}
 		if v, ok := packed[key]; ok {
 			params.Software = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "scan",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Scan = v.(OptInventoryGetInventoryDevicesScan)
 		}
 	}
 	return params
@@ -12174,6 +12184,62 @@ func decodeInventoryGetInventoryDevicesParams(args [0]string, argsEscaped bool, 
 			Err:  err,
 		}
 	}
+	// Decode query: scan.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "scan",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotScanVal InventoryGetInventoryDevicesScan
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotScanVal = InventoryGetInventoryDevicesScan(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Scan.SetTo(paramsDotScanVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Scan.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "scan",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -12448,6 +12514,7 @@ type InventoryGetInventoryExportCsvParams struct {
 	Risk        OptString                                    `json:",omitempty,omitzero"`
 	Q           OptString                                    `json:",omitempty,omitzero"`
 	Software    OptString                                    `json:",omitempty,omitzero"`
+	Scan        OptInventoryGetInventoryExportCsvScan        `json:",omitempty,omitzero"`
 }
 
 func unpackInventoryGetInventoryExportCsvParams(packed middleware.Parameters) (params InventoryGetInventoryExportCsvParams) {
@@ -12530,6 +12597,15 @@ func unpackInventoryGetInventoryExportCsvParams(packed middleware.Parameters) (p
 		}
 		if v, ok := packed[key]; ok {
 			params.Software = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "scan",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Scan = v.(OptInventoryGetInventoryExportCsvScan)
 		}
 	}
 	return params
@@ -13097,6 +13173,62 @@ func decodeInventoryGetInventoryExportCsvParams(args [0]string, argsEscaped bool
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "software",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: scan.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "scan",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotScanVal InventoryGetInventoryExportCsvScan
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotScanVal = InventoryGetInventoryExportCsvScan(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Scan.SetTo(paramsDotScanVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Scan.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "scan",
 			In:   "query",
 			Err:  err,
 		}

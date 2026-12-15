@@ -69,7 +69,7 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
     expect((await getRuns()).filter((r) => !r.id.startsWith('run-seed'))).toHaveLength(0)
   })
 
-  it('a manual pick is consent for hand-declared devices that have network scanning on, fragile, unclassified, and the box itself; a "never" device never', async () => {
+  it('a manual pick is enough for included devices, fragile, unclassified and the box itself; a device outside the scope needs consent; a "never" device never', async () => {
     const { ensureBox } = await import('@/features/inventory/mocks')
     ensureBox()
     assetsStore.update((l) => l.map((a) => (a.id === 'a-web01' ? { ...a, origin: 'manual' as const } : a.id === 'a-unk01' ? { ...a, approved: true } : a)))
@@ -77,8 +77,15 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
     expect((await fetch(`${base()}/inventory/devices/a-srvad`, json('PATCH', { regular_scan: 'never' }))).status).toBe(200)
     const items = (await (await fetch(`${base()}/scans/targets`)).json()).items as { id: string; label: string; fragile: boolean; selectable: boolean; reason: string | null }[]
     const byId = (id: string) => items.find((x) => x.id === id)!
-    // Added by hand, its network scan off until a person turns it on: not even a pick; turned on, picked by hand
-    expect(byId('a-web01')).toMatchObject({ selectable: false, reason: 'regular_scan_never' })
+    // Added by hand and never included: outside the automatic scope, so a pick needs the person's consent (override); included, a pick is enough
+    expect(byId('a-web01')).toMatchObject({ selectable: false, reason: 'needs_consent' })
+    as('u-op')
+    const asked = await postRun(['a-web01'])
+    expect(asked.status).toBe(400)
+    expect((await asked.json()).error.code).toBe('needs_consent')
+    const stray = await fetch(`${base()}/scans/runs`, json('POST', { targets: ['a-web01'], override: ['a-nas02'] }))
+    expect((await stray.json()).error.code).toBe('bad_override')
+    as('u-admin')
     expect((await fetch(`${base()}/inventory/devices/a-web01/sources`, json('PUT', { scan: 'on' }))).status).toBe(200)
     const again = (await (await fetch(`${base()}/scans/targets`)).json()).items as { id: string; selectable: boolean; reason: string | null }[]
     expect(again.find((x) => x.id === 'a-web01')).toMatchObject({ selectable: true, reason: null })

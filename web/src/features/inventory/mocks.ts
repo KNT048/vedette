@@ -22,6 +22,7 @@ import type {
   DeviceSourceRow, DeviceSourcesView, SoftwareLine, SoftwareName, SplitInput, WazuhConnection, WazuhInput,
   DeviceState, RemovedDevice, RemovedList,
 } from './types'
+type ScanScope = NonNullable<DeviceRow['scan_scope']>
 import { KINDS } from './types'
 import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from './validate'
 import { badUserName, declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
@@ -39,7 +40,7 @@ const kevVulns = (kev as { vulns: { cve: string; vendor: string; product: string
 const cvesFor = (keys: string[]) => kevVulns.filter((v) => keys.includes(`${v.vendor}|${v.product}`.toLowerCase())).map((v) => v.cve)
 
 // ---- module tables ----
-interface Meta { suspicious?: boolean; fragile_manual?: boolean; regular_scan?: RegularScan; approved_at?: string; scan_source?: 'on' | 'off'; snmp_source?: 'on' | 'off'; agent_source?: 'on' | 'off'; ignored_at?: string }
+interface Meta { suspicious?: boolean; fragile_manual?: boolean; regular_scan?: RegularScan; approved_at?: string; scan_source?: 'on' | 'off'; snmp_source?: 'on' | 'off'; agent_source?: 'on' | 'off'; ignored_at?: string; /** The preview's stand-in for the box's address checks: an included device paused (another device answered at its address, or only its agent reports it). */ scan_pause?: 'address_doubt' | 'agent_address' }
 /** A device's network scan and SNMP reads, the default resolved (on for a device a sensor found, off for one added by hand). */
 const sourceOf = (a: Asset, which: 'scan_source' | 'snmp_source'): 'on' | 'off' => {
   if (metaStore.get()[a.id]?.ignored_at) return 'off' // Off while ignored; the stored choice stays for when it is watched again
@@ -51,7 +52,8 @@ const sourceOf = (a: Asset, which: 'scan_source' | 'snmp_source'): 'on' | 'off' 
   return 'on'
 }
 export type StoredObs = Omit<Observation, 'current'>
-export const metaStore = collection<Record<string, Meta>>('inv_meta', () => ({}))
+// the sample data shows a device included one by one outside the networks and one whose inclusion is paused
+export const metaStore = collection<Record<string, Meta>>('inv_meta', () => ({ 'a-seen01': { scan_source: 'on' }, 'a-seen03': { scan_source: 'on', scan_pause: 'address_doubt' } }), () => ({}))
 const obsStore = collection<Record<string, StoredObs[]>>('inv_obs', () => ({}))
 const notifyStore = collection<{ enabled: boolean }>('inv_notify', () => ({ enabled: true }))
 type StoredSettings = Omit<InventorySettings, 'version'>
@@ -374,7 +376,28 @@ const scanInfo = (a: Asset) => ({
   scan_source: sourceOf(a, 'scan_source'),
   snmp_source: sourceOf(a, 'snmp_source'),
   ignored_at: metaStore.get()[a.id]?.ignored_at ?? null, // A person ignored it (known, not watched)
+  scan_scope: scopeOf(a),
 })
+/** The local addresses (as the box's localnet): RFC 1918 and the shared range of 100.64.0.0/10. */
+const LOCAL_NETS = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10']
+/** The device's place in the automatic scope, as the box's ScopeOf decides it: the box, ignored, no address, not local, excluded,
+ *  turned off, then included (paused when its address is in doubt), added by hand, inside or outside the networks. */
+export function scopeOf(a: Pick<Asset, 'id' | 'ip' | 'origin'>): ScanScope {
+  const st = loadSettings()
+  const m = metaStore.get()[a.id]
+  const ip = IPV4_RE.test(a.ip) ? a.ip : ''
+  const inside = ip ? st.lan_ranges.find((r) => inList(ip, [r])) : undefined
+  const at = (on: boolean, reason: ScanScope['reason']): ScanScope => ({ on, reason, ...(inside ? { inside_cidr: inside } : {}) })
+  if (a.id === BOX_ID) return at(false, 'box')
+  if (m?.ignored_at) return at(false, 'ignored')
+  if (!ip) return at(false, 'no_ip')
+  if (!inList(ip, LOCAL_NETS)) return at(false, 'not_local')
+  if (inList(ip, st.active.exclusions)) return at(false, 'excluded')
+  if (m?.scan_source === 'off') return at(false, 'turned_off')
+  if (m?.scan_source === 'on') return m.scan_pause ? at(false, m.scan_pause) : at(true, inside ? 'included_inside' : 'included')
+  if (a.origin === 'manual') return at(false, 'by_hand')
+  return inside ? at(true, 'inside_network') : at(false, 'outside_networks')
+}
 // The box is always "just seen": it is the machine running Vedette.
 /** INV-49: a private (randomised) Wi-Fi address: the locally administered bit is set and the prefix is not a stable virtual one (QEMU/KVM, Docker, VirtualBox). */
 export const isPrivateMac = (mac: string | null) => !!mac && mac.length === 17 && (parseInt(mac.slice(0, 2), 16) & 2) !== 0 && !['52:54:00', '02:42', '0a:00:27'].some((p) => mac.toLowerCase().startsWith(p))
@@ -567,8 +590,12 @@ function deviceFilter(url: string): ((r: DeviceRow) => boolean) | Response {
   // Whole bytes of a MAC, in the stored aa:bb:cc form, so a piece never matches across a byte boundary (as the backend's macFragment).
   const macLike = /^[0-9a-f]{2}([:-][0-9a-f]{2})+$/.test(q) || /^([0-9a-f]{4}\.)+[0-9a-f]{2}([0-9a-f]{2})?$/.test(q) || /^([0-9a-f]{2}){3,6}$/.test(q)
   const macBytes = (q.replace(/[:.-]/g, '').match(/../g) ?? []).join(':')
+  // included: the devices whose network scan a person turned on (paused or excluded too); off: those the box does not scan by itself
+  const scan = p.get('scan')
+  if (scan !== null && scan !== '' && scan !== 'included' && scan !== 'off') return fail(400, 'invalid', 'The parameter "scan" is not valid.')
   return (r) =>
-    (r.ignored_at !== null) === (ignored === true) // An ignored device only when asked for
+    (!scan || (scan === 'included' ? metaStore.get()[r.id]?.scan_source === 'on' : r.scan_scope?.on === false))
+    && (r.ignored_at !== null) === (ignored === true) // An ignored device only when asked for
     && (approved === null || r.approved === approved)
     && (fragile === null || r.fragile === fragile)
     && (hasFindings === null || hasOpenFindings(r) === hasFindings)
@@ -646,6 +673,14 @@ function mergeRefusal(into: string, from: string[], request: Request) {
 }
 const notFound = (_request?: Request) => fail(404, 'not_found', 'No such device. It may have been removed; go back to the list to see the remaining devices.')
 
+/** scan=true of Add and Import: a device with a local IPv4 address gets its network scan turned on (audited as the switch); one
+ *  with no address or another address keeps the default. Returns whether it was included. */
+function includeAdded(a: Asset): boolean {
+  if (!IPV4_RE.test(a.ip) || !inList(a.ip, LOCAL_NETS)) return false
+  metaStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], scan_source: 'on' } }))
+  audit('inventory.set_source', a.hostname ?? a.id, 'network scan: on')
+  return true
+}
 function createManual(entry: CatalogEntry | null, o: { version?: string; name?: string; ip?: string; kind?: AssetKind; userName?: string; also?: { entry: CatalogEntry; version: string }[] }): Asset {
   const now = nowIso()
   const suggested = o.kind ?? entry?.kind ?? 'unknown'
@@ -769,12 +804,13 @@ function rowShapeProblem(cells: string[], columns: number, delim: string): strin
   return ''
 }
 /** As ipNote in Go: a public IP or one outside the saved ranges is still added but with a note (Vedette does not scan it). */
-function ipNote(ip: string, ranges: string[]): string {
+function ipNote(ip: string, ranges: string[], included = false): string {
   const [a, b] = ip.split('.').map(Number) as [number, number]
   const priv = isPrivateCidr(`${ip}/32`) || (a === 169 && b === 254) || a === 127 // local networks incl. 100.64/10, link-local, loopback
   if (ranges.some((r) => { const c = cidrRange(r); const n = ip.split('.').reduce((x, y) => x * 256 + Number(y), 0); return n >= c.base && n < c.base + c.size })) return ''
-  if (!priv) return `IP ${ip} is a public address. The device was added, but Vedette only scans your own network ranges.`
-  if (ranges.length) return `IP ${ip} is outside your saved network ranges. The device was added, but Vedette will not scan it.`
+  if (!priv) return `IP ${ip} is a public address. The device was added, but Vedette scans only local addresses.`
+  // included one by one, a device outside the networks is scanned all the same: no word needed
+  if (ranges.length && !included) return `IP ${ip} is outside your saved networks. The device was added; Vedette scans it only when you include it or pick it.`
   return ''
 }
 const MAX_IMPORT_BYTES = 200_000
@@ -1178,11 +1214,15 @@ export const handlers = [
   // S-INV-2: at most 3 clicks — Declare a device, pick a suggestion, Add.
   http.post(`${API}/inventory/devices`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
-    const v = validateAdd(request, await body<AddDeviceInput>(request), true)
+    const input = await body<AddDeviceInput>(request)
+    // scan=true includes the device in the automatic scans: administrators only, checked before anything is added
+    if (input.scan === true && currentUser()?.role !== 'admin') return fail(403, 'forbidden', 'Only an administrator can turn on scanning for a device.')
+    const v = validateAdd(request, input, true)
     if (v.err) return fail(v.err.status, v.err.code, v.err.message)
     const done = startOutcome([])
     const a = createManual(v.entry!, v)
     audit('inventory.add_manual', v.entry!.display, v.ip || undefined)
+    if (input.scan === true) includeAdded(a)
     return HttpResponse.json({ id: a.id, display: v.entry!.display, kev_cves: v.entry!.kev_count, outcome: done() } satisfies WithOutcome<AddDeviceResult>, { status: 201 })
   }),
 
@@ -1656,7 +1696,9 @@ export const handlers = [
 
   http.post(`${API}/inventory/import`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
-    const b = await body<{ filename: string; size: number; text: string }>(request)
+    const b = await body<{ filename: string; size: number; text: string; scan?: boolean }>(request)
+    // scan=true includes every imported device with a local address: administrators only, nothing is imported otherwise
+    if (b.scan === true && currentUser()?.role !== 'admin') return fail(403, 'forbidden', 'Only an administrator can turn on scanning for the imported devices.')
     if (typeof b.text !== 'string' || !b.text.trim()) return fail(400, 'empty_file', 'The file is empty. Download the template, fill in your devices and choose it again.')
     if (b.text.length > MAX_IMPORT_BYTES) return fail(400, 'too_large', `The file is too large (max ${MAX_IMPORT_BYTES / 1000} KB). Split it into smaller files.`)
     const csvText = b.text.replace(/^\uFEFF/, '')
@@ -1722,10 +1764,15 @@ export const handlers = [
         if (key && (noIp.has(key) || seenNoIp.has(key))) return err(`A device ${what} (no IP yet) is already in the list. Add an IP to this row if it is a different device.`)
         if (key) seenNoIp.add(key)
       }
-      res.ids.push(createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName, also: declared?.also }).id)
+      const made = createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName, also: declared?.also })
+      res.ids.push(made.id)
       res.created++
+      if (b.scan === true && includeAdded(made)) {
+        res.included++
+        if (!inList(made.ip, ranges)) res.included_outside++
+      }
       for (const message of notes) res.notes.push({ line, message })
-      const note = v.ip ? ipNote(v.ip, ranges) : ''
+      const note = v.ip ? ipNote(v.ip, ranges, b.scan === true) : ''
       if (note) res.notes.push({ line, message: note })
     })
     audit('inventory.import', b.filename ? String(b.filename).slice(0, 80) : 'csv', `${res.created} devices, ${res.errors.length} errors`)
@@ -1764,7 +1811,6 @@ export const handlers = [
     const excl = Array.isArray(act.exclusions) ? act.exclusions.map((x) => String(x).trim()) : []
     for (const x of excl) if ((!IPV4_RE.test(x) && !CIDR_RE.test(x)) || (CIDR_RE.test(x) && hasHostBits(x))) return fail(400, 'bad_exclusion', `Exclusion "${x.slice(0, 30)}" is not valid. Enter an IP (192.168.10.10) or a valid range (192.168.10.0/28).`)
     if (act.enabled && act.days.length === 0) return fail(400, 'no_days', 'Choose at least one day for the scan window, or turn active scanning off.')
-    if (act.enabled && ranges.length === 0) return fail(400, 'no_ranges', 'Active scanning needs at least one network range.')
     if (act.enabled && b.scope_confirmed !== true) return fail(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
     const kinds = Array.isArray(b.fragile_kinds) ? b.fragile_kinds : null
     if (!kinds || kinds.some((k) => !KINDS.includes(k))) return fail(400, 'bad_kinds', 'The list of fragile device types is not valid.')

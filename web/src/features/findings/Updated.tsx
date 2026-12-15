@@ -6,8 +6,7 @@ import { Link } from 'react-router'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { ScanNowButton } from '@/features/scanning/ScanNow'
-import { useScanning } from '@/features/scanning/api'
-import { scanRefusal } from '@/features/scanning/canScan'
+import { factsOf, scanRefusal } from '@/features/scanning/canScan'
 import { useAgentReport, useAskReport, useDevices } from '@/features/inventory/api'
 import { fmtDateTime, fmtTime } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
@@ -107,17 +106,17 @@ function useAgentAsk(asset: FindingAsset | null, enabled: boolean, os: boolean, 
 /** The sources a network check re-reads (#944: anything else is not scan-read). */
 const SCAN_READ = new Set<string>(['nmap', 'scan', 'snmp', 'passive'])
 
-/** Scan-read software: "Check this device now" itself, only where Vedette may scan the device now (scanning/canScan.ts, the rule
- *  of the device page); otherwise the reason, never a button that can only be refused. `part`: the button alone (a header's
- *  actions) or the reason alone (the header's note). */
+/** Scan-read software: "Check this device now" itself, wherever a person's pick can reach the device (scanning/canScan.ts, the rule
+ *  of the device page; a device outside the automatic scans keeps it, and the press asks for consent); otherwise the reason, never a
+ *  button that can only be refused. `part`: the button alone (a header's actions) or the reason alone (the header's note). */
 function CheckNow({ asset, part }: { asset: FindingAsset; part: 'action' | 'note' }) {
   const { t } = useTranslation('scanning')
   const row = useDevices().data?.items.find((x) => x.id === asset.id)
-  const scanning = useScanning().data
-  const why = !hasIp(asset) ? 'no_ip' : row ? scanRefusal(row, scanning) : null
+  const facts = row ? factsOf(row) : undefined
+  const why = !hasIp(asset) ? 'no_ip' : facts ? scanRefusal(facts) : null
   const reason = why ? t(`selection.device.${why}`) : null
   if (part === 'note') return reason ? <p>{reason}</p> : null
-  return reason ? null : <ScanNowButton targets={[asset.id]} variant="secondary" showProgress />
+  return reason ? null : <ScanNowButton targets={[asset.id]} devices={facts ? [facts] : undefined} variant="secondary" showProgress />
 }
 
 /** Typed (manual) software: "I updated <software>" and its dialog: the new version, then what the re-match closed. Several typed

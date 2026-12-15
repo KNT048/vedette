@@ -7,7 +7,7 @@ import { EyeOff, GitMerge, MoreHorizontal, Pencil, Plus, RefreshCw, ShieldCheck,
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { Card } from '@/components/common/Card'
-import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
+import { Notice, PageHeader } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { PageTabs } from '@/components/common/PageFrame'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
@@ -18,9 +18,8 @@ import { Chip } from '@/components/common/StatusChip'
 import { Tag } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
 import { Button } from '@/components/ui/button'
-import { Field, Input, Select, Textarea, Label } from '@/components/ui/input'
+import { Field, Input, Textarea, Label } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { Switch } from '@/components/ui/switch'
 import { api, ApiError } from '@/lib/api'
 import { fmtDate, fmtDateTime, fmtRelative, rawProductLine } from '@/lib/format'
 import { useCan } from '@/lib/session'
@@ -37,8 +36,8 @@ import { focusResult, useIdentityOutcome, type IdentityOutcome } from './identit
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { UncheckableNotice } from './Uncheckable'
 import { useScanning } from '@/features/scanning/api'
-import { scanRefusal } from '@/features/scanning/canScan'
-import type { Scanning } from '@/features/scanning/types'
+import { factsOf, scanRefusal } from '@/features/scanning/canScan'
+import { DeviceScanning } from './DeviceScanning'
 import { useModuleEnabled } from '@/lib/modules'
 import { needsByLine, needsRank, OsNeeds, SoftwareNeeds, useSoftwareNeeds } from '@/features/findings/SoftwareNeeds'
 import { useDeviceFindingsSummary, type DeviceFindingsSummary } from '@/features/findings/DevicePanel'
@@ -62,7 +61,7 @@ import { AddressesSection } from './AddressesSection'
 import { MergeFlow } from './MergeDialog'
 import { BoxNotice } from './BoxNotice'
 import { IgnoreDialog, IgnoredNotice } from './IgnoreDevice'
-import type { AlsoSeen, DeviceDetail, DevicesResponse, Observation, RegularScan, SoftwareLine } from './types'
+import type { AlsoSeen, DeviceDetail, DevicesResponse, Observation, SoftwareLine } from './types'
 import { InfoLine } from '@/components/common/InfoLine'
 import { badgeOfRisk, DeviceBadge, RiskMarker, riskDescription, riskWord } from './RiskMarker'
 import { errorText } from '@/lib/errorText'
@@ -75,18 +74,6 @@ const FINDINGS_Q = 'device-findings.q'
 const tabSearch = (params: URLSearchParams, id: string) => { const p = new URLSearchParams(params); p.set('tab', id); return `?${p}` }
 
 const OVERVIEW_PART: Record<string, string> = { sources: 'checks', 'scan-settings': 'checks', addresses: 'observations', obs: 'observations' }
-
-/** #944: the fragile line promises a scan only when Vedette may scan the device now, by the one rule
- *  "Check this device now" uses (scanning/canScan.ts: the device, the ranges and exclusions, the ranges confirmed, discovery on);
- *  otherwise it says why. A device added by hand with its network scan off gets what fragile means instead: why it is not scanned
- *  is said once, on its Sources card. */
-function scanHint(a: DeviceDetail['asset'], scanning: Scanning | undefined, t: (k: string) => string): string {
-  const r = scanRefusal(a, scanning)
-  if (r === 'manual') return t('detail.fragileInfo')
-  if (r) return t(`scanning:selection.device.${r}`)
-  // off is the normal case: the label says what on means, so off needs no line
-  return a.fragile ? t('detail.fragileOnHint') : ''
-}
 
 /** The device's type, where it came from, what a trusted source reads instead, and the rules' guess while it is unknown. The type is
  *  changed in its Edit dialog (IdentityEdit.tsx); the guess is confirmed in one click. Either change says what it did to the findings. */
@@ -177,46 +164,6 @@ function About({ d }: { d: DeviceDetail }) {
         <KindDialog d={d} out={out} open={editing === 'kind'} onOpenChange={(v) => setEditing(v ? 'kind' : null)} />
       </> : null}
     </Card>
-  )
-}
-
-/** How Vedette may scan the device: the fragile mark with what it means for this device now, and for a fragile one whether regular
- *  scans run and when the gentle first scan was. Lives with the sources and checks, not with the findings. */
-function ScanSettings({ d }: { d: DeviceDetail }) {
-  const { t } = useTranslation(['inventory', 'findings', 'scanning'])
-  const can = useCan('operator')
-  const act = useDeviceAction(d.asset.id)
-  const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
-  const a = d.asset
-  const fail = (e: unknown) => toast.error(errorText(e))
-  const scanning = useScanning().data
-  return (
-    <Section id="scan-settings" title={t('detail.scanTitle')}>
-      <Card>
-        <dl className="grid grid-cols-1 items-center gap-x-6 gap-y-3 sm:grid-cols-[minmax(160px,max-content)_1fr]">
-          <dt className="flex items-center gap-1 text-meta text-muted"><Label htmlFor="device-fragile" className="text-meta font-normal text-muted">{t('detail.fragile')}</Label>{scanRefusal(a, scanning) === 'manual' ? null : <InfoTip topic={t('detail.fragile')}>{t('detail.fragileInfo')}</InfoTip>}</dt>
-          <dd className="flex flex-wrap items-center gap-3">
-            <Switch id="device-fragile" checked={a.fragile} disabled={!can} pending={act.patch.isPending} failed={act.patch.isError} title={needRole}
-              saved={(v) => (v ? t('detail.fragileOn') : t('detail.fragileOff'))}
-              onCheckedChange={(v) => act.patch.mutate({ fragile: v }, { onError: fail })} />
-            <span className="max-w-xl text-meta text-muted">{scanHint(a, scanning, t)}</span>
-          </dd>
-          {a.fragile ? (
-            <>
-              <dt className="flex items-center gap-1 text-meta text-muted"><Label htmlFor="device-regular" className="text-meta font-normal text-muted">{t('detail.regularScan')}</Label><InfoTip topic={t('detail.regularScan')}>{t('detail.regularScanHint')}</InfoTip></dt>
-              <dd className="flex flex-wrap items-center gap-3">
-                <Select id="device-regular" className="max-w-xs" value={a.regular_scan} disabled={!can || act.patch.isPending} title={needRole}
-                  onChange={(e) => act.patch.mutate({ regular_scan: e.target.value as RegularScan }, { onSuccess: () => toast.success(t('detail.regularScanSaved')), onError: fail })}>
-                  {(['follow', 'allow', 'never'] as const).map((o) => <option key={o} value={o}>{t(`detail.regularScanOpt.${o}`)}</option>)}
-                </Select>
-              </dd>
-              <dt className="text-meta text-muted">{t('detail.firstScan')}</dt>
-              <dd className="text-sm">{a.first_scan_at ? fmtDateTime(a.first_scan_at) : <span className="text-muted">{t('detail.firstScanNone')}</span>}</dd>
-            </>
-          ) : null}
-        </dl>
-      </Card>
-    </Section>
   )
 }
 
@@ -334,7 +281,7 @@ const Services = memo(function Services({ list, by, asset, info }: { list: Servi
     agent: [t('services.emptyAgent'), t('services.emptyAgentInfo')],
     fragile: [t('services.emptyFragile'), t('services.emptyFragileInfo')],
     // "Check this device now" is named only when this page shows it (the button's rule, scanning/canScan.ts); otherwise why not
-    scan: [t('services.emptyBody'), ((r) => r === 'manual' ? t('scanning:selection.device.manualServices') : r ? t(`scanning:selection.device.${r}`) : t('services.emptyBodyInfo'))(scanRefusal(asset, scanning))],
+    scan: [t('services.emptyBody'), ((r) => r ? t(`scanning:selection.device.${r}`) : t('services.emptyBodyInfo'))(scanRefusal(factsOf(asset), scanning))],
   }[by]
   const empty = <EmptyState title={t('services.empty')} info={why}>{body}</EmptyState>
   // A device with several addresses (a merge, two cards) lists one port open on two of them twice: the address column tells them apart.
@@ -763,10 +710,11 @@ function Body() {
     ) },
     { id: 'checks', label: t('detail.tabs.checks'), panel: (
       <>
+        {/* whether Vedette scans the device by itself, then what else feeds it, then what was checked */}
+        <DeviceScanning d={d} />
         {hasSourcesCard(a) ? <DeviceSources d={d} /> : null}
         {/* "Last checks" (scanning) carries "Check this device now"; it reads the device from this page's own data */}
         <Slot name="device.panels" props={{ assetId: a.id, asset: a }} />
-        <ScanSettings d={d} />
       </>
     ) },
     { id: 'observations', label: t('detail.tabs.observations'), panel: (

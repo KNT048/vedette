@@ -8,19 +8,11 @@ import { Label } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { useAddScopeRange, useSaveSettings, useSettings } from './api'
 import { DependencyLink } from '@/components/common/DependencyLink'
-import { CIDR_RE_UI, cidrRange, IPV4_RE_UI, normalizeRange, overlapping, rangeProblem } from './validate'
+import { cidrRange, IPV4_RE_UI, normalizeRange, overlapping, rangeProblem } from './validate'
 import { errorText } from '@/lib/errorText'
 
 /** An address or range as a scope entry: one address is its /32. */
 export const asRange = (v: string) => (IPV4_RE_UI.test(v) ? `${v}/32` : normalizeRange(v).value)
-/** Whether `v` (an address or a range) lies inside one of `ranges`. */
-export function inRanges(v: string, ranges: string[]): boolean {
-  if (!IPV4_RE_UI.test(v) && !CIDR_RE_UI.test(v)) return false
-  const r = cidrRange(asRange(v))
-  const base = Math.floor(r.base / r.size) * r.size
-  return ranges.some((s) => { const q = cidrRange(asRange(s)); const qb = Math.floor(q.base / q.size) * q.size; return base >= qb && base + r.size <= qb + q.size })
-}
-
 /** "Add 192.168.20.0/24 to the scan scope" without leaving the step that needs it (#842 "do it where you are"): the same commitment
  *  as Scope. A range goes through the append-only POST /scanning/safety/ranges (#860) with the ranges and confirmation shown
  *  here: if someone changed the scope meanwhile the box answers 409 scope_changed, the dialog re-reads and asks again, nothing is

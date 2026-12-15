@@ -24,8 +24,8 @@ import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { AddDialog, METHODS, type Method } from './AddDialog'
-import { usePossibleSame, useDevices, useSettings, useSoftwareMatches } from './api'
-import { deviceKeys, feedsOfRow, filterDevices, fromOldUrl, matchSoftware, softwareMatches, softwareValues, type SameIds, type SoftwareMatches } from './deviceQuery'
+import { usePossibleSame, useDevices, useDevicesWhere, useSettings, useSoftwareMatches } from './api'
+import { deviceKeys, feedsOfRow, filterDevices, fromOldUrl, matchSoftware, scanValues, softwareMatches, softwareValues, type SameIds, type ScanIds, type SoftwareMatches } from './deviceQuery'
 import { kindIcon, shownKind } from './kinds'
 import { declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
 import { RiskMarker, riskRank } from './RiskMarker'
@@ -189,7 +189,7 @@ type Bar = { all: number; pending: number; recent: number; actions: React.ReactN
 
 /** `count` false: the list under it draws its own count line (To review: "2 new devices not added yet"). */
 function DeviceSearch({ rows, top, now, query, same, bar, shown, count: withCount = true }: { rows: DeviceRow[]; top: SoftwareName[]; now: number; query: Query; same: SameIds; bar: Bar; shown: number; count?: boolean }) {
-  const { t } = useTranslation('inventory')
+  const { t } = useTranslation(['inventory', 'scanning'])
   const keys = useMemo(() => deviceKeys(rows, now, same, top), [rows, now, same, top])
   const count = (key: string, value: string) => keys.find((x) => x.key === key)?.values?.find((v) => v.value === value)?.count
   const chips: TokenChip[] = [
@@ -202,6 +202,9 @@ function DeviceSearch({ rows, top, now, query, same, bar, shown, count: withCoun
     { token: 'source:manual', label: t('search.chip.manual'), count: count('source', 'manual') },
     { token: 'has:findings', label: t('search.chip.findings'), count: count('has', 'findings') },
     { token: 'possible:same', label: t('search.chip.same'), count: count('possible', 'same') }, // rows to merge or keep separate
+    // the automatic scans: the devices included one by one, and those the box does not scan by itself (filtered on the server)
+    { token: 'scan:included', label: t('scanning:devicesFilter.chipIncluded'), count: count('scan', 'included') },
+    { token: 'scan:off', label: t('scanning:devicesFilter.chipOff'), count: count('scan', 'off') },
   ]
   // A chip that would show 0 is left out (To review would read "SNMP 0, osquery 0, Manual 0"), unless it is on (#849 review L11).
   const shownChips = chips.filter((c) => c.count !== 0 || hasToken(query.q, c.token))
@@ -246,6 +249,21 @@ function useMatches(swWanted: string[]): { matches: SoftwareMatches | undefined;
   return { matches, waiting: on && !error && (settled !== key || r.isPlaceholderData || !r.data), error }
 }
 
+/** The server's answer for the search's `scan:` values (GET /inventory/devices?scan=, filtered before the list is capped): the ids per
+ *  value; a value whose answer is not in yet reads the rows' own scan_scope. */
+function useScanIds(q: string): ScanIds | undefined {
+  const wanted = scanValues(q)
+  const included = useDevicesWhere(wanted.includes('included') ? 'scan=included' : '')
+  const off = useDevicesWhere(wanted.includes('off') ? 'scan=off' : '')
+  return useMemo(() => {
+    if (!wanted.length) return undefined
+    const m = new Map<string, ReadonlySet<string>>()
+    if (included.data) m.set('included', new Set(included.data.items.map((d) => d.id)))
+    if (off.data) m.set('off', new Set(off.data.items.map((d) => d.id)))
+    return m
+  }, [wanted.join(), included.data, off.data]) // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the values
+}
+
 /** What an empty list says while the `software:` answer is not in, or when it failed; undefined: the usual "no match". */
 function SoftwareNote({ waiting, error }: { waiting: boolean; error: unknown }) {
   const { t } = useTranslation('inventory')
@@ -262,7 +280,8 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
   const swWanted = useMemo(() => softwareValues(deferred), [deferred])
   const sw = useMatches(swWanted)
   const { matches } = sw
-  const shown = useMemo(() => filterDevices(rows, deferred, now, same.ids, matches), [rows, deferred, now, same.ids, matches])
+  const scanIds = useScanIds(deferred)
+  const shown = useMemo(() => filterDevices(rows, deferred, now, same.ids, matches, scanIds), [rows, deferred, now, same.ids, matches, scanIds])
   const admin = useCan('admin')
   // the selection serves the scan buttons (slot) and, for an admin, Merge
   const selecting = slotComponents(DEVICES_ACTIONS_SLOT).length > 0 || admin
@@ -412,8 +431,9 @@ function ReviewList({ rows, seen, top, now, notifyNew, notifyAvailable, query, s
   const swWanted = useMemo(() => softwareValues(deferred), [deferred])
   const sw = useMatches(swWanted)
   const { matches } = sw
-  const shown = useMemo(() => filterDevices(rows, deferred, now, same.ids, matches), [rows, deferred, now, same.ids, matches])
-  const seenShown = useMemo(() => filterDevices(seen, deferred, now, same.ids, matches), [seen, deferred, now, same.ids, matches])
+  const scanIds = useScanIds(deferred)
+  const shown = useMemo(() => filterDevices(rows, deferred, now, same.ids, matches, scanIds), [rows, deferred, now, same.ids, matches, scanIds])
+  const seenShown = useMemo(() => filterDevices(seen, deferred, now, same.ids, matches, scanIds), [seen, deferred, now, same.ids, matches, scanIds])
   return (
     <section className="grid min-w-0 gap-3">
       <PendingPanel items={shown} seen={seenShown} total={rows.length} notifyNew={notifyNew} notifyAvailable={notifyAvailable} sameAs={same.others}

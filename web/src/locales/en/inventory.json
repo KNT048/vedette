@@ -24,12 +24,10 @@
     "nextAt": "next report {{when}}",
     "boxChecked": "The box read its packages and open ports again.",
     "name": {
-      "scan": "Network scan",
       "snmp": "SNMP",
       "agent": "Agent"
     },
     "what": {
-      "scan": "Vedette's network scan, in the scan window you set: open ports, services and a guess of the operating system.",
       "snmp": "Read-only questions to the device, with the community or v3 user set up on it here: maker, model and firmware version, as the device states them. For switches, routers, printers and firewalls.",
       "agent": "osquery on the machine (or Wazuh) sends its installed software with exact versions. For PCs and servers; on network gear SNMP reads the firmware version. When the machine gets a new address, its reports stay on this device."
     },
@@ -42,9 +40,7 @@
       "module_off": "Module off",
       "no_address": "Needs an IP",
       "off": "Off",
-      "offByHand": "Off",
       "waiting": {
-        "scan": "Not run yet",
         "snmp": "No read yet",
         "agent": "Agent not enrolled"
       },
@@ -64,12 +60,10 @@
       "unavailable": "Not known just now",
       "box": "This box",
       "boxRow": {
-        "scan": "Not needed",
         "snmp": "Not needed",
         "agent": "This box"
       },
       "ignored": "Device ignored",
-      "offByHandHint": "Added by hand: nothing is sent to it until you turn this on.",
       "certChangedHint": "Can't connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one. Install it again."
     },
     "only": {
@@ -77,7 +71,6 @@
       "manual": "Manual"
     },
     "moduleOff": {
-      "scan": "Network scanning is off.",
       "snmp": "Network scanning is off.",
       "agent": "The Agents module is off."
     },
@@ -93,30 +86,11 @@
     "agent": {
       "manage": "Agents and tokens"
     },
-    "scan": {
-      "firstTonight": "On · first check tonight at {{time}}, in the scan window",
-      "firstToday": "On · first check today at {{time}}, in the scan window",
-      "firstTomorrow": "On · first check tomorrow at {{time}}, in the scan window",
-      "firstDay": "On · first check on {{day}} at {{time}}, in the scan window",
-      "firstNow": "On · first check runs during this scan window",
-      "firstNext": "On · first check in the next scan window",
-      "checked": "On · last check {{when}}: nothing answered yet",
-      "waiting": {
-        "off": "On · first check waits: network scanning is off",
-        "scope": "On · first check waits: the scan ranges are not confirmed",
-        "outside": "On · first check waits: the device is outside the scan ranges"
-      }
-    },
     "toggle": {
-      "scan": "Network scan of this device",
       "snmp": "SNMP reads of this device",
       "agent": "Agent data of this device"
     },
     "meaning": {
-      "scan": {
-        "on": "On: scanned in the scan window, inside the scan scope, with every safety rule. Turning it off stops all scan traffic to it, a scan running on it included.",
-        "off": "Off: no scan packet goes to this device. What scans found stays; values you entered still win."
-      },
       "snmp": {
         "on": "On: read with the SNMP settings of this device at its read address; outside the LAN ranges only because it is on here; never if excluded. Turning it off stops all SNMP to it.",
         "off": "Off: no SNMP read goes to this device. What it read stays; values you entered still win."
@@ -127,10 +101,6 @@
       }
     },
     "saved": {
-      "scan": {
-        "on": "Network scan on for {{name}}: it is scanned in the next scan window if it is inside the scan scope.",
-        "off": "Network scan off for {{name}}: nothing more is sent to it."
-      },
       "snmp": {
         "on": "SNMP on for {{name}}.",
         "off": "SNMP off for {{name}}: nothing more is sent to it."
@@ -494,7 +464,6 @@
       "checks": "Sources and checks"
     },
     "about": "About this device",
-    "scanTitle": "How Vedette scans it",
     "firstFix_one": "First: {{fix}} · clears {{count}} CVE",
     "firstFix_other": "First: {{fix}} · clears {{count}} CVEs",
     "openFix": "Open the fix",
@@ -763,7 +732,7 @@
   },
   "scope": {
     "title": "Confirm the scope",
-    "confirm": "I confirm these network ranges belong to my company and I am allowed to scan them.",
+    "confirm": "I confirm these networks, and the devices I include, belong to my company and I am allowed to scan them.",
     "confirmedAt": "Confirmed by {{who}} on {{when}}.",
     "notConfirmed": "Not confirmed yet. Network scanning can only be saved after you confirm the ranges.",
     "asIs": "Vedette is provided as is. Its authors are not responsible for how you use it, including scanning.",
@@ -1462,10 +1431,10 @@
   "toScope": {
     "title": "Add {{range}} to the scan scope",
     "confirmTitle": "Confirm the scan scope",
-    "body": "Vedette only scans and asks SNMP inside the ranges you allow.",
-    "info": "Vedette sends scans and SNMP questions only inside these ranges, and only after someone confirms they belong to the company.",
+    "body": "Vedette scans the networks you allow and the devices you include, and asks SNMP only of them.",
+    "info": "Vedette sends scans and SNMP questions only to these networks and the devices included one by one, and only after someone confirms they belong to the company.",
     "now": "Allowed now: {{list}}.",
-    "none": "No range is allowed yet.",
+    "none": "No network is allowed yet: only the devices you include are scanned.",
     "add": "Add to scope",
     "confirm": "Confirm the scope",
     "restWhy": "The scan window, speed and fragile types stay as they are.",

@@ -6,7 +6,7 @@ import { API, audit, body, CIDR_RE, currentUser, fail, guard, IPV4_RE } from '@/
 import { collection, daysAgo, dataMode, newId, nowIso, peek } from '@/mocks/db'
 import { assetsStore, findingsStore, isOn } from '@/mocks/stores'
 import type { Asset, Finding } from '@/lib/types'
-import { BOX_ID, inventorySettingsStore, SAFETY_CHANGED, safetyVersion } from '@/features/inventory/mocks'
+import { BOX_ID, inventorySettingsStore, SAFETY_CHANGED, safetyVersion, scopeOf } from '@/features/inventory/mocks'
 import { displayName } from '@/features/inventory/nameOf'
 import { exposureSnapshotsStore, exposureTargetsStore } from '@/features/exposure/mocks'
 import { mockDeviceProgress } from '@/lib/progress'
@@ -147,17 +147,20 @@ const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 // ---- targets ----
 function targets(): ScanTarget[] {
   const c = config.get()
-  const sc = scope.get()
   const findings = findingsStore.get()
   // inventory VulnScanPolicy: a device set to "never scan", or whose network scan is off on its page (a device added by
   // hand starts off), is never scanned. Picking a device by hand is the consent for it, so fragile and unclassified devices and the box
   // itself can be picked (fragile and unclassified at a quarter of the speed); schedule and KEV rescans skip them.
+  // inventory decideVuln: never scan, ignored, not approved, no address, not local, excluded; a device outside the automatic scope
+  // (scan_scope off: turned off, added by hand, outside the networks, paused) needs the person's consent (override); the box is a
+  // person's own pick
   const meta = peek<Record<string, { regular_scan?: string; scan_source?: 'on' | 'off' }>>('inv_meta') ?? {}
-  const scanOff = (a: Asset) => (meta[a.id]?.scan_source ?? (a.origin === 'manual' ? 'off' : 'on')) === 'off'
   const open = new Map<string, number>()
   for (const f of findings) if (f.status === 'confirmed' || f.status === 'suspected') open.set(f.asset_id, (open.get(f.asset_id) ?? 0) + 1)
   const internal = assetsStore.get().map((a: Asset): ScanTarget => {
-    const reason = meta[a.id]?.regular_scan === 'never' || scanOff(a) ? 'regular_scan_never' : !a.approved ? 'unapproved' : !a.ip || a.ip === '—' ? 'no_ip' : c.exclusions.some((e) => inCidr(a.ip, e)) ? 'excluded' : !sc.networks.some((n) => inCidr(a.ip, n)) ? 'out_of_scope' : null
+    const s = scopeOf(a)
+    const reason = meta[a.id]?.regular_scan === 'never' ? 'regular_scan_never' : s.reason === 'ignored' ? 'ignored' : !a.approved ? 'unapproved' : s.reason === 'no_ip' ? 'no_ip'
+      : s.reason === 'not_local' ? 'not_local' : s.reason === 'excluded' || c.exclusions.some((e) => inCidr(a.ip, e)) ? 'excluded' : s.reason === 'box' || s.on ? null : 'needs_consent'
     const box = a.id === BOX_ID
     return { id: a.id, kind: 'internal', device_kind: a.kind, label: displayName(a) || a.ip, ip: a.ip, fragile: a.fragile || a.kind === 'unknown', findings: open.get(a.id) ?? 0, selectable: reason === null, pick_only: reason === null && (box || a.fragile || a.kind === 'unknown' || a.origin === 'manual'), box, reason,
       mac: a.mac, vendor: a.vendor?.value ?? null, approved: a.approved, last_seen: a.last_seen, ...checkCounts(a.id) }
@@ -388,16 +391,20 @@ const NOT_FOUND = () => fail(404, 'not_found', 'No such item.')
  * are checked (a device with nothing a check could confirm, rule out or check again is not part of the run). POST /scans/runs and GET /runs/forecast
  * (scanning feature) both read it, as the box's StartRun and its forecast share planRun.
  */
-export function planManualRun(picks: unknown): { error: { status: number; code: string; message: string } } | { ids: string[]; title: string } {
+export function planManualRun(picks: unknown, override: string[] = []): { error: { status: number; code: string; message: string } } | { ids: string[]; title: string } {
   const err = (status: number, code: string, message: string) => ({ error: { status, code, message } })
   if (!scope.get().commitment) return err(400, 'commitment_required', 'Vedette does not scan until the scope commitment is ticked. Do it under Scans › Scan policy.')
   if (!Array.isArray(picks) || !picks.length) return err(400, 'no_targets', 'Choose at least one device to scan.')
   if (picks.length > 200) return err(400, 'too_many', 'A scan can include at most 200 devices.')
   const all = targets()
   const picked = [...new Set(picks.map(String))]
+  const stray = override.find((o) => !picked.includes(o))
+  if (stray) return err(400, 'bad_override', `${stray.slice(0, 40)} is not one of the chosen targets.`)
   for (const id of picked) {
     const t = all.find((x) => x.id === id)
     if (!t) return err(400, 'unknown_target', `There is no target "${id.slice(0, 40)}" in the scan list.`)
+    if (t.reason === 'needs_consent' && override.includes(id)) continue
+    if (t.reason === 'needs_consent') return err(400, 'needs_consent', `${t.label} (${t.ip}) ${reasonOf(t.reason)}.`)
     if (!t.selectable) return err(400, 'out_of_scope', `${t.label} (${t.ip}) ${reasonOf(t.reason)}, so it cannot be scanned.`)
   }
   // External targets are not scanned yet (not_supported above). When they are, exposure's CheckScannable (is the stored proof proven) runs here, right before the scan.
@@ -445,12 +452,13 @@ export const handlers = [
 
   http.post(`${API}/scans/runs`, async ({ request }) => {
     const d = guard('operator'); if (d) return d
-    const b = await body<{ targets: string[] }>(request)
-    const plan = planManualRun(b.targets)
+    const b = await body<{ targets: string[]; override?: string[] }>(request)
+    const plan = planManualRun(b.targets, Array.isArray(b.override) ? b.override.map(String) : [])
     if ('error' in plan) return fail(plan.error.status, plan.error.code, plan.error.message)
     const { ids } = plan
     const r = startRun(ids, 'manual', null, who())
     audit('scan.start', r.id, `${ids.length} targets`)
+    for (const id of b.override ?? []) if (ids.includes(id)) audit('scan.pick', id, 'with consent')
     return HttpResponse.json(strip(r), { status: 201 })
   }),
 

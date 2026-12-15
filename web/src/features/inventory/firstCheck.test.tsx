@@ -15,7 +15,7 @@ const T = { timeout: 5000 }
 const ZONE = 'Asia/Ho_Chi_Minh' // UTC+7
 const window = { days: [1, 2, 3, 4, 5, 6, 7], from: '22:00', to: '05:00', time_zone: ZONE }
 const input = (over: Partial<FirstCheckInput> = {}): FirstCheckInput => ({
-  ip: '100.66.254.1', window, scope: { lan_ranges: ['100.66.0.0/16'], confirmed_at: '2026-11-13T07:39:30.000Z' },
+  inScope: true, window, scope: { confirmed_at: '2026-11-13T07:39:30.000Z' },
   discovery: { enabled: true, next_run_at: '2026-11-18T15:00:00.000Z' }, // 22:00 on the 18th in the zone
   now: new Date('2026-11-18T05:00:00.000Z'), // 12:00 on the 18th in the zone
   ...over,
@@ -54,14 +54,14 @@ describe('the first check of a device whose network scan is on', () => {
 
   it('says what stops it instead of a time', () => {
     setDisplayTimeZone(ZONE)
-    expect(firstCheck(input({ ip: '10.0.0.5' }))).toEqual({ when: 'waiting', why: 'outside' })
+    expect(firstCheck(input({ inScope: false }))).toEqual({ when: 'waiting', why: 'outside' })
     expect(firstCheck(input({ discovery: { enabled: false, next_run_at: null } }))).toEqual({ when: 'waiting', why: 'off' })
-    expect(firstCheck(input({ scope: { lan_ranges: ['100.66.0.0/16'], confirmed_at: null } }))).toEqual({ when: 'waiting', why: 'scope' })
+    expect(firstCheck(input({ scope: { confirmed_at: null } }))).toEqual({ when: 'waiting', why: 'scope' })
     expect(firstCheck(input({ discovery: { enabled: true, next_run_at: null }, now: new Date('2026-11-18T05:00:00.000Z') }))).toEqual({ when: 'next' })
   })
 })
 
-describe('Device page: the network scan row while the switch is on and nothing has checked the device', () => {
+describe('Device page: the Scanning block while the device is in the scope and nothing has checked it', () => {
   const old = new Date(Date.now() - 48 * 3_600_000).toISOString()
   const add = (id: string, ip: string) => assetsStore.update((l) => [{ id, site: 'hq', ip, mac: null, hostname: null, name: 'firewall-01', kind: 'firewall', vendor: null,
     model: null, os: null, software: [], services: [], first_seen: old, last_seen: old, approved: true, fragile: false, origin: 'manual' }, ...l])
@@ -71,20 +71,20 @@ describe('Device page: the network scan row while the switch is on and nothing h
     const r = await fetch(`${location.origin}/api/v1/inventory/devices/${id}/sources`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scan }) })
     expect(r.status).toBe(200)
   }
-  const scanRow = async () => within(await screen.findByRole('list', { name: 'Sources' }, T)).getByText('Network scan').closest('li') as HTMLElement
+  const block = async () => screen.findByRole('region', { name: 'Scanning' }, T)
 
-  it('reads the first check, with a way to check now, and never "Not set up"', async () => {
+  it('reads the first check under the switch, and the Sources card has no network scan row', async () => {
     sessionStore.set({ userId: 'u-admin' })
     historyStore.set([])
     await hand('a-hand-fw', '192.168.10.80', 'on')
     renderApp('/devices/a-hand-fw?tab=checks', { role: 'admin' })
-    const row = await scanRow()
-    expect(await within(row).findByText(/^On · first check (tonight|today|tomorrow|on \d+ \w+) at \d\d:\d\d, in the scan window$|^On · first check runs during this scan window/, {}, T)).toBeInTheDocument()
-    expect(row).not.toHaveTextContent('Not set up')
-    expect(within(row).getByRole('button', { name: 'Check this device now' })).toBeInTheDocument()
+    const b = await block()
+    expect(await within(b).findByText(/^First check (tonight|today|tomorrow|on \d+ \w+) at \d\d:\d\d, in the scan window\.$|^First check during this scan window\.$/, {}, T)).toBeInTheDocument()
+    expect(within(b).getByTestId('scope-line')).toHaveTextContent('On: included as a device, also inside 192.168.10.0/24')
+    expect(within(await screen.findByRole('list', { name: 'Sources' }, T)).queryByText('Network scan')).toBeNull()
   })
 
-  it('after a check it reads On with the time of the last check', async () => {
+  it('after a check the block says nothing more: Last checks has its time', async () => {
     sessionStore.set({ userId: 'u-admin' })
     await hand('a-hand-fw2', '192.168.10.81', 'on')
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
@@ -92,18 +92,18 @@ describe('Device page: the network scan row while the switch is on and nothing h
     const { markReached } = await import('@/features/scanning/mocks')
     markReached('saj-fw', ['192.168.10.81'])
     renderApp('/devices/a-hand-fw2?tab=checks', { role: 'admin' })
-    const row = await scanRow()
-    expect(await within(row).findByText(/^On · last check 3 hours ago/, {}, T)).toBeInTheDocument()
-    expect(row).not.toHaveTextContent('Not set up')
-    expect(row).not.toHaveTextContent('first check')
+    const b = await block()
+    await within(b).findByTestId('scope-line', undefined, T)
+    expect(within(b).queryByTestId('first-check')).toBeNull()
   })
 
-  it('a device whose switch is off keeps its words', async () => {
+  it('a device whose switch is off has no first check', async () => {
     sessionStore.set({ userId: 'u-admin' })
     historyStore.set([])
     await hand('a-hand-fw3', '192.168.10.82', 'off')
     renderApp('/devices/a-hand-fw3?tab=checks', { role: 'admin' })
-    const row = await scanRow()
-    expect(row).not.toHaveTextContent('first check')
+    const b = await block()
+    expect(await within(b).findByTestId('scope-line', undefined, T)).toHaveTextContent('Off: turned off')
+    expect(within(b).queryByTestId('first-check')).toBeNull()
   })
 })

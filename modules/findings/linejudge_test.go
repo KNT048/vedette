@@ -11,6 +11,7 @@ import (
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 // lineNow is the day the line tests match on; lineCVEDay the day the CVE was published.
@@ -304,7 +305,7 @@ func TestLineJudge_PartsTexts(t *testing.T) {
 			"which Temurin builds of Java do not include (https://adoptium.net/docs/migration/). Vedette closed this by itself and reopens it if a later match says the device is affected."},
 		{fx, javaRow("Amazon Corretto 21.0.7.6.1", "21.0.7"), "which Corretto builds of Java release line 11 and later do not include (https://aws.amazon.com/corretto/faqs/)."},
 		{install, javaRow("Zulu JDK 21.42 (21.0.7)", "21.0.7"), "Not affected: Oracle places CVE-2026-62574 in Oracle's installer (https://www.oracle.com/security-alerts/cpujul2026.html), " +
-			"which Zulu builds of Java do not include (https://openjdk.org/)."},
+			"which Zulu builds of Java do not include (https://blogs.oracle.com/java/post/oracle-jdk-releases-for-java-11-and-later)."},
 	} {
 		a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{c.sw}}
 		res := MatchAsset(a, []Vuln{c.v}, map[string]bool{c.v.CVE: true}, lineNow)
@@ -390,5 +391,64 @@ func TestLineJudge_PartsHeldByAnotherSource(t *testing.T) {
 	}
 	if _, got := matchOne(a, s, in, v, false, nil, true, lineNow); got != without {
 		t.Errorf("Oracle 17 under the OpenJDK advisories: outcome %v, want %v", got, without)
+	}
+}
+
+// The rows hold parts the build does not ship wherever the matcher reads them as affected, not only where their ranges cover the
+// version: NVD writes Oracle's newest affected release of a train as one exact release (cpe:...:oracle:jre:1.8.0:update491), which the
+// Java scheme reads as the whole train up to it (oracleTrains), so Temurin's 8u482 gets the answer it gets without the line source
+// (a finding where the exploited list names the product, with both named; never a close); its 8u495, past the train NVD lists, is told
+// nothing by the rows and is not affected. The record's own rows in the product's scheme hold the same way.
+func TestLineJudge_PartsHeldByTheRowsInTheScheme(t *testing.T) {
+	t.Parallel()
+	jfx := Vuln{CVE: "CVE-2023-41993", Published: oracleDay, NVDAnswered: true, Lines: []LineRow{oracleRow("8", "affected", "1.8.0_491", true)}, LineCovers: []LineCover{partsCover("JavaFX")}}
+	nvd := jfx
+	nvd.Affected = []Affected{{CPE: "cpe:2.3:a:oracle:jre:1.8.0:update491:*:*:*:*:*:*"}}
+	span, ok := versionscheme.Java.Span("1.8.0", "", "1.8.0_491")
+	if !ok {
+		t.Fatal("the record's span does not read")
+	}
+	record := jfx
+	record.Schemed = []SchemedRange{{Product: "oracle|java se", Scheme: versionscheme.Java, Span: span, Origin: RangeCNA, VendorCNA: true}}
+	const said = "Oracle places CVE-2023-41993 in JavaFX (https://www.oracle.com/security-alerts/cpujul2026.html), which Temurin builds of Java do not include (https://adoptium.net/docs/migration/); "
+	for _, c := range []struct {
+		name, display, ver string
+		v                  Vuln
+		clash              string // "": not held, the parts decide
+	}{
+		{"NVD's 8u491 over Temurin 8u482", "Eclipse Temurin JDK with Hotspot 8u482-b08 (x64)", "1.8.0_482", nvd, said + "according to NVD, version 1.8.0_482 is affected."},
+		{"NVD's 8u491 under Temurin 8u495", "Eclipse Temurin JDK with Hotspot 8u495-b07 (x64)", "1.8.0_495", nvd, ""},
+		{"the record's train 8 up to 8u491 over Temurin 8u482", "Eclipse Temurin JDK with Hotspot 8u482-b08 (x64)", "1.8.0_482", record, said + "according to the CVE.org record, version 1.8.0_482 is affected."},
+		{"the record's train 8 up to 8u491 under Temurin 8u495", "Eclipse Temurin JDK with Hotspot 8u495-b07 (x64)", "1.8.0_495", record, ""},
+	} {
+		for _, exploited := range []bool{false, true} {
+			v := c.v
+			if exploited {
+				v.Vendor, v.Product, v.Source = "Oracle", "Java SE", "cisa-kev"
+			}
+			a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{javaRow(c.display, c.ver)}}
+			s := a.Software[0]
+			in := swInfoOn(s, a)
+			lr := lineJudge(a, s, in, v)
+			base := v
+			base.Lines, base.LineCovers = nil, nil
+			_, without := matchOne(a, s, in, base, exploited, keyIDs(base), true, lineNow)
+			m, got := matchOne(a, s, in, v, exploited, keyIDs(v), true, lineNow)
+			if c.clash == "" {
+				if lr.verdict != lineUnaffected || len(lr.parts) == 0 || got != outNotAffected {
+					t.Errorf("%s, exploited=%v: verdict %d, parts %v, outcome %v, want not affected", c.name, exploited, lr.verdict, lr.parts, got)
+				}
+				continue
+			}
+			if lr.verdict != lineNone || lr.clash != c.clash+" Vedette does not close a finding on its own data when another source disagrees, so this stays open until someone checks it." {
+				t.Errorf("%s, exploited=%v: verdict %d, clash %q", c.name, exploited, lr.verdict, lr.clash)
+			}
+			if got != without || exploited && (got != outMatch || !strings.Contains(m.Evidence.Summary, c.clash)) {
+				t.Errorf("%s, exploited=%v: outcome %v (%q), without the line source %v", c.name, exploited, got, m.Evidence.Summary, without)
+			}
+			if res := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, lineNow); len(res.NotAffected) != 0 {
+				t.Errorf("%s, exploited=%v: closed %+v", c.name, exploited, res.NotAffected)
+			}
+		}
 	}
 }

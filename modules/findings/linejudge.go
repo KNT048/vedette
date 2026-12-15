@@ -196,10 +196,34 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 		return r
 	case r.decides() || r.clash != "" || r.verdict == lineHidden: // another source decides, holds or has not made its status public
 		return r
-	case nvdCovers(in, v): // NVD's or the record's ranges cover the version: held, as a convention is, with both named
-		return lineRead{product: p, line: ns.line, ver: ver, clash: notShippedClash(ns, v.rangesBy(false), v.CVE)}
+	}
+	// NVD's or the record's rows state the version affected, as the matcher reads them anywhere: held (decides nothing, as a convention
+	// is), with both named on the finding they make
+	if who, ok := rowsAffected(a, s, in, v); ok {
+		return lineRead{product: p, line: ns.line, ver: ver, clash: notShippedClash(ns, who, v.CVE)}
 	}
 	return ns
+}
+
+// rowsAffected says NVD's or the CVE record's rows state the line's version affected, by any reading the matcher gives them, and whose
+// they are: their ranges cover it (nvdCovers), or they read so in the product's version scheme (schemeJudge: NVD's exact Java releases
+// read as their train up to that release, oracleTrains, so Temurin's 8u482 under NVD's 8u491; the record's own rows in the scheme). A
+// "not affected" of parts the build does not ship never closes what the rows would otherwise make a finding of.
+func rowsAffected(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
+	if nvdCovers(in, v) {
+		return v.rangesBy(false), true
+	}
+	r, ok := schemeJudge(a, s, in, v)
+	if !ok || r.verdict.State != versionscheme.Affected {
+		return "", false
+	}
+	switch r.origin {
+	case RangeNVD:
+		return "NVD", true
+	case RangeCNA, RangeADP:
+		return "the CVE.org record", true
+	}
+	return v.rangesBy(false), true
 }
 
 // lineJudgeRanks is the verdict of the line sources covers (by source, of ranks) for version ver of product p: the highest rank whose

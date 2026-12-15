@@ -480,10 +480,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   places the CVE (the part as the source's own, "Oracle's installer", and its page) and that the build includes none of them (the
   fact's page), never that the source states the build or the version not affected (`notShippedSaid`). Another line source's affected
   read for the version wins (its evidence names both); one that decides, is held or is not public yet decides as before; NVD's or the
-  record's ranges covering the version hold it, as they hold a convention (it decides nothing; a finding they make names both,
-  `notShippedClash`). Zulu and Liberica (their FX and Full builds ship JavaFX), Corretto 8, and Microsoft, Semeru and Red Hat for JavaFX
+  record's rows that state the version affected by any reading the matcher gives them hold it (`rowsAffected`: their ranges cover it,
+  or they read so in the product's scheme, `schemeJudge`: NVD's one exact Java release is its train up to that release, so Temurin's
+  8u482 under NVD's 8u491 is held while its 8u495 is closed), as they hold a convention (it decides nothing, the answer is the one
+  without the line source; a finding they make names both, `notShippedClash`). Zulu and Liberica (their FX and Full builds ship JavaFX), Corretto 8, and Microsoft, Semeru and Red Hat for JavaFX
   (no source states it) stay as before, and so does a statement that names no parts (the OpenJDK advisories' on Oracle's own Java).
-  `TestLineJudge_PartsTheBuildDoesNotShip`, `TestLineJudge_PartsTexts`, `TestLineJudge_PartsHeldByAnotherSource`. The build is the one the row's display names by the catalogue's patterns, else the one its package's name names
+  `TestLineJudge_PartsTheBuildDoesNotShip`, `TestLineJudge_PartsTexts`, `TestLineJudge_PartsHeldByAnotherSource`,
+  `TestLineJudge_PartsHeldByTheRowsInTheScheme`. The build is the one the row's display names by the catalogue's patterns, else the one its package's name names
   (`lineProduct`, `productid.BuildOf`: an agent's package row keeps the product's name as its display, Temurin's `temurin-17-jre` reads
   "Java SE"). The OpenJDK advisories' fix holds only for the builds that number their releases as OpenJDK does (line-sources.json
   `builds`: Temurin, Zulu, Microsoft, Liberica, Semeru, Red Hat; Corretto writes its build in the fourth number, 1:17.0.20.8-1, so it

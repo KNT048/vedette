@@ -295,6 +295,22 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 	if o != nil {
 		o.after = append(o.after, func(ctx context.Context) { s.lifecycle.MergeCommitted(ctx, m) })
 	}
+	// The network scan: off on either row wins (the safe side). A person's merge carries the other row's "on" (their act on the two
+	// rows they saw); a join rule keeps the kept row's own setting, so a device is never included by a rule (a wrong bind would send
+	// scans to another machine), and says so when it drops a person's "on".
+	var intoScan, fromScan string
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(i.scan_source, ''), coalesce(f.scan_source, '') FROM inv_asset i, inv_asset f WHERE i.id = ? AND f.id = ?`, into, from).Scan(&intoScan, &fromScan); err != nil {
+		return "", fmt.Errorf("inventory: read device: %w", err)
+	}
+	person := actor != systemActor
+	scanSrc := intoScan
+	switch {
+	case intoScan == SourceOff || fromScan == SourceOff:
+		scanSrc = SourceOff
+	case person && intoScan == "":
+		scanSrc = fromScan
+	}
+	droppedOn := !person && fromScan == SourceOn && scanSrc != SourceOn
 	for _, q := range []string{
 		`UPDATE inv_asset SET agent_key = NULL, agent_ip = NULL WHERE id = ?2`, // the key is unique: free it before into takes it
 		// what earlier merges into from kept follows it (their readings with them); what from was before them is not into's to get back
@@ -309,8 +325,6 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 			notes = coalesce(notes, (SELECT notes FROM inv_asset WHERE id = ?2)),
 			user_name = coalesce(user_name, (SELECT user_name FROM inv_asset WHERE id = ?2)),
 			regular_scan = CASE WHEN regular_scan = 'follow' THEN (SELECT regular_scan FROM inv_asset WHERE id = ?2) ELSE regular_scan END,
-			scan_source = CASE WHEN 'off' IN (coalesce(scan_source, ''), (SELECT coalesce(scan_source, '') FROM inv_asset WHERE id = ?2)) THEN 'off'
-				ELSE coalesce(scan_source, (SELECT scan_source FROM inv_asset WHERE id = ?2)) END,
 			snmp_source = CASE WHEN 'off' IN (coalesce(snmp_source, ''), (SELECT coalesce(snmp_source, '') FROM inv_asset WHERE id = ?2)) THEN 'off'
 				ELSE coalesce(snmp_source, (SELECT snmp_source FROM inv_asset WHERE id = ?2)) END,
 			agent_source = CASE WHEN 'off' IN (coalesce(agent_source, ''), (SELECT coalesce(agent_source, '') FROM inv_asset WHERE id = ?2)) THEN 'off'
@@ -324,6 +338,19 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 		`DELETE FROM inv_asset WHERE id = ?2`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, into, from); err != nil {
+			return "", fmt.Errorf("inventory: join devices: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = NULLIF(?, '') WHERE id = ?`, scanSrc, into); err != nil {
+		return "", fmt.Errorf("inventory: join devices: %w", err)
+	}
+	if droppedOn {
+		if err := s.auditTx(ctx, tx, systemActor, "inventory.set_source", intoName, "network scan of "+fromName+" was on; joined by a rule, "+intoName+" keeps its own setting"); err != nil {
+			return "", err
+		}
+	}
+	if person { // the person said the rows are one machine: the cards seen at the kept row's address no longer put it in doubt
+		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_hand_seen WHERE asset_id = ?`, into); err != nil {
 			return "", fmt.Errorf("inventory: join devices: %w", err)
 		}
 	}

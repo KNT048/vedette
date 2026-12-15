@@ -3,6 +3,7 @@ package inventory_test
 import (
 	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/store"
@@ -216,5 +217,69 @@ func TestContract_AnAddressOnlyTheAgentReportedIsPaused(t *testing.T) {
 	e.record(obs(netip.MustParseAddr("100.66.0.20"), mac, observe.Hostname, "pc-a", observe.Passive, 0.9))
 	if got := scope(); got != inventory.ScopeIncluded {
 		t.Fatalf("confirmed by a sensor: %s, want %s", got, inventory.ScopeIncluded)
+	}
+}
+
+// Address doubt (a device known only by its address, included): two different cards at the address within three days pause it; one
+// card nobody else owns does not; a card of a device the person kept separate from it does; older sightings do not count; a person's
+// merge clears it.
+func TestContract_AddressDoubtPausesAnIncludedAddressOnlyDevice(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.confirmScope("192.168.30.0/24")
+	const who = "admin@acme.example"
+	on := inventory.SourceOn
+	add := func(ip string) string {
+		id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: ip})
+		if _, err := e.svc.SetSources(e.ctx(), who, id, &on, nil); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	scope := func(id string) string {
+		t.Helper()
+		d, err := e.svc.DetailPage(e.ctx(), id)
+		if err != nil || d.Asset.ScanScope == nil {
+			t.Fatal(err)
+		}
+		return d.Asset.ScanScope.Reason
+	}
+	seen := func(id, mac, at string) {
+		e.exec(`INSERT INTO inv_hand_seen (asset_id, mac, first_seen, last_seen) VALUES (?, ?, ?, ?)`, id, mac, at, at)
+	}
+	now, old := store.FormatTS(e.now), store.FormatTS(e.now.Add(-96*time.Hour))
+	one := add("192.168.30.10")
+	seen(one, "aa:bb:cc:dd:01:01", now)
+	if got := scope(one); got != inventory.ScopeIncludedInside {
+		t.Fatalf("one card nobody else owns: %s", got)
+	}
+	seen(one, "aa:bb:cc:dd:01:02", old)
+	if got := scope(one); got != inventory.ScopeIncludedInside {
+		t.Fatalf("a second card seen four days ago: %s", got)
+	}
+	e.exec(`UPDATE inv_hand_seen SET last_seen = ? WHERE asset_id = ?`, now, one)
+	if got := scope(one); got != inventory.ScopeAddressDoubt {
+		t.Fatalf("two cards within three days: %s", got)
+	}
+	// a card of a device the person kept separate from it
+	sep := add("192.168.30.11")
+	e.record(obs(netip.MustParseAddr("192.168.30.60"), macA, observe.Kind, "pc", observe.Passive, 0.9))
+	other := e.idByMAC(macA)
+	seen(sep, macA, now)
+	if got := scope(sep); got != inventory.ScopeIncludedInside {
+		t.Fatalf("a card owned by another device, not kept separate: %s", got)
+	}
+	if err := e.svc.KeepSeparate(e.ctx(), who, sep, other); err != nil {
+		t.Fatal(err)
+	}
+	if got := scope(sep); got != inventory.ScopeAddressDoubt {
+		t.Fatalf("a card of a device kept separate: %s", got)
+	}
+	// the person merges the found device into it: the doubt is cleared
+	if err := e.svc.Merge(e.ctx(), who, one, sep); err != nil {
+		t.Fatal(err)
+	}
+	if got := scope(one); got == inventory.ScopeAddressDoubt {
+		t.Fatalf("after a person's merge: %s", got)
 	}
 }

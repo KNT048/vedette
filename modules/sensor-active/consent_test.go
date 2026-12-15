@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/knt048/vedette/core/run"
@@ -83,12 +84,26 @@ func TestContract_INV21_ConsentHoldsForTheAddressAndNotAcrossARestart(t *testing
 	if r := waitRun(t, e, m.ID, run.Waiting); r.Status != run.Waiting {
 		t.Fatalf("before the worker reported: %+v", r)
 	}
+	// a wait (for the scan worker here) keeps the consent: the check resumes with it when the worker reports
+	k := newEnv(t, fakeOpts{}, outsideWindow)
+	k.sweptBefore()
+	kw := &reportingWorker{}
+	k.withProber(kw)
+	km, err := k.svc.StartManual(k.ctx(), "ann@example.com", []string{"a-far"}, []string{"a-far"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitRun(t, k, km.ID, run.Waiting)
+	kw.report(false)
+	if r := waitRun(t, k, km.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status != run.Done {
+		t.Fatalf("a consented check that waited for the worker: %+v | %s", r, logOf(t, k, km.ID))
+	}
 	w2 := &reportingWorker{}
 	e.withProber(w2) // core restarts: the consent held in memory is gone
 	w2.report(false)
 	sa.WaitBackground(e.svc)
-	if r := waitRun(t, e, m.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status == run.Done && len(e.nm.calls(t)) > 0 {
-		t.Fatalf("a consented check ran after a restart without its consent: %+v", r)
+	if r := waitRun(t, e, m.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status != run.Failed || r.Error == nil || !strings.Contains(*r.Error, "needs_consent") {
+		t.Fatalf("a consented check after a restart that forgot its consent: %+v, want refused needs_consent", r)
 	}
 	for _, c := range e.nm.calls(t) {
 		if slices.Contains(targetsOf(c), "10.9.9.9") {

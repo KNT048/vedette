@@ -33,6 +33,7 @@ const (
 	prodLineFixed       = "line_fixed"                // a vendor's line statement: fixed, last affected or introduced
 	prodLineUnaffected  = "line_unaffected"           // a vendor's line statement: the line is not affected
 	prodLineConvention  = "line_convention"           // a line source's convention for lines it does not list
+	prodLineNotShipped  = "line_not_shipped"          // a line source places the CVE in parts the line's build does not ship
 	prodSchemeFixed     = "scheme_fixed"              // the vendor's rows read in its scheme: past the fix of the train
 	prodSchemeBefore    = "scheme_before"             // older than the first release the rows list
 	prodSchemeStated    = "scheme_stated"             // the vendor's statements of unaffected releases
@@ -327,20 +328,23 @@ func shadowPlatformFixed(v Vuln, in swInfo, ps platformState) *gateShadow {
 }
 
 // shadowSchemed is the vendor's own verdict: a release-line statement (lr, when it decides) or the vendor's rows read in its scheme.
-func shadowSchemed(v Vuln, in swInfo, lr lineRead, sr schemeRead) *gateShadow {
+// install is the line's own installation key (storedLine of its row), which a proof about this one line names.
+func shadowSchemed(v Vuln, in swInfo, lr lineRead, sr schemeRead, install string) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
 	if lr.decides() {
-		return shadowLine(v, in, lr)
+		return shadowLine(v, in, lr, install)
 	}
 	return shadowScheme(v, in, sr)
 }
 
 // shadowLine is a vendor's release-line statement as a proof about the line it names: a fix, a last affected release or an
 // introduction on that line, or the line stated not affected. A convention for lines the source does not list states nothing. A
-// reviewed database's ranges (shadowRangeSource) are an OSV record's statement about the product's versions.
-func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
+// reviewed database's ranges (shadowRangeSource) are an OSV record's statement about the product's versions. Parts of the product the
+// line's build does not ship (lineRead.parts) are a proof about this one installation (install, its key): its build is the one the
+// line's own name names, which a sibling line of the same product may not share.
+func shadowLine(v Vuln, in swInfo, lr lineRead, install string) *gateShadow {
 	if lr.cover.Listed == ListedOSVRanges {
 		return shadowRangeSource(v, in, lr)
 	}
@@ -354,6 +358,13 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	case lr.convention: // the source's rule for lines it does not list: no document states it about this line
 		g.producer, g.stop = prodLineConvention, CauseLineNotStated
 		return g
+	case len(lr.parts) > 0: // in parts the build does not ship: every version of it, from the line the build fact holds from
+		g.producer = prodLineNotShipped
+		vs := VersionSet{Every: true}
+		if lr.absence.FromLine != "" {
+			vs.Lines = []string{lr.line}
+		}
+		base.Kind, base.Scope.Versions, base.Scope.Install, base.Note = ProofNotShipped, vs, install, notShippedSaid(lr, v.CVE)+"."
 	case lr.verdict == lineUnaffected:
 		g.producer = prodLineUnaffected
 		base.Kind, base.Scope.Versions = ProofStatedUnaffected, VersionSet{Every: true, Lines: []string{lr.line}}

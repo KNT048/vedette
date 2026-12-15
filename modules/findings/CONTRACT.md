@@ -470,8 +470,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   limited to some builds (`LineCover.OnlyBuilds`: a CVE in Oracle's installer or JavaFX in Java 8; every statement of the OpenJDK
   advisories, which speak for the builds of OpenJDK's source a vendor numbers as OpenJDK does or as Corretto does, not Oracle's own, nor
   a build named for OpenJDK alone: a program "OpenJDK …" (ojdkbuild writes its build as a fourth number, 11.0.15.9) or a distribution's
-  package, `openjdk-17-*` or the Red Hat family's `java-17-openjdk` (whose fifth number is its build, 17.0.13.0.11)) says nothing
-  about another build, nor about a build no name tells. The build is the one the row's display names by the catalogue's patterns, else the one its package's name names
+  package, `openjdk-17-*` or the Red Hat family's `java-17-openjdk` (whose fifth number is its build, 17.0.13.0.11)) is read by its
+  rows for those builds only: its rows say nothing about another build, nor about a build no name tells. A statement that places the CVE
+  in parts of the product (`LineCover.Parts`: Oracle's CSAF component, JavaFX, Oracle's installer, Java plugin, Java Web Start) decides
+  a named build known to ship none of them not affected (`LineCover.AbsentFrom`, feeds line-sources.json `csaf.parts`, a page per fact:
+  JavaFX is in no Temurin build and in no Corretto build from line 11 on; Oracle's closed parts are in no build of OpenJDK's source), at
+  every version, from the release line the fact holds from (`notShipped`: a `lineUnaffected` read with `lineRead.parts`, no verdict of
+  its own; no row of the source read, no freshness needed: the parts are stated in its document). Its sentence names where the source
+  places the CVE (the part as the source's own, "Oracle's installer", and its page) and that the build includes none of them (the
+  fact's page), never that the source states the build or the version not affected (`notShippedSaid`). Another line source's affected
+  read for the version wins (its evidence names both); one that decides, is held or is not public yet decides as before; NVD's or the
+  record's rows that state the version affected by any reading the matcher gives them hold it (`rowsAffected`: their ranges cover it,
+  or they read so in the product's scheme, `schemeJudge`: NVD's one exact Java release is its train up to that release, so Temurin's
+  8u482 under NVD's 8u491 is held while its 8u495 is closed), as they hold a convention (it decides nothing, the answer is the one
+  without the line source; a finding they make names both, `notShippedClash`). Zulu and Liberica (their FX and Full builds ship JavaFX), Corretto 8, and Microsoft, Semeru and Red Hat for JavaFX
+  (no source states it) stay as before, and so does a statement that names no parts (the OpenJDK advisories' on Oracle's own Java).
+  `TestLineJudge_PartsTheBuildDoesNotShip`, `TestLineJudge_PartsTexts`, `TestLineJudge_PartsHeldByAnotherSource`,
+  `TestLineJudge_PartsHeldByTheRowsInTheScheme`. The build is the one the row's display names by the catalogue's patterns, else the one its package's name names
   (`lineProduct`, `productid.BuildOf`: an agent's package row keeps the product's name as its display, Temurin's `temurin-17-jre` reads
   "Java SE"). The OpenJDK advisories' fix holds only for the builds that number their releases as OpenJDK does (line-sources.json
   `builds`: Temurin, Zulu, Microsoft, Liberica, Semeru, Red Hat; Corretto writes its build in the fourth number, 1:17.0.20.8-1, so it
@@ -1468,7 +1483,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   "Chrome Beta", "Microsoft Edge Canary"; agent-intake lists a vendor's channel package so, from any package manager) numbers its builds
   like the product's releases and may be built before a fix they carry. The gate refuses for it, in one place whatever step produced
   it, every not-affected proof read from versions (`versionProof`: a fix, a release after it, the versions before the flaw, the
-  versions a source lists), with the cause `pre_release_channel`; another platform, other hardware and a person's answer still decide.
+  versions a source lists), with the cause `pre_release_channel`; another platform, other hardware, parts the build does not ship and
+  a person's answer still decide.
   The matcher's own decision is unchanged. `TestGate_ChannelBuildNeverProvedByVersions` (a channel build past NVD's one fix, a line
   released after the fix; exploited too; the stable build of the same version is closed).
 - **INV-14u** A distribution's statement proves exactly the build it is about (closing gate). The distribution's producers (a fixed
@@ -1620,7 +1636,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   a third party's record states none. "Affected only on other hardware" rests on the shape of a model's name, which no source states
   about the device: no proof, cause `hardware_unproved`, unless INV-16h's model and letters hold. A release-line statement is compared in the product's scheme where the version
   and the row's bounds read in it (`lineInScheme`: Oracle's Java releases), and a source's convention for lines it does not list
-  states nothing about the line (`line_not_stated`). A sibling Windows release's rows (`windowsDecide` `via`) state the sibling's fix
+  states nothing about the line (`line_not_stated`). Parts the line's build does not ship (M-13, `lineRead.parts`) are a `not_shipped`
+  proof (`ProofNotShipped`) of the line source, the only format `kindFormats` lets state it: every version (only from the line the build
+  fact holds from, when it names one), of the one installation whose own name names the build (`Scope.Install`, its key: a sibling line
+  of the same product, Oracle's JDK beside Temurin, is another installation); `allowedProof` refuses it without both. It is no
+  statement about versions (`versionProof`: a pre-release channel's build is closed by it), and it closes an exploited CVE (the source's
+  own word on where the flaw is, a build fact with its page, the build read from the line's name). `TestGateLine_PartsTheBuildDoesNotShip`,
+  `TestGate_NotShippedProvesOnlyItsInstallation`, `TestGateMatrix_LayerA` (eight kinds, `oInstall`). A sibling Windows release's rows (`windowsDecide` `via`) state the sibling's fix
   build: the gate reads it for the device's release only where Microsoft's release information lists one update for both builds (the
   same KB at the same revision) at or past that fix (`sharedUpdateFix`), as a `fixed_at` of `ms_release` from that revision, on the
   row's target (the device's target is its agent's CPE); a row without one holds the pair with `line_not_stated`.

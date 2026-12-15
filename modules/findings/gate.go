@@ -136,9 +136,9 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 }
 
 // versionProof says a not-affected proof of kind k is read from the installation's version: every kind but another platform, other
-// hardware and a person's answer.
+// hardware, parts the build does not ship and a person's answer.
 func versionProof(k ProofKind) bool {
-	return k != ProofOtherPlatform && k != ProofOtherHardware && k != ProofPersonNotAffected
+	return k != ProofOtherPlatform && k != ProofOtherHardware && k != ProofNotShipped && k != ProofPersonNotAffected
 }
 
 // belowIntroduced says the installation's version is below the lowest release that the affected statements about it (every part of
@@ -198,6 +198,9 @@ var kindFormats = map[ProofKind][]Format{
 	ProofOtherPlatform:     {FormatCVE5, FormatNVDCPE, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofOtherHardware:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatLineSource},
 	ProofPersonNotAffected: {FormatPerson},
+	// parts of the product the build does not ship: a line source names the parts a CVE is in (Oracle's CSAF component), the catalogue
+	// the builds known to ship none of them, each with its page
+	ProofNotShipped: {FormatLineSource},
 	// a distribution's tracker lists every release it tracks a CVE for, with each release's word; NVD's configurations and a CVE
 	// record state the fixes a release line first released after them contains (the line's release day is the other fact); Microsoft's
 	// release data dates the fix builds NVD states and a Windows release's first public build (windows.go winShipped)
@@ -249,6 +252,10 @@ func allowedProof(p Proof, exploited bool) (bool, GateCause) {
 		}
 	case ProofOtherHardware:
 		if pl := p.Scope.Platform; pl.Any || len(pl.Hardware) == 0 {
+			return false, CauseKindNotAllowed
+		}
+	case ProofNotShipped: // every version of the one installation whose name names the build (a sibling line may be another build)
+		if !vs.Every || vs.AllExceptListed || strings.TrimSpace(p.Scope.Install) == "" {
 			return false, CauseKindNotAllowed
 		}
 	}

@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -104,9 +106,10 @@ type lineSourcesFile struct {
 // source listing osv_ranges, and the support sources' names of each product.
 type lineCatalogue struct {
 	sources map[string]LineSourceDef
-	keys    map[string][]string          // source -> the catalogue keys of its products
-	osv     map[string]map[string]string // source -> OSV package ("Go:<module path>") -> catalogue key
-	support map[string]map[string]string // source -> name at the source -> catalogue key
+	keys    map[string][]string                       // source -> the catalogue keys of its products
+	osv     map[string]map[string]string              // source -> OSV package ("Go:<module path>") -> catalogue key
+	support map[string]map[string]string              // source -> name at the source -> catalogue key
+	parts   map[string]map[string]map[string]CSAFPart // source -> catalogue key -> component -> the builds known to ship none of it
 }
 
 var lineCat = sync.OnceValues(func() (lineCatalogue, error) { return parseLineSources(catalogdata.LineSources) })
@@ -152,7 +155,8 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 	if err := dec.Decode(&f); err != nil {
 		return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: %w", err)
 	}
-	c := lineCatalogue{sources: map[string]LineSourceDef{}, keys: map[string][]string{}, osv: map[string]map[string]string{}, support: map[string]map[string]string{}}
+	c := lineCatalogue{sources: map[string]LineSourceDef{}, keys: map[string][]string{}, osv: map[string]map[string]string{}, support: map[string]map[string]string{},
+		parts: map[string]map[string]map[string]CSAFPart{}}
 	key := func(id string) (string, error) {
 		p, ok := productid.ByID(id)
 		if !ok {
@@ -207,6 +211,16 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 			if len(sel.Own) > 0 && (len(s.Builds) == 0 || strings.TrimSpace(sel.Branch) == "") {
 				return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: product %q has own_components without builds or branch", s.Source, id)
 			}
+			if err := checkParts(s, id, sel); err != nil {
+				return lineCatalogue{}, err
+			}
+			if len(sel.Parts) > 0 {
+				k, _ := key(id)
+				if c.parts[s.Source] == nil {
+					c.parts[s.Source] = map[string]map[string]CSAFPart{}
+				}
+				c.parts[s.Source][k] = sel.Parts
+			}
 			sel.builds = s.Builds
 			s.CSAF[id] = sel
 		}
@@ -235,6 +249,8 @@ type lineStatement struct {
 	// OnlyBuilds are the builds the statement is limited to: the CVE is in a part of the product only they ship (line-sources.json
 	// csaf own_components). Empty: every build.
 	OnlyBuilds []string
+	// Components are those parts, as own_components spells them ("JavaFX"), sorted: with OnlyBuilds only (LineCover.AbsentFrom).
+	Components []string
 	Rows       []lineRow
 }
 
@@ -574,13 +590,17 @@ func applyLines(ctx context.Context, tx *sql.Tx, now time.Time, sourceID string,
 		if isDay(st.StatedAt) { // the vendor dates its statement
 			day = st.StatedAt
 		}
-		var only any
+		var only, comps any
 		if len(st.OnlyBuilds) > 0 {
 			b, _ := json.Marshal(st.OnlyBuilds)
 			only = string(b)
+			if len(st.Components) > 0 { // the parts are kept only beside the builds they limit the statement to
+				b, _ := json.Marshal(st.Components)
+				comps = string(b)
+			}
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref, only_builds)
-SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM feeds_cve WHERE cve = ?)`, sourceID, st.Product, st.CVE, day, st.Ref, only, st.CVE)
+		res, err := tx.ExecContext(ctx, `INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref, only_builds, components)
+SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM feeds_cve WHERE cve = ?)`, sourceID, st.Product, st.CVE, day, st.Ref, only, comps, st.CVE)
 		if err != nil {
 			return nil, fmt.Errorf("feeds: write line rows: %w", err)
 		}
@@ -618,9 +638,10 @@ explicit, platforms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, sourceID, st.Produc
 	return slices.Sorted(maps.Keys(set)), nil
 }
 
-// lineSigs is, per product|cve a line source states, its ref and rows as one text, and the day it was stated.
+// lineSigs is, per product|cve a line source states, its ref, builds, parts and rows as one text, and the day it was stated.
 func lineSigs(ctx context.Context, tx *sql.Tx, sourceID string) (sigs, days map[string]string, err error) {
-	rows, err := tx.QueryContext(ctx, `SELECT c.product || '|' || c.cve, c.stated_at, c.ref || '|' || ifnull(c.only_builds, '') || ifnull((SELECT json_group_array(json_array(line, status,
+	rows, err := tx.QueryContext(ctx, `SELECT c.product || '|' || c.cve, c.stated_at, c.ref || '|' || ifnull(c.only_builds, '') || '|' || ifnull(c.components, '') ||
+ifnull((SELECT json_group_array(json_array(line, status,
 introduced, last_affected, fixed, explicit, ifnull(platforms, ''))) FROM (SELECT * FROM feeds_line_status s WHERE s.source_id = c.source_id
 AND s.product = c.product AND s.cve = c.cve ORDER BY line)), '') FROM feeds_line_cve c WHERE c.source_id = ?`, sourceID)
 	if err != nil {
@@ -709,8 +730,82 @@ type LineCover struct {
 	Absent                    string
 	Builds                    []string // the product's builds whose releases the source numbers (line-sources.json); empty: every build
 	OnlyBuilds                []string // the builds the statement is limited to (a part only they ship); empty: every build
-	Stale                     bool
-	NeedsRanges               bool // line-sources.json convention_needs_ranges
+	// Parts are how texts name the parts of the product a statement limited to some builds places the CVE in ("JavaFX", "Oracle's Java
+	// plugin": line-sources.json csaf parts), and AbsentFrom the builds known to ship none of them, which the CVE does not affect. Both
+	// are empty for a statement that names no parts (the OpenJDK advisories'), one whose stored parts do not read, and one in a part no
+	// build is known to lack: another build is then told nothing.
+	Parts       []string
+	AbsentFrom  []LineAbsence
+	Stale       bool
+	NeedsRanges bool // line-sources.json convention_needs_ranges
+}
+
+// LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build
+// ("Temurin"), the first release line that holds for ("11"; "" for every line), and the pages that state it.
+type LineAbsence struct {
+	Build, FromLine string
+	Refs            []string
+}
+
+// lineComponentsMaxBytes bounds a stored components value read back: anything longer is not one applyLines wrote.
+const lineComponentsMaxBytes = 2048
+
+// absentFrom is, for the parts a statement places its CVE in (stored: the JSON array applyLines wrote) and what line-sources.json
+// knows of the product's parts, how texts name the parts and the builds known to ship none of them: a build every part names, from the
+// highest release line any of them holds from, with every page that states it. A value that does not read, an empty one, or a part no
+// build is known to lack gives nothing: a statement on parts some build may ship never decides that build (fail closed).
+func absentFrom(parts map[string]CSAFPart, stored string) (names []string, out []LineAbsence) {
+	var comps []string
+	if len(stored) > lineComponentsMaxBytes || json.Unmarshal([]byte(stored), &comps) != nil || len(comps) == 0 {
+		return nil, nil
+	}
+	for _, comp := range comps {
+		part, ok := parts[comp]
+		if !ok {
+			return nil, nil
+		}
+		if !slices.Contains(names, part.Name) {
+			names = append(names, part.Name)
+		}
+	}
+	for _, cand := range parts[comps[0]].AbsentFrom {
+		a, every := LineAbsence{Build: cand.Build}, true
+		for _, comp := range comps {
+			part := parts[comp]
+			i := slices.IndexFunc(part.AbsentFrom, func(x PartAbsence) bool { return x.Build == cand.Build })
+			if i < 0 {
+				every = false
+				break
+			}
+			if e := part.AbsentFrom[i]; cmpLineName(e.FromLine, a.FromLine) > 0 {
+				a.FromLine = e.FromLine
+			}
+			if ref := cmp.Or(part.AbsentFrom[i].Ref, part.Ref); !slices.Contains(a.Refs, ref) {
+				a.Refs = append(a.Refs, ref)
+			}
+		}
+		if every {
+			out = append(out, a)
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return names, out
+}
+
+// cmpLineName orders two release lines a part's absence holds from by their numbers ("" first: every line).
+func cmpLineName(a, b string) int {
+	nums := func(s string) []int {
+		var out []int
+		for f := range strings.SplitSeq(s, ".") {
+			if n, err := strconv.Atoi(f); err == nil {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	return slices.Compare(nums(a), nums(b))
 }
 
 // LineSupport is one release line of a product with when its vendor assessed it (feeds_line_support); zero times for none.
@@ -745,7 +840,7 @@ func (s *Store) LineData(ctx context.Context, cves []string, now time.Time) ([]L
 	list, _ := json.Marshal(cves)
 	rdr := s.db.Reader()
 	var covers []LineCover
-	q, err := rdr.QueryContext(ctx, `SELECT source_id, product, cve, stated_at, ref, ifnull(only_builds, '') FROM feeds_line_cve
+	q, err := rdr.QueryContext(ctx, `SELECT source_id, product, cve, stated_at, ref, ifnull(only_builds, ''), ifnull(components, '') FROM feeds_line_cve
 WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`, string(list))
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("feeds: read line covers: %w", err)
@@ -753,8 +848,8 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 	products := map[string]bool{}
 	for q.Next() {
 		var c LineCover
-		var day, only string
-		if err := q.Scan(&c.Source, &c.Product, &c.CVE, &day, &c.Ref, &only); err != nil {
+		var day, only, comps string
+		if err := q.Scan(&c.Source, &c.Product, &c.CVE, &day, &c.Ref, &only, &comps); err != nil {
 			_ = q.Close()
 			return nil, nil, nil, fmt.Errorf("feeds: read line covers: %w", err)
 		}
@@ -766,6 +861,11 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 			if err := json.Unmarshal([]byte(only), &c.OnlyBuilds); err != nil || len(c.OnlyBuilds) == 0 {
 				continue // limited to builds that cannot be read: the source says nothing about the CVE
 			}
+		}
+		// the builds known to ship none of the parts, only beside a limit to builds: a statement with no limit, or a limited one that
+		// names no parts (every statement of the OpenJDK advisories), never reads as "in nothing any build ships"
+		if len(c.OnlyBuilds) > 0 && comps != "" {
+			c.Parts, c.AbsentFrom = absentFrom(cat.parts[c.Source][c.Product], comps)
 		}
 		c.StatedAt, _ = time.Parse(time.DateOnly, day)
 		c.Absent, c.Name, c.Builds, c.Stale = def.Absent, def.Name, def.Builds, stale[c.Source]

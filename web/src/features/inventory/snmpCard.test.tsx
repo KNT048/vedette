@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { server } from '@/test/server'
 import { modulesStore, sessionStore } from '@/mocks/stores'
@@ -21,6 +21,11 @@ const dialog = async () => screen.findByRole('dialog', undefined, T)
 const checkNow = async (user: ReturnType<typeof userEvent.setup>, name = 'FW-HQ') => {
   await user.click(await within(await card()).findByRole('button', { name: 'Check now' }, T))
   return screen.findByRole('dialog', { name: `SNMP of ${name}` }, T)
+}
+/** After a save the dialog stays on the first read; Done (offered once the read is over) closes it. */
+const finish = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'Done' }, T))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
 }
 const API = '/api/v1/inventory/snmp/devices/:id'
 const addByHand = async (ip: string) => {
@@ -87,7 +92,7 @@ describe('Device page: SNMP card states', () => {
     await user.type(within(dlg).getByLabelText('Authentication password'), 'new-auth-pass')
     await user.type(within(dlg).getByLabelText('Privacy password'), 'new-priv-pass')
     await user.click(within(dlg).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    await finish(user)
     await waitFor(() => expect(screen.queryByText(/Moved:/)).toBeNull(), T)
   })
 
@@ -122,15 +127,34 @@ describe('Device page: SNMP card edit', () => {
     expect(within(dlg).getByLabelText('Community')).toHaveAccessibleDescription('Enter the community.')
     await user.type(within(dlg).getByLabelText('Community'), 'public-ro-1234')
     await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    // the first read starts at once: the dialog stays on its result (this community gets no answer from the sample device)
+    expect(await within(dlg).findByTestId('dialog-result', undefined, T)).toHaveAttribute('data-tone', 'warn')
+    expect(within(dlg).getByRole('button', { name: 'Edit settings' })).toBeEnabled()
+    await finish(user)
     expect(await screen.findByText('SNMP is now on for this device.', undefined, T)).toBeInTheDocument()
-    expect(await within(await card()).findByText('No read yet', undefined, T)).toBeInTheDocument()
+    expect(await within(await card()).findByText('Not answering', undefined, T)).toBeInTheDocument()
     // the Sources switch is on now
     const sources = screen.getByRole('list', { name: 'Sources' })
     await waitFor(() => expect(within(sources).getByRole('switch', { name: 'SNMP reads of this device' })).toBeChecked(), T)
     const shown = await checkNow(user, 'FortiGate')
     expect(await within(shown).findByText(/••••1234/, undefined, T)).toBeInTheDocument()
     expect(shown).not.toHaveTextContent('public-ro-1234')
+  })
+
+  it('a read that takes long says it goes on after the current round, and Done leaves the request running', async () => {
+    server.use(http.post(`/api/v1/inventory/snmp/devices/:id/check`, () => delay('infinite')))
+    const user = userEvent.setup()
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
+    const c = await card()
+    await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
+    const dlg = await dialog()
+    await user.type(within(dlg).getByLabelText('Community'), 'public')
+    await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
+    expect(await within(dlg).findByText(/^Reading 192\.168\.10\.3 with SNMP/, undefined, T)).toBeInTheDocument()
+    expect(within(dlg).getByRole('button', { name: 'Reading…' })).toBeDisabled()
+    expect(await within(dlg).findByText('Reading after the current round — you can close this; the result appears on the device page.', undefined, { timeout: 9000 })).toBeInTheDocument()
+    await user.click(within(dlg).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
   })
 
   it('sets up v3 with a management address and another port', async () => {
@@ -149,7 +173,7 @@ describe('Device page: SNMP card edit', () => {
     await user.type(within(dlg).getByLabelText('Port'), '1161')
     expect(within(dlg).getByTestId('snmp-consent')).toHaveTextContent('to 100.66.253.1')
     await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    await finish(user)
     const shown = await checkNow(user, 'SW-CORE')
     expect(await within(shown).findByText('100.66.253.1', undefined, T)).toHaveTextContent('(management address)')
     expect(shown).toHaveTextContent('v3, user monitor')
@@ -247,7 +271,7 @@ describe('Device page: SNMP card edit', () => {
     await user.clear(within(dlg).getByLabelText('Read from'))
     expect(pw).toHaveAccessibleDescription('Saved: ends in 2fe8. Leave empty to keep it.')
     await user.click(within(dlg).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    await finish(user)
     expect(await screen.findByText('SNMP saved for FW-HQ.', undefined, T)).toBeInTheDocument()
   })
 })
@@ -267,7 +291,7 @@ describe('Device page: SNMP copy from another device', () => {
     expect(sel).toHaveAccessibleDescription(/they never reach this browser\. They are sent only to this device's own IP, 192\.168\.10\.3\./)
     expect(within(dlg).queryByLabelText('Community')).toBeNull()
     await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    await finish(user)
     server.events.removeAllListeners()
     expect(bodies).toEqual([{ copy_from: 'a-fw01' }])
     const shown = await checkNow(user, 'SW-CORE')

@@ -77,7 +77,7 @@ function StateWords({ d, row, program }: { d: DeviceDetail; row: DeviceSourceRow
 }
 
 /** The person's switch of one source for this device. Administrators only; others see it locked with the reason. */
-function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
+function SourceSwitch({ d, row, onSwitchedOn }: { d: DeviceDetail; row: DeviceSourceRow; /** The switch was turned on and the box took it. */ onSwitchedOn?: () => void }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
   const set = useDeviceSources(d.asset.id)
@@ -85,7 +85,7 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
   const which = row.source
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   // the switch says it once the box shows it, with what the change did to the findings (the agents' data off drops what they read)
-  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, { onError: (e) => toast.error(errorText(e)) })
+  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, { onSuccess: () => { if (v) onSwitchedOn?.() }, onError: (e) => toast.error(errorText(e)) })
   const saved = (v: boolean) => say.text(set.data?.outcome, { said: t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name }), device: { id: d.asset.id, name }, here: true, quiet: true }).text
   return (
     <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={saved}
@@ -94,7 +94,7 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
 }
 
 /** One source: dot, name, state, last time, switch and its one button. */
-function Row({ d, row, onAction, busy, refused = false, report }: { d: DeviceDetail; row: DeviceSourceRow; onAction: (r: DeviceSourceRow) => void; busy: boolean; /** The box would refuse a press of this row's button (GET /runs/forecast). */ refused?: boolean; /** The agent row: what agent-intake says of the device's agent. */ report?: AgentReport }) {
+function Row({ d, row, onAction, onSwitchedOn, busy, refused = false, report }: { d: DeviceDetail; row: DeviceSourceRow; onAction: (r: DeviceSourceRow) => void; onSwitchedOn?: () => void; busy: boolean; /** The box would refuse a press of this row's button (GET /runs/forecast). */ refused?: boolean; /** The agent row: what agent-intake says of the device's agent. */ report?: AgentReport }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
   const operator = useCan('operator')
@@ -121,7 +121,7 @@ function Row({ d, row, onAction, busy, refused = false, report }: { d: DeviceDet
       </div>
       {row.switch || button ? (
         <div className="flex flex-wrap items-center gap-3">
-          {row.switch ? <SourceSwitch d={d} row={row} /> : null}
+          {row.switch ? <SourceSwitch d={d} row={row} onSwitchedOn={onSwitchedOn} /> : null}
           {button}
         </div>
       ) : null}
@@ -163,7 +163,9 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
         <div className="grid gap-2">
           <ul aria-label={t('sources.title')} className="grid gap-1.5">
             {q.data.rows.map((row) => (
-              <Row key={row.source} d={d} row={row} onAction={act} refused={row.action === 'check_now' && snmp.refused} report={row.source === 'agent' && row.agent === 'osquery' ? report : undefined}
+              <Row key={row.source} d={d} row={row} onAction={act}
+                // SNMP switched on for a device whose settings are saved: read it now, as Check now does (the dialog shows the answer)
+                onSwitchedOn={row.source === 'snmp' && snmp.q.data && snmp.q.data.state !== 'not_set_up' ? snmp.check : undefined} refused={row.action === 'check_now' && snmp.refused} report={row.source === 'agent' && row.agent === 'osquery' ? report : undefined}
                 busy={(row.action === 'approve' && approve.isPending) || (row.action === 'check_now' && snmp.act.check.isPending) || (row.action === 'box_check' && boxCheck.isPending)} />
             ))}
           </ul>

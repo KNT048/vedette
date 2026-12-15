@@ -289,7 +289,7 @@ func (s *Service) load(ctx context.Context) (*world, error) {
 	if w.box, err = s.cfg.Inventory.Box(ctx); err != nil {
 		return nil, fmt.Errorf("honeypot: read box: %w", err)
 	}
-	w.lan = pickLAN(ranges, w.box.IP)
+	w.lan = pickLAN(w.box.Network, ranges, w.box.IP)
 	w.decoyMACs = map[string]bool{}
 	for _, d := range w.trapIPs {
 		if d.mac != "" {
@@ -304,8 +304,13 @@ func (s *Service) load(ctx context.Context) (*world, error) {
 	return w, nil
 }
 
-// pickLAN is the network of the box: the declared range that holds its IP, else the first IPv4 range.
-func pickLAN(ranges []netip.Prefix, boxIP netip.Addr) netip.Prefix {
+// pickLAN is the network of the box: the network of its own interface as the host reports it (scan ranges say what to
+// scan, not where the box lives: they can be narrow, miss the box or be absent). Only without a host view it falls back to
+// the declared range that holds the box's IP, else the first IPv4 range.
+func pickLAN(own netip.Prefix, ranges []netip.Prefix, boxIP netip.Addr) netip.Prefix {
+	if own.IsValid() && own.Addr().Is4() {
+		return own.Masked()
+	}
 	var first netip.Prefix
 	for _, r := range ranges {
 		if !r.IsValid() || !r.Addr().Is4() {

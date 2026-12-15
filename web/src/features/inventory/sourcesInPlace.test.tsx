@@ -33,8 +33,12 @@ describe('Device page: SNMP is one row of the Sources list', () => {
     const dlg = await screen.findByRole('dialog', undefined, T)
     await user.type(within(dlg).getByLabelText('Community'), 'public')
     await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
+    // the first read starts at once and the dialog says what came of it
+    expect(await within(dlg).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^Read: /)
+    expect(within(dlg).getByRole('button', { name: 'Edit settings' })).toBeEnabled()
+    await user.click(await within(dlg).findByRole('button', { name: 'Done' }, T))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
-    await waitFor(async () => expect(await row('snmp')).toHaveTextContent(/No read yet|Working|Not answering/), T)
+    await waitFor(async () => expect(await row('snmp')).toHaveTextContent(/Working/), T)
     const after = await row('snmp')
     expect(within(after).getByRole('button', { name: 'Check now' })).toBeInTheDocument()
     // Edit, Remove and the settings are in the dialog Check now opens, not on the row; "Use on similar devices" is gone
@@ -94,6 +98,21 @@ describe('Device page: Install osquery goes straight to this device', () => {
   })
 })
 
+describe('Device page: the SNMP switch', () => {
+  it('turning it on for a device with saved settings reads the device at once and shows the answer', async () => {
+    const user = userEvent.setup()
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
+    const snmp = await row('snmp')
+    const sw = within(snmp).getByRole('switch', { name: 'SNMP reads of this device' })
+    expect(sw).toBeChecked()
+    await user.click(sw) // off
+    await waitFor(() => expect(sw).not.toBeChecked(), T)
+    await user.click(sw) // on again: settings are saved, so it is read now
+    const dlg = await screen.findByRole('dialog', { name: 'SNMP of FW-HQ' }, T)
+    expect(await within(dlg).findByText('Working', undefined, T)).toBeInTheDocument()
+  })
+})
+
 describe('Add a device', () => {
   it('SNMP: address and settings in one form; the device is created with SNMP on, with no "add it manually first"', async () => {
     enableModule('sensor-active', true)
@@ -106,6 +125,9 @@ describe('Add a device', () => {
     await user.click(await within(dlg).findByRole('option', { name: /FortiGate/ }, T))
     await user.type(within(dlg).getByLabelText('Community'), 'public')
     await user.click(within(dlg).getByRole('button', { name: 'Add device and turn SNMP on' }))
+    // the device is read at once: the dialog stays on the answer until Done
+    expect(await within(dlg).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^Read: |answered SNMP/)
+    await user.click(await within(dlg).findByRole('button', { name: 'Done' }, T))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a device' })).toBeNull(), T)
     const list = (await (await api('GET', '/devices')).json()) as { items: { id: string; ip: string }[] }
     const created = list.items.find((d) => d.ip === '192.168.10.93')!
@@ -114,6 +136,23 @@ describe('Add a device', () => {
     expect(d.asset.snmp_source).toBe('on')
     const snmp = (await (await api('GET', `/snmp/devices/${created.id}`)).json()) as { state: string; version: string }
     expect(snmp.state).not.toBe('not_set_up')
+  })
+
+  it('SNMP: a device that does not answer is kept, and the dialog says why with Edit settings back to the form', async () => {
+    enableModule('sensor-active', true)
+    const user = userEvent.setup()
+    renderApp('/devices?add=snmp', { role: 'admin' })
+    const dlg = await screen.findByRole('dialog', { name: 'Add a device' }, T)
+    await user.type(await within(dlg).findByLabelText('Device IP address', undefined, T), '192.168.10.94')
+    await user.type(within(dlg).getByRole('combobox', { name: 'What the device is' }), 'fortigate')
+    await user.click(await within(dlg).findByRole('option', { name: /FortiGate/ }, T))
+    await user.type(within(dlg).getByLabelText('Community'), 'wrong-community')
+    await user.click(within(dlg).getByRole('button', { name: 'Add device and turn SNMP on' }))
+    expect(await within(dlg).findByTestId('dialog-result', undefined, T)).toHaveAttribute('data-tone', 'warn')
+    await user.click(within(dlg).getByRole('button', { name: 'Edit settings' }))
+    // back on the form with what was typed; the device exists, so only the settings are asked for
+    expect(within(dlg).getByLabelText('Community')).toHaveValue('wrong-community')
+    expect(within(dlg).queryByLabelText('Device IP address')).toBeNull()
   })
 
   it('SNMP with no IP yet: no sentence shows a blank address (no ", ." and no double space)', async () => {
@@ -128,7 +167,7 @@ describe('Add a device', () => {
     expect(dlg.textContent).not.toMatch(/, \.|\s{2,}| to  in /)
     await user.type(within(dlg).getByLabelText('Device IP address'), '192.168.10.93')
     expect(within(dlg).getByText("Leave empty to read the device's IP, 192.168.10.93.")).toBeInTheDocument()
-    expect(within(dlg).getByTestId('snmp-consent')).toHaveTextContent('SNMP questions to 192.168.10.93 in the scan window')
+    expect(within(dlg).getByTestId('snmp-consent')).toHaveTextContent('SNMP questions to 192.168.10.93 right after you save, in every scan window')
   })
 
   it('SNMP: nothing is created while the address or the product is missing', async () => {
@@ -156,6 +195,7 @@ describe('Add a device', () => {
     expect(alert).toHaveTextContent('192.168.10.1 is already in the list as')
     expect(within(alert).getByRole('link', { name: /^Open / })).toBeInTheDocument()
     await user.click(within(alert).getByRole('button', { name: 'Turn SNMP on for it' }))
+    await user.click(await within(dlg).findByRole('button', { name: 'Done' }, T))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a device' })).toBeNull(), T)
   })
 

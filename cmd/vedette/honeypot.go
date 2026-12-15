@@ -10,11 +10,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/jobs"
+	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/host/api"
+	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/honeypot"
 	"github.com/knt048/vedette/modules/inventory"
 	"github.com/knt048/vedette/modules/notify"
@@ -34,7 +38,7 @@ func newHoneypot(d *deps) (*honeypot.Service, error) {
 	if d.Inventory == nil {
 		return nil, errors.New("honeypot needs the inventory service")
 	}
-	cfg := honeypot.Config{DB: d.DB, Audit: d.Audit, Secrets: d.Secrets, Inventory: honeypotInventory{inv: d.Inventory, hostNet: d.HostNet, decoys: func(ctx context.Context) []netip.Addr {
+	cfg := honeypot.Config{DB: d.DB, Audit: d.Audit, Secrets: d.Secrets, Inventory: honeypotInventory{inv: d.Inventory, hostNet: d.HostNet, boxNet: boxNetFor(d.HostSocket), decoys: func(ctx context.Context) []netip.Addr {
 		if d.Honeypot == nil {
 			return nil
 		}
@@ -110,6 +114,8 @@ type honeypotInventory struct {
 	inv *inventory.Service
 	// hostNet is deps.HostNet: the appliance's own addresses from vedette-host (nil without a host).
 	hostNet *hostNetCache
+	// boxNet is the box's own network from the host (nil without a host).
+	boxNet *boxNetReader
 	// decoys are the addresses the traps answer on: the host reports them among the box's addresses, but a decoy is never the box's own address.
 	decoys func(context.Context) []netip.Addr
 	box    *boxHostName // deps.BoxName: the box's name while the inventory has no box row (nil: "vedette")
@@ -166,6 +172,101 @@ func (a honeypotInventory) LANRanges(ctx context.Context) ([]netip.Prefix, error
 // Box is the box device of the inventory; when it has no IP there (nothing has reported one yet) the address of one of
 // its own interfaces inside a declared LAN range stands in, so the scanner of the box can still be told from a hit.
 func (a honeypotInventory) Box(ctx context.Context) (honeypot.Box, error) {
+	b, err := a.boxAddress(ctx)
+	if err != nil {
+		return b, err
+	}
+	var ip netip.Addr
+	b.Network, ip = a.boxNet.get(ctx)
+	if !b.IP.IsValid() {
+		b.IP = ip // the inventory does not know the box's address yet: the host does
+	}
+	return b, nil
+}
+
+// boxNetReader is the network of the box's own interface as vedette-host reports it (state/net: the management card's IPv4
+// address with its prefix length), cached for boxNetTTL. The scan ranges do not say where the box lives: they can be two
+// single addresses or absent. A nil reader (no host) knows nothing.
+type boxNetReader struct {
+	api netStateReader
+	mu  sync.Mutex
+	at  time.Time
+	net netip.Prefix // host bits cleared
+	ip  netip.Addr
+}
+
+const boxNetTTL = 20 * time.Second
+
+var boxNetReaders sync.Map // host socket path -> *boxNetReader: the Logs page and the honeypot share one read
+
+// boxNetFor is the shared reader of the host at socket; nil when the install has no host.
+func boxNetFor(socket string) *boxNetReader {
+	if socket == "" {
+		return nil
+	}
+	if r, ok := boxNetReaders.Load(socket); ok {
+		return r.(*boxNetReader) //nolint:forcetypeassert // only this function stores
+	}
+	r, _ := boxNetReaders.LoadOrStore(socket, &boxNetReader{api: hostclient.New(socket)})
+	return r.(*boxNetReader) //nolint:forcetypeassert // only this function stores
+}
+
+// get is the box's network and its own address in it; the zero values when the host does not say (no host, unreachable,
+// no usable address). A failed read keeps the last answer.
+func (r *boxNetReader) get(ctx context.Context) (netip.Prefix, netip.Addr) {
+	if r == nil || r.api == nil {
+		return netip.Prefix{}, netip.Addr{}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.at.IsZero() && time.Since(r.at) < boxNetTTL {
+		return r.net, r.ip
+	}
+	st, err := r.api.StateNet(ctx)
+	if err != nil {
+		return r.net, r.ip
+	}
+	r.at = time.Now()
+	r.net, r.ip = boxNetworkOf(st)
+	return r.net, r.ip
+}
+
+// boxNetworkOf picks the box's own IPv4 address and network from the host's state: the management card first, else the
+// first card holding a local IPv4 address with a prefix shorter than /32. Decoy addresses (held on the same card) are never it.
+func boxNetworkOf(st api.NetState) (netip.Prefix, netip.Addr) {
+	decoy := map[netip.Addr]bool{}
+	for _, d := range st.Decoys {
+		if a, err := netip.ParseAddr(d.IP); err == nil {
+			decoy[a] = true
+		}
+	}
+	mgmt := ""
+	if st.Config.Mgmt != nil {
+		mgmt = st.Config.Mgmt.Iface
+	}
+	var first, preferred netip.Prefix
+	for _, c := range st.Interfaces {
+		for _, s := range c.Addresses {
+			p, err := netip.ParsePrefix(s)
+			if err != nil || !p.Addr().Is4() || p.Bits() >= 32 || decoy[p.Addr()] || !localnet.Prefix(p.Masked()) {
+				continue
+			}
+			if !first.IsValid() {
+				first = p
+			}
+			if !preferred.IsValid() && (c.Name == mgmt || mgmt == "" && c.Role == api.NetRoleManagement) {
+				preferred = p
+			}
+		}
+	}
+	if !preferred.IsValid() {
+		preferred = first
+	}
+	return preferred.Masked(), preferred.Addr()
+}
+
+// boxAddress is the box's name and IP: the inventory row's, else an interface address inside a declared range.
+func (a honeypotInventory) boxAddress(ctx context.Context) (honeypot.Box, error) {
 	host, ip, found, err := a.inv.BoxName(ctx)
 	if err != nil {
 		return honeypot.Box{}, err

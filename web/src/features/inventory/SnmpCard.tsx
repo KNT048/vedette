@@ -1,7 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Pencil, Trash2 } from 'lucide-react'
@@ -9,10 +9,10 @@ import { Notice } from '@/components/common/PageHeader'
 import { ErrorState } from '@/components/common/States'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, type DialogResult } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { actsAs, kindLabel } from '@/lib/deviceTypes'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
@@ -24,7 +24,7 @@ import { ScopeButton } from '@/features/scanning/Fixes'
 import { useDeviceAction, useDeviceSnmp, useDeviceSnmpActions, useDeviceSources, useDismissSnmpNotices, useSnmp } from './api'
 import { osOf } from './InstallAgent'
 import { nameOf } from './nameOf'
-import type { DeviceDetail, DeviceSnmp, DeviceSnmpInput, SnmpAuth, SnmpDeviceRow, SnmpPriv, SnmpState, SnmpVersion } from './types'
+import type { DeviceDetail, DeviceSnmp, DeviceSnmpInput, SnmpAuth, SnmpCheckResult, SnmpDeviceRow, SnmpPriv, SnmpState, SnmpVersion } from './types'
 import { IPV4_RE_UI, isPrivateCidr, LOCAL_RANGE_NAMES } from './validate'
 import { RowTitle } from '@/components/common/ListParts'
 import { errorText } from '@/lib/errorText'
@@ -94,6 +94,66 @@ export function useSnmpSource(d: DeviceDetail, enabled: boolean) {
   return { forecast, refused, q, list, act, editing, setEditing, removing, setRemoving, checking, setChecking, checked, setChecked, check, name, off }
 }
 export type SnmpSource = ReturnType<typeof useSnmpSource>
+
+/** How long the dialog waits for the first read before it says the read goes on without it. */
+const FIRST_READ_PATIENCE_MS = 5000
+
+/** The first read of a device, run as soon as its SNMP settings are saved (the same read as Check now). The dialog that saved stays
+ *  open on it: `phase` is reading, then done with `result` to say in the dialog footer. After `FIRST_READ_PATIENCE_MS` `slow` is true
+ *  and the person may leave; the request is not cancelled, and its answer lands on the device page. */
+export function useFirstRead() {
+  const { t } = useTranslation('inventory')
+  const qc = useQueryClient()
+  const [phase, setPhase] = useState<'idle' | 'reading' | 'done'>('idle')
+  const [slow, setSlow] = useState(false)
+  const [result, setResult] = useState<DialogResult | null>(null)
+  const run = useMutation({
+    mutationFn: (id: string) => api.post<SnmpCheckResult>(`/inventory/snmp/devices/${encodeURIComponent(id)}/check`, {}),
+    onSuccess: (r, id) => {
+      qc.setQueryData(['inventory', 'snmp', 'device', id], r.snmp)
+      return qc.invalidateQueries({ queryKey: ['inventory'] })
+    },
+  })
+  useEffect(() => {
+    if (phase !== 'reading') return
+    const h = setTimeout(() => setSlow(true), FIRST_READ_PATIENCE_MS)
+    return () => clearTimeout(h)
+  }, [phase])
+  const start = (id: string) => {
+    setPhase('reading'); setSlow(false); setResult(null)
+    run.mutate(id, {
+      onSuccess: (r) => {
+        setPhase('done')
+        if (r.ok) {
+          const a = r.answer
+          const what = (a?.sys_descr || [a?.vendor, a?.product, a?.model].filter(Boolean).join(' ') || a?.sys_name || '').replace(/\s+/g, ' ').trim()
+          setResult({ tone: 'ok', text: what ? t('firstRead.answered', { what: what.length > 90 ? `${what.slice(0, 89)}…` : what }) : t('firstRead.answeredBare') })
+        } else setResult({ tone: DEVICE_OUTCOME.has(r.reason) ? 'warn' : 'danger', text: r.message })
+      },
+      onError: (e) => { setPhase('done'); setResult({ tone: 'danger', text: errorText(e) }) },
+    })
+  }
+  const reset = () => { setPhase('idle'); setSlow(false); setResult(null) }
+  return { phase, slow, result, start, reset }
+}
+export type FirstRead = ReturnType<typeof useFirstRead>
+
+/** What a dialog shows in place of its form while the first read runs and after it: the wait, then the answer or the reason, with
+ *  Edit settings (back to the form) and Done. */
+export function FirstReadPanel({ read, ip, onEdit, onDone }: { read: FirstRead; ip: string; onEdit: () => void; onDone: () => void }) {
+  const { t } = useTranslation('inventory')
+  const reading = read.phase === 'reading'
+  return (
+    <div className="grid gap-3" data-testid="snmp-first-read">
+      <BusyNote busy={reading}>{ip ? t('firstRead.reading', { ip }) : t('firstRead.readingNoIp')}</BusyNote>
+      {reading && read.slow ? <p role="status" className="text-meta text-muted">{t('firstRead.slow')}</p> : null}
+      <DialogFooter result={read.result}>
+        <Button onClick={onEdit} disabled={reading}>{t('firstRead.edit')}</Button>
+        <Button variant="primary" onClick={onDone} busy={reading && !read.slow} busyLabel={t('firstRead.busy')}>{t('firstRead.done')}</Button>
+      </DialogFooter>
+    </div>
+  )
+}
 
 /** Why SNMP sends nothing to the device now, under its row, with the fix where it can be made (moved, secret lost, switched off…). */
 export function SnmpBlockedLine({ d, src }: { d: DeviceDetail; src: SnmpSource }) {
@@ -280,15 +340,21 @@ function SnmpDialog({ d, s, others, onClose }: { d: DeviceDetail; s: DeviceSnmp;
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   const setUp = s.state !== 'not_set_up'
   const switchOff = d.asset.snmp_source !== 'on'
+  const read = useFirstRead()
+  const showing = read.phase !== 'idle'
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent title={setUp ? t('deviceSnmp.form.editTitle', { name }) : t('deviceSnmp.form.addTitle', { name })} description={t('deviceSnmp.form.body')} info={t('deviceSnmp.form.bodyInfo')}>
-        <SnmpForm ip={own(d)} s={s} others={others} switchOff={switchOff} saving={act.save.isPending} onCancel={onClose} onLinkClick={onClose}
-          lead={<NoSoftwareLine d={d} onLinkClick={onClose} />}
-          save={(body) => act.save.mutateAsync(body).then(() => {
-            toast.success(t('deviceSnmp.saved', { name }), switchOff ? { description: t('deviceSnmp.savedOn') } : undefined)
-            onClose()
-          })} />
+        {showing ? <FirstReadPanel read={read} ip={s.read_from || own(d)} onEdit={read.reset} onDone={onClose} /> : null}
+        {/* kept mounted behind the read, so Edit settings brings back what was typed */}
+        <div hidden={showing}>
+          <SnmpForm ip={own(d)} s={s} others={others} switchOff={switchOff} saving={act.save.isPending} onCancel={onClose} onLinkClick={onClose}
+            lead={<NoSoftwareLine d={d} onLinkClick={onClose} />}
+            save={(body) => act.save.mutateAsync(body).then(() => {
+              toast.success(t('deviceSnmp.saved', { name }), switchOff ? { description: t('deviceSnmp.savedOn') } : undefined)
+              read.start(d.asset.id)
+            })} />
+        </div>
       </DialogContent>
     </Dialog>
   )

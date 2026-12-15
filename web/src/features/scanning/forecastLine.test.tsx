@@ -24,40 +24,45 @@ const asked: string[] = []
 const listen = () => server.events.on('request:start', ({ request }) => { if (request.url.includes('/runs/forecast')) asked.push(new URL(request.url).search) })
 afterEach(() => { server.events.removeAllListeners(); asked.length = 0 })
 
-describe('the forecast line under a "… now" button', () => {
+describe('the forecast of a "… now" button', () => {
   it('says nothing when the run would start at once', async () => {
     listen()
     renderHere(<ScanNowButton targets="lan" forecast />)
     await waitFor(() => expect(asked).toEqual(['?action=lan_sweep']), T)
-    expect(await screen.findByRole('button', { name: 'Scan network now' })).toBeEnabled()
+    const button = await screen.findByRole('button', { name: 'Scan network now' })
+    await waitFor(() => expect(button).toBeEnabled(), T)
+    expect(button).not.toHaveAttribute('title')
     expect(screen.queryByTestId('forecast-line')).toBeNull()
   })
 
-  it('a device outside the automatic scans: the line says the press asks first, and the button stays on', async () => {
+  it('a device outside the automatic scans: the button says the press asks first, and stays on', async () => {
     server.use(http.get('*/api/v1/runs/forecast', () => HttpResponse.json({ starts: 'refused', reason: 'needs_consent', message: 'NAS-PHOTOS is outside the automatic scans.', after_run: null, ahead: 0, wait_s: null, retry_after_s: null })))
     renderHere(<ScanNowButton targets={['a-nas02']} forecast />)
-    const line = await screen.findByTestId('forecast-line', undefined, T)
-    expect(line).toHaveTextContent('This device is outside the automatic scans: pressing asks you to confirm first.')
-    expect(line).toHaveAttribute('data-starts', 'ask')
-    expect(screen.getByRole('button', { name: 'Check this device now' })).toBeEnabled()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check this device now' })).toHaveAccessibleDescription('This device is outside the automatic scans: pressing asks you to confirm first.'), T)
+    const button = screen.getByRole('button', { name: 'Check this device now' })
+    expect(button).toBeEnabled()
+    expect(button).not.toHaveAttribute('aria-disabled')
   })
 
-  it('shows the box\'s sentence, as written, when the press would queue behind a run', async () => {
+  it('a press that would queue behind a run: the box\'s sentence, as written, is the button\'s description, never a line beside it', async () => {
     renderHere(<><ScanNowButton targets={['a-nas02']} /><ScanNowButton targets="lan" forecast /></>)
     await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }))
-    const line = await screen.findByTestId('forecast-line', undefined, T)
-    expect(line).toHaveTextContent(/^Queued behind “/)
-    expect(line).toHaveAttribute('data-starts', 'after')
-    expect(screen.getByRole('button', { name: 'Scan network now' })).toBeEnabled()
+    const lan = screen.getByRole('button', { name: 'Scan network now' })
+    await waitFor(() => expect(lan).toHaveAccessibleDescription(/^Queued behind “/), T)
+    expect(lan).toHaveAttribute('title', expect.stringMatching(/^Queued behind “/))
+    expect(lan).toBeEnabled()
+    expect(screen.queryByTestId('forecast-line')).toBeNull()
   })
 
-  it('disables a press the box would refuse and says why and when it can be pressed again', async () => {
+  it('a press the box would refuse: the button is inactive and says why and when it can be pressed again, from the button', async () => {
     server.use(http.get('*/api/v1/runs/forecast', () => HttpResponse.json({ starts: 'refused', reason: 'too_soon', after_run: null, ahead: 0, wait_s: null, retry_after_s: 300, message: 'A network scan ran a few minutes ago.' })))
     renderHere(<ScanNowButton targets="lan" forecast />)
-    const line = await screen.findByTestId('forecast-line', undefined, T)
-    expect(line).toHaveTextContent('A network scan ran a few minutes ago. You can press it again in about 5 minutes.')
-    expect(line).toHaveClass('text-warn')
-    expect(screen.getByRole('button', { name: 'Scan network now' })).toBeDisabled()
+    const why = 'A network scan ran a few minutes ago. You can press it again in about 5 minutes.'
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan network now' })).toHaveAttribute('aria-disabled', 'true'), T)
+    const button = screen.getByRole('button', { name: 'Scan network now' })
+    expect(button).toHaveAccessibleDescription(why)
+    await userEvent.click(button)
+    expect(await screen.findByRole('dialog', { name: 'Scan network now' })).toHaveTextContent(why)
   })
 
   it('asks nothing for a person who may not press the button', async () => {

@@ -1,6 +1,6 @@
 // QA as a real user for the scan module (English-only UI), the Scans page (#850): IT operator watches and stops scans,
 // admin turns engines on and off (Advanced) and sets the scan policy, director (viewer), clean install. Scan now sits where the person
-// is: Scan network now is the page's action and on the Devices list; Scan selected on the Devices list; Check this device now and the
+// is: Scan network now is the page's action and in the Devices page header; Scan selected in the Devices list's toolbar; Check this device now and the
 // safe check button under Last checks on the device page.
 // Run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/scan.spec.ts
 import { expect, test, type Page } from '@playwright/test'
@@ -138,13 +138,17 @@ test.describe('scan: IT operator', () => {
     await page.getByRole('checkbox', { name: 'Select FW-HQ' }).click()
     await page.getByRole('checkbox', { name: 'Select WEB01' }).click()
     await page.getByRole('button', { name: 'Scan selected (2)' }).click()
-    await expect(page.getByText('Check 2 devices', { exact: true })).toBeVisible()
-    await expect(page.getByRole('progressbar').first()).toBeVisible()
+    // the run shows in its button, in place in the toolbar; its progress opens from it
+    await page.getByRole('button', { name: 'Scanning…' }).click()
+    const run = page.getByRole('dialog', { name: 'Check 2 devices' })
+    await expect(run.getByRole('progressbar')).toBeVisible()
     await page.goto('/devices/a-nas02?tab=checks') // a device with a finding a vulnerability check can run on
-    await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toBeEnabled() // one nmap run at a time: this check waits its turn
-    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “Check 2 devices”; it starts in about (a minute|\d+ minutes)$/)
+    const check = page.getByRole('button', { name: 'Check this device now', exact: true })
+    await expect(check).toBeEnabled() // one nmap run at a time: this check waits its turn
+    await expect(check).toHaveAccessibleDescription(/Queued behind “Check 2 devices”; it starts in about (a minute|\d+ minutes)$/)
     await page.getByRole('button', { name: /^Check \d+ (suspected|confirmed) findings?/ }).click()
-    await expect(page.getByRole('link', { name: 'Open the run' }).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Checking…' }).click()
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Open the run' })).toBeVisible()
   })
 
   test('a vulnerability check to the end: progress on the Safe checks card, the shell indicator, per-device results on the run page', async ({ page }) => {
@@ -256,8 +260,9 @@ test.describe('scan: admin sets engines and the shared safety block', () => {
     await page.getByRole('button', { name: 'Scan network now' }).click()
     await expect(page.getByRole('progressbar').first()).toBeVisible()
     await page.goto('/devices/a-nas02?tab=checks') // a device with a finding a vulnerability check can run on
-    await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toBeEnabled() // not refused: it waits behind the sweep
-    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “LAN sweep .*”; it starts in about (a minute|\d+ minutes)$/)
+    const check = page.getByRole('button', { name: 'Check this device now', exact: true })
+    await expect(check).toBeEnabled() // not refused: it waits behind the sweep
+    await expect(check).toHaveAccessibleDescription(/Queued behind “LAN sweep .*”; it starts in about (a minute|\d+ minutes)$/)
   })
 
   test('the box itself is never part of a scan, and says so where its check button would be', async ({ page }) => {

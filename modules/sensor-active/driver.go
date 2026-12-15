@@ -27,13 +27,26 @@ var reasonWords = map[string]string{
 
 // Enqueue queues a device for its check inside the window (a device another sensor saw first, a device whose scan was turned on):
 // a device_check run waiting for its turn, which survives a restart. A device that already has a check queued or waiting keeps that
-// one. A device found by a person's sweep is checked right after it, as a step of it.
+// one. A device found by a person's sweep is checked right after it, as a step of it. Every automatic path that queues a check (a new
+// device, a scan turned on, the gentle scans still to come, the window's owed and first checks) comes here, so here it keeps to the
+// one scope rule: a device the inventory's policy refuses for a reason of its own (outside the automatic scope, excluded, never, the
+// box, ...) is not queued, since its check would only be refused at its turn; it is queued as before while the box's own state holds
+// it back (scanning off, scope not confirmed), as such a check waits for it. A device that later enters the scope gets its check from
+// its inclusion (scan_on) or the window's first check (queueOwedNormal).
 func (s *Service) Enqueue(ctx context.Context, assetID, reason string) error {
 	if s.off.Load() {
 		return nil // the module is off: nothing is queued
 	}
 	if l := len(assetID); l < 1 || l > 96 {
 		return errors.New("sensoractive: bad device id")
+	}
+	switch dec, err := s.inv.ScanPolicy(ctx, assetID); {
+	case errors.Is(err, ErrNotFound):
+		return nil // gone since the event: nothing to check
+	case err != nil:
+		return err
+	case !queueKeeps(dec):
+		return nil
 	}
 	words, ok := reasonWords[reason]
 	if !ok {
@@ -732,7 +745,7 @@ func (s *Service) scanResult(ctx context.Context, err error) run.Result {
 	case errors.Is(err, ErrNotFound):
 		return run.Result{Status: run.Failed, Error: "The device is no longer in the inventory"}
 	case errors.Is(err, ErrBlocked):
-		return run.Result{Status: run.Failed, Error: "Not checked: the device's safety rules or the scope do not allow it"}
+		return run.Result{Status: run.Failed, Error: blockedWords(err)}
 	// Refused before nmap (the settings, the worker, the window): the check waits without having begun (run.Result.NotBegun).
 	case errors.Is(err, ErrScanningOff):
 		return run.Result{Status: run.Waiting, WaitingFor: "active scanning to be turned on", NotBegun: true}
@@ -792,12 +805,10 @@ func identResult(got Identification, err error) run.Result {
 		return run.Result{Status: run.Partial, Error: "stopped"}
 	case err != nil:
 		return run.Result{Status: run.Failed, Error: failWords(err)}
-	case got.Why == WhyUnavailable:
-		return run.Result{Status: run.Failed, Error: "The scan worker is not available"}
 	case got.Why == WhyHostDown:
 		return run.Result{Status: run.Done}
-	case got.Why != "":
-		return run.Result{Status: run.Failed, Error: "Not checked: " + got.Why}
+	case got.Why != "": // a refusal (consent, scope, the device's rules) or an outcome that recorded no software: in words, never the code
+		return run.Result{Status: run.Failed, Error: whyWords(got.Why)}
 	}
 	return run.Result{}
 }

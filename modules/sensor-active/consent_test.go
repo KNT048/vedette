@@ -102,8 +102,9 @@ func TestContract_INV21_ConsentHoldsForTheAddressAndNotAcrossARestart(t *testing
 	e.withProber(w2) // core restarts: the consent held in memory is gone
 	w2.report(false)
 	sa.WaitBackground(e.svc)
-	if r := waitRun(t, e, m.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status != run.Failed || r.Error == nil || !strings.Contains(*r.Error, "needs_consent") {
-		t.Fatalf("a consented check after a restart that forgot its consent: %+v, want refused needs_consent", r)
+	if r := waitRun(t, e, m.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status != run.Failed || r.Error == nil ||
+		!strings.Contains(*r.Error, "Pick the device again and confirm the check") || strings.Contains(*r.Error, "needs_consent") {
+		t.Fatalf("a consented check after a restart that forgot its consent: %+v, want refused in words that say to confirm again", r)
 	}
 	for _, c := range e.nm.calls(t) {
 		if slices.Contains(targetsOf(c), "10.9.9.9") {

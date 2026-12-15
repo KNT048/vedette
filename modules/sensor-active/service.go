@@ -676,6 +676,12 @@ const (
 	// reasonNeedsConsent: the device is outside the automatic scope and a person may check it only with their consent for it
 	// (Decision.Consentable), which the check does not have: never given, or forgotten by a restart before the check started.
 	reasonNeedsConsent = "needs_consent"
+	// reasonMoved: the device is at another address than the one the policy, or the person's consent, was given for.
+	reasonMoved = "moved"
+	// Reasons of the inventory's ScanPolicy this package names (refusedWords, whyWords).
+	reasonOutOfScope = "out_of_scope"
+	reasonNoIP       = "no_ip"
+	reasonByHand     = "declared_by_hand"
 )
 
 const stoppedText = "stopped: the window closed, the scope changed or the module was turned off"
@@ -1112,7 +1118,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 			return ErrScopeNotConfirmed
 		}
 		s.blocked(ctx, assetID, dec.Reason)
-		return fmt.Errorf("%w: %s", ErrBlocked, dec.Reason)
+		return blockedBy(dec.Reason)
 	}
 	st, err := s.permit(jctx)
 	switch {
@@ -1131,8 +1137,8 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 		s.setTargets(ctx, []netip.Addr{asset.IP}, st.Rate)
 	}
 	if !asset.IP.IsValid() || dec.IP.Unmap() != asset.IP.Unmap() {
-		s.blocked(ctx, assetID, "out_of_scope")
-		return fmt.Errorf("%w: out_of_scope", ErrBlocked)
+		s.blocked(ctx, assetID, reasonOutOfScope)
+		return blockedBy(reasonOutOfScope)
 	}
 	// Defence in depth: the box's own addresses and its decoys are never scanned, whatever the policy of the row says.
 	box, err := s.inv.BoxIPs(jctx)
@@ -1141,7 +1147,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	}
 	if slices.Contains(box, asset.IP) {
 		s.blocked(ctx, assetID, reasonBox)
-		return fmt.Errorf("%w: %s", ErrBlocked, reasonBox)
+		return blockedBy(reasonBox)
 	}
 	kind, rate := nmapargv.Normal, st.Rate
 	if dec.Rate > 0 {
@@ -1154,7 +1160,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	if all {
 		r, why := allPortsPlan(dec, st)
 		if why != "" { // checked again here, under the lock: the device may have turned fragile since it was picked (FORBID-5)
-			return fmt.Errorf("%w: %s", ErrBlocked, why)
+			return blockedBy(why)
 		}
 		kind, rate = nmapargv.AllPorts, r
 	}
@@ -1648,11 +1654,11 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 	case errors.Is(err, ErrScopeNotConfirmed):
 		return refuse(reasonScopeNotConfirmed)
 	case err != nil:
-		return refuse("out_of_scope")
+		return refuse(reasonOutOfScope)
 	}
 	consented := cur.consent != nil && crosses(dec, *cur.consent, true)
 	if cur.consent != nil && dec.Consentable && !consented { // the device moved since the person consented: asked again, never followed
-		return refuse("moved")
+		return refuse(reasonMoved)
 	}
 	kind, rate, why := pickedPlan(dec, st.Rate, consented)
 	if why != "" {
@@ -1666,11 +1672,11 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 		return Identification{}, stopped(err)
 	}
 	if !asset.IP.IsValid() {
-		return refuse("no_ip")
+		return refuse(reasonNoIP)
 	}
 	s.setTargets(ctx, []netip.Addr{asset.IP}, rate)
 	if dec.IP.Unmap() != asset.IP.Unmap() { // the policy decided for the device at another address: it moved in between
-		return refuse("moved")
+		return refuse(reasonMoved)
 	}
 	// The box's own addresses and its decoys are never probed, whatever the device row says (BoxIPs, as SNMP does: #857);
 	// the passive-only exemption below is for the rest of ProtectedIPs.
@@ -1917,7 +1923,7 @@ func (s *Service) dropRefused(ctx context.Context, assetID string) {
 		return
 	}
 	dec, err := s.inv.ScanPolicy(ctx, assetID)
-	if err == nil && (dec.Allowed || (dec.Reason == reasonScanningOff || dec.Reason == reasonScopeNotConfirmed)) {
+	if err == nil && queueKeeps(dec) {
 		return
 	}
 	if err != nil && !errors.Is(err, ErrNotFound) {
@@ -1926,28 +1932,25 @@ func (s *Service) dropRefused(ctx context.Context, assetID string) {
 	s.dropWaiting(store.Detach(ctx), assetID, refusedWords(dec, err))
 }
 
+// queueKeeps says a window's check of a device with decision dec may wait in the queue: the policy allows the device, or only the
+// box's own state holds it back (scanning off, scope not confirmed), which a check waits for. Enqueue queues and dropRefused keeps
+// by it, so what is queued is what stays queued.
+func queueKeeps(dec Decision) bool {
+	return dec.Allowed || dec.Reason == reasonScanningOff || dec.Reason == reasonScopeNotConfirmed
+}
+
 // refusedWords is the stop reason of a waiting check whose device may no longer be checked: the rule that refuses it, in words, so the
 // run page says which one ("The device may no longer be checked: its address is outside the scan ranges or on the exclusion list").
 // err is the inventory's error reading the device (ErrNotFound: it was removed).
 func refusedWords(dec Decision, err error) string {
-	why := "its scan settings do not allow it"
+	why := refusalUnknown
 	switch {
 	case errors.Is(err, ErrNotFound):
 		why = "it was removed from the inventory"
-	case dec.Never || dec.Reason == reasonNever:
-		why = "it is set to never be scanned (on its device page)"
-	case dec.Reason == "declared_by_hand":
-		why = "it was added by hand and its network scan is off (on its device page)"
-	case dec.Reason == "no_ip":
-		why = "it has no address"
-	case dec.Reason == "out_of_scope":
-		why = "its address is outside the scan ranges or on the exclusion list"
-	case dec.Reason == reasonFragilePassive:
-		why = "it is marked fragile, so it only gets its one gentle scan"
-	case dec.Reason == reasonUnclassifiedPassive:
-		why = "its type is not known yet, so it only gets its one gentle scan"
-	case dec.Reason == reasonBox:
-		why = "it is the Vedette box itself"
+	case dec.Never:
+		why, _ = refusalClause(reasonNever)
+	default:
+		why, _ = refusalClause(dec.Reason)
 	}
 	return "The device may no longer be checked: " + why
 }

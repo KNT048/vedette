@@ -304,3 +304,28 @@ func TestContract_INV7_SetupWithNoNetworkTurnsScanningOn(t *testing.T) {
 		t.Fatalf("an included device with no network: %+v", d)
 	}
 }
+
+// The box itself is a person's own vulnerability pick inside the networks only: outside them it is refused as before, and no consent
+// takes it there (it is not a consent reason).
+func TestContract_TheBoxOutsideTheNetworksIsNoConsentReason(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.confirmScope("192.168.10.0/24")
+	box, err := e.svc.EnsureBox(e.ctx(), inventory.BoxInfo{Hostname: "vedette-hq", IP: "10.9.9.2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, consented := range []bool{false, true} {
+		d, err := e.svc.VulnScanPolicy(e.ctx(), box, true, consented)
+		if err != nil || d.Allowed || d.Consentable || d.Reason != inventory.ReasonOutOfScope {
+			t.Fatalf("a pick of the box outside the networks (consent %v): %+v, %v", consented, d, err)
+		}
+	}
+	inside, err := e.svc.EnsureBox(e.ctx(), inventory.BoxInfo{Hostname: "vedette-hq", IP: "192.168.10.2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := e.svc.VulnScanPolicy(e.ctx(), inside, true, false); !d.Allowed {
+		t.Fatalf("a pick of the box inside the networks: %+v", d)
+	}
+}

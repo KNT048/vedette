@@ -272,6 +272,8 @@ func decideVuln(f scanFacts, st Settings, box []netip.Addr, explicit, consented 
 		return refuse(compatReason(sc.Reason))
 	case f.regular == "never": // "never scan" is absolute, even for a pick with consent
 		return refuse(ReasonRegularScanNever)
+	case f.isBox && !sc.On: // the box is a person's own pick inside the networks only: no consent takes it past them
+		return refuse(compatReason(sc.Reason))
 	case !sc.On && !consented:
 		d := refuse(compatReason(sc.Reason))
 		d.Consentable, d.IP = consentReason(sc.Reason), f.addr

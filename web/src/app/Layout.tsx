@@ -17,6 +17,7 @@ import { PipelineStatus } from './PipelineStatus'
 import { Brand, NavList, Sidebar, UserMenu } from './Sidebar'
 import { navItemOf, useNavState } from './nav'
 import { cn } from '@/lib/utils'
+import { DEMO } from '@/demo/demo'
 
 /** Browser tab title per page (WCAG 2.4.2) and focus on the content when the page changes (a screen reader reads the new page). */
 function usePageChrome() {
@@ -70,8 +71,8 @@ export function Layout({ loading = false }: { loading?: boolean }) {
             </Tooltip>
             <ShellSearch />
             <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-              {/* S-CORE-3: an admin without two-step sign-in is asked on every page, once */}
-              <TwoStepAsk />
+              {/* S-CORE-3: an admin without two-step sign-in is asked on every page, once; not in the read-only demo, where it cannot be turned on */}
+              {DEMO ? null : <TwoStepAsk />}
               {/* docs/UI.md §2: the shell.status slot (#850 "1 scan running") */}
               <Slot name="shell.status" props={{ compact: true }} />
               <span className="hidden sm:contents"><SampleDataNote /></span>

@@ -6,6 +6,7 @@ import './lib/i18n'
 import { initTheme } from './lib/theme'
 import { installClientErrors } from './lib/clientErrors'
 import { App } from './app/App'
+import { DEMO } from './demo/demo'
 
 // After the box updates, an open tab still points at an old chunk that was replaced → reload the page (at most once per 10 s, to avoid a loop).
 window.addEventListener('vite:preloadError', (e) => {
@@ -25,7 +26,9 @@ async function start() {
   if (import.meta.env.VITE_API_MOCK !== 'off') {
     try {
       const { worker } = await import('./mocks/browser')
-      await worker.start({ onUnhandledFrame: 'bypass', quiet: true })
+      if (DEMO) (await import('./demo/mocks')).prepareDemo(worker)
+      // BASE_URL: the demo is served below a path (https://<owner>.github.io/vedette/), and so is its worker script.
+      await worker.start({ onUnhandledFrame: 'bypass', quiet: true, serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` } })
     } catch {
       // No service worker (a private window, a browser that blocks it) and the preview cannot run: say so instead of showing a blank page.
       const p = document.createElement('p')

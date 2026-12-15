@@ -31,7 +31,8 @@ export function RouteError() {
         <p className="text-sm text-muted">{t('routeError.body')}</p>
         <pre className="overflow-x-auto rounded-md bg-sunken p-3 font-mono text-caption">{msg}</pre>
         <div className="flex flex-wrap items-center gap-4">
-          <a href="/" className="link">{t('notFound.home')}</a>
+          {/* a full page load (the router itself failed), below the path the interface is served from (the demo's /vedette/) */}
+          <a href={import.meta.env.BASE_URL} className="link">{t('notFound.home')}</a>
           <Button onClick={() => setBug(true)}>{t('routeError.report')}</Button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 # Vedette: shared commands. Run `make check` before pushing; CI calls exactly the targets defined here.
 # Node is pinned in web/package.json (devEngines); pnpm downloads the right version itself.
 # Go is pinned in go.mod (go downloads the toolchain itself); Go tools are pinned in tools/go.mod.
-.PHONY: schema images check-min-sequence host-deb host-deb-check sensor-image core-image honeypot-image honeypot-check syslog-ports-check scan-pack scan-base-image scan-image images-check brand dev-sensors dev-sensors-down dev-sensors-smoke help oui dev dev-api cookbook-shots check check-fast verify node-version-check verify-web verify-web-pr verify-go verify-go-static test test-go test-go-shard test-go-release test-go-shards-check ci-changes ci-revert-guard ci-flaky contract lint lint-go vuln audit generate generate-sql generate-api generate-check openapi-check build web-release webui-dist webui-csp-check e2e e2e-real fixtures clean sbom vuln-scan notices-check
+.PHONY: schema images check-min-sequence host-deb host-deb-check sensor-image core-image honeypot-image honeypot-check syslog-ports-check scan-pack scan-base-image scan-image images-check brand dev-sensors dev-sensors-down dev-sensors-smoke help oui dev dev-api demo-build demo-preview cookbook-shots check check-fast verify node-version-check verify-web verify-web-pr verify-go verify-go-static test test-go test-go-shard test-go-release test-go-shards-check ci-changes ci-revert-guard ci-flaky contract lint lint-go vuln audit generate generate-sql generate-api generate-check openapi-check build web-release webui-dist webui-csp-check e2e e2e-real fixtures clean sbom vuln-scan notices-check
 
 GO_TOOL := go tool -modfile=tools/go.mod
 
@@ -38,6 +38,7 @@ endif
 help:
 	@echo "make dev           run the UI with sample data at http://localhost:5173"
 	@echo "make dev-api      real Go backend + UI; REAL=core,inventory picks the real modules, the rest are mocks"
+	@echo "make demo-build    the public read-only demo: the UI on its sample data as static files in web/dist-demo, served below DEMO_BASE (default /vedette/); demo-preview serves it at http://localhost:4173/vedette/"
 	@echo "make cookbook-shots regenerate the cookbook screenshots in docs/cookbook/images from the sample data (ONLY=03 for one recipe)"
 	@echo "make check-fast    optional: build, vet, lint of new lines, tests (no -race) of the changed packages, tsc/lint/vitest --changed"
 	@echo "make check         check what changed against origin/main, with -race and dependent packages (optional; reproduces a red CI)"
@@ -80,6 +81,16 @@ help:
 dev:
 	pnpm --dir web install --frozen-lockfile
 	pnpm --dir web dev
+
+# The public demo (web/src/demo): the interface on its sample data as static files with no backend, read-only, for GitHub Pages
+# (.github/workflows/demo.yml). DEMO_BASE is the path it is served below: /<repository>/ on Pages.
+DEMO_BASE ?= /vedette/
+demo-build:
+	pnpm --dir web install --frozen-lockfile
+	VITE_DEMO=on VITE_API_MOCK=on pnpm --dir web exec vite build --base '$(DEMO_BASE)' --outDir dist-demo --emptyOutDir
+
+demo-preview: demo-build
+	pnpm --dir web exec vite preview --base '$(DEMO_BASE)' --outDir dist-demo --strictPort
 
 # The cookbook's screenshots (docs/cookbook/images), regenerated from the sample data; ONLY=03 limits it to one recipe.
 cookbook-shots:
@@ -298,7 +309,7 @@ oui:
 	go run ./scripts/oui
 
 clean:
-	rm -rf bin .dev/bin dist coverage.out web/dist internal/webui/dist internal/webui/licenses web/playwright-report web/test-results web/node_modules/.tmp web/node_modules/.vite $(PACK_DIR)
+	rm -rf bin .dev/bin dist coverage.out web/dist web/dist-demo internal/webui/dist internal/webui/licenses web/playwright-report web/test-results web/node_modules/.tmp web/node_modules/.vite $(PACK_DIR)
 
 # Go server code generated from api/openapi.json: normalise into a temp directory, run ogen, write the role table.
 # The normalised copy is not committed. Do not edit core/api/oas and core/api/routes/routes_gen.go by hand.

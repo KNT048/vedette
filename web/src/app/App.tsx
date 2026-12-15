@@ -6,10 +6,14 @@ import { buildRoutes } from './router'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { BoxRestarting, resetBoxRestart, useBoxRestarting } from '@/features/core/BoxRestarting'
+import { DemoBanner } from '@/demo/DemoBanner'
 
 /** One retry for a network failure or a 5xx; an answer of the box below 500 (409 not_appliance, 404, 403) is final, asking again gets the same.
  *  503 findings_preparing is not retried: the page says the findings are being prepared and asks again on its own (PreparingState). */
 export const retryOnce = (count: number, err: unknown) => count < 1 && !(err instanceof ApiError && (err.status < 500 || err.code === 'findings_preparing'))
+
+/** The path the interface is served below: none on a box; the demo build's sub-path (vite --base), e.g. /vedette, on GitHub Pages. */
+const basename = () => import.meta.env.BASE_URL.replace(/\/$/, '') || undefined
 
 export function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: import.meta.env.MODE === 'test' ? false : retryOnce, refetchOnWindowFocus: false, notifyOnChangeProps: 'all' }, mutations: { retry: 0 } } })
@@ -17,11 +21,12 @@ export function makeQueryClient() {
 
 export function App({ initialPath }: { initialPath?: string }) {
   const [qc] = useState(makeQueryClient)
-  const [router] = useState(() => (initialPath ? createMemoryRouter(buildRoutes(), { initialEntries: [initialPath] }) : createBrowserRouter(buildRoutes())))
+  const [router] = useState(() => (initialPath ? createMemoryRouter(buildRoutes(), { initialEntries: [initialPath] }) : createBrowserRouter(buildRoutes(), { basename: basename() })))
   const restarting = useBoxRestarting()
   useEffect(() => resetBoxRestart, [])
   return (
     <QueryClientProvider client={qc}>
+      <DemoBanner />
       <TooltipProvider>{restarting ? <BoxRestarting /> : <RouterProvider router={router} />}</TooltipProvider>
       <Toaster position="bottom-right" toastOptions={{ className: '!rounded-md !border !border-rule !bg-surface !text-ink !font-sans', classNames: { title: '!text-ink', description: '!text-muted' } }}
         style={{ '--normal-bg': 'var(--surface)', '--normal-text': 'var(--ink)', '--normal-border': 'var(--rule)' } as CSSProperties} />

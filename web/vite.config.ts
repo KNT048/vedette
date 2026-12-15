@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -36,6 +36,7 @@ const terms: Plugin = {
 // An image is served at assets/cookbook/<name>-<hash>.<ext>: a content hash, so the immutable cache of assets/ stays right after an
 // update. The dev server answers those URLs from docs/cookbook/images; the build emits them as files.
 const COOKBOOK_DIR = path.resolve(import.meta.dirname, '../docs/cookbook')
+let cookbookBase = '/' // the build's base (vite --base): the demo is served below a path
 function cookbookImages() {
   const dir = path.join(COOKBOOK_DIR, 'images')
   return readdirSync(dir).filter((f) => /\.(webp|png|jpe?g|svg)$/.test(f)).sort().map((f) => {
@@ -46,6 +47,7 @@ function cookbookImages() {
 }
 const cookbook: Plugin = {
   name: 'cookbook',
+  configResolved(config) { cookbookBase = config.base },
   resolveId: (id) => (id === 'virtual:cookbook' ? '\0virtual:cookbook' : undefined),
   load(id) {
     if (id !== '\0virtual:cookbook') return undefined
@@ -53,7 +55,7 @@ const cookbook: Plugin = {
       this.addWatchFile(path.join(COOKBOOK_DIR, f))
       return { file: f, markdown: readFileSync(path.join(COOKBOOK_DIR, f), 'utf8') }
     })
-    const images = Object.fromEntries(cookbookImages().map((i) => [i.ref, `/${i.url}`]))
+    const images = Object.fromEntries(cookbookImages().map((i) => [i.ref, `${cookbookBase}${i.url}`]))
     return `export const PAGES = ${JSON.stringify(pages)}\nexport const IMAGES = ${JSON.stringify(images)}\n`
   },
   configureServer(server) {
@@ -69,8 +71,27 @@ const cookbook: Plugin = {
   },
 }
 
+// The public demo (`make demo-build`, VITE_DEMO=on): static files for GitHub Pages below a path such as /vedette/. Pages answers an
+// unknown path with 404.html, so a link straight to /vedette/findings gets the app (the router then draws the page); the web
+// manifest's absolute paths get the base too.
+function demoPages(): Plugin {
+  let out = ''
+  let base = '/'
+  return {
+    name: 'demo-pages',
+    apply: 'build',
+    configResolved(config) { out = path.resolve(config.root, config.build.outDir); base = config.base },
+    closeBundle() {
+      if (process.env.VITE_DEMO !== 'on') return
+      copyFileSync(path.join(out, 'index.html'), path.join(out, '404.html'))
+      const manifest = path.join(out, 'manifest.webmanifest')
+      writeFileSync(manifest, readFileSync(manifest, 'utf8').replaceAll('"/', `"${base}`))
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), dropMockWorker, terms, cookbook],
+  plugins: [react(), tailwindcss(), dropMockWorker, terms, cookbook, demoPages()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   build: {
     chunkSizeWarningLimit: 900,

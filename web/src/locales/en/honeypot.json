@@ -65,7 +65,7 @@
     "listening": "Listening",
     "off": "Off",
     "none": "On no Trap IP",
-    "conflict": "Error: IP clashes with a device",
+    "conflict": "Error: the address cannot be used",
     "starting": "Starting",
     "stopping": "Turning off",
     "failed": "Error: not set up"

@@ -186,6 +186,7 @@ func (s *Service) planRun(ctx context.Context, user string, ids, override []stri
 		}
 	}
 	var chosen, picked, overridden, nothing []string
+	consentAt := map[string]string{} // the address of each overridden device when the person consented
 	var first Current
 	for _, id := range ids {
 		if slices.Contains(chosen, id) || slices.Contains(nothing, id) {
@@ -210,8 +211,9 @@ func (s *Service) planRun(ctx context.Context, user string, ids, override []stri
 			first = Current{Label: t.Label, IP: t.IP}
 		}
 		chosen = append(chosen, id)
-		if consented { // the person's consent for this device and this run only (INV-1)
+		if consented { // the person's consent for this device and this run only (INV-1), at the address it has now
 			overridden = append(overridden, id)
+			consentAt[id] = t.IP
 		} else if t.PickOnly { // M1: the pick is the consent of this device only, as it stood now
 			picked = append(picked, id)
 		}
@@ -226,7 +228,7 @@ func (s *Service) planRun(ctx context.Context, user string, ids, override []stri
 		}
 		return runSpec{}, errNothingToCheck(labels)
 	}
-	return runSpec{trigger: "manual", user: user, ids: chosen, picked: picked, overridden: overridden, first: first}, nil
+	return runSpec{trigger: "manual", user: user, ids: chosen, picked: picked, overridden: overridden, consentAt: consentAt, first: first}, nil
 }
 
 // ForecastRun says what a person's Scan now of ids would do for user: the refusals StartRun makes (the same errors), else where the check
@@ -251,9 +253,12 @@ type runSpec struct {
 	// overridden are the ids a person consented to scan although the automatic scope leaves them out (override of a Scan now);
 	// never set by schedules and KEV rescans. Kept apart from picked, which counts the picks that were needed.
 	overridden []string
-	first      Current             // the device the run begins with: shown as current from the start (POST-1)
-	onlyCVEs   map[string][]string // nil: every CVE of the devices' findings; else device id -> the only CVEs it is probed for (the KEV rescan, INV-9; a backlog in one run keeps each event's pairs, #189 review L2)
-	end        time.Time           // zero: none; else the run stops by itself then (the end of the window of a scheduled run)
+	// consentAt is the address of each overridden device when the person consented: the consent holds for the device at that address
+	// only, so a device that moved since is skipped (moved), never checked at its new address.
+	consentAt map[string]string
+	first     Current             // the device the run begins with: shown as current from the start (POST-1)
+	onlyCVEs  map[string][]string // nil: every CVE of the devices' findings; else device id -> the only CVEs it is probed for (the KEV rescan, INV-9; a backlog in one run keeps each event's pairs, #189 review L2)
+	end       time.Time           // zero: none; else the run stops by itself then (the end of the window of a scheduled run)
 	// scheduleID is the core_schedule row that came due ("" for any other start).
 	scheduleID string
 	// inTx, when set, runs in the transaction that writes the run row: what the run is for (the schedule slot, the
@@ -643,7 +648,7 @@ func (s *Service) devicesByID(ctx context.Context) (map[string]Device, error) {
 // unresponsive device when stop_on_unresponsive is set. ident is the device's identification row in a Scan now run, nil
 // in other runs.
 func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) (rows []RunRow, ident *IdentRow, end string) {
-	consented := slices.Contains(sp.overridden, id)         // the person's consent, for this device and run only
+	consentIP, consented := sp.consentAt[id]                // the person's consent, for this device and run only, at that address
 	explicit := slices.Contains(sp.picked, id) || consented // M1: the pick is per device
 	skipped := func(d Device, why string) *IdentRow {
 		if !identifies(sp) {
@@ -686,6 +691,9 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 	if sc.ConfirmedAt == "" {
 		return []RunRow{s.skip(d, reasonNoScope)}, skipped(d, reasonNoScope), ""
 	}
+	if consented && d.IP != consentIP { // the device moved since the person consented: asked again, never followed
+		return []RunRow{s.skip(d, "moved")}, skipped(d, "moved"), ""
+	}
 	why, careful, err := s.consent(ctx, st, d, explicit, consented)
 	if err != nil {
 		return failed(err)
@@ -696,7 +704,7 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 	if identifies(sp) {
 		ictx := ctx
 		if consented { // the identification is part of the consented check: at the address consent decided on
-			ictx = WithConsent(ctx, d.ID, d.IP)
+			ictx = WithConsent(ctx, d.ID, consentIP)
 		}
 		row, how := s.identify(ictx, d)
 		ident = &row
@@ -725,7 +733,7 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 	// This device's part runs under its own context, so DeviceChanged can stop it alone when the device may no
 	// longer be scanned (its network scan turned off while it runs); the run goes on with the next device.
 	dctx, dcancel := context.WithCancel(ctx)
-	dr := &devRun{id: d.ID, explicit: explicit, consented: consented, cancel: dcancel}
+	dr := &devRun{id: d.ID, explicit: explicit, consented: consented, consentIP: consentIP, cancel: dcancel}
 	s.mu.Lock()
 	s.dev = dr
 	s.mu.Unlock()
@@ -748,7 +756,8 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 type devRun struct {
 	id        string
 	explicit  bool
-	consented bool // the person consented to it although the automatic scope leaves it out
+	consented bool   // the person consented to it although the automatic scope leaves it out
+	consentIP string // the address it had when the person consented
 	cancel    context.CancelFunc
 	unread    atomic.Bool // DeviceChanged could not read the device again and stopped it to be safe (review r2 L3)
 }
@@ -777,6 +786,10 @@ func (s *Service) DeviceChanged(ctx context.Context, assetID string) error {
 	}
 	d, ok := devs[assetID]
 	if !ok {
+		r.cancel()
+		return nil
+	}
+	if r.consented && d.IP != r.consentIP { // moved since the person consented: the consent does not follow it
 		r.cancel()
 		return nil
 	}

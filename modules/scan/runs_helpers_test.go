@@ -69,7 +69,9 @@ type runInventory struct {
 	policy  func(id string, explicit bool) Decision
 	calls   []policyCall
 	single  int // VulnScanPolicy calls: the per-device re-check right before a job (INV-1)
-	batches int // VulnScanPolicies calls
+	// consented is every device the policy was asked about with a person's consent
+	consented []string
+	batches   int // VulnScanPolicies calls
 }
 
 func (f *runInventory) Devices(context.Context) ([]Device, error) {
@@ -101,6 +103,9 @@ func (f *runInventory) VulnScanPolicies(_ context.Context, ids []string, explici
 
 // decideWith is decide with the person's consent: it crosses a refusal the inventory marks Consentable, as the inventory does.
 func (f *runInventory) decideWith(id string, explicit, consented bool) Decision {
+	if consented {
+		f.consented = append(f.consented, id)
+	}
 	d := f.decide(id, explicit || consented)
 	if consented && !d.Allowed && d.Consentable {
 		d = Decision{Allowed: true, Reason: "ok", IP: d.IP, Scope: d.Scope}

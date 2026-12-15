@@ -3,12 +3,12 @@
 // follows the device (bound by its MAC or its agent) or its address, whether it is paused, and whether a network covers it too. The
 // same switch as the device page's "Scan automatically": one setting, two views.
 import { useId, useState } from 'react'
-import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Plus, X } from 'lucide-react'
 import { Chip } from '@/components/common/StatusChip'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
+import { ListRow } from '@/components/common/ListParts'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -69,21 +69,15 @@ function IncludedRow({ d, disabled, onRemove }: { d: DeviceRow; disabled: boolea
   const { t } = useTranslation('scanning')
   const s = d.scan_scope
   const paused = !!s && PAUSED.has(s.reason)
+  const why = paused ? <span className="text-warn">{t(`deviceScan.reason.${s!.reason}`)}</span>
+    : s?.reason === 'excluded' ? t('deviceScan.reason.excluded')
+    : s?.inside_cidr ? t('policyDevices.alsoInside', { cidr: s.inside_cidr }) : null
   return (
-    <div className="grid gap-0.5 rounded-md border border-rule bg-surface px-3 py-1.5" data-testid="policy-device">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <Link to={`/devices/${encodeURIComponent(d.id)}`} className="text-sm font-medium link [overflow-wrap:anywhere]">{nameOfRow(d)}</Link>
-          <span className="text-meta text-muted tabular-nums">{d.ip && d.ip !== '—' ? d.ip : t('policyDevices.noIp')}</span>
-          <span className="text-caption text-faint">{t(follows(d) ? 'policyDevices.follows' : 'policyDevices.byAddressLine')}</span>
-          {paused ? <Chip tone="warn">{t('policyDevices.paused')}</Chip> : null}
-        </span>
-        {disabled ? null : <Button size="sm" variant="ghost" aria-label={t('policyDevices.removeNamed', { name: nameOfRow(d) })} onClick={onRemove}><X />{t('policyDevices.remove')}</Button>}
-      </div>
-      {paused ? <p className="text-meta text-warn">{t(`deviceScan.reason.${s!.reason}`)}</p>
-        : s?.reason === 'excluded' ? <p className="text-meta text-muted">{t('deviceScan.reason.excluded')}</p>
-        : s?.inside_cidr ? <p className="text-meta text-muted">{t('policyDevices.alsoInside', { cidr: s.inside_cidr })}</p> : null}
-    </div>
+    <ListRow testId="policy-device" title={nameOfRow(d)} to={`/devices/${encodeURIComponent(d.id)}`}
+      sub={d.ip && d.ip !== '—' ? d.ip : t('policyDevices.noIp')}
+      badges={paused ? <Chip tone="warn">{t('policyDevices.paused')}</Chip> : null}
+      meta={[t(follows(d) ? 'policyDevices.follows' : 'policyDevices.byAddressLine'), why]}
+      actions={disabled ? null : <Button size="sm" variant="ghost" aria-label={t('policyDevices.removeNamed', { name: nameOfRow(d) })} onClick={onRemove}><X />{t('policyDevices.remove')}</Button>} />
   )
 }
 

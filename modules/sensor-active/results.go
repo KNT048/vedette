@@ -447,12 +447,13 @@ func servicesOf(h host) []observe.Service {
 	return out
 }
 
-// Why a device scan recorded no software with a version (Identification.Why), in nmap's terms. Without it the vulnerability
-// scan has nothing to compare with the KEV list. IdentifyDevice also passes the inventory's refusal reasons (box, declared_by_hand,
+// Why a device scan recorded no software with a version (Identification.Why), in nmap's terms: what this one scan saw, never what
+// the device as a whole has (software entered by hand or reported by an agent or SNMP is compared whatever the scan read). IdentifyDevice also passes the inventory's refusal reasons (box, declared_by_hand,
 // no_ip, out_of_scope, scope_not_confirmed, regular_scan_never, scanning_off), its own (needs_consent, moved) and WhyUnavailable.
 // A person's check run says each in words (whyWords, words.go: outcomeWords and refusalClauses), never the code.
 const (
 	WhyHostDown    = "host_down"     // no answer at all: off, asleep, gone, or a firewall drops even the ARP/ping
+	WhyExtraOnly   = "extra_only"    // the identification scan (nmap's top 1000 ports) did not see it; only the scan of its extra ports did
 	WhyNoOpenPorts = "no_open_ports" // answered, but every port tried was closed
 	// WhyFiltered: answered, but no port it was asked about did (every port "filtered": no response, or an ICMP error). nmap cannot
 	// tell a firewall that drops from a device or link that rate-limits or loses the probes, so the customer reads "scan incomplete

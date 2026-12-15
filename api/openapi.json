@@ -116096,6 +116096,7 @@
                                       "type": "string",
                                       "enum": [
                                         "host_down",
+                                        "extra_only",
                                         "no_open_ports",
                                         "filtered",
                                         "no_version",
@@ -116121,7 +116122,7 @@
                                       "type": "null"
                                     }
                                   ],
-                                  "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
+                                  "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), extra_only (only the scan of its extra ports saw it, not the scan of its 1000 most used ports), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched; software added by a person or reported by an agent or SNMP is matched as always), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched; a full version added by a person or reported by an agent is), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
                                 },
                                 "note": {
                                   "type": "string",
@@ -116562,6 +116563,7 @@
                                 "type": "string",
                                 "enum": [
                                   "host_down",
+                                  "extra_only",
                                   "no_open_ports",
                                   "filtered",
                                   "no_version",
@@ -116587,7 +116589,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
+                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), extra_only (only the scan of its extra ports saw it, not the scan of its 1000 most used ports), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched; software added by a person or reported by an agent or SNMP is matched as always), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched; a full version added by a person or reported by an agent is), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
                           },
                           "note": {
                             "type": "string",
@@ -116995,6 +116997,7 @@
                                 "type": "string",
                                 "enum": [
                                   "host_down",
+                                  "extra_only",
                                   "no_open_ports",
                                   "filtered",
                                   "no_version",
@@ -117020,7 +117023,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
+                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), extra_only (only the scan of its extra ports saw it, not the scan of its 1000 most used ports), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched; software added by a person or reported by an agent or SNMP is matched as always), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched; a full version added by a person or reported by an agent is), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
                           },
                           "note": {
                             "type": "string",

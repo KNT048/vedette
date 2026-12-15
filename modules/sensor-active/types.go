@@ -143,6 +143,7 @@ const (
 	StatusDone    = "done"
 	StatusStopped = "stopped"
 	StatusFailed  = "failed"
+	StatusPartial = "partial" // ended with part of the work done (run.Partial): a check the device or a firewall cut short
 )
 
 // Errors of the entry points. ErrBlocked, ErrOutsideWindow and the ErrNot* errors mean no packet was sent.

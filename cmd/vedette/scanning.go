@@ -461,7 +461,7 @@ func jobRun(h sensoractive.JobHead) *core.LastRun {
 			return nil
 		}
 	}
-	r := &core.LastRun{At: at, Outcome: map[string]string{sensoractive.StatusDone: "ok", sensoractive.StatusStopped: "stopped", sensoractive.StatusFailed: "failed"}[h.Status]}
+	r := &core.LastRun{At: at, Outcome: map[string]string{sensoractive.StatusDone: "ok", sensoractive.StatusStopped: "stopped", sensoractive.StatusFailed: "failed", sensoractive.StatusPartial: "partial"}[h.Status]}
 	if r.Outcome == "" {
 		r.Outcome = "failed"
 	}

@@ -23,23 +23,32 @@ var refusalClauses = map[string]string{ //nolint:gosec // G101 reads a key such 
 	reasonSNMPOff:             "SNMP is turned off for it (on its device page)",
 }
 
+// otherSources ends the words of an outcome that identified no software: what this scan did not read is not all the device has.
+// Software entered on the device page, or reported by an agent or SNMP, is compared whatever a scan read.
+const otherSources = "Software added on the device page, or reported by an agent or SNMP, is still compared with the CISA list"
+
 // outcomeWords are the words of every outcome of a check that ran and recorded no software with a version (Identification.Why,
-// results.go): the run page's line, a whole sentence.
+// results.go): the run page's line, a whole sentence. Each says only what this one scan saw: the words are stored with the run, so a
+// sentence about the device as a whole ("nothing is compared", "add its software") would be false for a device whose software comes
+// from another source, and false later for any device once a person adds it. TestOutcomeWordsSayOnlyWhatTheScanSaw.
 var outcomeWords = map[string]string{
-	WhyHostDown:    "Checked: the device did not answer (it may be switched off, asleep or off the network)",
-	WhyNoOpenPorts: "Checked: the device answered, but every port tried was closed, so no software could be identified",
+	WhyHostDown:  "Checked: the device did not answer (it may be switched off, asleep or off the network)",
+	WhyExtraOnly: "Checked: the scan of its 1000 most used ports did not see the device; only the scan of its extra ports did, so this check identified no software. " + otherSources,
+	WhyNoOpenPorts: "Checked: the device answered, but every port tried was closed, so this check identified no software. " +
+		otherSources,
 	WhyFiltered: "Checked, but incomplete: the device answered, but no port it was asked about answered back (the device or a firewall " +
 		"dropped or slowed the probes). Check it again later",
-	WhyNoVersion: "Checked: it has open ports, but no service gave its product or version, so no software could be identified. " +
-		"Add its software on the device page",
-	WhyOSGuess: "Checked: nmap only guessed the operating system and no service gave a version, so nothing is compared with the " +
-		"CISA list yet. Add the operating system and its version on the device page",
-	WhyOSUnsure: "Checked: no service gave its product or version, and the operating system guess was too unsure to record. " +
-		"Add the operating system and its version on the device page",
-	WhyOSNoPatch: "Checked: the device named its Windows release but not its monthly update level, so nothing is compared with the " +
-		"CISA list yet. Add its full version on the device page",
-	WhyGentleOnly: "Checked gently: only a gentle port scan ran (the device is fragile or not classified yet), which records no " +
-		"software. Add its software on the device page, or allow regular scans for it there",
+	WhyNoVersion: "Checked: it has open ports, but no service gave its product or version, so this check identified no software. " +
+		otherSources,
+	WhyOSGuess: "Checked: nmap only guessed the operating system and no service gave a version. A guess is not compared with the " +
+		"CISA list. " + otherSources,
+	WhyOSUnsure: "Checked: no service gave its product or version, and nmap's guess of the operating system was too unsure to " +
+		"record, so this check identified no software. " + otherSources,
+	WhyOSNoPatch: "Checked: the device named its Windows release but not its monthly update level, so this reading is not compared " +
+		"with the CISA list (it would flag every flaw fixed since that release). A full version added on the device page, or reported " +
+		"by the osquery agent, is compared",
+	WhyGentleOnly: "Checked gently: only a gentle port scan ran (the device is fragile or not classified yet), which identifies no " +
+		"software. " + otherSources,
 	WhyTimedOut: "Checked, but incomplete: nmap gave up before it finished (the device or a firewall slowed the probes), so nothing " +
 		"new was recorded. Check it again later",
 	WhyUnavailable: "The scan worker is not available",

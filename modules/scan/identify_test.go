@@ -3,6 +3,7 @@ package scan
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -148,6 +149,32 @@ func TestScanNowWithoutIdentifierSaysWhy(t *testing.T) {
 	for why, want := range map[string]string{"unapproved": "not_approved", "excluded": "out_of_scope", reasonNoScope: "scope_not_confirmed", reasonBox: "box", reasonNever: "regular_scan_never", ReasonGone: "not_scanned"} {
 		if got := skippedRow(d, why); got.Reason == nil || *got.Reason != want || got.Note != skipNote[why] {
 			t.Errorf("skipped %s = %+v, want %s with the skip note", why, got, want)
+		}
+	}
+}
+
+// A note is stored with the run, so it says only what this one scan saw: never that the device has nothing to compare (its software
+// may come from a person, an agent or SNMP), and never a to-do that may already be done. Every probe outcome of the contract has a
+// note of its own, extra_only included (its device answered, only not to the main scan).
+func TestIdentNotesSayOnlyWhatTheScanSaw(t *testing.T) {
+	outcomes := []string{"host_down", "extra_only", "no_open_ports", "filtered", "no_version", "os_unconfirmed", "os_no_patch_level",
+		"os_low_confidence", "gentle_only", "timed_out"}
+	for _, code := range outcomes {
+		note, ok := identNote[code]
+		if !ok || identReason(code) != code {
+			t.Errorf("%s has no note of its own (%q)", code, identReason(code))
+			continue
+		}
+		low := strings.ToLower(note)
+		for _, bad := range []string{"nothing is compared", "nothing to compare", "no service could be identified"} {
+			if strings.Contains(low, bad) {
+				t.Errorf("%s: %q claims %q of the whole device", code, note, bad)
+			}
+		}
+		for _, s := range strings.Split(note, ". ") {
+			if strings.HasPrefix(s, "Add ") || strings.HasPrefix(s, "Install ") {
+				t.Errorf("%s: %q tells the person to do something that may be done already", code, note)
+			}
 		}
 	}
 }

@@ -136,7 +136,7 @@ func jobHistory(j sensoractive.JobRow, shown map[string]shownOS) (core.HistoryRu
 	if !ok {
 		return core.HistoryRun{}, false
 	}
-	r := core.HistoryRun{ID: j.ID, Kind: j.Kind, StartedAt: start, Outcome: map[string]string{sensoractive.StatusDone: "ok", sensoractive.StatusStopped: "stopped", sensoractive.StatusFailed: "failed", sensoractive.StatusRunning: "running"}[j.Status]}
+	r := core.HistoryRun{ID: j.ID, Kind: j.Kind, StartedAt: start, Outcome: map[string]string{sensoractive.StatusDone: "ok", sensoractive.StatusStopped: "stopped", sensoractive.StatusFailed: "failed", sensoractive.StatusPartial: "partial", sensoractive.StatusRunning: "running"}[j.Status]}
 	if r.Outcome == "" {
 		r.Outcome = "failed"
 	}
@@ -310,6 +310,15 @@ func jobHistory(j sensoractive.JobRow, shown map[string]shownOS) (core.HistoryRu
 			if found != "" {
 				r.Text += " before it ended"
 			}
+		}
+	case "partial":
+		if j.Error == "" { // the probes say why (the ports that sent nothing back): what it did says it
+			r.Text = upper(orDefault(did, "nothing usable was recorded"))
+			break
+		}
+		r.Text = "Partly done: " + strings.TrimSuffix(j.Error, ".") + "."
+		if did != "" {
+			r.Text += " " + upper(did)
 		}
 	default:
 		r.Text = upper(orDefault(did, "nothing usable was recorded"))

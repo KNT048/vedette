@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -105,8 +106,8 @@ func TestEveryReasonHasWords(t *testing.T) {
 	}
 }
 
-// A person's check refused for want of consent (forgotten by a restart) or because the device moved says what to do, and keeps its
-// status; the outcomes keep theirs.
+// A person's check refused for want of consent (forgotten by a restart) or because the device moved says what to do and failed; a
+// scan that ran to its end is done with its words, one cut short partly done.
 func TestIdentResultSaysWhatToDo(t *testing.T) {
 	for _, c := range []struct {
 		why    string
@@ -116,9 +117,13 @@ func TestIdentResultSaysWhatToDo(t *testing.T) {
 		{reasonNeedsConsent, run.Failed, []string{"Not checked", "confirm", "restart", "Pick the device again"}},
 		{reasonMoved, run.Failed, []string{"Not checked", "changed address", "Pick it again"}},
 		{reasonOutOfScope, run.Failed, []string{"Not checked", "automatic scope"}},
-		{WhyNoVersion, run.Failed, []string{"Checked", "no service gave its product or version"}},
+		{WhyNoVersion, run.Done, []string{"Checked", "no service gave its product or version", "still compared"}},
+		{WhyOSGuess, run.Done, []string{"Checked", "only guessed", "A guess is not compared", "still compared"}},
+		{WhyExtraOnly, run.Done, []string{"Checked", "extra ports"}},
+		{WhyFiltered, run.Partial, []string{"Checked, but incomplete"}},
+		{WhyTimedOut, run.Partial, []string{"Checked, but incomplete"}},
 		{WhyUnavailable, run.Failed, []string{"The scan worker is not available"}},
-		{WhyHostDown, run.Done, nil},
+		{WhyHostDown, run.Done, []string{"did not answer"}},
 	} {
 		r := identResult(Identification{Why: c.why}, nil)
 		if r.Status != c.status {
@@ -144,6 +149,59 @@ func TestBlockedWordsNameTheRule(t *testing.T) {
 	for _, e := range []error{blockedBy("rate_too_low"), ErrBlocked} {
 		if got := blockedWords(e); got != "Not checked: the device's safety rules or the scope do not allow it" || codeLike.MatchString(got) {
 			t.Errorf("%v reads %q", e, got)
+		}
+	}
+}
+
+// A check that ran ends done whatever it could identify, one cut short partly done, and only a check that sent nothing (a refusal, no
+// scan worker) fails: every code of the package has its status, so a new outcome cannot fall into "failed" unseen.
+func TestEveryWhyHasItsStatus(t *testing.T) {
+	want := map[string]run.Status{
+		WhyHostDown: run.Done, WhyExtraOnly: run.Done, WhyNoOpenPorts: run.Done, WhyNoVersion: run.Done, WhyOSGuess: run.Done,
+		WhyOSUnsure: run.Done, WhyOSNoPatch: run.Done, WhyGentleOnly: run.Done, WhyFiltered: run.Partial, WhyTimedOut: run.Partial,
+		WhyUnavailable: run.Failed,
+	}
+	for name, code := range reasonCodes(t) {
+		st, ok := want[code]
+		if !ok {
+			if !strings.HasPrefix(name, "reason") {
+				t.Errorf("%s (%q) has no expected status here: add it", name, code)
+				continue
+			}
+			st = run.Failed // a refusal: nothing was sent
+		}
+		if got := identResult(Identification{Why: code}, nil); got.Status != st || got.Error == "" {
+			t.Errorf("%s: ends %q with %q, want %q with words", name, got.Status, got.Error, st)
+		}
+	}
+}
+
+// The words are stored with the run, so an outcome says only what this one scan saw: never what the device as a whole has or lacks
+// (its software may come from a person, an agent or SNMP, and a person may add it later), and never a to-do that may already be done.
+func TestOutcomeWordsSayOnlyWhatTheScanSaw(t *testing.T) {
+	for code, w := range outcomeWords {
+		low := strings.ToLower(w)
+		for _, bad := range []string{"nothing is compared", "nothing to compare", "no software could be identified"} {
+			if strings.Contains(low, bad) {
+				t.Errorf("%s: %q claims %q of the whole device", code, w, bad)
+			}
+		}
+		for _, s := range strings.Split(w, ". ") {
+			if strings.HasPrefix(s, "Add ") || strings.HasPrefix(s, "Install ") {
+				t.Errorf("%s: %q tells the person to do something that may be done already", code, w)
+			}
+		}
+	}
+	// every sentence ends whole: its last clause has a verb after its subject, never a trailing "is" or "or"
+	for code, w := range outcomeWords {
+		last := w[strings.LastIndex(w, " ")+1:]
+		if slices.Contains([]string{"is", "are", "or", "and", "the", "a", "by", "with"}, last) {
+			t.Errorf("%s ends mid-sentence: %q", code, w)
+		}
+	}
+	for _, code := range []string{WhyNoVersion, WhyOSGuess, WhyOSUnsure, WhyNoOpenPorts, WhyGentleOnly, WhyExtraOnly} {
+		if !strings.Contains(outcomeWords[code], otherSources) {
+			t.Errorf("%s does not say that software from other sources is still compared: %q", code, outcomeWords[code])
 		}
 	}
 }

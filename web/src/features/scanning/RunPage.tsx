@@ -24,6 +24,7 @@ import type { Run, RunDetail, RunItem } from './types'
 import { RowTitle } from '@/components/common/ListParts'
 import { ScanReport } from '@/features/exposure/ScanReport'
 import { errorText } from '@/lib/errorText'
+import { itemOutcome } from './itemOutcome'
 
 const link = 'link [overflow-wrap:anywhere]'
 
@@ -154,8 +155,8 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
     items.push({ ...it })
   }
   const itemsTotal = r.items_total - (r.items.length - items.length)
-  // a vulnerability check's device rows carry the check's result (matched, not_matched, …), in the words of its results everywhere
-  const outcome = (o: string) => (r.module === 'scan' ? ts(`result.${o}`, { defaultValue: '' }) : '') || t(`runs.outcome.${o}`, { defaultValue: o })
+  // an item's outcome in words, never the stored code (itemOutcome)
+  const outcome = (it: RunItem) => itemOutcome(t, ts, r.module, it.subject_kind, it.outcome)
   // an external scan's report leads its page (#1516); the steps, items and log fold below it. Read again when the run's state changes.
   const report = r.kind === 'exposure_scan'
   // the steps the run's own settings left out: named under the steps line, and each links to where those settings are changed (the
@@ -232,7 +233,7 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
                   <li key={it.seq} className="grid gap-0.5 px-4 py-2 text-meta">
                     <span className="flex flex-wrap items-center gap-x-2">
                       <RowTitle to={to ?? undefined}>{it.label}</RowTitle>
-                      <span className="text-muted" title={t(`runs.outcomeInfo.${it.outcome}`, { defaultValue: '' }) || undefined}>{outcome(it.outcome)}</span>
+                      <span className="text-muted" title={t(`runs.outcomeInfo.${it.outcome}`, { defaultValue: '' }) || undefined}>{outcome(it)}</span>
                     </span>
                     {it.note ? <span className="text-muted">{it.note}</span> : null}
                     {it.finding ? <Link to={`/findings/${encodeURIComponent(it.finding)}`} className="link justify-self-start">{ts('res.openFinding')}</Link> : null}

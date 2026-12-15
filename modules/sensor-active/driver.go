@@ -805,12 +805,23 @@ func identResult(got Identification, err error) run.Result {
 		return run.Result{Status: run.Partial, Error: "stopped"}
 	case err != nil:
 		return run.Result{Status: run.Failed, Error: failWords(err)}
-	case got.Why == WhyHostDown:
-		return run.Result{Status: run.Done}
-	case got.Why != "": // a refusal (consent, scope, the device's rules) or an outcome that recorded no software: in words, never the code
-		return run.Result{Status: run.Failed, Error: whyWords(got.Why)}
+	case got.Why == "":
+		return run.Result{}
 	}
-	return run.Result{}
+	return run.Result{Status: whyStatus(got.Why), Error: whyWords(got.Why)} // in words, never the code
+}
+
+// whyStatus is how a person's device check ends for Why: a scan that ran to its end is done, whatever it could identify (its words
+// say what it saw); one the device or a firewall cut short is partly done; a check that sent nothing (a refusal: consent, scope, the
+// device's rules) or found no scan worker failed.
+func whyStatus(why string) run.Status {
+	switch why {
+	case WhyHostDown, WhyExtraOnly, WhyNoOpenPorts, WhyNoVersion, WhyOSGuess, WhyOSUnsure, WhyOSNoPatch, WhyGentleOnly:
+		return run.Done
+	case WhyFiltered, WhyTimedOut:
+		return run.Partial
+	}
+	return run.Failed
 }
 
 // IdentifyDevice identifies one device for the vulnerability check a person started with Scan now: a device check run (a step of

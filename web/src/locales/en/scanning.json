@@ -504,6 +504,26 @@
       "deep_incomplete": "Incomplete",
       "reused": "Reused"
     },
+    "deviceCheck": {
+      "reach": {
+        "top100": "gentle scan of its 100 most used ports",
+        "top1000": "its 1,000 most used ports scanned",
+        "extra": "only the scan of its extra ports saw it",
+        "all": "every port scanned",
+        "part": "the extra ports it also scans did not finish",
+        "timeout": "incomplete: nmap gave up before it listed the ports",
+        "noAnswer": "incomplete: no port answered"
+      },
+      "os": {
+        "recorded": "this check's reading of the operating system (the device page shows the one from the best source)",
+        "changed": "this check's reading of the operating system, changed since the previous check (the device page shows the one from the best source)",
+        "before": "the previous check's reading of the operating system"
+      },
+      "compare": {
+        "compared": "ports compared with it",
+        "compared_part": "ports compared with it, without the extra ports"
+      }
+    },
     "inItsWay": "Running now:",
     "count": "{{done}} of {{total}}",
     "progressOf": "Progress of {{title}}",

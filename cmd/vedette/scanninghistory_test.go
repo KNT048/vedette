@@ -62,6 +62,8 @@ func TestJobHistory_OutcomeInWords(t *testing.T) {
 		{"running", "", "running", "Running: scanned 192.168.10.20: it answered; what it found is shown when the check ends"},
 		{"failed", "nmap exited 1", "failed", "Failed: nmap exited 1. Scanned 192.168.10.20: it answered before it ended"},
 		{"stopped", "outside the window", "stopped", "Stopped: outside the window. Scanned 192.168.10.20: it answered before it ended"},
+		// a check the device or a firewall cut short is partly done, never failed: its reason, then what it did
+		{"partial", "Checked, but incomplete: nmap gave up before it finished", "partial", "Partly done: Checked, but incomplete: nmap gave up before it finished. Scanned 192.168.10.20: it answered"},
 	} {
 		j := job("device", c.status, "check_now", c.errText, 1, 0, p("192.168.10.20", "ok: 1 hosts up"))
 		j.AssetID = "a-1"
@@ -198,5 +200,16 @@ func TestJobHistory_TheScanGuessOnlyWhenThePageShowsIt(t *testing.T) {
 	ntlm.Found = &f
 	if r, _ := jobHistory(ntlm, map[string]shownOS{"a-sw": {Value: "Windows 11 (build 26100)"}}); r.Text != ports+"; OS Windows 11 (build 26100); nothing changed since the previous check" {
 		t.Errorf("NTLM answer: %q", r.Text)
+	}
+}
+
+// The engine card's last run keeps a partly done check partly done (a check the device or a firewall cut short), never failed.
+func TestJobRun_PartialStaysPartial(t *testing.T) {
+	end := "2026-11-17T03:20:00.000Z"
+	for status, want := range map[string]string{"done": "ok", "partial": "partial", "failed": "failed", "stopped": "stopped"} {
+		r := jobRun(sensoractive.JobHead{ID: "j", Kind: "device", Status: status, StartedAt: "2026-11-17T03:18:00.000Z", FinishedAt: &end, Targets: 1})
+		if r == nil || r.Outcome != want {
+			t.Errorf("%s: %+v, want %s", status, r, want)
+		}
 	}
 }

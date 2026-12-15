@@ -146366,6 +146366,8 @@ func (s ScanGetScansRunsOKItemsItemIdentificationItemReason) Validate() error {
 	switch s {
 	case "host_down":
 		return nil
+	case "extra_only":
+		return nil
 	case "no_open_ports":
 		return nil
 	case "filtered":
@@ -147449,6 +147451,8 @@ func (s ScanPostScansRunsCreatedIdentificationItemReason) Validate() error {
 	switch s {
 	case "host_down":
 		return nil
+	case "extra_only":
+		return nil
 	case "no_open_ports":
 		return nil
 	case "filtered":
@@ -147978,6 +147982,8 @@ func (s *ScanPostScansRunsIDStopOKIdentificationItem) Validate() error {
 func (s ScanPostScansRunsIDStopOKIdentificationItemReason) Validate() error {
 	switch s {
 	case "host_down":
+		return nil
+	case "extra_only":
 		return nil
 	case "no_open_ports":
 		return nil

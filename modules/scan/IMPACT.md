@@ -32,7 +32,7 @@
 - A forecast writes no run, audit row or pick; `planRun` must stay read-only.
 
 ## Modifying: `scan.Identifier`, `IdentRow`, `ScanRun.identification` (INV-13)
-- **sensor-active** (`IdentifyDevice`, the `Why` codes), the `scanIdentify` adapter in `cmd/vedette/scan.go`; **SPA** (`LastChecks.tsx`, `DeviceActions.tsx`, `shared.tsx`), `contract.ts` `IdentReason`/`RunIdentRow`, the mock's `IDENT_NOTE`/`identOne` (the same text as `identNote`), `api/openapi.json` + ogen. Changing a reason or text: update all four places in the same commit.
+- **sensor-active** (`IdentifyDevice`, the `Why` codes), the `scanIdentify` adapter in `cmd/vedette/scan.go`; **SPA** (`LastChecks.tsx`, `DeviceActions.tsx`, `shared.tsx`), `contract.ts` `IdentReason`/`RunIdentRow`, the mock's `IDENT_NOTE`/`identOne` (the same text as `identNote`), `api/openapi.json` + ogen. Changing a reason or text: update all four places in the same commit. The run page names an identification row by its reason with the `scan.json` `ident.*` labels (`web/src/features/scanning/itemOutcome.ts`): a new reason needs its label there too.
 
 ## Modifying: `startScheduled`, `windowEnd`, `ScheduleOwner` (the schedule `scan.vuln`)
 - **`scheduledTargets`** is the one choice of the devices the regular check covers: `startScheduled` starts from it and `ScheduledDevices` (read by the plan of the scan window, core INV-46, through `cmd/vedette/scanningplan.go`) counts it, so the plan says what the run then checks. It reads every device's policy and check counts: keep it behind core's 30 s memo.

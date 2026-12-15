@@ -470155,6 +470155,8 @@ func (s *ScanGetScansRunsOKItemsItemIdentificationItemReason) Decode(d *jx.Decod
 	switch ScanGetScansRunsOKItemsItemIdentificationItemReason(v) {
 	case ScanGetScansRunsOKItemsItemIdentificationItemReasonHostDown:
 		*s = ScanGetScansRunsOKItemsItemIdentificationItemReasonHostDown
+	case ScanGetScansRunsOKItemsItemIdentificationItemReasonExtraOnly:
+		*s = ScanGetScansRunsOKItemsItemIdentificationItemReasonExtraOnly
 	case ScanGetScansRunsOKItemsItemIdentificationItemReasonNoOpenPorts:
 		*s = ScanGetScansRunsOKItemsItemIdentificationItemReasonNoOpenPorts
 	case ScanGetScansRunsOKItemsItemIdentificationItemReasonFiltered:
@@ -473211,6 +473213,8 @@ func (s *ScanPostScansRunsCreatedIdentificationItemReason) Decode(d *jx.Decoder)
 	switch ScanPostScansRunsCreatedIdentificationItemReason(v) {
 	case ScanPostScansRunsCreatedIdentificationItemReasonHostDown:
 		*s = ScanPostScansRunsCreatedIdentificationItemReasonHostDown
+	case ScanPostScansRunsCreatedIdentificationItemReasonExtraOnly:
+		*s = ScanPostScansRunsCreatedIdentificationItemReasonExtraOnly
 	case ScanPostScansRunsCreatedIdentificationItemReasonNoOpenPorts:
 		*s = ScanPostScansRunsCreatedIdentificationItemReasonNoOpenPorts
 	case ScanPostScansRunsCreatedIdentificationItemReasonFiltered:
@@ -474605,6 +474609,8 @@ func (s *ScanPostScansRunsIDStopOKIdentificationItemReason) Decode(d *jx.Decoder
 	switch ScanPostScansRunsIDStopOKIdentificationItemReason(v) {
 	case ScanPostScansRunsIDStopOKIdentificationItemReasonHostDown:
 		*s = ScanPostScansRunsIDStopOKIdentificationItemReasonHostDown
+	case ScanPostScansRunsIDStopOKIdentificationItemReasonExtraOnly:
+		*s = ScanPostScansRunsIDStopOKIdentificationItemReasonExtraOnly
 	case ScanPostScansRunsIDStopOKIdentificationItemReasonNoOpenPorts:
 		*s = ScanPostScansRunsIDStopOKIdentificationItemReasonNoOpenPorts
 	case ScanPostScansRunsIDStopOKIdentificationItemReasonFiltered:

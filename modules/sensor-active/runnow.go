@@ -849,7 +849,9 @@ func jobStatus(st run.Status) string {
 		return StatusDone
 	case run.Stopped:
 		return StatusStopped
-	case run.Failed, run.Partial:
+	case run.Partial:
+		return StatusPartial
+	case run.Failed:
 		return StatusFailed
 	}
 	return StatusRunning

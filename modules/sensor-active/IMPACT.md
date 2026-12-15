@@ -10,7 +10,7 @@
 
 ## Modifying: `Jobs`, `JobRow`, `JobProbe` (read only)
 - **What a device check found** (`DeviceFound`, the items of its run: `foundItems` / `loadFound`, INV-23): `cmd/vedette/scanninghistory.go` `foundText` turns it into the words of a device check (History, the device page's Last checks).
-- **core** `GET /scanning/history` reads them through `cmd/vedette/scanninghistory.go` (`jobHistory`): the words of a History row come from the run (status, error, total/done, the items marked new) and its probes.
+- **core** `GET /scanning/history` reads them through `cmd/vedette/scanninghistory.go` (`jobHistory`): the words of a History row come from the run (status, error, total/done, the items marked new) and its probes. A run's status reaches it through `jobStatus` (done, partial, failed, stopped, running); `jobHistory` words a partial row as "Partly done: <error>. <what it did>". The words of a person's device check (`outcomeWords`, `whyStatus`) are also the run page's line: an outcome that identified no software is done, not failed, so a list or chip that counts failed checks counts only refusals and missing workers.
 - **Cost**: one read of `core_run (module, kind, queued_at)` and one of `sa_probe (run_id)` for the listed runs, every 30 s while the tab is open; a device check's items are read per listed check.
 
 ## Modifying: `snmpPolicy`, `scope.excluded`, the SNMP target checks of `snmpBatch`/`snmpChanged` (INV-22)

@@ -125,10 +125,11 @@
   "ident": {
     "identified": "Identified",
     "host_down": "No answer",
+    "extra_only": "Seen only on its extra ports",
     "no_open_ports": "All ports closed",
     "filtered": "Incomplete: no port answered (dropped or rate-limited)",
     "no_version": "No version given",
-    "os_unconfirmed": "OS guessed, not checked",
+    "os_unconfirmed": "OS only guessed",
     "os_no_patch_level": "Windows release known, patch level not",
     "scope_not_confirmed": "Scope not confirmed",
     "box": "This box",

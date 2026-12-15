@@ -1721,7 +1721,7 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 		return Identification{}, err
 	}
 	if recKind == nmapargv.Extra { // the identification scan (top 1000) did not see it; only its extra ports were added
-		return Identification{Why: WhyHostDown}, nil
+		return Identification{Why: WhyExtraOnly}, nil
 	}
 	found, why := identified(hosts, asset.IP, kind)
 	return Identification{Found: found, Why: why}, nil

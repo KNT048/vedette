@@ -294560,17 +294560,18 @@ type ScanGetScansRunsOKItemsItemIdentificationItem struct {
 	// The box's sentence for the reason, shown as is.
 	Note string `json:"note"`
 	// Null: software with a version was recorded and compared with the KEV list. Otherwise why nothing
-	// was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device
-	// answered but no port it was asked about did; the device or a firewall dropped or slowed the probes;
-	// never shown as a fact that it filters), no_version (services gave no product or version),
-	// os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version),
-	// os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its
-	// monthly update level: shown, never matched until a person adds it with its full version),
-	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
-	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
-	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
-	// not_approved, out_of_scope, no_ip, not_scanned.
+	// was: host_down (no answer), extra_only (only the scan of its extra ports saw it, not the scan of its
+	// 1000 most used ports), no_open_ports (all closed), filtered (scan incomplete: the device answered
+	// but no port it was asked about did; the device or a firewall dropped or slowed the probes; never
+	// shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed
+	// (only an OS guess: shown, never matched; software added by a person or reported by an agent or SNMP
+	// is matched as always), os_no_patch_level (the device named its Windows release and build in its NTLM
+	// answer, not its monthly update level: shown, never matched; a full version added by a person or
+	// reported by an agent is), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box
+	// or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan
+	// incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap;
+	// identification now waits for it), unavailable (nmap not available or Active discovery off),
+	// declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanGetScansRunsOKItemsItemIdentificationItemReason `json:"reason"`
 	TargetID string                                                 `json:"target_id"`
 }
@@ -294639,6 +294640,7 @@ type ScanGetScansRunsOKItemsItemIdentificationItemReason string
 
 const (
 	ScanGetScansRunsOKItemsItemIdentificationItemReasonHostDown          ScanGetScansRunsOKItemsItemIdentificationItemReason = "host_down"
+	ScanGetScansRunsOKItemsItemIdentificationItemReasonExtraOnly         ScanGetScansRunsOKItemsItemIdentificationItemReason = "extra_only"
 	ScanGetScansRunsOKItemsItemIdentificationItemReasonNoOpenPorts       ScanGetScansRunsOKItemsItemIdentificationItemReason = "no_open_ports"
 	ScanGetScansRunsOKItemsItemIdentificationItemReasonFiltered          ScanGetScansRunsOKItemsItemIdentificationItemReason = "filtered"
 	ScanGetScansRunsOKItemsItemIdentificationItemReasonNoVersion         ScanGetScansRunsOKItemsItemIdentificationItemReason = "no_version"
@@ -294664,6 +294666,7 @@ const (
 func (ScanGetScansRunsOKItemsItemIdentificationItemReason) AllValues() []ScanGetScansRunsOKItemsItemIdentificationItemReason {
 	return []ScanGetScansRunsOKItemsItemIdentificationItemReason{
 		ScanGetScansRunsOKItemsItemIdentificationItemReasonHostDown,
+		ScanGetScansRunsOKItemsItemIdentificationItemReasonExtraOnly,
 		ScanGetScansRunsOKItemsItemIdentificationItemReasonNoOpenPorts,
 		ScanGetScansRunsOKItemsItemIdentificationItemReasonFiltered,
 		ScanGetScansRunsOKItemsItemIdentificationItemReasonNoVersion,
@@ -294690,6 +294693,8 @@ func (ScanGetScansRunsOKItemsItemIdentificationItemReason) AllValues() []ScanGet
 func (s ScanGetScansRunsOKItemsItemIdentificationItemReason) MarshalText() ([]byte, error) {
 	switch s {
 	case ScanGetScansRunsOKItemsItemIdentificationItemReasonHostDown:
+		return []byte(s), nil
+	case ScanGetScansRunsOKItemsItemIdentificationItemReasonExtraOnly:
 		return []byte(s), nil
 	case ScanGetScansRunsOKItemsItemIdentificationItemReasonNoOpenPorts:
 		return []byte(s), nil
@@ -294739,6 +294744,9 @@ func (s *ScanGetScansRunsOKItemsItemIdentificationItemReason) UnmarshalText(data
 	switch ScanGetScansRunsOKItemsItemIdentificationItemReason(data) {
 	case ScanGetScansRunsOKItemsItemIdentificationItemReasonHostDown:
 		*s = ScanGetScansRunsOKItemsItemIdentificationItemReasonHostDown
+		return nil
+	case ScanGetScansRunsOKItemsItemIdentificationItemReasonExtraOnly:
+		*s = ScanGetScansRunsOKItemsItemIdentificationItemReasonExtraOnly
 		return nil
 	case ScanGetScansRunsOKItemsItemIdentificationItemReasonNoOpenPorts:
 		*s = ScanGetScansRunsOKItemsItemIdentificationItemReasonNoOpenPorts
@@ -296918,17 +296926,18 @@ type ScanPostScansRunsCreatedIdentificationItem struct {
 	// The box's sentence for the reason, shown as is.
 	Note string `json:"note"`
 	// Null: software with a version was recorded and compared with the KEV list. Otherwise why nothing
-	// was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device
-	// answered but no port it was asked about did; the device or a firewall dropped or slowed the probes;
-	// never shown as a fact that it filters), no_version (services gave no product or version),
-	// os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version),
-	// os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its
-	// monthly update level: shown, never matched until a person adds it with its full version),
-	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
-	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
-	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
-	// not_approved, out_of_scope, no_ip, not_scanned.
+	// was: host_down (no answer), extra_only (only the scan of its extra ports saw it, not the scan of its
+	// 1000 most used ports), no_open_ports (all closed), filtered (scan incomplete: the device answered
+	// but no port it was asked about did; the device or a firewall dropped or slowed the probes; never
+	// shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed
+	// (only an OS guess: shown, never matched; software added by a person or reported by an agent or SNMP
+	// is matched as always), os_no_patch_level (the device named its Windows release and build in its NTLM
+	// answer, not its monthly update level: shown, never matched; a full version added by a person or
+	// reported by an agent is), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box
+	// or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan
+	// incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap;
+	// identification now waits for it), unavailable (nmap not available or Active discovery off),
+	// declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanPostScansRunsCreatedIdentificationItemReason `json:"reason"`
 	TargetID string                                              `json:"target_id"`
 }
@@ -296997,6 +297006,7 @@ type ScanPostScansRunsCreatedIdentificationItemReason string
 
 const (
 	ScanPostScansRunsCreatedIdentificationItemReasonHostDown          ScanPostScansRunsCreatedIdentificationItemReason = "host_down"
+	ScanPostScansRunsCreatedIdentificationItemReasonExtraOnly         ScanPostScansRunsCreatedIdentificationItemReason = "extra_only"
 	ScanPostScansRunsCreatedIdentificationItemReasonNoOpenPorts       ScanPostScansRunsCreatedIdentificationItemReason = "no_open_ports"
 	ScanPostScansRunsCreatedIdentificationItemReasonFiltered          ScanPostScansRunsCreatedIdentificationItemReason = "filtered"
 	ScanPostScansRunsCreatedIdentificationItemReasonNoVersion         ScanPostScansRunsCreatedIdentificationItemReason = "no_version"
@@ -297022,6 +297032,7 @@ const (
 func (ScanPostScansRunsCreatedIdentificationItemReason) AllValues() []ScanPostScansRunsCreatedIdentificationItemReason {
 	return []ScanPostScansRunsCreatedIdentificationItemReason{
 		ScanPostScansRunsCreatedIdentificationItemReasonHostDown,
+		ScanPostScansRunsCreatedIdentificationItemReasonExtraOnly,
 		ScanPostScansRunsCreatedIdentificationItemReasonNoOpenPorts,
 		ScanPostScansRunsCreatedIdentificationItemReasonFiltered,
 		ScanPostScansRunsCreatedIdentificationItemReasonNoVersion,
@@ -297048,6 +297059,8 @@ func (ScanPostScansRunsCreatedIdentificationItemReason) AllValues() []ScanPostSc
 func (s ScanPostScansRunsCreatedIdentificationItemReason) MarshalText() ([]byte, error) {
 	switch s {
 	case ScanPostScansRunsCreatedIdentificationItemReasonHostDown:
+		return []byte(s), nil
+	case ScanPostScansRunsCreatedIdentificationItemReasonExtraOnly:
 		return []byte(s), nil
 	case ScanPostScansRunsCreatedIdentificationItemReasonNoOpenPorts:
 		return []byte(s), nil
@@ -297097,6 +297110,9 @@ func (s *ScanPostScansRunsCreatedIdentificationItemReason) UnmarshalText(data []
 	switch ScanPostScansRunsCreatedIdentificationItemReason(data) {
 	case ScanPostScansRunsCreatedIdentificationItemReasonHostDown:
 		*s = ScanPostScansRunsCreatedIdentificationItemReasonHostDown
+		return nil
+	case ScanPostScansRunsCreatedIdentificationItemReasonExtraOnly:
+		*s = ScanPostScansRunsCreatedIdentificationItemReasonExtraOnly
 		return nil
 	case ScanPostScansRunsCreatedIdentificationItemReasonNoOpenPorts:
 		*s = ScanPostScansRunsCreatedIdentificationItemReasonNoOpenPorts
@@ -297910,17 +297926,18 @@ type ScanPostScansRunsIDStopOKIdentificationItem struct {
 	// The box's sentence for the reason, shown as is.
 	Note string `json:"note"`
 	// Null: software with a version was recorded and compared with the KEV list. Otherwise why nothing
-	// was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device
-	// answered but no port it was asked about did; the device or a firewall dropped or slowed the probes;
-	// never shown as a fact that it filters), no_version (services gave no product or version),
-	// os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version),
-	// os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its
-	// monthly update level: shown, never matched until a person adds it with its full version),
-	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
-	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
-	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
-	// not_approved, out_of_scope, no_ip, not_scanned.
+	// was: host_down (no answer), extra_only (only the scan of its extra ports saw it, not the scan of its
+	// 1000 most used ports), no_open_ports (all closed), filtered (scan incomplete: the device answered
+	// but no port it was asked about did; the device or a firewall dropped or slowed the probes; never
+	// shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed
+	// (only an OS guess: shown, never matched; software added by a person or reported by an agent or SNMP
+	// is matched as always), os_no_patch_level (the device named its Windows release and build in its NTLM
+	// answer, not its monthly update level: shown, never matched; a full version added by a person or
+	// reported by an agent is), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box
+	// or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan
+	// incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap;
+	// identification now waits for it), unavailable (nmap not available or Active discovery off),
+	// declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanPostScansRunsIDStopOKIdentificationItemReason `json:"reason"`
 	TargetID string                                               `json:"target_id"`
 }
@@ -297989,6 +298006,7 @@ type ScanPostScansRunsIDStopOKIdentificationItemReason string
 
 const (
 	ScanPostScansRunsIDStopOKIdentificationItemReasonHostDown          ScanPostScansRunsIDStopOKIdentificationItemReason = "host_down"
+	ScanPostScansRunsIDStopOKIdentificationItemReasonExtraOnly         ScanPostScansRunsIDStopOKIdentificationItemReason = "extra_only"
 	ScanPostScansRunsIDStopOKIdentificationItemReasonNoOpenPorts       ScanPostScansRunsIDStopOKIdentificationItemReason = "no_open_ports"
 	ScanPostScansRunsIDStopOKIdentificationItemReasonFiltered          ScanPostScansRunsIDStopOKIdentificationItemReason = "filtered"
 	ScanPostScansRunsIDStopOKIdentificationItemReasonNoVersion         ScanPostScansRunsIDStopOKIdentificationItemReason = "no_version"
@@ -298014,6 +298032,7 @@ const (
 func (ScanPostScansRunsIDStopOKIdentificationItemReason) AllValues() []ScanPostScansRunsIDStopOKIdentificationItemReason {
 	return []ScanPostScansRunsIDStopOKIdentificationItemReason{
 		ScanPostScansRunsIDStopOKIdentificationItemReasonHostDown,
+		ScanPostScansRunsIDStopOKIdentificationItemReasonExtraOnly,
 		ScanPostScansRunsIDStopOKIdentificationItemReasonNoOpenPorts,
 		ScanPostScansRunsIDStopOKIdentificationItemReasonFiltered,
 		ScanPostScansRunsIDStopOKIdentificationItemReasonNoVersion,
@@ -298040,6 +298059,8 @@ func (ScanPostScansRunsIDStopOKIdentificationItemReason) AllValues() []ScanPostS
 func (s ScanPostScansRunsIDStopOKIdentificationItemReason) MarshalText() ([]byte, error) {
 	switch s {
 	case ScanPostScansRunsIDStopOKIdentificationItemReasonHostDown:
+		return []byte(s), nil
+	case ScanPostScansRunsIDStopOKIdentificationItemReasonExtraOnly:
 		return []byte(s), nil
 	case ScanPostScansRunsIDStopOKIdentificationItemReasonNoOpenPorts:
 		return []byte(s), nil
@@ -298089,6 +298110,9 @@ func (s *ScanPostScansRunsIDStopOKIdentificationItemReason) UnmarshalText(data [
 	switch ScanPostScansRunsIDStopOKIdentificationItemReason(data) {
 	case ScanPostScansRunsIDStopOKIdentificationItemReasonHostDown:
 		*s = ScanPostScansRunsIDStopOKIdentificationItemReasonHostDown
+		return nil
+	case ScanPostScansRunsIDStopOKIdentificationItemReasonExtraOnly:
+		*s = ScanPostScansRunsIDStopOKIdentificationItemReasonExtraOnly
 		return nil
 	case ScanPostScansRunsIDStopOKIdentificationItemReasonNoOpenPorts:
 		*s = ScanPostScansRunsIDStopOKIdentificationItemReasonNoOpenPorts

@@ -62,6 +62,8 @@ func TestJobHistory_OutcomeInWords(t *testing.T) {
 		{"running", "", "running", "Running: scanned 192.168.10.20: it answered; what it found is shown when the check ends"},
 		{"failed", "nmap exited 1", "failed", "Failed: nmap exited 1. Scanned 192.168.10.20: it answered before it ended"},
 		{"stopped", "outside the window", "stopped", "Stopped: outside the window. Scanned 192.168.10.20: it answered before it ended"},
+		// a check the device or a firewall cut short is partly done, never failed: its reason, then what it did
+		{"partial", "Checked, but incomplete: nmap gave up before it finished", "partial", "Partly done: Checked, but incomplete: nmap gave up before it finished. Scanned 192.168.10.20: it answered"},
 	} {
 		j := job("device", c.status, "check_now", c.errText, 1, 0, p("192.168.10.20", "ok: 1 hosts up"))
 		j.AssetID = "a-1"

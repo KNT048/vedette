@@ -33,7 +33,7 @@ test('clean install, then manage subnets', async ({ page }) => {
   const errors = collectErrors(page)
   await cleanInstall(page, '10.142.0.0/25')
   await page.goto('/scans?tab=policy#scope') // the scan scope is the first group of Scans › Scan policy
-  await expect(page.getByRole('heading', { level: 2, name: 'Where the box may scan' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Networks' })).toBeVisible()
   await shot(page, '01-scope')
   const ranges = page.getByRole('list', { name: 'Network ranges' })
   const dlg = page.getByRole('dialog')
@@ -58,7 +58,7 @@ test('clean install, then manage subnets', async ({ page }) => {
   await expect(ranges.getByRole('listitem')).toHaveCount(1)
   await expect(ranges).toContainText('10.142.0.0/24')
   await expect(page.getByText('The ranges changed: tick the confirmation again to save.')).toBeVisible()
-  await page.getByRole('checkbox', { name: /I confirm these network ranges/ }).check()
+  await page.getByRole('checkbox', { name: /I confirm these network/ }).check()
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.getByText('Scan policy saved').first()).toBeVisible()
   await page.reload()

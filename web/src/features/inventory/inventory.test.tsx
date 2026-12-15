@@ -838,12 +838,12 @@ describe('inventory: CSV (S-INV-2)', () => {
     expect(r.created).toBe(2)
     expect(r.notes).toHaveLength(2)
     expect(r.notes[0].message).toContain('public address')
-    expect(r.notes[1].message).toContain('outside your saved network ranges')
+    expect(r.notes[1].message).toContain('outside your saved networks')
     // like import_test.go: a 100.64/10 device is on a local network (outside the saved ranges here), a 100.128 one is public
     const c = (await call('POST', '/import', { text: 'name,ip\ncgnat,100.66.254.7\npub100,100.128.0.7\n' })).json!
     expect(c.created).toBe(2)
     expect(c.notes).toHaveLength(2)
-    expect(c.notes[0].message).toContain('outside your saved network ranges')
+    expect(c.notes[0].message).toContain('outside your saved networks')
     expect(c.notes[1].message).toContain('public address')
   })
 
@@ -1401,7 +1401,7 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     expect(await put({ active: { ...base.active, rate: 5000 } })).toBe('bad_rate')
     expect(await put({ active: { ...base.active, days: [] } })).toBe('no_days')
     expect(await put({ active: { ...base.active, exclusions: ['not-an-ip'] } })).toBe('bad_exclusion')
-    expect(await put({ lan_ranges: [] })).toBe('no_ranges')
+    expect(await put({ lan_ranges: [] })).toBeUndefined() // no network is a valid scope: devices are included one by one
     expect(await put({ scope_confirmed: false })).toBe('scope_not_confirmed')
     expect(await put({ fragile_kinds: ['airplane'] })).toBe('bad_kinds')
     expect(await put({ active: { ...base.active, enabled: false }, lan_ranges: [], scope_confirmed: false })).toBeUndefined() // scanning off: no ranges, no confirmation needed

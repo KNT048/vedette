@@ -108,7 +108,8 @@ const setupHandlers = [
     if (String(a.password ?? '').length < MIN_PASSWORD) return fail(400, 'weak_password', `The password needs at least ${MIN_PASSWORD} characters. A long sentence is easier to remember than random characters.`)
     if (guessablePassword(String(a.password), email)) return fail(400, 'weak_password', GUESSABLE_PASSWORD)
     const lan = (b.lan ?? []).map((x) => String(x).trim()).filter(Boolean)
-    if (lan.length < 1 || lan.length > 16) return fail(400, 'invalid_lan', 'Enter 1 to 16 LAN ranges, for example 192.168.10.0/24.')
+    // networks are optional (0 to 16): with none, devices are included one by one later
+    if (lan.length > 16) return fail(400, 'invalid_lan', 'Enter at most 16 networks, for example 192.168.10.0/24.')
     const badLan = lan.find((x) => !CIDR_RE.test(x))
     if (badLan) return fail(400, 'invalid_lan', `The range "${badLan}" is not valid. Write it like 192.168.10.0/24.`)
     const pub = lan.find((x) => !isPrivateCidr(x))

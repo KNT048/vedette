@@ -194,7 +194,7 @@ function engine(d: Def, running: Run[]): EngineT {
   let state: EngineT['state'] = on ? 'ready' : 'off'
   let reason: string | null = null
   if (!appliance && (d.id === 'honeypot' || d.id === 'zap' || d.id === 'openvas')) { state = 'unavailable'; reason = 'This install has no operating system helper (container-only install), so it cannot run this.' }
-  else if (on && d.module === 'sensor-active' && !st.scope_confirmed_at) { state = 'needs_setup'; reason = 'Confirm the network ranges you may scan.' }
+  else if (on && d.module === 'sensor-active' && !st.scope_confirmed_at) { state = 'needs_setup'; reason = 'Confirm what Vedette may scan.' }
   else if (d.id === 'openvas' && isOn('exposure')) {
     const g = greenboneMock.view()
     if (g.state === 'unavailable') { state = 'unavailable'; reason = g.reason }

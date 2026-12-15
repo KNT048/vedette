@@ -460,9 +460,9 @@ func TestLineData_BuildsThatDoNotShipTheParts(t *testing.T) {
 		return out
 	}
 	const (
-		openjdk  = "https://openjdk.org/"
-		adoptium = "https://adoptium.net/docs/migration/"
-		corretto = "https://aws.amazon.com/corretto/faqs/"
+		installer = "https://blogs.oracle.com/java/post/oracle-jdk-releases-for-java-11-and-later"
+		adoptium  = "https://adoptium.net/docs/migration/"
+		corretto  = "https://aws.amazon.com/corretto/faqs/"
 	)
 	closed := func(ref string) []absence {
 		var out []absence
@@ -475,11 +475,11 @@ func TestLineData_BuildsThatDoNotShipTheParts(t *testing.T) {
 	for cve, w := range map[string][]absence{
 		"CVE-2026-90021":       {{"Temurin", "", adoptium}, {"Corretto", "11", corretto}},
 		"CVE-2026-90021 parts": {{build: "JavaFX"}},
-		"CVE-2026-90022":       closed(openjdk),
+		"CVE-2026-90022":       closed(installer),
 		"CVE-2026-90022 parts": {{build: "Oracle's installer"}},
-		"CVE-2026-90023":       closed(openjdk),
+		"CVE-2026-90023":       closed(installer),
 		"CVE-2026-90023 parts": {{build: "Oracle's installer"}},
-		"CVE-2026-90024":       {{"Temurin", "", openjdk + " " + adoptium}, {"Corretto", "11", openjdk + " " + corretto}},
+		"CVE-2026-90024":       {{"Temurin", "", installer + " " + adoptium}, {"Corretto", "11", installer + " " + corretto}},
 		"CVE-2026-90024 parts": {{build: "Oracle's installer; JavaFX"}},
 		"CVE-2026-90025":       nil,
 		"CVE-2026-90025 parts": {{}},

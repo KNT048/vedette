@@ -107,13 +107,14 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
   const dialog = targets !== 'lan' && ids.length > 0 && (sorted.consent.length > 0 || sorted.blocked.length > 0 || needsScope)
   const noRanges = targets === 'lan' && !!q.data && q.data.safety.scope.lan_ranges.length === 0
   // the reason it cannot start, and the fix where it is (docs/UI.md §0)
+  // an empty device pick is refused before anything else: the API reads an empty target list as a sweep of every network
   const blocked = !admin ? t('common:needRole', { role: t('common:role.admin') })
+    : targets !== 'lan' && ids.length === 0 ? t('scanNow.none')
     : !disc ? null
     : targets === 'lan' && noRanges ? t('scanNow.noRanges')
     : targets === 'lan' && needsScope ? t('scanNow.needsScope')
     : !disc.enabled ? t('scanNow.discoveryOff')
     : disc.state === 'unavailable' || disc.state === 'error' ? disc.reason
-    : targets !== 'lan' && ids.length === 0 ? t('scanNow.none')
     : !dialog && ids.length > MAX_RUN_TARGETS ? t('scanNow.tooMany', { max: MAX_RUN_TARGETS, count: ids.length }) : null
   // what the box says a press would do now: asked only for the one thing this button does, when nothing local already says no and no run of ours goes on
   const f = useForecast(targets === 'lan' ? 'lan_sweep' : 'device_check', targets === 'lan' ? null : ids[0], forecast && !!disc && !blocked && !ours && !sweeping && (targets === 'lan' || ids.length === 1))

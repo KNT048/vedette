@@ -2135,8 +2135,11 @@ type Handler interface {
 	// network (the run on it stops); what the source found stays and manual values still win. Agent off:
 	// every agent's data for the device is refused and what the agents read stops counting (their software
 	// readings and open ports go); on: taken again, and an osquery agent is asked to send its software
-	// now. One audit row per source changed. 400 bad_source: neither, or not on/off. 404 not_found. 409
-	// box_device: the Vedette box itself. 409 device_ignored: turning a source on for an ignored device.
+	// now. Default (scan, snmp) clears the stored choice: the device leaves the devices included one by
+	// one and is back to its default. One audit row per source changed ("network scan: default"). 400
+	// bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device:
+	// the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an
+	// ignored device.
 	//
 	// PUT /inventory/devices/{id}/sources
 	InventoryPutInventoryDevicesIDSources(ctx context.Context, req *InventoryPutInventoryDevicesIDSourcesReq, params InventoryPutInventoryDevicesIDSourcesParams) (*InventoryPutInventoryDevicesIDSourcesOK, error)

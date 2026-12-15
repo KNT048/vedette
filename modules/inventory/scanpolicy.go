@@ -73,6 +73,8 @@ const (
 const (
 	SourceOn  = "on"
 	SourceOff = "off"
+	// SourceDefault is a person's choice to clear the stored setting (PUT /inventory/devices/{id}/sources): never stored itself.
+	SourceDefault = "default"
 )
 
 // ScanPolicy decides whether sensor-active may probe a device by itself (PRE-3, POST-3; INV-5, 7, 8): only a device in the automatic

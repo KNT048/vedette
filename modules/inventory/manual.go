@@ -475,8 +475,8 @@ type SourcesChange struct{ Scan, SNMP, Agent *string }
 func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch SourcesChange) (Sources, error) {
 	scan, snmp, agent := ch.Scan, ch.SNMP, ch.Agent
 	for _, v := range []*string{scan, snmp, agent} {
-		if v != nil && *v != SourceOn && *v != SourceOff {
-			return Sources{}, badRequest("bad_source", "Each source is on or off.")
+		if v != nil && *v != SourceOn && *v != SourceOff && (*v != SourceDefault || v == agent) {
+			return Sources{}, badRequest("bad_source", "Each source is on or off; the network scan and SNMP may also go back to their default.")
 		}
 	}
 	if scan == nil && snmp == nil && agent == nil {
@@ -497,7 +497,7 @@ func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch Source
 		if box {
 			return conflict("box_device", "This is the Vedette box itself: Vedette never scans or reads it on its own, and it reads its own packages.")
 		}
-		if ignored && (deref(scan) == SourceOn || deref(snmp) == SourceOn) { // An ignored device is not watched
+		if ignored && (deref(scan) == SourceOn || deref(snmp) == SourceOn || deref(scan) == SourceDefault || deref(snmp) == SourceDefault) { // An ignored device is not watched
 			return conflict("device_ignored", "This device is ignored, so Vedette does not scan or read it. Stop ignoring it first.")
 		}
 		name := deviceName(ctx, tx, id)
@@ -513,12 +513,16 @@ func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch Source
 			// The stored value is the consent the policies read (a stored "on" lets SNMP past lan_ranges; review r2 M1): any change of it is
 			// a change, audited and announced, even when the resolved default looked the same.
 			before := *c.cur
+			stored := *c.next
+			if stored == SourceDefault { // the stored choice cleared: the device's default decides again
+				stored = ""
+			}
 			// only the two column names above are concatenated; the value is bound
-			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET `+c.col+` = ? WHERE id = ?`, *c.next, id); err != nil { //nolint:gosec // G202: see above
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET `+c.col+` = NULLIF(?, '') WHERE id = ?`, stored, id); err != nil { //nolint:gosec // G202: see above
 				return fmt.Errorf("inventory: set %s: %w", c.label, err)
 			}
-			*c.cur = *c.next
-			if before == *c.next {
+			*c.cur = stored
+			if before == stored {
 				continue // saying it again changes nothing and writes no audit row
 			}
 			if err := s.auditTx(ctx, tx, actor, "inventory.set_source", name, c.label+": "+*c.next); err != nil {
@@ -526,7 +530,7 @@ func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch Source
 			}
 			changed = true
 			scanOn = scanOn || (c.col == "scan_source" && *c.next == SourceOn)
-			if c.col == "agent_source" && before != *c.next {
+			if c.col == "agent_source" && before != stored {
 				if *c.next == SourceOff {
 					if err := s.dropAgentData(ctx, tx, o, id); err != nil {
 						return err

@@ -308786,6 +308786,8 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqScan) Decode(d *jx.Decoder) err
 		*s = InventoryPutInventoryDevicesIDSourcesReqScanOn
 	case InventoryPutInventoryDevicesIDSourcesReqScanOff:
 		*s = InventoryPutInventoryDevicesIDSourcesReqScanOff
+	case InventoryPutInventoryDevicesIDSourcesReqScanDefault:
+		*s = InventoryPutInventoryDevicesIDSourcesReqScanDefault
 	default:
 		*s = InventoryPutInventoryDevicesIDSourcesReqScan(v)
 	}
@@ -308826,6 +308828,8 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqSnmp) Decode(d *jx.Decoder) err
 		*s = InventoryPutInventoryDevicesIDSourcesReqSnmpOn
 	case InventoryPutInventoryDevicesIDSourcesReqSnmpOff:
 		*s = InventoryPutInventoryDevicesIDSourcesReqSnmpOff
+	case InventoryPutInventoryDevicesIDSourcesReqSnmpDefault:
+		*s = InventoryPutInventoryDevicesIDSourcesReqSnmpDefault
 	default:
 		*s = InventoryPutInventoryDevicesIDSourcesReqSnmp(v)
 	}

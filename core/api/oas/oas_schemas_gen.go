@@ -184847,8 +184847,11 @@ type InventoryPutInventoryDevicesIDSourcesReq struct {
 	// they read stops counting (its software readings and open ports of the agents go); on: taken again,
 	// and an osquery agent is asked to send its software now.
 	Agent OptInventoryPutInventoryDevicesIDSourcesReqAgent `json:"agent"`
-	Scan  OptInventoryPutInventoryDevicesIDSourcesReqScan  `json:"scan"`
-	Snmp  OptInventoryPutInventoryDevicesIDSourcesReqSnmp  `json:"snmp"`
+	// Default: the device leaves the devices included one by one (Scans › Policy) and is back to its
+	// default: still scanned by itself when its address is inside a network and it was found by a sensor.
+	Scan OptInventoryPutInventoryDevicesIDSourcesReqScan `json:"scan"`
+	// Default: the stored choice cleared (on for a device a sensor found, off for one added by hand).
+	Snmp OptInventoryPutInventoryDevicesIDSourcesReqSnmp `json:"snmp"`
 }
 
 // GetAgent returns the value of Agent.
@@ -184925,11 +184928,14 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqAgent) UnmarshalText(data []byt
 	}
 }
 
+// Default: the device leaves the devices included one by one (Scans › Policy) and is back to its
+// default: still scanned by itself when its address is inside a network and it was found by a sensor.
 type InventoryPutInventoryDevicesIDSourcesReqScan string
 
 const (
-	InventoryPutInventoryDevicesIDSourcesReqScanOn  InventoryPutInventoryDevicesIDSourcesReqScan = "on"
-	InventoryPutInventoryDevicesIDSourcesReqScanOff InventoryPutInventoryDevicesIDSourcesReqScan = "off"
+	InventoryPutInventoryDevicesIDSourcesReqScanOn      InventoryPutInventoryDevicesIDSourcesReqScan = "on"
+	InventoryPutInventoryDevicesIDSourcesReqScanOff     InventoryPutInventoryDevicesIDSourcesReqScan = "off"
+	InventoryPutInventoryDevicesIDSourcesReqScanDefault InventoryPutInventoryDevicesIDSourcesReqScan = "default"
 )
 
 // AllValues returns all InventoryPutInventoryDevicesIDSourcesReqScan values.
@@ -184937,6 +184943,7 @@ func (InventoryPutInventoryDevicesIDSourcesReqScan) AllValues() []InventoryPutIn
 	return []InventoryPutInventoryDevicesIDSourcesReqScan{
 		InventoryPutInventoryDevicesIDSourcesReqScanOn,
 		InventoryPutInventoryDevicesIDSourcesReqScanOff,
+		InventoryPutInventoryDevicesIDSourcesReqScanDefault,
 	}
 }
 
@@ -184946,6 +184953,8 @@ func (s InventoryPutInventoryDevicesIDSourcesReqScan) MarshalText() ([]byte, err
 	case InventoryPutInventoryDevicesIDSourcesReqScanOn:
 		return []byte(s), nil
 	case InventoryPutInventoryDevicesIDSourcesReqScanOff:
+		return []byte(s), nil
+	case InventoryPutInventoryDevicesIDSourcesReqScanDefault:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -184961,16 +184970,21 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqScan) UnmarshalText(data []byte
 	case InventoryPutInventoryDevicesIDSourcesReqScanOff:
 		*s = InventoryPutInventoryDevicesIDSourcesReqScanOff
 		return nil
+	case InventoryPutInventoryDevicesIDSourcesReqScanDefault:
+		*s = InventoryPutInventoryDevicesIDSourcesReqScanDefault
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
+// Default: the stored choice cleared (on for a device a sensor found, off for one added by hand).
 type InventoryPutInventoryDevicesIDSourcesReqSnmp string
 
 const (
-	InventoryPutInventoryDevicesIDSourcesReqSnmpOn  InventoryPutInventoryDevicesIDSourcesReqSnmp = "on"
-	InventoryPutInventoryDevicesIDSourcesReqSnmpOff InventoryPutInventoryDevicesIDSourcesReqSnmp = "off"
+	InventoryPutInventoryDevicesIDSourcesReqSnmpOn      InventoryPutInventoryDevicesIDSourcesReqSnmp = "on"
+	InventoryPutInventoryDevicesIDSourcesReqSnmpOff     InventoryPutInventoryDevicesIDSourcesReqSnmp = "off"
+	InventoryPutInventoryDevicesIDSourcesReqSnmpDefault InventoryPutInventoryDevicesIDSourcesReqSnmp = "default"
 )
 
 // AllValues returns all InventoryPutInventoryDevicesIDSourcesReqSnmp values.
@@ -184978,6 +184992,7 @@ func (InventoryPutInventoryDevicesIDSourcesReqSnmp) AllValues() []InventoryPutIn
 	return []InventoryPutInventoryDevicesIDSourcesReqSnmp{
 		InventoryPutInventoryDevicesIDSourcesReqSnmpOn,
 		InventoryPutInventoryDevicesIDSourcesReqSnmpOff,
+		InventoryPutInventoryDevicesIDSourcesReqSnmpDefault,
 	}
 }
 
@@ -184987,6 +185002,8 @@ func (s InventoryPutInventoryDevicesIDSourcesReqSnmp) MarshalText() ([]byte, err
 	case InventoryPutInventoryDevicesIDSourcesReqSnmpOn:
 		return []byte(s), nil
 	case InventoryPutInventoryDevicesIDSourcesReqSnmpOff:
+		return []byte(s), nil
+	case InventoryPutInventoryDevicesIDSourcesReqSnmpDefault:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -185001,6 +185018,9 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqSnmp) UnmarshalText(data []byte
 		return nil
 	case InventoryPutInventoryDevicesIDSourcesReqSnmpOff:
 		*s = InventoryPutInventoryDevicesIDSourcesReqSnmpOff
+		return nil
+	case InventoryPutInventoryDevicesIDSourcesReqSnmpDefault:
+		*s = InventoryPutInventoryDevicesIDSourcesReqSnmpDefault
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

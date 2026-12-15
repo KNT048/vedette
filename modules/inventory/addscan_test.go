@@ -119,3 +119,30 @@ func (e *env) str(query string, args ...any) string {
 	}
 	return v
 }
+
+// INV-37: a person may put the network scan (and SNMP) back to its default, which clears the stored choice: the device leaves the
+// devices included one by one and is scanned by itself again only inside a network. Audited like on and off; the box and an ignored
+// device are refused as for on; the agent switch has no default.
+func TestContract_INV37_ASourceGoesBackToItsDefault(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	a.confirmScope("192.168.30.0/24")
+	inside := a.want("POST", "/inventory/devices", "admin", `{"catalog_id":"fortigate","ip":"192.168.30.7","scan":true}`, 201, "")["id"].(string)
+	a.want("PUT", "/inventory/devices/"+inside+"/sources", "admin", `{"scan":"default","snmp":"default"}`, 200, "")
+	if got := a.str(`SELECT coalesce(scan_source, '-') || coalesce(snmp_source, '-') FROM inv_asset WHERE id = ?`, inside); got != "--" {
+		t.Fatalf("stored after default: %q", got)
+	}
+	if d, _ := a.svc.DetailPage(a.ctx(), inside); d.Asset.ScanScope == nil || d.Asset.ScanScope.Reason != inventory.ScopeByHand {
+		t.Fatalf("a hand-added device back at its default: %+v", d.Asset.ScanScope)
+	}
+	if n := a.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.set_source' AND detail = 'network scan: default'`); n != 1 {
+		t.Fatalf("audit rows = %d", n)
+	}
+	a.want("PUT", "/inventory/devices/"+inside+"/sources", "admin", `{"agent":"default"}`, 400, "")
+	box := a.str(`SELECT id FROM inv_asset WHERE is_box = 1`)
+	a.want("PUT", "/inventory/devices/"+box+"/sources", "admin", `{"scan":"default"}`, 409, "box_device")
+	if err := a.svc.SetIgnored(a.ctx(), "admin@acme.example", inside, true); err != nil {
+		t.Fatal(err)
+	}
+	a.want("PUT", "/inventory/devices/"+inside+"/sources", "admin", `{"scan":"default"}`, 409, "device_ignored")
+}

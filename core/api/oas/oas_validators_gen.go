@@ -101581,6 +101581,8 @@ func (s InventoryPutInventoryDevicesIDSourcesReqScan) Validate() error {
 		return nil
 	case "off":
 		return nil
+	case "default":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -101591,6 +101593,8 @@ func (s InventoryPutInventoryDevicesIDSourcesReqSnmp) Validate() error {
 	case "on":
 		return nil
 	case "off":
+		return nil
+	case "default":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

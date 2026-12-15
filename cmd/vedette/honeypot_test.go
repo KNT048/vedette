@@ -306,19 +306,19 @@ func TestBoxNetworkOfTheHostState(t *testing.T) {
 		Interfaces: []api.NetInterface{
 			{Name: "docker0", Addresses: []string{"172.17.0.1/16"}},
 			{Name: "eth1", Role: api.NetRoleSPAN},
-			{Name: "eth0", Role: api.NetRoleManagement, Addresses: []string{"192.168.18.201/24", "192.168.18.146/24", "fe80::1/64"}},
+			{Name: "eth0", Role: api.NetRoleManagement, Addresses: []string{"10.0.18.201/24", "10.0.18.146/24", "fe80::1/64"}},
 		},
-		Decoys: []api.NetDecoy{{IP: "192.168.18.201"}},
+		Decoys: []api.NetDecoy{{IP: "10.0.18.201"}},
 	}
 	p, ip := boxNetworkOf(st)
-	if p != netip.MustParsePrefix("192.168.18.0/24") || ip != netip.MustParseAddr("192.168.18.146") {
+	if p != netip.MustParsePrefix("10.0.18.0/24") || ip != netip.MustParseAddr("10.0.18.146") {
 		t.Fatalf("network %v ip %v", p, ip)
 	}
 	if p, ip := boxNetworkOf(api.NetState{}); p.IsValid() || ip.IsValid() {
 		t.Fatalf("an empty state gave %v %v", p, ip)
 	}
 	// a card with only a /32 says nothing about the network
-	if p, _ := boxNetworkOf(api.NetState{Interfaces: []api.NetInterface{{Name: "eth0", Addresses: []string{"192.168.18.146/32"}}}}); p.IsValid() {
+	if p, _ := boxNetworkOf(api.NetState{Interfaces: []api.NetInterface{{Name: "eth0", Addresses: []string{"10.0.18.146/32"}}}}); p.IsValid() {
 		t.Fatalf("a /32 gave the network %v", p)
 	}
 }

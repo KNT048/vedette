@@ -190,3 +190,73 @@ func TestContract_INV2_NoNetworkStillScansIncludedDevices(t *testing.T) {
 		t.Fatalf("a first pass was made with no network: %d sweeps", n)
 	}
 }
+
+// INV-21: the consent ends with its run: once the run ended, and for a queued run a person stopped (a stop before the run started does
+// not run its Ended: the next Tick drops it).
+func TestContract_INV21_TheConsentEndsWithItsRun(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, fakeOpts{}, outsideWindow)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-far"}, []string{"a-far"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := waitRun(t, e, m.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status != run.Done {
+		t.Fatalf("the consented check: %+v", r)
+	}
+	sa.WaitBackground(e.svc)
+	if sa.HasConsent(e.svc, m.ID) {
+		t.Fatal("the consent outlived its run")
+	}
+
+	q := newEnv(t, fakeOpts{}, outsideWindow)
+	q.sweptBefore()
+	w := &reportingWorker{}
+	q.withProber(w) // the check waits for the scan worker: it has not started
+	qm, err := q.svc.StartManual(q.ctx(), "ann@example.com", []string{"a-far"}, []string{"a-far"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitRun(t, q, qm.ID, run.Waiting)
+	if !sa.HasConsent(q.svc, qm.ID) {
+		t.Fatal("a waiting check lost its consent")
+	}
+	if err := q.svc.Runs().Stop(q.ctx(), qm.ID, "ann@example.com", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.svc.Tick(q.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if sa.HasConsent(q.svc, qm.ID) {
+		t.Fatal("a stopped queued check kept its consent")
+	}
+}
+
+// INV-21: during a consented check a change of the device that keeps it where it was and a settings save that changes nothing for it
+// do not stop it; an exclusion of its address does.
+func TestContract_INV21_AConsentedCheckStopsOnlyForWhatItCannotCross(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, fakeOpts{}, outsideWindow)
+	g := newGate()
+	e.withProber(g)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-far"}, []string{"a-far"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.wait(t, 1) // the check is in nmap
+	if err := e.svc.AssetChanged(e.ctx(), "a-far"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.SettingsChanged(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := e.svc.Runs().Read(e.ctx(), m.ID); r.Status != run.Running {
+		t.Fatalf("a device update and a settings save stopped the consented check: %+v", r)
+	}
+	e.inv.set(func(s *sa.Settings) { s.Exclusions = []string{"10.9.9.9"} })
+	if err := e.svc.SettingsChanged(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if r := waitRun(t, e, m.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status == run.Done {
+		t.Fatalf("an exclusion added under the consented check did not stop it: %+v", r)
+	}
+}

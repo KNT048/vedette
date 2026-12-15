@@ -53,3 +53,11 @@ func PickedPlan(dec Decision, rate int, consented bool) (string, int, string) {
 	}
 	return name, r, why
 }
+
+// HasConsent says whether the service holds a person's consent for run id.
+func HasConsent(s *Service, id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.consents[id]
+	return ok
+}

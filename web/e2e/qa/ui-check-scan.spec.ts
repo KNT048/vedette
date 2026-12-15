@@ -13,15 +13,15 @@ test('without the commitment: scanning is refused in the screen and by the serve
   const shot = stepper(page, info, 'scan-commitment', 'light')
   await finishClean(page) // commitment NOT ticked
   await page.goto('/scans')
-  await expect(page.getByRole('region', { name: 'Needs you' })).toContainText('Vedette scans nothing on your network until the ranges are set and confirmed.') // the first thing the page asks for
+  await expect(page.getByRole('region', { name: 'Needs you' })).toContainText('No active scan leaves the box until you confirm that the networks and the devices it scans belong to your company.') // the first thing the page asks for
   await page.goto('/scans?tab=engines')
   const nuclei = page.getByRole('listitem', { name: /Safe checks \(Nuclei\)/ })
   await expect(nuclei.getByText(/The scan scope commitment is not ticked yet/)).toBeVisible()
   await expect(nuclei.getByRole('button', { name: 'Run safe checks now' })).toBeDisabled() // refused in the screen, not only by the server
   await shot('engines')
   await page.goto('/scans?tab=policy')
-  await expect(page.getByText('Not confirmed yet: nothing on the LAN is scanned until you tick it.')).toBeVisible()
-  await expect(page.getByRole('checkbox', { name: /I confirm these network ranges belong to my company/ })).not.toBeChecked() // the way forward is right here
+  await expect(page.getByText('Not confirmed yet: no active scan leaves the box until you tick it.')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /I confirm these network/ })).not.toBeChecked() // the way forward is right here
   // the user typed 192.168.10.0/24 during setup: the next screen must not claim no range was entered
   await expect(page.getByRole('list', { name: 'Network ranges' })).toContainText('192.168.10.0/24')
   await expect.soft(page.getByText(/No range yet/), 'setup asked for a range but the scan page says none was entered').toHaveCount(0)

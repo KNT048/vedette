@@ -301,6 +301,8 @@ type AssetCore struct {
 	SNMPSource string `json:"snmp_source"`
 	// IgnoredAt is when a person ignored the device: known, not watched. nil = watched.
 	IgnoredAt *string `json:"ignored_at"`
+	// ScanScope is the device's place in the automatic scope (ScopeOf); set only for GET /inventory/devices and the device page.
+	ScanScope *ScanScope `json:"scan_scope,omitempty"`
 	// PrivateMAC: its MAC is a private (randomised) address the device picks for itself and changes, not one a maker burned in or a
 	// stable virtual one (PrivateMAC).
 	PrivateMAC bool `json:"private_mac"`

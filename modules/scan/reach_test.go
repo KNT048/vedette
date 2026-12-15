@@ -2,13 +2,20 @@ package scan
 
 import "testing"
 
-// Reach reads the policy of the one device (never the device list) and names why the scan does not reach it.
+// Reach reads the policy of the one device (never the device list) and names why the scan does not reach it: outside the automatic
+// scope (a pick with consent still reaches it) apart from never scan, which nothing crosses.
 func TestReach_PerDevice(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
+	r.inv.setPolicy(func(id string, explicit bool) Decision {
+		if id == "a-far" {
+			return Decision{Reason: reasonOutOfScope, Scope: "outside_networks", Consentable: true}
+		}
+		return samplePolicy(id, explicit)
+	})
 	for id, want := range map[string]Reach{
 		"a-far":   ReachOutside,
-		"a-never": ReachDeviceOff,
+		"a-never": ReachNever,
 		"a-web01": ReachUnknown, // allowed: the page says nothing about the scan
 	} {
 		got, err := r.svc.Reach(r.ctx(), id)

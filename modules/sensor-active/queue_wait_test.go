@@ -56,12 +56,12 @@ func TestQueueScanTheLANNowAgainWhileThePassRunsBesideACheck(t *testing.T) {
 		consents++
 		return nil
 	}
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, record)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, record)
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitClosed(t, firstBatch, "the sweep's first batch")
-	c, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, record)
+	c, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestQueueScanTheLANNowAgainWhileThePassRunsBesideACheck(t *testing.T) {
 	close(batchHeld)                           // its nmap job waits for the batch that covers the device's address
 	waitClosed(t, check, "the person's check") // then runs beside the pass
 	e.setBase(local(9, 12, 11))                // past the gap between two sweeps, within the person's hour
-	_, err = e.svc.StartManual(e.ctx(), "ann@example.com", nil, record)
+	_, err = e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, record)
 	if !errors.Is(err, sa.ErrSlotBusy) {
 		t.Fatalf("Scan the LAN now again while the pass runs: %v, want busy", err)
 	}
@@ -185,7 +185,7 @@ func TestQueueACheckAskedBeforeTheWorkerReportedWaitsForIt(t *testing.T) {
 	e.withProber(w)
 	consents := 0
 	record := func(*sql.Tx, sa.ManualRun) error { consents++; return nil }
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, record)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, record)
 	if err != nil {
 		t.Fatalf("a check while the worker has not reported: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestQueueACheckAskedBeforeTheWorkerReportedWaitsForIt(t *testing.T) {
 	if r.Status != run.Waiting || !strings.HasPrefix(r.Summary, "Waiting for the scan worker to be available") || !m.Queued {
 		t.Fatalf("the check: %+v (queued %v)", r, m.Queued)
 	}
-	again, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-web"}, record)
+	again, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-web"}, nil, record)
 	if err != nil || again.ID != m.ID || consents != 1 {
 		t.Fatalf("asked again: %+v, %v, %d consents; want run %s and one consent", again, err, consents, m.ID)
 	}
@@ -207,7 +207,7 @@ func TestQueueACheckAskedBeforeTheWorkerReportedWaitsForIt(t *testing.T) {
 	if len(v.Persons) != 1 || v.Persons[0].ID != m.ID || !v.Persons[0].Queued {
 		t.Fatalf("the person's runs listed: %+v", v.Persons)
 	}
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, record); !errors.Is(err, sa.ErrUnavailable) {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, record); !errors.Is(err, sa.ErrUnavailable) {
 		t.Fatalf("Scan the LAN now while the worker has not reported: %v, want unavailable", err)
 	}
 	if err := e.svc.Tick(e.ctx()); err != nil {
@@ -225,7 +225,7 @@ func TestQueueACheckAskedBeforeTheWorkerReportedWaitsForIt(t *testing.T) {
 	}
 	// a worker that reports it cannot run nmap does not come back by itself: a check is refused
 	e.withProber(&sickProber{msg: "nmap is not installed in the scan container"})
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, record); !errors.Is(err, sa.ErrUnavailable) {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, record); !errors.Is(err, sa.ErrUnavailable) {
 		t.Fatalf("a check while nmap is missing: %v, want unavailable", err)
 	}
 }
@@ -258,7 +258,7 @@ func TestDispatcherWorkerAbsent(t *testing.T) {
 func TestQueueARunOnAnIdleScannerIsNotQueued(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, outsideWindow)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestQueueARunOnAnIdleScannerIsNotQueued(t *testing.T) {
 		t.Errorf("Scan the LAN now on an idle scanner answers queued: %+v", m)
 	}
 	waitManual(t, e)
-	m, err = e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err = e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

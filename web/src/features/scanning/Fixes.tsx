@@ -11,7 +11,7 @@ import { useToggleModule } from '@/features/core/api'
 import { ApiError } from '@/lib/api'
 import type { ModuleId } from '@/lib/modules'
 import { useCan } from '@/lib/session'
-import { useAddRange, useScanning } from './api'
+import { useAddRange, useConfirmScope, useScanning } from './api'
 import type { Safety } from './types'
 import { errorText } from '@/lib/errorText'
 
@@ -31,6 +31,7 @@ export function ScopeDialog({ open, onOpenChange, onSaved }: { open: boolean; on
   const { t } = useTranslation(['scanning', 'inventory'])
   const q = useScanning()
   const add = useAddRange()
+  const confirmOnly = useConfirmScope()
   const s = q.data?.safety
   const [range, setRange] = useState('')
   const [confirmed, setConfirmed] = useState(false)
@@ -39,13 +40,22 @@ export function ScopeDialog({ open, onOpenChange, onSaved }: { open: boolean; on
   const [frozen, setFrozen] = useState<Shown | null>(null)
   if (!frozen && s) setFrozen(shownOf(s))
   const shown = frozen?.ranges ?? []
-  // a new range, or (none typed) the first range shown: then the tick confirms the list as it is
+  // a new range, or (none typed) the first range shown: then the tick confirms the list as it is; with no range at all the tick is
+  // given for the devices included one by one (the block saved with it)
   const sent = range.trim() || shown[0] || ''
   const close = (v: boolean) => { if (!v) { setRange(''); setConfirmed(false); setError(null); setFrozen(null) } onOpenChange(v) }
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!frozen || !sent) return
+    if (!frozen) return
     setError(null)
+    if (!sent) {
+      if (!s) return
+      confirmOnly.mutate(s, {
+        onSuccess: () => { toast.success(t('scope.savedNoNetwork')); close(false); onSaved?.() },
+        onError: (err) => setError({ message: errorText(err), code: err instanceof ApiError ? err.code : undefined }),
+      })
+      return
+    }
     add.mutate({ range: sent, confirm: confirmed, shown_ranges: shown, shown_confirmed_at: frozen.at }, {
       onSuccess: () => { toast.success(t('scope.saved')); close(false); onSaved?.() },
       onError: (err) => {
@@ -71,7 +81,7 @@ export function ScopeDialog({ open, onOpenChange, onSaved }: { open: boolean; on
             ) : <p className="text-meta text-muted">{t('scope.noneYet')}</p>}
             <p className="text-meta text-muted">{frozen?.at ? t('scope.confirmedBy', { by: frozen.by ?? '' }) : t('scope.notConfirmed')}</p>
           </div>
-          <Field htmlFor={`${id}-range`} label={shown.length ? t('scope.addOptional') : t('scope.add')} hint={t('scope.rangesHint')}>
+          <Field htmlFor={`${id}-range`} label={t('scope.addOptional')} hint={t('scope.rangesHint')}>
             <Input id={`${id}-range`} spellCheck={false} value={range} placeholder="192.168.10.0/24" onChange={(e) => setRange(e.target.value)} />
           </Field>
           <div className="flex items-start gap-3">
@@ -81,7 +91,7 @@ export function ScopeDialog({ open, onOpenChange, onSaved }: { open: boolean; on
           {error ? <Notice tone={error.code === 'scope_changed' ? 'warn' : 'danger'} role="alert" className="mb-0" title={error.code === 'scope_changed' ? t('scope.changed') : error.message} /> : null}
           <DialogFooter>
             <Button onClick={() => close(false)}>{t('common:cancel')}</Button>
-            <Button type="submit" variant="primary" disabled={!frozen || !confirmed || !sent} busy={add.isPending} busyLabel={t('common:busy.saving')}>{range.trim() ? t('scope.save') : t('scope.confirmOnly')}</Button>
+            <Button type="submit" variant="primary" disabled={!frozen || !confirmed} busy={add.isPending || confirmOnly.isPending} busyLabel={t('common:busy.saving')}>{range.trim() ? t('scope.save') : t('scope.confirmOnly')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

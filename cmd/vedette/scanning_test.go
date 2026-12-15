@@ -199,7 +199,8 @@ func TestScanningEngineSwitchesOverRealModules(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	s.module("sensor-active", false)
-	if code, out := s.do("PATCH", "/scanning/engines/nmap-discovery", "admin", `{"enabled":true,"with_dependencies":true}`); code != http.StatusBadRequest || errCodeOf(out) != "no_ranges" || s.d.Reg.Enabled("sensor-active") {
+	// no network is no refusal (devices included one by one are scanned), the missing commitment is
+	if code, out := s.do("PATCH", "/scanning/engines/nmap-discovery", "admin", `{"enabled":true,"with_dependencies":true}`); code != http.StatusBadRequest || errCodeOf(out) != "scope_not_confirmed" || s.d.Reg.Enabled("sensor-active") {
 		t.Fatalf("no scope: %d %v", code, out)
 	}
 	// review #857 L9: a range but no day: refused before sensor-active is turned on, so nothing changes
@@ -344,12 +345,15 @@ func TestScanningRunNow(t *testing.T) {
 	for _, c := range []struct{ target, code string }{
 		{"192.168.10.77", "unknown_device"},
 		{"192.168.10.99", "out_of_scope"},
-		{far, "out_of_scope"},
+		{far, "needs_consent"}, // outside the networks: checked only with the person's consent (override)
 	} {
 		code, out := run("admin", `{"targets":["`+c.target+`"]}`)
 		if code != http.StatusBadRequest || errCodeOf(out) != c.code || out["error"].(map[string]any)["target"] != c.target {
 			t.Fatalf("%s: %d %v, want 400 %s", c.target, code, out, c.code)
 		}
+	}
+	if code, out := run("admin", `{"targets":["`+web+`"],"override":["`+far+`"]}`); code != http.StatusBadRequest || errCodeOf(out) != "bad_override" {
+		t.Fatalf("a consent for a device not picked: %d %v", code, out)
 	}
 	if svc.Manual(t.Context()) != nil || s.count(`SELECT count(*) FROM sa_probe`) != 0 {
 		t.Fatal("a refused run started something")

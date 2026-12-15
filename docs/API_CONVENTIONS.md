@@ -95,7 +95,7 @@ Extracted **statically** from every call of `fail(`/`refuse(`/the `bad(` functio
 
 Codes built by a validation function with its own table (`response/state.ts` `checkCatalog`: `invalid`, `read_only`; `feeds/parsers.ts`: `too_large`, `bad_config`, `bad_sample`) were added by hand.
 
-#### HTTP 400 (261 codes)
+#### HTTP 400 (264 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -228,7 +228,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `invalid_jobs` | 400 | One of the chosen jobs is not an AI job. Pick from the list. | `POST /ai/knowledge`; `PUT /ai/knowledge/{id}` |
 | `invalid_key` | 400 | The API key is too short or contains spaces. Copy the whole key again from the provider\ | module ai (shared validator) |
 | `invalid_kind` | 400 | Pick a kind: HTTP API, SSH / CLI, NETCONF / RESTCONF, automation platform or MCP server. | `POST /core/connections`; `PUT /core/connections/{id}` |
-| `invalid_lan` | 400 | Enter 1 to 16 LAN ranges, for example 192.168.10.0/24. | `POST /core/setup` |
+| `invalid_lan` | 400 | Enter at most 16 LAN ranges, for example 192.168.10.0/24. | `POST /core/setup` |
 | `invalid_level` | 400 | The information system level is 1 to 5, or leave it empty if not determined yet. | module reports (shared validator) |
 | `invalid_location` | 400 | Say where the model runs: inside the company network or in the cloud. | module ai (shared validator) |
 | `invalid_match` | 400 | Enter the words (comma-separated) or the regular expression to look for, 200 characters at most. | module ai (shared validator) |
@@ -283,7 +283,6 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `no_lan` | 400 | Add your LAN range first (Scans › Scan policy), so Vedette knows which network the Trap IPs go on. | `POST /honeypot/trap-ips`; `PUT /honeypot/trap-ips/{id}` |
 | `no_pack` | 400 | This CVE has no confirmed recommendation yet, so there is nothing to mark as applied. | `POST /findings/{id}/applied` |
 | `no_prefix` | 400 | "${r}" has no prefix length. Add it so Vedette scans the right size of network, for example ${r}/24 or ${r}/25. | `PUT /inventory/settings` |
-| `no_ranges` | 400 | Active scanning needs at least one network range. | `PUT /inventory/settings` |
 | `no_recipients` | 400 | Automatic sending needs at least one recipient. Add an email, then save. | `POST /reports/weekly/send`; `POST /reports/send` |
 | `no_rows` | 400 | No device rows were found below the column headers. Add at least one row and choose the file again. | `POST /inventory/import` |
 | `no_sections` | 400 | Turn on at least one section; a report with no section would be empty. | `PUT /reports/definition` |
@@ -292,6 +291,10 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `no_window` | 400 | There is no maintenance window yet. Set the days and hours first, or pick a time yourself. | `POST /core/updates/os/reboot` |
 | `not_bundle` | 400 | The file is not a Vedette bundle (content cannot be read). | `POST /core/updates/bundle` |
 | `not_configured` | 400 | Save the OIDC configuration before testing. | `POST /core/oidc/test`; `POST /logs/siem/test`; `POST /notify/channels/{type}/test` |
+| `not_local` | 400 | ${target} does not have a local network address, so it is not scanned. | `POST /scanning/engines/nmap-discovery/run` |
+| `needs_consent` | 400 | ${target} is outside the automatic scope (${why}). Confirm that you want it checked now. (`reason` is the device's scope reason; the pick sends the device in `override`) | `POST /scanning/engines/nmap-discovery/run`; `POST /scans/runs` |
+| `bad_override` | 400 | ${target} is not one of the devices to check. | `POST /scanning/engines/nmap-discovery/run`; `POST /scans/runs` |
+| `ignored` | 400 | ${target} is ignored. Stop ignoring it on its page to check it. | `POST /scanning/engines/nmap-discovery/run` |
 | `not_scannable` | 400 | ${target} may not be scanned: it is set to never be scanned / it was added by hand / it has no IP address. (`reason` names the inventory's rule) | `POST /scanning/engines/nmap-discovery/run` |
 | `notice_changed` | 409 | The confirmation text changed since this page loaded. Read it again, then press Scan now again. | `POST /exposure/tree/{id}/scan` (an administrator's first scan sent an old `notice_version`; nothing is recorded) |
 | `not_manual` | 400/409 | Only manually declared software can be removed. Software seen by a sensor or agent updates on the next scan. | `DELETE /inventory/devices/{id}/software/{sid}`; `POST /response/rules/{id}/manual` |
@@ -403,7 +406,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (119 codes)
+#### HTTP 409 (120 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -452,6 +455,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `limit_reached` | 409 | The box can hold 32 Trap IPs. Delete one before adding another. | `POST /honeypot/trap-ips` |
 | `module_off` | 409 | The module for this role is off. / The External exposure module is off, so the box cannot scan. An admin can turn it on in Settings, Modules. | `POST /exposure/tree/{id}/scan` while the exposure module is off or was switched off while the gate or the scan ran (the scan module's runner follows exposure's switch); sensor link 8444 (`core/sensorlink`); `POST /response/me/identities/{channel}/code` on a chat channel while notify is off. `/core/mcp*` no longer uses it: off, they are 404 |
 | `need_decoys` | 409 | Scan detection needs at least two Trap IPs that are on. Add a Trap IP first. | `POST /honeypot/test-scan` |
+| `no_ranges` | 409 | No network is set to sweep. Add a network under Scans, Scan policy, or check devices one by one. | `POST /scanning/engines/nmap-discovery/run` (no targets) |
 | `no_devices` | 409 | No device in the inventory matches (agent sample data). | `POST /inventory/agents/tokens/{id}/sample-data`; `POST /inventory/agents/wazuh/sample-data` |
 | `no_source` | 409 | This incident names no single address Vedette can act on. Nothing was requested. | `POST /response/incidents/{id}/request`: not a trap incident, a test hit, or the hit is gone |
 | `incident_resolved` | 409 | This incident is resolved, so nothing is offered. Reopen it in Incidents to act on it. | `POST /response/incidents/{id}/request` |

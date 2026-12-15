@@ -58,7 +58,7 @@ func TestQueueAPersonsCheckDuringTheWeeklyScanGoesFirst(t *testing.T) {
 	e.withProber(p)
 	tick := runTick(e)
 	waitClosed(t, b.started, "the weekly run")
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,25 +90,25 @@ func TestQueueEveryPersonsAskIsQueuedAndOneDeviceOnce(t *testing.T) {
 	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) { e.inv.assets["a-third"] = netip.MustParseAddr("192.168.10.31") })
 	held := newHeld(1, 2)
 	e.withProber(held)
-	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 1)
-	beside, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-printer"}, nil)
+	beside, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-printer"}, nil, nil)
 	if err != nil {
 		t.Fatalf("a check of another device while the scanner is busy: %v", err)
 	}
 	held.wait(t, 2) // in the person slot, beside the first
-	second, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-third"}, nil)
+	second, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-third"}, nil, nil)
 	if err != nil {
 		t.Fatalf("a check of a third device while both slots are busy: %v", err)
 	}
-	again, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-web"}, nil)
+	again, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-web"}, nil, nil)
 	if err != nil || again.ID != first.ID {
 		t.Fatalf("the same device asked again: %+v, %v; want its run %s", again, err, first.ID)
 	}
-	sweep, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
+	sweep, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Scan the LAN now while checks are queued: %v", err)
 	}
@@ -287,7 +287,7 @@ func TestAWorkerLostUnderACheckIsSaidInWords(t *testing.T) {
 	if len(w) != 1 || w[0].Status != run.Waiting || strings.Contains(w[0].Summary, "sensoractive") || !strings.Contains(w[0].Summary, "scan worker") {
 		t.Fatalf("the window's check after the worker was lost: %+v", w)
 	}
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +389,7 @@ func TestQueueAsksAtTheSameMomentMakeOneRun(t *testing.T) {
 	e := newEnv(t, fakeOpts{}, outsideWindow)
 	held := newHeld(1)
 	e.withProber(held)
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil); err != nil {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 1) // the scanner is busy: every ask below is queued
@@ -401,7 +401,7 @@ func TestQueueAsksAtTheSameMomentMakeOneRun(t *testing.T) {
 		for i := range people {
 			wg.Go(func() {
 				<-start
-				_, errs[i] = e.svc.StartManual(e.ctx(), "bob@example.com", targets, nil)
+				_, errs[i] = e.svc.StartManual(e.ctx(), "bob@example.com", targets, nil, nil)
 			})
 		}
 		close(start)

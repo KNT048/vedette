@@ -151,7 +151,6 @@ func TestContract_INV7_ActiveScanNeedsScopeAndWindow(t *testing.T) {
 		code string
 	}{
 		{"no attestation", func(in *inventory.SettingsInput) { in.Active.Enabled = true }, "scope_not_confirmed"},
-		{"no range", func(in *inventory.SettingsInput) { on(in); in.LANRanges = []string{} }, "no_ranges"},
 		{"no day", func(in *inventory.SettingsInput) { on(in); in.Active.Days = []int{} }, "no_days"},
 		{"day 0", func(in *inventory.SettingsInput) { on(in); in.Active.Days = []int{0} }, "bad_days"},
 		{"day 8", func(in *inventory.SettingsInput) { on(in); in.Active.Days = []int{8} }, "bad_days"},
@@ -165,6 +164,10 @@ func TestContract_INV7_ActiveScanNeedsScopeAndWindow(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) { wantAPIError(t, with(c.edit), 400, c.code) })
+	}
+	// no network is valid with the scope confirmed: the devices included one by one are the scope
+	if err := with(func(in *inventory.SettingsInput) { on(in); in.LANRanges = []string{} }); err != nil {
+		t.Fatalf("active scanning with no network: %v", err)
 	}
 	// 1 and 7, a window across midnight, rate 1 and 1000 are all valid
 	for _, rate := range []int{1, 1000} {

@@ -69,7 +69,9 @@ type runInventory struct {
 	policy  func(id string, explicit bool) Decision
 	calls   []policyCall
 	single  int // VulnScanPolicy calls: the per-device re-check right before a job (INV-1)
-	batches int // VulnScanPolicies calls
+	// consented is every device the policy was asked about with a person's consent
+	consented []string
+	batches   int // VulnScanPolicies calls
 }
 
 func (f *runInventory) Devices(context.Context) ([]Device, error) {
@@ -78,25 +80,37 @@ func (f *runInventory) Devices(context.Context) ([]Device, error) {
 	return slices.Clone(f.devices), nil
 }
 
-func (f *runInventory) VulnScanPolicy(_ context.Context, id string, explicit bool) (Decision, error) {
+func (f *runInventory) VulnScanPolicy(_ context.Context, id string, explicit, consented bool) (Decision, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.single++
-	return f.decide(id, explicit), nil
+	return f.decideWith(id, explicit, consented), nil
 }
 
 // VulnScanPolicies records one call per id like VulnScanPolicy (the INV-1 tests read calls) and counts the batch.
-func (f *runInventory) VulnScanPolicies(_ context.Context, ids []string, explicit bool) (map[string]Decision, error) {
+func (f *runInventory) VulnScanPolicies(_ context.Context, ids []string, explicit, consented bool) (map[string]Decision, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.batches++
 	out := map[string]Decision{}
 	for _, id := range ids {
 		if slices.ContainsFunc(f.devices, func(d Device) bool { return d.ID == id }) {
-			out[id] = f.decide(id, explicit)
+			out[id] = f.decideWith(id, explicit, consented)
 		}
 	}
 	return out, nil
+}
+
+// decideWith is decide with the person's consent: it crosses a refusal the inventory marks Consentable, as the inventory does.
+func (f *runInventory) decideWith(id string, explicit, consented bool) Decision {
+	if consented {
+		f.consented = append(f.consented, id)
+	}
+	d := f.decide(id, explicit || consented)
+	if consented && !d.Allowed && d.Consentable {
+		d = Decision{Allowed: true, Reason: "ok", IP: d.IP, Scope: d.Scope}
+	}
+	return d
 }
 
 // decide records the call and answers the policy; f.mu is held.
@@ -372,7 +386,7 @@ func (r *runEnv) wait() {
 
 func (r *runEnv) start(ids ...string) RunView {
 	r.t.Helper()
-	v, err := r.svc.StartRun(r.ctx(), "it@acme.example", ids)
+	v, err := r.svc.StartRun(r.ctx(), "it@acme.example", ids, nil)
 	if err != nil {
 		r.t.Fatal(err)
 	}

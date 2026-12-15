@@ -183,24 +183,30 @@ describe('Last checks never points at a button the device page does not show', (
   }
   const lastChecks = () => screen.findByRole('region', { name: 'Last checks' }, T)
 
-  it('a device added by hand: neither button, and the hints point at Sources, where its network scan is turned on', async () => {
+  it('a device added by hand keeps "Check this device now": the press asks for consent first, and Scan once sends it with the consent', async () => {
     noRuns()
     addDevice({ origin: 'manual' })
+    const sent: Record<string, unknown>[] = []
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/scanning/engines/nmap-discovery/run')) sent.push(await request.clone().json() as Record<string, unknown>)
+    })
     renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
-    const ident = await within(section).findByRole('group', { name: IDENT }, T)
-    await vi.waitFor(() => expect(ident).toHaveTextContent('Network scan off: see Sources'), T)
-    await vi.waitFor(() => expect(screen.getByRole('group', { name: VULN })).toHaveTextContent('Network scan off: see Sources'), T)
-    expect(screen.queryAllByRole('button', { name: 'Check this device now' })).toHaveLength(0)
-    expect(screen.queryAllByRole('button', { name: VULN_BUTTON })).toHaveLength(0)
-    expect(within(section).queryByText(/above/)).toBeNull()
+    await userEvent.click(await within(section).findByRole('button', { name: 'Check this device now' }, T))
+    const dlg = await screen.findByRole('dialog', { name: 'Check this device now' })
+    expect(within(dlg).getByTestId('pick-consent')).toHaveTextContent('added by hand, not included')
+    expect(within(dlg).queryByRole('button', { name: "Don't scan these" })).toBeNull() // nothing else to send
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Scan once' }))
+    await vi.waitFor(() => expect(sent).toHaveLength(1), T)
+    server.events.removeAllListeners()
+    expect(sent[0]).toEqual({ targets: ['a-man1'], override: ['a-man1'] })
   })
 
-  it('the Services tab of a device added by hand does not send the person to Check this device now', async () => {
+  it('the Services tab of a device added by hand names the button too: a pick reaches it with consent', async () => {
     addDevice({ origin: 'manual' })
     renderApp('/devices/a-man1?tab=services')
     const tip = await screen.findByRole('button', { name: 'About No open port seen yet' }, T)
-    expect(tip).toHaveAccessibleDescription('Its network scan is off: Sources, on the Overview tab, turns it on.')
+    expect(tip).toHaveAccessibleDescription(/press Check this device now under Last checks on the Overview tab/)
   })
 
   it('the Services tab of a device that can be checked names the button at the top of the page', async () => {

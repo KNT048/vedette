@@ -201,3 +201,17 @@ func (s *Service) identify(ctx context.Context, d Device) (row IdentRow, end str
 	}
 	return identRow(d, got.Found, got.Why), ""
 }
+
+type consentKey struct{ asset, ip string }
+
+// WithConsent marks ctx as the identification of device asset at address ip that a person consented to scan although the automatic
+// scope leaves it out (a pick's override). The wiring hands it on to sensor-active's identification (ConsentOf).
+func WithConsent(ctx context.Context, asset, ip string) context.Context {
+	return context.WithValue(ctx, consentKey{}, consentKey{asset: asset, ip: ip})
+}
+
+// ConsentOf is the consent ctx carries (WithConsent): the device and the address it was given for; ok false when none.
+func ConsentOf(ctx context.Context) (asset, ip string, ok bool) {
+	c, ok := ctx.Value(consentKey{}).(consentKey)
+	return c.asset, c.ip, ok
+}

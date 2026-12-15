@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { toast } from 'sonner'
 import { Play, ScanSearch } from 'lucide-react'
 import { Card } from '@/components/common/Card'
@@ -10,7 +11,11 @@ import { Tooltip } from '@/components/ui/tooltip'
 import type { JobProgress as Progress } from '@/lib/progress'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useForecast, useRunDiscovery, useScanning } from './api'
+import { useForecast, useRunDiscovery, useScanning, useSetDeviceScan } from './api'
+import { boxLevel, CONSENT_REASONS, planPick, staysGentle, type ConsentReason, type ScanFacts } from './canScan'
+import { ScanPickDialog, type PickChoice, type PickEntry } from './ScanPickDialog'
+import type { RunningJob } from './types'
+import { ApiError } from '@/lib/api'
 import { ForecastLine, isRefused } from './ForecastLine'
 import { ScopeButton } from './Fixes'
 import { isHere, runHref, runsHref } from './places'
@@ -37,7 +42,7 @@ export type ScanNowJob = Look & {
 }
 /** A LAN check with nmap (POST /scanning/engines/nmap-discovery/run): device ids or IPs (a device page, the Devices list
  *  selection) or the whole LAN scope, which the server resolves (never the box, never outside the scope or the exclusions). */
-export type ScanNowLan = Look & { targets: string[] | 'lan'; /** Show the progress under the button while its run goes on, and a link to a run in its way (default true); off where the page shows the runs itself or the button repeats on rows. */ showProgress?: boolean; /** The page's main button: ask the box what the press would do (a LAN sweep, or one device) and say it under the button; a press it would refuse disables the button. Off on rows, menus and selections. */ forecast?: boolean }
+export type ScanNowLan = Look & { targets: string[] | 'lan'; /** What the page knows of the target devices (their scan_scope): who needs consent and who cannot be scanned, before the press. A device left out goes, and the server asks. */ devices?: ScanFacts[]; /** Show the progress under the button while its run goes on, and a link to a run in its way (default true); off where the page shows the runs itself or the button repeats on rows. */ showProgress?: boolean; /** The page's main button: ask the box what the press would do (a LAN sweep, or one device) and say it under the button; a press it would refuse disables the button. Off on rows, menus and selections. */ forecast?: boolean }
 
 /**
  * #850: Scan now where the person is (S-INV-1, S-SCAN-1): "Check this device now" (one device), "Scan selected (N)", "Scan the LAN
@@ -62,12 +67,17 @@ function JobButton({ label, runningLabel, variant = 'primary', size, className, 
   )
 }
 
-function LanButton({ targets, label, variant = 'primary', size, className, showProgress = true, describedBy, forecast = false }: ScanNowLan) {
+function LanButton({ targets, devices, label, variant = 'primary', size, className, showProgress = true, describedBy, forecast = false }: ScanNowLan) {
   const { t } = useTranslation('scanning')
   const admin = useCan('admin')
   const q = useScanning()
   const run = useRunDiscovery()
+  const include = useSetDeviceScan()
+  const say = useOutcomeWords()
   const [mine, setMine] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
+  // a device the server asked consent for although the page did not know it needed it (a read without scan_scope, or one that moved)
+  const [asked, setAsked] = useState<{ id: string; reason: ConsentReason }[]>([])
   const disc = q.data?.engines.find((e) => e.id === 'nmap-discovery')
   const running = q.data?.running ?? []
   // review r1 of #944: one check per device at a time: a run of this one device started anywhere (another row, the device page) is
@@ -80,34 +90,82 @@ function LanButton({ targets, label, variant = 'primary', size, className, showP
   const queued = !!ours?.queued
   const finished = !!mine && !ours && !!q.data && !run.isPending
   const ids = targets === 'lan' ? [] : targets
+  // every ticked device counts: the dialog says what happens to each
   const text = label ?? (targets === 'lan' ? t('scanNow.lan') : ids.length === 1 ? t('scanNow.device') : t('scanNow.selected', { count: ids.length }))
-  const needsScope = !!q.data && !q.data.safety.scope.confirmed_at
+  const facts = new Map((devices ?? []).map((d) => [d.id, d]))
+  const sorted = planPick(ids, facts)
+  for (const a of asked) {
+    if (!sorted.go.includes(a.id)) continue
+    sorted.go = sorted.go.filter((x) => x !== a.id)
+    sorted.consent.push(a)
+  }
+  const box = boxLevel(q.data)
+  const needsScope = box === 'scope'
+  // a device pick asks first when a device needs consent, cannot be scanned, or the commitment is not given (its tick is in the dialog)
+  const dialog = targets !== 'lan' && ids.length > 0 && (sorted.consent.length > 0 || sorted.blocked.length > 0 || needsScope)
+  const noRanges = targets === 'lan' && !!q.data && q.data.safety.scope.lan_ranges.length === 0
   // the reason it cannot start, and the fix where it is (docs/UI.md §0)
   const blocked = !admin ? t('common:needRole', { role: t('common:role.admin') })
     : !disc ? null
-    : needsScope ? t('scanNow.needsScope')
+    : targets === 'lan' && noRanges ? t('scanNow.noRanges')
+    : targets === 'lan' && needsScope ? t('scanNow.needsScope')
     : !disc.enabled ? t('scanNow.discoveryOff')
     : disc.state === 'unavailable' || disc.state === 'error' ? disc.reason
     : sweeping ? t(sweeping.queued ? 'scanNow.sweepQueued' : 'scanNow.sweepRunning')
     : targets !== 'lan' && ids.length === 0 ? t('scanNow.none')
-    : ids.length > MAX_RUN_TARGETS ? t('scanNow.tooMany', { max: MAX_RUN_TARGETS, count: ids.length }) : null
+    : !dialog && ids.length > MAX_RUN_TARGETS ? t('scanNow.tooMany', { max: MAX_RUN_TARGETS, count: ids.length }) : null
   // what the box says a press would do now: asked only for the one thing this button does, when nothing local already says no and no run of ours goes on
   const f = useForecast(targets === 'lan' ? 'lan_sweep' : 'device_check', targets === 'lan' ? null : ids[0], forecast && !!disc && !blocked && !ours && (targets === 'lan' || ids.length === 1))
   const said = forecast && !blocked && !ours && !run.isPending ? f.data : undefined
-  const refused = isRefused(said)
+  // the commitment a device pick asks for in the dialog is no refusal of the button
+  const refused = isRefused(said) && !(dialog && said?.reason === 'scope_not_confirmed')
   const forecastId = useId()
+  const started = (j: RunningJob) => {
+    setMine(j.id)
+    if (j.queued) toast.success(t('scanNow.queuedToast'), { description: j.progress?.message ?? undefined })
+    else toast.success(t('scanNow.started'))
+  }
+  /** The server asked consent for a device the page let go: it joins the dialog's consent group. */
+  const consentAsked = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.code !== 'needs_consent') return false
+    const target = String(e.details.target ?? '')
+    const id = ids.includes(target) ? target : ids.find((x) => facts.get(x)?.ip === target) ?? (ids.length === 1 ? ids[0]! : '')
+    if (!id) return false
+    const r = String(e.details.reason ?? '')
+    setAsked((l) => [...l.filter((x) => x.id !== id), { id, reason: (CONSENT_REASONS as readonly string[]).includes(r) ? (r as ConsentReason) : 'outside_networks' }])
+    return true
+  }
+  const press = () => {
+    if (dialog) { setAsking(true); return }
+    run.mutate(targets === 'lan' ? undefined : { targets: ids }, {
+      onSuccess: started,
+      onError: (e) => { if (consentAsked(e)) setAsking(true); else toast.error(errorText(e)) },
+    })
+  }
+  /** The dialog's choice: the run first (with the consent for this run), then, when asked, the devices included in the automatic scans. */
+  const chosen = async (c: PickChoice) => {
+    const consent = sorted.consent.map((x) => x.id)
+    try {
+      const j = await run.mutateAsync({ targets: [...sorted.go, ...(c.consent ? consent : [])], override: c.consent ? consent : undefined })
+      setAsking(false)
+      started(j)
+    } catch (e) {
+      consentAsked(e)
+      throw e
+    }
+    // a device already included and only paused needs no switch
+    if (c.include) includeAfter(sorted.consent.filter((x) => x.reason !== 'agent_address' && x.reason !== 'address_doubt').map((x) => x.id))
+  }
+  const includeAfter = (list: string[]) => {
+    if (!list.length) return
+    include.mutate({ ids: list, scan: 'on' }, { onSuccess: (r) => say.toast(r.outcome, { said: t('pick.included', { count: r.count }) }), onError: (e) => toast.error(errorText(e)) })
+  }
+  const entry = (id: string, why?: string, link?: string): PickEntry => ({ id, label: facts.get(id)?.label ?? id, ip: facts.get(id)?.ip, why, link })
   return (
     <div className={cn('grid min-w-0 gap-2', className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Button variant={variant} size={size} disabled={!q.data || !!blocked || refused} busy={run.isPending || !!ours} busyLabel={t(queued ? 'scanNow.queued' : 'scanNow.running')} aria-describedby={[describedBy, refused ? forecastId : null].filter(Boolean).join(' ') || undefined}
-          onClick={() => run.mutate(targets === 'lan' ? undefined : ids, {
-            onSuccess: (j) => {
-              setMine(j.id)
-              if (j.queued) toast.success(t('scanNow.queuedToast'), { description: j.progress?.message ?? undefined })
-              else toast.success(t('scanNow.started'))
-            },
-            onError: (e) => toast.error(errorText(e)),
-          })}>
+          onClick={press}>
           <Play />{text}
         </Button>
         {blocked && !ours ? (
@@ -115,8 +173,9 @@ function LanButton({ targets, label, variant = 'primary', size, className, showP
             <span>{blocked}</span>
             {/* a sweep that waits says for what (the box's own line: the run in its way and when it starts) */}
             {sweeping?.queued && sweeping.progress?.message ? <span>{sweeping.progress.message}</span> : null}
-            {admin && needsScope ? <ScopeButton /> : null}
-            {admin && !needsScope && disc && !disc.enabled ? <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="text-accent underline underline-offset-4">{t('scanNow.turnOnDiscovery')}</Link> : null}
+            {admin && targets === 'lan' && noRanges ? <Link to="/scans?tab=policy#scope" className="text-accent underline underline-offset-4">{t('scanNow.addNetwork')}</Link> : null}
+            {admin && targets === 'lan' && !noRanges && needsScope ? <ScopeButton /> : null}
+            {admin && !(targets === 'lan' && needsScope) && disc && !disc.enabled ? <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="text-accent underline underline-offset-4">{t('scanNow.turnOnDiscovery')}</Link> : null}
             {/* the run in the way opens from the button's own place; a row of a list (showProgress off) leaves it to the page, so a
                 list never repeats the same link on every row */}
             {sweeping && showProgress ? <Link to={runHref(sweeping.id)} className="link">{t('scanNow.openRun')}</Link> : null}
@@ -134,6 +193,13 @@ function LanButton({ targets, label, variant = 'primary', size, className, showP
           {/* not started yet: the line of what it waits for and when it starts, no step, bar, clock or last report */}
           {ours.queued ? <p className="text-meta text-muted">{ours.progress?.message ?? t('scanNow.queued')}</p> : <JobProgress progress={ours.progress} />}
         </Card>
+      ) : null}
+      {asking ? (
+        <ScanPickDialog open onOpenChange={setAsking} mode="nmap" count={ids.length} go={sorted.go} max={MAX_RUN_TARGETS}
+          consent={sorted.consent.map((x) => entry(x.id, t(`pick.consent.${x.reason}`)))}
+          blocked={sorted.blocked.map((x) => entry(x.id, t(`pick.blocked.${x.reason}`), x.reason === 'never' ? `/devices/${encodeURIComponent(x.id)}?tab=overview#scan-settings` : undefined))}
+          gentle={sorted.consent.some((x) => staysGentle(facts.get(x.id)))}
+          safety={needsScope ? q.data?.safety : null} failures={[run]} onRun={chosen} />
       ) : null}
     </div>
   )

@@ -184,7 +184,7 @@ func TestRunsAPersonsCheckDuringASweepOnAnOldWorkerGoesFirst(t *testing.T) {
 	errc := make(chan error, 1)
 	go func() { _, err := e.svc.DiscoverRanges(e.ctx()); errc <- err }()
 	held.wait(t, 1)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestRunsAPersonsSweepAndAnIdentificationRunAtOnce(t *testing.T) {
 	e.sweptBefore()
 	held := newHeld(1)
 	e.withProber(held)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestRunsScanTheLANNowGoesOnWithTheWaitingPass(t *testing.T) {
 	e.inv.set(func(s *sa.Settings) { s.Rate = 1 }) // one pass of the scope now takes more than an hour
 	again := newHeld()
 	e.withProber(again)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

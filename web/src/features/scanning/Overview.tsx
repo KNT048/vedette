@@ -53,11 +53,16 @@ function NeedsYou({ d }: { d: Scanning }) {
   const s = d.safety
   const ranges = s.scope.lan_ranges
   const cost = useScopeCost({ lan_ranges: ranges, exclusions: s.exclusions.slice(0, 400), window: { days: s.window.days, from: s.window.from, to: s.window.to }, packets_per_s: s.speed.packets_per_s }, ranges.length > 0).data
-  const scopeMissing = ranges.length === 0 || !s.scope.confirmed_at
+  // the commitment blocks every active scan; no network only means no sweep finds new devices (the included ones are still scanned)
+  const scopeMissing = !s.scope.confirmed_at
   const todos: Todo[] = []
   if (scopeMissing) {
-    todos.push({ key: 'scope', tone: 'warn', tag: t('overview.todo.blocks'), title: t(ranges.length ? 'overview.todo.confirmScope' : 'overview.todo.addScope'),
-      why: t('overview.todo.scopeWhy'), fix: admin ? <ScopeButton label={t(ranges.length ? 'overview.todo.confirmScopeButton' : 'overview.todo.addScopeButton')} /> : null })
+    todos.push({ key: 'scope', tone: 'warn', tag: t('overview.todo.blocks'), title: t('overview.todo.confirmScope'),
+      why: t('overview.todo.scopeWhy'), fix: admin ? <ScopeButton label={t('overview.todo.confirmScopeButton')} /> : null })
+  }
+  if (ranges.length === 0) {
+    todos.push({ key: 'networks', tone: 'neutral', tag: t('overview.todo.check'), title: t('overview.todo.addScope'), why: t('overview.todo.noNetworkWhy'),
+      fix: admin ? <TextLink to="/scans?tab=policy#range-input">{t('overview.todo.addScopeButton')}</TextLink> : null })
   }
   for (const e of d.engines) {
     // with no confirmed scope every engine of the LAN waits for it: the scope row says it once
@@ -74,7 +79,7 @@ function NeedsYou({ d }: { d: Scanning }) {
     todos.push({ key: 'fragile', tone: 'neutral', tag: t('overview.todo.check'), title: t('overview.todo.fragile', { count: s.fragile.devices }), why: t('overview.todo.fragileWhy'),
       fix: <TextLink to="/devices?show=fragile">{t('overview.todo.fragileFix')}</TextLink> })
   }
-  const isReview = (x: Todo) => x.key === 'fragile'
+  const isReview = (x: Todo) => x.key === 'fragile' || x.key === 'networks'
   const work = todos.filter((x) => !isReview(x))
   const review = todos.filter(isReview)
   const rows = (list: Todo[], label: string) => (

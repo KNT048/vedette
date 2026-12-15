@@ -36,6 +36,10 @@ type Decision struct {
 	// declared_by_hand, fragile_passive_only, unclassified_passive_only
 	Careful bool   // fragile or unclassified: a quarter of the rate
 	IP      string // the address the decision was made for
+	// Scope is the inventory's scope reason (inside_network, included, outside_networks, by_hand, turned_off, not_local, ...);
+	// Consentable says a person's pick may cross the refusal with consent for that device (POST /scans/runs override).
+	Scope       string
+	Consentable bool
 }
 
 // ReasonGone is the policy reason of a device deleted since the device list was read (review L6): it leaves the list.
@@ -48,6 +52,8 @@ const (
 	reasonOutOfScope = "out_of_scope"
 	reasonNoScope    = "scope_not_confirmed"
 	reasonNoIP       = "no_ip" // a device in the inventory with no address (hand-added, LLDP only) is not "outside the scope"
+	// reasonNeedsConsent: outside the automatic scope; a person's pick scans it only with their consent for it (override)
+	reasonNeedsConsent = "needs_consent"
 )
 
 // FindingRef is a finding of a device: the CVEs scan may confirm or clear on it.

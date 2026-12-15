@@ -87,7 +87,7 @@ func TestCountAPersonsAskOfAPassHoldsNowAndAfterARestart(t *testing.T) {
 			e.withProber(g)
 		}
 		if c.scanNow {
-			m, err := e.svc.StartManual(e.ctx(), "bob@example.com", nil, nil)
+			m, err := e.svc.StartManual(e.ctx(), "bob@example.com", nil, nil, nil)
 			if err != nil {
 				t.Fatalf("%s: %v", c.name, err)
 			}
@@ -120,7 +120,7 @@ func TestScanTheLANNowReplacesAShortWaitingPass(t *testing.T) {
 	e := newEnv(t, fakeOpts{}, outsideWindow)
 	e.sweptBefore()
 	old := waitingPass(t, e, run.Manual, "ann@example.com", 4*time.Hour)
-	m, err := e.svc.StartManual(e.ctx(), "bob@example.com", nil, nil)
+	m, err := e.svc.StartManual(e.ctx(), "bob@example.com", nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,16 +163,16 @@ func TestACheckThatOnlyWaitedForTheWorkerHasNotStarted(t *testing.T) {
 	e.sweptBefore()
 	g := newGate()
 	e.withProber(g)
-	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	g.wait(t, 1)
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil); err != nil {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	g.wait(t, 2) // in the person slot
-	second, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil)
+	second, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

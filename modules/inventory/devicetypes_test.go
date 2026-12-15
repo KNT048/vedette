@@ -203,7 +203,7 @@ func TestContract_TypesActAsTheirKind(t *testing.T) {
 func TestContract_ImportReadsTypeNames(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	res, err := e.svc.Import(e.ctx(), "it@acme.example", "d.csv", "name,ip,type\nphone-1,10.142.0.20,IP phone\nnote-1,10.142.0.21,notebook\nrec-1,10.142.0.22,camera_recorder\nx,10.142.0.23,fortigate\n")
+	res, err := e.svc.Import(e.ctx(), "it@acme.example", "d.csv", "name,ip,type\nphone-1,10.142.0.20,IP phone\nnote-1,10.142.0.21,notebook\nrec-1,10.142.0.22,camera_recorder\nx,10.142.0.23,fortigate\n", false)
 	if err != nil {
 		t.Fatal(err)
 	}

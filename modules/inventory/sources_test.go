@@ -52,7 +52,7 @@ func TestContract_SourcesPerDevice(t *testing.T) {
 	if !protected("192.168.30.1") {
 		t.Fatal("the sweep must leave a hand-added device out by default")
 	}
-	if vd, _ := e.svc.VulnScanPolicy(e.ctx(), hand, true); vd.Allowed || vd.Reason != inventory.ReasonDeclaredByHand {
+	if vd, _ := e.svc.VulnScanPolicy(e.ctx(), hand, true, false); vd.Allowed || vd.Reason != inventory.ReasonDeclaredByHand {
 		t.Fatalf("a pick in Scan now of a hand-added device whose scan is off (review r1 M1): %+v", vd)
 	}
 	if d := e.detail(hand); d.Asset.ScanSource != off || d.Asset.SNMPSource != off {
@@ -89,7 +89,7 @@ func TestContract_SourcesPerDevice(t *testing.T) {
 	if ev := e.ev.named(inventory.EventAssetUpdated); len(ev) != 1 || !ev[0].Data.(inventory.AssetEvent).ScanOn {
 		t.Fatalf("scan on publishes scan_on: %+v", ev)
 	}
-	if vd, _ := e.svc.VulnScanPolicy(e.ctx(), hand, false); vd.Reason == inventory.ReasonDeclaredByHand {
+	if vd, _ := e.svc.VulnScanPolicy(e.ctx(), hand, false, false); vd.Reason == inventory.ReasonDeclaredByHand {
 		t.Fatalf("scan on lifts declared_by_hand for the scheduled vulnerability scans too: %+v", vd)
 	}
 
@@ -99,11 +99,14 @@ func TestContract_SourcesPerDevice(t *testing.T) {
 			t.Fatal(err)
 		}
 		scan, snmp = policy(id)
-		if scan.Allowed || scan.Reason != inventory.ReasonRegularScanNever || !scan.Never || snmp.Allowed || snmp.Reason != inventory.ReasonSNMPOff {
+		if scan.Allowed || scan.Reason != inventory.ReasonRegularScanNever || scan.Scope != inventory.ScopeTurnedOff || scan.Never || snmp.Allowed || snmp.Reason != inventory.ReasonSNMPOff {
 			t.Fatalf("%s off: scan %+v, snmp %+v", id, scan, snmp)
 		}
-		if vd, _ := e.svc.VulnScanPolicy(e.ctx(), id, true); vd.Allowed {
-			t.Fatalf("%s off: a pick in Scan now must be refused too: %+v", id, vd)
+		if vd, _ := e.svc.VulnScanPolicy(e.ctx(), id, true, false); vd.Allowed || !vd.Consentable {
+			t.Fatalf("%s off: a pick in Scan now without consent must be refused, with consent possible: %+v", id, vd)
+		}
+		if vd, _ := e.svc.VulnScanPolicy(e.ctx(), id, true, true); !vd.Allowed {
+			t.Fatalf("%s off: a pick with the person's consent must be allowed: %+v", id, vd)
 		}
 	}
 	if !protected("192.168.30.20") {
@@ -206,8 +209,9 @@ func TestContract_SNMPOutsideLANRangesNeedsTheSwitch(t *testing.T) {
 		if d, _ := e.svc.SNMPPolicy(e.ctx(), id); !d.Allowed {
 			t.Fatalf("SNMP turned on, outside lan_ranges: %+v", d)
 		}
-		if d, _ := e.svc.ScanPolicy(e.ctx(), id); d.Allowed || d.Reason != inventory.ReasonOutOfScope {
-			t.Fatalf("the network scan keeps to lan_ranges: %+v", d)
+		// network scan on outside lan_ranges: the device is included as one, wherever its address is
+		if d, _ := e.svc.ScanPolicy(e.ctx(), id); !d.Allowed || d.Scope != inventory.ScopeIncluded {
+			t.Fatalf("a device whose network scan is on is in the automatic scope outside lan_ranges too: %+v", d)
 		}
 	}
 	if d, _ := e.svc.SNMPPolicy(e.ctx(), excl); d.Allowed || d.Reason != inventory.ReasonExcluded {

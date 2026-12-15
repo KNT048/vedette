@@ -17,6 +17,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/exec"
+	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/core/logexport"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/run"
@@ -147,6 +148,8 @@ type Service struct {
 	// curs is the engine work in progress, by run id ("" for work outside a run): one for each slot of the nmap lane at most. Stop,
 	// SettingsChanged and AssetChanged read every one of them; the lanes' admission (admit) reads which devices they check.
 	curs map[string]*running
+	// consents is a person's consent to check a device outside the automatic scope, by run id (consent.go); guarded by mu.
+	consents map[string]consentRef
 	// boundEnds is when the bound of a running service scan or nuclei job ends, by run (its Hold: boundHold).
 	boundEnds map[string]time.Time
 	// turns are the device checks the window's driver gave their turn between two batches of the pass, until they start (goesFirst).
@@ -249,6 +252,8 @@ type running struct {
 	until time.Time
 	// runID is the run whose work it is (core_run), for Settings › Scanning.
 	runID string
+	// consent is the person's consent a picked check runs with (consent.go); nil when it needs none.
+	consent *consentRef
 }
 
 // New returns the service.
@@ -381,7 +386,7 @@ func (s *Service) localPrefixes(ctx context.Context) []netip.Prefix {
 // one behind a router costs nmapargv.SweepProbes packets, more when nmap sends a silent address another round, so the
 // estimate is a floor.
 func (st Settings) sweepWarning(local []netip.Prefix) string {
-	if st.allowed() != nil || st.Rate < 1 {
+	if st.sweepAllowed() != nil || st.Rate < 1 { // no network: no sweep to warn about
 		return ""
 	}
 	sc := newScope(st)
@@ -520,8 +525,14 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 	if !ok && !picked {
 		return nil, ErrStopped
 	}
+	// A sweep batch walks the networks only; a device run is the scope of its device (decided by the inventory right before, and checked
+	// again on every change): its address is never excluded and always local, read again here.
 	sc := newScope(st)
-	if slices.ContainsFunc(targets, func(t netip.Addr) bool { return !sc.contains(t) }) {
+	if kind == nmapargv.Sweep {
+		if st.sweepAllowed() != nil || slices.ContainsFunc(targets, func(t netip.Addr) bool { return !sc.contains(t) }) {
+			return nil, ErrStopped
+		}
+	} else if slices.ContainsFunc(targets, func(t netip.Addr) bool { return sc.excluded(t) || !localnet.Addr(t.Unmap()) }) {
 		return nil, ErrStopped
 	}
 	// A device run: the device must still be at the address, read again after the targets were published (#882,
@@ -662,6 +673,9 @@ const (
 	reasonBox                 = "box"
 	reasonSNMPOff             = "snmp_off" // a person turned SNMP off for the device (SNMPPolicy only)
 	reasonExcluded            = "excluded" // the address is on the exclusion list (SNMPPolicy only: SNMP is not bound by lan_ranges)
+	// reasonNeedsConsent: the device is outside the automatic scope and a person may check it only with their consent for it
+	// (Decision.Consentable), which the check does not have: never given, or forgotten by a restart before the check started.
+	reasonNeedsConsent = "needs_consent"
 )
 
 const stoppedText = "stopped: the window closed, the scope changed or the module was turned off"
@@ -1112,14 +1126,11 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	if err != nil {
 		return stopped(err)
 	}
-	in := false
+	// The policy decided for the device at one address: the run probes that address only (the scope belongs to the device there).
 	if asset.IP.IsValid() {
 		s.setTargets(ctx, []netip.Addr{asset.IP}, st.Rate)
-		if in, err = s.inv.InScope(jctx, asset.IP); err != nil {
-			return stopped(err)
-		}
 	}
-	if !in {
+	if !asset.IP.IsValid() || dec.IP.Unmap() != asset.IP.Unmap() {
 		s.blocked(ctx, assetID, "out_of_scope")
 		return fmt.Errorf("%w: out_of_scope", ErrBlocked)
 	}
@@ -1545,12 +1556,22 @@ func gentleShape(dec Decision) nmapargv.Kind {
 // one whose kind is still unknown the versions scan (-sV, no -O) at a quarter of the rate, since the pick is the consent
 // and only -sV can tell what runs on it, while OS detection is the riskiest probe for an OT stack;
 // regular_scan=never is refused. why is the inventory's reason when nothing may run.
-func pickedPlan(dec Decision, rate int) (kind nmapargv.Kind, r int, why string) {
+func pickedPlan(dec Decision, rate int, consented bool) (kind nmapargv.Kind, r int, why string) {
 	switch {
 	case dec.Never: // "never scan" set by a person is absolute here too, even before its one gentle scan
 		return 0, 0, reasonNever
 	case dec.Allowed && !dec.FirstGentle:
 		return nmapargv.Normal, dec.Rate, ""
+	case consented && dec.Consentable: // outside the automatic scope, with the person's consent: the shape the device's kind gets
+		switch {
+		case dec.Fragile:
+			return nmapargv.Gentle, 1, ""
+		case dec.Unclassified:
+			return nmapargv.Versions, max(1, rate/4), ""
+		}
+		return nmapargv.Normal, max(1, rate), ""
+	case dec.Consentable: // a person may check it only with their consent for it, which this check does not have
+		return 0, 0, reasonNeedsConsent
 	case dec.Fragile && (dec.FirstGentle || dec.Reason == reasonFragilePassive):
 		return nmapargv.Gentle, 1, ""
 	case dec.Unclassified && (dec.FirstGentle || dec.Reason == reasonUnclassifiedPassive):
@@ -1598,6 +1619,9 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 	jctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cur := &running{cancel: cancel, asset: assetID, picked: true, runID: runIDOf(ctx)}
+	if c, ok := s.consentOf(ctx, assetID); ok {
+		cur.consent = &c
+	}
 	s.setCur(ctx, cur)
 	defer s.setCur(ctx, nil)
 	stopped := func(err error) error {
@@ -1626,7 +1650,11 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 	case err != nil:
 		return refuse("out_of_scope")
 	}
-	kind, rate, why := pickedPlan(dec, st.Rate)
+	consented := cur.consent != nil && crosses(dec, *cur.consent, true)
+	if cur.consent != nil && dec.Consentable && !consented { // the device moved since the person consented: asked again, never followed
+		return refuse("moved")
+	}
+	kind, rate, why := pickedPlan(dec, st.Rate, consented)
 	if why != "" {
 		return refuse(why)
 	}
@@ -1641,10 +1669,8 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 		return refuse("no_ip")
 	}
 	s.setTargets(ctx, []netip.Addr{asset.IP}, rate)
-	if in, err := s.inv.InScope(jctx, asset.IP); err != nil {
-		return Identification{}, stopped(err)
-	} else if !in {
-		return refuse("out_of_scope")
+	if dec.IP.Unmap() != asset.IP.Unmap() { // the policy decided for the device at another address: it moved in between
+		return refuse("moved")
 	}
 	// The box's own addresses and its decoys are never probed, whatever the device row says (BoxIPs, as SNMP does: #857);
 	// the passive-only exemption below is for the rest of ProtectedIPs.
@@ -1655,15 +1681,7 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 	if slices.Contains(box, asset.IP) {
 		return refuse(reasonBox)
 	}
-	// ProtectedIPs also holds devices discovery leaves to the passive sensors after their gentle scan, which a pick may identify: only
-	// those are let through; the box itself was refused above.
-	protected, err := s.inv.ProtectedIPs(jctx)
-	if err != nil {
-		return Identification{}, stopped(err)
-	}
-	if slices.Contains(protected, asset.IP) && dec.Reason != reasonFragilePassive && dec.Reason != reasonUnclassifiedPassive {
-		return refuse(reasonBox)
-	}
+	// A pick does not read ProtectedIPs (the sweep's list): the policy above decided for this device, and the box was refused above.
 	s.setKind(ctx, kind)
 	id, err := s.startJob(ctx, KindDevice, "scan_now", 1)
 	if err != nil {
@@ -1732,6 +1750,7 @@ func (s *Service) SettingsChanged(ctx context.Context) error {
 func (s *Service) settingsChangedFor(ctx context.Context, cur *running, st Settings, stErr error) error {
 	s.mu.Lock()
 	targets, rate, deadline, picked, external, until := slices.Clone(cur.targets), cur.rate, cur.deadline, cur.picked, cur.external, cur.until
+	sweep := cur.asset == ""
 	s.mu.Unlock()
 	if external { // an external run is not under the LAN settings
 		return nil
@@ -1740,7 +1759,11 @@ func (s *Service) settingsChangedFor(ctx context.Context, cur *running, st Setti
 		s.stopCur(cur, errSettingsUnread) // fail closed
 		return stErr
 	}
-	if err := st.allowed(); err != nil {
+	gate := st.allowed
+	if sweep { // a sweep walks the networks: none left stops it
+		gate = st.sweepAllowed
+	}
+	if err := gate(); err != nil {
 		s.stopCur(cur, settingsStop(err))
 		return nil
 	}
@@ -1755,8 +1778,9 @@ func (s *Service) settingsChangedFor(ctx context.Context, cur *running, st Setti
 		s.stopCur(cur, errRateLowered)
 		return nil
 	}
+	// A sweep batch keeps to the networks; a device run to its device's scope (checkRunOf below), and never to an excluded address.
 	sc := newScope(st)
-	if slices.ContainsFunc(targets, func(t netip.Addr) bool { return !sc.contains(t) }) {
+	if slices.ContainsFunc(targets, func(t netip.Addr) bool { return (sweep && !sc.contains(t)) || sc.excluded(t) }) {
 		s.stopCur(cur, errLeftScope)
 		return nil
 	}
@@ -1818,10 +1842,11 @@ func (s *Service) checkRunOf(ctx context.Context, cur *running, assetID string) 
 	var rate int
 	var kind nmapargv.Kind
 	var targets []netip.Addr
+	var consent *consentRef
 	match := cur != nil && cur.asset == assetID && assetID != ""
 	sweep := cur != nil && cur.asset == "" && !cur.external && assetID != "" && len(cur.targets) > 0
 	if match || sweep {
-		gentle, rate, picked, kind, weekly, targets = cur.gentle, cur.rate, cur.picked, cur.kind, cur.weekly, cur.targets
+		gentle, rate, picked, kind, weekly, targets, consent = cur.gentle, cur.rate, cur.picked, cur.kind, cur.weekly, cur.targets, cur.consent
 	}
 	s.mu.Unlock()
 	if sweep {
@@ -1851,7 +1876,9 @@ func (s *Service) checkRunOf(ctx context.Context, cur *running, assetID string) 
 	dec, err := s.inv.ScanPolicy(ctx, assetID)
 	if picked && err == nil { // a picked identification is held to its own plan: refused now, or gentler or slower than it runs
 		st, serr := s.inv.Settings(ctx)
-		kind, r, why := pickedPlan(dec, st.Rate)
+		// a person's consent holds while the device is at the address it was given for; an exclusion, ignore or never scan ends it
+		consented := consent != nil && crosses(dec, *consent, true)
+		kind, r, why := pickedPlan(dec, st.Rate, consented)
 		if serr != nil || why != "" || (kind.IsGentle() && !gentle) || r < rate {
 			s.stopCur(cur, policyStop(dec, why))
 		}

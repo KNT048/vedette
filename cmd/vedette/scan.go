@@ -114,8 +114,8 @@ func (p scanOSPages) OSShown(ctx context.Context, ids []string) (map[string]stri
 type scanInv interface {
 	Settings(ctx context.Context) (inventory.Settings, error)
 	Devices(ctx context.Context) (inventory.DeviceList, error)
-	VulnScanPolicy(ctx context.Context, assetID string, explicit bool) (inventory.ScanDecision, error)
-	VulnScanPolicies(ctx context.Context, assetIDs []string, explicit bool) (map[string]inventory.ScanDecision, error)
+	VulnScanPolicy(ctx context.Context, assetID string, explicit, consented bool) (inventory.ScanDecision, error)
+	VulnScanPolicies(ctx context.Context, assetIDs []string, explicit, consented bool) (map[string]inventory.ScanDecision, error)
 }
 
 func (s scanInventory) Scope(ctx context.Context) (scan.Scope, error) {
@@ -192,11 +192,11 @@ func (s scanInventory) Devices(ctx context.Context) ([]scan.Device, error) {
 // VulnScanPolicy is inventory's policy; Careful (fragile or unclassified, slowed even when regular scans are
 // allowed: the safe side) and the IP come from the same read as the decision. Used for the re-check of one device
 // right before its job leaves core (scan INV-1); lists use VulnScanPolicies.
-func (s scanInventory) VulnScanPolicy(ctx context.Context, assetID string, explicit bool) (scan.Decision, error) {
+func (s scanInventory) VulnScanPolicy(ctx context.Context, assetID string, explicit, consented bool) (scan.Decision, error) {
 	if s.inv == nil {
 		return scan.Decision{}, fmt.Errorf("vedette: scan: the inventory is not wired")
 	}
-	dec, err := s.inv.VulnScanPolicy(ctx, assetID, explicit)
+	dec, err := s.inv.VulnScanPolicy(ctx, assetID, explicit, consented)
 	if errors.Is(err, inventory.ErrNotFound) { // deleted since the device list was read: it leaves the list (scan review L6)
 		return scan.Decision{Reason: scan.ReasonGone}, nil
 	}
@@ -208,13 +208,13 @@ func (s scanInventory) VulnScanPolicy(ctx context.Context, assetID string, expli
 
 // VulnScanPolicies is inventory.VulnScanPolicies in chunks of inventory.MaxPolicyBatch: one settings read and
 // one query per chunk instead of one read per device. A device deleted since the list was read is absent.
-func (s scanInventory) VulnScanPolicies(ctx context.Context, assetIDs []string, explicit bool) (map[string]scan.Decision, error) {
+func (s scanInventory) VulnScanPolicies(ctx context.Context, assetIDs []string, explicit, consented bool) (map[string]scan.Decision, error) {
 	if s.inv == nil {
 		return nil, fmt.Errorf("vedette: scan: the inventory is not wired")
 	}
 	out := make(map[string]scan.Decision, len(assetIDs))
 	for c := range slices.Chunk(assetIDs, inventory.MaxPolicyBatch) {
-		m, err := s.inv.VulnScanPolicies(ctx, c, explicit)
+		m, err := s.inv.VulnScanPolicies(ctx, c, explicit, consented)
 		if err != nil {
 			return nil, err
 		}
@@ -226,7 +226,7 @@ func (s scanInventory) VulnScanPolicies(ctx context.Context, assetIDs []string, 
 }
 
 func scanDecision(dec inventory.ScanDecision) scan.Decision {
-	out := scan.Decision{Allowed: dec.Allowed, Reason: dec.Reason}
+	out := scan.Decision{Allowed: dec.Allowed, Reason: dec.Reason, Scope: dec.Scope, Consentable: dec.Consentable}
 	if dec.Allowed {
 		out.Careful, out.IP = dec.Careful, dec.IP.String()
 	}
@@ -295,7 +295,13 @@ func (i scanIdentify) Identify(ctx context.Context, assetID string) (scan.Identi
 		return scan.Identification{}, err
 	}
 	queued, granted := scan.EngineWait(ctx) // the device step shows the identification's place in nmap's queue
-	got, err := svc.IdentifyDevice(sensoractive.WithGrantNote(sensoractive.WithQueueNote(ctx, queued), granted), assetID)
+	ictx := sensoractive.WithGrantNote(sensoractive.WithQueueNote(ctx, queued), granted)
+	if asset, ip, ok := scan.ConsentOf(ctx); ok && asset == assetID { // the person consented to this device outside the automatic scope
+		if a, err := netip.ParseAddr(ip); err == nil {
+			ictx = sensoractive.WithConsent(ictx, asset, a)
+		}
+	}
+	got, err := svc.IdentifyDevice(ictx, assetID)
 	switch {
 	case errors.Is(err, sensoractive.ErrStopped) && ctx.Err() != nil: // the run's context: the person's Stop now, or the run's end
 		return scan.Identification{}, scan.ErrIdentifyStopped

@@ -230,9 +230,17 @@ detail is in its doc comment.
 
 **Devices and people**
 - **INV-4** A device added by hand: a unique IPv4, bounded name, vendor, product and version; a duplicate software is 409.
-- **INV-5** A device added by hand is not scanned or read by SNMP until a person turns that source on (see INV-37).
+- **INV-5** A device added by hand is not scanned or read by SNMP by itself until a person turns that source on (see INV-37), or an
+  administrator ticks scan when adding or importing it (`AddInput.Scan`, `Import(…, scan)`: only a local IPv4 address; 403
+  `forbidden` from another role; `AddManualDevice` never does). A person's pick may still check it with per-device consent
+  (`ScanDecision.Consentable`; sensor-active INV-21, scan INV-1). `TestContract_INV5_AddWithScanIsAnAdministratorsChoice`.
 - **INV-37** Network scan and SNMP are on, off or default per device (`scan_source`, `snmp_source`; default on for a discovered
-  device, off for one added by hand). A change is audited.
+  device, off for one added by hand; a person may set default again, which clears the stored choice). A change is audited. Network
+  scan on is the device included in the automatic scope (INV-62) at whatever address it has now; off keeps it out of every automatic
+  scan even inside a network. A join rule keeps the kept row's own network scan setting (an audit line when it drops a person's on);
+  a person's merge carries on; off on either row wins. The CSV export writes the stored values (`network_scan`, `regular_scan`); an
+  import keeps a file's off and never and never takes its on. `TestContract_INV37_ASourceGoesBackToItsDefault`,
+  `TestAJoinRuleNeverIncludesADevice`, `TestContract_INV13_ImportWithScanAndTheExportRoundTrip`.
 - **INV-56** The agent source can be switched off per device; while off, every agent's data for that device is refused.
 - **INV-55** A device's three sources (network scan, SNMP, agent) and their states are decided on the server
   (`GET /inventory/devices/{id}/sources`). The agent row says `cert_changed` (red, button: the install command again) when the
@@ -281,8 +289,9 @@ detail is in its doc comment.
   without a model it gives way to the OS or firmware the device states, then reads "<maker> device". The box is just seen on
   every read.
 - **INV-36** The name a person gives (`user_name`) is separate from the host name the network reports.
-- **INV-38** An ignored device is known, not watched: every scan and SNMP policy reads its sources as off, and its findings are
-  listed apart. Ignoring changes no stored setting, so un-ignoring restores them.
+- **INV-38** An ignored device is known, not watched: every scan and SNMP policy refuses it (the scope says `ignored` before anything
+  else a person's consent could cross), and its findings are listed apart. Ignoring changes no stored setting, so un-ignoring
+  restores them.
 - **INV-51** `DeviceRefs` says both whether a device is approved and whether it is ignored.
 - **INV-46** A device's manual-source time is when a person last entered something, never a report.
 - **INV-47** A value a person entered keeps winning; the device page says when a trusted source reads another (`detected_differs`),
@@ -300,7 +309,18 @@ detail is in its doc comment.
 **Scanning scope and safety**
 - **INV-6** LAN ranges: at most 16, each with an explicit prefix and no host bits, private (RFC 1918) or shared (100.64.0.0/10)
   only.
-- **INV-7** Turning on active scanning needs at least one range, one day and a confirmed scope (who and when are stored).
+- **INV-7** Turning on active scanning needs one day and a confirmed scope (who and when are stored); no network is valid (the
+  automatic scope is then the devices included one by one, and no sweep runs). Setup's commitment with no network turns it on.
+  `TestContract_INV7_ActiveScanNeedsScopeAndWindow`, `TestContract_INV7_SetupWithNoNetworkTurnsScanningOn`.
+- **INV-62** One function decides a device's place in the automatic scope (`ScopeOf`, `scope.go`): in order the box and its decoys
+  (`BoxIPs`), ignored, no address, an address that is not local, an exclusion, the network scan turned off; then a device included as
+  one (network scan on; paused when it is known only by its address and two cards, or a card of a device a person kept separate from
+  it, answered there within `ipTrust`: `address_doubt`; or when it is bound to an agent whose report alone moved it outside the
+  networks, `ip_agent_at`: `agent_address`), one added by hand and never turned on, then the networks. `ScanPolicy`, `VulnScanPolicy`
+  and `VulnScanPolicies` read it, so does the API's `scan_scope` on the Devices list and the device page (read in one batch for the
+  list), and the Devices search's `scan=included|off` (filtered before the list is capped). A person's merge clears the doubt; keeping
+  two devices separate does not. `TestContract_ScanScopeEqualsThePolicies`, `TestContract_AddressDoubtPausesAnIncludedAddressOnlyDevice`,
+  `TestContract_AnAddressOnlyTheAgentReportedIsPaused`.
 - **INV-8** A fragile or unclassified device is scanned lightly once when first seen, afterwards only passively.
 - **INV-32** `active` is the one store of the safety settings every LAN engine shares (window, exclusions, rates).
 
@@ -309,7 +329,8 @@ detail is in its doc comment.
   `kev:<vendor>:<product>`. An exploited-list name a curated product covers is that product's entry (its id still finds it). A product
   typed by hand is the exact exploited-list pair, else the curated or catalogue product of that name, else its own key: never every
   product of its vendor.
-- **INV-13** CSV import: at most 200 KB and 500 rows; bad rows are reported by number and valid rows still added. A Vedette export (a header with origin and last_seen) imports back whole: its product and version columns are the products a person declared on the device (`; ` between several), each added again; one the product list does not have leaves the device added with a note; its software column (what the sources read) is never read as a product; a row of it with only an IP is a device. A device without an IP is not doubled by importing the same file again: it is told apart by its host name, else the name a person gave it, else its product.
+- **INV-13** CSV import: at most 200 KB and 500 rows; bad rows are reported by number and valid rows still added; the result names
+  the created devices in file order (`ids`) and, with scan, how many it included and how many of them outside the networks. A Vedette export (a header with origin and last_seen) imports back whole: its product and version columns are the products a person declared on the device (`; ` between several), each added again; one the product list does not have leaves the device added with a note; its software column (what the sources read) is never read as a product; a row of it with only an IP is a device. A device without an IP is not doubled by importing the same file again: it is told apart by its host name, else the name a person gave it, else its product.
 - **INV-14** `AddManualDevice` runs inside the caller's transaction (feeds); its events are written in that transaction (the event
   log, core/events): announced when it commits, never when it rolls back. So are `SetupScope`'s (core's setup) and `SaveChecks`'s (scan).
 - **INV-18, INV-19, INV-21** Readers that other modules use to decide (`DevicesOfKind`, `AssetIDs`, `AddressInUse`, `AddressMap`,
@@ -327,8 +348,12 @@ detail is in its doc comment.
 - **PRE-2b / POST-2b** `ReplaceServices`, `AddServices`: a hint with a MAC or an IPv4; the device is found by MAC, then IP, or
   created unapproved; a list by address only with no agent key attaches to an existing device and creates none (INV-59), as for
   `ReplaceSoftware`.
-- **PRE-3 / POST-3** `ScanPolicy`: whether discovery may scan a device, at what rate, and why (INV-5, 7, 8); never the box.
-  `VulnScanPolicy` (PRE-3b): `explicit` only when a person picked exactly this device. POST-3c/3d: the careful and fragile flags.
+- **PRE-3 / POST-3** `ScanPolicy`: whether discovery may scan a device, at what rate, and why (INV-5, 7, 8, 62); never the box. The
+  decision names the address it was decided for (`IP`), its scope reason (`Scope`) and whether a person's pick may cross the refusal
+  with consent (`Consentable`: turned off, added by hand, outside the scope, address in doubt; never never-scan, excluded, box,
+  ignored, no or non-local address). `VulnScanPolicy` (PRE-3b): `explicit` only when a person picked exactly this device;
+  `consented` only when that person also consented to it (it crosses exactly the Consentable refusals). POST-3c/3d: the careful and
+  fragile flags.
 - **PRE-4 / POST-4** `PATCH /inventory/devices/{id}`: operator; a kind or fragile edit adds a manual observation; a name sets
   `user_name`.
 - **PRE-5 / POST-5** `PUT /inventory/settings`: admin, INV-6/7; keeps the scope confirmation when ranges do not change; emits

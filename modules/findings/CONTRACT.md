@@ -1929,6 +1929,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   committed change is always announced, a rolled-back one never is, and a write never waits for a subscriber. An event under the
   Backlog mark (`Config.Backlog`, the binary's `events.WithBaseline`) carries it in the log; a first-run summary carries the mark of
   the pass, not the backlog's.
+- **INV-62** The "why only suspected" line says how the vulnerability scan stands to the device in the words of the consent dialog
+  (`why.go` `reachText`, from scan's `Reach` through `cmd/vedette` `scanReach`): a device outside the automatic scope (outside the
+  networks or its address in doubt, added by hand, its network scan turned off) is still reached by a check a person starts once they
+  confirm it, and the line says so; an excluded address and never scan get their own words (nothing reaches them); a reason not
+  known says nothing. `TestContract_WhySuspectedSaysAPickWithConsentReachesTheDevice`, scan `TestReach_PerDevice`.
 
 ## Preconditions and postconditions
 

@@ -138,7 +138,7 @@ describe('setup bundles turn on v1 modules only', () => {
     const range = await screen.findByLabelText('Range 1')
     await u.clear(range) // the box's own network may be offered there
     await u.type(range, '192.168.10.0/24')
-    await u.click(screen.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }))
+    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     const small = (await screen.findByRole('radio', { name: /Small business/ })).closest('div')!
     const mid = screen.getByRole('radio', { name: /Mid-size business/ }).closest('div')!

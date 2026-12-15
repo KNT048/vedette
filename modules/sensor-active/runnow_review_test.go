@@ -90,7 +90,7 @@ func TestReview857_TheSweepStopsWhenItsHourIsOver(t *testing.T) {
 			d.clk.add(time.Hour + time.Minute)
 		}
 	}
-	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil); err != nil {
+	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitManual(t, d.env)
@@ -111,7 +111,7 @@ func TestReview857_ASweepFollowsTheSettingsWhileItRuns(t *testing.T) {
 			off.inv.set(func(st *sa.Settings) { st.Enabled = false })
 		}
 	}
-	if _, err := off.svc.StartManual(off.ctx(), "admin@example.com", nil, nil); err != nil {
+	if _, err := off.svc.StartManual(off.ctx(), "admin@example.com", nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitManual(t, off.env)
@@ -125,7 +125,7 @@ func TestReview857_ASweepFollowsTheSettingsWhileItRuns(t *testing.T) {
 			excl.inv.set(func(st *sa.Settings) { st.Exclusions = []string{"192.168.10.64/26"} })
 		}
 	}
-	if _, err := excl.svc.StartManual(excl.ctx(), "admin@example.com", nil, nil); err != nil {
+	if _, err := excl.svc.StartManual(excl.ctx(), "admin@example.com", nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitManual(t, excl.env)
@@ -153,7 +153,7 @@ func TestReview857_ADeviceCheckHasAnHourAndRechecksEachDevice(t *testing.T) {
 			d.inv.set(func(st *sa.Settings) { st.Exclusions = []string{"192.168.10.31"} }) // a-third leaves the scope
 		}
 	}
-	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web", "a-printer", "a-third"}, nil); err != nil {
+	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web", "a-printer", "a-third"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitManual(t, d.env)
@@ -170,20 +170,20 @@ func TestReview857_RefusalsBeforeAnythingStarts(t *testing.T) {
 	t.Parallel()
 	d := newDriven(t)
 	d.svc.Stop()
-	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web"}, nil); !errors.Is(err, sa.ErrStopped) {
+	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web"}, nil, nil); !errors.Is(err, sa.ErrStopped) {
 		t.Fatalf("module off: %v", err)
 	}
 	d.svc.Resume()
 
 	fail := errors.New("the audit log is full")
-	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, func(*sql.Tx, sa.ManualRun) error { return fail }); !errors.Is(err, fail) {
+	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil, func(*sql.Tx, sa.ManualRun) error { return fail }); !errors.Is(err, fail) {
 		t.Fatalf("a failed record: %v", err)
 	}
 	if len(d.calls()) != 0 || d.svc.Manual(t.Context()) != nil {
 		t.Fatal("a run whose record failed started")
 	}
 	var rec []sa.ManualRun
-	m, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, func(_ *sql.Tx, m sa.ManualRun) error {
+	m, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil, func(_ *sql.Tx, m sa.ManualRun) error {
 		if len(d.calls()) != 0 {
 			t.Error("a command left before the record was written")
 		}
@@ -198,11 +198,11 @@ func TestReview857_RefusalsBeforeAnythingStarts(t *testing.T) {
 	}
 	waitManual(t, d.env)
 	var soon *sa.TooSoonError
-	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil); !errors.As(err, &soon) || soon.RetryAfter <= 0 || soon.RetryAfter > sa.SweepGap {
+	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil, nil); !errors.As(err, &soon) || soon.RetryAfter <= 0 || soon.RetryAfter > sa.SweepGap {
 		t.Fatalf("a second sweep at once: %v", err)
 	}
 	d.clk.add(sa.SweepGap)
-	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil); err != nil {
+	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", nil, nil, nil); err != nil {
 		t.Fatalf("after the gap: %v", err)
 	}
 	waitManual(t, d.env)
@@ -218,7 +218,7 @@ func TestReview857_TheBoxIsNeverChecked(t *testing.T) {
 		e.inv.protected = []netip.Addr{netip.MustParseAddr("192.168.10.42")}
 	})
 	var te *sa.TargetError
-	if _, err := e.svc.StartManual(e.ctx(), "admin@example.com", []string{"a-old"}, nil); !errors.As(err, &te) || te.Reason != sa.RefuseOutOfScope || te.Detail != "box" {
+	if _, err := e.svc.StartManual(e.ctx(), "admin@example.com", []string{"a-old"}, nil, nil); !errors.As(err, &te) || te.Reason != sa.RefuseOutOfScope || te.Detail != "box" {
 		t.Fatalf("a passive-only row at the box's address: %v", err)
 	}
 	if res, err := e.svc.IdentifyDevice(e.ctx(), "a-old"); err != nil || res.Why != "box" || len(e.nm.calls(t)) != 0 {

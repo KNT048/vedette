@@ -218,14 +218,14 @@ func (s *Service) risks(ctx context.Context) (out map[string]*Risk, ok bool) {
 // Devices lists the devices for the other modules (scan, reports, honeypot, MCP): at most MaxListed rows, the counts over all of them.
 // It does not read the sources (Device.Sources nil): only the Devices page and the export need them (#855).
 func (s *Service) Devices(ctx context.Context) (DeviceList, error) {
-	return s.devices(ctx, DeviceFilter{}, false, false)
+	return s.devices(ctx, DeviceFilter{}, false, false, false)
 }
 
 // devices is Devices narrowed by the Devices search (#849): at most MaxListed of the devices f keeps, with their sources when
 // withSources and their risk markers when withRisk; the counts stay over the whole inventory (the tabs).
-func (s *Service) devices(ctx context.Context, f DeviceFilter, withSources, withRisk bool) (DeviceList, error) {
+func (s *Service) devices(ctx context.Context, f DeviceFilter, withSources, withRisk, withScope bool) (DeviceList, error) {
 	db := s.db.Reader()
-	items, riskOK, err := s.filtered(ctx, db, f, MaxListed, withSources, withRisk)
+	items, riskOK, err := s.filtered(ctx, db, f, MaxListed, withSources, withRisk, withScope)
 	if err != nil {
 		return DeviceList{}, err
 	}
@@ -281,7 +281,8 @@ func (s *Service) ToReviewIDs(ctx context.Context) ([]string, error) {
 // sources (a source filter reads them in any case) and, when withRisk, its risk marker (a risk filter needs withRisk); the box is
 // marked like any device (loadDevices has it always just seen). riskOK is false when the markers could not be read: the rows have none and a risk filter is not
 // applied (DeviceList.RiskUnavailable says so); with a risk filter that is 503 risk_unavailable instead (never every device).
-func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limit int, withSources, withRisk bool) (items []Device, riskOK bool, err error) {
+// withScope sets each row's ScanScope from one read of every device (the scan filter reads it in any case).
+func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limit int, withSources, withRisk, withScope bool) (items []Device, riskOK bool, err error) {
 	counts, err := s.findingCounts(ctx)
 	if err != nil {
 		return nil, false, err
@@ -302,7 +303,13 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 	if !withRisk {
 		f.Risks = nil
 	}
-	where, args := f.where(sources, risks)
+	var scopes map[string]ScanScope
+	if withScope || f.Scan == ScanFilterOff {
+		if scopes, err = s.scopes(ctx, db, ""); err != nil {
+			return nil, false, err
+		}
+	}
+	where, args := f.where(sources, risks, scopes)
 	if items, err = s.loadDevices(ctx, db, where, limit, args...); err != nil {
 		return nil, false, err
 	}
@@ -326,6 +333,9 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 			d.Risk = risks[d.ID]
 		}
 		d.Summary = summaryOf(d)
+		if sc, ok := scopes[d.ID]; ok && withScope {
+			d.ScanScope = &sc
+		}
 		if withSources {
 			if d.Sources = sources[d.ID]; d.Sources == nil {
 				d.Sources = []string{}
@@ -699,7 +709,7 @@ func deviceName(ctx context.Context, q querier, id string) string {
 // /inventory/devices. Only the Devices page asks for guesses; every other reader (scan, reports, honeypot, MCP, response) reads Devices
 // or Device, which never ask the host (#714 M3).
 func (s *Service) DevicesPage(ctx context.Context, f DeviceFilter) (DeviceList, error) {
-	l, err := s.devices(ctx, f, true, true)
+	l, err := s.devices(ctx, f, true, true, true)
 	if err != nil {
 		return l, err
 	}
@@ -718,6 +728,13 @@ func (s *Service) DetailPage(ctx context.Context, id string) (Detail, error) {
 		return d, err
 	}
 	s.addGuesses(ctx, []*AssetCore{&d.Asset.AssetCore})
+	scopes, err := s.scopes(ctx, s.db.Reader(), id)
+	if err != nil {
+		return d, err
+	}
+	if sc, ok := scopes[id]; ok {
+		d.Asset.ScanScope = &sc
+	}
 	risks, ok := s.risks(ctx) // the marker next to the title, the box's too
 	d.Risk = risks[id]
 	d.RiskUnavailable = !ok

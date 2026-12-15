@@ -344,6 +344,7 @@ func (s *Service) queuePendingOnce(ctx context.Context) error {
 // following the pass the schedule started), then checks the rest of the waiting devices, reads SNMP and runs the weekly scans of every port. Every
 // piece is a run: Tick queues or resumes it and waits for it. Outside a window it runs the first pass of a new box, else nothing.
 func (s *Service) Tick(ctx context.Context) error {
+	s.pruneConsents(ctx) // a queued check a person stopped never ran its Ended: its consent goes here
 	if err := s.queuePendingOnce(ctx); err != nil {
 		return err
 	}
@@ -577,6 +578,11 @@ func (s *Service) nextWaitingCheck(ctx context.Context) (string, error) {
 
 // firstPassDue says no pass was ever made on this box.
 func (s *Service) firstPassDue(ctx context.Context) (bool, error) {
+	if st, err := s.inv.Settings(ctx); err != nil {
+		return false, err
+	} else if st.sweepAllowed() != nil { // no network yet: the first pass waits for the first one
+		return false, nil
+	}
 	var n int
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM core_run WHERE module = ? AND kind = ?`, ModuleID, RunSweep).Scan(&n)
 	if err != nil {
@@ -618,6 +624,9 @@ func (s *Service) DiscoverRanges(ctx context.Context) (Result, error) {
 func (s *Service) discover(ctx context.Context, base run.Spec) (Result, error) {
 	st, err := s.permit(ctx)
 	if err != nil {
+		return Result{}, err
+	}
+	if err := st.sweepAllowed(); err != nil {
 		return Result{}, err
 	}
 	sw, err := s.liveRun(ctx, RunSweep)
@@ -813,8 +822,12 @@ func (s *Service) IdentifyDevice(ctx context.Context, assetID string) (Identific
 	}
 	lbl := s.deviceLabel(ctx, assetID)
 	got := make(chan Identification, 1)
+	consent, consented := consentFrom(ctx) // the vulnerability check's consent for this device, if the person gave one
 	work := func(ctx context.Context, x *run.Exec) (run.Result, error) {
 		s.stepStart(ctx, x, 1)
+		if consented {
+			ctx = WithConsent(ctx, consent.asset, consent.ip)
+		}
 		ident, err := s.identifyIn(ctx, assetID)
 		got <- ident
 		if err != nil && !errors.Is(err, ErrStopped) {

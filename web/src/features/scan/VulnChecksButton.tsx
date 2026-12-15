@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { toast } from 'sonner'
 import { ShieldCheck } from 'lucide-react'
 import { Card } from '@/components/common/Card'
@@ -11,7 +12,10 @@ import { useCan } from '@/lib/session'
 import { isLive, useRuns, useScanConfig, useStartRun, useTargets } from './api'
 import { vulnCount, vulnLabel, vulnNothing } from './vulnCount'
 import { runHref } from '@/features/scanning/places'
-import { useForecast } from '@/features/scanning/api'
+import { useForecast, useSetDeviceScan } from '@/features/scanning/api'
+import { CONSENT_REASONS, staysGentle, type ScanFacts } from '@/features/scanning/canScan'
+import { ScanPickDialog, type PickChoice } from '@/features/scanning/ScanPickDialog'
+import type { ScanTarget } from './types'
 import { ForecastLine, isRefused } from '@/features/scanning/ForecastLine'
 import { errorText } from '@/lib/errorText'
 
@@ -23,18 +27,24 @@ const MAX = 200
  * vulnerability checks (scan module, Preview) are on. `targets` = these devices (a device page, a selection: a person's own pick) or
  * 'lan' = every device the box may check without a person's own pick (never the box, never a fragile, unclassified or hand-added one).
  * Every such button follows the box's one rule (vulnCount): it says what the run will check ("Check 5 suspected findings on 3 devices"),
- * sends only the devices that have something to check, and with nothing to check says so and offers no run. More than 200 is said, never
- * cut. Its progress shows under the button and the run opens in Scans › History.
+ * sends only the devices that have something to check, and with nothing to check says so and offers no run. A device outside the
+ * automatic scans (needs_consent), one that cannot be checked, and in a selection one checked only on a person's own pick (fragile,
+ * not classified, the box) are named in the consent dialog (ScanPickDialog) the press opens; the box stays a person's own pick here.
+ * More than 200 is said, never cut. Its progress shows under the button and the run opens in Scans › History.
  */
-export function VulnChecksButton({ targets, size = 'sm', here = false, showProgress = true, describedBy }: { targets: string[] | 'lan'; size?: 'sm' | 'md'; /** One device's own page: the words leave out "on 1 device". */ here?: boolean; /** Show the progress card under the button (default true); off where the page already shows the run (#877 r1 L12). */ showProgress?: boolean; /** The id of a line that says what the button does. */ describedBy?: string }) {
-  const { t } = useTranslation('scan')
+export function VulnChecksButton({ targets, devices, selection = false, size = 'sm', here = false, showProgress = true, describedBy }: { targets: string[] | 'lan'; /** What the page knows of the devices (their scan_scope), for the reason a device needs consent. */ devices?: ScanFacts[]; /** A selection of the Devices list (Select all may have ticked it): a device checked only on a person's own pick is ticked by name in the dialog. */ selection?: boolean; size?: 'sm' | 'md'; /** One device's own page: the words leave out "on 1 device". */ here?: boolean; /** Show the progress card under the button (default true); off where the page already shows the run (#877 r1 L12). */ showProgress?: boolean; /** The id of a line that says what the button does. */ describedBy?: string }) {
+  const { t } = useTranslation(['scan', 'scanning'])
   const on = useModuleEnabled('scan') === true
   const can = useCan('operator')
+  const admin = useCan('admin') // a consent for devices outside the automatic scope is an administrator's (POST /scans/runs override)
   const runs = useRuns(on)
   const cfg = useScanConfig(on)
   const all = useTargets(on)
   const start = useStartRun()
+  const include = useSetDeviceScan()
+  const say = useOutcomeWords()
   const [mine, setMine] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
   // the device page's own button: what the box says a press would do now (GET /runs/forecast)
   const forecastId = useId()
   const one = here && targets !== 'lan' && targets.length === 1 ? targets[0]! : null
@@ -45,25 +55,50 @@ export function VulnChecksButton({ targets, size = 'sm', here = false, showProgr
   const of = targets === 'lan' ? (all.data?.items ?? []).filter((x) => x.kind === 'internal' && x.selectable && !x.pick_only && !x.box).map((x) => x.id) : targets
   // the box's rule: only the devices with something to check are sent (a failed read sends the pick; the box leaves them out itself)
   const c = vulnCount(all.data?.items, of)
-  const ids = c.ids
+  const sorted = sortPick(all.data?.items, c.ids, selection)
   const reading = !all.data && !all.isError
   const nothing = c.counted && of.length > 0 && c.none ? vulnNothing(t, c) : null
+  const dialog = sorted.consent.length > 0 || sorted.pick.length > 0 || (selection && sorted.blocked.length > 0)
   const blocked = !can ? t('common:needRole', { role: t('common:role.operator') })
     : cfg.data && !cfg.data.can_scan ? cfg.data.block_reason
     : live && !ours ? t('checks.otherRunning')
     : runs.data?.engine_busy ? t('start.engineBusy')
     : targets === 'lan' && all.data && of.length === 0 ? t('checks.none')
     : targets !== 'lan' && of.length === 0 ? t('start.none')
-    : ids.length > MAX ? t('start.tooMany', { max: MAX, count: ids.length }) : null
+    : !dialog && c.ids.length > MAX ? t('start.tooMany', { max: MAX, count: c.ids.length }) : null
   const refused = !blocked && isRefused(forecast)
   // with nothing to check there is no button: only why
   if (nothing && !ours) return <p role="status" className="text-meta text-muted">{nothing}</p>
-  const leftOut = c.counted && !c.none && ids.length < of.length ? t('checks.leftOut', { count: of.length - ids.length }) : null
+  const leftOut = c.counted && !c.none && c.ids.length < of.length ? t('checks.leftOut', { count: of.length - c.ids.length }) : null
+  const facts = new Map((devices ?? []).map((d) => [d.id, d]))
+  const label = (id: string) => facts.get(id)?.label ?? all.data?.items.find((x) => x.id === id)?.label ?? id
+  const ipOf = (id: string) => all.data?.items.find((x) => x.id === id)?.ip
+  const begun = (r: { id: string }) => { setMine(r.id); toast.success(t('start.started')) }
+  const press = () => {
+    if (dialog) { setAsking(true); return }
+    start.mutate({ targets: sorted.go }, { onSuccess: begun, onError: (e) => toast.error(errorText(e)) })
+  }
+  /** The dialog's choice: the run first (with the consent for this run), then, when asked, the devices included in the automatic scans. */
+  const chosen = async (ch: PickChoice) => {
+    const consent = sorted.consent
+    const r = await start.mutateAsync({ targets: [...sorted.go, ...ch.picked, ...(ch.consent ? consent : [])], override: ch.consent ? consent : undefined })
+    setAsking(false)
+    begun(r)
+    if (ch.include) includeAfter(consent.filter((id) => !isPaused(facts.get(id))))
+  }
+  const includeAfter = (list: string[]) => {
+    if (!list.length) return
+    include.mutate({ ids: list, scan: 'on' }, { onSuccess: (r) => say.toast(r.outcome, { said: t('scanning:pick.included', { count: r.count }) }), onError: (e) => toast.error(errorText(e)) })
+  }
+  const consentWhy = (id: string) => {
+    const r = facts.get(id)?.scan_scope?.reason
+    return (CONSENT_REASONS as readonly string[]).includes(r ?? '') ? t(`scanning:pick.consent.${r}`) : t('scanning:pick.consent.unknown')
+  }
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Button size={size} disabled={!!blocked || reading || refused} busy={start.isPending || !!ours} busyLabel={t('checks.running')} aria-describedby={[describedBy, refused ? forecastId : null].filter(Boolean).join(' ') || undefined}
-          onClick={() => start.mutate(ids, { onSuccess: (r) => { setMine(r.id); toast.success(t('start.started')) }, onError: (e) => toast.error(errorText(e)) })}>
+          onClick={press}>
           <ShieldCheck />{vulnLabel(t, c, here)}
         </Button>
         {blocked && !ours ? <span className="text-meta text-muted">{blocked}{live && !ours ? <> <Link to={runHref(live.id)} className="link">{t('checks.openRun')}</Link></> : null}</span>
@@ -79,6 +114,41 @@ export function VulnChecksButton({ targets, size = 'sm', here = false, showProgr
           {ours.status === 'stopping' ? null : <JobProgress progress={ours.progress} />}
         </Card>
       ) : ours ? null : mine && live === undefined && runs.data ? <p role="status" className="text-meta text-muted">{t('checks.finished')} <Link to={runHref(mine)} className="link">{t('checks.openRun')}</Link></p> : null}
+      {asking ? (
+        <ScanPickDialog open onOpenChange={setAsking} mode="vuln" count={of.length} go={sorted.go} max={MAX}
+          consent={sorted.consent.map((id) => ({ id, label: label(id), ip: ipOf(id), why: consentWhy(id) }))}
+          blocked={sorted.blocked.map((x) => ({ id: x.id, label: label(x.id), ip: ipOf(x.id), why: blockedWhy(t, x.reason), link: x.reason === 'regular_scan_never' ? `/devices/${encodeURIComponent(x.id)}?tab=overview#scan-settings` : undefined }))}
+          pick={sorted.pick.map((id) => ({ id, label: label(id), ip: ipOf(id) }))}
+          gentle={sorted.consent.some((id) => staysGentle(facts.get(id)))} canConsent={admin} failures={[start]} onRun={chosen} />
+      ) : null}
     </div>
   )
+}
+
+type T = (k: string, o?: Record<string, unknown>) => string
+const SHORT = new Set(['excluded', 'no_ip', 'ignored', 'not_local'])
+/** A target the checks cannot reach, in the dialog's short words. */
+function blockedWhy(t: T, r: string) {
+  if (r === 'regular_scan_never') return t('scanning:pick.blocked.never')
+  return SHORT.has(r) ? t(`scanning:pick.blocked.${r}`) : t(`scan:reason.${r}`)
+}
+
+/** A device already included and only paused needs no switch to be included. */
+const isPaused = (d?: ScanFacts) => d?.scan_scope?.reason === 'agent_address' || d?.scan_scope?.reason === 'address_doubt'
+
+/** The devices of a pick that have something to check, sorted for the dialog: checked as they are, outside the automatic scans
+ *  (needs_consent), never (the reason), and in a selection the ones a person ticks by name. A device the list does not hold goes:
+ *  the box decides. */
+export function sortPick(items: ScanTarget[] | undefined, ids: string[], selection: boolean) {
+  const byId = new Map((items ?? []).map((x) => [x.id, x]))
+  const out = { go: [] as string[], consent: [] as string[], blocked: [] as { id: string; reason: string }[], pick: [] as string[] }
+  for (const id of ids) {
+    const x = byId.get(id)
+    if (!x) out.go.push(id)
+    else if (x.reason === 'needs_consent') out.consent.push(id)
+    else if (!x.selectable) out.blocked.push({ id, reason: x.reason ?? 'out_of_scope' })
+    else if (selection && (x.pick_only || x.box)) out.pick.push(id)
+    else out.go.push(id)
+  }
+  return out
 }

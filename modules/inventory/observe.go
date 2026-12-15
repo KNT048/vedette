@@ -649,7 +649,7 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 				if err != nil {
 					return "", false, err
 				}
-				return hand, false, confirmIP(ctx, tx, hand, c.ip, c.seenAt)
+				return hand, false, confirmIP(ctx, tx, hand, c.ip, c.source, c.seenAt)
 			}
 			return id, false, s.claimIP(ctx, tx, o, id, c.ip, c.source, c.seenAt)
 		case !errors.Is(err, sql.ErrNoRows):
@@ -708,7 +708,7 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 					s.staleLog(ctx, id, c, "", staleHandList)
 					return "", false, nil
 				}
-				return id, false, confirmIP(ctx, tx, id, c.ip, c.seenAt)
+				return id, false, confirmIP(ctx, tx, id, c.ip, c.source, c.seenAt)
 			case fresh:
 				return id, false, nil
 			}
@@ -736,7 +736,7 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 					return "", false, err
 				}
 			}
-			return id, false, confirmIP(ctx, tx, id, c.ip, c.seenAt)
+			return id, false, confirmIP(ctx, tx, id, c.ip, c.source, c.seenAt)
 		}
 	}
 	if ok, err := s.admit(ctx, tx, c, true); !ok || err != nil {
@@ -953,7 +953,7 @@ func sweptAwayAt(ctx context.Context, tx *sql.Tx, id string, at netip.Addr, cuto
 		return false, nil
 	}
 	var f scanFacts
-	if err := f.scan(tx.QueryRowContext(ctx, `SELECT `+scanCols+` FROM inv_asset WHERE id = ?`, id)); err != nil {
+	if err := f.scan(tx.QueryRowContext(ctx, `SELECT `+scanCols+` FROM inv_asset WHERE id = ?`, cutoff, id)); err != nil {
 		return false, fmt.Errorf("inventory: read device: %w", err)
 	}
 	if at.IsValid() {
@@ -1156,7 +1156,7 @@ func (s *Service) claimIP(ctx context.Context, tx *sql.Tx, o *outbox, id string,
 		return nil
 	}
 	if cur.Valid && cur.String == ip.String() {
-		return confirmIP(ctx, tx, id, ip, seenAt)
+		return confirmIP(ctx, tx, id, ip, source, seenAt)
 	}
 	x, ok, err := extraByIP(ctx, tx, ip.String())
 	if err != nil {
@@ -1212,8 +1212,10 @@ func (s *Service) claimIP(ctx context.Context, tx *sql.Tx, o *outbox, id string,
 		}
 		return addCardAddress(ctx, tx, id, ip, source, seenAt, seenAt)
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM inv_asset WHERE ip = ?)`,
-		ip.String(), seenAt, id, ip.String())
+	// ip_agent_at: an address only the bound agent's report put there is marked, so an included device outside the networks waits for
+	// another source to confirm it (scan scope agent_address); any other source's sighting leaves it unmarked
+	res, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ?, ip_agent_at = CASE WHEN ? = 'agent' THEN ? END WHERE id = ? AND NOT EXISTS (SELECT 1 FROM inv_asset WHERE ip = ?)`,
+		ip.String(), seenAt, source, seenAt, id, ip.String())
 	if err != nil {
 		return fmt.Errorf("inventory: set IP: %w", err)
 	}
@@ -1264,9 +1266,11 @@ func secondAddress(ctx context.Context, tx *sql.Tx, id string, cur sql.NullStrin
 	return isRow && x.assetID == id && x.mainCard && confirmed.String >= x.firstSeen && confirmed.String >= store.FormatTS(now.Add(-ipTrust)), nil
 }
 
-// confirmIP records that a sighting tied the device to its address ip at seenAt (ipTrust); nothing when the device is elsewhere.
-func confirmIP(ctx context.Context, tx *sql.Tx, id string, ip netip.Addr, seenAt string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip_confirmed_at = max(coalesce(ip_confirmed_at, ''), ?) WHERE id = ? AND ip = ?`, seenAt, id, ip.String()); err != nil {
+// confirmIP records that a sighting by source tied the device to its address ip at seenAt (ipTrust); nothing when the device is
+// elsewhere. A source other than the device's agent also confirms an address the agent alone had reported (ip_agent_at).
+func confirmIP(ctx context.Context, tx *sql.Tx, id string, ip netip.Addr, source, seenAt string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip_confirmed_at = max(coalesce(ip_confirmed_at, ''), ?1),
+		ip_agent_at = CASE WHEN ?4 = 'agent' THEN ip_agent_at END WHERE id = ?2 AND ip = ?3`, seenAt, id, ip.String(), source); err != nil {
 		return fmt.Errorf("inventory: confirm the address: %w", err)
 	}
 	return nil

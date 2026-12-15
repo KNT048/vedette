@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/knt048/vedette/content/devicetypes"
+	"github.com/knt048/vedette/core/store"
 )
 
 // ScanDecision is the answer of ScanPolicy: may the box probe this device actively, and how fast.
@@ -17,11 +18,22 @@ type ScanDecision struct {
 	Allowed bool
 	Rate    int    // packets per second; 1 for the one gentle scan of a fragile device
 	Reason  string // see the Reason* constants
-	// Careful and IP are set by VulnScanPolicy only (zero from ScanPolicy). Careful: the device is fragile or its
-	// kind is still unknown, so a caller should go gently even when the decision allows the normal rate (the safe
-	// side). IP: the address the decision was made for, from the same read; zero when the decision is a refusal.
+	// Careful is set by VulnScanPolicy only (false from ScanPolicy): the device is fragile or its kind is still unknown, so a caller
+	// should go gently even when the decision allows the normal rate (the safe side). IP: the address the decision was made for, from
+	// the same read; zero when the decision is a refusal a person's consent cannot cross. A caller compares it with the address its
+	// job would use: the scope belongs to the device at that address, never to an address alone.
 	Careful bool
 	IP      netip.Addr
+	// Scope is the device's place in the automatic scope (ScopeOf's reason: inside_network, included, outside_networks, by_hand,
+	// turned_off, excluded, ...), "" from SNMPPolicy. Reason keeps the words every reader of a refusal has always shown (an address
+	// outside the networks and an excluded one are both out_of_scope there); Scope tells them apart.
+	Scope string
+	// Consentable: the refusal is one a person's explicit pick crosses with per-device consent for that run (the device's network
+	// scan turned off, added by hand, outside the automatic scope, its address in doubt), and nothing else refuses the device ("never
+	// scan" set by a person, the exclusions, the box, ignored, no or a non-local address, the switches and the commitment never cross).
+	// The inventory does not know about consent: the module that holds it (sensor-active for a person's check, scan for a
+	// vulnerability check) decides with it.
+	Consentable bool
 	// Fragile, Unclassified and Never are set by ScanPolicy only, for every device that passed origin, address and scope: the device
 	// is fragile, its kind is still unknown, a person set regular_scan=never. sensor-active's identification for Scan now picks its
 	// scan shape from them, and refuses Never.
@@ -52,7 +64,7 @@ const (
 	// network scan turned off as ReasonRegularScanNever, the words every reader of a scan refusal already shows.
 	ReasonSNMPOff = "snmp_off"
 	// ReasonExcluded: the address is on the exclusion list, which nothing active ever touches. SNMPPolicy only: SNMP is not bound by
-	// lan_ranges, so its refusal names the exclusions alone; ScanPolicy answers ReasonOutOfScope for both.
+	// lan_ranges, so its refusal names the exclusions alone; ScanPolicy answers ReasonOutOfScope for both (Scope tells them apart).
 	ReasonExcluded = "excluded"
 )
 
@@ -61,25 +73,61 @@ const (
 const (
 	SourceOn  = "on"
 	SourceOff = "off"
+	// SourceDefault is a person's choice to clear the stored setting (PUT /inventory/devices/{id}/sources): never stored itself.
+	SourceDefault = "default"
 )
 
-// ScanPolicy decides whether sensor-active and scan may probe a device (PRE-3, POST-3; INV-5, 7, 8): the box itself is never scanned,
-// nor a device whose network scan a person turned off (answered as regular_scan_never with Never set: "set to never be
-// scanned on its device page"), nor a device declared by hand until a person turns its network scan on; nothing outside lan_ranges or inside the exclusions is; a fragile device,
-// and one whose kind is still unknown (it may be fragile), gets one gentle scan when first seen and then only
-// if regular scans are allowed for it (regular_scan "never" beats the type setting; an unknown kind is in no
-// type setting); "never" means never for every kind, after the one gentle scan. The time window is the scheduler's business, not this function's.
+// ScanPolicy decides whether sensor-active may probe a device by itself (PRE-3, POST-3; INV-5, 7, 8): only a device in the automatic
+// scope (ScopeOf: inside a network, or included as a device wherever its address is now; never the box or a decoy, an ignored device,
+// an excluded or non-local address, a device whose network scan a person turned off, nor one added by hand until a person turns its
+// network scan on), with active scanning on and the scope commitment given. A fragile device, and one whose kind is still unknown
+// (it may be fragile), gets one gentle scan when first seen and then only if regular scans are allowed for it (regular_scan "never"
+// beats the type setting; an unknown kind is in no type setting); "never" means never for every kind, after the one gentle scan.
+// A refusal a person's pick may cross with consent is marked Consentable, with the device's facts (Fragile, Unclassified, Never, IP)
+// filled for the shape of that check. The time window is the scheduler's business, not this function's.
 func (s *Service) ScanPolicy(ctx context.Context, assetID string) (ScanDecision, error) {
 	f, st, err := s.scanFacts(ctx, assetID)
 	if err != nil {
 		return ScanDecision{}, err
 	}
-	if f.scanSrc == SourceOff && !f.isBox {
-		d := deny(ReasonRegularScanNever)
-		d.Never = true
-		return d, nil
+	box, err := s.BoxIPs(ctx)
+	if err != nil {
+		return ScanDecision{}, err
 	}
-	return decideActive(f, st, f.scanSrc, false), nil
+	return decideScan(f, st, box), nil
+}
+
+// decideScan is ScanPolicy's rule over the device row f: the device's own state that no switch changes (the box, ignored, no address),
+// then the box's switches, then the rest of the automatic scope, then the device's own rules (afterScope).
+func decideScan(f scanFacts, st Settings, box []netip.Addr) ScanDecision {
+	sc := ScopeOf(f, st, box)
+	refuse := func(reason string) ScanDecision {
+		d := deny(reason)
+		d.Scope = sc.Reason
+		d.Fragile, d.Unclassified, d.Never = f.fragile, f.kind == "unknown", f.regular == "never"
+		if consentReason(sc.Reason) && !d.Never {
+			d.Consentable, d.IP = true, f.addr
+		}
+		return d
+	}
+	switch {
+	case sc.Reason == ScopeBox, sc.Reason == ScopeIgnored, sc.Reason == ScopeNoIP:
+		return refuse(compatReason(sc.Reason))
+	case !st.Active.Enabled:
+		d := deny(ReasonScanningOff)
+		d.Scope = sc.Reason
+		return d
+	case st.ScopeConfirmedAt == nil:
+		d := deny(ReasonScopeNotConfirmed)
+		d.Scope = sc.Reason
+		return d
+	case !sc.On:
+		return refuse(compatReason(sc.Reason))
+	}
+	d := afterScope(st, f.kind, f.fragile, f.regular, f.firstScan)
+	d.Fragile, d.Unclassified, d.Never = f.fragile, f.kind == "unknown", f.regular == "never"
+	d.Scope, d.IP = sc.Reason, f.addr
+	return d
 }
 
 // SNMPPolicy is ScanPolicy for the SNMP reads of sensor-active: the same rules, with the device's SNMP setting in place of its
@@ -94,15 +142,15 @@ func (s *Service) SNMPPolicy(ctx context.Context, assetID string) (ScanDecision,
 	if err != nil {
 		return ScanDecision{}, err
 	}
-	if f.snmpSrc == SourceOff && !f.isBox {
+	if f.snmpSrc == SourceOff && !f.isBox { // an ignored device reads its SNMP as off (effectiveSNMP)
 		return deny(ReasonSNMPOff), nil
 	}
-	return decideActive(f, st, f.snmpSrc, true), nil
+	return decideSNMP(f, st, f.snmpSrc), nil
 }
 
-// decideActive is the policy of one active source of the box (the network scan or SNMP) for a device whose setting for that source
-// is not off: src is "on" or "" (the default). snmp: outside lan_ranges only a stored "on"; the exclusions always.
-func decideActive(f scanFacts, st Settings, src string, snmp bool) ScanDecision {
+// decideSNMP is the SNMP policy for a device whose SNMP setting is not off: src is "on" or "" (the default). Outside lan_ranges only a
+// stored "on"; the exclusions always.
+func decideSNMP(f scanFacts, st Settings, src string) ScanDecision {
 	switch {
 	case f.isBox:
 		return deny(ReasonBox)
@@ -114,12 +162,12 @@ func decideActive(f scanFacts, st Settings, src string, snmp bool) ScanDecision 
 		return deny(ReasonScanningOff)
 	case st.ScopeConfirmedAt == nil:
 		return deny(ReasonScopeNotConfirmed)
-	case snmp && st.Excluded(f.addr):
+	case st.Excluded(f.addr):
 		return deny(ReasonExcluded)
 	// Outside lan_ranges SNMP reads only a device whose SNMP a person turned on (stored "on"): a credential's scope alone,
 	// or the default "on" of a discovered device, never reaches past the LAN ranges, so no credential saved before per-device SNMP existed starts reading
 	// there by itself. Inside them the credential's scope decides, as before.
-	case snmp && !st.InScope(f.addr) && src != SourceOn, !snmp && !st.InScope(f.addr):
+	case !st.InScope(f.addr) && src != SourceOn:
 		return deny(ReasonOutOfScope)
 	}
 	d := afterScope(st, f.kind, f.fragile, f.regular, f.firstScan)
@@ -128,25 +176,30 @@ func decideActive(f scanFacts, st Settings, src string, snmp bool) ScanDecision 
 }
 
 // VulnScanPolicy decides whether the vulnerability scanner (module scan) may probe a device. It is
-// ScanPolicy without the sensor-active switch (scan has its own) and with one more input: explicit, true when a
-// person picked this very device in "Scan now" (that pick is the consent, audited by the caller).
+// ScanPolicy without the sensor-active switch (scan has its own) and with two more inputs: explicit, true when a
+// person picked this very device in "Scan now" (that pick is the consent, audited by the caller), and consented, true when that person
+// also consented to scanning it although the automatic scope leaves it out (the consent dialog: implies explicit).
 //
-// Always refused: no IP, scope not confirmed, outside lan_ranges or inside the exclusions, regular_scan=never, a network scan
-// turned off, and a device declared by hand whose network scan nobody turned on (INV-5): absolute here,
-// even with explicit; the person changes the setting first. A device declared by hand with its network scan on is scanned like a
-// discovered one.
+// Always refused: no IP, scope not confirmed, the box's decoys, an ignored device, a non-local or excluded address and
+// regular_scan=never. Outside the automatic scope (a network scan turned off, a device added by hand whose network scan nobody turned
+// on, outside the networks, an address in doubt: INV-5) it is refused unless consented, and the refusal says Consentable. A device
+// included as one, or added by hand with its network scan on, is scanned like a discovered one inside a network.
 // The box itself is refused unless explicit: a person may scan it, nothing automatic does; picked, it goes through
 // the same checks as any device and runs at the normal rate.
 // A fragile device and an unclassified one (kind unknown) are refused for schedules and the KEV rescan (explicit=false), and
 // allowed when explicit, at a quarter of the configured rate (Active.Rate, packets per second, at least 1). regular_scan=allow,
 // or a kind in regular_scan_kinds, lets a fragile or unclassified device be scanned at the normal rate without a pick (INV-8).
 // It never calls MarkFirstScan: the one gentle scan belongs to discovery.
-func (s *Service) VulnScanPolicy(ctx context.Context, assetID string, explicit bool) (ScanDecision, error) {
+func (s *Service) VulnScanPolicy(ctx context.Context, assetID string, explicit, consented bool) (ScanDecision, error) {
 	f, st, err := s.scanFacts(ctx, assetID)
 	if err != nil {
 		return ScanDecision{}, err
 	}
-	return decideVuln(f, st, explicit), nil
+	box, err := s.BoxIPs(ctx)
+	if err != nil {
+		return ScanDecision{}, err
+	}
+	return decideVuln(f, st, box, explicit, consented), nil
 }
 
 // MaxPolicyBatch is the most ids VulnScanPolicies takes; more is refused (ErrInvalid), not truncated.
@@ -154,7 +207,7 @@ const MaxPolicyBatch = 4096
 
 // VulnScanPolicies is VulnScanPolicy for many devices with one settings read and one device query. A device
 // that does not exist (deleted since the caller listed it) is absent from the map; it does not fail the batch.
-func (s *Service) VulnScanPolicies(ctx context.Context, assetIDs []string, explicit bool) (map[string]ScanDecision, error) {
+func (s *Service) VulnScanPolicies(ctx context.Context, assetIDs []string, explicit, consented bool) (map[string]ScanDecision, error) {
 	if len(assetIDs) > MaxPolicyBatch {
 		return nil, invalid("at most %d devices per policy read, got %d", MaxPolicyBatch, len(assetIDs))
 	}
@@ -167,12 +220,17 @@ func (s *Service) VulnScanPolicies(ctx context.Context, assetIDs []string, expli
 	if err != nil {
 		return nil, err
 	}
-	args := make([]any, len(assetIDs))
-	for i, id := range assetIDs {
-		args[i] = id
+	box, err := s.BoxIPs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	args := make([]any, 0, len(assetIDs)+1)
+	args = append(args, s.doubtCutoff())
+	for _, id := range assetIDs {
+		args = append(args, id)
 	}
 	// only constants and "?" placeholders are concatenated; the ids are bound
-	rows, err := db.QueryContext(ctx, `SELECT id, `+scanCols+` FROM inv_asset WHERE id IN (?`+strings.Repeat(",?", len(args)-1)+`)`, args...) //nolint:gosec // G202: see above
+	rows, err := db.QueryContext(ctx, `SELECT id, `+scanCols+` FROM inv_asset WHERE id IN (?`+strings.Repeat(",?", len(assetIDs)-1)+`)`, args...) //nolint:gosec // G202: see above
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read devices: %w", err)
 	}
@@ -183,30 +241,53 @@ func (s *Service) VulnScanPolicies(ctx context.Context, assetIDs []string, expli
 		if err := f.scan(rows, &id); err != nil {
 			return nil, fmt.Errorf("inventory: read devices: %w", err)
 		}
-		out[id] = decideVuln(f, st, explicit)
+		out[id] = decideVuln(f, st, box, explicit, consented)
 	}
 	return out, rows.Err()
 }
 
-func decideVuln(f scanFacts, st Settings, explicit bool) ScanDecision {
+// decideVuln is VulnScanPolicy's rule over the device row f. The box itself is a person's own pick (explicit): its scope is then
+// decided as any device's; its decoys never are.
+func decideVuln(f scanFacts, st Settings, box []netip.Addr, explicit, consented bool) ScanDecision {
+	explicit = explicit || consented
+	g := f
+	if f.isBox && explicit {
+		g.isBox = false
+		box = slices.DeleteFunc(slices.Clone(box), func(a netip.Addr) bool { return a == f.addr.Unmap() })
+	}
+	sc := ScopeOf(g, st, box)
+	refuse := func(reason string) ScanDecision {
+		d := deny(reason)
+		d.Scope = sc.Reason
+		return d
+	}
 	switch {
-	case f.isBox && !explicit:
-		return deny(ReasonBox)
-	case !f.addr.IsValid():
-		return deny(ReasonNoIP)
+	case sc.Reason == ScopeBox:
+		return refuse(ReasonBox)
+	case sc.Reason == ScopeNoIP:
+		return refuse(ReasonNoIP)
 	case st.ScopeConfirmedAt == nil:
-		return deny(ReasonScopeNotConfirmed)
-	case !st.InScope(f.addr):
-		return deny(ReasonOutOfScope)
-	case f.regular == "never", f.scanSrc == SourceOff: // a network scan turned off is absolute too
-		return deny(ReasonRegularScanNever)
-	case f.origin == "manual" && f.scanSrc != SourceOn: // added by hand, network scan not turned on: off, even for a pick
-		return deny(ReasonDeclaredByHand)
+		return refuse(ReasonScopeNotConfirmed)
+	case sc.Reason == ScopeIgnored, sc.Reason == ScopeNotLocal, sc.Reason == ScopeExcluded:
+		return refuse(compatReason(sc.Reason))
+	case f.regular == "never": // "never scan" is absolute, even for a pick with consent
+		return refuse(ReasonRegularScanNever)
+	case f.isBox && !sc.On: // the box is a person's own pick inside the networks only: no consent takes it past them
+		return refuse(compatReason(sc.Reason))
+	case !sc.On && !consented:
+		d := refuse(compatReason(sc.Reason))
+		d.Consentable, d.IP = consentReason(sc.Reason), f.addr
+		if !d.Consentable {
+			d.IP = netip.Addr{}
+		}
+		return d
+	case !sc.On && !consentReason(sc.Reason):
+		return refuse(compatReason(sc.Reason))
 	}
 	unclassified := f.kind == "unknown"
 	careful := f.fragile || unclassified
 	allow := func(rate int) ScanDecision {
-		return ScanDecision{Allowed: true, Rate: rate, Reason: ReasonOK, Careful: careful, IP: f.addr}
+		return ScanDecision{Allowed: true, Rate: rate, Reason: ReasonOK, Careful: careful, IP: f.addr, Scope: sc.Reason}
 	}
 	permitted := f.regular == "allow" || (f.regular == "follow" && !unclassified && slices.Contains(st.RegularScanKinds, f.kind))
 	switch {
@@ -215,31 +296,54 @@ func decideVuln(f scanFacts, st Settings, explicit bool) ScanDecision {
 	case explicit:
 		return allow(max(1, st.Active.Rate/4))
 	case unclassified && !f.fragile:
-		return deny(ReasonUnclassifiedPassiveOnly)
+		return refuse(ReasonUnclassifiedPassiveOnly)
 	}
-	return deny(ReasonFragilePassiveOnly)
+	return refuse(ReasonFragilePassiveOnly)
 }
 
 func deny(reason string) ScanDecision { return ScanDecision{Reason: reason} }
 
 // scanFacts is what the scan policies decide on besides the settings: the device row.
 type scanFacts struct {
-	addr                      netip.Addr // zero when the device has no valid IP
-	origin, kind, regular     string
-	scanSrc, snmpSrc          string // SourceOn, SourceOff or "" (the default)
+	addr                  netip.Addr // zero when the device has no valid IP
+	origin, kind, regular string
+	// scanSrc is the stored network scan setting (SourceOn, SourceOff or "", the default), as a person left it, also while the device
+	// is ignored (ignored says that); snmpSrc is the SNMP setting as the policy applies it: off while ignored.
+	scanSrc, snmpSrc          string
 	fragile, isBox, firstScan bool
+	ignored                   bool
+	// doubt: the device is known only by its address (no card, no agent) and, within ipTrust, two different cards were seen at that
+	// address, or a card of a device a person kept separate from it (inv_hand_seen). agentAddr: an agent is bound to it and the address
+	// was last moved there by that agent's report alone (ip_agent_at).
+	doubt, agentAddr bool
 }
 
-// effectiveSources is a device's scan and SNMP settings as the policies apply them: off for both while a person ignores the device
-// (#945: the stored choice of an admin is kept and comes back when the device is watched again).
-const effectiveSources = `CASE WHEN ignored_at IS NOT NULL THEN 'off' ELSE coalesce(scan_source, '') END, CASE WHEN ignored_at IS NOT NULL THEN 'off' ELSE coalesce(snmp_source, '') END`
+// effectiveSNMP is a device's SNMP setting as the SNMP policy applies it: off while a person ignores the device (#945: the stored choice
+// of an admin is kept and comes back when the device is watched again). The network scan's stored setting is read as it is: the scope
+// says ignored first (ScopeOf), so a person's consent never crosses it.
+const effectiveSNMP = `CASE WHEN ignored_at IS NOT NULL THEN 'off' ELSE coalesce(snmp_source, '') END`
 
-const scanCols = `ip, origin, kind, fragile, regular_scan, first_scan_at, is_box, ` + effectiveSources
+// doubtSQL is scanFacts.doubt of the row of inv_asset being read; ?1 is the cutoff (doubtCutoff). A person's merge deletes the kept
+// device's sightings (so it clears); keeping the two devices separate does not.
+const doubtSQL = `(inv_asset.mac IS NULL AND inv_asset.agent_key IS NULL AND (
+	(SELECT count(DISTINCT h.mac) FROM inv_hand_seen h WHERE h.asset_id = inv_asset.id AND h.last_seen >= ?1) >= 2
+	OR EXISTS (SELECT 1 FROM inv_hand_seen h JOIN inv_separate p ON inv_asset.id IN (p.a, p.b)
+		JOIN inv_asset o ON o.id = CASE WHEN p.a = inv_asset.id THEN p.b ELSE p.a END
+		WHERE h.asset_id = inv_asset.id AND h.last_seen >= ?1
+		AND (o.mac = h.mac OR EXISTS (SELECT 1 FROM inv_asset_address x WHERE x.asset_id = o.id AND x.mac = h.mac)))))`
+
+// scanCols are the columns scanFacts reads. Its first bound parameter, ?1, is the cutoff of doubtSQL: a query that reads them binds it
+// first (doubtCutoff), and its own "?" are numbered after it.
+const scanCols = `ip, origin, kind, fragile, regular_scan, first_scan_at, is_box, coalesce(scan_source, ''), ` + effectiveSNMP +
+	`, ignored_at IS NOT NULL, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL`
+
+// doubtCutoff is the first parameter of scanCols: the sightings at a device's address that count for doubt are those since ipTrust.
+func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ipTrust)) }
 
 // scan reads scanCols, after any leading destinations (the id of a batch row).
 func (f *scanFacts) scan(r interface{ Scan(...any) error }, lead ...any) error {
 	var ip, firstScan sql.NullString
-	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc)...); err != nil {
+	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.doubt, &f.agentAddr)...); err != nil {
 		return err
 	}
 	f.kind = devicetypes.ActsAs(f.kind) // the policies are keyed on the 13 kinds; a type acts as one of them
@@ -253,7 +357,7 @@ func (f *scanFacts) scan(r interface{ Scan(...any) error }, lead ...any) error {
 func (s *Service) scanFacts(ctx context.Context, assetID string) (scanFacts, Settings, error) {
 	db := s.db.Reader()
 	var f scanFacts
-	err := f.scan(db.QueryRowContext(ctx, `SELECT `+scanCols+` FROM inv_asset WHERE id = ?`, assetID))
+	err := f.scan(db.QueryRowContext(ctx, `SELECT `+scanCols+` FROM inv_asset WHERE id = ?`, s.doubtCutoff(), assetID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return f, Settings{}, ErrNotFound
 	} else if err != nil {
@@ -268,7 +372,7 @@ func (s *Service) scanFacts(ctx context.Context, assetID string) (scanFacts, Set
 // and a fragile or unclassified one after its first gentle scan. f.kind is the kind it acts as. The sweep never confirms such a device at
 // its address, so its silence there says nothing (resolve, #829).
 func sweepSkips(st Settings, f scanFacts) bool {
-	return f.isBox || (f.origin == "manual" && f.scanSrc != SourceOn) || f.scanSrc == SourceOff || f.regular == "never" || (f.firstScan && !afterScope(st, f.kind, f.fragile, f.regular, f.firstScan).Allowed)
+	return f.isBox || f.ignored || (f.origin == "manual" && f.scanSrc != SourceOn) || f.scanSrc == SourceOff || f.regular == "never" || (f.firstScan && !afterScope(st, f.kind, f.fragile, f.regular, f.firstScan).Allowed)
 }
 
 // afterScope is the rest of the policy once the device is known to be scannable by origin, address and scope.

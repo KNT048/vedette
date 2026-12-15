@@ -40,7 +40,7 @@ func TestForecastDeviceCheckNowAfterAndTheSameSentenceAsThePress(t *testing.T) {
 		t.Fatal("a forecast wrote something")
 	}
 
-	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestForecastDeviceCheckNowAfterAndTheSameSentenceAsThePress(t *testing.T) {
 	if err != nil || f.Starts != run.StartsAfter || f.Reason == nil || *f.Reason != run.ReasonSameDevice || f.After == nil || f.After.ID != first.ID {
 		t.Fatalf("the same device: %+v, %v", f, err)
 	}
-	again, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-web"}, nil)
+	again, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-web"}, nil, nil)
 	if err != nil || again.ID != first.ID || again.Progress == nil || again.Progress.Message == nil || f.Message != *again.Progress.Message {
 		t.Fatalf("the press of the same device answers %+v (%v), the forecast %q", again, err, f.Message)
 	}
@@ -58,7 +58,7 @@ func TestForecastDeviceCheckNowAfterAndTheSameSentenceAsThePress(t *testing.T) {
 	if f, err = e.svc.ForecastCheck(e.ctx(), "bob@example.com", "a-printer"); err != nil || f.Starts != run.StartsNow {
 		t.Fatalf("the person slot is free: %+v, %v", f, err)
 	}
-	if _, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-printer"}, nil); err != nil {
+	if _, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-printer"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 2)
@@ -70,7 +70,7 @@ func TestForecastDeviceCheckNowAfterAndTheSameSentenceAsThePress(t *testing.T) {
 	if f.WaitS == nil && f.Message == "" {
 		t.Fatalf("no line: %+v", f)
 	}
-	second, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-third"}, nil)
+	second, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-third"}, nil, nil)
 	if err != nil || !second.Queued || second.Progress == nil || second.Progress.Message == nil || f.Message != *second.Progress.Message {
 		t.Fatalf("the press answers %+v (%v), the forecast %q", second, err, f.Message)
 	}
@@ -87,8 +87,9 @@ func TestForecastDeviceCheckRefusesWhatThePressRefuses(t *testing.T) {
 		e.inv.assets["a-never"] = netip.MustParseAddr("192.168.10.40")
 		e.inv.decision["a-never"] = sa.Decision{Never: true, Reason: "regular_scan_never"}
 		e.inv.assets["a-hand"] = netip.MustParseAddr("192.168.10.41")
-		e.inv.decision["a-hand"] = sa.Decision{Reason: "declared_by_hand"}
+		e.inv.decision["a-hand"] = sa.Decision{Reason: "declared_by_hand", Scope: "by_hand", Consentable: true}
 		e.inv.assets["a-box"] = netip.MustParseAddr("192.168.10.42")
+		e.inv.decision["a-box"] = sa.Decision{Reason: "box", Scope: "box"}
 		e.inv.protected = []netip.Addr{netip.MustParseAddr("192.168.10.42")}
 		e.inv.assets["a-noip"] = netip.Addr{}
 		e.inv.st.Exclusions = []string{"192.168.10.30"}
@@ -96,7 +97,7 @@ func TestForecastDeviceCheckRefusesWhatThePressRefuses(t *testing.T) {
 	before := writes(e)
 	same := func(target string) {
 		t.Helper()
-		_, pressed := e.svc.StartManual(e.ctx(), "admin@example.com", []string{target}, nil)
+		_, pressed := e.svc.StartManual(e.ctx(), "admin@example.com", []string{target}, nil, nil)
 		_, forecast := e.svc.ForecastCheck(e.ctx(), "admin@example.com", target)
 		var a, b *sa.TargetError
 		switch {
@@ -141,11 +142,11 @@ func TestForecastLANSweepAfterBusyAndTooSoon(t *testing.T) {
 	if f, err := e.svc.ForecastSweep(e.ctx(), "ann@example.com"); err != nil || f.Starts != run.StartsNow {
 		t.Fatalf("a free scanner: %+v, %v", f, err)
 	}
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil); err != nil {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 1)
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil); err != nil {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 2)
@@ -157,7 +158,7 @@ func TestForecastLANSweepAfterBusyAndTooSoon(t *testing.T) {
 	if writes(e) != before {
 		t.Fatal("a forecast wrote something")
 	}
-	sweep, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
+	sweep, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, nil)
 	if err != nil || !sweep.Queued || sweep.Progress == nil || sweep.Progress.Message == nil || f.Message != *sweep.Progress.Message {
 		t.Fatalf("the press answers %+v (%v), the forecast %q", sweep, err, f.Message)
 	}
@@ -165,7 +166,7 @@ func TestForecastLANSweepAfterBusyAndTooSoon(t *testing.T) {
 	if _, err := e.svc.ForecastSweep(e.ctx(), "ann@example.com"); !errors.Is(err, sa.ErrSlotBusy) {
 		t.Fatalf("a sweep going on: %v, want ErrSlotBusy", err)
 	}
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil); !errors.Is(err, sa.ErrSlotBusy) {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, nil); !errors.Is(err, sa.ErrSlotBusy) {
 		t.Fatalf("the press of a sweep going on: %v", err)
 	}
 	close(held.release)
@@ -173,7 +174,7 @@ func TestForecastLANSweepAfterBusyAndTooSoon(t *testing.T) {
 
 	var soon *sa.TooSoonError
 	_, forecast := e.svc.ForecastSweep(e.ctx(), "ann@example.com")
-	_, press := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
+	_, press := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil, nil)
 	var pressSoon *sa.TooSoonError
 	if !errors.As(forecast, &soon) || soon.RetryAfter <= 0 || soon.RetryAfter > sa.SweepGap || !errors.As(press, &pressSoon) {
 		t.Fatalf("a second sweep at once: forecast %v, press %v", forecast, press)
@@ -190,7 +191,7 @@ func TestForecastDeviceCheckWaitsForAScanWorkerThatHasNotReported(t *testing.T) 
 	if err != nil || f.Starts != run.StartsAfter || f.Reason == nil || *f.Reason != run.ReasonScannerRestarting {
 		t.Fatalf("forecast %+v, %v", f, err)
 	}
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil || m.Progress == nil || m.Progress.Message == nil || f.Message != *m.Progress.Message {
 		t.Fatalf("the press answers %+v (%v), the forecast %q", m, err, f.Message)
 	}

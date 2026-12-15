@@ -377,3 +377,9 @@ Cannot (tier core). Removing `core` = no binary any more.
 
 ## Modifying: `conn.Service.DeviceMerged`, `DeviceDeleted` (core/lifecycle)
 - **inventory** calls them inside its merge or delete transaction (registered in `cmd/vedette/devicelifecycle.go`): write only through `tx`; an error rolls the inventory's write back. They change only `core_connection.asset_id`, never a field of the fingerprint, so a pending response request is not made `connection_changed` by a merge.
+
+## Modifying: the nmap run route's consent and refusals (`DiscoveryRunner.Run`'s `override`, `RunConsent.Consented`, `runError`; INV-40 (4))
+- **sensor-active** `StartManual` (INV-21) through `cmd/vedette/scanning.go` `discoveryRunner` and `discoveryErr` (`ErrNoRanges` → `core.ErrNoRanges`).
+- **The forecast** (`DiscoveryRefusal`) answers the same codes; `docs/API_CONVENTIONS.md` 3.3 catalogues them (`TestEveryErrorCodeOfCoreIsCatalogued`).
+- **Setup** (`parseLan`): zero networks is valid; the inventory's `SetupScope` then turns active scanning on with the commitment.
+

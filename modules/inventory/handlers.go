@@ -27,6 +27,15 @@ func NewHandlers(svc *Service) *Handlers { return &Handlers{svc: svc} }
 // convert re-reads v, through its JSON form, as the generated type T.
 func convert[T any](v any) (*T, error) { return apijson.Into[T](v) }
 
+// adminForScan refuses scan=true from anyone but an administrator (403 forbidden): adding and importing devices are an operator's,
+// turning a device's network scan on is an administrator's (PUT /inventory/devices/{id}/sources).
+func adminForScan(ctx context.Context, scan bool) error {
+	if p, ok := server.PrincipalFrom(ctx); scan && (!ok || p.Role != routes.Admin) {
+		return apierr.Forbidden()
+	}
+	return nil
+}
+
 // actor is the signed-in user's email; the route table guarantees a principal on these routes.
 func actor(ctx context.Context) (string, error) {
 	p, ok := server.PrincipalFrom(ctx)
@@ -75,6 +84,7 @@ func (h *Handlers) InventoryGetInventoryDevices(ctx context.Context, p oas.Inven
 	if f.Software, err = SoftwareWords(p.Software.Value); err != nil {
 		return nil, err
 	}
+	f.Scan = string(p.Scan.Value) // included, off or "" (the schema checked it)
 	l, err := h.svc.DevicesPage(ctx, f)
 	if err != nil {
 		return nil, err
@@ -106,11 +116,16 @@ func (h *Handlers) InventoryPostInventoryDevices(ctx context.Context, req *oas.I
 	if err != nil {
 		return nil, err
 	}
+	scan := req.Scan.Or(false)
+	if err := adminForScan(ctx, scan); err != nil {
+		return nil, err
+	}
 	var r AddResult
 	o, err := h.svc.withOutcome(ctx, who, nil, func(ctx context.Context) error {
 		var err error
 		r, err = h.svc.AddDevice(ctx, who, AddInput{
 			CatalogID: req.CatalogID.Or(""), Vendor: req.Vendor.Or(""), Product: req.Product.Or(""), Version: req.Version.Or(""), Name: req.Name.Or(""), IP: req.IP.Or(""),
+			Scan: scan,
 		})
 		return err
 	})
@@ -559,7 +574,11 @@ func (h *Handlers) InventoryPostInventoryImport(ctx context.Context, req *oas.In
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.svc.Import(ctx, who, req.Filename, req.Text)
+	scan := req.Scan.Or(false)
+	if err := adminForScan(ctx, scan); err != nil {
+		return nil, err
+	}
+	r, err := h.svc.Import(ctx, who, req.Filename, req.Text, scan)
 	if err != nil {
 		return nil, err
 	}

@@ -46,7 +46,7 @@ func TestForecastRunWaitsBehindACheckAndIsTheSentenceOfTheQueuedRun(t *testing.T
 	if got := [3]int{r.count(`SELECT count(*) FROM core_run`), r.count(`SELECT count(*) FROM core_audit`), r.count(`SELECT count(*) FROM core_run_log`)}; got != before {
 		t.Fatalf("runs, audit rows and log lines %v before, %v after the forecasts", before, got)
 	}
-	second, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-nas02"})
+	second, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-nas02"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestForecastRunRefusesWhatThePressRefuses(t *testing.T) {
 	r.giveCheck("a-web01")
 	same := func(ids []string, status int, code string) {
 		t.Helper()
-		_, pressed := r.svc.StartRun(r.ctx(), "it@acme.example", ids)
+		_, pressed := r.svc.StartRun(r.ctx(), "it@acme.example", ids, nil)
 		_, forecast := r.svc.ForecastRun(r.ctx(), "it@acme.example", ids)
 		wantAPI(t, pressed, status, code)
 		wantAPI(t, forecast, status, code)

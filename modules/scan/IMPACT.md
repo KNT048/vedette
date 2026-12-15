@@ -7,7 +7,7 @@
 
 ## Modifying: `DeviceChanged`, `Service.dev`, the per-device context of `scanTarget`
 - **cmd/vedette** `wiring.go` subscribes `inventory.asset.updated` (module on). A device's part stops alone (`noteTurnedOff`); the run's `status` stays `done`. Dropping the per-device context makes a scan turned off on the device page keep running until the run ends, which the Sources card says does not happen.
-- **inventory** `VulnScanPolicy` (INV-37): a hand-added device whose network scan is off is refused even when picked; `targetReason` lists it as `regular_scan_never`.
+- **inventory** `VulnScanPolicy` (INV-37, INV-62): a device outside the automatic scope (network scan off, added by hand, outside the networks, address in doubt) is refused unless the person consented to it (`consented`); the target list says `needs_consent` for it, and `DeviceChanged` re-reads it with the run's consent (`devRun.consented`).
 
 ## Modifying: the shared window, rate and exclusions (`Inventory.Checks`, `settings`, `Engine`; INV-16)
 - **inventory** owns the values (INV-32; `safety.go`): `PUT /scans/config` writes there through `SaveChecks`; Scans › Scan policy (`PUT /scanning/safety`) writes the same keys, and each publishes `inventory.settings.changed`, so a change there moves nuclei's window, speed and exclusions too (the scheduled check reads the window through core/schedule's `ScanWindow`, `cmd/vedette/schedules.go`).
@@ -108,3 +108,9 @@
 ## Modifying: the module's events (core/events, the event log)
 
 - `Publisher` is `Publish(ctx, ...events.Event)`. `SharedChecks.Settle` is gone: the inventory writes its event in `SaveConfig`'s transaction. `cmd/vedette` records a new KEV entry for scan after findings matched its devices (`Bus.WaitFor`), and `scanIdentify` waits for findings the same way (INV-13).
+
+## Modifying: a person's consent in Scan now (`override`, `runSpec.overridden`, `devRun.consented`, `WithConsent`/`ConsentOf`, `needs_consent`)
+- **inventory** `VulnScanPolicy`/`VulnScanPolicies(…, explicit, consented)`: consent crosses exactly the refusals the policy marks `Consentable`.
+- **sensor-active** identifies a consented device through the wiring (`cmd/vedette/scan.go` `scanIdentify` turns `ConsentOf` into sensor-active's `WithConsent`); without it the identification is refused `needs_consent`.
+- **The audit**: one `scan.pick` row per consented device, before the commit that lets the run start. Schedules and KEV rescans never set `overridden`.
+- **The SPA**: the consent dialog sends `override` (`web/src/features/scan`); `ScanTarget.reason` `needs_consent` is its group.

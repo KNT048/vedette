@@ -23,12 +23,12 @@ func (f *fakeScanInv) Devices(context.Context) (inventory.DeviceList, error) {
 	f.devices++
 	return inventory.DeviceList{}, nil
 }
-func (f *fakeScanInv) VulnScanPolicy(context.Context, string, bool) (inventory.ScanDecision, error) {
+func (f *fakeScanInv) VulnScanPolicy(context.Context, string, bool, bool) (inventory.ScanDecision, error) {
 	f.policy++
 	return inventory.ScanDecision{Allowed: true, Rate: 12, Reason: inventory.ReasonOK, Careful: true, IP: netip.MustParseAddr("192.168.10.20")}, nil
 }
 
-func (f *fakeScanInv) VulnScanPolicies(_ context.Context, ids []string, _ bool) (map[string]inventory.ScanDecision, error) {
+func (f *fakeScanInv) VulnScanPolicies(_ context.Context, ids []string, _, _ bool) (map[string]inventory.ScanDecision, error) {
 	f.batches = append(f.batches, ids)
 	out := map[string]inventory.ScanDecision{}
 	for _, id := range ids {
@@ -48,7 +48,7 @@ func TestScanAdapterVulnScanPoliciesBatches(t *testing.T) {
 		ids[i] = fmt.Sprintf("a-%d", i)
 	}
 	ids[5] = "a-gone"
-	m, err := scanInventory{inv: f}.VulnScanPolicies(t.Context(), ids, false)
+	m, err := scanInventory{inv: f}.VulnScanPolicies(t.Context(), ids, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestScanAdapterVulnScanPoliciesBatches(t *testing.T) {
 
 func TestScanAdapterVulnScanPolicyIsOneRead(t *testing.T) {
 	f := &fakeScanInv{}
-	d, err := scanInventory{inv: f}.VulnScanPolicy(t.Context(), "a-1", true)
+	d, err := scanInventory{inv: f}.VulnScanPolicy(t.Context(), "a-1", true, false)
 	if err != nil || !d.Allowed || !d.Careful || d.IP != "192.168.10.20" {
 		t.Fatalf("%+v, %v", d, err)
 	}

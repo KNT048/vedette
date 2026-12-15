@@ -1,14 +1,13 @@
 import { clockIn, dayOf, fmtDayMonth, fmtTime } from '@/lib/format'
-import { inRanges } from './AddToScopeDialog'
 
 /** The scan window as GET /scanning gives it (safety.window, scope and the discovery engine's next opening). */
 export type FirstCheckInput = {
-  /** The device's address. */
-  ip: string
+  /** The device is in the automatic scope (its scan_scope.on, decided on the server). */
+  inScope: boolean
   /** safety.window */
   window: { days: number[]; from: string; to: string; time_zone: string }
-  /** safety.scope */
-  scope: { lan_ranges: string[]; confirmed_at: string | null }
+  /** safety.scope: the commitment */
+  scope: { confirmed_at: string | null }
   /** The discovery engine: on or off, and the next time a window opens (null: none). */
   discovery: { enabled: boolean; next_run_at: string | null } | null
   now: Date
@@ -41,7 +40,7 @@ export function windowOpen(w: FirstCheckInput['window'], now: Date): boolean {
 export function firstCheck(i: FirstCheckInput): FirstCheck {
   if (i.discovery && !i.discovery.enabled) return { when: 'waiting', why: 'off' }
   if (!i.scope.confirmed_at) return { when: 'waiting', why: 'scope' }
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(i.ip) && !inRanges(i.ip, i.scope.lan_ranges)) return { when: 'waiting', why: 'outside' }
+  if (!i.inScope) return { when: 'waiting', why: 'outside' }
   if (windowOpen(i.window, i.now)) return { when: 'now' }
   const next = i.discovery?.next_run_at
   if (!next) return { when: 'next' }

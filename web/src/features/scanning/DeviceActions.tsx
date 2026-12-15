@@ -1,141 +1,60 @@
-import { useId, useState } from 'react'
-import { Link } from 'react-router'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/input'
 import type { DeviceRow } from '@/features/inventory/types'
-import { deviceRefusal, useDeviceButtons, type ScanFacts, type VulnButton } from './canScan'
-import { useTargets } from '@/features/scan/api'
+import { factsOf, useDeviceButtons, type ScanFacts, type VulnButton } from './canScan'
 import { VulnChecksButton } from '@/features/scan/VulnChecksButton'
-import { useModuleEnabled } from '@/lib/modules'
-import { useScanning } from './api'
 import { useVulnCheckable, vulnLabel, vulnWords } from '@/features/scan/vulnCount'
 import { ScanNowButton } from './ScanNow'
 
-// The rule moved to canScan.ts, shared with the finding page and the device page's fragile line
-type Facts = ScanFacts
-const nmapRefusal = deviceRefusal
-
-/** "Not in Scan selected: the Vedette box, 2 added by hand." (#877): what a button left out of the selection, and why. */
-function useLeftOut() {
-  const { t } = useTranslation('scanning')
-  return (why: string[], kind: 'nmap' | 'vuln') => {
-    if (!why.length) return null
-    const n = new Map<string, number>()
-    for (const w of why) n.set(w, (n.get(w) ?? 0) + 1)
-    return t(`selection.${kind}.leftOut`, { list: [...n].map(([w, c]) => t(`selection.${kind}.${w}`, { count: c })).join(', ') })
-  }
-}
-
 /** #850 H3, slot `devices.actions` of the Devices list: "Scan selected (N)" with a selection, "Scan the LAN now" always, and while
- *  the vulnerability checks are on "Run vulnerability checks on selected (N)" (#877). Select all ticks every row, the box and
- *  devices added by hand included, while the server refuses a whole run for one of them: each button sends only the devices it may
- *  check and says how many it left out and why (#877). */
+ *  the vulnerability checks are on "Run vulnerability checks on selected (N)" (#877). Each selection button counts every ticked
+ *  device: a device that needs the person's consent, or that will not be scanned, is named in the consent dialog the press opens
+ *  (ScanPickDialog), never dropped in silence. */
 export function DevicesActions({ selectedIds, selected, clearSelection }: { selectedIds: string[]; selected: DeviceRow[]; clearSelection: () => void }) {
   const { t } = useTranslation('scanning')
-  const safety = useScanning().data?.safety
-  const leftOut = useLeftOut()
   void clearSelection // the selection stays: the person sees what was sent while it runs
-  const rows = new Map(selected.map((d) => [d.id, d]))
-  const ok: string[] = []
-  const why: string[] = []
-  for (const id of selectedIds) {
-    const d = rows.get(id)
-    const r = d ? nmapRefusal(d, safety) : null // a row not read yet: the server decides
-    if (r) why.push(r)
-    else ok.push(id)
-  }
-  const note = leftOut(why, 'nmap')
+  const facts = selected.map(factsOf)
   return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-start gap-3">
-        {ok.length ? <ScanNowButton targets={ok} size="sm" label={t('scanNow.selected', { count: ok.length })} /> : null}
-        <ScanNowButton targets="lan" size="sm" variant="secondary" forecast />
-        {selectedIds.length ? <SelectedVulnChecks selectedIds={selectedIds} /> : null}
-      </div>
-      {note ? <p className="text-meta text-muted" role="status">{note}</p> : null}
-    </div>
-  )
-}
-
-/**
- * #877: the hand pick for several devices (a KEV rescan's "N devices need a hand pick on Devices"): POST /scans/runs
- * with the selection. Devices checked only on a person's own pick (fragile, unclassified, added by hand, the box) are never sent
- * because a box was ticked by Select all: each one is ticked here, by name (scan contract: "not with Select all"). Devices the
- * scan refuses (never scan, no IP, outside the scope) are left out with the reason.
- */
-function SelectedVulnChecks({ selectedIds }: { selectedIds: string[] }) {
-  const { t } = useTranslation('scanning')
-  const on = useModuleEnabled('scan') === true
-  const targets = useTargets(on)
-  const leftOut = useLeftOut()
-  const id = useId()
-  const [picked, setPicked] = useState<Set<string>>(new Set())
-  if (!on || !targets.data) return null
-  const byId = new Map(targets.data.items.map((x) => [x.id, x]))
-  const ok: string[] = []
-  const pick: { id: string; label: string }[] = []
-  const why: string[] = []
-  for (const sid of selectedIds) {
-    const x = byId.get(sid)
-    if (!x || !x.selectable) why.push(x?.reason ?? 'out_of_scope')
-    else if (x.pick_only || x.box) pick.push({ id: sid, label: x.label })
-    else ok.push(sid)
-  }
-  const send = [...ok, ...pick.filter((p) => picked.has(p.id)).map((p) => p.id)]
-  const note = leftOut(why, 'vuln')
-  return (
-    <div className="grid gap-2">
-      {send.length ? <VulnChecksButton targets={send} /> : null}
-      {pick.length ? (
-        <fieldset className="grid gap-1.5">
-          <legend className="text-meta text-muted">{t('selection.vuln.handPick', { count: pick.length })}</legend>
-          {pick.map((p) => (
-            <span key={p.id} className="inline-flex items-center gap-2">
-              <Checkbox id={`${id}-${p.id}`} checked={picked.has(p.id)} onCheckedChange={(v) => setPicked((s) => { const n = new Set(s); if (v === true) n.add(p.id); else n.delete(p.id); return n })} />
-              <Label htmlFor={`${id}-${p.id}`} className="font-normal">{p.label}</Label>
-            </span>
-          ))}
-        </fieldset>
-      ) : null}
-      {note ? <p className="text-meta text-muted" role="status">{note}</p> : null}
+    <div className="flex flex-wrap items-start gap-3">
+      {selectedIds.length ? <ScanNowButton targets={selectedIds} devices={facts} size="sm" label={t('scanNow.selected', { count: selectedIds.length })} /> : null}
+      <ScanNowButton targets="lan" size="sm" variant="secondary" forecast />
+      {selectedIds.length ? <VulnChecksButton targets={selectedIds} devices={facts} selection /> : null}
     </div>
   )
 }
 
 /** #850 H3, slot `device.actions` of the device page: "Check this device now" (nmap identification), and "Run vulnerability
- *  checks now" while the vulnerability checks (Preview) are on. A device the nmap check always refuses (the box, added
- *  by hand, never scan, no IP, outside the scope) gets the reason instead of a button that can only fail (#877).
- *  He could not tell the two apart. Each button has one line under it: what it does, what it does not, how long. They
- *  stay two buttons: the vulnerability check sends exploit checks to the device and is a person's own pick, the device
+ *  checks now" while the vulnerability checks (Preview) are on. A device a pick can never reach (the box, no IP, ignored, not local,
+ *  excluded, never scan) gets the reason instead of a button that can only fail (#877); a device outside the automatic scans keeps
+ *  its buttons, and the press asks for the person's consent first. Each button has one line under it: what it does, what it does not,
+ *  how long. They stay two buttons: the vulnerability check sends exploit checks to the device and is a person's own pick, the device
  *  check only identifies it; one merged button would hide that difference. */
-export function DeviceActions({ assetId, asset: d }: { assetId: string; /** The device page's own read (no second read of it here). */ asset?: Facts & { ignored_at?: string | null } }) {
+export function DeviceActions({ assetId, asset }: { assetId: string; /** The device page's own read (no second read of it here). */ asset?: Parameters<typeof factsOf>[0] }) {
   const { t } = useTranslation('scanning')
   const hint = useId()
+  const d = asset ? factsOf(asset) : undefined
   const { identify: r, vuln } = useDeviceButtons(assetId, d)
   // one cause is said once: a device that can be neither identified nor checked for the same reason (no address) gets one note
-  if (r && r !== 'manual' && r === vuln) return <p className="text-meta text-muted">{t(`selection.device.both.${r}`, { defaultValue: t(`selection.device.${r}`) })}</p>
+  if (r === 'no_ip' && vuln === 'no_ip') return <p className="text-meta text-muted">{t('selection.device.both.no_ip')}</p>
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {r === 'manual' ? <p className="text-meta text-muted"><ScanOffSeeSources link={!d?.ignored_at} /></p>
-        : r ? <p className="text-meta text-muted">{t(`selection.device.${r}`)}</p> : (
+      {r ? <p className="text-meta text-muted">{t(`selection.device.${r}`)}</p> : (
         // what the button does sits behind its info icon (and is the button's description for screen readers)
         <span className="inline-flex items-start gap-1">
-          <ScanNowButton targets={[assetId]} size="sm" describedBy={hint} forecast />
+          <ScanNowButton targets={[assetId]} devices={d ? [d] : undefined} size="sm" describedBy={hint} forecast />
           <InfoTip topic={t('scanNow.device')} className="sm:mt-1">{t('hint.identify')}</InfoTip>
           <span id={hint} hidden>{t('hint.identify')}</span>
         </span>
       )}
-      {/* a device added by hand with its network scan off: the scan list's reason is that same switch, already pointed at */}
-      {r === 'manual' && vuln === 'regular_scan_never' ? null : <DeviceVulnChecks assetId={assetId} vuln={vuln} />}
+      <DeviceVulnChecks assetId={assetId} vuln={vuln} device={d} />
     </div>
   )
 }
 
 /** The vulnerability check of one device ("Check 2 suspected findings"): a person's own pick (the box too); a device the scan refuses
  *  (never scan, no IP, outside the scope) gets the reason instead (#877). */
-function DeviceVulnChecks({ assetId, vuln }: { assetId: string; vuln: VulnButton }) {
+function DeviceVulnChecks({ assetId, vuln, device }: { assetId: string; vuln: VulnButton; device?: ScanFacts }) {
   const { t } = useTranslation(['scanning', 'scan'])
   const { t: ts } = useTranslation('scan')
   const hint = useId()
@@ -148,18 +67,9 @@ function DeviceVulnChecks({ assetId, vuln }: { assetId: string; vuln: VulnButton
   const what = vulnWords(t, c)
   return (
     <span className="inline-flex items-start gap-1">
-      <VulnChecksButton targets={[assetId]} here describedBy={hint} />
+      <VulnChecksButton targets={[assetId]} devices={device ? [device] : undefined} here describedBy={hint} />
       <InfoTip topic={vulnLabel(ts, c, true)} className="sm:mt-1">{what}</InfoTip>
       <span id={hint} hidden>{what}</span>
     </span>
   )
-}
-
-/** A device added by hand whose network scan is off: the full note is on its Sources card, next to the switch that turns the scan
- *  on; every other place on the device page (the check buttons, Last checks) only points there. No link where the page shows no
- *  Sources card (an ignored device). */
-export function ScanOffSeeSources({ link = true }: { link?: boolean }) {
-  const { t } = useTranslation('scanning')
-  if (!link) return <>{t('selection.device.manualOff')}</>
-  return <>{t('selection.device.manualSee')} <Link to="?tab=overview#sources" className="link">{t('selection.device.manualSeeLink')}</Link></>
 }

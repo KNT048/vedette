@@ -8,7 +8,7 @@ import { collection, dataMode, newId, nowIso } from '@/mocks/db'
 import { assetsStore, installStore, isOn, modulesStore } from '@/mocks/stores'
 import type { ModuleId } from '@/lib/modules'
 import { mockDeviceProgress } from '@/lib/progress'
-import { BOX_ID, inventorySettingsStore, SAFETY_CHANGED, safetyVersion, snmpCheckGate, snmpReasonWords, snmpStore } from '@/features/inventory/mocks'
+import { BOX_ID, inventorySettingsStore, metaStore, SAFETY_CHANGED, safetyVersion, scopeOf, snmpCheckGate, snmpReasonWords, snmpStore } from '@/features/inventory/mocks'
 import { cidrRange, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from '@/features/inventory/validate'
 import { exposureMockRun, externalScanState, greenboneMock } from '@/features/exposure/mocks'
 import { exposureStepRuns, REASONS } from './runStepsMock'
@@ -116,21 +116,33 @@ function nextOpening(days: number[], from: string): string | null {
  * order, or the devices to check. POST …/nmap-discovery/run and GET /runs/forecast both read it, as the box's StartManual and its forecast
  * share manualGate. The scanner being busy is never a refusal (the run is queued); a second LAN sweep while one goes on is the one.
  */
-function discoveryGate(targets: string[]): { error: { status: number; code: string; message: string; extra: Record<string, unknown> } } | { picked: StoredAsset[] } {
+function discoveryGate(targets: string[], override: string[] = []): { error: { status: number; code: string; message: string; extra: Record<string, unknown> } } | { picked: StoredAsset[] } {
   const err = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) => ({ error: { status, code, message, extra } })
   const st = inventorySettingsStore.get()
   if (!isOn('sensor-active')) return err(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Scans, Advanced.')
   if (!st.active.enabled) return err(409, 'engine_off', 'Network discovery is off. Turn it on in Scans, Advanced first.')
   if (!st.scope_confirmed_at) return err(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
+  if (targets.length === 0 && st.lan_ranges.length === 0) return err(409, 'no_ranges', 'There is no network to scan yet. Add a network in Scans, Scan policy, or check devices one by one.')
   if (targets.length === 0 && discoveryRuns().some((r) => r.target_id === null && r.label.startsWith('LAN sweep'))) return err(409, 'busy', 'A LAN sweep is already going on: it is the answer. Follow it on the Runs tab.')
+  if (targets.length > 64) return err(400, 'not_scannable', 'One check takes at most 64 devices.')
   const assets = assetsStore.get()
+  const named = (o: string) => targets.some((t) => { const a = assets.find((x) => x.id === t || x.ip === t); return a?.id === o || t === o })
+  const stray = override.find((o) => !named(o))
+  if (stray) return err(400, 'bad_override', `${stray.slice(0, 40)} is not one of the devices to check.`, { target: stray })
   const picked: StoredAsset[] = []
   for (const t of targets) {
     const a = assets.find((x) => x.id === t || x.ip === t)
     if (!a) return err(400, 'unknown_device', `No device has the address or id ${t.slice(0, 40)}. Let discovery find it first, or add it under Devices.`, { target: t })
-    if (!a.ip || a.ip === '—') return err(400, 'not_scannable', `${a.hostname ?? a.id} has no IP address, so it cannot be checked.`, { target: t })
-    if (a.id === BOX_ID) return err(400, 'out_of_scope', 'The Vedette box itself is never part of a scan.', { target: t })
-    if (st.active.exclusions.includes(a.ip)) return err(400, 'out_of_scope', `${a.ip} is outside the confirmed scope or excluded.`, { target: t })
+    // the box's order (ScopeOf, then the device's own rules): box, ignored, no address, not local, excluded, never scan, consent
+    const scope = scopeOf(a)
+    const name = a.name ?? a.hostname ?? a.ip
+    if (scope.reason === 'box') return err(400, 'out_of_scope', 'The Vedette box itself is never part of a scan.', { target: t })
+    if (scope.reason === 'ignored') return err(400, 'ignored', `${name} is ignored, so Vedette does not scan it. Stop ignoring it first.`, { target: t })
+    if (scope.reason === 'no_ip') return err(400, 'not_scannable', `${name} has no IP address, so it cannot be checked.`, { target: t })
+    if (scope.reason === 'not_local') return err(400, 'not_local', `${a.ip} is not a local address, so Vedette does not scan it.`, { target: t })
+    if (scope.reason === 'excluded') return err(400, 'out_of_scope', `${a.ip} is in an exclusion, so no scan touches it.`, { target: t })
+    if (metaStore.get()[a.id]?.regular_scan === 'never') return err(400, 'not_scannable', `${name} is set to never scan.`, { target: t })
+    if (!scope.on && !override.includes(a.id)) return err(400, 'needs_consent', `${name} is outside the automatic scans: confirm that you want it checked.`, { target: a.id, reason: scope.reason })
     picked.push(a)
   }
   return { picked }
@@ -182,7 +194,7 @@ function engine(d: Def, running: Run[]): EngineT {
   let state: EngineT['state'] = on ? 'ready' : 'off'
   let reason: string | null = null
   if (!appliance && (d.id === 'honeypot' || d.id === 'zap' || d.id === 'openvas')) { state = 'unavailable'; reason = 'This install has no operating system helper (container-only install), so it cannot run this.' }
-  else if (on && d.module === 'sensor-active' && !st.scope_confirmed_at) { state = 'needs_setup'; reason = 'Confirm the network ranges you may scan.' }
+  else if (on && d.module === 'sensor-active' && !st.scope_confirmed_at) { state = 'needs_setup'; reason = 'Confirm what Vedette may scan.' }
   else if (d.id === 'openvas' && isOn('exposure')) {
     const g = greenboneMock.view()
     if (g.state === 'unavailable') { state = 'unavailable'; reason = g.reason }
@@ -806,9 +818,10 @@ export const handlers = [
     const denied = guard('admin'); if (denied) return denied
     const b = await body<z.infer<typeof DiscoveryRunInput>>(request)
     const st = inventorySettingsStore.get()
-    const gate = discoveryGate(b.targets ?? [])
+    const gate = discoveryGate(b.targets ?? [], b.override ?? [])
     if ('error' in gate) return fail(gate.error.status, gate.error.code, gate.error.message, gate.error.extra)
     const { picked } = gate
+    if (b.override?.length) audit('scanning.run', 'devices', `with consent: ${b.override.join(', ')}`)
     // asked again: the run it already has, nothing new
     const same = picked.length === 1 ? runs.get().find((r) => r.target_id === picked[0]!.id && r.ends_ms > Date.now()) : undefined
     const id = same?.id ?? queueRun(picked, st.lan_ranges)

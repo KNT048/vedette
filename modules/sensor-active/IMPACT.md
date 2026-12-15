@@ -180,3 +180,14 @@
 - **`Tick`'s order** (first checks with their share, SNMP, the pass, the rest, the weekly scans) is the order of `WindowPlan`; `firstBeforeSweep`, `firstShare`, `firstMax` and `AllPortsWindowRoom` are read by it.
 - **core** reads both through `cmd/vedette/scanningplan.go` (`ScanningConfig.Outlook`, `PlanSource`); a new step key is also `PlanStep` in `modules/core/scanplan.go`, `PlanStep` of `web/src/features/scanning/contract.ts` and the Overview's list.
 - **Cost**: `WindowPlan` reads every device (a policy read and one query each); core keeps its answer 30 s. `DeviceOutlook` reads one device.
+
+## Modifying: a person's consent (`consent.go`, `pickedPlan(dec, rate, consented)`, `checkTargets`' override; INV-21)
+- **core** names the consented devices in the `scanning.run` audit row and maps the refusals (`needs_consent`, `bad_override`, `not_local`, `ignored`) in `runError` through `cmd/vedette/scanning.go` `discoveryErr`; the forecast answers the same.
+- **scan**'s identification of a consented device hands its consent in the context (`WithConsent`); `IdentifyDevice` captures it before its run starts.
+- **inventory**'s decision carries `Consentable`, `IP` and `Scope` through `cmd/vedette/sensoractive.go`; the test fake (`env_test.go`) decides the scope as the inventory does.
+- **The consent lives in memory**: a restart forgets it (the check is refused, never run without it); `runEnded` drops it only once the run ended, `Tick` drops a stopped queued run's.
+
+## Modifying: the networks as a gate (`allowed`, `sweepAllowed`, `sweepSpec`, `probe`, `settingsChangedFor`; INV-1, INV-2)
+- **Every device scan with no network**: `allowed` must stay switch and commitment only; a device run is held to its device's scope (`Decision.IP`), a sweep batch to the networks.
+- **The schedule's skip words, Scan the LAN now's 409 `no_ranges` (core), the first pass of a new box** read `sweepAllowed`/`ErrNoRanges`.
+

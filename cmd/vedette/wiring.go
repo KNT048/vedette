@@ -2463,6 +2463,10 @@ func scanReach(d *deps) findings.ScanReach {
 			return findings.ScanByHand
 		case scan.ReachDeviceOff:
 			return findings.ScanDeviceOff
+		case scan.ReachExcluded:
+			return findings.ScanExcluded
+		case scan.ReachNever:
+			return findings.ScanNever
 		}
 		return ""
 	}

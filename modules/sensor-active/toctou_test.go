@@ -51,7 +51,10 @@ func (h *hookInv) ProtectedIPs(ctx context.Context) ([]netip.Addr, error) {
 func (h *hookInv) ScanPolicy(ctx context.Context, id string) (sa.Decision, error) {
 	if h.policy != nil {
 		if d, ok := h.policy(id); ok {
-			return d, nil
+			h.mu.Lock()
+			ip := h.assets[id]
+			h.mu.Unlock()
+			return decidedAt(d, ip), nil
 		}
 	}
 	return h.fakeInv.ScanPolicy(ctx, id)
@@ -98,18 +101,14 @@ func TestContract_INV2_ScanningTurnedOffDuringTheChecksSendsNothing(t *testing.T
 	}
 }
 
-// INV-1: an exclusion saved after the device's address passed InScope but before nmap started. The address is
-// published before it is checked, so SettingsChanged sees it, and the run re-reads the scope before nmap.
+// INV-1: an exclusion saved after the device's policy (its scope) allowed it but before nmap started. The address is
+// published before it is checked, so SettingsChanged sees it, and the run re-reads the exclusions before nmap.
 func TestContract_INV1_ExclusionSavedAfterTheScopeCheckSendsNothing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{})
 	h := &hookInv{fakeInv: e.inv}
 	svc := buildWith(t, e, h)
-	h.onInScope = func(ip netip.Addr) {
-		if ip != netip.MustParseAddr("192.168.10.20") {
-			return
-		}
-		h.onInScope = nil
+	h.onAsset = func() {
 		e.inv.set(func(s *sa.Settings) { s.Exclusions = []string{"192.168.10.20"} })
 		if err := svc.SettingsChanged(e.ctx()); err != nil {
 			t.Error(err)

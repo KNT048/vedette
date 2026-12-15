@@ -152,10 +152,11 @@ test.describe('first-run setup', () => {
     await page.getByLabel('Repeat password', { exact: true }).press('Enter') // Enter submits the step
     await expect(page.getByRole('heading', { level: 2, name: 'Network to watch' })).toBeVisible()
 
-    // step 2: empty (the box prefills its own network: clear it), public range, /0, malformed, bare address, host bits, duplicates, add/remove rows
-    await page.getByLabel('Range 1', { exact: true }).fill('')
-    await next(page)
-    await expect(page.getByText('Enter at least one range.')).toBeVisible()
+    // step 2: networks are optional (the last row can go: no network is valid), public range, /0, malformed, bare address, host bits,
+    // duplicates, add/remove rows
+    await page.getByRole('button', { name: 'Remove range 1' }).click()
+    await expect(page.getByText('No network: Vedette sweeps nothing and scans only the devices you include or pick.')).toBeVisible()
+    await page.getByRole('button', { name: 'Add range' }).click()
     await page.getByLabel('Range 1', { exact: true }).fill('8.8.8.0/24')
     await next(page)
     await expect(page.getByText(/8\.8\.8\.0\/24 is not a private range/)).toBeVisible()
@@ -186,14 +187,12 @@ test.describe('first-run setup', () => {
     await page.getByRole('button', { name: 'Remove range 3' }).click()
     await expect(page.getByLabel('Range 3', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Add range' }).click()
-    await next(page)
-    await expect(page.getByText('Fill in this range or remove the row.')).toBeVisible()
     await page.getByLabel('Range 3', { exact: true }).fill('100.66.254.0/24') // a LAN behind carrier-grade NAT (RFC 6598) is local
     // the single commitment checkbox and the license line replace the consent upload
     await expect(page.getByLabel(/Upload/)).toHaveCount(0)
     await expect(page.locator('input[type=file]')).toHaveCount(0)
     await expect(page.getByText('Vedette is provided as is under the Apache-2.0 license; the Vedette authors are not responsible for how you use it.')).toBeVisible()
-    await page.getByRole('checkbox', { name: 'I confirm these ranges belong to my company and I am allowed to scan them.' }).check()
+    await page.getByRole('checkbox', { name: 'I confirm the networks above, and the devices I include later, belong to my company and I am allowed to scan them.' }).check()
     await shot(page, 'core', 'setup-2')
     await next(page)
 

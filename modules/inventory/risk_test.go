@@ -229,7 +229,7 @@ func TestContract_TheCSVHasTheRisk(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(rd)
 	lines := strings.Split(strings.TrimPrefix(string(raw), "\ufeff"), "\r\n")
-	if !strings.HasSuffix(lines[0], ",risk,product,version") {
+	if !strings.HasSuffix(lines[0], ",risk,product,version,network_scan,regular_scan") {
 		t.Fatalf("header = %q", lines[0])
 	}
 	want := map[string]string{"10.142.0.10": ",2 exploited,,", "10.142.0.11": ",No known exploit,,", "10.142.0.12": ",,,"}

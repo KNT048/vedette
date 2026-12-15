@@ -133,7 +133,7 @@ describe('core: initial setup', () => {
     expect(await screen.findByText(/10.20.0.0\/16 is listed twice/)).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Remove range 3' }))
     expect(screen.getByText(/Vedette is provided as is under the Apache-2.0 license/)).toBeInTheDocument()
-    await u.click(screen.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }))
+    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     // step 3: optional, choosing a module pulls in its dependencies
     expect(await screen.findByRole('heading', { level: 2, name: 'Choose a module bundle' })).toBeInTheDocument()
@@ -164,6 +164,59 @@ describe('core: initial setup', () => {
     // The acceptance is kept with who, when and which version, and Settings → General shows it
     const terms = (await (await fetch(`${location.origin}/api/v1/core/terms`)).json()) as { version: string; accepted: { by: string; version: string; via: string } | null }
     expect(terms.accepted).toMatchObject({ by: 'lan@abc.vn', version: TERMS_VERSION, via: 'setup' })
+  })
+
+  it('networks are optional: the last row can go, the tick is given with no network, and setup ends with an empty scope that scans', async () => {
+    const u = user()
+    renderApp('/setup', { role: null, setupComplete: false })
+    await acceptTerms(u)
+    await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
+    await u.type(screen.getByLabelText('Organization name'), 'No Net Company')
+    await u.type(screen.getByLabelText('Admin name'), 'Ha')
+    await u.type(screen.getByLabelText('Sign-in email'), 'ha@nonet.vn')
+    await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
+    await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Networks (optional)')).toBeInTheDocument()
+    expect(screen.getByText(/or leave it empty and add devices one by one later/)).toBeInTheDocument()
+    await u.click(await screen.findByRole('button', { name: 'Remove range 1' }))
+    expect(screen.queryByLabelText('Range 1')).toBeNull()
+    expect(screen.getByTestId('setup-no-network')).toHaveTextContent('No network: Vedette sweeps nothing and scans only the devices you include or pick.')
+    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Not ticked: Vedette only listens passively')
+    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
+    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Ticked, with no network: Vedette scans only the devices you include or pick.')
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
+    await screen.findByRole('button', { name: 'Skip for now' })
+    const inv = (await (await fetch(`${location.origin}/api/v1/inventory/settings`)).json()) as { lan_ranges: string[]; scope_confirmed_at: string | null; active: { enabled: boolean } }
+    expect(inv.lan_ranges).toEqual([])
+    expect(inv.scope_confirmed_at).not.toBeNull()
+    expect(inv.active.enabled).toBe(true)
+  })
+
+  it('a blank row is left out, never an error, and never a crash on the way to the next step', async () => {
+    const u = user()
+    renderApp('/setup', { role: null, setupComplete: false })
+    await acceptTerms(u)
+    await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
+    await u.type(screen.getByLabelText('Organization name'), 'Blank Row Company')
+    await u.type(screen.getByLabelText('Admin name'), 'Mai')
+    await u.type(screen.getByLabelText('Sign-in email'), 'mai@blank.vn')
+    await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
+    await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.clear(await screen.findByLabelText('Range 1'))
+    await u.type(screen.getByLabelText('Range 1'), '10.0.0.0/24')
+    await u.click(screen.getByRole('button', { name: 'Add range' }))
+    expect(screen.getByLabelText('Range 2')).toHaveValue('')
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Choose a module bundle' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Back' }))
+    expect(await screen.findByLabelText('Range 1')).toHaveValue('10.0.0.0/24')
+    expect(screen.queryByLabelText('Range 2')).toBeNull()
+    // with networks the tick starts a first pass and the window
+    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
+    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('A first pass over these networks starts right away')
   })
 
   it('after a new setup (no channel yet), Home reminds about the "Get alerts" step and leads to Settings → Alert channels', async () => {

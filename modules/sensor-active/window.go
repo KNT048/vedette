@@ -8,14 +8,24 @@ import (
 	"github.com/knt048/vedette/core/schedule"
 )
 
-// allowed applies INV-2: no work when scanning is off, the scope is not confirmed, or there is no range.
+// allowed applies INV-2: no active packet when scanning is off or the scope commitment is not given. The networks are not part of it:
+// with none, the devices included one by one are still scanned; only a sweep needs one (sweepAllowed).
 func (st Settings) allowed() error {
 	switch {
 	case !st.Enabled:
 		return ErrScanningOff
 	case !st.ScopeConfirmed:
 		return ErrScopeNotConfirmed
-	case len(st.LANRanges) == 0:
+	}
+	return nil
+}
+
+// sweepAllowed is allowed for a sweep of the networks: there must be one to walk (ErrNoRanges).
+func (st Settings) sweepAllowed() error {
+	if err := st.allowed(); err != nil {
+		return err
+	}
+	if len(prefixes(st.LANRanges)) == 0 {
 		return ErrNoRanges
 	}
 	return nil

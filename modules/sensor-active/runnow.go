@@ -35,8 +35,14 @@ func (e *TargetError) Error() string {
 // Reasons of TargetError.
 const (
 	RefuseUnknown    = "unknown_device" // no device has this address or id
-	RefuseOutOfScope = "out_of_scope"   // outside lan_ranges, excluded, or the box itself
-	RefuseNotAllowed = "not_scannable"  // the device's own safety rules refuse a check (never scan, declared by hand, no address)
+	RefuseOutOfScope = "out_of_scope"   // excluded, or the box itself or a decoy
+	RefuseNotAllowed = "not_scannable"  // the device's own safety rules refuse a check (never scan, no address, too many)
+	// RefuseNeedsConsent: the device is outside the automatic scope (Detail: its scope reason, turned_off, by_hand, outside_networks,
+	// agent_address or address_doubt) and the pick does not name it in override, the person's consent for it.
+	RefuseNeedsConsent = "needs_consent"
+	RefuseBadOverride  = "bad_override" // an override id that no target names
+	RefuseNotLocal     = "not_local"    // the device's address is not a local network address
+	RefuseIgnored      = "ignored"      // a person ignored the device
 )
 
 // MaxManualTargets bounds the devices of one Check now.
@@ -59,6 +65,9 @@ type ManualRun struct {
 	// Queued is true while the run waits: for the run in its way, for the scan worker, or after it gave way (Progress says what
 	// for); see waits.
 	Queued bool
+	// Consented are the devices of Assets checked with the person's consent although the automatic scope leaves them out (override):
+	// the audit row names them.
+	Consented []string
 }
 
 // waits says run r waits for something (ManualRun.Queued): it is waiting, or queued behind the run that holds its lane. A queued
@@ -235,14 +244,23 @@ func (s *Service) manualLive(ctx context.Context) (*run.Run, error) {
 // (which gives the lane up at once); a sweep gives way to it between two batches. A device that already has a person's check queued
 // or going keeps that one (its run is answered, nothing new is queued or recorded). record writes the person's consent (the audit
 // row) in the transaction that queues the runs: its error refuses the run and nothing is queued. by is the person.
-func (s *Service) StartManual(ctx context.Context, by string, targets []string, record func(tx *sql.Tx, m ManualRun) error) (ManualRun, error) {
-	g, err := s.manualGate(ctx, targets)
+//
+// override names the devices of targets (by id) the person consented to check although the automatic scope leaves them out (the
+// consent dialog): without it such a device is refused (needs_consent), and an override no target names is refused (bad_override).
+// The consent is held for the run of that device only, at the address it has now (consent.go), and the audit row names it.
+func (s *Service) StartManual(ctx context.Context, by string, targets, override []string, record func(tx *sql.Tx, m ManualRun) error) (ManualRun, error) {
+	g, err := s.manualGate(ctx, targets, override)
 	if err != nil {
 		return ManualRun{}, err
 	}
 	st, ids, ip, wait := g.st, g.ids, g.ip, g.wait
 	now := s.clock()
 	m := ManualRun{Assets: ids, IP: ip, Ranges: slices.Clone(st.LANRanges), StartedAt: now, Until: now.Add(manualFor)}
+	for _, id := range ids {
+		if _, ok := g.consent[id]; ok {
+			m.Consented = append(m.Consented, id)
+		}
+	}
 	if len(ids) == 0 {
 		// the pass going on is the answer (ErrSlotBusy: no second consent, no second pass), and a sweep within SweepGap of the last is
 		// refused: read in this order, so a person's sweep that started at once in the person slot, pressed again a moment later, is
@@ -312,7 +330,7 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 	for i, id := range ids {
 		labels[i] = s.deviceLabel(ctx, id)
 	}
-	var created []string
+	var created, consented []string // consented: the runs given a consent in this transaction
 	err = s.db.Write(ctx, func(tx *sql.Tx) error {
 		// A device that already has a person's check queued or going keeps that one: asking again shows it, never a second check.
 		// Read in the transaction that queues: two people asking at the same moment get one check.
@@ -320,10 +338,19 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 		if err != nil {
 			return err
 		}
-		m.Runs, created = m.Runs[:0], created[:0]
+		m.Runs, created, consented = m.Runs[:0], created[:0], consented[:0]
+		// The consent is recorded inside the transaction that queues the run: core/run kicks its dispatcher here, so a run that
+		// starts at once already has it. A check queued before keeps going, now with the consent (a repeat pick joins it).
+		consent := func(rid, id string) {
+			if c, ok := g.consent[id]; ok {
+				s.setConsent(rid, c)
+				consented = append(consented, rid)
+			}
+		}
 		for i, id := range ids {
 			if rid := have[id]; rid != "" {
 				m.Runs = append(m.Runs, rid)
+				consent(rid, id)
 				continue
 			}
 			lbl := labels[i]
@@ -331,15 +358,19 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 			if err != nil {
 				return err
 			}
+			consent(rid, id)
 			m.Runs, created = append(m.Runs, rid), append(created, id)
 		}
 		m.ID = m.Runs[0]
-		if record == nil || len(created) == 0 { // nothing new was queued: nothing new is consented to
+		if record == nil || (len(created) == 0 && len(consented) == 0) { // nothing new was queued or consented to
 			return nil
 		}
 		return record(tx, m)
 	})
 	if err != nil {
+		for _, rid := range consented { // the transaction rolled back: its runs do not exist, nor their consent
+			s.dropConsent(rid)
+		}
 		return ManualRun{}, err
 	}
 	for _, id := range created { // the window's own row of the device: checked now, it waits for nothing
@@ -355,13 +386,15 @@ type manualGateResult struct {
 	ids  []string   // the devices to check, in order; empty for a sweep
 	ip   netip.Addr // the address of the only device when there is one
 	wait string     // what a check waits for instead of queueing ("" when it does not): the scan worker that has not reported yet
+	// consent: the devices of ids checked with the person's consent (override), each at the address it has now
+	consent map[string]consentRef
 }
 
 // manualGate is every rule of a person's run that holds whatever the queue looks like, checked before anything is queued (StartManual) or
 // forecast (ForecastManual): the module on, at most MaxManualTargets, active scanning on, the scope confirmed, the scanner present
 // (a check may wait for a worker that has not reported yet, a sweep may not), and per target the device exists, is in scope and may be
 // checked. It writes nothing.
-func (s *Service) manualGate(ctx context.Context, targets []string) (manualGateResult, error) {
+func (s *Service) manualGate(ctx context.Context, targets, override []string) (manualGateResult, error) {
 	if s.off.Load() {
 		return manualGateResult{}, ErrStopped
 	}
@@ -375,6 +408,11 @@ func (s *Service) manualGate(ctx context.Context, targets []string) (manualGateR
 	if err := st.allowed(); err != nil {
 		return manualGateResult{}, err
 	}
+	if len(targets) == 0 { // Scan the LAN now: a sweep needs a network (checks of devices do not)
+		if err := st.sweepAllowed(); err != nil {
+			return manualGateResult{}, err
+		}
+	}
 	// A scan worker that has not reported (right after a restart of core or of the scan container) comes back by itself: a person's
 	// checks wait for it, as the window's do, and the window's driver starts them once it reports (resumePersonsChecks). A sweep, and
 	// a scanner that cannot run nmap at all, are refused.
@@ -385,11 +423,11 @@ func (s *Service) manualGate(ctx context.Context, targets []string) (manualGateR
 		}
 		wait = waitWorker
 	}
-	ids, ip, err := s.checkTargets(ctx, st, targets)
+	ids, ip, consent, err := s.checkTargets(ctx, st, targets, override)
 	if err != nil {
 		return manualGateResult{}, err
 	}
-	return manualGateResult{st: st, ids: ids, ip: ip, wait: wait}, nil
+	return manualGateResult{st: st, ids: ids, ip: ip, wait: wait, consent: consent}, nil
 }
 
 // manualSweepGate is the refusals of a person's sweep read before anything is written: a pass going on, or one that gave way and goes on
@@ -515,67 +553,100 @@ func (s *Service) sweepGap(ctx context.Context) error {
 }
 
 // checkTargets resolves the targets to devices and refuses the first one a person may not check now; ip is the address of the only
-// device when there is one.
-func (s *Service) checkTargets(ctx context.Context, st Settings, targets []string) (ids []string, ip netip.Addr, err error) {
+// device when there is one. A device outside the automatic scope that a person may check with consent (Decision.Consentable) is
+// refused unless override names it (needs_consent), and then checked with that consent at the address it has now (consent). A pick
+// does not read the sweep's ProtectedIPs: the device's policy decides, and the box and its decoys are refused whatever it says.
+func (s *Service) checkTargets(ctx context.Context, st Settings, targets, override []string) (ids []string, ip netip.Addr, consent map[string]consentRef, err error) {
 	if len(targets) == 0 {
-		return nil, netip.Addr{}, nil
+		return nil, netip.Addr{}, nil, nil
 	}
 	addrs, err := s.inv.Addresses(ctx)
 	if err != nil {
-		return nil, netip.Addr{}, err
-	}
-	protected, err := s.inv.ProtectedIPs(ctx)
-	if err != nil {
-		return nil, netip.Addr{}, err
+		return nil, netip.Addr{}, nil, err
 	}
 	box, err := s.inv.BoxIPs(ctx) // the box and its decoys: never, whatever the device row says (review #857 L3)
 	if err != nil {
-		return nil, netip.Addr{}, err
+		return nil, netip.Addr{}, nil, err
 	}
-	sc := newScope(st)
+	consent = map[string]consentRef{}
+	named := map[string]bool{} // the device ids the targets name
 	for _, t := range targets {
 		id := t
 		if a, perr := netip.ParseAddr(t); perr == nil {
 			if id = addrs[a.Unmap()]; id == "" {
-				return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseUnknown, Detail: "no_device"}
+				return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseUnknown, Detail: "no_device"}
 			}
 		}
 		asset, aerr := s.inv.Asset(ctx, id)
 		if errors.Is(aerr, ErrNotFound) {
-			return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseUnknown, Detail: "no_device"}
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseUnknown, Detail: "no_device"}
 		}
 		if aerr != nil {
-			return nil, netip.Addr{}, aerr
+			return nil, netip.Addr{}, nil, aerr
 		}
+		named[asset.ID] = true
 		dec, perr := s.inv.ScanPolicy(ctx, asset.ID)
 		if perr != nil {
-			return nil, netip.Addr{}, perr
+			return nil, netip.Addr{}, nil, perr
 		}
-		_, _, why := pickedPlan(dec, st.Rate)
+		consented := dec.Consentable && slices.Contains(override, asset.ID)
+		_, _, why := pickedPlan(dec, st.Rate, consented)
 		switch {
-		case why == "out_of_scope" || why == reasonBox:
-			return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: why}
+		case dec.Scope == scopeBox || why == reasonBox:
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: reasonBox}
+		case dec.Scope == scopeIgnored:
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseIgnored, Detail: scopeIgnored}
+		case dec.Scope == scopeNotLocal:
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseNotLocal, Detail: scopeNotLocal}
+		case dec.Scope == scopeExcluded:
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: "out_of_scope"}
+		case why == reasonNeedsConsent:
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseNeedsConsent, Detail: dec.Scope}
+		case why == "out_of_scope":
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: why}
 		case why != "":
-			return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseNotAllowed, Detail: why}
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseNotAllowed, Detail: why}
 		case !asset.IP.IsValid():
-			return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseNotAllowed, Detail: "no_ip"}
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseNotAllowed, Detail: "no_ip"}
 		case slices.Contains(box, asset.IP):
-			return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: reasonBox}
-		case !sc.contains(asset.IP):
-			return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: "out_of_scope"}
-		case slices.Contains(protected, asset.IP) && dec.Reason != reasonFragilePassive && dec.Reason != reasonUnclassifiedPassive:
-			return nil, netip.Addr{}, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: reasonBox}
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseOutOfScope, Detail: reasonBox}
+		case dec.IP.Unmap() != asset.IP.Unmap(): // the device moved between the two reads: the pick is asked again
+			return nil, netip.Addr{}, nil, &TargetError{Target: t, Reason: RefuseNotAllowed, Detail: "moved"}
+		}
+		if consented {
+			consent[asset.ID] = consentRef{asset: asset.ID, ip: asset.IP.Unmap()}
 		}
 		if !slices.Contains(ids, asset.ID) {
 			ids = append(ids, asset.ID)
 			ip = asset.IP
 		}
 	}
+	for _, o := range override { // the consent names devices of this pick only
+		if !named[o] {
+			return nil, netip.Addr{}, nil, &TargetError{Target: clipOverride(o), Reason: RefuseBadOverride, Detail: "not_a_target"}
+		}
+	}
 	if len(ids) != 1 {
 		ip = netip.Addr{}
 	}
-	return ids, ip, nil
+	return ids, ip, consent, nil
 }
+
+// clipOverride bounds an override id a refusal repeats.
+func clipOverride(s string) string {
+	if r := []rune(s); len(r) > 96 {
+		return string(r[:96])
+	}
+	return s
+}
+
+// The inventory's scope reasons a person's pick tells apart (Decision.Scope).
+const (
+	scopeBox      = "box"
+	scopeIgnored  = "ignored"
+	scopeNotLocal = "not_local"
+	scopeExcluded = "excluded"
+)
 
 // ---- the engine cards of Settings › Scanning (#850) ----
 

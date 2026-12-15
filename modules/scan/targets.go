@@ -67,6 +67,9 @@ var reasonText = map[string]string{
 	"unverified":         "has no verified ownership (do it on the External exposure page)",
 	"expired":            "verification expired, verify again (on the External exposure page)",
 	"not_supported":      "is an external target, and this version does not scan external targets yet",
+	"needs_consent":      "is outside the automatic scope; confirm that you want it scanned",
+	"not_local":          "does not have a local address",
+	"ignored":            "is ignored in the inventory",
 }
 
 // skipNote is the note of a result row when a device is not scanned at the moment it is reached (INV-1: every
@@ -104,11 +107,11 @@ func excluded(ip string, list []string) bool {
 }
 
 // consent is the scan-consent rule in one place: may device d be scanned now, and how. explicit is true for a device a person
-// picked in Scan now (that pick is the consent for fragile, unclassified and hand-declared devices); schedules and
-// KEV rescans pass false. It returns the inventory's decision folded with scan's own rules (approved, scan
-// exclusions) as a scan reason: "" when allowed.
-func (s *Service) consent(ctx context.Context, st Settings, d Device, explicit bool) (reason string, careful bool, err error) {
-	dec, err := s.cfg.Inventory.VulnScanPolicy(ctx, d.ID, explicit)
+// picked in Scan now (that pick is the consent for fragile and unclassified devices); consented when the person also consented to it
+// although the automatic scope leaves it out (a pick's override); schedules and KEV rescans pass false for both. It returns the
+// inventory's decision folded with scan's own rules (approved, scan exclusions) as a scan reason: "" when allowed.
+func (s *Service) consent(ctx context.Context, st Settings, d Device, explicit, consented bool) (reason string, careful bool, err error) {
+	dec, err := s.cfg.Inventory.VulnScanPolicy(ctx, d.ID, explicit, consented)
 	if err != nil {
 		return "", false, fmt.Errorf("scan: reading the scan policy of %s: %w", d.ID, err)
 	}
@@ -126,7 +129,7 @@ func (s *Service) policies(ctx context.Context, devs []Device, explicit bool) (m
 	for i, d := range devs {
 		ids[i] = d.ID
 	}
-	m, err := s.cfg.Inventory.VulnScanPolicies(ctx, ids, explicit)
+	m, err := s.cfg.Inventory.VulnScanPolicies(ctx, ids, explicit, false)
 	if err != nil {
 		return nil, fmt.Errorf("scan: reading the scan policy of %d devices: %w", len(ids), err)
 	}
@@ -142,7 +145,7 @@ func (s *Service) policies(ctx context.Context, devs []Device, explicit bool) (m
 // scan exclusions) as a scan reason, "" when allowed.
 func fold(st Settings, d Device, dec Decision) (reason string, careful bool) {
 	switch {
-	case dec.Reason == reasonBox || dec.Reason == reasonNever:
+	case (dec.Reason == reasonBox || dec.Reason == reasonNever) && !dec.Consentable: // a network scan turned off is a consent reason
 		return dec.Reason, false
 	case !d.Approved:
 		return "unapproved", false // Discovery may look at it, the vulnerability scan does not
@@ -197,7 +200,13 @@ func (s *Service) Targets(ctx context.Context) ([]TargetView, error) {
 		}
 		v := TargetView{ID: d.ID, Kind: "internal", DeviceKind: ptr(d.Kind), Label: d.Label, IP: d.IP, Fragile: d.Fragile || d.Kind == "unknown", Box: d.Box,
 			MAC: orNil(d.MAC), Vendor: orNil(d.Vendor), Approved: d.Approved, LastSeen: orNil(d.LastSeen)}
-		if tr := targetReason(r); tr != "" {
+		dec := picked[d.ID]
+		switch tr := targetReason(r); {
+		case tr != "" && dec.Consentable && r == dec.Reason: // outside the automatic scope: a pick with the person's consent may scan it
+			v.Reason = ptr(reasonNeedsConsent)
+		case tr != "" && dec.Scope == "not_local", tr != "" && dec.Scope == "ignored":
+			v.Reason = ptr(dec.Scope)
+		case tr != "":
 			v.Reason = ptr(tr)
 		}
 		v.Selectable = v.Reason == nil

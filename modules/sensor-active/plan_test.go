@@ -103,16 +103,16 @@ func TestContract_INV46_DeviceOutlookNowRunningWaitingOrNone(t *testing.T) {
 	// the scanner: a person's check runs in slot 0, another beside it in the person slot, two more queue for slot 0
 	held := newHeld(1, 2)
 	e.withProber(held)
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil); err != nil {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 1)
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil); err != nil {
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 2)
 	for _, id := range []string{"a-third", "a-fourth"} {
-		if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{id}, nil); err != nil {
+		if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{id}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -221,7 +221,7 @@ func TestContract_CSVKeepsBothNames(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(rd)
 	lines := strings.Split(strings.TrimPrefix(string(raw), "\ufeff"), "\r\n")
-	if !strings.HasPrefix(lines[0], "name,ip,") || !strings.HasSuffix(lines[0], ",name_in_vedette,risk,product,version") {
+	if !strings.HasPrefix(lines[0], "name,ip,") || !strings.HasSuffix(lines[0], ",name_in_vedette,risk,product,version,network_scan,regular_scan") {
 		t.Fatalf("header = %q", lines[0])
 	}
 	var row string

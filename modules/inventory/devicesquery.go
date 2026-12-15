@@ -36,6 +36,9 @@ type DeviceFilter struct {
 	// Software keeps the devices with a software line whose "name vendor product" holds one of these words (lower case): the
 	// search's software: (SoftwareWords). GET /inventory/devices then lists the matching lines of each row.
 	Software []string
+	// Scan keeps the devices included one by one ("included": their network scan stored on, whatever their scope says now) or those
+	// the box does not scan by itself ("off": ScanScope.On false); "" keeps both.
+	Scan string
 }
 
 // SoftwareWords reads the software filter: comma-separated words, lower case, each once, at most 80 characters each.
@@ -159,7 +162,7 @@ func macFragment(q string) (string, bool) {
 // where is the WHERE clause on inv_asset a that keeps the devices of f, and its arguments. sources and risks are every device's
 // sources and statuses (deviceSources, risks); has_findings reads the open findings from the statuses. Sets of ids go in as one JSON argument (json_each),
 // never as text.
-func (f DeviceFilter) where(sources map[string][]string, risks map[string]*Risk) (string, []any) {
+func (f DeviceFilter) where(sources map[string][]string, risks map[string]*Risk, scopes map[string]ScanScope) (string, []any) {
 	var conds []string
 	var args []any
 	add := func(cond string, arg any) { conds, args = append(conds, cond), append(args, arg) }
@@ -172,6 +175,18 @@ func (f DeviceFilter) where(sources map[string][]string, risks map[string]*Risk)
 	}
 	if f.Ignored != nil {
 		add("(a.ignored_at IS NOT NULL) = ?", *f.Ignored)
+	}
+	switch f.Scan {
+	case ScanFilterIncluded:
+		add("coalesce(a.scan_source, '') = ?", SourceOn)
+	case ScanFilterOff:
+		var ids []string
+		for id, sc := range scopes {
+			if !sc.On {
+				ids = append(ids, id)
+			}
+		}
+		add("a.id IN (SELECT value FROM json_each(?))", jsonList(ids))
 	}
 	if f.Approved != nil {
 		// the Devices list holds the added devices only; To review the others, with its Seen briefly group (stateSQL, INV-9)

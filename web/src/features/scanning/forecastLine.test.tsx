@@ -33,6 +33,15 @@ describe('the forecast line under a "… now" button', () => {
     expect(screen.queryByTestId('forecast-line')).toBeNull()
   })
 
+  it('a device outside the automatic scans: the line says the press asks first, and the button stays on', async () => {
+    server.use(http.get('*/api/v1/runs/forecast', () => HttpResponse.json({ starts: 'refused', reason: 'needs_consent', message: 'NAS-PHOTOS is outside the automatic scans.', after_run: null, ahead: 0, wait_s: null, retry_after_s: null })))
+    renderHere(<ScanNowButton targets={['a-nas02']} forecast />)
+    const line = await screen.findByTestId('forecast-line', undefined, T)
+    expect(line).toHaveTextContent('This device is outside the automatic scans: pressing asks you to confirm first.')
+    expect(line).toHaveAttribute('data-starts', 'ask')
+    expect(screen.getByRole('button', { name: 'Check this device now' })).toBeEnabled()
+  })
+
   it('shows the box\'s sentence, as written, when the press would queue behind a run', async () => {
     renderHere(<><ScanNowButton targets={['a-nas02']} /><ScanNowButton targets="lan" forecast /></>)
     await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }))

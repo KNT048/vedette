@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/sensorlink"
+	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
 )
 
 // The driver looks for devices waiting for their turn every second in tests, not every minute.
@@ -42,3 +43,21 @@ func WaitBackground(s *Service) { s.bg.Wait() }
 
 // MarkOwedQueued says the window's queue already ran in the window that started at start (as Tick does).
 func MarkOwedQueued(s *Service, start time.Time) { s.owedQueued.Store(&start) }
+
+// PickedPlan is pickedPlan with the shape named: normal, gentle, versions, or "" when refused.
+func PickedPlan(dec Decision, rate int, consented bool) (string, int, string) {
+	kind, r, why := pickedPlan(dec, rate, consented)
+	name := map[nmapargv.Kind]string{nmapargv.Normal: "normal", nmapargv.Gentle: "gentle", nmapargv.Versions: "versions"}[kind]
+	if why != "" {
+		name = ""
+	}
+	return name, r, why
+}
+
+// HasConsent says whether the service holds a person's consent for run id.
+func HasConsent(s *Service, id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.consents[id]
+	return ok
+}

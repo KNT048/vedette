@@ -84,16 +84,17 @@ func TestContract_INV1_ReportedHostsOutsideTheRunAreIgnored(t *testing.T) {
 	}
 }
 
-// INV-2: no sweep and no device scan when scanning is off, the scope is not confirmed, or there are no ranges.
+// INV-2: no sweep and no device scan when scanning is off or the scope is not confirmed. With no network there is no sweep, and a
+// device the automatic scope does not hold (here: no network holds it, it is not included) is not scanned.
 func TestContract_INV2_NothingWithoutScopeAndSwitch(t *testing.T) {
 	t.Parallel()
 	tests := map[string]struct {
-		mut  func(*sa.Settings)
-		want error
+		mut        func(*sa.Settings)
+		want, scan error
 	}{
-		"scanning off":        {func(s *sa.Settings) { s.Enabled = false }, sa.ErrScanningOff},
-		"scope not confirmed": {func(s *sa.Settings) { s.ScopeConfirmed = false }, sa.ErrScopeNotConfirmed},
-		"no ranges":           {func(s *sa.Settings) { s.LANRanges = nil }, sa.ErrNoRanges},
+		"scanning off":        {func(s *sa.Settings) { s.Enabled = false }, sa.ErrScanningOff, sa.ErrScanningOff},
+		"scope not confirmed": {func(s *sa.Settings) { s.ScopeConfirmed = false }, sa.ErrScopeNotConfirmed, sa.ErrScopeNotConfirmed},
+		"no ranges":           {func(s *sa.Settings) { s.LANRanges = nil }, sa.ErrNoRanges, sa.ErrBlocked},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -103,8 +104,8 @@ func TestContract_INV2_NothingWithoutScopeAndSwitch(t *testing.T) {
 			if _, err := e.svc.DiscoverRanges(e.ctx()); !errors.Is(err, tt.want) {
 				t.Fatalf("DiscoverRanges err = %v, want %v", err, tt.want)
 			}
-			if err := e.svc.ScanDevice(e.ctx(), "a-web", "x"); !errors.Is(err, tt.want) {
-				t.Fatalf("ScanDevice err = %v, want %v", err, tt.want)
+			if err := e.svc.ScanDevice(e.ctx(), "a-web", "x"); !errors.Is(err, tt.scan) {
+				t.Fatalf("ScanDevice err = %v, want %v", err, tt.scan)
 			}
 			if err := e.svc.Tick(e.ctx()); err != nil {
 				t.Fatal(err)
@@ -112,7 +113,8 @@ func TestContract_INV2_NothingWithoutScopeAndSwitch(t *testing.T) {
 			if n := len(e.nm.calls(t)); n != 0 {
 				t.Fatalf("%d nmap runs", n)
 			}
-			if e.count(`SELECT count(*) FROM jobs_v`) != 0 {
+			// with no network the device's check is a run of its own, refused by the device's policy (no packet); otherwise nothing runs
+			if e.count(`SELECT count(*) FROM jobs_v`) != 0 && !errors.Is(tt.scan, sa.ErrBlocked) {
 				t.Fatal("a job row was written")
 			}
 		})

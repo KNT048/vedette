@@ -167,7 +167,8 @@ func (s *Service) stopForModuleOff(ctx context.Context, id string) {
 func (s *Service) runEnded(ctx context.Context, id string) {
 	ctx, cancel := context.WithTimeout(ctx, workerReportedFor) // the box's Close waits for it, like the worker's report
 	defer cancel()
-	s.setTurn(id, false) // a check given its turn that ended or waits again before it started has no turn left
+	s.setTurn(id, false)    // a check given its turn that ended or waits again before it started has no turn left
+	s.consentEnded(ctx, id) // a person's consent ends with its run, never with a wait (the worker, the window)
 	if st, err := s.inv.Settings(ctx); err == nil && st.allowed() == nil && s.available(ctx) == nil {
 		s.resumePersonsChecks(ctx)
 		s.resumePersonsPass(ctx)

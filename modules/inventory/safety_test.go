@@ -107,11 +107,11 @@ func TestContract_INV32_SaveSafety(t *testing.T) {
 	}
 }
 
-// INV-32: the nmap-discovery switch is active.enabled alone; on needs the confirmed scope (INV-7), and it is audited.
+// INV-32: the nmap-discovery switch is active.enabled alone; on needs the confirmed scope (INV-7), not a network, and it is audited.
 func TestContract_INV32_SetDiscovery(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	wantAPIError(t, e.svc.SetDiscovery(e.ctx(), "admin@acme.example", true), 400, "no_ranges")
+	wantAPIError(t, e.svc.SetDiscovery(e.ctx(), "admin@acme.example", true), 400, "scope_not_confirmed")
 	in := okSettings("10.142.0.0/24")
 	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 		t.Fatal(err)

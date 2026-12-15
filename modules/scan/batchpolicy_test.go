@@ -48,7 +48,7 @@ func TestContract_TargetsReadThePolicyInOneBatch(t *testing.T) {
 
 	ids := []string{"a-nas02", "a-web01", "a-g001", "a-g002"}
 	r.giveCheck("a-g001", "a-g002") // a device with nothing to check is not part of the run
-	if _, err := r.svc.StartRun(r.ctx(), "it@acme.example", ids); err != nil {
+	if _, err := r.svc.StartRun(r.ctx(), "it@acme.example", ids, nil); err != nil {
 		t.Fatal(err)
 	}
 	r.wait()
@@ -83,7 +83,7 @@ func TestContract_INV1_NoIPIsItsOwnReason(t *testing.T) {
 			t.Errorf("a-office: %+v", v)
 		}
 	}
-	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-office"})
+	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-office"}, nil)
 	wantAPI(t, err, 400, "out_of_scope")
 	if !strings.Contains(err.Error(), "Microsoft Office (no device) (—) has no IP address in the inventory; add its IP on the device page to scan it") {
 		t.Errorf("refusal: %v", err)
@@ -112,7 +112,7 @@ func TestContract_BatchDecidesAsPerDevice(t *testing.T) {
 	}
 	// the batch fold equals the per-device consent for every sample device
 	for _, d := range devs {
-		why, _, err := r.svc.consent(r.ctx(), st, d, false)
+		why, _, err := r.svc.consent(r.ctx(), st, d, false, false)
 		if err != nil {
 			t.Fatal(err)
 		}

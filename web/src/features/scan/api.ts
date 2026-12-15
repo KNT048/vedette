@@ -66,7 +66,8 @@ export function useSaveConfig() {
 export function useStartRun() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (targets: string[]) => api.post<ScanRun>('/scans/runs', { targets }),
+    // override: the devices the person consented to check although the automatic scope leaves them out (the consent dialog)
+    mutationFn: (v: { targets: string[]; override?: string[] }) => api.post<ScanRun>('/scans/runs', { targets: v.targets, ...(v.override?.length ? { override: v.override } : {}) }),
     // the new run goes into the list at once, so a button never says "finished" before the next read
     onSuccess: (r) => {
       qc.setQueryData<{ items: ScanRun[]; engine_busy: boolean }>(['scan', 'runs'], (d) => (d ? { ...d, items: [r, ...d.items.filter((x) => x.id !== r.id)] } : d))

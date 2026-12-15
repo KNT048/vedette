@@ -97,7 +97,7 @@ type fakeRunner struct {
 }
 
 // Run records the run as sensor-active does, before it starts: a sweep of the scope, or the devices named.
-func (f *fakeRunner) Run(ctx context.Context, _ string, targets []string, record func(*sql.Tx, core.RunConsent) error) (core.RunningJob, error) {
+func (f *fakeRunner) Run(ctx context.Context, _ string, targets, override []string, record func(*sql.Tx, core.RunConsent) error) (core.RunningJob, error) {
 	f.targets = append(f.targets, targets)
 	if f.err != nil {
 		return core.RunningJob{}, f.err
@@ -109,6 +109,7 @@ func (f *fakeRunner) Run(ctx context.Context, _ string, targets []string, record
 	for _, t := range targets {
 		c.Devices = append(c.Devices, t+" (a-1)")
 	}
+	c.Consented = append(c.Consented, override...)
 	if err := f.db.Write(ctx, func(tx *sql.Tx) error { return record(tx, c) }); err != nil {
 		return core.RunningJob{}, err
 	}
@@ -453,6 +454,16 @@ func TestContract_INV40_RunNow(t *testing.T) {
 	if code, body := s.call("POST", "/scanning/engines/nmap-discovery/run", "admin", `{"targets":[" "]}`); code != http.StatusBadRequest || errCode(body) != "invalid" {
 		t.Fatalf("blank target: %d %v", code, body)
 	}
+	// a person's consent to a device outside the automatic scope is named in the audit row, before any packet
+	if code, _ := s.call("POST", "/scanning/engines/nmap-discovery/run", "admin", `{"targets":["a-far"],"override":["a-far"]}`); code != http.StatusAccepted {
+		t.Fatalf("a pick with consent: %d", code)
+	}
+	if n := count(t, s.db, `SELECT count(*) FROM core_audit WHERE action = 'scanning.run' AND detail = 'check a-far (a-1) now, whatever the window; with consent outside the automatic scope: a-far'`); n != 1 {
+		t.Fatalf("the audit row does not name the consent: %d", n)
+	}
+	if code, body := s.call("POST", "/scanning/engines/nmap-discovery/run", "admin", `{"override":["a-far"]}`); code != http.StatusBadRequest || errCode(body) != "bad_override" {
+		t.Fatalf("consent with a sweep: %d %v", code, body)
+	}
 	for _, c := range []struct {
 		err    error
 		status int
@@ -467,6 +478,11 @@ func TestContract_INV40_RunNow(t *testing.T) {
 		{&core.RunRefusal{Target: "10.142.0.77", Code: "unknown_device", Detail: "no_device"}, 400, "unknown_device"},
 		{&core.RunRefusal{Target: "10.0.0.1", Code: "out_of_scope", Detail: "out_of_scope"}, 400, "out_of_scope"},
 		{&core.RunRefusal{Target: "a-2", Code: "not_scannable", Detail: "regular_scan_never"}, 400, "not_scannable"},
+		{&core.RunRefusal{Target: "a-3", Code: "needs_consent", Detail: "by_hand"}, 400, "needs_consent"},
+		{&core.RunRefusal{Target: "a-4", Code: "bad_override", Detail: "not_a_target"}, 400, "bad_override"},
+		{&core.RunRefusal{Target: "a-5", Code: "not_local", Detail: "not_local"}, 400, "not_local"},
+		{&core.RunRefusal{Target: "a-6", Code: "ignored", Detail: "ignored"}, 400, "ignored"},
+		{core.ErrNoRanges, 409, "no_ranges"},
 	} {
 		s.runner.err = c.err
 		code, body := s.call("POST", "/scanning/engines/nmap-discovery/run", "admin", `{"targets":["10.142.0.77"]}`)
@@ -481,7 +497,7 @@ func TestContract_INV40_RunNow(t *testing.T) {
 			t.Errorf("too_soon without retry_after: %v", body)
 		}
 	}
-	if n := count(t, s.db, `SELECT count(*) FROM core_audit WHERE action = 'scanning.run'`); n != 2 || s.runner.started != 2 {
+	if n := count(t, s.db, `SELECT count(*) FROM core_audit WHERE action = 'scanning.run'`); n != 3 || s.runner.started != 3 {
 		t.Fatalf("a refused run was audited or started: %d rows, %d started", n, s.runner.started)
 	}
 
@@ -493,7 +509,7 @@ func TestContract_INV40_RunNow(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := s.call("POST", "/scanning/engines/nmap-discovery/run", "admin", `{}`); code != http.StatusInternalServerError || s.runner.started != 2 {
+	if code, _ := s.call("POST", "/scanning/engines/nmap-discovery/run", "admin", `{}`); code != http.StatusInternalServerError || s.runner.started != 3 {
 		t.Fatalf("an unwritable audit row: %d, %d started", code, s.runner.started)
 	}
 }

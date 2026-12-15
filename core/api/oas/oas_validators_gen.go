@@ -91028,6 +91028,24 @@ func (s *InventoryGetInventoryDevicesIDOKAsset) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ScanScope.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scan_scope",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.ScanSource.Validate(); err != nil {
 			return err
 		}
@@ -92127,6 +92145,62 @@ func (s InventoryGetInventoryDevicesIDOKAssetRegularScan) Validate() error {
 	case "allow":
 		return nil
 	case "never":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InventoryGetInventoryDevicesIDOKAssetScanScopeReason) Validate() error {
+	switch s {
+	case "inside_network":
+		return nil
+	case "included":
+		return nil
+	case "included_inside":
+		return nil
+	case "outside_networks":
+		return nil
+	case "by_hand":
+		return nil
+	case "turned_off":
+		return nil
+	case "excluded":
+		return nil
+	case "ignored":
+		return nil
+	case "box":
+		return nil
+	case "not_local":
+		return nil
+	case "no_ip":
+		return nil
+	case "address_doubt":
+		return nil
+	case "agent_address":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -93968,6 +94042,24 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ScanScope.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scan_scope",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.ScanSource.Validate(); err != nil {
 			return err
 		}
@@ -95258,6 +95350,62 @@ func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) Validate() error {
 	}
 }
 
+func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InventoryGetInventoryDevicesOKItemsItemScanScopeReason) Validate() error {
+	switch s {
+	case "inside_network":
+		return nil
+	case "included":
+		return nil
+	case "included_inside":
+		return nil
+	case "outside_networks":
+		return nil
+	case "by_hand":
+		return nil
+	case "turned_off":
+		return nil
+	case "excluded":
+		return nil
+	case "ignored":
+		return nil
+	case "box":
+		return nil
+	case "not_local":
+		return nil
+	case "no_ip":
+		return nil
+	case "address_doubt":
+		return nil
+	case "agent_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s InventoryGetInventoryDevicesOKItemsItemScanSource) Validate() error {
 	switch s {
 	case "on":
@@ -95611,6 +95759,17 @@ func (s *InventoryGetInventoryDevicesOKTopSoftwareReviewItem) Validate() error {
 	return nil
 }
 
+func (s InventoryGetInventoryDevicesScan) Validate() error {
+	switch s {
+	case "included":
+		return nil
+	case "off":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s InventoryGetInventoryExportCsvApproved) Validate() error {
 	switch s {
 	case "true":
@@ -95649,6 +95808,17 @@ func (s InventoryGetInventoryExportCsvIgnored) Validate() error {
 	case "true":
 		return nil
 	case "false":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryGetInventoryExportCsvScan) Validate() error {
+	switch s {
+	case "included":
+		return nil
+	case "off":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -100437,6 +100607,59 @@ func (s *InventoryPostInventoryImportOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.Ids == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ids",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Included)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "included",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.IncludedOutside)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "included_outside",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Notes == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -101358,6 +101581,8 @@ func (s InventoryPutInventoryDevicesIDSourcesReqScan) Validate() error {
 		return nil
 	case "off":
 		return nil
+	case "default":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -101368,6 +101593,8 @@ func (s InventoryPutInventoryDevicesIDSourcesReqSnmp) Validate() error {
 	case "on":
 		return nil
 	case "off":
+		return nil
+	case "default":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -146842,6 +147069,12 @@ func (s ScanGetScansTargetsOKItemsItemReason) Validate() error {
 		return nil
 	case "not_supported":
 		return nil
+	case "needs_consent":
+		return nil
+	case "not_local":
+		return nil
+	case "ignored":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -148058,6 +148291,54 @@ func (s *ScanPostScansRunsReq) Validate() error {
 	}
 
 	var failures []validate.FieldError
+	if err := func() error {
+		if s.Override == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    200,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Override)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Override {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     96,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(elem)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "override",
+			Error: err,
+		})
+	}
 	if err := func() error {
 		if s.Targets == nil {
 			return errors.New("nil is invalid value")
@@ -154033,6 +154314,54 @@ func (s *ScanningPostScanningEnginesNmapDiscoveryRunReq) Validate() error {
 	}
 
 	var failures []validate.FieldError
+	if err := func() error {
+		if s.Override == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    64,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Override)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Override {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     96,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(elem)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "override",
+			Error: err,
+		})
+	}
 	if err := func() error {
 		if s.Targets == nil {
 			return nil // optional

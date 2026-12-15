@@ -165,8 +165,13 @@ func (s *Service) newSweep(ctx context.Context, st Settings, base run.Spec, inTx
 	return s.submit(ctx, spec, nil, inTx)
 }
 
-// sweepSpec is the run of one pass of the ranges: a step per block of the plan, in order.
+// sweepSpec is the run of one pass of the ranges: a step per block of the plan, in order. It is the one builder of every sweep (the
+// schedule, the window's discovery, Scan the LAN now, the forecast): with no network there is nothing to walk and no run is made
+// (ErrNoRanges).
 func (s *Service) sweepSpec(ctx context.Context, st Settings, base run.Spec) (run.Spec, error) {
+	if len(prefixes(st.LANRanges)) == 0 {
+		return run.Spec{}, ErrNoRanges
+	}
 	addrs, err := s.inv.Addresses(ctx)
 	if err != nil {
 		return run.Spec{}, err
@@ -402,11 +407,13 @@ func (s *Service) sweepWait(ctx context.Context) run.Result {
 	if err != nil {
 		return run.Result{Status: run.Waiting, WaitingFor: "the settings to be readable"}
 	}
-	switch err := st.allowed(); {
+	switch err := st.sweepAllowed(); {
 	case errors.Is(err, ErrScanningOff):
 		return run.Result{Status: run.Waiting, WaitingFor: "active scanning to be turned on"}
-	case errors.Is(err, ErrScopeNotConfirmed), errors.Is(err, ErrNoRanges):
+	case errors.Is(err, ErrScopeNotConfirmed):
 		return run.Result{Status: run.Waiting, WaitingFor: "the scan scope to be confirmed"}
+	case errors.Is(err, ErrNoRanges): // every network was removed under the pass: it waits for one
+		return run.Result{Status: run.Waiting, WaitingFor: "a network to sweep (Scans, Scan policy)"}
 	case err != nil:
 		return run.Result{Status: run.Waiting, WaitingFor: "the scan settings to allow it"}
 	}

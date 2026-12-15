@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { rangeProblem } from '@/features/inventory/validate'
 import { useAddExclusion, useSaveSafety, useScopeCost } from './api'
 import { ExclusionList, RangeList, useSettled } from './ScopeLists'
+import { PolicyDevices } from './PolicyDevices'
 import type { Safety, SafetyInput, ScopeCost } from './types'
 import { errorText } from '@/lib/errorText'
 
@@ -126,18 +127,26 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
       {dis ? <Notice tone="off" className="mb-0" title={t('safety.adminOnly')} /> : null}
       {merged ? <MergeNotice m={merged} now={s} /> : null}
       <SettingsGroups>
-        <SettingsGroup id="scope" title={t('safety.scopeTitle')} description={t('safety.scopeDescription')} info={<><p>{t('safety.scopeInfo')}</p><p>{t('safety.appliesTo')}</p></>}>
+        <SettingsGroup id="scope" title={t('safety.networksTitle')} description={t('safety.networksDescription')} info={<><p>{t('safety.scopeInfo')}</p><p>{t('safety.appliesTo')}</p></>}>
           <RangeList items={rangeList} disabled={dis} onChange={(v) => { setRanges(v.join('\n')); setConfirmed(false) }}
             cost={(r, onRefused) => <DraftCost input={costOf(r)} pps={pps} onRefused={onRefused} />} />
           {cost ? <SweepCost c={cost} pps={pps} admin={admin} onPps={setPps} onWiden={widen} /> : null}
+        </SettingsGroup>
+
+        <SettingsGroup id="devices" title={t('safety.devicesTitle')} description={t('safety.devicesDescription')} info={t('safety.devicesInfo')}>
+          <PolicyDevices disabled={dis} />
+        </SettingsGroup>
+
+        <SettingsGroup id="commitment" title={t('safety.commitmentTitle')} description={t('safety.commitmentDescription')}>
           <div className="grid gap-1.5 rounded-md bg-subtle px-3 py-2.5">
             <div className="flex items-start gap-3">
               <Checkbox id="scope-confirm" className="mt-0.5" checked={confirmed} disabled={dis} onCheckedChange={(v) => setConfirmed(v === true)} aria-describedby="scope-status" />
               <Label htmlFor="scope-confirm" className="font-normal">{t('inventory:scope.confirm')}</Label>
               <InfoTip topic={t('inventory:scope.title')}>{t('inventory:scope.asIs')}</InfoTip>
             </div>
-            <p id="scope-status" className={cn('pl-7 text-meta', s.scope.confirmed_at && !rangesChanged ? 'text-muted' : 'text-warn')}>
-              {s.scope.confirmed_at && !rangesChanged ? t('safety.confirmedBy', { date: fmtDate(s.scope.confirmed_at), by: s.scope.confirmed_by ?? '' }) : rangesChanged ? t('safety.confirmAgain') : t('safety.notConfirmed')}
+            <p id="scope-status" className={cn('pl-7 text-meta', s.scope.confirmed_at && !rangesChanged && confirmed ? 'text-muted' : 'text-warn')}>
+              {s.scope.confirmed_at && !rangesChanged && confirmed ? t('safety.confirmedBy', { date: fmtDate(s.scope.confirmed_at), by: s.scope.confirmed_by ?? '' })
+                : rangesChanged ? t('safety.confirmAgain') : s.scope.confirmed_at ? t('safety.untickWarning') : t('safety.notConfirmed')}
             </p>
           </div>
         </SettingsGroup>
@@ -298,7 +307,7 @@ function MergeNotice({ m, now }: { m: Merge; now: Safety }) {
     exclusions: now.exclusions.join(', ') || t('safety.merge.none'),
     fragile: now.fragile.kinds.map(kindLabel).join(', ') || t('safety.merge.none'),
   }
-  const title: Record<Part, string> = { scope: t('safety.scopeTitle'), window: t('safety.windowTitle'), speed: t('safety.speedTitle'), exclusions: t('safety.exclTitle'), fragile: t('safety.fragileTitle') }
+  const title: Record<Part, string> = { scope: t('safety.networksTitle'), window: t('safety.windowTitle'), speed: t('safety.speedTitle'), exclusions: t('safety.exclTitle'), fragile: t('safety.fragileTitle') }
   return (
     <Notice tone="warn" role="alert" className="mb-0" title={t('safety.changedElsewhere')}>
       <ul className="grid gap-1 text-sm">

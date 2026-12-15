@@ -161,8 +161,9 @@ func TestContract_VulnScanPolicy_Rules(t *testing.T) {
 			}
 			id := c.setup(e)
 			for explicit, want := range map[bool]inventory.ScanDecision{false: c.implicit, true: c.picks} {
-				got, err := e.svc.VulnScanPolicy(e.ctx(), id, explicit)
+				got, err := e.svc.VulnScanPolicy(e.ctx(), id, explicit, false)
 				got.Careful, got.IP = false, netip.Addr{} // asserted in TestContract_VulnScanPolicy_CarefulAndIP
+				got.Scope, got.Consentable = "", false    // asserted in TestContract_ScanScopeEqualsThePolicies
 				if err != nil || got != want {
 					t.Errorf("explicit=%v: %+v, %v; want %+v", explicit, got, err, want)
 				}
@@ -194,7 +195,7 @@ func TestContract_VulnScanPolicy_ScanningOffDoesNotBlock(t *testing.T) {
 		t.Fatalf("ScanPolicy with the switch off = %+v, the existing policy must stay unchanged", d)
 	}
 	for _, explicit := range []bool{false, true} {
-		d, err := e.svc.VulnScanPolicy(e.ctx(), id, explicit)
+		d, err := e.svc.VulnScanPolicy(e.ctx(), id, explicit, false)
 		if err != nil || !d.Allowed || d.Reason != inventory.ReasonOK || d.Rate != 50 {
 			t.Errorf("explicit=%v with scanning off = %+v, %v", explicit, d, err)
 		}
@@ -204,7 +205,7 @@ func TestContract_VulnScanPolicy_ScanningOffDoesNotBlock(t *testing.T) {
 func TestContract_VulnScanPolicy_UnknownDevice(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	if _, err := e.svc.VulnScanPolicy(e.ctx(), "a-nope", true); err == nil {
+	if _, err := e.svc.VulnScanPolicy(e.ctx(), "a-nope", true, false); err == nil {
 		t.Fatal("no error for an unknown device")
 	}
 }

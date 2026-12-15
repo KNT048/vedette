@@ -31,10 +31,14 @@ const (
 	// rows; or an upstream release line first released after the fix every row of the product states (gateshadow.go lineAfterFix), read
 	// from the line's release day and the rows. Never from silence alone.
 	ProofReleasedAfterFix
+	// ProofNotShipped: the source places the CVE in parts of the product the installation's build is known not to ship (a vendor's line
+	// source: Oracle's JavaFX or installer, which Temurin builds do not include; the build facts and their pages are catalogue data).
+	// About the build its own line's name names, so only about that one installation (Scope.Install), every version of it.
+	ProofNotShipped
 )
 
 var proofKindNames = [...]string{"", "fixed_at", "stated_unaffected", "before_introduced", "other_platform", "other_hardware", "person_not_affected",
-	"released_after_fix"}
+	"released_after_fix", "not_shipped"}
 
 func (k ProofKind) String() string {
 	if int(k) < len(proofKindNames) {

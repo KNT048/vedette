@@ -671,11 +671,22 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   an explicit `unaffected` row. A statement is dated by its document's first release. A CVE that names a release Vedette cannot read, a
   status it does not read, or a release not affected at or below an affected one on the same line (in one document or across several) is
   dropped whole; several documents on a CVE are combined (the newest affected release of a line wins). When a document of the feed
-  cannot be read, no convention row is written until it can. A CVE whose Java SE description names only components only Oracle's own
-  build ships (line-sources.json `own_components`: installer, Java plugin, JavaFX in Java 8) is stated for those builds only
-  (`feeds_line_cve.only_builds`, `LineCover.OnlyBuilds`); one of any other component, or none named, for every build.
+  cannot be read, no convention row is written until it can. A CVE whose Java SE description names only components on which Oracle
+  speaks for its own build alone (line-sources.json `own_components`: installer, Java plugin, JavaFX) has its rows stated for those
+  builds only (`feeds_line_cve.only_builds`, `LineCover.OnlyBuilds`), and keeps those components, every document's together, as
+  `own_components` spells them (`feeds_line_cve.components`, a JSON array, only beside `only_builds`; part of the statement's signature,
+  so a change of parts re-matches the CVE); one of any other component, or none named, is stated for every build with no components.
+  `LineData` gives findings, for such a statement only (one with `only_builds` and components: never a statement limited to builds that
+  names no parts, as every statement of the OpenJDK advisories is), how a sentence names its parts and the builds known to ship none of
+  them (`LineCover.Parts`, `AbsentFrom`), from line-sources.json `csaf.parts` (per component its name, as Oracle's own where it is,
+  "Oracle's installer"; the builds that do not ship it, each a build the catalogue names and none Oracle numbers, with the release line it
+  holds from, "11" for Corretto and JavaFX, and the page that states it): a build every component names, from the highest line any of
+  them holds from, with every page. Stored components that do not read (not a JSON array of names, empty, longer than 2 KiB) or name a
+  part no build is known to lack give none, so the statement tells another build nothing, as before; a file whose parts name an unknown
+  component or build, Oracle's own build, a build twice, a line that is not numbers or no https page is not read at all.
   `TestParseNodeLines_Count`, `TestParseNodeLines_FailsClosed`, `TestParseEOL_Count`, `TestLineSourcesPull`, `TestOracleLines_Count`,
-  `TestOracleLines_FailsClosed`, `TestOracleLinesPull`, `TestOracleLines_OwnBuildParts`.
+  `TestOracleLines_FailsClosed`, `TestOracleLinesPull`, `TestOracleLines_OwnBuildParts`, `TestLineData_BuildsThatDoNotShipTheParts`,
+  `TestLineSources_PartsFailClosed`.
   Each source has a rank in findings' source precedence (line-sources.json `rank`: `vendor`, the default, or `reviewed_database`),
   given with its covers (`LineCover.Rank`, `LineCover.Listed`). The reviewed Go databases (`osv-go`, on by default, every 24 hours, rank
   `reviewed_database`, listed `osv_ranges`, absent `unknown`) are OSV.dev's Go all.zip (`lines_osv.go`), fetched only while a device

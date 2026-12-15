@@ -291,3 +291,40 @@ func TestParseEOL_NotADay(t *testing.T) {
 		t.Errorf("lines %+v, stats %+v", sup, st)
 	}
 }
+
+// The builds line-sources.json knows to ship none of a part are read only when every fact is one Vedette can name and cite: a part
+// that is one of the source's own_components, with a name for sentences and a build; each build one the catalogue names for the product
+// (no SapMachine: no pattern names it), not the source's own (Oracle speaks for Oracle's build), named once, with a release line of
+// numbers it holds from or none, and an https page that states it. Anything else fails the whole file, as any other mistake in it does.
+func TestLineSources_PartsFailClosed(t *testing.T) {
+	t.Parallel()
+	file := func(parts string) []byte {
+		return []byte(`{"sources":[{"source":"oracle-cpu-csaf","name":"Oracle","products":["openjdk"],"listed":"last_affected","absent":"unaffected_if_assessed",` +
+			`"builds":["Oracle"],"csaf":{"openjdk":{"cpe":["a:oracle:java_se"],"branch":"Oracle Java SE","own_components":["Install","JavaFX"],"parts":` + parts + `}}}]}`)
+	}
+	good := `{"JavaFX":{"name":"JavaFX","absent_from":[{"build":"Temurin","ref":"https://adoptium.net/docs/migration/"},{"build":"Corretto","from_line":"11","ref":"https://aws.amazon.com/corretto/faqs/"}]},` +
+		`"Install":{"name":"Oracle's installer","ref":"https://openjdk.org/","absent_from":[{"build":"Temurin"},{"build":"Red Hat"}]}}`
+	cat, err := parseLineSources(file(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := cat.parts[oracleLineFeedID][javaKey]; len(p) != 2 || p["JavaFX"].AbsentFrom[1].FromLine != "11" {
+		t.Errorf("parts %+v", p)
+	}
+	for name, bad := range map[string]string{
+		"a part outside own_components":     `{"AWT":{"name":"AWT","ref":"https://openjdk.org/","absent_from":[{"build":"Temurin"}]}}`,
+		"no name":                           `{"Install":{"ref":"https://openjdk.org/","absent_from":[{"build":"Temurin"}]}}`,
+		"no build":                          `{"Install":{"name":"Oracle's installer","ref":"https://openjdk.org/","absent_from":[]}}`,
+		"a build the catalogue cannot name": `{"Install":{"name":"Oracle's installer","ref":"https://openjdk.org/","absent_from":[{"build":"SapMachine"}]}}`,
+		"the source's own build":            `{"Install":{"name":"Oracle's installer","ref":"https://openjdk.org/","absent_from":[{"build":"Oracle"}]}}`,
+		"a build named twice":               `{"Install":{"name":"Oracle's installer","ref":"https://openjdk.org/","absent_from":[{"build":"Temurin"},{"build":"Temurin","from_line":"11"}]}}`,
+		"a line that is not numbers":        `{"Install":{"name":"Oracle's installer","ref":"https://openjdk.org/","absent_from":[{"build":"Temurin","from_line":"eleven"}]}}`,
+		"no page":                           `{"Install":{"name":"Oracle's installer","absent_from":[{"build":"Temurin"}]}}`,
+		"a page not on https":               `{"Install":{"name":"Oracle's installer","ref":"http://openjdk.org/","absent_from":[{"build":"Temurin"}]}}`,
+		"an unknown field":                  `{"Install":{"name":"Oracle's installer","ref":"https://openjdk.org/","absent_from":[{"build":"Temurin","until_line":"21"}]}}`,
+	} {
+		if _, err := parseLineSources(file(bad)); err == nil {
+			t.Errorf("%s: read", name)
+		}
+	}
+}

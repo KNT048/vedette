@@ -12,7 +12,7 @@ import { kindLabel } from '@/lib/deviceTypes'
 import { useAddDevice, useDevices, useSnmp } from './api'
 import { nameOf } from './nameOf'
 import { ProductPicker, productFields, type ChosenProduct } from './ProductPicker'
-import { SnmpForm } from './SnmpCard'
+import { FirstReadPanel, SnmpForm, useFirstRead } from './SnmpCard'
 import type { DeviceSnmp, DeviceSnmpInput } from './types'
 import { IPV4_RE_UI } from './validate'
 import { errorText } from '@/lib/errorText'
@@ -42,6 +42,8 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
   const say = useOutcomeWords()
   const adoptDevice = (d: { id: string; name: string } | null) => { adoptRef.current = d; setAdopt(d) }
   const [saving, setSaving] = useState(false)
+  const read = useFirstRead()
+  const [saved, setSaved] = useState(false) // the SNMP settings are on the device: coming back to the form edits them
   const address = ip.trim()
 
   const precheck = () => {
@@ -75,9 +77,10 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       }
       await api.put<DeviceSnmp>(`/inventory/snmp/devices/${encodeURIComponent(target.id)}`, body)
       await qc.invalidateQueries({ queryKey: ['inventory'] })
-      // what adding the device matched (its SNMP read comes later and is matched as it lands)
+      // what adding the device matched (its SNMP read, started below, is matched as it lands)
       say.toast(added.current, { said: t('addDialog.snmp.done', { name: target.name }), device: target }, { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${target.id}`) } })
-      onDone()
+      setSaved(true)
+      read.start(target.id) // read it now; the dialog stays on the answer (the scan window reads it again later)
     } finally {
       setSaving(false)
     }
@@ -88,7 +91,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       actions={<Button size="sm" onClick={() => adoptDevice(null)}>{t('common:cancel')}</Button>}>
       {t('addDialog.snmp.dupUsingBody')}
     </Notice>
-  ) : created ? (
+  ) : created && saved ? null : created ? (
     <Notice tone="warn" role="status" className="mb-0" title={t('addDialog.snmp.addedNotSet', { name: created.name })}
       actions={<Link to={`/devices/${encodeURIComponent(created.id)}`} onClick={onDone} className="text-sm link">{t('addDialog.snmp.openDevice')}</Link>}>
       {t('addDialog.snmp.addedNotSetBody')}
@@ -118,8 +121,15 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       ) : <Notice tone="danger" role="alert" className="mb-0" title={error} />) : null}
     </>
   )
+  const showing = read.phase !== 'idle'
   return (
-    <SnmpForm ip={address} s={null} others={list.data?.devices ?? []} switchOff saving={saving} save={save} precheck={precheck}
-      onCancel={onDone} onLinkClick={onDone} submitLabel={t('addDialog.snmp.submit')} lead={lead} />
+    <>
+      {showing ? <FirstReadPanel read={read} ip={address} onEdit={read.reset} onDone={onDone} /> : null}
+      {/* kept mounted behind the read, so Edit settings brings back what was typed */}
+      <div hidden={showing}>
+        <SnmpForm ip={address} s={null} others={list.data?.devices ?? []} switchOff saving={saving} save={save} precheck={precheck}
+          onCancel={onDone} onLinkClick={onDone} submitLabel={t('addDialog.snmp.submit')} lead={lead} />
+      </div>
+    </>
   )
 }

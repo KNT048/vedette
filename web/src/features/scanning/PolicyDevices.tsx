@@ -81,8 +81,8 @@ function IncludedRow({ d, disabled, onRemove }: { d: DeviceRow; disabled: boolea
   )
 }
 
-/** Remove one device from the list: its network scan turned off (PUT /inventory/devices/{id}/sources {scan: off}). The contract has
- *  no "back to the default" value, so a device inside a network is not scanned there either afterwards; the dialog says so. */
+/** Remove one device from the list: its network scan back to the default (PUT /inventory/devices/{id}/sources {scan: default}). A
+ *  device a sensor found inside a network is still scanned there by itself; the dialog says so. */
 function RemoveDialog({ d, onClose }: { d: DeviceRow; onClose: () => void }) {
   const { t } = useTranslation('scanning')
   const set = useSetDeviceScan()
@@ -95,7 +95,7 @@ function RemoveDialog({ d, onClose }: { d: DeviceRow; onClose: () => void }) {
         <DialogFooter error={set}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
           <Button variant="primary" busy={set.isPending} busyLabel={t('common:busy.removing')}
-            onClick={() => set.mutate({ ids: [d.id], scan: 'off' }, { onSuccess: (r) => { say.toast(r.outcome, { said: t('policyDevices.removed', { name }), device: { id: d.id, name } }); onClose() } })}>{t('policyDevices.removeConfirm')}</Button>
+            onClick={() => set.mutate({ ids: [d.id], scan: 'default' }, { onSuccess: (r) => { say.toast(r.outcome, { said: t('policyDevices.removed', { name }), device: { id: d.id, name } }); onClose() } })}>{t('policyDevices.removeConfirm')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

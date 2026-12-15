@@ -72,10 +72,10 @@ describe('Scan policy: the devices included one by one', () => {
     renderApp(POLICY, { role: 'admin' })
     await userEvent.click(await within(await devices()).findByRole('button', { name: 'Remove SRV-AD from the automatic scans' }, T))
     const dlg = await screen.findByRole('dialog', { name: 'Remove SRV-AD from the automatic scans?' })
-    expect(dlg).toHaveTextContent('even inside 192.168.10.0/24')
+    expect(dlg).toHaveTextContent('still scans it by itself: it is inside 192.168.10.0/24')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Remove from automatic scans' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
-    expect(sent).toEqual([{ path: '/api/v1/inventory/devices/a-srvad/sources', body: { scan: 'off' } }])
+    expect(sent).toEqual([{ path: '/api/v1/inventory/devices/a-srvad/sources', body: { scan: 'default' } }])
     await waitFor(async () => expect(within(await devices()).queryByRole('link', { name: 'SRV-AD' })).toBeNull(), T)
   })
 

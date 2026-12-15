@@ -153,7 +153,7 @@ export function useConfirmScope() {
 export function useSetDeviceScan() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { ids: string[]; scan: 'on' | 'off' }) => {
+    mutationFn: async (v: { ids: string[]; scan: 'on' | 'off' | 'default' }) => {
       let outcome: Outcome | undefined
       for (const id of v.ids) outcome = (await api.put<WithOutcome<SourcesState>>(`/inventory/devices/${encodeURIComponent(id)}/sources`, { scan: v.scan }).then(follow)).outcome ?? outcome
       // what came of it: the last device's answer (a network scan switch changes no finding by itself)

@@ -1376,8 +1376,8 @@ export const handlers = [
     const a = find(String(params.id))
     if (!a) return notFound(request)
     const b = await body<{ scan?: string; snmp?: string; agent?: string }>(request)
-    const ok = (v: unknown) => v === undefined || v === 'on' || v === 'off'
-    if (!ok(b.scan) || !ok(b.snmp) || !ok(b.agent)) return fail(400, 'invalid', 'Each source is on or off.')
+    const ok = (v: unknown, def: boolean) => v === undefined || v === 'on' || v === 'off' || (def && v === 'default')
+    if (!ok(b.scan, true) || !ok(b.snmp, true) || !ok(b.agent, false)) return fail(400, 'invalid', 'Each source is on, off or default (scan and snmp).')
     if (b.scan === undefined && b.snmp === undefined && b.agent === undefined) return fail(400, 'bad_source', 'Say which source to turn on or off: scan, snmp, agent or more than one.')
     if (a.id === BOX_ID) return fail(409, 'box_device', 'This is the Vedette box itself: Vedette never scans or reads it on its own.')
     if (metaStore.get()[a.id]?.ignored_at && (b.scan === 'on' || b.snmp === 'on')) return fail(409, 'device_ignored', 'This device is ignored, so Vedette does not scan or read it. Stop ignoring it first.')
@@ -1385,6 +1385,11 @@ export const handlers = [
     for (const [key, label, v] of [['scan_source', 'network scan', b.scan], ['snmp_source', 'SNMP', b.snmp]] as const) {
       if (v === undefined) continue
       const before = sourceOf(a, key)
+      if (v === 'default') { // the stored choice cleared: the device's default again
+        metaStore.update((m) => { const { [key]: _drop, ...rest } = m[a.id] ?? {}; void _drop; return { ...m, [a.id]: rest } })
+        audit('inventory.set_source', a.hostname ?? a.id, `${label}: default`)
+        continue
+      }
       metaStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], [key]: v as 'on' | 'off' } }))
       if (before !== v) audit('inventory.set_source', a.hostname ?? a.id, `${label}: ${v}`)
     }

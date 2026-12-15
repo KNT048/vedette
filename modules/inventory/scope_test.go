@@ -26,7 +26,7 @@ func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 	const who = "admin@acme.example"
 	on, off := inventory.SourceOn, inventory.SourceOff
 	found := func(n int, ip, kind string) string {
-		mac := "aa:bb:cc:00:30:" + string(rune('a'+n/16)) + string("0123456789abcdef"[n%16])
+		mac := "aa:bb:cc:00:30:" + string("abcdefghijklmnop"[n/16%16]) + string("0123456789abcdef"[n%16])
 		e.record(obs(netip.MustParseAddr(ip), mac, observe.Kind, kind, observe.Agent, 0.9))
 		return e.idByMAC(mac)
 	}

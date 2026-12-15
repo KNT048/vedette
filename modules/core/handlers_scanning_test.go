@@ -109,9 +109,7 @@ func (f *fakeRunner) Run(ctx context.Context, _ string, targets, override []stri
 	for _, t := range targets {
 		c.Devices = append(c.Devices, t+" (a-1)")
 	}
-	for _, o := range override {
-		c.Consented = append(c.Consented, o)
-	}
+	c.Consented = append(c.Consented, override...)
 	if err := f.db.Write(ctx, func(tx *sql.Tx) error { return record(tx, c) }); err != nil {
 		return core.RunningJob{}, err
 	}

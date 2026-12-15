@@ -824,7 +824,7 @@
     "removeNamed": "Remove {{name}} from the automatic scans",
     "removeTitle": "Remove {{name}} from the automatic scans?",
     "removeBody": "Vedette stops scanning it by itself. You can still check it from its page, and include it again any time.",
-    "removeInside": "It leaves this list, but Vedette still scans it by itself: it is inside {{cidr}}. To stop that, turn its automatic scans off on its page.",
+    "removeInside": "It leaves this list but is still scanned automatically inside {{cidr}}. To stop that, turn its scans off on its page.",
     "removeConfirm": "Remove from automatic scans",
     "removed": "{{name}} is no longer scanned automatically",
     "addTitle": "Add devices to the automatic scans",

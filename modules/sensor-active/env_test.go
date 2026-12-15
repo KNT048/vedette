@@ -281,7 +281,7 @@ func (f *fakeInv) excluded(ip netip.Addr) bool {
 	return false
 }
 
-func (f *fakeInv) SNMPPolicy(ctx context.Context, id string) (sa.Decision, error) {
+func (f *fakeInv) SNMPPolicy(_ context.Context, id string) (sa.Decision, error) {
 	f.mu.Lock()
 	d, ok := f.snmpDecision[id]
 	_, known := f.assets[id]

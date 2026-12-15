@@ -1,0 +1,68 @@
+# The public demo: the web interface on its built-in sample data as static files (make demo-build, web/src/demo), read-only and
+# with no backend, deployed to GitHub Pages so people can try Vedette without installing it. Third-party actions pinned by commit SHA.
+#
+# Nothing is deployed until the repository variable DEMO_PAGES is "on". To publish the demo:
+#   1. Settings > Pages > Build and deployment > Source: GitHub Actions.
+#   2. Settings > Environments > github-pages > Deployment branches and tags: keep main and add the tag rule v* (a release run
+#      deploys from its tag).
+#   3. Settings > Secrets and variables > Actions > Variables: DEMO_PAGES = on.
+#   4. Actions > demo > Run workflow on main. After that, every published release deploys the demo of that release.
+# Until then a manual run builds the demo and keeps it as the run's github-pages artifact; a pull request that changes the demo
+# only checks that it builds.
+name: demo
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - web/src/demo/**
+      - web/vite.config.ts
+      - .github/workflows/demo.yml
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer run waits instead of cancelling one that is deploying.
+concurrency:
+  group: demo-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # A release before the demo is turned on does nothing.
+    if: github.event_name != 'release' || vars.DEMO_PAGES == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      # Pages serves a project site below /<repository>/.
+      - name: Build the demo
+        env:
+          DEMO_BASE: /${{ github.event.repository.name }}/
+        run: make demo-build DEMO_BASE="$DEMO_BASE"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: web/dist-demo
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && vars.DEMO_PAGES == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to prove the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

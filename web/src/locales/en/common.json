@@ -29,6 +29,14 @@
     "makerDevice": "{{maker}} device"
   },
   "sampleData": "Sample data",
+  "demo": {
+    "label": "About this demo",
+    "badge": "Demo",
+    "text": "You are looking at sample data in your browser, read-only. Signing in, real scans and alerts need Vedette installed on your own machine.",
+    "short": "Sample data, read-only.",
+    "install": "Install Vedette",
+    "source": "Source code"
+  },
   "needRole": "Requires {{role}} role",
   "switch": {
     "on": "on",

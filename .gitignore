@@ -4,6 +4,7 @@
 /vedette-host
 /dist/
 /web/dist/
+/web/dist-demo/
 /internal/webui/dist/
 /internal/webui/licenses/
 /web/node_modules/

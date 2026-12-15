@@ -155,12 +155,15 @@ export function FirstReadPanel({ read, ip, onEdit, onDone }: { read: FirstRead; 
   )
 }
 
-/** Why SNMP sends nothing to the device now, under its row, with the fix where it can be made (moved, secret lost, switched off…). */
+/** Why SNMP sends nothing to the device now, under its row, with the fix where it can be made (moved, secret lost, outside the scope…). */
 export function SnmpBlockedLine({ d, src }: { d: DeviceDetail; src: SnmpSource }) {
   const s = src.q.data
   if (src.off) return null
   // the device's own reason comes with its fix (Edit, the scope); the box's forecast speaks only when that has nothing to say
   if (!s?.blocked) return <ForecastLine forecast={src.forecast} id="snmp-forecast" className="px-3" />
+  // a person turned SNMP off for this device: the row's switch and its "Off" already say so, and it is their choice, not a problem to
+  // fix. No warning; the reason stays the description of the row's Check now (inactive while off) for screen readers.
+  if (s.blocked.reason === 'snmp_off') return <span id="snmp-forecast" hidden>{s.blocked.message}</span>
   return <Blocked d={d} s={s} onEdit={() => src.setEditing(true)} />
 }
 

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Download, GitMerge, MoreHorizontal, Plus, Settings2 } from 'lucide-react'
 import { slotComponents } from '@/app/feature'
 import { PageHeader } from '@/components/common/PageHeader'
+import { InactiveButton } from '@/components/common/ActionPopover'
 import { InfoTip } from '@/components/common/InfoTip'
 import { PageTabs } from '@/components/common/PageFrame'
 import { ListSummary, RowTitle } from '@/components/common/ListParts'
@@ -38,11 +39,14 @@ import { SnmpNotices } from './SnmpCard'
 import type { DeviceRow, ListSoftware, SoftwareName } from './types'
 import { errorText } from '@/lib/errorText'
 
-/** Where the scan feature (#850) plugs "Scan selected" / "Scan the LAN now" into the Devices list: a component registered as
+/** Where the scan feature (#850) plugs "Scan selected" and "Run safe checks" into the Devices list's toolbar: a component registered as
  *  `slots['devices.actions']` gets `{ selectedIds: string[]; selected: DeviceRow[]; clearSelection: () => void }` (selected: the rows
  *  themselves, so a button can leave out the devices it may not touch and say why, #877 r1 M2). While nothing is registered the list has
  *  no selection column. The device page has `device.actions` (`{ assetId }`) for "Check this device now". */
 export const DEVICES_ACTIONS_SLOT = 'devices.actions'
+/** Where the scan feature puts "Scan network now" in the Devices page header, beside Export CSV and Add a device: `slots['devices.header']`
+ *  gets no props. Scanning the whole network acts on the page, so it is not among the selection's actions. */
+export const DEVICES_HEADER_SLOT = 'devices.header'
 
 /** Type cell: icon, type, and the category when it says more than the type ("Switch Network", not "Server Servers");
  *  a guess says "likely" and its evidence on hover. */
@@ -342,7 +346,14 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
   return (
     <section aria-label={t('tabs.devices')} className="grid min-w-0 gap-3">
       <DeviceSearch rows={rows} top={top} now={now} query={query} same={same.ids} shown={shown.length}
-        bar={{ ...bar, actions: <>{selecting ? <>{admin ? <MergeSelected rows={rows} sel={sel} onMerge={setMerging} /> : null}<Slot name={DEVICES_ACTIONS_SLOT} props={{ selectedIds: [...sel], selected: rows.filter((d) => sel.has(d.id)), clearSelection: ops.clear }} /></> : null}{bar.actions}</> }} />
+        bar={{ ...bar, actions: selecting ? (
+          // the selection's actions, one group beside the search and Filters: always there, so ticking rows never moves the toolbar;
+          // on a phone the group wraps under the search as a whole
+          <div role="group" aria-label={t('select.actions')} className="flex flex-wrap items-center gap-2 sm:flex-nowrap" data-testid="selection-actions">
+            {admin ? <MergeSelected rows={rows} sel={sel} onMerge={setMerging} /> : null}
+            <Slot name={DEVICES_ACTIONS_SLOT} props={{ selectedIds: [...sel], selected: rows.filter((d) => sel.has(d.id)), clearSelection: ops.clear }} />
+          </div>
+        ) : bar.actions }} />
       <DataTable caption={t('table.caption')} data={shown} columns={columns} initialSort={[{ id: 'risk', desc: true }]} fillColumn="source"
         search={false} urlKey="devices" resetPageOn={deferred}
         onRowClick={(d) => void navigate(`/devices/${d.id}`)}
@@ -381,23 +392,25 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
   )
 }
 
-/** "Merge (n)" over the selection (admin): the box is left out (it is always its own device); one device alone, or more than one merge
- *  takes, keeps the button there but off, with the reason next to it. */
+/** "Merge (n)" over the selection (admin): n leaves out the box (it is always its own device). It stays in the toolbar whatever is
+ *  ticked, at one place and width: fewer than two devices, or more than one merge takes, make it inactive and it says why from the
+ *  button (a line under it would move the toolbar each time the selection changes); a ticked box is said as its description. */
 function MergeSelected({ rows, sel, onMerge }: { rows: DeviceRow[]; sel: ReadonlySet<string>; onMerge: (s: MergeStart) => void }) {
   const { t } = useTranslation('inventory')
   const picked = rows.filter((d) => sel.has(d.id))
   const ids = picked.filter((d) => !d.is_box).map((d) => d.id)
   const box = picked.some((d) => d.is_box)
-  if (!ids.length) return box && sel.size > 1 ? <p className="text-meta text-muted" role="status">{t('merge.bulkBoxLeftOut')}</p> : null
+  const boxNote = box ? t('merge.bulkBoxLeftOut') : null
   const tooMany = ids.length > MERGE_MAX_FROM + 1
-  const one = ids.length < 2
+  const why = ids.length < 2 ? [t('merge.bulkOne'), boxNote].filter(Boolean).join(' ') : tooMany ? t('merge.bulkTooMany', { max: MERGE_MAX_FROM + 1, from: MERGE_MAX_FROM }) : null
+  const label = t('merge.bulk', { count: ids.length })
+  const content = <><GitMerge />{label}</>
+  if (why) return <InactiveButton size="sm" name={label} aria-label={t('merge.bulkLabel', { count: ids.length })} reason={why}>{content}</InactiveButton>
   return (
-    <div className="grid gap-1">
-      <Button size="sm" variant="primary" disabled={tooMany || one} aria-label={t('merge.bulkLabel', { count: ids.length })} aria-describedby={one ? 'merge-bulk-one' : undefined} onClick={() => onMerge({ ids })}><GitMerge />{t('merge.bulk', { count: ids.length })}</Button>
-      {one ? <p id="merge-bulk-one" className="text-meta text-muted" role="status">{t('merge.bulkOne')}</p> : null}
-      {tooMany ? <p className="text-meta text-muted" role="status">{t('merge.bulkTooMany', { max: MERGE_MAX_FROM + 1, from: MERGE_MAX_FROM })}</p> : null}
-      {box ? <p className="text-meta text-muted" role="status">{t('merge.bulkBoxLeftOut')}</p> : null}
-    </div>
+    <>
+      <Button size="sm" variant="primary" aria-label={t('merge.bulkLabel', { count: ids.length })} title={boxNote ?? undefined} aria-describedby={boxNote ? 'merge-bulk-box' : undefined} onClick={() => onMerge({ ids })}>{content}</Button>
+      {boxNote ? <span id="merge-bulk-box" hidden>{boxNote}</span> : null}
+    </>
   )
 }
 
@@ -506,8 +519,10 @@ function Body() {
   // Export, Sensor and agents and Add act on the page: they sit in its header; the toolbar keeps what acts on the selection.
   const buttons = (
     <>
+      {/* "Scan network now" (the scanning module's): it acts on the whole network, not on the selection */}
+      <Slot name={DEVICES_HEADER_SLOT} props={{}} />
       {/* Nothing to export before the first device */}
-      {all > 0 ? <DownloadButton variant="ghost" path="/inventory/export.csv" filename="vedette-devices.csv" onError={(e) => toast.error(errorText(e))} aria-label={t('export')}><Download /><span className="max-sm:hidden">{t('export')}</span></DownloadButton> : null}
+      {all > 0 ? <DownloadButton variant="ghost" className="max-sm:[&>span]:after:content-none" path="/inventory/export.csv" filename="vedette-devices.csv" onError={(e) => toast.error(errorText(e))} aria-label={t('export')}><Download /><span className="max-sm:hidden">{t('export')}</span></DownloadButton> : null}
       {canAdmin ? <Link to="/devices/setup" title={t('setup.linkLabel')} aria-label={t('setup.title')} className={cn(buttonVariants({ variant: 'ghost' }))}><Settings2 /><span className="max-sm:hidden">{t('setup.title')}</span></Link> : null}
       <Button variant="primary" disabled={!canOp} title={needRole} onClick={() => setAdd('manual')}><Plus />{t('add.open')}</Button>
     </>

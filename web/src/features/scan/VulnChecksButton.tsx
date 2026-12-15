@@ -1,14 +1,15 @@
-import { useId, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useOutcomeWords } from '@/components/common/ActionResult'
 import { toast } from 'sonner'
 import { ShieldCheck } from 'lucide-react'
 import { Card } from '@/components/common/Card'
+import { InactiveButton, RunningButton } from '@/components/common/ActionPopover'
 import { JobProgress } from '@/components/progress/JobProgress'
 import { Button } from '@/components/ui/button'
 import { useModuleEnabled } from '@/lib/modules'
-import { useCan } from '@/lib/session'
+import { useCan, useMe } from '@/lib/session'
 import { isLive, useRuns, useScanConfig, useStartRun, useTargets } from './api'
 import { vulnCount, vulnLabel, vulnNothing } from './vulnCount'
 import { runHref } from '@/features/scanning/places'
@@ -16,7 +17,7 @@ import { useForecast, useSetDeviceScan } from '@/features/scanning/api'
 import { CONSENT_REASONS, staysGentle, type ScanFacts } from '@/features/scanning/canScan'
 import { ScanPickDialog, type PickChoice } from '@/features/scanning/ScanPickDialog'
 import type { ScanTarget } from './types'
-import { ForecastLine, isRefused } from '@/features/scanning/ForecastLine'
+import { ForecastLine, isRefused, useRefusalText } from '@/features/scanning/ForecastLine'
 import { errorText } from '@/lib/errorText'
 
 /** The most devices of one run (contract.ts POST /scans/runs, scan errTooMany). */
@@ -32,7 +33,8 @@ const MAX = 200
  * not classified, the box) are named in the consent dialog (ScanPickDialog) the press opens; the box stays a person's own pick here.
  * More than 200 is said, never cut. Its progress shows under the button and the run opens in Scans › History.
  */
-export function VulnChecksButton({ targets, devices, selection = false, size = 'sm', here = false, showProgress = true, describedBy }: { targets: string[] | 'lan'; /** What the page knows of the devices (their scan_scope), for the reason a device needs consent. */ devices?: ScanFacts[]; /** A selection of the Devices list (Select all may have ticked it): a device checked only on a person's own pick is ticked by name in the dialog. */ selection?: boolean; size?: 'sm' | 'md'; /** One device's own page: the words leave out "on 1 device". */ here?: boolean; /** Show the progress card under the button (default true); off where the page already shows the run (#877 r1 L12). */ showProgress?: boolean; /** The id of a line that says what the button does. */ describedBy?: string }) {
+export function VulnChecksButton({ targets, devices, selection = false, size = 'sm', here = false, showProgress = true, describedBy, compact = false }: { targets: string[] | 'lan'; /** What the page knows of the devices (their scan_scope), for the reason a device needs consent. */ devices?: ScanFacts[]; /** A selection of the Devices list (Select all may have ticked it): a device checked only on a person's own pick is ticked by name in the dialog. */ selection?: boolean; size?: 'sm' | 'md'; /** One device's own page: the words leave out "on 1 device". */ here?: boolean; /** Show the progress card under the button (default true); off where the page already shows the run (#877 r1 L12). */ showProgress?: boolean; /** The id of a line that says what the button does. */ describedBy?: string; /** A toolbar (the Devices list's selection): "Run safe checks (N)" alone, at one width; what the run checks is its description,
+   *  why it cannot run opens from it (InactiveButton), its run shows in it and its progress opens from it (RunningButton). */ compact?: boolean }) {
   const { t } = useTranslation(['scan', 'scanning'])
   const on = useModuleEnabled('scan') === true
   const can = useCan('operator')
@@ -49,6 +51,18 @@ export function VulnChecksButton({ targets, devices, selection = false, size = '
   const forecastId = useId()
   const one = here && targets !== 'lan' && targets.length === 1 ? targets[0]! : null
   const forecast = useForecast('vuln_check', one, on && !!one && !start.isPending && !mine).data
+  const navigate = useNavigate()
+  const refusal = useRefusalText()
+  const me = useMe()
+  // compact: the end of the person's own run is a toast with its link (the button has no line under it to say it)
+  const ended = compact && !!mine && !!runs.data && runs.data.items.find(isLive) === undefined
+  const told = useRef<string | null>(null)
+  useEffect(() => {
+    if (!ended || !mine || told.current === mine) return
+    const id = mine
+    told.current = id
+    toast.success(t('checks.finished'), { action: { label: t('checks.openRun'), onClick: () => void navigate(runHref(id)) } })
+  }, [ended]) // eslint-disable-line react-hooks/exhaustive-deps -- once, when the run ends
   if (!on) return null
   const live = runs.data?.items.find(isLive)
   const ours = live && live.id === mine ? live : null
@@ -67,8 +81,8 @@ export function VulnChecksButton({ targets, devices, selection = false, size = '
     : targets !== 'lan' && of.length === 0 ? t('start.none')
     : !dialog && c.ids.length > MAX ? t('start.tooMany', { max: MAX, count: c.ids.length }) : null
   const refused = !blocked && isRefused(forecast)
-  // with nothing to check there is no button: only why
-  if (nothing && !ours) return <p role="status" className="text-meta text-muted">{nothing}</p>
+  // with nothing to check there is no button: only why (a toolbar keeps its button, and says why from it)
+  if (nothing && !ours && !compact) return <p role="status" className="text-meta text-muted">{nothing}</p>
   const leftOut = c.counted && !c.none && c.ids.length < of.length ? t('checks.leftOut', { count: of.length - c.ids.length }) : null
   const facts = new Map((devices ?? []).map((d) => [d.id, d]))
   const label = (id: string) => facts.get(id)?.label ?? all.data?.items.find((x) => x.id === id)?.label ?? id
@@ -94,6 +108,43 @@ export function VulnChecksButton({ targets, devices, selection = false, size = '
     const r = facts.get(id)?.scan_scope?.reason
     return (CONSENT_REASONS as readonly string[]).includes(r ?? '') ? t(`scanning:pick.consent.${r}`) : t('scanning:pick.consent.unknown')
   }
+  const pickDialog = asking ? (
+    <ScanPickDialog open onOpenChange={setAsking} mode="vuln" count={of.length} go={sorted.go} max={MAX}
+      consent={sorted.consent.map((id) => ({ id, label: label(id), ip: ipOf(id), why: consentWhy(id) }))}
+      blocked={sorted.blocked.map((x) => ({ id: x.id, label: label(x.id), ip: ipOf(x.id), why: blockedWhy(t, x.reason), link: x.reason === 'regular_scan_never' ? `/devices/${encodeURIComponent(x.id)}?tab=overview#scan-settings` : undefined }))}
+      pick={sorted.pick.map((id) => ({ id, label: label(id), ip: ipOf(id) }))}
+      gentle={sorted.consent.some((id) => staysGentle(facts.get(id)))} canConsent={admin} failures={[start]} onRun={chosen} />
+  ) : null
+  if (compact) {
+    const count = targets === 'lan' ? of.length : targets.length
+    // one device's own page keeps the words of what it checks; a selection says how many are ticked, at one width
+    const text = here ? vulnLabel(t, c, true) : t('checks.selected', { count })
+    const content = <><ShieldCheck />{text}</>
+    if (ours) {
+      return (
+        <RunningButton size={size} name={text} busyLabel={t('checks.running')} idle={content}>
+          <ChecksPanel run={ours} />
+        </RunningButton>
+      )
+    }
+    const why = blocked ?? nothing ?? (refused && forecast ? refusal(forecast) : null)
+    // the reason is said once the person's role and the devices are read (never an inactive button that turns active a moment later)
+    const settled = me.data !== undefined && !reading
+    if (why && settled) return <InactiveButton size={size} name={text} reason={why} fix={live && !ours ? <Link to={runHref(live.id)}>{t('checks.openRun')}</Link> : null}>{content}</InactiveButton>
+    // what the run checks ("Check 2 unconfirmed findings on 1 device", and who is left out) is the button's description
+    const queued = forecast && forecast.starts !== 'now' && forecast.starts !== 'refused' ? forecast.message : null
+    const what = here ? queued ?? '' : [c.counted ? vulnLabel(t, c, false) : null, leftOut].filter(Boolean).join('. ')
+    return (
+      <>
+        <Button size={size} disabled={!settled || !!why} busy={start.isPending} busyLabel={t('checks.running')} title={what || undefined}
+          aria-describedby={[describedBy, what ? forecastId : null].filter(Boolean).join(' ') || undefined} onClick={press}>
+          {content}
+        </Button>
+        {what ? <span id={forecastId} hidden>{what}</span> : null}
+        {pickDialog}
+      </>
+    )
+  }
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -106,21 +157,24 @@ export function VulnChecksButton({ targets, devices, selection = false, size = '
       </div>
       {!blocked && !ours ? <ForecastLine forecast={forecast} id={forecastId} /> : null}
       {ours && showProgress ? (
-        <Card className="grid gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-medium">{t('progress.device', { n: Math.min(ours.done + 1, ours.total), total: ours.total })}</span>
-            <Link to={runHref(ours.id)} className="text-meta link">{t('checks.openRun')}</Link>
-          </div>
-          {ours.status === 'stopping' ? null : <JobProgress progress={ours.progress} />}
-        </Card>
+        <Card><ChecksPanel run={ours} /></Card>
       ) : ours ? null : mine && live === undefined && runs.data ? <p role="status" className="text-meta text-muted">{t('checks.finished')} <Link to={runHref(mine)} className="link">{t('checks.openRun')}</Link></p> : null}
-      {asking ? (
-        <ScanPickDialog open onOpenChange={setAsking} mode="vuln" count={of.length} go={sorted.go} max={MAX}
-          consent={sorted.consent.map((id) => ({ id, label: label(id), ip: ipOf(id), why: consentWhy(id) }))}
-          blocked={sorted.blocked.map((x) => ({ id: x.id, label: label(x.id), ip: ipOf(x.id), why: blockedWhy(t, x.reason), link: x.reason === 'regular_scan_never' ? `/devices/${encodeURIComponent(x.id)}?tab=overview#scan-settings` : undefined }))}
-          pick={sorted.pick.map((id) => ({ id, label: label(id), ip: ipOf(id) }))}
-          gentle={sorted.consent.some((id) => staysGentle(facts.get(id)))} canConsent={admin} failures={[start]} onRun={chosen} />
-      ) : null}
+      {pickDialog}
+    </div>
+  )
+}
+
+/** The progress of a run of safe checks where it was started: which device of how many, Open the run, then JobProgress. In a card under
+ *  the button, or in the popover of a compact one. */
+function ChecksPanel({ run }: { run: { id: string; done: number; total: number; status: string; progress: Parameters<typeof JobProgress>[0]['progress'] } }) {
+  const { t } = useTranslation(['scan', 'scanning'])
+  return (
+    <div className="grid min-w-0 gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="font-medium text-ink">{t('progress.device', { n: Math.min(run.done + 1, run.total), total: run.total })}</span>
+        <Link to={runHref(run.id)} className="text-meta link">{t('checks.openRun')}</Link>
+      </div>
+      {run.status === 'stopping' ? null : <JobProgress progress={run.progress} />}
     </div>
   )
 }

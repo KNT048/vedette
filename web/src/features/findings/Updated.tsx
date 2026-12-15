@@ -116,7 +116,7 @@ function CheckNow({ asset, part }: { asset: FindingAsset; part: 'action' | 'note
   const why = !hasIp(asset) ? 'no_ip' : facts ? scanRefusal(facts) : null
   const reason = why ? t(`selection.device.${why}`) : null
   if (part === 'note') return reason ? <p>{reason}</p> : null
-  return reason ? null : <ScanNowButton targets={[asset.id]} devices={facts ? [facts] : undefined} variant="secondary" showProgress />
+  return reason ? null : <ScanNowButton targets={[asset.id]} devices={facts ? [facts] : undefined} variant="secondary" />
 }
 
 /** Typed (manual) software: "I updated <software>" and its dialog: the new version, then what the re-match closed. Several typed

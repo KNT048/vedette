@@ -96,6 +96,20 @@ describe('Device page: SNMP card states', () => {
     await waitFor(() => expect(screen.queryByText(/Moved:/)).toBeNull(), T)
   })
 
+  it('SNMP turned off by the person: the row says Off and nothing warns about it under the rows', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const r = await fetch(`${location.origin}/api/v1/inventory/devices/a-fw01/sources`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ snmp: 'off' }) })
+    expect(r.status).toBe(200)
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
+    const c = await card()
+    expect(await within(c).findByText('Off', undefined, T)).toBeInTheDocument()
+    // the device's SNMP is read (the reason is known) and the person's own choice is not a problem to fix: no notice, no Turn SNMP on
+    await waitFor(() => expect(within(c).getByRole('button', { name: 'Check now' })).toHaveAccessibleDescription(/SNMP is turned off for this device/), T)
+    expect(screen.queryByText('Nothing is sent to this device now')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn SNMP on' })).toBeNull()
+    expect(within(c).getByRole('switch')).not.toBeChecked()
+  })
+
   it('a viewer and an operator see no SNMP card', async () => {
     for (const role of ['viewer', 'operator'] as const) {
       const { unmount } = renderApp('/devices/a-fw01?tab=checks', { role })

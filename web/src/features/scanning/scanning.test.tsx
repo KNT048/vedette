@@ -31,6 +31,12 @@ async function addExclusion(v: string) {
   await userEvent.click(within(dlg).getByRole('button', { name: 'Add exclusion' }))
 }
 const unconfirm = () => inventorySettingsStore.update((s) => ({ ...s, scope_confirmed_at: null, scope_confirmed_by: null }))
+/** The commitment not given: "Scan network now" is inactive, and its popover holds Confirm the scope, which opens the scope dialog. */
+async function confirmFromScanButton() {
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Scan network now' })).toHaveAttribute('aria-disabled', 'true'), { timeout: 4000 })
+  await userEvent.click(screen.getByRole('button', { name: 'Scan network now' }))
+  await userEvent.click(within(await screen.findByRole('dialog', { name: 'Scan network now' })).getByRole('button', { name: 'Confirm the scope' }))
+}
 
 /** A component where another page places it (#850): the app's providers and a router, no page around it. */
 function renderHere(node: React.ReactNode, role: 'admin' | 'operator' | 'viewer' = 'admin') {
@@ -172,14 +178,23 @@ describe('Scans: every engine on one page', () => {
 })
 
 describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', () => {
-  it('"Check this device now" starts a discovery run of that device, shows its JobProgress and where it is seen', async () => {
+  /** The button of a run while it runs or waits ("Scanning…", "Queued"): a press opens its progress, which is returned. */
+  async function openRun(name: 'Scanning…' | 'Queued', where: HTMLElement = document.body) {
+    await userEvent.click(await within(where).findByRole('button', { name }, { timeout: 4000 }))
+    return screen.findByRole('dialog')
+  }
+
+  it('"Check this device now" starts a discovery run of that device: the button says it runs, and opens its JobProgress and where it is seen', async () => {
     renderHere(<ScanNowButton targets={['a-nas02']} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }))
-    expect(await screen.findByRole('progressbar')).toBeInTheDocument()
-    expect(screen.getByText('Check 192.168.10.21')).toBeInTheDocument()
+    const run = await openRun('Scanning…')
+    expect(run).toHaveAccessibleName('Check 192.168.10.21')
+    expect(within(run).getByRole('progressbar')).toBeInTheDocument()
+    expect(within(run).getByText('Check 192.168.10.21')).toBeInTheDocument()
     // the run's own page, never the device page the button is on
-    expect(screen.getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', expect.stringMatching(/^\/runs\/sar-/))
-    expect(auditStore.get().length).toBeGreaterThanOrEqual(0)
+    expect(within(run).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', expect.stringMatching(/^\/runs\/sar-/))
+    // nothing of it grows around the button: no progress outside the popover
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
   })
 
   it('"Scan network now" sends no targets (the server sweeps the confirmed scope); a check asked while it runs is queued behind it and says so', async () => {
@@ -192,45 +207,62 @@ describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', 
     await userEvent.click(await screen.findByRole('button', { name: 'Scan network now' }))
     await waitFor(() => expect(sent).toEqual({}))
     server.events.removeAllListeners()
-    // a busy scanner never locks a person's ask: the check is accepted and waits behind the sweep, saying so
+    // a busy scanner never locks a person's ask: the check is accepted and waits behind the sweep, saying so from its button
     const selected = await screen.findByRole('button', { name: 'Scan selected (2)' })
     await waitFor(() => expect(selected).toBeEnabled())
     await userEvent.click(selected)
-    expect(await screen.findByText(/^Queued behind “LAN sweep /)).toBeInTheDocument()
+    const run = await openRun('Queued')
+    expect(within(run).getByText(/^Queued behind “LAN sweep /)).toBeInTheDocument()
     expect(screen.queryByText('Another scan is running.')).toBeNull()
   })
 
-  it('a second "Scan network now" while a LAN sweep goes on points at that sweep instead', async () => {
+  it('a second "Scan network now" while a LAN sweep goes on shows that sweep instead', async () => {
     renderHere(<ScanNowButton targets="lan" />)
     await userEvent.click(await screen.findByRole('button', { name: 'Scan network now' }))
-    await screen.findByRole('progressbar')
+    await screen.findByRole('button', { name: 'Scanning…' })
     const view = renderHere(<ScanNowButton targets="lan" />)
-    expect(await within(view.container).findByText('A network scan is going on now.')).toBeInTheDocument()
-    expect(within(view.container).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', expect.stringMatching(/^\/runs\/sar-/))
+    const run = await openRun('Scanning…', view.container)
+    expect(within(run).getByText(/^LAN sweep/)).toBeInTheDocument()
+    expect(within(run).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', expect.stringMatching(/^\/runs\/sar-/))
   })
 
   it('while the LAN sweep is only queued, another "Scan network now" says it is queued and what it waits for, not that it is going on', async () => {
     renderHere(<ScanNowButton targets={['a-nas02']} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }))
-    await screen.findByRole('progressbar')
+    await screen.findByRole('button', { name: 'Scanning…' })
     renderHere(<ScanNowButton targets="lan" />)
     await userEvent.click(await screen.findByRole('button', { name: 'Scan network now' }))
     const view = renderHere(<ScanNowButton targets="lan" />)
-    expect(await within(view.container).findByText('A network scan is queued.')).toBeInTheDocument()
-    expect(within(view.container).getByText(/^Queued behind “/)).toBeInTheDocument()
-    expect(within(view.container).queryByText('A network scan is going on now.')).toBeNull()
+    const run = await openRun('Queued', view.container)
+    expect(within(run).getByText(/^Queued behind “/)).toBeInTheDocument()
+    expect(within(run).queryByRole('progressbar')).toBeNull()
   })
 
-  it('what it needs, where it is (§0): no commitment opens the scope dialog; an operator is told it needs an admin', async () => {
+  it('what it needs, where it is (§0): no commitment makes the button inactive and opens the scope dialog from it; an operator is told it needs an admin', async () => {
     unconfirm()
     const view = renderHere(<ScanNowButton targets="lan" />)
-    expect(await screen.findByText('The scan commitment is not given yet.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Scan network now' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm the scope' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan network now' })).toHaveAttribute('aria-disabled', 'true'), { timeout: 4000 })
+    const button = screen.getByRole('button', { name: 'Scan network now' })
+    expect(button).toHaveAccessibleDescription('The scan commitment is not given yet.')
+    await userEvent.click(button)
+    const why = await screen.findByRole('dialog', { name: 'Scan network now' })
+    expect(why).toHaveTextContent('The scan commitment is not given yet.')
+    await userEvent.click(within(why).getByRole('button', { name: 'Confirm the scope' }))
     expect(await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })).toBeInTheDocument()
     view.unmount()
     renderHere(<ScanNowButton targets={['a-nas02']} />, 'operator')
-    expect(await screen.findByText('Requires Admin role')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check this device now' })).toHaveAccessibleDescription('Requires Admin role'), { timeout: 4000 })
+  })
+
+  it('no network to scan: "Scan network now" says why and where to add one, instead of a press the box refuses', async () => {
+    inventorySettingsStore.update((s) => ({ ...s, lan_ranges: [] }))
+    renderHere(<ScanNowButton targets="lan" />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan network now' })).toHaveAccessibleDescription('No network to scan yet.'), { timeout: 4000 })
+    const button = screen.getByRole('button', { name: 'Scan network now' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(button)
+    const why = await screen.findByRole('dialog', { name: 'Scan network now' })
+    expect(within(why).getByRole('link', { name: 'Add a network in Scans, Scan policy' })).toHaveAttribute('href', '/scans?tab=policy#scope')
   })
 
   it('the top-bar indicator: nothing while idle; "1 scan running" opens that run\'s page', async () => {
@@ -253,13 +285,13 @@ describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', 
     expect(link.getAttribute('href')).not.toContain('runs.status')
   })
 
-  it('a check queued behind another says Queued on its button, from the run\'s queued flag, and when it starts', async () => {
+  it('a check queued behind another says Queued on its button, from the run\'s queued flag, and when it starts from it', async () => {
     as('u-admin')
     expect((await fetch(`${base()}/scanning/engines/nmap-discovery/run`, json('POST', { targets: ['a-web01'] }))).status).toBe(202)
     renderHere(<ScanNowButton targets={['a-nas02']} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }))
-    expect(await screen.findByText(/^Queued behind “Check 192\.168\.10\.\d+”; it starts in about (a minute|\d+ minutes)$/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Queued/ })).toBeInTheDocument()
+    const run = await openRun('Queued')
+    expect(within(run).getByText(/^Queued behind “Check 192\.168\.10\.\d+”; it starts in about (a minute|\d+ minutes)$/)).toBeInTheDocument()
     // it has not started: no step, bar or elapsed time of a run going on
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.queryByText(/elapsed/)).toBeNull()
@@ -378,7 +410,7 @@ describe('#860: the scope dialog adds one range atomically and never overwrites 
     })
     unconfirm()
     renderHere(<ScanNowButton targets="lan" />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm the scope' }))
+    await confirmFromScanButton()
     const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
     await userEvent.type(within(dlg).getByLabelText('A network to add (optional)'), '10.30.0.0/24')
     await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
@@ -391,7 +423,7 @@ describe('#860: the scope dialog adds one range atomically and never overwrites 
   it('another admin changed the ranges since the dialog opened: nothing is stored, the dialog says so with the current list, the tick is asked again', async () => {
     unconfirm()
     renderHere(<ScanNowButton targets="lan" />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm the scope' }))
+    await confirmFromScanButton()
     const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
     inventorySettingsStore.update((s) => ({ ...s, lan_ranges: [...s.lan_ranges, '10.99.0.0/24'] })) // another tab
     await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
@@ -421,7 +453,7 @@ describe('#877', () => {
     const qc = makeQueryClient()
     const router = createMemoryRouter([{ path: '*', element: <ScanNowButton targets="lan" /> }], { initialEntries: ['/devices'] })
     render(<QueryClientProvider client={qc}><RouterProvider router={router} /></QueryClientProvider>)
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm the scope' }))
+    await confirmFromScanButton()
     const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
     await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
     inventorySettingsStore.update((st) => ({ ...st, lan_ranges: [...st.lan_ranges, '10.99.0.0/24'] })) // another admin
@@ -463,7 +495,9 @@ describe('#877', () => {
     renderApp('/devices')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select WEB01' }, { timeout: 4000 }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select NAS-PHOTOS' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Check 1 unconfirmed and 2 confirmed findings on 2 devices' }))
+    // the toolbar's button keeps one width: what the run checks is its description
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run safe checks (2)' })).toHaveAccessibleDescription('Check 1 unconfirmed and 2 confirmed findings on 2 devices'), { timeout: 4000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Run safe checks (2)' }))
     const dlg = await screen.findByRole('dialog', { name: 'Run vulnerability checks' })
     const pick = within(dlg).getByRole('group', { name: /Checked only if you tick it here/ })
     expect(within(dlg).getByRole('button', { name: 'Scan 1 device' })).toBeEnabled()

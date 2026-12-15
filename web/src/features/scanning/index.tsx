@@ -4,7 +4,7 @@ import { ScanSearch } from 'lucide-react'
 import type { Feature } from '@/app/feature'
 import { Loading } from '@/components/common/States'
 import { ScansRunningIndicator } from './ScanNow'
-import { DevicesActions } from './DeviceActions'
+import { DevicesActions, DevicesHeaderActions } from './DeviceActions'
 import { LastChecks } from './LastChecks'
 import { runsHref, SCANS } from './places'
 
@@ -30,10 +30,12 @@ export const feature: Feature = {
   ],
   nav: [{ to: SCANS, label: 'common:shell.scans', icon: ScanSearch, module: 'core', group: 'assets', order: 30 }],
   // "1 scan running" in the shell (phone top bar, sidebar foot): every engine's runs, the public scans included
-  // the scan buttons of the Devices list (#850 H3; slot of features/inventory, #849); the device page's buttons are in Last checks
   slots: {
     'shell.status': ScansRunningIndicator as ComponentType<Record<string, unknown>>,
+    // the scan buttons of the Devices list (#850 H3; slots of features/inventory, #849): the selection's in its toolbar, "Scan network
+    // now" in its page header; the device page's buttons are in Last checks
     'devices.actions': DevicesActions as unknown as ComponentType<Record<string, unknown>>,
+    'devices.header': DevicesHeaderActions as ComponentType<Record<string, unknown>>,
     // The last device check, vulnerability check and SNMP read of the device, on its Overview tab
     'device.panels': LastChecks as ComponentType<Record<string, unknown>>,
   },

@@ -124,13 +124,48 @@ describe('merge logic', () => {
 })
 
 describe('Devices list: select rows and merge them', () => {
+  it('the toolbar holds what acts on the selection, always in place: the box is left out of Merge and said as its description; Scan network now is in the page header', async () => {
+    const user = userEvent.setup()
+    renderApp('/devices?tab=devices', { role: 'admin' })
+    const group = await screen.findByRole('group', { name: 'Actions on the selected devices' }, T)
+    const names = () => within(group).getAllByRole('button').map((b) => b.textContent)
+    const before = names()
+    expect(before.slice(0, 2)).toEqual(['Merge (0)', 'Scan selected (0)'])
+    // scanning the whole network acts on the page: the header has it, the selection's group does not
+    expect(within(group).queryByRole('button', { name: /Scan network now/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Scan network now' })).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Select vedette-hq' }))
+    const boxOnly = within(group).getByRole('button', { name: 'Merge the 0 selected devices' })
+    expect(boxOnly).toHaveAttribute('aria-disabled', 'true')
+    expect(boxOnly).toHaveAccessibleDescription('Select two or more devices to merge them: a device is always itself. The Vedette box is left out: it is always its own device.')
+    const [a, b] = screen.getAllByRole('checkbox', { name: /^Select (?!every|vedette-hq$)/ })
+    await user.click(a!)
+    await user.click(b!)
+    const merge = within(group).getByRole('button', { name: 'Merge the 2 selected devices' })
+    expect(merge).not.toHaveAttribute('aria-disabled')
+    expect(merge).toHaveAccessibleDescription('The Vedette box is left out: it is always its own device.')
+    // the same buttons in the same order: only their counts changed
+    expect(names().map((n) => n?.replace(/\(\d+\)/, '(n)'))).toEqual(before.map((n) => n?.replace(/\(\d+\)/, '(n)')))
+    expect(names().slice(0, 2)).toEqual(['Merge (2)', 'Scan selected (3)'])
+    expect(within(group).queryByText(/always its own device/, { ignore: '[hidden], script, style' })).toBeNull() // no visible line
+  })
+
   it('Merge (2) opens one dialog: the named device kept, only the fields that differ, what moves; the list keeps its search', async () => {
     const user = userEvent.setup()
     renderApp('/devices?tab=devices&q=192.0.2', { role: 'admin' })
+    // nothing ticked: the selection's buttons are already there, inactive, so ticking a row moves nothing
+    const group = await screen.findByRole('group', { name: 'Actions on the selected devices' }, T)
+    expect(within(group).getByRole('button', { name: 'Merge the 0 selected devices' })).toHaveAttribute('aria-disabled', 'true')
     await user.click(await screen.findByRole('checkbox', { name: 'Select fw-edge' }, T))
-    // one row is not a merge: the button is there, off, and says why
-    expect(screen.getByRole('button', { name: 'Merge the 1 selected devices' })).toBeDisabled()
-    expect(screen.getByText(/Select two or more devices to merge them/)).toBeInTheDocument()
+    // one row is not a merge: the button is there, inactive, and says why from the button, never in a line under it
+    const one = screen.getByRole('button', { name: 'Merge the 1 selected devices' })
+    expect(one).toHaveAttribute('aria-disabled', 'true')
+    expect(one).toHaveAccessibleDescription('Select two or more devices to merge them: a device is always itself.')
+    expect(screen.queryByRole('status', { name: /Select two or more/ })).toBeNull()
+    await user.click(one)
+    expect(await screen.findByRole('dialog', { name: 'Merge (1)' })).toHaveTextContent('Select two or more devices to merge them')
+    expect(screen.queryByRole('dialog', { name: /^Merge \d devices$/ })).toBeNull()
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('checkbox', { name: 'Select Fortinet, Inc. device' }))
     await user.click(screen.getByRole('button', { name: 'Merge the 2 selected devices' }))
 
@@ -154,7 +189,7 @@ describe('Devices list: select rows and merge them', () => {
     // the list stays where it was: same search, the device that went is gone from it, nothing selected any more
     expect(screen.getByRole('combobox', { name: 'Search devices' })).toHaveValue('192.0.2')
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select Fortinet, Inc. device' })).toBeNull(), T)
-    expect(screen.queryByRole('button', { name: /^Merge the/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Merge the/ })).toHaveAccessibleName('Merge the 0 selected devices')
     expect(assetsStore.get().some((a) => a.id === 'a-dm-if2')).toBe(false)
 
     // the toast's Split leads to the kept device's addresses, where the merged one can be split off again

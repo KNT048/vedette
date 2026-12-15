@@ -1955,7 +1955,7 @@ func scopeOn(scope string) bool {
 // run page says which one ("The device may no longer be checked: it is outside the automatic scope (outside the scan networks and not included one by one, or its address is excluded)").
 // err is the inventory's error reading the device (ErrNotFound: it was removed).
 func refusedWords(dec Decision, err error) string {
-	why := refusalUnknown
+	var why string
 	switch {
 	case errors.Is(err, ErrNotFound):
 		why = "it was removed from the inventory"

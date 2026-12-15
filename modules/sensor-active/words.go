@@ -6,7 +6,7 @@ import "errors"
 // (ScanPolicy's reasons, passed through Decision.Reason), the box's own states and the person's consent. Each is a clause that
 // follows "Not checked: " (whyWords) or "The device may no longer be checked: " (refusedWords). TestEveryReasonHasWords fails when a
 // reason constant of the package has no words here or in outcomeWords.
-var refusalClauses = map[string]string{
+var refusalClauses = map[string]string{ //nolint:gosec // G101 reads a key such as "passive" as a password: these are user-facing words
 	reasonNeedsConsent: "the device is outside the automatic scans, so each check needs your confirmation, and a restart of Vedette " +
 		"forgets it. Pick the device again and confirm the check",
 	reasonMoved:               "the device changed address after you confirmed the check. Pick it again and confirm the check at its new address",

@@ -147071,8 +147071,6 @@ func (s ScanGetScansTargetsOKItemsItemReason) Validate() error {
 		return nil
 	case "ignored":
 		return nil
-	case "address_doubt":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

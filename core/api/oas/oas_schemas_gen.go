@@ -295369,13 +295369,13 @@ type ScanGetScansTargetsOKItemsItem struct {
 	// never ticks it for you: not by default, not with Select all, not from a link.
 	PickOnly bool `json:"pick_only"`
 	// Null when the target can be scanned by picking it. needs_consent: outside the automatic scope (its
-	// network scan turned off, added by hand and never turned on, or its address outside the networks): it
-	// can be scanned only when POST /scans/runs also lists it in override, the person's consent for this
-	// run; the device's scan_scope (GET /inventory/devices) says which. no_ip: the device has no IP
-	// address in the inventory. regular_scan_never: a person set "never scan" on the device. not_local:
-	// the device's address is not a local address. ignored: a person ignored the device. address_doubt:
-	// the device is known only by its address and another device answered at it in the last 72 hours.
-	// not_supported: external targets are not scanned by this version yet.
+	// network scan turned off, added by hand and never turned on, its address outside the networks or
+	// reported only by its agent, or its address in doubt): it can be scanned only when POST /scans/runs
+	// also lists it in override, the person's consent for this run; the device's scan_scope (GET
+	// /inventory/devices) says which. no_ip: the device has no IP address in the inventory.
+	// regular_scan_never: a person set "never scan" on the device. not_local: the device's address is not
+	// a local address. ignored: a person ignored the device. not_supported: external targets are not
+	// scanned by this version yet.
 	Reason NilScanGetScansTargetsOKItemsItemReason `json:"reason"`
 	// True when picking the target is enough (reason null); false otherwise, also for needs_consent.
 	Selectable bool `json:"selectable"`
@@ -296271,7 +296271,6 @@ const (
 	ScanGetScansTargetsOKItemsItemReasonNeedsConsent     ScanGetScansTargetsOKItemsItemReason = "needs_consent"
 	ScanGetScansTargetsOKItemsItemReasonNotLocal         ScanGetScansTargetsOKItemsItemReason = "not_local"
 	ScanGetScansTargetsOKItemsItemReasonIgnored          ScanGetScansTargetsOKItemsItemReason = "ignored"
-	ScanGetScansTargetsOKItemsItemReasonAddressDoubt     ScanGetScansTargetsOKItemsItemReason = "address_doubt"
 )
 
 // AllValues returns all ScanGetScansTargetsOKItemsItemReason values.
@@ -296288,7 +296287,6 @@ func (ScanGetScansTargetsOKItemsItemReason) AllValues() []ScanGetScansTargetsOKI
 		ScanGetScansTargetsOKItemsItemReasonNeedsConsent,
 		ScanGetScansTargetsOKItemsItemReasonNotLocal,
 		ScanGetScansTargetsOKItemsItemReasonIgnored,
-		ScanGetScansTargetsOKItemsItemReasonAddressDoubt,
 	}
 }
 
@@ -296316,8 +296314,6 @@ func (s ScanGetScansTargetsOKItemsItemReason) MarshalText() ([]byte, error) {
 	case ScanGetScansTargetsOKItemsItemReasonNotLocal:
 		return []byte(s), nil
 	case ScanGetScansTargetsOKItemsItemReasonIgnored:
-		return []byte(s), nil
-	case ScanGetScansTargetsOKItemsItemReasonAddressDoubt:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -296359,9 +296355,6 @@ func (s *ScanGetScansTargetsOKItemsItemReason) UnmarshalText(data []byte) error 
 		return nil
 	case ScanGetScansTargetsOKItemsItemReasonIgnored:
 		*s = ScanGetScansTargetsOKItemsItemReasonIgnored
-		return nil
-	case ScanGetScansTargetsOKItemsItemReasonAddressDoubt:
-		*s = ScanGetScansTargetsOKItemsItemReasonAddressDoubt
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -299520,7 +299513,7 @@ type ScanningGetRunsForecastOK struct {
 	// press would answer with: needs_consent (device_check, vuln_check: the device is outside the
 	// automatic scope and the press without consent is refused; the page asks for the consent instead of
 	// disabling the button, and the press then sends override), no_ranges (lan_sweep with no network),
-	// not_local, address_doubt, ignored, module_off, engine_off (active discovery or scanning is off),
+	// not_local, ignored, module_off, engine_off (active discovery or scanning is off),
 	// scope_not_confirmed, scanner_unavailable (nmap, the scan container, the template pack or the SNMP
 	// reader is not there), too_soon (a LAN sweep ran in the last 10 minutes; see retry_after_s),
 	// rate_limited (an external scan of the target ran in the last 10 minutes; see retry_after_s), busy (a
@@ -308292,14 +308285,14 @@ func (s *ScanningPostScanningEnginesNmapDiscoveryRunAcceptedProgressUnit) Unmars
 
 type ScanningPostScanningEnginesNmapDiscoveryRunReq struct {
 	// Device ids the person consented to check now although the automatic scope leaves them out: their
-	// network scan is turned off, they were added by hand and never turned on, or their address is outside
-	// the networks (needs_consent). Each must be a device targets names, by its id or its address (400
-	// bad_override otherwise); a listed device that needs no consent is checked as without it. The consent
-	// holds for this run only and for the address the device has now: nothing is stored on the device, a
-	// restart before the check starts or an address change since stops it ("confirm again"). It never
-	// crosses the exclusions, the box, an ignored device, "never scan", an address that is not local, an
-	// address in doubt, the commitment or the switches. Audited with the run (scanning.run names the
-	// overridden devices). Left out with targets left out.
+	// network scan is turned off, they were added by hand and never turned on, their address is outside
+	// the networks or only their agent reported it, or their address is in doubt (needs_consent). Each
+	// must be a device targets names, by its id or its address (400 bad_override otherwise); a listed
+	// device that needs no consent is checked as without it. The consent holds for this run only and for
+	// the address the device has now: nothing is stored on the device, a restart before the check starts
+	// or an address change since stops it ("confirm again"). It never crosses the exclusions, the box, an
+	// ignored device, "never scan", an address that is not local, the commitment or the switches. Audited
+	// with the run (scanning.run names the overridden devices). Left out with targets left out.
 	Override []string `json:"override"`
 	// Leave out: sweep the whole LAN scope now, then identify the devices waiting for their scan ("Scan
 	// the LAN now"). Given: the devices to check now ("Check this device now", "Scan selected"), each an

@@ -471655,8 +471655,6 @@ func (s *ScanGetScansTargetsOKItemsItemReason) Decode(d *jx.Decoder) error {
 		*s = ScanGetScansTargetsOKItemsItemReasonNotLocal
 	case ScanGetScansTargetsOKItemsItemReasonIgnored:
 		*s = ScanGetScansTargetsOKItemsItemReasonIgnored
-	case ScanGetScansTargetsOKItemsItemReasonAddressDoubt:
-		*s = ScanGetScansTargetsOKItemsItemReasonAddressDoubt
 	default:
 		*s = ScanGetScansTargetsOKItemsItemReason(v)
 	}

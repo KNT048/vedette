@@ -79,7 +79,7 @@ describe('the shared research relay address', () => {
       await u.type(screen.getByLabelText('Setup code'), MOCK_SETUP_CODE)
       await u.click(screen.getByRole('button', { name: 'Continue' }))
       expect(await screen.findByRole('heading', { level: 2, name: 'Network to watch' })).toBeInTheDocument()
-      await u.click(screen.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }))
+      await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
       await u.click(screen.getByRole('button', { name: 'Continue' }))
       expect(await screen.findByRole('checkbox', { name: /Share what my AI researches about products/ })).toBeChecked()
       expect(await screen.findByTestId('setup-share-to')).toHaveTextContent(url
@@ -103,7 +103,7 @@ describe('the shared research relay address', () => {
     await u.type(screen.getByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.type(await screen.findByLabelText('Range 1'), '192.168.10.0/24') // the detected range is not offered either
-    await u.click(screen.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }))
+    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('checkbox', { name: /Share what my AI researches about products/ })).toBeChecked()
     expect(await screen.findByTestId('setup-share-to')).toHaveTextContent("Sends to the Vedette project's relay, which publishes it publicly in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.")

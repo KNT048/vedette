@@ -716,15 +716,27 @@ describe('findings: "I updated <software>" (S-MIT-1, item 14)', () => {
     expect(screen.getByText('Requires Admin role')).toBeInTheDocument()
   })
 
-  it('#944: scan-read software on a device Vedette may not scan now: the reason, no button (one rule with the device page)', async () => {
+  it('#944: scan-read software on a device a pick can never reach: the reason, no button (one rule with the device page)', async () => {
+    modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' ? { ...m, enabled: true } : m)))
+    inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, enabled: true }, scope_confirmed_at: st.scope_confirmed_at ?? '2026-11-01T00:00:00.000Z' }))
+    sessionStore.set({ userId: 'u-admin' })
+    expect((await fetch(`${location.origin}/api/v1/inventory/devices/a-srvad`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ regular_scan: 'never' }) })).status).toBe(200)
+    server.use(device('nmap'))
+    renderApp('/findings/f-3')
+    expect(await screen.findByText('Set to never scan: Vedette does not check it, not even when you pick it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Check this device now' })).toBeNull()
+  })
+
+  it('scan-read software on a device whose automatic scans are off keeps its check: the press asks for consent first', async () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' ? { ...m, enabled: true } : m)))
     inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, enabled: true }, scope_confirmed_at: st.scope_confirmed_at ?? '2026-11-01T00:00:00.000Z' }))
     sessionStore.set({ userId: 'u-admin' })
     expect((await fetch(`${location.origin}/api/v1/inventory/devices/a-srvad/sources`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scan: 'off' }) })).status).toBe(200)
     server.use(device('nmap'))
     renderApp('/findings/f-3')
-    expect(await screen.findByText('Set to never scan, or its network scan is off under Sources: network discovery does not check it.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Check this device now' })).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }, { timeout: 5000 }))
+    const dlg = await screen.findByRole('dialog', { name: 'Check this device now' })
+    expect(within(dlg).getByTestId('pick-consent')).toHaveTextContent('automatic scans turned off')
   })
 
   it('#944: an unknown source gets no control', async () => {

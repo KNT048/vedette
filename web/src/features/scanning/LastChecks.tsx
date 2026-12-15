@@ -15,11 +15,11 @@ import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { useRun, useScanning, useScanningHistory } from './api'
 import type { DeviceCheckNow, HistoryRun } from './types'
-import { scanRefusal, useDeviceButtons, type DeviceRefusal } from './canScan'
+import { factsOf, scanRefusal, useDeviceButtons } from './canScan'
 import { runHref, runsHref } from './places'
-import { hasSnmpCard, hasSourcesCard } from '@/features/inventory/nameOf'
+import { hasSnmpCard } from '@/features/inventory/nameOf'
 import { Left } from './ScannersNow'
-import { DeviceActions, ScanOffSeeSources } from './DeviceActions'
+import { DeviceActions } from './DeviceActions'
 import { useVulnCheckable, vulnLabel } from '@/features/scan/vulnCount'
 
 const link = 'link'
@@ -98,10 +98,8 @@ function Outlook({ now, nextCheck: boxNext, nextFull }: { now: DeviceCheckNow | 
 }
 
 /** The words for a vulnerability check that cannot run on this device, from the scan list's reason the device page shows in place
- *  of its button. A device added by hand is "never" to that list until its network scan is on; the device rule (deviceRefusal)
- *  says what a person changes first: its address, or its network scan under Sources ('manual': a pointer to Sources). */
-function vulnWhy(reason: string, origin: string | undefined, device: DeviceRefusal | null): string {
-  if (reason === 'regular_scan_never' && origin === 'manual' && (device === 'no_ip' || device === 'manual')) return device
+ *  of its button (one of the reasons the row has words for, else outside the scope). */
+function vulnWhy(reason: string): string {
   return ['unapproved', 'excluded', 'out_of_scope', 'no_ip', 'regular_scan_never'].includes(reason) ? reason : 'out_of_scope'
 }
 
@@ -137,7 +135,7 @@ export function LastChecks(props: Record<string, unknown>) {
   const runs = useDeviceRuns(assetId, scanOn === true)
   const cfg = useScanConfig(scanOn === true)
   // the buttons the device page shows for this device (DeviceActions' own rule): a hint names a button only when it is there
-  const buttons = useDeviceButtons(assetId, device.data?.asset)
+  const buttons = useDeviceButtons(assetId, device.data ? factsOf(device.data.asset) : undefined)
   // no suspected finding a run could check: the page offers no "Run vulnerability checks now", so the row never names it
   const checkable = useVulnCheckable(assetId)
   // the device's SNMP set-up (administrators read it; the SNMP card is theirs too)
@@ -160,18 +158,14 @@ export function LastChecks(props: Record<string, unknown>) {
   const last = runs.data?.items[0]
   const vuln = last ? ofDevice(last, assetId) : null
   const a = device.data?.asset
-  // why "Check this device now" is not there (the device: the same rule as the button) or cannot start (the box's ranges, discovery)
-  const refusal = a ? scanRefusal(a, scanning.data) : null
-  // a device added by hand with its network scan off: the note is on its Sources card; here only a pointer to it
-  const seeSources = <ScanOffSeeSources link={!!a && hasSourcesCard(a)} />
-  // "Never" alone; what would run it sits behind its info icon. A cause is said once, above the rows (DeviceActions), and a device
-  // added by hand keeps its visible pointer to the switch that turns its scan on.
-  const neverIdentify = refusal === 'manual' ? <Never>{seeSources}</Never> : <Never info={refusal ? null : admin ? t('lastChecks.neverIdentify') : t('lastChecks.neverIdentifyRole')} />
-  const vulnReason = buttons.vuln && buttons.vuln !== 'off' ? vulnWhy(buttons.vuln, a?.origin, buttons.identify) : null
+  // why "Check this device now" is not there (the device: the same rule as the button) or cannot start (the commitment, discovery)
+  const refusal = a ? scanRefusal(factsOf(a), scanning.data) : null
+  // "Never" alone; what would run it sits behind its info icon. A cause is said once, above the rows (DeviceActions).
+  const neverIdentify = <Never info={refusal ? null : admin ? t('lastChecks.neverIdentify') : t('lastChecks.neverIdentifyRole')} />
+  const vulnReason = buttons.vuln && buttons.vuln !== 'off' ? vulnWhy(buttons.vuln) : null
   // why the box cannot scan now is a state: it stays in view, one line
   const blockReason = cfg.data && !cfg.data.can_scan && cfg.data.block_reason ? cfg.data.block_reason : null
-  const neverVuln = vulnReason === 'manual' ? <Never>{seeSources}</Never>
-    : vulnReason ? <Never />
+  const neverVuln = vulnReason ? <Never />
     : checkable.none ? <Never info={checkable.suspected === 0 ? t('hint.vulnNoneSuspected') : t('hint.vulnNone', { count: checkable.suspected })}>{blockReason}</Never>
     : <Never info={t(operator ? 'lastChecks.neverVuln' : 'lastChecks.neverVulnRole', { button: vulnLabel(ts, checkable, true) })}>{blockReason}</Never>
   // the device's own SNMP card is on this page (the page's rule, SnmpCard.hasSnmpCard)

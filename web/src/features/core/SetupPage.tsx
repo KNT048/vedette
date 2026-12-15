@@ -64,6 +64,7 @@ export default function SetupPage() {
   const boxLan = setupModules?.lan ?? null // The box's own network, offered as the first range
   const [step, setStep] = useState<Step>('terms')
   const [s, setS] = useState<State>(INIT)
+  const hasNetwork = s.lan.some((x) => x.trim())
   useEffect(() => { if (boxLan) setS((x) => (x.lan.length === 1 && !x.lan[0]?.trim() ? { ...x, lan: [boxLan] } : x)) }, [boxLan])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -94,13 +95,13 @@ export default function SetupPage() {
       else if (s.password !== s.again) e.again = t('setup.account.againError')
     }
     if (which === 'network') {
+      // networks are optional: a blank row is left out, none at all is valid (devices are included one by one later)
       const rows = s.lan.map((x) => x.trim())
       const filled = rows.filter(Boolean)
       const seen = new Set<string>()
-      if (!filled.length) e.lanAll = t('setup.network.lanEmpty')
       if (filled.length > 16) e.lanAll = t('setup.network.lanMany')
       rows.forEach((raw, i) => {
-        if (!raw) { if (filled.length) e[`lan${i}`] = t('setup.network.lanBlank'); return }
+        if (!raw) return
         const n = normaliseCidr(raw)
         if (!n) e[`lan${i}`] = isBareIp(raw) ? t('setup.network.lanNoPrefix', { value: raw.trim() }) : t('setup.network.lanBad', { value: raw })
         else if (!isPrivateCidr(n.value)) e[`lan${i}`] = t('setup.network.lanPublic', { value: raw })
@@ -117,7 +118,7 @@ export default function SetupPage() {
     if (!validate(step)) return
     if (step === 'network') {
       const notes: State['notes'] = []
-      const lan = s.lan.map((x) => {
+      const lan = s.lan.filter((x) => x.trim()).map((x) => {
         const n = normaliseCidr(x)!
         if (n.note) notes.push({ to: n.value, text: t(`setup.network.note.${n.note}`, { from: x.trim(), to: n.value }) })
         return n.value
@@ -280,12 +281,13 @@ export default function SetupPage() {
                         if (!n?.note) return
                         set({ lan: s.lan.map((x, k) => (k === i ? n.value : x)), notes: [...s.notes.filter((x) => x.to !== n.value), { to: n.value, text: t(`setup.network.note.${n.note}`, { from: v.trim(), to: n.value }) }] })
                       }} />
-                    <Button variant="ghost" size="icon" aria-label={t('setup.network.lanRemove', { n: i + 1 })} disabled={s.lan.length === 1} title={s.lan.length === 1 ? t('setup.network.lanKeepOne') : undefined}
+                    <Button variant="ghost" size="icon" aria-label={t('setup.network.lanRemove', { n: i + 1 })}
                       onClick={() => set({ lan: s.lan.filter((_, k) => k !== i) })}><Trash2 /></Button>
                   </div>
                   {errors[`lan${i}`] ? <p role="alert" className="text-meta text-danger">{errors[`lan${i}`]}</p> : null}
                 </div>
               ))}
+              {s.lan.length === 0 ? <p className="text-meta text-muted" data-testid="setup-no-network">{t('setup.network.lanNone')}</p> : null}
               {errors.lanAll ? <p role="alert" className="text-meta text-danger">{errors.lanAll}</p> : null}
               <div><Button size="sm" onClick={() => set({ lan: [...s.lan, ''] })} disabled={s.lan.length >= 16}><Plus />{t('setup.network.lanAdd')}</Button></div>
               {s.notes.some((n) => s.lan.includes(n.to)) ? <ul className="grid gap-1 text-meta text-muted" aria-label={t('setup.network.noteLabel')}>{s.notes.filter((n) => s.lan.includes(n.to)).map((n) => <li key={n.to}>{n.text}</li>)}</ul> : null}
@@ -296,8 +298,9 @@ export default function SetupPage() {
                 <label htmlFor="s-commit" className="text-sm">{t('setup.network.commitment')}</label>
               </div>
               <div className="flex items-center gap-1">
-                <p className="text-meta text-muted">{t(s.commitment ? 'setup.network.firstPass' : 'setup.network.passiveOnly')}</p>
-                <InfoTip topic={t('setup.network.scanTopic')}>{t(s.commitment ? 'setup.network.firstPassInfo' : 'setup.network.passiveOnlyInfo')}</InfoTip>
+                {/* what the tick does with the networks as typed: a first pass and the window, only included devices, or listening only */}
+                <p className="text-meta text-muted" data-testid="setup-scan-help">{t(!s.commitment ? 'setup.network.passiveOnly' : hasNetwork ? 'setup.network.firstPass' : 'setup.network.devicesOnly')}</p>
+                <InfoTip topic={t('setup.network.scanTopic')}>{t(!s.commitment ? 'setup.network.passiveOnlyInfo' : hasNetwork ? 'setup.network.firstPassInfo' : 'setup.network.devicesOnlyInfo')}</InfoTip>
               </div>
               <p className="text-meta text-muted">{t('setup.network.license')}</p>
             </div>

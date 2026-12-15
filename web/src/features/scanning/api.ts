@@ -4,6 +4,9 @@ import type { DeviceCheckNow, EngineId, ForecastAction, HistoryRun, RunForecast,
 import type { z } from 'zod'
 import type { RangeAdd } from './contract'
 import { useCan } from '@/lib/session'
+import { follow, type WithOutcome } from '@/lib/outcomeFollow'
+import type { Outcome } from '@/lib/outcome'
+import type { SourcesState } from '@/features/inventory/types'
 
 /** GET /scanning: the page, the engines, the shared safety block and the runs going on (served by core, so it answers while every
  *  engine's module is off). Read every 5 s while a run goes on (its progress), every 30 s otherwise so the top-bar indicator sees a
@@ -112,16 +115,51 @@ export function useAddExclusion() {
   })
 }
 
-/** POST /scanning/engines/nmap-discovery/run: "Scan the LAN now" (no targets) or check these devices now. */
+/** POST /scanning/engines/nmap-discovery/run: "Scan the LAN now" (no targets) or check these devices now; `override` names the
+ *  devices the person consented to check although the automatic scope leaves them out (the consent dialog). */
+export type DiscoveryRun = { targets?: string[]; override?: string[] }
 export function useRunDiscovery() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (targets?: string[]) => api.post<RunningJob>('/scanning/engines/nmap-discovery/run', targets?.length ? { targets } : {}),
+    mutationFn: (v?: DiscoveryRun) => api.post<RunningJob>('/scanning/engines/nmap-discovery/run', v?.targets?.length ? { targets: v.targets, ...(v.override?.length ? { override: v.override } : {}) } : {}),
     // the 202 run goes into the page at once, so the button shows it (and never "finished") before the next read
     onSuccess: (j) => {
       qc.setQueryData<Scanning>(['scanning'], (d) => (d && !d.running.some((r) => r.id === j.id) ? { ...d, running: [...d.running, j] } : d))
       return qc.invalidateQueries({ queryKey: ['scanning'] })
     },
+  })
+}
+
+/** The tick of Scans › Policy given where a scan needs it (the consent dialog, the scope dialog): with networks, through POST
+ *  /scanning/safety/ranges confirming exactly the networks shown (409 scope_changed when another admin changed them); with none, the
+ *  block as read saved with the tick (PUT /scanning/safety, 409 safety_changed when it moved since). */
+export function useConfirmScope() {
+  const qc = useQueryClient()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (s: Safety) => (s.scope.lan_ranges.length
+      ? api.post<SafetySaved>('/scanning/safety/ranges', { range: s.scope.lan_ranges[0]!, confirm: true, shown_ranges: s.scope.lan_ranges, shown_confirmed_at: s.scope.confirmed_at } satisfies z.infer<typeof RangeAdd>)
+      : api.put<SafetySaved>('/scanning/safety', {
+        scope: { lan_ranges: [], confirmed: true }, window: { days: s.window.days, from: s.window.from, to: s.window.to }, speed: s.speed,
+        exclusions: s.exclusions, fragile: { kinds: s.fragile.kinds, regular_scan_kinds: s.fragile.regular_scan_kinds }, version: s.version,
+      } satisfies SafetyInput)),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['scanning'] }); refresh() },
+    onError: () => { void qc.invalidateQueries({ queryKey: ['scanning'] }) },
+  })
+}
+
+/** PUT /inventory/devices/{id}/sources for several devices: their network scan turned on (included in the automatic scans) or off.
+ *  One call per device, in order; the first refusal stops the rest and is the error. Every device read follows. */
+export function useSetDeviceScan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (v: { ids: string[]; scan: 'on' | 'off' }) => {
+      let outcome: Outcome | undefined
+      for (const id of v.ids) outcome = (await api.put<WithOutcome<SourcesState>>(`/inventory/devices/${encodeURIComponent(id)}/sources`, { scan: v.scan }).then(follow)).outcome ?? outcome
+      // what came of it: the last device's answer (a network scan switch changes no finding by itself)
+      return { count: v.ids.length, outcome }
+    },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['inventory'] }); void qc.invalidateQueries({ queryKey: ['scan'] }) },
   })
 }
 

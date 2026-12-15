@@ -13,13 +13,14 @@ import { nameOf } from './nameOf'
 import { ProductPicker, productFields, type ChosenProduct } from './ProductPicker'
 import { IPV4_RE_UI } from './validate'
 import { errorText } from '@/lib/errorText'
+import { firstCheckWords, isLocalIp, ScanOnAddField, useScanOnAdd } from '@/features/scanning/ScanOnAdd'
 
 /** What the form adds (#849): `device`, the Manual method of Add a device (an IP or a host name, and the product it runs; #829 item 2:
  *  never a nameless, addressless row); `software` on a device (its page); `declared`, a product with no device (Settings › Declared software). */
 export type AddMode = 'device' | 'software' | 'declared'
 
 export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean> }) {
-  const { t } = useTranslation('inventory')
+  const { t } = useTranslation(['inventory', 'scanning'])
   const navigate = useNavigate()
   const [product, setProduct] = useState<ChosenProduct | null>(null)
   const [version, setVersion] = useState('')
@@ -33,8 +34,11 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
   const ignoredDevices = useIgnoredDevices(false) // Read only when an address is taken by a device the list leaves out
   const addDevice = useAddDevice()
   const addSoftware = useDeviceAction(deviceId ?? '').addSoftware
-  const pending = addDevice.isPending || addSoftware.isPending
+  const scan = useScanOnAdd()
+  const pending = addDevice.isPending || addSoftware.isPending || scan.run.isPending
   const say = useOutcomeWords()
+  // a device added by address is included in the automatic scans when the person ticks it (administrators; a local address only)
+  const includes = mode === 'device' && scan.on && (!ip.trim() || isLocalIp(ip))
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -56,14 +60,16 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
     }
     const where = mode === 'device' ? { name: name.trim() || undefined, ip: ip.trim() || undefined } : {}
     setDup(null)
-    addDevice.mutate({ ...productFields(product), version: version.trim() || undefined, ...where }, {
-      onSuccess: (r) => {
+    addDevice.mutate({ ...productFields(product), version: version.trim() || undefined, ...where, ...(mode === 'device' && scan.admin ? { scan: includes } : {}) }, {
+      onSuccess: async (r) => {
         // a device is named as the list names it (the name typed, else its address), with the product it runs
         const device = name.trim() || ip.trim()
         const msg = mode === 'declared'
           ? (r.kev_cves > 0 ? t('declaredPage.doneKev', { name: r.display, count: r.kev_cves }) : t('declaredPage.done', { name: r.display }))
           : (r.kev_cves > 0 ? t('add.doneDeviceKev', { name: device, product: r.display, count: r.kev_cves }) : t('add.doneDevice', { name: device, product: r.display }))
-        say.toast(r.outcome, { said: msg, device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
+        // its first check, asked for now (an address to check, the device included): the outcome says when it comes
+        const first = includes && ip.trim() ? firstCheckWords(t, scan, await scan.firstChecks([r.id])) : ''
+        say.toast(r.outcome, { said: first ? `${msg} ${first}` : msg, device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
         onDone()
       },
       onError: (er) => {
@@ -100,6 +106,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
       <Field label={t('add.version')} htmlFor="add-version" hint={product?.version_hint || t('add.versionHint')}>
         <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t('add.versionPlaceholder')} maxLength={40} />
       </Field>
+      {mode === 'device' ? <ScanOnAddField s={scan} label={t('scanning:addScan.label')} ip={ip} /> : null}
       {error ? <Notice tone="danger" role="alert" className="mb-0" title={error}
         actions={dup ? <Link to={`/devices/${encodeURIComponent(dup.id)}`} onClick={onDone} className="text-sm link">{t(dup.ignored ? 'add.openIgnored' : 'add.openExisting', { name: dup.name })}</Link> : undefined} /> : null}
       <DialogFooter>

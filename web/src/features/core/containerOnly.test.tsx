@@ -241,7 +241,7 @@ describe('container-only install', () => {
     await u.type(screen.getByLabelText('Repeat password'), 'a long enough sentence')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.type(await screen.findByLabelText('Range 1'), '192.168.10.0/24')
-    await u.click(screen.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }))
+    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     const small = (await screen.findByRole('radio', { name: /Small business/ })).closest('div')!
     expect(within(small).getByText(/Mitigation/)).toBeInTheDocument()

@@ -53,7 +53,17 @@ function haystack(d: DeviceRow): string {
 export type SameIds = ReadonlySet<string>
 const NONE: SameIds = new Set()
 
-function tokenMatch(d: DeviceRow, key: string, value: string | null, now: number, same: SameIds, matches?: SoftwareMatches): boolean {
+/** `scan:` values, the devices list's scan filter (GET /inventory/devices?scan=): included (a person turned the network scan on) and off
+ *  (the box does not scan it by itself). The server filters them before it caps the list: `ScanIds` is its answer per value. */
+export const SCAN_FILTERS = ['included', 'off'] as const
+export type ScanIds = ReadonlyMap<string, ReadonlySet<string>>
+/** The `scan:` values of a query. */
+export const scanValues = (q: string) => parseQuery(q, DEVICE_KEYS).tokens.filter((t) => t.key === 'scan' && t.value && (SCAN_FILTERS as readonly string[]).includes(t.value)).map((t) => t.value!)
+/** The row's own answer while the server's is not in: off from its scan_scope; included from the reasons a turned-on device has. */
+const scanOfRow = (d: DeviceRow, value: string | null) => value === 'off' ? d.scan_scope?.on === false
+  : value === 'included' ? ['included', 'included_inside', 'address_doubt', 'agent_address'].includes(d.scan_scope?.reason ?? '') : false
+
+function tokenMatch(d: DeviceRow, key: string, value: string | null, now: number, same: SameIds, matches?: SoftwareMatches, scanIds?: ScanIds): boolean {
   switch (key) {
     case 'type': return !!value && isType(d, value)
     case 'source': return feedsOfRow(d).has(value as SourceToken)
@@ -62,6 +72,7 @@ function tokenMatch(d: DeviceRow, key: string, value: string | null, now: number
     case 'has': return value === 'findings' ? hasOpenFindings(d) : value === 'software' ? d.software_count > 0 : value === 'ports' ? d.service_count > 0 : false
     case 'software': return !!value && matchSoftware(d, [value], matches).length > 0
     case 'possible': return value === 'same' && same.has(d.id)
+    case 'scan': { const ids = value ? scanIds?.get(value) : undefined; return ids ? ids.has(d.id) : scanOfRow(d, value) }
     case 'risk': return (d.risk?.code ?? 'none') === value // the device statuses, none (GET /inventory/devices?risk= reads the same words)
     case 'approved': {
       const span = APPROVED_WITHIN[value as keyof typeof APPROVED_WITHIN]
@@ -73,7 +84,7 @@ function tokenMatch(d: DeviceRow, key: string, value: string | null, now: number
 
 /** The rows a query keeps. `now`: when the list was read, so "approved in the last 24 h" does not move while the page is open.
  *  `matches`: the server's answer for the `software:` words (none yet: no row matches them). */
-export function filterDevices(rows: DeviceRow[], q: string, now: number, same: SameIds = NONE, matches?: SoftwareMatches): DeviceRow[] {
+export function filterDevices(rows: DeviceRow[], q: string, now: number, same: SameIds = NONE, matches?: SoftwareMatches, scanIds?: ScanIds): DeviceRow[] {
   const p = parseQuery(q, DEVICE_KEYS)
   if (!p.text.length && !p.tokens.length) return rows
   const byKey = new Map<string, (string | null)[]>()
@@ -82,7 +93,7 @@ export function filterDevices(rows: DeviceRow[], q: string, now: number, same: S
     const hay = haystack(d)
     const hayMac = d.mac ? mac(d.mac) : ''
     if (!p.text.every((w) => hay.includes(w) || (hayMac && mac(w).length >= 4 && hayMac.includes(mac(w))))) return false
-    for (const [key, values] of byKey) if (!values.some((v) => tokenMatch(d, key, v, now, same, matches))) return false
+    for (const [key, values] of byKey) if (!values.some((v) => tokenMatch(d, key, v, now, same, matches, scanIds))) return false
     return true
   })
 }
@@ -119,6 +130,7 @@ export function deviceKeys(rows: DeviceRow[], now: number, same: SameIds = NONE,
     { key: 'approved', label: t('key.approved'), values: (['24h', '7d'] as const).map((v) => ({ value: v, label: t(`approved.${v}`), count: count('approved', v) })) },
     { key: 'possible', label: t('key.possible'), values: [{ value: 'same', label: t('possible.same'), count: count('possible', 'same') }] },
     { key: 'risk', label: t('key.risk'), values: RISKS.map((v) => ({ value: v, label: t(`risk.${v}`), count: count('risk', v) })) },
+    { key: 'scan', label: i18n.t('scanning:devicesFilter.key'), values: SCAN_FILTERS.map((v) => ({ value: v, label: i18n.t(`scanning:devicesFilter.${v}`), count: count('scan', v) })) },
   ]
 }
 
@@ -127,7 +139,7 @@ export const DEVICE_KEYS: TokenKey[] = [
   { key: 'type', label: 'type', values: [] }, { key: 'source', label: 'source', values: [] }, { key: 'fragile', label: 'fragile' },
   { key: 'has', label: 'has', values: [] }, { key: 'software', label: 'software', values: [], free: true }, { key: 'suspicious', label: 'suspicious' },
   { key: 'approved', label: 'approved', values: [] }, { key: 'possible', label: 'possible', values: [] },
-  { key: 'risk', label: 'risk', values: [] },
+  { key: 'risk', label: 'risk', values: [] }, { key: 'scan', label: 'scan', values: [] },
 ]
 
 /** The old Devices URLs (`?show=`, `?cat=`, the Software and Add devices tabs) as the new query (#849). */

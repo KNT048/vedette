@@ -15,7 +15,7 @@ const openAdd = async (user: User) => { await user.click(await screen.findByRole
 const submitDialog = (user: User) => user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^(Add range|Save range|Add exclusion)$/ }))
 const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save settings' }))
 const saved = () => screen.findByText(/^Scan policy saved/, undefined, T)
-const confirm = () => screen.getByRole('checkbox', { name: /I confirm these network ranges/ })
+const confirm = () => screen.getByRole('checkbox', { name: /I confirm these network/ })
 
 describe('scan scope: one editor, ranges in a dialog', () => {
   it('the ranges are a list with Edit and Remove, the dialog title is said once and its field is "Network range"; no a11y errors', async () => {
@@ -71,7 +71,7 @@ describe('scan scope: one editor, ranges in a dialog', () => {
     await submitDialog(user)
     await user.click(screen.getByRole('button', { name: 'Remove range 192.168.10.0/24' }))
     expect(confirm()).not.toBeChecked()
-    expect(screen.getByText('The ranges changed: tick the confirmation again to save.')).toBeInTheDocument()
+    expect(screen.getByText('The networks changed: tick the confirmation again.')).toBeInTheDocument()
     await user.click(confirm())
     await save(user)
     await saved()

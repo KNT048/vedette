@@ -312,7 +312,7 @@ test.describe('P1 director, view only', () => {
 // The scan scope is the first group of Scans › Scan policy; a range is added and edited in a dialog, removed from its row.
 const POLICY = '/scans?tab=policy#scope'
 const rangeRows = (page: Page) => page.getByRole('list', { name: 'Network ranges' }).getByRole('listitem')
-const confirmBox = (page: Page) => page.getByRole('checkbox', { name: /I confirm these network ranges/ })
+const confirmBox = (page: Page) => page.getByRole('checkbox', { name: /I confirm these network/ })
 const rangeDialog = (page: Page) => page.getByRole('dialog')
 const rangeField = (page: Page) => rangeDialog(page).getByLabel('Network range', { exact: true })
 /** Type a range in the Add range dialog and press Enter; the dialog stays open when the range is refused. */
@@ -378,11 +378,11 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await expect(page.getByRole('list', { name: 'Exclusions' })).toContainText('192.168.31.0/24')
   })
 
-  test('scope confirmation sits with the ranges; re-tick only when the set of ranges changed; Enter adds a range', async ({ page }) => {
+  test('scope confirmation: re-tick only when the set of networks changed; Enter adds a range', async ({ page }) => {
     await page.goto(POLICY)
-    const scope = page.getByRole('region', { name: 'Where the box may scan' })
+    const scope = page.getByRole('region', { name: 'Networks' })
     await expect(scope.getByRole('button', { name: 'Add range' })).toBeVisible()
-    const confirm = scope.getByRole('checkbox', { name: /I confirm these network ranges/ })
+    const confirm = page.getByRole('checkbox', { name: /I confirm these network/ })
     await expect(confirm).toBeChecked() // the sample scope was confirmed already
     // changing only another setting keeps the existing confirmation and saves at once
     await page.getByLabel('From', { exact: true }).fill('21:00')

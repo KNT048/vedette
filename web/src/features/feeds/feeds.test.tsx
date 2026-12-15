@@ -206,7 +206,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Add range' }))
     expect(await within(dlg).findByText('Tick to confirm the ranges before adding one.')).toBeInTheDocument()
     expect(sent).toHaveLength(0)
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: 'I confirm these network ranges belong to my company and I am allowed to scan them.' }))
+    await userEvent.click(within(dlg).getByRole('checkbox', { name: 'I confirm these networks, and the devices I include, belong to my company and I am allowed to scan them.' }))
     await expectNoA11yViolations()
     await userEvent.click(within(dlg).getByRole('button', { name: 'Add range' }))
     expect(await screen.findByText('192.168.77.0/24 added. Scan it now from Get started, or Vedette scans it in its next window.')).toBeInTheDocument()

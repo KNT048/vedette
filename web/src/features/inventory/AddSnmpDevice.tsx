@@ -16,12 +16,13 @@ import { FirstReadPanel, SnmpForm, useFirstRead } from './SnmpCard'
 import type { DeviceSnmp, DeviceSnmpInput } from './types'
 import { IPV4_RE_UI } from './validate'
 import { errorText } from '@/lib/errorText'
+import { firstCheckWords, isLocalIp, ScanOnAddField, useScanOnAdd } from '@/features/scanning/ScanOnAdd'
 
 /** "SNMP" in Add a device: the address and the SNMP settings in one form. Submitting creates the device, then saves the SNMP settings
  *  on it (which turns SNMP on for it), so the first read can happen without a second visit. If the settings are refused after the
  *  device exists, the device is kept and the form keeps asking only for the settings: nothing is created twice. */
 export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; listOpenRef: RefObject<boolean> }) {
-  const { t } = useTranslation('inventory')
+  const { t } = useTranslation(['inventory', 'scanning'])
   const navigate = useNavigate()
   const qc = useQueryClient()
   const addDevice = useAddDevice()
@@ -45,6 +46,9 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
   const read = useFirstRead()
   const [saved, setSaved] = useState(false) // the SNMP settings are on the device: coming back to the form edits them
   const address = ip.trim()
+  // "Scan this device automatically": an address typed here is included and its first check asked for (administrators)
+  const scan = useScanOnAdd()
+  const includes = scan.on && isLocalIp(address)
 
   const precheck = () => {
     if (created || adoptRef.current) return true
@@ -62,7 +66,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       let target = created ?? adoptRef.current
       if (!target) {
         try {
-          const r = await addDevice.mutateAsync({ ...productFields(product!), name: name.trim() || undefined, ip: address })
+          const r = await addDevice.mutateAsync({ ...productFields(product!), name: name.trim() || undefined, ip: address, ...(scan.admin ? { scan: includes } : {}) })
           target = { id: r.id, name: r.display }
           added.current = r.outcome
           setCreated(target)
@@ -77,8 +81,11 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       }
       await api.put<DeviceSnmp>(`/inventory/snmp/devices/${encodeURIComponent(target.id)}`, body)
       await qc.invalidateQueries({ queryKey: ['inventory'] })
+      // a device created here and included: its first check is asked for now, and the outcome says when it comes
+      const first = !adoptRef.current && includes ? firstCheckWords(t, scan, await scan.firstChecks([target.id])) : ''
+      const done = t('addDialog.snmp.done', { name: target.name })
       // what adding the device matched (its SNMP read, started below, is matched as it lands)
-      say.toast(added.current, { said: t('addDialog.snmp.done', { name: target.name }), device: target }, { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${target.id}`) } })
+      say.toast(added.current, { said: first ? `${done} ${first}` : done, device: target }, { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${target.id}`) } })
       setSaved(true)
       read.start(target.id) // read it now; the dialog stays on the answer (the scan window reads it again later)
     } finally {
@@ -110,6 +117,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
         <ProductPicker value={product} onChange={(p) => { setProduct(p); setProductErr(null) }} label={t('addDialog.snmp.product')} listOpenRef={listOpenRef} />
         {productErr ? <p className="text-meta text-danger">{productErr}</p> : <p className="text-meta text-muted">{t('addDialog.snmp.productHint')}</p>}
       </div>
+      <ScanOnAddField s={scan} label={t('scanning:addScan.label')} ip={address} />
       {error ? (dup ? (
         <Notice tone="danger" role="alert" className="mb-0" title={t('addDialog.snmp.dupTitle', { ip: address, name: dup.name })}
           actions={<>

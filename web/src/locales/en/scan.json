@@ -38,7 +38,11 @@
     "regular_scan_never": "Set to never be scanned in the inventory",
     "unverified": "Ownership not verified, so not scanned",
     "expired": "Verification expired, verify again, so not scanned",
-    "not_supported": "External targets are not scanned yet"
+    "not_supported": "External targets are not scanned yet",
+    "needs_consent": "Outside the automatic scans: you are asked before it is checked",
+    "not_local": "Not a local address, so it is not scanned",
+    "ignored": "Ignored in the inventory, so not scanned",
+    "address_doubt": "Another device answered at its address recently: merge the two, or remove it and add it again"
   },
   "runStatus": {
     "queued": "Queued",

@@ -19,26 +19,28 @@ const api = async (method: string, path: string, body?: unknown) => {
 }
 const sources = async () => screen.findByRole('list', { name: 'Sources' }, T)
 /** The row of one source, once the server's rows are drawn. */
-const row = async (src: 'scan' | 'snmp' | 'agent') => {
+const row = async (src: 'snmp' | 'agent') => {
   const list = await sources()
   return vi.waitFor(() => { const li = list.querySelector<HTMLElement>(`li[data-source="${src}"]`); expect(li).not.toBeNull(); return li! }, T)
 }
 const sw = (li: HTMLElement) => within(li).getByRole('switch')
+/** The device's network scan switch: the Scanning block's "Scan automatically" (no longer a Sources row). */
+const scanSwitch = () => screen.getByRole('switch', { name: 'Scan automatically' })
 
 describe('Device page: Sources, three rows from the server', () => {
-  it('network scan, SNMP and agent, each with its state and one button; passive listening is not a row; no a11y violations', async () => {
+  it('SNMP and agent, each with its state and one button; the network scan is the Scanning block, not a row; passive listening is not a row; no a11y violations', async () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
     const { container } = renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
     const list = await sources()
-    expect(await row('scan')).toHaveTextContent('Working')
-    expect(await row('scan')).toHaveTextContent(/last report/)
+    expect(scanSwitch()).toBeChecked()
     expect(await row('snmp')).toHaveTextContent('Not set up')
     expect(within(await row('snmp')).getByRole('button', { name: 'Set up' })).toHaveTextContent('Set up')
     expect(within(await row('snmp')).queryByRole('switch')).toBeNull() // no switch before SNMP has settings
     const agent = await row('agent')
     expect(agent).toHaveTextContent('No agent')
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    expect(list.querySelector('li[data-source="scan"]')).toBeNull()
     expect(within(list).queryByText('Passive listening')).toBeNull()
     // no explanation-only text under the rows: what a source is sits behind its info icon
     expect(screen.queryByText(/set up the new one first, then stop the old one/)).toBeNull()
@@ -51,8 +53,8 @@ describe('Device page: Sources, three rows from the server', () => {
     const user = userEvent.setup()
     renderApp('/devices/a-box?tab=checks', { role: 'operator' })
     await sources()
-    expect(await row('scan')).toHaveTextContent('Not needed')
     expect(await row('snmp')).toHaveTextContent('Not needed')
+    expect((await sources()).querySelector('li[data-source="scan"]')).toBeNull()
     const agent = await row('agent')
     expect(agent).toHaveTextContent('Reporting (this box)')
     expect(agent).toHaveTextContent(/last report 20 minutes ago/)
@@ -115,13 +117,13 @@ describe('Device page: Sources switches', () => {
     return ((await r.json()) as { id: string }).id
   }
 
-  it('a device added by hand starts silent: scan off, SNMP not set up, one line "Added by hand"; setting SNMP up turns that source on only', async () => {
+  it('a device added by hand starts silent: not scanned automatically, SNMP not set up, one line "Added by hand"; setting SNMP up turns that source on only', async () => {
     enableModule('agent-intake', true)
     const id = await addByHand('192.168.10.77')
     renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
-    const scan = await row('scan')
-    expect(sw(scan)).not.toBeChecked()
-    expect(scan).toHaveTextContent('Off')
+    await sources()
+    expect(scanSwitch()).not.toBeChecked()
+    expect(screen.getByTestId('scope-line')).toHaveTextContent('Off: added by hand')
     expect(within(await row('snmp')).queryByRole('switch')).toBeNull()
     expect(await screen.findByTestId('sources-only', {}, T)).toHaveTextContent(/^Manual/)
     cleanup()
@@ -131,7 +133,7 @@ describe('Device page: Sources switches', () => {
     renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
     await vi.waitFor(async () => expect(sw(await row('snmp'))).toBeChecked(), T)
     expect(await row('snmp')).not.toHaveTextContent('Not set up')
-    expect(sw(await row('scan'))).not.toBeChecked() // that source only
+    expect(scanSwitch()).not.toBeChecked() // that source only
     const d = (await (await api('GET', `/devices/${id}`)).json()) as { asset: { scan_source: string; snmp_source: string } }
     expect(d.asset).toMatchObject({ scan_source: 'off', snmp_source: 'on' })
   })
@@ -150,16 +152,16 @@ describe('Device page: Sources switches', () => {
     await vi.waitFor(async () => expect(sw(await row('snmp'))).toBeChecked(), T)
   })
 
-  it('turns the network scan of a discovered device off and on again', async () => {
+  it('turns the automatic scans of a discovered device off and on again (the Scanning block)', async () => {
     const user = userEvent.setup()
     renderApp('/devices/a-nas02?tab=checks', { role: 'admin' })
-    expect(sw(await row('scan'))).toBeChecked()
-    expect(sw(await row('scan'))).toHaveAttribute('title', expect.stringMatching(/^On: scanned in the scan window/))
-    await user.click(sw(await row('scan')))
-    await vi.waitFor(async () => expect(await row('scan')).toHaveAttribute('data-state', 'off'), T)
+    await sources()
+    expect(scanSwitch()).toBeChecked()
+    await user.click(scanSwitch())
+    await vi.waitFor(() => expect(screen.getByTestId('scope-line')).toHaveTextContent('Off: turned off'), T)
     expect(((await (await api('GET', '/devices/a-nas02')).json()) as { asset: { scan_source: string } }).asset.scan_source).toBe('off')
-    await user.click(sw(await row('scan')))
-    await vi.waitFor(async () => expect(sw(await row('scan'))).toBeChecked(), T)
+    await user.click(scanSwitch())
+    await vi.waitFor(() => expect(scanSwitch()).toBeChecked(), T)
   })
 
   it('the agent switch: off refuses the device\'s agent data (the row reads Off), on takes it again', async () => {
@@ -177,7 +179,8 @@ describe('Device page: Sources switches', () => {
 
   it('a viewer sees the switches locked and no SNMP settings', async () => {
     renderApp('/devices/a-nas02?tab=checks', { role: 'viewer' })
-    expect(sw(await row('scan'))).toBeDisabled()
+    await sources()
+    expect(scanSwitch()).toBeDisabled()
     expect(within(await row('snmp')).queryByRole('switch')).toBeNull()
     expect(within(await row('snmp')).getByRole('button', { name: 'Set up' })).toBeDisabled()
   })

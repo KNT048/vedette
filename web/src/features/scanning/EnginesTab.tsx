@@ -80,7 +80,8 @@ export function SetupFix({ e, d }: { e: Engine; d: Scanning }) {
   const admin = useCan('admin')
   const [open, setOpen] = useState<'osquery' | 'wazuh' | null>(null)
   if (e.state !== 'needs_setup' || !admin) return null
-  const scopeMissing = !d.safety.scope.confirmed_at || d.safety.scope.lan_ranges.length === 0
+  // an engine needs setup for the commitment only: zero networks is a valid scope (devices included one by one)
+  const scopeMissing = !d.safety.scope.confirmed_at
   if (e.id === 'nmap-discovery' || (e.id === 'nuclei' && scopeMissing)) return <ScopeButton /> // the others of sensor-active follow it
   if (e.id === 'nuclei') return <DependencyLink reason={t('fix.nucleiWindow')} to="/scans?tab=policy#win-from" label={t('fix.nucleiWindowLink')} />
   // SNMP is set up on a device's page; the card's reason says so
@@ -179,7 +180,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
           const list = ((err.details.missing ?? err.details.lacking ?? []) as string[]).map((m) => t(`common:modules.${m}.name`)).join(', ')
           setAsk({ off: false, deps: list ? t('ask.needs', { list }) : err.message }); return
         }
-        if (err instanceof ApiError && (err.code === 'scope_not_confirmed' || err.code === 'no_ranges')) { setAsk(null); setNeedScope(true); return }
+        if (err instanceof ApiError && err.code === 'scope_not_confirmed') { setAsk(null); setNeedScope(true); return }
         if (err instanceof ApiError && err.code === 'no_days') { setAsk(null); setNoDays(true); return }
         // dialog-toast: the switch without a dialog, or the retry once the scope dialog has saved and closed
         if (!inDialog) toast.error(errorText(err))

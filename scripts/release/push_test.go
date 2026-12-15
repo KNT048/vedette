@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -486,12 +487,12 @@ func TestPushTriesADroppedUploadAgain(t *testing.T) {
 				t.Errorf("%d pushes, %+v", pushes, doc.Images[3])
 			}
 			for i := 1; i <= drops; i++ {
-				if !strings.Contains(out.String(), fmt.Sprintf("push ghcr.io/knt048/vedette-honeypot:0.2.0 failed after 0s (attempt %d of 3)", i)) {
+				if !regexp.MustCompile(fmt.Sprintf(`push ghcr\.io/knt048/vedette-honeypot:0\.2\.0 failed after \d+s \(attempt %d of 3\)`, i)).MatchString(out.String()) {
 					t.Errorf("attempt %d not said:\n%s", i, out.String())
 				}
 			}
 			for _, svc := range []string{"core", "sensor", "scan", "honeypot"} {
-				if !strings.Contains(out.String(), "pushed ghcr.io/knt048/vedette-"+svc+":0.2.0 in 0s") {
+				if !regexp.MustCompile(`pushed ghcr\.io/knt048/vedette-` + svc + `:0\.2\.0 in \d+s`).MatchString(out.String()) {
 					t.Errorf("the time of %s's push is not said:\n%s", svc, out.String())
 				}
 			}

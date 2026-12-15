@@ -508,7 +508,7 @@ func TestPushSendsTheListsAtOnce(t *testing.T) {
 	all := make(chan struct{})
 	run := func(_ context.Context, argv ...string) ([]byte, error) {
 		if len(argv) > 2 && argv[2] == "push" {
-			if started.Add(1) == int32(len(publishedImages)) {
+			if int(started.Add(1)) == len(publishedImages) {
 				close(all)
 			}
 			select {

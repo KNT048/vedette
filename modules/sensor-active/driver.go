@@ -344,8 +344,8 @@ func (s *Service) queuePendingOnce(ctx context.Context) error {
 		return fmt.Errorf("sensoractive: read the devices waiting for their gentle scan: %w", err)
 	}
 	for _, id := range ids {
-		if err := s.Enqueue(ctx, id, "gentle_titles"); err != nil {
-			return err
+		if err := s.Enqueue(ctx, id, "gentle_titles"); err != nil { // one device's failed read never holds the window's work
+			s.log.WarnContext(ctx, "sensoractive: queueing a device's gentle scan failed", "asset", id, "error", err)
 		}
 	}
 	s.pendingQueued.Store(true)

@@ -19,9 +19,11 @@ func TestEnqueueKeepsToTheScope(t *testing.T) {
 	e.inv.assets["a-included"] = netip.MustParseAddr("10.9.9.10")
 	e.inv.assets["a-never"] = netip.MustParseAddr("192.168.10.21")
 	e.inv.assets["a-held"] = netip.MustParseAddr("192.168.10.22")
+	e.inv.assets["a-held-far"] = netip.MustParseAddr("10.9.9.11")
 	e.inv.decision["a-included"] = sa.Decision{Allowed: true, Rate: 100, Reason: "ok", Scope: "included"}
 	e.inv.decision["a-never"] = sa.Decision{Reason: "regular_scan_never", Never: true, Scope: "inside_network"}
 	e.inv.decision["a-held"] = sa.Decision{Reason: "scanning_off", Scope: "inside_network"}
+	e.inv.decision["a-held-far"] = sa.Decision{Reason: "scanning_off", Scope: "outside_networks"}
 	e.inv.mu.Unlock()
 	for _, c := range []struct {
 		id, reason string
@@ -32,6 +34,7 @@ func TestEnqueueKeepsToTheScope(t *testing.T) {
 		{"a-included", "scan_on", true},     // included one by one outside the networks
 		{"a-never", "gentle_titles", false}, // set to never be scanned
 		{"a-held", "discovered", true},      // scanning off: the check waits for it
+		{"a-held-far", "discovered", false}, // scanning off and outside the scope: nothing waits to fail once it is on
 		{"a-missing", "discovered", false},  // gone since the event
 		{"a-far", "first_check", false},     // the window's own reasons hold to it too
 	} {

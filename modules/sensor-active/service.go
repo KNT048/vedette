@@ -1936,11 +1936,23 @@ func (s *Service) dropRefused(ctx context.Context, assetID string) {
 // box's own state holds it back (scanning off, scope not confirmed), which a check waits for. Enqueue queues and dropRefused keeps
 // by it, so what is queued is what stays queued.
 func queueKeeps(dec Decision) bool {
-	return dec.Allowed || dec.Reason == reasonScanningOff || dec.Reason == reasonScopeNotConfirmed
+	held := dec.Reason == reasonScanningOff || dec.Reason == reasonScopeNotConfirmed
+	return dec.Allowed || (held && scopeOn(dec.Scope))
+}
+
+// scopeOn says the inventory's scope reason is one the box scans by itself (inventory.ScanScope.On): inside a network, or included
+// one by one. A check held only by the box's state (scanning off, scope not confirmed) waits for it only when its device is in the
+// automatic scope, so turning scanning on never releases a pile of checks that fail at their turn.
+func scopeOn(scope string) bool {
+	switch scope {
+	case "inside_network", "included", "included_inside":
+		return true
+	}
+	return false
 }
 
 // refusedWords is the stop reason of a waiting check whose device may no longer be checked: the rule that refuses it, in words, so the
-// run page says which one ("The device may no longer be checked: its address is outside the scan ranges or on the exclusion list").
+// run page says which one ("The device may no longer be checked: it is outside the automatic scope (outside the scan networks and not included one by one, or its address is excluded)").
 // err is the inventory's error reading the device (ErrNotFound: it was removed).
 func refusedWords(dec Decision, err error) string {
 	why := refusalUnknown

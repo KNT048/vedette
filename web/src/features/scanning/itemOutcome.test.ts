@@ -10,10 +10,10 @@ const say = (module: string, kind: string, o: string) => itemOutcome(t, ts, modu
 // identification rows, never the code the box stores.
 describe('itemOutcome', () => {
   it('says a device check reach in words, with what cut it short', () => {
-    expect(say('sensor-active', 'check', 'top1000')).toBe('its 1,000 most used ports and the extra ports scanned')
+    expect(say('sensor-active', 'check', 'top1000')).toBe('its 1,000 most used ports scanned')
     expect(say('sensor-active', 'check', 'top100_no_answer')).toBe('gentle scan of its 100 most used ports; incomplete: no port answered')
     expect(say('sensor-active', 'check', 'top1000_part_timeout')).toBe(
-      'its 1,000 most used ports and the extra ports scanned; the scan of the extra ports did not finish; incomplete: nmap gave up before it listed the ports')
+      'its 1,000 most used ports scanned; the extra ports it also scans did not finish; incomplete: nmap gave up before it listed the ports')
   })
 
   it('never shows a device check code', () => {

@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -189,6 +190,13 @@ func TestOutcomeWordsSayOnlyWhatTheScanSaw(t *testing.T) {
 			if strings.HasPrefix(s, "Add ") || strings.HasPrefix(s, "Install ") {
 				t.Errorf("%s: %q tells the person to do something that may be done already", code, w)
 			}
+		}
+	}
+	// every sentence ends whole: its last clause has a verb after its subject, never a trailing "is" or "or"
+	for code, w := range outcomeWords {
+		last := w[strings.LastIndex(w, " ")+1:]
+		if slices.Contains([]string{"is", "are", "or", "and", "the", "a", "by", "with"}, last) {
+			t.Errorf("%s ends mid-sentence: %q", code, w)
 		}
 	}
 	for _, code := range []string{WhyNoVersion, WhyOSGuess, WhyOSUnsure, WhyNoOpenPorts, WhyGentleOnly, WhyExtraOnly} {

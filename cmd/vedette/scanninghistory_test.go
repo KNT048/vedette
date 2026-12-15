@@ -202,3 +202,14 @@ func TestJobHistory_TheScanGuessOnlyWhenThePageShowsIt(t *testing.T) {
 		t.Errorf("NTLM answer: %q", r.Text)
 	}
 }
+
+// The engine card's last run keeps a partly done check partly done (a check the device or a firewall cut short), never failed.
+func TestJobRun_PartialStaysPartial(t *testing.T) {
+	end := "2026-11-17T03:20:00.000Z"
+	for status, want := range map[string]string{"done": "ok", "partial": "partial", "failed": "failed", "stopped": "stopped"} {
+		r := jobRun(sensoractive.JobHead{ID: "j", Kind: "device", Status: status, StartedAt: "2026-11-17T03:18:00.000Z", FinishedAt: &end, Targets: 1})
+		if r == nil || r.Outcome != want {
+			t.Errorf("%s: %+v, want %s", status, r, want)
+		}
+	}
+}

@@ -46,7 +46,7 @@ var outcomeWords = map[string]string{
 		"record, so this check identified no software. " + otherSources,
 	WhyOSNoPatch: "Checked: the device named its Windows release but not its monthly update level, so this reading is not compared " +
 		"with the CISA list (it would flag every flaw fixed since that release). A full version added on the device page, or reported " +
-		"by the osquery agent, is",
+		"by the osquery agent, is compared",
 	WhyGentleOnly: "Checked gently: only a gentle port scan ran (the device is fragile or not classified yet), which identifies no " +
 		"software. " + otherSources,
 	WhyTimedOut: "Checked, but incomplete: nmap gave up before it finished (the device or a firewall slowed the probes), so nothing " +

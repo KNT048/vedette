@@ -126,7 +126,7 @@ describe('honeypot: Trap IPs (S-HP-1, S-HP-2)', () => {
     assetsStore.update((l) => [{ ...seedAssets()[0]!, id: 'a-clash', ip: '192.168.10.242', hostname: 'NEW-PC' }, ...l])
     renderApp('/honeypot?tab=trap-ips')
     await trapIpList()
-    expect(within(itemOf('PRN-FLOOR2')).getByText('Error: IP clashes with a device')).toBeInTheDocument()
+    expect(within(itemOf('PRN-FLOOR2')).getByText('Error: the address cannot be used')).toBeInTheDocument()
     expect(within(details('PRN-FLOOR2')).getByRole('link', { name: /NEW-PC has this address/ })).toHaveAttribute('href', '/devices/a-clash')
     expect(screen.getByRole('tab', { name: /Traps 2 need review/ })).toBeInTheDocument()
   })

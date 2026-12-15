@@ -405,7 +405,7 @@ test.describe('scan: clean install', () => {
     const nf = notFound(page)
     await clean(page)
     await page.goto('/scans?tab=policy')
-    await expect(page.getByText('Not confirmed yet: nothing on the LAN is scanned until you tick it.')).toBeVisible()
+    await expect(page.getByText('Not confirmed yet: no active scan leaves the box until you tick it.')).toBeVisible()
     await page.getByRole('button', { name: 'About What Vedette never does' }).click()
     await expect(page.getByRole('dialog', { name: 'About What Vedette never does' }).getByText(/Never plants a file/)).toBeVisible() // the never-do list is there before anything runs
     await page.goto('/scans?tab=runs')

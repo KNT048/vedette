@@ -141,10 +141,12 @@ func (s *Service) scannerReady(ctx context.Context) bool { return s.cfg.Pack != 
 
 // StartRun starts a scan of the targets a person picked in Scan now (PRE-1, POST-1): the commitment, 1..200 known
 // targets that can be picked (INV-1..INV-3), the scanner ready. The pick is the consent for each device;
-// it is audited with the person and the ids. A check that is queued or running already is no refusal: this one is queued after it
+// it is audited with the person and the ids. override names the targets outside the automatic scope (reason needs_consent) the
+// person consented to scan in this run (INV-1): each is identified and checked with that consent, at the address it has now, and
+// audited per device. A check that is queued or running already is no refusal: this one is queued after it
 // (the scan lane runs one at a time) and starts when it ends.
-func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunView, error) {
-	sp, err := s.planRun(ctx, user, ids)
+func (s *Service) StartRun(ctx context.Context, user string, ids, override []string) (RunView, error) {
+	sp, err := s.planRun(ctx, user, ids, override)
 	if err != nil {
 		return RunView{}, err
 	}
@@ -153,7 +155,7 @@ func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunV
 
 // planRun is every refusal of a person's Scan now, read before anything is written (StartRun, ForecastRun), and the run it starts:
 // the commitment, 1..200 known targets that can be picked (INV-1..INV-3), the scanner ready, and at least one check that applies.
-func (s *Service) planRun(ctx context.Context, user string, ids []string) (runSpec, error) {
+func (s *Service) planRun(ctx context.Context, user string, ids, override []string) (runSpec, error) {
 	sc, err := s.cfg.Inventory.Scope(ctx)
 	if err != nil {
 		return runSpec{}, fmt.Errorf("scan: reading the scope: %w", err)
@@ -178,7 +180,12 @@ func (s *Service) planRun(ctx context.Context, user string, ids []string) (runSp
 	for _, t := range all {
 		byID[t.ID] = t
 	}
-	var chosen, picked, nothing []string
+	for _, o := range override { // the consent names targets of this pick only
+		if !slices.Contains(ids, o) {
+			return runSpec{}, apiErr(400, "bad_override", "\"%s\" is not one of the targets to scan.", clip(strings.TrimSpace(o), 40))
+		}
+	}
+	var chosen, picked, overridden, nothing []string
 	var first Current
 	for _, id := range ids {
 		if slices.Contains(chosen, id) || slices.Contains(nothing, id) {
@@ -188,7 +195,11 @@ func (s *Service) planRun(ctx context.Context, user string, ids []string) (runSp
 		if !ok {
 			return runSpec{}, unknownTarget(id)
 		}
-		if !t.Selectable {
+		consented := t.Reason != nil && *t.Reason == reasonNeedsConsent && slices.Contains(override, id)
+		switch {
+		case t.Reason != nil && *t.Reason == reasonNeedsConsent && !consented:
+			return runSpec{}, apiErr(400, "needs_consent", "%s (%s) is outside the automatic scope. Confirm that you want it scanned.", t.Label, t.IP)
+		case !t.Selectable && !consented:
 			return runSpec{}, refusal(t)
 		}
 		if !t.checks().any() { // nothing a check could confirm, rule out or check again: not part of the run
@@ -199,7 +210,9 @@ func (s *Service) planRun(ctx context.Context, user string, ids []string) (runSp
 			first = Current{Label: t.Label, IP: t.IP}
 		}
 		chosen = append(chosen, id)
-		if t.PickOnly { // M1: the pick is the consent of this device only, as it stood now
+		if consented { // the person's consent for this device and this run only (INV-1)
+			overridden = append(overridden, id)
+		} else if t.PickOnly { // M1: the pick is the consent of this device only, as it stood now
 			picked = append(picked, id)
 		}
 	}
@@ -213,14 +226,14 @@ func (s *Service) planRun(ctx context.Context, user string, ids []string) (runSp
 		}
 		return runSpec{}, errNothingToCheck(labels)
 	}
-	return runSpec{trigger: "manual", user: user, ids: chosen, picked: picked, first: first}, nil
+	return runSpec{trigger: "manual", user: user, ids: chosen, picked: picked, overridden: overridden, first: first}, nil
 }
 
 // ForecastRun says what a person's Scan now of ids would do for user: the refusals StartRun makes (the same errors), else where the check
 // would stand in the scan lane: it is queued behind a check that holds the lane, never refused for it. Nothing is written: no run, no audit
 // row, no consent.
 func (s *Service) ForecastRun(ctx context.Context, user string, ids []string) (run.Forecast, error) {
-	sp, err := s.planRun(ctx, user, ids)
+	sp, err := s.planRun(ctx, user, ids, nil) // no consent: a target that needs it is refused needs_consent, and the page asks
 	if err != nil {
 		return run.Forecast{}, err
 	}
@@ -230,14 +243,17 @@ func (s *Service) ForecastRun(ctx context.Context, user string, ids []string) (r
 
 // runSpec is what a run is started with.
 type runSpec struct {
-	trigger  string // manual | schedule | new_kev
-	note     *string
-	user     string
-	ids      []string
-	picked   []string            // the ids picked by a person that needed the pick; empty for schedules and KEV rescans
-	first    Current             // the device the run begins with: shown as current from the start (POST-1)
-	onlyCVEs map[string][]string // nil: every CVE of the devices' findings; else device id -> the only CVEs it is probed for (the KEV rescan, INV-9; a backlog in one run keeps each event's pairs, #189 review L2)
-	end      time.Time           // zero: none; else the run stops by itself then (the end of the window of a scheduled run)
+	trigger string // manual | schedule | new_kev
+	note    *string
+	user    string
+	ids     []string
+	picked  []string // the ids picked by a person that needed the pick; empty for schedules and KEV rescans
+	// overridden are the ids a person consented to scan although the automatic scope leaves them out (override of a Scan now);
+	// never set by schedules and KEV rescans. Kept apart from picked, which counts the picks that were needed.
+	overridden []string
+	first      Current             // the device the run begins with: shown as current from the start (POST-1)
+	onlyCVEs   map[string][]string // nil: every CVE of the devices' findings; else device id -> the only CVEs it is probed for (the KEV rescan, INV-9; a backlog in one run keeps each event's pairs, #189 review L2)
+	end        time.Time           // zero: none; else the run stops by itself then (the end of the window of a scheduled run)
 	// scheduleID is the core_schedule row that came due ("" for any other start).
 	scheduleID string
 	// inTx, when set, runs in the transaction that writes the run row: what the run is for (the schedule slot, the
@@ -343,11 +359,19 @@ func (s *Service) startTx(ctx context.Context, tx *sql.Tx, sp runSpec) (string, 
 	// The start counts and hashes the whole list; each pick, the consent, is a row of its own.
 	sum := sha256.Sum256([]byte(strings.Join(sp.ids, ",")))
 	detail := fmt.Sprintf("%d targets, %d picked by hand, sha256 %s", len(sp.ids), len(sp.picked), hex.EncodeToString(sum[:8]))
+	if len(sp.overridden) > 0 {
+		detail += fmt.Sprintf(", %d with consent outside the automatic scope", len(sp.overridden))
+	}
 	if err := s.cfg.Audit.Append(ctx, tx, audit.Entry{User: sp.user, Action: "scan.start", Target: id, Detail: detail}); err != nil {
 		return id, err
 	}
 	for _, p := range sp.picked {
 		if err := s.cfg.Audit.Append(ctx, tx, audit.Entry{User: sp.user, Action: "scan.pick", Target: p, Detail: "run " + id}); err != nil {
+			return id, err
+		}
+	}
+	for _, p := range sp.overridden { // named before any packet: the person's consent to a device the automatic scope leaves out
+		if err := s.cfg.Audit.Append(ctx, tx, audit.Entry{User: sp.user, Action: "scan.pick", Target: p, Detail: "run " + id + ", with consent outside the automatic scope"}); err != nil {
 			return id, err
 		}
 	}
@@ -619,7 +643,8 @@ func (s *Service) devicesByID(ctx context.Context) (map[string]Device, error) {
 // unresponsive device when stop_on_unresponsive is set. ident is the device's identification row in a Scan now run, nil
 // in other runs.
 func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) (rows []RunRow, ident *IdentRow, end string) {
-	explicit := slices.Contains(sp.picked, id) // M1: the pick is per device
+	consented := slices.Contains(sp.overridden, id)         // the person's consent, for this device and run only
+	explicit := slices.Contains(sp.picked, id) || consented // M1: the pick is per device
 	skipped := func(d Device, why string) *IdentRow {
 		if !identifies(sp) {
 			return nil
@@ -661,7 +686,7 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 	if sc.ConfirmedAt == "" {
 		return []RunRow{s.skip(d, reasonNoScope)}, skipped(d, reasonNoScope), ""
 	}
-	why, careful, err := s.consent(ctx, st, d, explicit)
+	why, careful, err := s.consent(ctx, st, d, explicit, consented)
 	if err != nil {
 		return failed(err)
 	}
@@ -669,7 +694,11 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 		return []RunRow{s.skip(d, why)}, skipped(d, why), ""
 	}
 	if identifies(sp) {
-		row, how := s.identify(ctx, d)
+		ictx := ctx
+		if consented { // the identification is part of the consented check: at the address consent decided on
+			ictx = WithConsent(ctx, d.ID, d.IP)
+		}
+		row, how := s.identify(ictx, d)
 		ident = &row
 		switch how {
 		case "stopped":
@@ -696,7 +725,7 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 	// This device's part runs under its own context, so DeviceChanged can stop it alone when the device may no
 	// longer be scanned (its network scan turned off while it runs); the run goes on with the next device.
 	dctx, dcancel := context.WithCancel(ctx)
-	dr := &devRun{id: d.ID, explicit: explicit, cancel: dcancel}
+	dr := &devRun{id: d.ID, explicit: explicit, consented: consented, cancel: dcancel}
 	s.mu.Lock()
 	s.dev = dr
 	s.mu.Unlock()
@@ -717,10 +746,11 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 
 // devRun is the device whose vulnerability check is running now (Service.dev).
 type devRun struct {
-	id       string
-	explicit bool
-	cancel   context.CancelFunc
-	unread   atomic.Bool // DeviceChanged could not read the device again and stopped it to be safe (review r2 L3)
+	id        string
+	explicit  bool
+	consented bool // the person consented to it although the automatic scope leaves it out
+	cancel    context.CancelFunc
+	unread    atomic.Bool // DeviceChanged could not read the device again and stopped it to be safe (review r2 L3)
 }
 
 // DeviceChanged stops the check of assetID when it is the device being checked now and the inventory no longer lets it be scanned
@@ -750,7 +780,7 @@ func (s *Service) DeviceChanged(ctx context.Context, assetID string) error {
 		r.cancel()
 		return nil
 	}
-	why, _, err := s.consent(ctx, st, d, r.explicit)
+	why, _, err := s.consent(ctx, st, d, r.explicit, r.consented)
 	if err != nil {
 		r.unread.Store(true)
 	}

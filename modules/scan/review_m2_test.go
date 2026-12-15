@@ -31,7 +31,7 @@ func TestReview_M2_NoNewRunWhileTheEngineIsBusy(t *testing.T) {
 	r.eng.mu.Lock()
 	r.eng.stubborn, r.eng.blocked = nil, false // the next job is answered; the stubborn one still holds the engine
 	r.eng.mu.Unlock()
-	next, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"})
+	next, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"}, nil)
 	if err != nil {
 		t.Fatalf("a Scan now while the engine is busy was refused: %v", err)
 	}

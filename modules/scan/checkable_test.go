@@ -39,7 +39,7 @@ func TestTargets_CountWhatACheckCanCheck(t *testing.T) {
 func TestStartRun_OnlyDevicesWithSomethingToCheck(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
-	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-srv"})
+	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-srv"}, nil)
 	wantAPI(t, err, 400, "nothing_to_check")
 	if !strings.Contains(err.Error(), "SRV-AD") {
 		t.Errorf("the refusal does not name the device: %v", err)

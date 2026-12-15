@@ -75,7 +75,7 @@ func TestContract_INV1_TargetsInScope(t *testing.T) {
 		"a-never":  "is set to never be scanned in the inventory; change that setting first",
 		"ext:xt-1": "is an external target, and this version does not scan external targets yet",
 	} {
-		_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01", id})
+		_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01", id}, nil)
 		wantAPI(t, err, 400, "out_of_scope")
 		if !strings.Contains(err.Error(), msg+", so it cannot be scanned.") {
 			t.Errorf("%s: %v", id, err)
@@ -118,7 +118,7 @@ func TestContract_INV1_PolicyCheckedRightBeforeTheJob(t *testing.T) {
 		t.Fatalf("a-srv: %+v", got.Results)
 	}
 	// the policy for an automatic run (explicit=false) refuses the fragile device with its note
-	why, _, err := r.svc.consent(r.ctx(), Settings{}, sampleDevices()[0], false)
+	why, _, err := r.svc.consent(r.ctx(), Settings{}, sampleDevices()[0], false, false)
 	if err != nil || why != "fragile_passive_only" || skipNote[why] != "Fragile device: scanned only when you pick it in Scan now." {
 		t.Fatalf("automatic: %q %v", why, err)
 	}
@@ -129,15 +129,15 @@ func TestContract_INV2_CommitmentAndScanner(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
 	r.inv.set(Scope{Networks: []string{"192.168.10.0/24"}})
-	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"})
+	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"}, nil)
 	wantAPI(t, err, 400, "commitment_required")
 	r.inv.set(confirmedScope())
 	r.eng.setDown(errNoHeartbeat)
-	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"})
+	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"}, nil)
 	wantAPI(t, err, 503, "scanner_unavailable")
 	r.eng.setDown(nil)
 	r.svc.cfg.Pack = nil // no template pack: the scanner cannot be used either
-	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"})
+	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"}, nil)
 	wantAPI(t, err, 503, "scanner_unavailable")
 	if len(r.eng.sent()) != 0 || r.count(`SELECT count(*) FROM core_run`) != 0 || len(r.audits()) != 0 {
 		t.Fatal("a refused start sent or wrote something")
@@ -148,11 +148,11 @@ func TestContract_INV2_CommitmentAndScanner(t *testing.T) {
 func TestContract_INV3_OneRunAndLimits(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
-	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", nil)
+	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", nil, nil)
 	wantAPI(t, err, 400, "no_targets")
-	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", slices.Repeat([]string{"a-web01"}, 201))
+	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", slices.Repeat([]string{"a-web01"}, 201), nil)
 	wantAPI(t, err, 400, "too_many")
-	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"192.168.99.1"})
+	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"192.168.99.1"}, nil)
 	wantAPI(t, err, 400, "unknown_target")
 	if !strings.HasSuffix(err.Error(), `There is no target "192.168.99.1" in the scan list.`) {
 		t.Fatal(err)

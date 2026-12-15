@@ -48,7 +48,7 @@ func TestScanAdapterVulnScanPoliciesBatches(t *testing.T) {
 		ids[i] = fmt.Sprintf("a-%d", i)
 	}
 	ids[5] = "a-gone"
-	m, err := scanInventory{inv: f}.VulnScanPolicies(t.Context(), ids, false)
+	m, err := scanInventory{inv: f}.VulnScanPolicies(t.Context(), ids, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestScanAdapterVulnScanPoliciesBatches(t *testing.T) {
 
 func TestScanAdapterVulnScanPolicyIsOneRead(t *testing.T) {
 	f := &fakeScanInv{}
-	d, err := scanInventory{inv: f}.VulnScanPolicy(t.Context(), "a-1", true)
+	d, err := scanInventory{inv: f}.VulnScanPolicy(t.Context(), "a-1", true, false)
 	if err != nil || !d.Allowed || !d.Careful || d.IP != "192.168.10.20" {
 		t.Fatalf("%+v, %v", d, err)
 	}

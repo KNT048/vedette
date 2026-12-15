@@ -19,7 +19,7 @@ const (
 // Reach reads the inventory's scan policy for the one device, as a scan a person picked would meet it: one read, no list of
 // devices. A read that fails is ReachUnknown.
 func (s *Service) Reach(ctx context.Context, assetID string) (Reach, error) {
-	dec, err := s.cfg.Inventory.VulnScanPolicy(ctx, assetID, true)
+	dec, err := s.cfg.Inventory.VulnScanPolicy(ctx, assetID, true, false)
 	if err != nil {
 		return ReachUnknown, err
 	}

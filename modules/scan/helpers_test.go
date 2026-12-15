@@ -80,11 +80,11 @@ func (f *fakeInventory) set(s Scope) { f.mu.Lock(); f.scope = s; f.mu.Unlock() }
 
 func (f *fakeInventory) Devices(context.Context) ([]Device, error) { return nil, nil }
 
-func (f *fakeInventory) VulnScanPolicy(context.Context, string, bool) (Decision, error) {
+func (f *fakeInventory) VulnScanPolicy(context.Context, string, bool, bool) (Decision, error) {
 	return Decision{Allowed: true, Reason: "ok"}, nil
 }
 
-func (f *fakeInventory) VulnScanPolicies(_ context.Context, ids []string, _ bool) (map[string]Decision, error) {
+func (f *fakeInventory) VulnScanPolicies(_ context.Context, ids []string, _, _ bool) (map[string]Decision, error) {
 	out := map[string]Decision{}
 	for _, id := range ids {
 		out[id] = Decision{Allowed: true, Reason: "ok"}

@@ -68,7 +68,7 @@ func (*s5Inventory) Devices(context.Context) ([]scan.Device, error) {
 	return []scan.Device{s5Device}, nil
 }
 
-func (i *s5Inventory) VulnScanPolicy(context.Context, string, bool) (scan.Decision, error) {
+func (i *s5Inventory) VulnScanPolicy(context.Context, string, bool, bool) (scan.Decision, error) {
 	i.mu.Lock()
 	i.asked++
 	i.mu.Unlock()
@@ -76,7 +76,7 @@ func (i *s5Inventory) VulnScanPolicy(context.Context, string, bool) (scan.Decisi
 }
 
 // VulnScanPolicies is the list's batch read; it is not the consent right before the job, so it is not counted.
-func (*s5Inventory) VulnScanPolicies(_ context.Context, ids []string, _ bool) (map[string]scan.Decision, error) {
+func (*s5Inventory) VulnScanPolicies(_ context.Context, ids []string, _, _ bool) (map[string]scan.Decision, error) {
 	out := map[string]scan.Decision{}
 	for _, id := range ids {
 		if id == s5Device.ID {
@@ -236,7 +236,7 @@ func waitTick(t *testing.T) {
 // scanToEnd starts a scan of the device a person picked and returns the run once it has ended.
 func (e *s5Env) scanToEnd(t *testing.T) scan.RunView {
 	t.Helper()
-	v, err := e.svc.StartRun(t.Context(), "it@acme.example", []string{s5Device.ID})
+	v, err := e.svc.StartRun(t.Context(), "it@acme.example", []string{s5Device.ID}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

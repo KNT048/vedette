@@ -42,7 +42,7 @@ func (h *ScanHandlers) ScanPostScansRuns(ctx context.Context, req *oas.ScanPostS
 	if err != nil {
 		return nil, err
 	}
-	v, err := h.svc.StartRun(ctx, user, req.Targets)
+	v, err := h.svc.StartRun(ctx, user, req.Targets, req.Override)
 	if err != nil {
 		return nil, ToAPIError(err)
 	}

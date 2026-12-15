@@ -21,7 +21,7 @@ func TestASecondScanNowQueues(t *testing.T) {
 	started := r.eng.blockRuns()
 	first := r.start("a-web01")
 	<-started
-	second, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-nas02"})
+	second, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-nas02"}, nil)
 	if err != nil {
 		t.Fatalf("a second Scan now was refused: %v", err)
 	}

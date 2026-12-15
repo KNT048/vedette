@@ -27,11 +27,12 @@ type Scope struct {
 type Inventory interface {
 	Scope(ctx context.Context) (Scope, error)
 	Devices(ctx context.Context) ([]Device, error)
-	// VulnScanPolicy is inventory.VulnScanPolicy: explicit is true for a device a person picked in Scan now.
-	VulnScanPolicy(ctx context.Context, assetID string, explicit bool) (Decision, error)
+	// VulnScanPolicy is inventory.VulnScanPolicy: explicit is true for a device a person picked in Scan now; consented when the person
+	// also consented to it although the automatic scope leaves it out (override).
+	VulnScanPolicy(ctx context.Context, assetID string, explicit, consented bool) (Decision, error)
 	// VulnScanPolicies is VulnScanPolicy for many devices in one inventory read. A device that no longer
 	// exists is absent from the map.
-	VulnScanPolicies(ctx context.Context, assetIDs []string, explicit bool) (map[string]Decision, error)
+	VulnScanPolicies(ctx context.Context, assetIDs []string, explicit, consented bool) (map[string]Decision, error)
 	// Checks reads the shared window, check rate and exclusions, the inventory's (INV-16, inventory INV-32): the one home of them.
 	Checks(ctx context.Context) (Checks, error)
 	// SaveChecks writes them inside tx, the transaction of PUT /scans/config (the inventory announces inventory.settings.changed in it).

@@ -11,7 +11,7 @@ func TestReview_L3_DismissedFindingsAreNotProbed(t *testing.T) {
 	r := newRunEnv(t)
 	r.findings.list[1].Status = "false_positive" // f-2, CVE-2024-3400 on a-web01
 	// what is left on WEB01 (CVE-2021-44228) has no template: nothing to check, no run
-	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"})
+	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"}, nil)
 	wantAPI(t, err, 400, "nothing_to_check")
 	// with a CVE that has a template, the run probes it and still not the dismissed one
 	r.giveCheck("a-web01")

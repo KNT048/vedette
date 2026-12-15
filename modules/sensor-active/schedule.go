@@ -30,7 +30,7 @@ func (s *Service) startSweep(ctx context.Context, tx *sql.Tx, f schedule.Fire) (
 	if err != nil {
 		return "", err
 	}
-	if err := st.allowed(); err != nil {
+	if err := st.sweepAllowed(); err != nil { // no network: nothing to sweep, said as a skip (devices included one by one still get scanned)
 		return "", schedule.Skip(sweepRefusal(err))
 	}
 	if err := s.available(ctx); err != nil {
@@ -67,7 +67,7 @@ func sweepRefusal(err error) string {
 	case errors.Is(err, ErrScopeNotConfirmed):
 		return "The network ranges are not confirmed yet (Scans, Scan policy)."
 	case errors.Is(err, ErrNoRanges):
-		return "No network range is set to scan."
+		return "No network is set to sweep (Scans, Scan policy); the devices included one by one are still scanned."
 	}
 	return err.Error()
 }

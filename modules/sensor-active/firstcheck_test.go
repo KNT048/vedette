@@ -231,7 +231,7 @@ func TestPersonCheckWaitsBehindTheExposureScanAndRunsWhenFree(t *testing.T) {
 			releaseScan := holdExternal(t, d, c.report)
 			releaseIdent := holdIdentify(t, d)
 			release := func() { releaseIdent(); releaseScan() }
-			if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web"}, nil); err != nil {
+			if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web"}, nil, nil); err != nil {
 				release()
 				t.Fatal(err)
 			}
@@ -273,7 +273,7 @@ func TestPersonCheckDropsTheDevicesOtherQueueRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web"}, nil); err != nil {
+	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitManual(t, d.env)

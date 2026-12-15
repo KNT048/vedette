@@ -17,7 +17,7 @@ import (
 // StartManual makes (as the same errors), else where the check would stand. A device that already has a person's check queued or going
 // keeps that one: the forecast says it waits for it (same_device) and gives that run's own line. Nothing is written.
 func (s *Service) ForecastCheck(ctx context.Context, by, target string) (run.Forecast, error) {
-	g, err := s.manualGate(ctx, []string{target})
+	g, err := s.manualGate(ctx, []string{target}, nil) // no consent: a device that needs it is refused needs_consent, and the page asks
 	if err != nil {
 		return run.Forecast{}, err
 	}
@@ -51,7 +51,7 @@ func (s *Service) ForecastCheck(ctx context.Context, by, target string) (run.For
 // SweepGap, the scope, the scanner), else where the sweep would stand. A pass that waits and is too long for a person's hour goes on
 // instead of a new one, as the press does, and the forecast says it in the press's words. Nothing is written.
 func (s *Service) ForecastSweep(ctx context.Context, by string) (run.Forecast, error) {
-	g, err := s.manualGate(ctx, nil)
+	g, err := s.manualGate(ctx, nil, nil)
 	if err != nil {
 		return run.Forecast{}, err
 	}

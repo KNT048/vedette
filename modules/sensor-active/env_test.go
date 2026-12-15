@@ -219,6 +219,43 @@ func (f *fakeInv) ScanPolicy(_ context.Context, id string) (sa.Decision, error) 
 		hook(id)
 	}
 	f.mu.Lock()
+	ip, known := f.assets[id]
+	d, explicit := f.decision[id]
+	if !explicit {
+		d = sa.Decision{Allowed: true, Rate: f.st.Rate, Reason: "ok"}
+	}
+	f.mu.Unlock()
+	if !known {
+		return sa.Decision{}, sa.ErrNotFound
+	}
+	// As the inventory: the automatic scope is part of the policy (the networks minus the exclusions here, unless the test gave the
+	// decision's scope itself), and the decision names the address it was made for.
+	if d.Allowed && ip.IsValid() && d.Scope == "" {
+		f.mu.Lock()
+		in := sa.Settings{LANRanges: f.st.LANRanges, Exclusions: f.st.Exclusions}.InScope(ip)
+		f.mu.Unlock()
+		if !in {
+			excluded := f.excluded(ip)
+			d = sa.Decision{Reason: "out_of_scope", Scope: "outside_networks", Consentable: !excluded, Fragile: d.Fragile, Unclassified: d.Unclassified, Never: d.Never}
+			if excluded {
+				d.Scope = "excluded"
+			}
+		}
+	}
+	return decidedAt(d, ip), nil
+}
+
+// decidedAt is d naming the address ip it was decided for, as the inventory's decisions do (none for a refusal no consent crosses).
+func decidedAt(d sa.Decision, ip netip.Addr) sa.Decision {
+	if !d.IP.IsValid() && ip.IsValid() && (d.Allowed || d.Consentable || slices.Contains([]string{"fragile_passive_only", "unclassified_passive_only", "regular_scan_never"}, d.Reason)) {
+		d.IP = ip
+	}
+	return d
+}
+
+// rawPolicy is the decision of id without the scope (SNMP keeps its own rules about the networks).
+func (f *fakeInv) rawPolicy(id string) (sa.Decision, error) {
+	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.assets[id]; !ok {
 		return sa.Decision{}, sa.ErrNotFound
@@ -229,6 +266,21 @@ func (f *fakeInv) ScanPolicy(_ context.Context, id string) (sa.Decision, error) 
 	return sa.Decision{Allowed: true, Rate: f.st.Rate, Reason: "ok"}, nil
 }
 
+// excluded says whether ip is on the fake's exclusion list.
+func (f *fakeInv) excluded(ip netip.Addr) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, x := range f.st.Exclusions {
+		if a, err := netip.ParseAddr(x); err == nil && a == ip {
+			return true
+		}
+		if p, err := netip.ParsePrefix(x); err == nil && p.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
 func (f *fakeInv) SNMPPolicy(ctx context.Context, id string) (sa.Decision, error) {
 	f.mu.Lock()
 	d, ok := f.snmpDecision[id]
@@ -237,7 +289,7 @@ func (f *fakeInv) SNMPPolicy(ctx context.Context, id string) (sa.Decision, error
 	if ok && known {
 		return d, nil
 	}
-	return f.ScanPolicy(ctx, id)
+	return f.rawPolicy(id)
 }
 
 func (f *fakeInv) MarkFirstScan(_ context.Context, id string) error {

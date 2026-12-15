@@ -190,7 +190,7 @@ func TestPickedPlan(t *testing.T) {
 		{"by hand", Decision{Reason: "declared_by_hand", Unclassified: true}, 0, 0, "declared_by_hand"},
 		{"out of scope", Decision{Reason: "out_of_scope"}, 0, 0, "out_of_scope"},
 	} {
-		kind, rate, why := pickedPlan(c.dec, 100)
+		kind, rate, why := pickedPlan(c.dec, 100, false)
 		if kind != c.kind || rate != c.rate || why != c.why {
 			t.Errorf("%s: %v %d %q, want %v %d %q", c.name, kind, rate, why, c.kind, c.rate, c.why)
 		}

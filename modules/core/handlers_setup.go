@@ -155,10 +155,11 @@ func (h *APIHandlers) CoreGetCoreSetupModules(ctx context.Context) (*oas.CoreGet
 	return out, nil
 }
 
-// parseLan checks the LAN ranges of the setup form (1 to 16 IPv4 ranges inside the local networks of localnet.Prefix:
+// parseLan checks the LAN ranges of the setup form (0 to 16 IPv4 ranges inside the local networks of localnet.Prefix:
 // 10/8, 172.16/12, 192.168/16 and the RFC 6598 shared space 100.64/10, the rule of the inventory module; a prefix
 // wider than these, like 10.0.0.0/0 or 100.0.0.0/8, covers the Internet and is refused) and returns them in canonical form
-// (host bits cleared).
+// (host bits cleared). Blank lines are left out; none at all is valid: the automatic scope then holds the devices a person includes
+// one by one, and no sweep runs until a network is added.
 func parseLan(in []string) ([]string, *apierr.Error) {
 	var raw []string
 	for _, s := range in {
@@ -166,8 +167,8 @@ func parseLan(in []string) ([]string, *apierr.Error) {
 			raw = append(raw, s)
 		}
 	}
-	if len(raw) < 1 || len(raw) > 16 {
-		return nil, apierr.New(400, CodeInvalidLan, "Enter 1 to 16 LAN ranges, for example 192.168.10.0/24.")
+	if len(raw) > 16 {
+		return nil, apierr.New(400, CodeInvalidLan, "Enter at most 16 LAN ranges, for example 192.168.10.0/24.")
 	}
 	out := make([]string, 0, len(raw))
 	for _, s := range raw {

@@ -132,8 +132,6 @@ func TestContract_INV15_SetupFieldErrors(t *testing.T) {
 		{"name long", adm("name", strings.Repeat("n", 81)), 400, "invalid_name"},
 		{"email bad", adm("email", "not-an-email"), 400, "invalid_email"},
 		{"password short", adm("password", "short"), 400, "weak_password"},
-		{"no lan", mod(func(b map[string]any) { b["lan"] = []string{} }), 400, "invalid_lan"},
-		{"blank lan", mod(func(b map[string]any) { b["lan"] = []string{" ", ""} }), 400, "invalid_lan"},
 		{"17 lan", mod(func(b map[string]any) {
 			var l []string
 			for i := range 17 {
@@ -645,6 +643,22 @@ func TestContract_INV15_SetupGivesTheRangesToTheInventory(t *testing.T) {
 	}
 	if n := w.env.Count(t, "SELECT count(*) FROM core_setting WHERE key = 'test.scope'"); n != 1 {
 		t.Fatal("the port's write did not commit with the setup")
+	}
+}
+
+// No network is a valid setup: blank lines are left out, the commitment is still given, and the inventory gets an empty list (the
+// automatic scope then holds the devices a person includes one by one).
+func TestContract_INV15_SetupWithNoNetwork(t *testing.T) {
+	t.Parallel()
+	f := &fakeScope{}
+	w := newWorldWith(t, func(hc *core.HandlersConfig) { hc.Scope = f })
+	body := setupBody(w.openSetup())
+	body["lan"] = []string{" ", ""}
+	wantOK(t, w.client().post("/core/setup", body), 200)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.lan) != 0 || !f.confirmed {
+		t.Fatalf("port got lan %v confirmed %v, want no network and the commitment", f.lan, f.confirmed)
 	}
 }
 

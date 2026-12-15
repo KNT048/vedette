@@ -65,7 +65,7 @@ func TestTruthAPersonsCheckOfADeviceThatMovedIsCheckedAtItsNewAddress(t *testing
 		}
 		return sa.Output{XML: emptyScan}, nil
 	}))
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestTruthAPersonsCheckStoppedByTheDevicesRulesSaysWhy(t *testing.T) {
 		<-ctx.Done()
 		return sa.Output{}, ctx.Err()
 	}))
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,20 +162,20 @@ func TestTruthQueuedChecksAddUpInLine(t *testing.T) {
 		return sa.Output{XML: emptyScan}, nil
 	}))
 	defer close(hold)
-	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	beside, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil)
+	beside, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitClosed(t, started, "the two checks")
-	a, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil)
+	a, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-fourth"}, nil)
+	b, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-fourth"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestTruthACheckWaitingForTheWorkerStartsWhenItReports(t *testing.T) {
 	e.sweptBefore()
 	w := &reportingWorker{}
 	e.withProber(w)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +278,7 @@ func TestTruthAPersonsStopBetweenTheReadAndTheResumeHolds(t *testing.T) {
 	e.sweptBefore()
 	w := &reportingWorker{}
 	e.withProber(w)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestTruthAHeartbeatDuringCloseStartsNothingAfterIt(t *testing.T) {
 	e.sweptBefore()
 	w := &reportingWorker{}
 	e.withProber(w)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestTruthACheckWaitingForTheWorkerGivesUp(t *testing.T) {
 	e.sweptBefore()
 	w := &reportingWorker{}
 	e.withProber(w)
-	gone, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	gone, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +365,7 @@ func TestTruthACheckWaitingForTheWorkerGivesUp(t *testing.T) {
 		!strings.HasPrefix(r.Summary, "Failed: The scan worker did not report for 30 minutes") {
 		t.Fatalf("after 31 minutes: %+v", r)
 	}
-	noNmap, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil)
+	noNmap, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestTruthACheckWaitingForTheWorkerIsNotGivenUpRightAfterARestart(t *testing
 	e := newEnv(t, fakeOpts{}, outsideWindow)
 	e.sweptBefore()
 	e.withProber(&reportingWorker{})
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +427,7 @@ func TestTruthAPersonsCheckOfADeviceThatKeepsMovingSaysCheckedAgainOnlyWhenItIs(
 		<-ctx.Done()
 		return sa.Output{}, ctx.Err()
 	}))
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -476,7 +476,7 @@ func TestTruthACheckThatStartsAgainShowsTheProgressOfTheNewTry(t *testing.T) {
 		}
 		return sa.Output{XML: emptyScan}, nil
 	}))
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -532,7 +532,7 @@ func TestTruthAChecksTimeIsItsOwnDevices(t *testing.T) {
 		return sa.Output{XML: emptyScan}, nil
 	}))
 	defer close(hold)
-	web, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	web, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

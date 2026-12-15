@@ -204,8 +204,9 @@ type RunningJob struct {
 // It calls record once the run passed every check and before anything is sent; an error of record refuses the run (nothing starts).
 // Its errors: ErrDiscoveryModuleOff, ErrDiscoveryOff, ErrScopeNotConfirmed, ErrNmapBusy, ErrNmapUnavailable, a
 // *RunTooSoon, a *RunRefusal, record's error, or a failure of the box.
+// override names the devices of targets (by id) the person consented to check although the automatic scope leaves them out.
 type DiscoveryRunner interface {
-	Run(ctx context.Context, actor string, targets []string, record func(tx *sql.Tx, c RunConsent) error) (RunningJob, error)
+	Run(ctx context.Context, actor string, targets, override []string, record func(tx *sql.Tx, c RunConsent) error) (RunningJob, error)
 }
 
 // RunConsent is what a person's run will scan, for its audit row (the consent): the run, and the ranges of a sweep or the devices
@@ -214,7 +215,10 @@ type RunConsent struct {
 	ID      string
 	Ranges  []string // a sweep: the confirmed scope it covers
 	Devices []string // a check: "id (ip)" of each device
-	Until   time.Time
+	// Consented are the devices of Devices checked with the person's consent although the automatic scope leaves them out
+	// (override): "id (ip)" of each.
+	Consented []string
+	Until     time.Time
 }
 
 // RunTooSoon refuses a sweep within the least gap after the last one.
@@ -229,10 +233,13 @@ var (
 	ErrScopeNotConfirmed  = errors.New("core: scanning: the scope is not confirmed")
 	ErrNmapBusy           = errors.New("core: scanning: discovery is running nmap now")
 	ErrNmapUnavailable    = errors.New("core: scanning: nmap is not available")
+	// ErrNoRanges refuses Scan the LAN now with no network to sweep (409 no_ranges): the devices included one by one are still
+	// checked, one by one.
+	ErrNoRanges = errors.New("core: scanning: no network to sweep")
 )
 
-// RunRefusal is one target of a run a person may not start: Code is unknown_device, out_of_scope or not_scannable; Detail the
-// inventory's reason behind it.
+// RunRefusal is one target of a run a person may not start: Code is unknown_device, out_of_scope, not_scannable, needs_consent,
+// bad_override, not_local or ignored; Detail the inventory's reason behind it (for needs_consent the device's scope reason).
 type RunRefusal struct{ Target, Code, Detail string }
 
 func (e *RunRefusal) Error() string { return "core: scanning: " + e.Target + ": " + e.Code }
@@ -709,17 +716,29 @@ func (h *ScanningHandlers) ScanningPostScanningEnginesNmapDiscoveryRun(ctx conte
 	if req.Targets != nil && len(targets) == 0 {
 		return nil, apierr.Invalid("Name at least one device to check, or leave the list out to scan the whole network.")
 	}
+	var override []string
+	for _, o := range req.Override {
+		if o = strings.TrimSpace(o); o != "" && !slices.Contains(override, o) {
+			override = append(override, o)
+		}
+	}
+	if len(override) > 0 && len(targets) == 0 {
+		return nil, apierr.New(http.StatusBadRequest, "bad_override", "Name the devices to check with the ones you consent to; a sweep of the networks takes no consent for devices.")
+	}
 	// The audit row is the person's consent: written in the transaction that queues the run, before any packet; if it cannot be
 	// written the run is not queued (review #857 M2). It names the run and what it covers.
 	record := func(tx *sql.Tx, c RunConsent) error {
 		detail := "check " + strings.Join(c.Devices, ", ") + " now, whatever the window"
+		if len(c.Consented) > 0 { // named before any packet: the person's consent to devices the automatic scope leaves out
+			detail += "; with consent outside the automatic scope: " + strings.Join(c.Consented, ", ")
+		}
 		if len(c.Devices) == 0 {
 			detail = "sweep of " + strings.Join(c.Ranges, ", ") + " and the scans of the devices it finds now, whatever the window, until " +
 				store.FormatTS(c.Until) + " at the latest"
 		}
 		return h.cfg.Audit.Append(ctx, tx, audit.Entry{User: p.Email, Action: "scanning.run", Target: c.ID, Detail: clipRunes(detail, 1900)})
 	}
-	run, err := h.cfg.Discovery.Run(ctx, p.Email, targets, record)
+	run, err := h.cfg.Discovery.Run(ctx, p.Email, targets, override, record)
 	if err != nil {
 		return nil, runError(err)
 	}
@@ -754,7 +773,15 @@ func runError(err error) error {
 		case "unknown_device":
 			e = apierr.New(http.StatusBadRequest, "unknown_device", "No device has the address or id "+clipRunes(rr.Target, 40)+". Let discovery find it first, or add it under Devices.")
 		case "out_of_scope":
-			e = apierr.New(http.StatusBadRequest, "out_of_scope", clipRunes(rr.Target, 40)+" is outside the confirmed scope, excluded, or the Vedette box itself, so it is not scanned.")
+			e = apierr.New(http.StatusBadRequest, "out_of_scope", clipRunes(rr.Target, 40)+" is excluded, or the Vedette box itself, so it is not scanned.")
+		case "needs_consent":
+			e = apierr.New(http.StatusBadRequest, "needs_consent", clipRunes(rr.Target, 40)+" is outside the automatic scope ("+consentText(rr.Detail)+"). Confirm that you want it checked now.")
+		case "bad_override":
+			e = apierr.New(http.StatusBadRequest, "bad_override", clipRunes(rr.Target, 40)+" is not one of the devices to check.")
+		case "not_local":
+			e = apierr.New(http.StatusBadRequest, "not_local", clipRunes(rr.Target, 40)+" does not have a local network address, so it is not scanned.")
+		case "ignored":
+			e = apierr.New(http.StatusBadRequest, "ignored", clipRunes(rr.Target, 40)+" is ignored. Stop ignoring it on its page to check it.")
 		default:
 			e = apierr.New(http.StatusBadRequest, "not_scannable", clipRunes(rr.Target, 40)+" may not be scanned: "+refusalText(rr.Detail))
 		}
@@ -763,6 +790,8 @@ func runError(err error) error {
 		return apierr.New(http.StatusConflict, "module_off", "Active discovery (the sensor-active module) is off. An admin can turn it on in Scans, Advanced.")
 	case errors.Is(err, ErrDiscoveryOff):
 		return apierr.New(http.StatusConflict, "engine_off", "Network discovery is off. Turn it on in Scans, Advanced first.")
+	case errors.Is(err, ErrNoRanges):
+		return apierr.New(http.StatusConflict, "no_ranges", "No network is set to sweep. Add a network under Scans, Scan policy, or check devices one by one.")
 	case errors.Is(err, ErrScopeNotConfirmed):
 		return apierr.New(http.StatusBadRequest, "scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
 	case errors.Is(err, ErrNmapBusy):
@@ -771,6 +800,21 @@ func runError(err error) error {
 		return apierr.New(http.StatusServiceUnavailable, "scanner_unavailable", "The scanner is not available: the scan container or its nmap is missing. Check the box's services, then try again.")
 	}
 	return err
+}
+
+// consentText is why a device needs the person's consent, in words (the inventory's scope reason).
+func consentText(reason string) string {
+	switch reason {
+	case "turned_off":
+		return "its network scan is turned off"
+	case "by_hand":
+		return "it was added by hand and its network scan was never turned on"
+	case "agent_address":
+		return "only its agent reported its address"
+	case "address_doubt":
+		return "another device answered at its address recently"
+	}
+	return "its address is outside your networks"
 }
 
 // refusalText is the inventory's reason in words.

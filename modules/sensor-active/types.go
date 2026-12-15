@@ -31,6 +31,14 @@ type Decision struct {
 	// Fragile and Unclassified describe the device (fragile, kind still unknown): IdentifyDevice picks its scan shape from them.
 	// Never is regular_scan=never: IdentifyDevice refuses it outright.
 	Fragile, Unclassified, Never bool
+	// IP is the address the decision was made for (zero for a refusal no consent crosses): a check compares it with the address it
+	// would probe, so the scope belongs to the device at that address. Scope is the inventory's scope reason (inside_network,
+	// included, outside_networks, by_hand, turned_off, excluded, not_local, ignored, box, ...). Consentable: the refusal is one a
+	// person's pick crosses with consent for that device (the network scan turned off, added by hand, outside the automatic scope, an
+	// address in doubt), and nothing else refuses it.
+	IP          netip.Addr
+	Scope       string
+	Consentable bool
 }
 
 // Asset is a device as the scanner needs it.
@@ -144,7 +152,7 @@ var (
 	ErrOutsideWindow     = errors.New("sensoractive: outside the scan window")
 	ErrScanningOff       = errors.New("sensoractive: active scanning is off")          // INV-2
 	ErrScopeNotConfirmed = errors.New("sensoractive: the scan scope is not confirmed") // INV-2
-	ErrNoRanges          = errors.New("sensoractive: no network range to scan")        // INV-2
+	ErrNoRanges          = errors.New("sensoractive: no network range to sweep")       // a sweep only: devices are checked without one
 	ErrUnavailable       = errors.New("sensoractive: nmap is not available")           // INV-6
 	ErrStopped           = errors.New("sensoractive: the run was stopped")             // PRE-3
 )

@@ -144,7 +144,8 @@ func TestIdentifyDevice_RefusalsSendNothing(t *testing.T) {
 	}{
 		{"scanning off", "a-web", "scanning_off", func(e *env) { e.inv.set(func(s *sa.Settings) { s.Enabled = false }) }},
 		{"by hand", "a-web", "declared_by_hand", func(e *env) { e.inv.decision["a-web"] = sa.Decision{Reason: "declared_by_hand"} }},
-		{"out of scope", "a-far", "out_of_scope", func(*env) {}},
+		{"outside the networks, no consent", "a-far", "needs_consent", func(*env) {}},
+		{"excluded", "a-web", "out_of_scope", func(e *env) { e.inv.set(func(s *sa.Settings) { s.Exclusions = []string{"192.168.10.20"} }) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

@@ -243,9 +243,6 @@ func checkSettings(in SettingsInput) (SettingsInput, []Adjustment, error) {
 	if act.Enabled && len(days) == 0 {
 		return in, nil, badRequest("no_days", "Choose at least one day for the scan window, or turn active scanning off.")
 	}
-	if act.Enabled && len(ranges) == 0 {
-		return in, nil, badRequest("no_ranges", "Active scanning needs at least one network range.")
-	}
 	if act.Enabled && !in.ScopeConfirmed {
 		return in, nil, badRequest("scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
 	}

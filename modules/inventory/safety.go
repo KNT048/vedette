@@ -228,7 +228,8 @@ func onOff(on bool) string {
 }
 
 // SetDiscovery turns active discovery (active.enabled, the nmap-discovery engine of Settings › Scanning) on or off; the other
-// settings keep their values. On needs a range, a day and the confirmed scope (INV-7: 400 no_ranges, no_days, scope_not_confirmed).
+// settings keep their values. On needs a day and the confirmed scope (INV-7: 400 no_days, scope_not_confirmed); no network is allowed
+// (the devices included one by one are scanned, no sweep runs).
 // One audit row inventory.settings, then inventory.settings.changed: sensor-active stops a run that may no longer go on.
 func (s *Service) SetDiscovery(ctx context.Context, actor string, enabled bool) error {
 	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
@@ -238,8 +239,6 @@ func (s *Service) SetDiscovery(ctx context.Context, actor string, enabled bool) 
 		}
 		if enabled {
 			switch {
-			case len(st.LANRanges) == 0:
-				return badRequest("no_ranges", "Active scanning needs at least one network range.")
 			case len(st.Active.Days) == 0:
 				return badRequest("no_days", "Choose at least one day for the scan window, or turn active scanning off.")
 			case st.ScopeConfirmedAt == nil:

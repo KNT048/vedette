@@ -243,7 +243,7 @@ func TestAtMostTwoLANJobsEachAtTheRate(t *testing.T) {
 	t.Parallel()
 	p := newLaneProber(t)
 	e := laneEnv(t, p, 5)
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"d-01", "d-02", "d-03", "d-04", "d-05"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"d-01", "d-02", "d-03", "d-04", "d-05"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns(t *testing.T) {
 	errc := make(chan error, 1)
 	go func() { _, err := e.svc.DiscoverRanges(e.ctx()); errc <- err }()
 	held.wait(t, 1) // the pass's first batch is in nmap
-	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	m, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func TestNoRunInAnEngineLaneHasChildren(t *testing.T) {
 			return err
 		})
 		id := personsScan(t, m)
-		if _, err := e.svc.StartManual(t.Context(), "ann@example.com", []string{"d-02"}, nil); err != nil {
+		if _, err := e.svc.StartManual(t.Context(), "ann@example.com", []string{"d-02"}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := e.svc.DiscoverRanges(t.Context()); err != nil {

@@ -236,10 +236,8 @@ func (e scanningEngines) list() []core.ScanEngine {
 			return err
 		}
 		// Every refusal of SetDiscovery is checked here, before sensor-active is turned on with it (#857): a refused switch
-		// changes nothing.
+		// changes nothing. No network is no refusal: the devices included one by one are scanned, and no sweep runs.
 		switch {
-		case len(st.LANRanges) == 0:
-			return apierr.New(400, "no_ranges", "Active scanning needs at least one network range.")
 		case len(st.Active.Days) == 0:
 			return apierr.New(400, "no_days", "Choose at least one day for the scan window, or turn active scanning off.")
 		case st.ScopeConfirmedAt == nil:
@@ -361,8 +359,8 @@ func (e scanningEngines) active(ctx context.Context, id string) (core.EngineStat
 		s.Next = nextStart(ctx, e.d, sensoractive.ScheduleKey)
 	}
 	switch {
-	case st.ScopeConfirmedAt == nil || len(st.LANRanges) == 0:
-		s.State, s.Reason = core.EngineNeedsSetup, "Confirm the network ranges Vedette may scan (the safety settings above)."
+	case st.ScopeConfirmedAt == nil: // no network is no setup missing: the devices included one by one are scanned
+		s.State, s.Reason = core.EngineNeedsSetup, "Confirm the networks and devices Vedette may scan (the safety settings above)."
 		return s, nil
 	case v.Health.Status != "ok" && e.d.ScanStart.Starting(): // the box is bringing the scan container up (busy host after an update, #889)
 		s.State, s.Reason = core.EngineStarting, "The box is starting the scan container."
@@ -843,7 +841,7 @@ func honeypotState(o honeypot.Overview) (state, reason string) {
 
 type discoveryRunner struct{ e scanningEngines }
 
-func (r discoveryRunner) Run(ctx context.Context, actor string, targets []string, record func(*sql.Tx, core.RunConsent) error) (core.RunningJob, error) {
+func (r discoveryRunner) Run(ctx context.Context, actor string, targets, override []string, record func(*sql.Tx, core.RunConsent) error) (core.RunningJob, error) {
 	if !r.e.on("sensor-active") {
 		return core.RunningJob{}, core.ErrDiscoveryModuleOff
 	}
@@ -851,13 +849,19 @@ func (r discoveryRunner) Run(ctx context.Context, actor string, targets []string
 	if err != nil {
 		return core.RunningJob{}, core.ErrNmapUnavailable
 	}
-	m, err := svc.StartManual(ctx, actor, targets, func(tx *sql.Tx, m sensoractive.ManualRun) error {
+	m, err := svc.StartManual(ctx, actor, targets, override, func(tx *sql.Tx, m sensoractive.ManualRun) error {
 		c := core.RunConsent{ID: m.ID, Ranges: m.Ranges, Until: m.Until}
-		for _, id := range m.Assets {
+		name := func(id string) string {
 			if len(m.Assets) == 1 && m.IP.IsValid() {
-				id = m.IP.String() + " (" + id + ")"
+				return m.IP.String() + " (" + id + ")"
 			}
-			c.Devices = append(c.Devices, id)
+			return id
+		}
+		for _, id := range m.Assets {
+			c.Devices = append(c.Devices, name(id))
+		}
+		for _, id := range m.Consented {
+			c.Consented = append(c.Consented, name(id))
 		}
 		return record(tx, c)
 	})
@@ -881,8 +885,10 @@ func discoveryErr(err error) error {
 		return core.ErrDiscoveryModuleOff // the module was turned off while the run was checked
 	case errors.Is(err, sensoractive.ErrScanningOff):
 		return core.ErrDiscoveryOff
-	case errors.Is(err, sensoractive.ErrScopeNotConfirmed), errors.Is(err, sensoractive.ErrNoRanges):
+	case errors.Is(err, sensoractive.ErrScopeNotConfirmed):
 		return core.ErrScopeNotConfirmed
+	case errors.Is(err, sensoractive.ErrNoRanges):
+		return core.ErrNoRanges
 	case errors.Is(err, sensoractive.ErrUnavailable):
 		return core.ErrNmapUnavailable
 	case errors.Is(err, sensoractive.ErrSlotBusy):

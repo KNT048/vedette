@@ -267,6 +267,11 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   required. Primary action at the end of the form, left-aligned with the fields ([Primer forms](https://primer.style/product/ui-patterns/forms/)).
 - **Button** (exists): one `primary` per region; `secondary` default; `ghost` in toolbars; `danger` for destructive verbs;
   icon-only buttons have `aria-label` and a `Tooltip`. Labels are verbs ("Remove device"), no trailing arrows.
+- **Toolbar and header actions** (`components/common/ActionPopover.tsx`): a row of actions never grows or moves as its state
+  changes. An action that cannot run now is an `InactiveButton`: it looks off but stays focusable, its reason is its description,
+  and a press opens the reason with the fix (as Primer's inactive button); never a disabled button with the reason in a `title`
+  nobody can hover, nor a line under the button. A long run started there shows in its `RunningButton` (spinner and "Scanning…" at
+  the button's width), whose press opens the run's progress. Selection actions stay in place with nothing ticked (inactive).
 - **Busy state** (2026-11-17: "Ask my AI" went grey for 20 s with no sign of work): a button whose action waits on the
   server takes `busy={x.isPending}` and `busyLabel` ("Saving…", "Asking…": `common:busy.*` or the feature's). The Button then
   disables itself, sets `aria-busy="true"`, keeps its full colour, and shows a spinner with the busy label in place of its icon
@@ -338,8 +343,8 @@ a `description` or a `meta` whose English text is over 25 words, unless it is a 
 ## 10. Long jobs (`JobProgress` exists, `components/progress/`, #834)
 
 Any job the box reports progress for (scan, public-IP scan; later feed sync, backup, update) shows `JobProgress` inline where
-it was started (the row or the card), never in a modal or a toast: the step in words, a determinate bar with percent or a
-sliding one, "3 of 8 checks", elapsed, "about 4 min left in this step", the pass note, a neutral "Last report 45 s ago ⓘ"
+it was started (the row or the card; from a toolbar or header button, in the popover of its `RunningButton`), never in a modal
+or a toast: the step in words, a determinate bar with percent or a sliding one, "3 of 8 checks", elapsed, "about 4 min left in this step", the pass note, a neutral "Last report 45 s ago ⓘ"
 when quiet. `Loading` (`States.tsx`) only for waits under about 5 s with nothing to report.
 
 ## 11. Breakpoints, phone, keyboard

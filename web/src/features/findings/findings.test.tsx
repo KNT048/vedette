@@ -712,8 +712,9 @@ describe('findings: "I updated <software>" (S-MIT-1, item 14)', () => {
     inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, enabled: true }, scope_confirmed_at: st.scope_confirmed_at ?? '2026-11-01T00:00:00.000Z' }))
     server.use(device('nmap'))
     renderApp('/findings/f-3', { role: 'viewer' })
-    expect(await screen.findByRole('button', { name: 'Check this device now' })).toBeDisabled()
-    expect(screen.getByText('Requires Admin role')).toBeInTheDocument()
+    // inactive in the header: why is its description and opens from it, never a line that grows the header
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check this device now' })).toHaveAttribute('aria-disabled', 'true'), { timeout: 4000 })
+    expect(screen.getByRole('button', { name: 'Check this device now' })).toHaveAccessibleDescription('Requires Admin role')
   })
 
   it('#944: scan-read software on a device a pick can never reach: the reason, no button (one rule with the device page)', async () => {

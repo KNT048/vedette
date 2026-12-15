@@ -1232,7 +1232,8 @@
   },
   "select": {
     "all": "Select every device shown",
-    "one": "Select {{name}}"
+    "one": "Select {{name}}",
+    "actions": "Actions on the selected devices"
   },
   "addDialog": {
     "body": "Pick how Vedette learns about the device.",

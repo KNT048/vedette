@@ -328,6 +328,8 @@
   },
   "checks": {
     "button": "Run safe checks now",
+    "selected_one": "Run safe checks ({{count}})",
+    "selected_other": "Run safe checks ({{count}})",
     "running": "Checking…",
     "otherRunning": "Safe checks are already running.",
     "openRun": "Open the run",

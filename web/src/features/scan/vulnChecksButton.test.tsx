@@ -71,4 +71,26 @@ describe('the vulnerability check button follows the count', () => {
     renderButton(<VulnChecksButton targets={['a-1']} here />, [target('a-1', { suspected: 3, checkable: 1, again: 1 })])
     expect(await screen.findByRole('button', { name: 'Check 1 unconfirmed and 1 confirmed findings' }, { timeout: 4000 })).toBeInTheDocument()
   })
+
+  it('the Devices list\'s toolbar: one width whatever is ticked; what it checks is its description; nothing to check for this selection makes it inactive, never a line beside it', async () => {
+    const items = [target('a-1', { again: 2 }), target('a-2', { suspected: 1 }), target('a-3', { suspected: 4 })]
+    const sent = renderButton(<VulnChecksButton targets={['a-1', 'a-2']} selection compact />, items)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run safe checks (2)' })).toBeEnabled(), { timeout: 4000 })
+    const button = screen.getByRole('button', { name: 'Run safe checks (2)' })
+    expect(button).toHaveAccessibleDescription('Check 2 confirmed findings again on 1 device. 1 device with nothing to check is left out.')
+    expect(screen.queryByText(/left out/, { ignore: '[hidden], script, style' })).toBeNull()
+    await userEvent.click(button)
+    await waitFor(() => expect(sent).toEqual([['a-1']]))
+  })
+
+  it('the toolbar, nothing to check in the ticked devices: the button stays, inactive, and says why from it; nothing starts', async () => {
+    const sent = renderButton(<VulnChecksButton targets={['a-3']} selection compact />, [target('a-3', { suspected: 4 })])
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run safe checks (1)' })).toHaveAttribute('aria-disabled', 'true'), { timeout: 4000 })
+    const button = screen.getByRole('button', { name: 'Run safe checks (1)' })
+    expect(button).toHaveAccessibleDescription('Nothing to check: no safe check exists for your findings yet.')
+    expect(screen.queryByRole('status')).toBeNull()
+    await userEvent.click(button)
+    expect(await screen.findByRole('dialog', { name: 'Run safe checks (1)' })).toHaveTextContent('Nothing to check: no safe check exists for your findings yet.')
+    expect(sent).toEqual([])
+  })
 })

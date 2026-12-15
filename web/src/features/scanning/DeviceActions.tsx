@@ -6,29 +6,39 @@ import { factsOf, useDeviceButtons, type ScanFacts, type VulnButton } from './ca
 import { VulnChecksButton } from '@/features/scan/VulnChecksButton'
 import { useVulnCheckable, vulnLabel, vulnWords } from '@/features/scan/vulnCount'
 import { ScanNowButton } from './ScanNow'
+import { useModuleEnabled } from '@/lib/modules'
 
-/** #850 H3, slot `devices.actions` of the Devices list: "Scan selected (N)" with a selection, "Scan the LAN now" always, and while
- *  the vulnerability checks are on "Run vulnerability checks on selected (N)" (#877). Each selection button counts every ticked
- *  device: a device that needs the person's consent, or that will not be scanned, is named in the consent dialog the press opens
- *  (ScanPickDialog), never dropped in silence. */
+/** #850 H3, slot `devices.actions` of the Devices list's toolbar, beside its search: "Scan selected (N)" and, while the vulnerability checks
+ *  are on, "Run safe checks (N)" (#877). Both stay there whatever is ticked, at one width each, so the toolbar never moves as the
+ *  selection changes: with nothing ticked they are inactive and say why from the button. Each counts every ticked device: a device that
+ *  needs the person's consent, or that will not be scanned, is named in the consent dialog the press opens (ScanPickDialog), never
+ *  dropped in silence. Scanning the whole network acts on the page, not on the selection: it is in the page header (DevicesHeaderActions). */
 export function DevicesActions({ selectedIds, selected, clearSelection }: { selectedIds: string[]; selected: DeviceRow[]; clearSelection: () => void }) {
   const { t } = useTranslation('scanning')
+  const active = useModuleEnabled('sensor-active') === true
   void clearSelection // the selection stays: the person sees what was sent while it runs
   const facts = selected.map(factsOf)
   return (
-    <div className="flex flex-wrap items-start gap-3">
-      {selectedIds.length ? <ScanNowButton targets={selectedIds} devices={facts} size="sm" label={t('scanNow.selected', { count: selectedIds.length })} /> : null}
-      <ScanNowButton targets="lan" size="sm" variant="secondary" forecast />
-      {selectedIds.length ? <VulnChecksButton targets={selectedIds} devices={facts} selection /> : null}
-    </div>
+    <>
+      {active ? <ScanNowButton targets={selectedIds} devices={facts} size="sm" variant="secondary" label={t('scanNow.selected', { count: selectedIds.length })} /> : null}
+      <VulnChecksButton targets={selectedIds} devices={facts} selection compact />
+    </>
   )
+}
+
+/** Slot `devices.header` of the Devices page header: "Scan network now", beside Export CSV, Sensor and agents and Add a device, while
+ *  active scanning (sensor-active) is on. A sweep that runs or waits shows in the button and its progress opens from it; with no network
+ *  to scan (or no scope commitment, or discovery off) the button says why and where to fix it, instead of a press that fails. */
+export function DevicesHeaderActions() {
+  const active = useModuleEnabled('sensor-active') === true
+  return active ? <ScanNowButton targets="lan" variant="ghost" iconOnPhone forecast /> : null
 }
 
 /** #850 H3, slot `device.actions` of the device page: "Check this device now" (nmap identification), and "Run vulnerability
  *  checks now" while the vulnerability checks (Preview) are on. A device a pick can never reach (the box, no IP, ignored, not local,
  *  excluded, never scan) gets the reason instead of a button that can only fail (#877); a device outside the automatic scans keeps
- *  its buttons, and the press asks for the person's consent first. Each button has one line under it: what it does, what it does not,
- *  how long. They stay two buttons: the vulnerability check sends exploit checks to the device and is a person's own pick, the device
+ *  its buttons, and the press asks for the person's consent first. What each button does sits behind its info icon; a run shows in its
+ *  button and its progress opens from it, so the two buttons never move (compact). They stay two buttons: the vulnerability check sends exploit checks to the device and is a person's own pick, the device
  *  check only identifies it; one merged button would hide that difference. */
 export function DeviceActions({ assetId, asset }: { assetId: string; /** The device page's own read (no second read of it here). */ asset?: Parameters<typeof factsOf>[0] }) {
   const { t } = useTranslation('scanning')
@@ -67,7 +77,7 @@ function DeviceVulnChecks({ assetId, vuln, device }: { assetId: string; vuln: Vu
   const what = vulnWords(t, c)
   return (
     <span className="inline-flex items-start gap-1">
-      <VulnChecksButton targets={[assetId]} devices={device ? [device] : undefined} here describedBy={hint} />
+      <VulnChecksButton targets={[assetId]} devices={device ? [device] : undefined} here describedBy={hint} compact />
       <InfoTip topic={vulnLabel(ts, c, true)} className="sm:mt-1">{what}</InfoTip>
       <span id={hint} hidden>{what}</span>
     </span>

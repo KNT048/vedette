@@ -111,7 +111,7 @@ var oOrigin = [6][5]tv{
 	{tN, tY, tY, tN, tU}, // debian 12 or ubuntu 24.04
 }
 
-// The evidence kinds of the matrix: the seven not-affected kinds, an affected statement, none.
+// The evidence kinds of the matrix: the eight not-affected kinds, an affected statement, none.
 const (
 	mkFixed = iota
 	mkStated
@@ -120,21 +120,22 @@ const (
 	mkHardware
 	mkPerson
 	mkAfterFix
+	mkNotShipped
 	mkAffected
 	mkNone
 	mKinds
 )
 
-var mKindOf = [7]ProofKind{ProofFixedAt, ProofStatedUnaffected, ProofBeforeIntroduced, ProofOtherPlatform, ProofOtherHardware, ProofPersonNotAffected,
-	ProofReleasedAfterFix}
+var mKindOf = [8]ProofKind{ProofFixedAt, ProofStatedUnaffected, ProofBeforeIntroduced, ProofOtherPlatform, ProofOtherHardware, ProofPersonNotAffected,
+	ProofReleasedAfterFix, ProofNotShipped}
 
 // mNaturalFormat is the format each kind is stated in for the full product.
-var mNaturalFormat = [7]Format{FormatCVE5, FormatCVE5, FormatOSV, FormatCVE5, FormatCVE5, FormatPerson, FormatNVDCPE}
+var mNaturalFormat = [8]Format{FormatCVE5, FormatCVE5, FormatOSV, FormatCVE5, FormatCVE5, FormatPerson, FormatNVDCPE, FormatLineSource}
 
 // oShape: may kind k (in its natural format, CVE5 without defaultStatus) close with version set i (the allowed-kind table: a fix is a
 // span that starts at it, and so is a release published after a fix; an introduction is a span that ends at it; "all but the listed"
-// only where the source says so).
-var oShape = [7][7]bool{
+// only where the source says so; parts the build does not ship are about every version of it, of one line or all).
+var oShape = [8][7]bool{
 	// every  [2,3) [2,∞) (-∞,1) exact allbut line2
 	{false, true, true, false, false, false, false},  // fixed at
 	{true, true, true, true, true, false, true},      // stated unaffected
@@ -143,29 +144,43 @@ var oShape = [7][7]bool{
 	{true, true, true, true, true, false, true},      // other hardware
 	{true, true, true, true, true, false, true},      // person
 	{false, true, true, false, false, false, false},  // released after the fix
+	{true, false, false, false, false, false, true},  // not shipped (named for its installation: oInstall)
 }
 
 // oFormatKind: can format f state kind k at all (independent of the version set), from the standards: NVD CPE states only affected
 // ranges and their fixed ends; MS release data only fixes; OSV fixes and introductions; a CVE record also states unaffected versions,
 // platforms and hardware; CSAF and OpenVEX states and products; a distribution tracker fixes, not-affected packages and architectures; a
-// line source fixes, unaffected lines, platforms and hardware; a person only their own answer. NVD CPE states another platform only as
+// line source fixes, unaffected lines, platforms, hardware and parts a build does not ship (the parts a CVE is in, beside the
+// catalogue's build facts); a person only their own answer. NVD CPE states another platform only as
 // "every platform but the ones its rows pin" (oNVDPlatform), and neither it nor a CVE record (the platforms of its affected entries)
 // states another platform for an exploited CVE. A release published after a fix: a
 // distribution tracker (every release it tracks the CVE for, each with its word), NVD's configurations and a CVE record (the fixes
 // they state, which a release line first released after them contains), and Microsoft's release data (the days of the fix builds and
 // of a Windows release's first public build).
-var oFormatKind = map[Format][7]bool{
-	//                   fixed stated before platform hardware person after-fix
-	FormatCVE5:          {true, true, true, true, true, false, true},
-	FormatNVDCPE:        {true, false, false, true, false, false, true},
-	FormatOSV:           {true, false, true, false, false, false, false},
-	FormatCSAF:          {true, true, false, true, true, false, false},
-	FormatOpenVEX:       {true, true, false, true, true, false, false},
-	FormatDistroTracker: {true, true, false, true, false, false, true},
-	FormatMSRelease:     {true, false, false, false, false, false, true},
-	FormatLineSource:    {true, true, false, true, true, false, false},
-	FormatPerson:        {false, false, false, false, false, true, false},
-	FormatCommunity:     {false, false, false, false, false, false, false}, // other boxes' research: a person decides, never the gate
+var oFormatKind = map[Format][8]bool{
+	//                   fixed stated before platform hardware person after-fix not-shipped
+	FormatCVE5:          {true, true, true, true, true, false, true, false},
+	FormatNVDCPE:        {true, false, false, true, false, false, true, false},
+	FormatOSV:           {true, false, true, false, false, false, false, false},
+	FormatCSAF:          {true, true, false, true, true, false, false, false},
+	FormatOpenVEX:       {true, true, false, true, true, false, false, false},
+	FormatDistroTracker: {true, true, false, true, false, false, true, false},
+	FormatMSRelease:     {true, false, false, false, false, false, true, false},
+	FormatLineSource:    {true, true, false, true, true, false, false, true},
+	FormatPerson:        {false, false, false, false, false, true, false, false},
+	FormatCommunity:     {false, false, false, false, false, false, false, false}, // other boxes' research: a person decides, never the gate
+}
+
+// oInstall: a proof that parts are not shipped speaks for the build the line's own name names, so it closes only when it names that one
+// installation (the matrix's installations are "A"); every other kind may name none.
+func oInstall(k int, install string) bool { return k != mkNotShipped || install != "" }
+
+// mInstallOf is the installation each kind is stated about in the full product: parts not shipped name the installation, others none.
+func mInstallOf(k int) string {
+	if k == mkNotShipped {
+		return "A"
+	}
+	return ""
 }
 
 // oAfterFixOrigin: may a release published after a fix that NVD's configurations state (the kind's natural format here) speak for
@@ -336,9 +351,9 @@ func TestGateMatrix_LayerA(t *testing.T) {
 						if k != mkNone {
 							f := FormatCVE5
 							if k < mkAffected {
-								f, allowed = mNaturalFormat[k], oShape[k][vs] && (k != mkAfterFix || oAfterFixOrigin[so])
+								f, allowed = mNaturalFormat[k], oShape[k][vs] && (k != mkAfterFix || oAfterFixOrigin[so]) && oInstall(k, mInstallOf(k))
 							}
-							main = []Proof{mProof(k, f, Scope{Product: mProduct, Origin: mScopeOrigins[so], Versions: mVersionSets[vs], Platform: platformOf(k)})}
+							main = []Proof{mProof(k, f, Scope{Product: mProduct, Origin: mScopeOrigins[so], Versions: mVersionSets[vs], Platform: platformOf(k), Install: mInstallOf(k)})}
 						}
 						for op := range 4 {
 							ev, bl := slices.Clone(main), []Blocker(nil)
@@ -373,12 +388,12 @@ func TestGateMatrix_LayerA(t *testing.T) {
 			for vs := range mVersionSets {
 				for _, exploited := range []bool{false, true} {
 					for _, def := range []bool{false, true} {
-						p := mProof(k, f, Scope{Product: mProduct, Origin: OriginSet{Upstream: true}, Versions: mVersionSets[vs], Platform: platformOf(k)})
+						p := mProof(k, f, Scope{Product: mProduct, Origin: OriginSet{Upstream: true}, Versions: mVersionSets[vs], Platform: platformOf(k), Install: mInstallOf(k)})
 						p.Src.DefaultUnaffected = def
 						shape := oShape[k][vs]
 						switch {
 						case vs == 5: // all but the listed: OSV, or a CVE record whose default is unaffected
-							shape = (k != mkFixed && k != mkBefore && k != mkAfterFix) && (f == FormatOSV || f == FormatCVE5 && def)
+							shape = (k != mkFixed && k != mkBefore && k != mkAfterFix && k != mkNotShipped) && (f == FormatOSV || f == FormatCVE5 && def)
 						case k == mkBefore && f == FormatCVE5:
 							shape = shape && def
 						}
@@ -438,7 +453,7 @@ func TestGateMatrix_LayerA(t *testing.T) {
 			for k := range mKindOf {
 				in := mInstall(0, 4)
 				in.Product = ip
-				p := mProof(k, mNaturalFormat[k], Scope{Product: sp, Origin: OriginSet{Upstream: true}, Versions: mVersionSets[1], Platform: platformOf(k)})
+				p := mProof(k, mNaturalFormat[k], Scope{Product: sp, Origin: OriginSet{Upstream: true}, Versions: mVersionSets[1], Platform: platformOf(k), Install: mInstallOf(k)})
 				r.check(mCase{name: func() string { return fmt.Sprintf("product s%d i%d k%d", si, ii, k) }, in: in, ev: []Proof{p},
 					want: oracle(k, and(oProduct[si][ii], oVersion[1][4]), oShape[k][1], false, false, false)})
 			}
@@ -456,7 +471,7 @@ func TestGateMatrix_LayerA(t *testing.T) {
 					own = tN
 				}
 				c := mCase{name: func() string { return fmt.Sprintf("sibling pin=%q key=%s k%d", pin, key, k) }, in: in, ev: []Proof{p},
-					want: oracle(k, and(own, oVersion[1][4]), oShape[k][1], false, false, false)}
+					want: oracle(k, and(own, oVersion[1][4]), oShape[k][1] && oInstall(k, pin), false, false, false)}
 				r.check(c)
 				if own == tN && Gate(mCVE, in, c.ev, nil, false).State == GateNotAffected {
 					t.Errorf("I5: %s closed", c.name())
@@ -477,9 +492,9 @@ func TestGateMatrix_LayerA(t *testing.T) {
 					if k != mkNone {
 						f := FormatCVE5
 						if k < mkAffected {
-							f, allowed = mNaturalFormat[k], oShape[k][vs]
+							f, allowed = mNaturalFormat[k], oShape[k][vs] && oInstall(k, mInstallOf(k))
 						}
-						ev = []Proof{mProof(k, f, Scope{Product: mProduct, Origin: OriginSet{Upstream: true}, Versions: mVersionSets[vs], Platform: platformOf(k)})}
+						ev = []Proof{mProof(k, f, Scope{Product: mProduct, Origin: OriginSet{Upstream: true}, Versions: mVersionSets[vs], Platform: platformOf(k), Install: mInstallOf(k)})}
 					}
 					var bl []Blocker
 					blocked := false
@@ -504,8 +519,8 @@ func TestGateMatrix_LayerA(t *testing.T) {
 		}
 	}
 	t.Logf("cases %d (full product %d), closed %d, soft count (oracle closes, gate does not) %d", r.cases, full, r.closed, r.soft)
-	if full != 7*6*5*12*9*4 {
-		t.Errorf("full product has %d cases, want %d", full, 7*6*5*12*9*4)
+	if full != 7*6*5*12*10*4 {
+		t.Errorf("full product has %d cases, want %d", full, 7*6*5*12*10*4)
 	}
 }
 

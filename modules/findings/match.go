@@ -2265,7 +2265,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			provedOn: strings.TrimSpace(in.ver), gate: shadowDescribed(v, in, described)}, outNotAffected
 	case tri == No && schemed:
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: vendorNote, CheckedAt: now},
-			provedOn: strings.TrimSpace(in.ver), gate: shadowSchemed(v, in, lined, schemeRd)}, outNotAffected
+			provedOn: strings.TrimSpace(in.ver), gate: shadowSchemed(v, in, lined, schemeRd, storedLine(s.ID))}, outNotAffected
 	case tri == No && proof == proofNone:
 		if multi && listsOthersOnly(in, v) { // No proof (NVD's list can lag the advisory, a product may ship another's code); the person reads why
 			note := fmt.Sprintf("NVD lists %s for %s, not %s; check the vendor advisory and close it if it does not apply.", nvdProducts(v.Vendor, v.Affected), v.CVE, clean(s.Display))

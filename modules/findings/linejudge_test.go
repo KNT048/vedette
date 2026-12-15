@@ -1,10 +1,16 @@
 package findings
 
 import (
+	"cmp"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	catalogdata "github.com/knt048/vedette/content/catalog"
+	"github.com/knt048/vedette/core/productid"
 )
 
 // lineNow is the day the line tests match on; lineCVEDay the day the CVE was published.
@@ -163,5 +169,226 @@ func TestLineJudge_NVDNamesLineBesideAPassingRow(t *testing.T) {
 	}
 	if res := MatchAsset(a, []Vuln{v}, nil, lineNow); len(res.New) != 1 {
 		t.Errorf("matches = %+v, want the finding NVD's row on line 22 states", res)
+	}
+}
+
+// partsCover is Oracle's CSAF cover of a July 2026 CVE it places in one part of Java, as feeds gives it: limited to Oracle's builds,
+// with how the shipped line-sources.json names the part and the builds it knows to ship none of it (so a change of that data is tested
+// here too).
+func partsCover(part string) LineCover {
+	var f struct {
+		Sources []struct {
+			Source string `json:"source"`
+			CSAF   map[string]struct {
+				Parts map[string]struct {
+					Name       string `json:"name"`
+					Ref        string `json:"ref"`
+					AbsentFrom []struct {
+						Build    string `json:"build"`
+						FromLine string `json:"from_line"`
+						Ref      string `json:"ref"`
+					} `json:"absent_from"`
+				} `json:"parts"`
+			} `json:"csaf"`
+		} `json:"sources"`
+	}
+	if err := json.Unmarshal(catalogdata.LineSources, &f); err != nil {
+		panic(err)
+	}
+	c := oracleCover
+	c.OnlyBuilds = []string{"Oracle"}
+	for _, s := range f.Sources {
+		if p, ok := s.CSAF["openjdk"].Parts[part]; ok && s.Source == c.Source {
+			c.Parts = []string{p.Name}
+			for _, a := range p.AbsentFrom {
+				c.AbsentFrom = append(c.AbsentFrom, LineAbsence{Build: a.Build, FromLine: a.FromLine, Refs: []string{cmp.Or(a.Ref, p.Ref)}})
+			}
+		}
+	}
+	if len(c.AbsentFrom) == 0 {
+		panic("line-sources.json names no build without " + part)
+	}
+	return c
+}
+
+// partsRows are Java lines of every build the catalogue names, one release of each line the build is reported with, by the names the
+// agents report (an unknown build: no name tells it; OpenJDK: a build named for OpenJDK alone).
+var partsRows = []struct {
+	name string
+	sw   Software
+}{
+	{"Oracle 8", javaRow("Java 8 Update 401 (64-bit)", "8.0.4010.10")},
+	{"Oracle 21", javaRow("Java(TM) SE Development Kit 21.0.7 (64-bit)", "21.0.7")},
+	{"Temurin 8", javaRow("Eclipse Temurin JDK with Hotspot 8u482-b08 (x64)", "1.8.0_482")},
+	{"Temurin 21", javaRow("Eclipse Temurin JDK with Hotspot 21.0.7+6 (x64)", "21.0.7")},
+	{"Zulu 8", javaRow("Zulu JDK 8.84 (1.8.0_482)", "1.8.0_482")},
+	{"Zulu 21", javaRow("Zulu JDK 21.42 (21.0.7)", "21.0.7")},
+	{"Corretto 8", javaRow("Amazon Corretto 8.482.08.1", "1.8.0_482")},
+	{"Corretto 11", javaRow("Amazon Corretto 11.0.27.6.1", "11.0.27")},
+	{"Corretto 21", javaRow("Amazon Corretto 21.0.7.6.1", "21.0.7")},
+	{"Microsoft 21", javaRow("Microsoft Build of OpenJDK with Hotspot 21.0.7+6 (x64)", "21.0.7")},
+	{"Liberica 21", javaRow("Liberica JDK Full 21.0.7+9", "21.0.7")},
+	{"Semeru 21", javaRow("IBM Semeru Runtime Open Edition 21.0.7+6", "21.0.7")},
+	{"Red Hat 21", javaRow("Red Hat build of OpenJDK 21.0.7+6", "21.0.7")},
+	{"OpenJDK 21", javaRow("OpenJDK 21.0.7", "21.0.7")},
+	{"unknown 21", javaRow("Java SE", "21.0.7")},
+}
+
+// A CVE Oracle places in parts of Java only some builds ship (JavaFX in Java 8; its installer on every line), over every build the
+// catalogue names and a release of each line: a build known to ship none of the parts (line-sources.json: JavaFX is in no Temurin
+// build and in no Corretto build from line 11 on; Oracle's installer is in no build of OpenJDK's source) is not affected, whatever its
+// line. Oracle's own build is decided by Oracle's rows as before. Zulu and Liberica (their FX and Full builds ship JavaFX), Corretto 8,
+// Microsoft, Semeru and Red Hat for JavaFX (no source states it), a build named for OpenJDK alone and one no name tells get the answer
+// they get without the line source.
+func TestLineJudge_PartsTheBuildDoesNotShip(t *testing.T) {
+	t.Parallel()
+	fxRows := []LineRow{oracleRow("8", "affected", "1.8.0_491", true), oracleRow("11", "unaffected", "", false), oracleRow("21", "unaffected", "", false)}
+	installRows := []LineRow{oracleRow("8", "affected", "1.8.0_491", true), oracleRow("11", "affected", "11.0.31", true), oracleRow("21", "affected", "21.0.11", true)}
+	for _, st := range []struct {
+		name, part, cve string
+		rows            []LineRow
+		oracle21        lineVerdict
+		closed          []string
+	}{
+		{"JavaFX in Java 8", "JavaFX", "CVE-2026-21947", fxRows, lineUnaffected, []string{"Temurin 8", "Temurin 21", "Corretto 11", "Corretto 21"}},
+		{"the installer on every line", "Install", "CVE-2026-62574", installRows, lineAffected,
+			[]string{"Temurin 8", "Temurin 21", "Zulu 8", "Zulu 21", "Corretto 8", "Corretto 11", "Corretto 21", "Microsoft 21", "Liberica 21", "Semeru 21", "Red Hat 21"}},
+	} {
+		v := Vuln{CVE: st.cve, Published: oracleDay, NVDAnswered: true, Lines: st.rows, LineCovers: []LineCover{partsCover(st.part)}}
+		for _, r := range partsRows {
+			a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{r.sw}}
+			s := a.Software[0]
+			in := swInfoOn(s, a)
+			want, notShipped := lineNone, slices.Contains(st.closed, r.name)
+			switch {
+			case notShipped:
+				want = lineUnaffected
+			case r.name == "Oracle 8":
+				want = lineAffected
+			case r.name == "Oracle 21":
+				want = st.oracle21
+			}
+			lr := lineJudge(a, s, in, v)
+			if lr.verdict != want || (len(lr.parts) > 0) != notShipped {
+				t.Errorf("%s, %s: verdict %d with parts %v, want %d (not shipped: %v)", st.name, r.name, lr.verdict, lr.parts, want, notShipped)
+			}
+			base := v
+			base.Lines, base.LineCovers = nil, nil
+			_, out := matchOne(a, s, in, base, false, nil, true, lineNow)
+			switch want {
+			case lineAffected:
+				out = outMatch
+			case lineUnaffected:
+				out = outNotAffected
+			}
+			if _, got := matchOne(a, s, in, v, false, nil, true, lineNow); got != out {
+				t.Errorf("%s, %s: outcome %v, want %v", st.name, r.name, got, out)
+			}
+		}
+	}
+}
+
+// The sentence of a build that does not ship the parts names where Oracle places the CVE (Oracle's own part as Oracle's, with its
+// advisory) and that the build includes none of them (from the line the fact holds from, with the page that states it). It never says
+// Oracle states the build or the version not affected.
+func TestLineJudge_PartsTexts(t *testing.T) {
+	t.Parallel()
+	fx := Vuln{CVE: "CVE-2026-21947", Published: oracleDay, NVDAnswered: true, Lines: []LineRow{oracleRow("8", "affected", "1.8.0_491", true)}, LineCovers: []LineCover{partsCover("JavaFX")}}
+	install := Vuln{CVE: "CVE-2026-62574", Published: oracleDay, NVDAnswered: true, Lines: []LineRow{oracleRow("21", "affected", "21.0.11", true)}, LineCovers: []LineCover{partsCover("Install")}}
+	for _, c := range []struct {
+		v    Vuln
+		sw   Software
+		want string
+	}{
+		{fx, javaRow("Eclipse Temurin JDK with Hotspot 21.0.7+6 (x64)", "21.0.7"), "Not affected: Oracle places CVE-2026-21947 in JavaFX (https://www.oracle.com/security-alerts/cpujul2026.html), " +
+			"which Temurin builds of Java do not include (https://adoptium.net/docs/migration/). Vedette closed this by itself and reopens it if a later match says the device is affected."},
+		{fx, javaRow("Amazon Corretto 21.0.7.6.1", "21.0.7"), "which Corretto builds of Java release line 11 and later do not include (https://aws.amazon.com/corretto/faqs/)."},
+		{install, javaRow("Zulu JDK 21.42 (21.0.7)", "21.0.7"), "Not affected: Oracle places CVE-2026-62574 in Oracle's installer (https://www.oracle.com/security-alerts/cpujul2026.html), " +
+			"which Zulu builds of Java do not include (https://openjdk.org/)."},
+	} {
+		a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{c.sw}}
+		res := MatchAsset(a, []Vuln{c.v}, map[string]bool{c.v.CVE: true}, lineNow)
+		if len(res.NotAffected) != 1 || !strings.Contains(res.NotAffected[0].Evidence.Summary, c.want) || strings.Contains(res.NotAffected[0].Evidence.Summary, "is not affected") {
+			t.Errorf("%s: not affected %+v, want %q", c.sw.Display, res.NotAffected, c.want)
+		}
+	}
+	// two parts: both named, the pages of the build fact each
+	lr := lineRead{product: productid.Product{Display: "Java"}, ver: "21.0.7", cover: LineCover{Name: "Oracle", Ref: "https://www.oracle.com/a"},
+		parts: []string{"Oracle's installer", "Oracle's Java plugin", "JavaFX"}, absence: LineAbsence{Build: "Temurin", Refs: []string{"https://openjdk.org/", "https://adoptium.net/docs/migration/"}}}
+	if got, want := notShippedSaid(lr, "CVE-2026-1"), "Oracle places CVE-2026-1 in Oracle's installer, Oracle's Java plugin and JavaFX (https://www.oracle.com/a), which Temurin builds of Java do not include (https://openjdk.org/, https://adoptium.net/docs/migration/)"; got != want {
+		t.Errorf("sentence %q, want %q", got, want)
+	}
+}
+
+// Parts the build does not ship close nothing another source contradicts: where NVD's ranges cover the version (as they hold any
+// convention), or another line source states it affected (the affected side wins), the finding stays open with both named in a sentence
+// of its own that never puts "not affected" in Oracle's mouth. A statement that names no parts decides nothing for a build it is not
+// limited to: the OpenJDK advisories' statement leaves Oracle's own Java 17 as it was.
+func TestLineJudge_PartsHeldByAnotherSource(t *testing.T) {
+	t.Parallel()
+	temurin := javaRow("Eclipse Temurin JDK with Hotspot 21.0.7+6 (x64)", "21.0.7")
+	fx := Vuln{CVE: "CVE-2023-41993", Published: oracleDay, NVDAnswered: true, Lines: []LineRow{oracleRow("8", "affected", "1.8.0_491", true)}, LineCovers: []LineCover{partsCover("JavaFX")}}
+	const said = "Oracle places CVE-2023-41993 in JavaFX (https://www.oracle.com/security-alerts/cpujul2026.html), which Temurin builds of Java do not include (https://adoptium.net/docs/migration/); "
+	for _, exploited := range []bool{false, true} {
+		nvd := fx
+		nvd.Affected = []Affected{{CPE: "cpe:2.3:a:oracle:jdk:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "21.0.0", EndIncl: "21.0.7"}}}
+		ojdk := fx
+		ojdk.LineCovers = append(slices.Clone(fx.LineCovers), openjdkCover)
+		ojdk.Lines = append(slices.Clone(fx.Lines), LineRow{Source: openjdkCover.Source, Product: openjdkCover.Product, Line: "21", Status: "affected", LastAffected: "21.0.11", Explicit: true})
+		for _, c := range []struct {
+			name, clash string
+			v           Vuln
+			verdict     lineVerdict
+		}{
+			{"NVD lists the version", said + "according to NVD, version 21.0.7 is affected.", nvd, lineNone},
+			{"the OpenJDK advisories list it", said + "according to the OpenJDK Vulnerability Group, version 21.0.7 is affected.", ojdk, lineAffected},
+		} {
+			v := c.v
+			if exploited {
+				v.Vendor, v.Product, v.Source = "Oracle", "Java SE", "cisa-kev"
+			}
+			a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{temurin}}
+			s := a.Software[0]
+			lr := lineJudge(a, s, swInfoOn(s, a), v)
+			if lr.verdict != c.verdict || !strings.HasPrefix(lr.clash, c.clash) || strings.Contains(lr.clash, "According to Oracle") {
+				t.Errorf("%s, exploited=%v: verdict %d, clash %q", c.name, exploited, lr.verdict, lr.clash)
+			}
+			res := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, lineNow) // the open finding: still matched, never closed
+			if len(res.Existing) != 1 || len(res.NotAffected) != 0 || !strings.Contains(res.Existing[0].Evidence.Summary, c.clash) {
+				t.Errorf("%s, exploited=%v: matched %+v, not affected %+v", c.name, exploited, res.Existing, res.NotAffected)
+			}
+		}
+	}
+	// NVD's one exact release: held all the same (decides nothing, the answer without the line source), with the sentence ready
+	exact := fx
+	exact.Affected = []Affected{{CPE: "cpe:2.3:a:oracle:jdk:21.0.7:*:*:*:*:*:*:*"}}
+	{
+		a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{temurin}}
+		s := a.Software[0]
+		in := swInfoOn(s, a)
+		base := exact
+		base.Lines, base.LineCovers = nil, nil
+		_, without := matchOne(a, s, in, base, false, nil, true, lineNow)
+		if lr := lineJudge(a, s, in, exact); lr.verdict != lineNone || !strings.HasPrefix(lr.clash, said) {
+			t.Errorf("NVD's exact release: verdict %d, clash %q", lr.verdict, lr.clash)
+		}
+		if _, got := matchOne(a, s, in, exact, false, nil, true, lineNow); got != without {
+			t.Errorf("NVD's exact release: outcome %v, want %v", got, without)
+		}
+	}
+	// the OpenJDK advisories limit every statement to builds of OpenJDK's source and name no parts: Oracle's Java 17 is told nothing
+	v := Vuln{CVE: "CVE-2026-91001", Published: openjdkDay, NVDAnswered: true, LineCovers: []LineCover{openjdkCover},
+		Lines: []LineRow{{Source: openjdkCover.Source, Product: openjdkCover.Product, Line: "17", Status: "affected", LastAffected: "17.0.19", Explicit: true}}}
+	a := Asset{ID: "pc", Name: "pc.example.com", Software: []Software{javaRow("Java(TM) SE Development Kit 17.0.21 (64-bit)", "17.0.21")}}
+	s := a.Software[0]
+	in := swInfoOn(s, a)
+	base := v
+	base.Lines, base.LineCovers = nil, nil
+	_, without := matchOne(a, s, in, base, false, nil, true, lineNow)
+	if lr := lineJudge(a, s, in, v); lr.verdict != lineNone || len(lr.parts) > 0 {
+		t.Errorf("Oracle 17 under the OpenJDK advisories: verdict %d, parts %v", lr.verdict, lr.parts)
+	}
+	if _, got := matchOne(a, s, in, v, false, nil, true, lineNow); got != without {
+		t.Errorf("Oracle 17 under the OpenJDK advisories: outcome %v, want %v", got, without)
 	}
 }

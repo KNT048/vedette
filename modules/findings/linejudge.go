@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,12 +42,24 @@ type LineCover struct {
 	Absent   string   // unaffected_if_supported, unaffected_if_assessed, unknown
 	Builds   []string // the product's builds whose releases the source numbers ("Oracle"); empty: every build
 	// OnlyBuilds are the builds the statement is limited to: the CVE is in a part of the product only they ship (Oracle's installer,
-	// Java plugin, JavaFX in Java 8). For another build the source says nothing about the CVE. Empty: every build.
+	// Java plugin, JavaFX in Java 8). For another build the source's rows say nothing about the CVE. Empty: every build.
 	OnlyBuilds []string
+	// Parts are how texts name the parts such a statement places the CVE in ("JavaFX", "Oracle's Java plugin"), and AbsentFrom the
+	// builds known to ship none of them (feeds line-sources.json csaf parts): the CVE does not affect such a build (lineJudge). Empty for
+	// a statement that names no parts or one in a part no build is known to lack: another build is told nothing.
+	Parts      []string
+	AbsentFrom []LineAbsence
 	Stale      bool
 	// NeedsRanges: the source's convention rows hold only where NVD's or the CVE record's rows name the product (none of them covering
 	// the version): a CVE nobody else has assessed is not decided by the convention alone (line-sources.json convention_needs_ranges).
 	NeedsRanges bool
+}
+
+// LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build ("Temurin"),
+// the first release line that holds for ("11": Corretto 8 shipped JavaFX; "" for every line), and the pages that state it.
+type LineAbsence struct {
+	Build, FromLine string
+	Refs            []string
 }
 
 // LineSupport is one release line of a product: released, and assessed by its vendor until AssessedUntil (zero: still assessed).
@@ -108,6 +121,11 @@ type lineRead struct {
 	// a lower authoritative one states it affected. Set on the lower source's affected read (it decides: a finding, never a close), or
 	// on a read that decides nothing when the lower source is NVD's or the record's ranges (they decide the finding).
 	clash string
+	// parts, on a "not affected" (lineUnaffected) read from a statement limited to builds the line's is not one of, are how texts name
+	// the parts the source places the CVE in, all of which the line's build is known not to ship (absence: that build fact, of
+	// cover.AbsentFrom). No row of the source is read for it. Empty on every other read.
+	parts   []string
+	absence LineAbsence
 }
 
 // origin is the range origin of a decision r made: the vendor's line source, or a reviewed database.
@@ -144,16 +162,20 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 	}
 	covers := map[string]LineCover{}
 	var ranks []sourceRank
+	var others []LineCover // statements limited to builds the line's is not one of
 	for _, c := range v.LineCovers {
-		// a statement on a part only some builds ship says nothing about another build
-		if c.Product == p.Key && (len(c.OnlyBuilds) == 0 || slices.Contains(c.OnlyBuilds, p.Distribution)) {
+		switch {
+		case c.Product != p.Key:
+		case len(c.OnlyBuilds) == 0 || slices.Contains(c.OnlyBuilds, p.Distribution):
 			covers[c.Source] = c
 			if !slices.Contains(ranks, c.rank()) {
 				ranks = append(ranks, c.rank())
 			}
+		default: // a statement on a part only some builds ship: its rows say nothing about another build
+			others = append(others, c)
 		}
 	}
-	if len(covers) == 0 {
+	if len(covers) == 0 && len(others) == 0 {
 		return lineRead{}
 	}
 	ver := p.Canonical(in.ver)
@@ -162,7 +184,29 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 			return lineRead{} // "1.8.491.10" is not a Java release: compared as written it would pass 1.8.0_491
 		}
 	}
-	slices.Sort(ranks)
+	r := lineJudgeRanks(in, v, p, ver, covers, ranks)
+	ns, ok := notShipped(p, ver, others)
+	switch {
+	case !ok:
+		return r
+	case r.verdict == lineAffected: // another source states the version affected: affected wins, its evidence naming both
+		if r.clash == "" {
+			r.clash = notShippedClash(ns, lineWho(r), v.CVE)
+		}
+		return r
+	case r.decides() || r.clash != "" || r.verdict == lineHidden: // another source decides, holds or has not made its status public
+		return r
+	case nvdCovers(in, v): // NVD's or the record's ranges cover the version: held, as a convention is, with both named
+		return lineRead{product: p, line: ns.line, ver: ver, clash: notShippedClash(ns, v.rangesBy(false), v.CVE)}
+	}
+	return ns
+}
+
+// lineJudgeRanks is the verdict of the line sources covers (by source, of ranks) for version ver of product p: the highest rank whose
+// sources state something about the version decides, a silent rank leaves it to the next, and a higher "not affected" that a lower
+// source's "affected" contradicts closes nothing (the lower source's affected read decides, with the clash named).
+func lineJudgeRanks(in swInfo, v Vuln, p productid.Product, ver string, covers map[string]LineCover, ranks []sourceRank) lineRead {
+	ranks = slices.Sorted(slices.Values(ranks))
 	var silent lineRead // a line not assessed: decides nothing, said only when no rank decides
 	for i, rk := range ranks {
 		r := lineJudgeRank(in, v, p, ver, covers, rk)
@@ -184,9 +228,94 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 	return silent
 }
 
+// notShipped is the "not affected" of a statement limited to builds the line's is not one of (others), when the line's build, named
+// (lineProduct: an unknown build never), is known to ship none of the parts the statement places the CVE in (LineCover.AbsentFrom), from
+// the release line that holds from on: the source places the CVE there, and a build fact with its own page says the build has no such
+// part. It reads no row of the source (its releases are numbered for its own builds) and needs no fresh source (the parts are stated in
+// the source's document, not left out of it). ok is false when no such statement holds for the line.
+func notShipped(p productid.Product, ver string, others []LineCover) (lineRead, bool) {
+	if p.Distribution == "" {
+		return lineRead{}, false
+	}
+	line := p.Line(ver)
+	slices.SortFunc(others, func(a, b LineCover) int { return strings.Compare(a.Source, b.Source) })
+	for _, c := range others {
+		i := slices.IndexFunc(c.AbsentFrom, func(a LineAbsence) bool { return a.Build == p.Distribution })
+		if i < 0 || len(c.Parts) == 0 {
+			continue
+		}
+		if a := c.AbsentFrom[i]; a.FromLine == "" || lineFrom(line, a.FromLine) {
+			return lineRead{verdict: lineUnaffected, product: p, line: line, ver: ver, cover: c, parts: c.Parts, absence: a}, true
+		}
+	}
+	return lineRead{}, false
+}
+
+// lineFrom says release line line is from (at or after) line from, both numbers joined by '.' ("21" from "11"); a line that does not
+// read so, or none, is not.
+func lineFrom(line, from string) bool {
+	nums := func(s string) ([]int, bool) {
+		var out []int
+		for f := range strings.SplitSeq(s, ".") {
+			n, err := strconv.Atoi(f)
+			if err != nil || n < 0 {
+				return nil, false
+			}
+			out = append(out, n)
+		}
+		return out, len(out) > 0
+	}
+	l, okL := nums(line)
+	f, okF := nums(from)
+	return okL && okF && slices.Compare(l, f) >= 0
+}
+
+// notShippedSaid is what a "not affected" of parts the line's build does not ship rests on, in a sentence: where the source places the
+// CVE (its page), and that the build includes none of those parts (the build fact's pages). It says only what each states: never that
+// the source states the build or the version not affected.
+func notShippedSaid(r lineRead, cve string) string {
+	product := cmp.Or(clean(r.product.Display), "the product")
+	builds := fmt.Sprintf("%s builds of %s", clean(r.absence.Build), product)
+	if from := clean(r.absence.FromLine); from != "" {
+		builds = fmt.Sprintf("%s builds of %s release line %s and later", clean(r.absence.Build), product, from)
+	}
+	names := make([]string, 0, len(r.parts))
+	for _, n := range r.parts {
+		names = append(names, clean(n))
+	}
+	in := strings.Join(names, ", ")
+	if len(names) > 1 {
+		in = strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+	}
+	said := ""
+	if ref := clean(r.cover.Ref); ref != "" {
+		said = " (" + ref + ")"
+	}
+	var refs []string
+	for _, u := range r.absence.Refs {
+		if u = clean(u); u != "" {
+			refs = append(refs, u)
+		}
+	}
+	facts := ""
+	if len(refs) > 0 {
+		facts = " (" + strings.Join(refs, ", ") + ")"
+	}
+	return fmt.Sprintf("%s places %s in %s%s, which %s do not include%s", lineWho(r), cve, in, said, builds, facts)
+}
+
+// notShippedClash is the sentence of a "not affected" of parts the line's build does not ship that another source contradicts (lower:
+// a line source's name, or NVD's or the record's ranges, which state the version affected): nothing closes, a person decides. Unlike
+// clashNote it does not say the source states the version not affected: the source only places the CVE in its parts.
+func notShippedClash(r lineRead, lower, cve string) string {
+	return fmt.Sprintf("%s; according to %s, version %s is affected. Vedette does not close a finding on its own data when another source "+
+		"disagrees, so this stays open until someone checks it.", notShippedSaid(r, cve), lowerWho(lower), clean(r.ver))
+}
+
 // lineProduct is the catalogue product of software line s as the line verdicts read it, with its build: the one its display names, else
 // the one its package's name names (a package row keeps the product's own name as its display: Temurin's temurin-17-jre reads "Java
-// SE"). A build no name gives stays unknown, and a source limited to some builds (LineCover.OnlyBuilds) says nothing about it.
+// SE"). A build no name gives stays unknown: a source limited to some builds (LineCover.OnlyBuilds) says nothing about it, nor does a
+// build known not to ship a part (LineCover.AbsentFrom).
 func lineProduct(s Software) (productid.Product, bool) {
 	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
 	if pkg := strings.TrimSpace(s.PkgSource); ok && p.Distribution == "" && pkg != "" {
@@ -577,8 +706,11 @@ func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
 		return Yes, r.within(), ""
 	}
 	who, product := lineWho(r), cmp.Or(clean(r.product.Display), clean(s.Display))
+	const closed = ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 	var why string
 	switch {
+	case len(r.parts) > 0: // parts the line's build does not ship: the source's page and the build fact's are named in the sentence
+		return No, VersionRange{}, "Not affected: " + notShippedSaid(r, v.CVE) + closed
 	case r.cover.Listed == ListedOSVRanges: // a reviewed database's ranges: no release line
 		why = rangeWhy(who, product, v.CVE, r)
 	case r.convention && r.cover.Absent == AbsentUnaffectedIfAssessed:
@@ -599,7 +731,7 @@ func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
 	if ref := clean(r.cover.Ref); ref != "" {
 		why += " (" + ref + ")"
 	}
-	return No, VersionRange{}, "Not affected: " + why + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
+	return No, VersionRange{}, "Not affected: " + why + closed
 }
 
 // rangeWhy is why a reviewed database's ranges place version r.ver outside every affected range: before the first range's start, past

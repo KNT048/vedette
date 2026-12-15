@@ -1293,7 +1293,7 @@
     },
     "info": {
       "manual": "Name the device by its IP address or host name and pick the product it runs, in three clicks. Vedette alerts you when an actively exploited vulnerability matches it. A device you add yourself is never scanned.",
-      "snmp": "Vedette reads a device's maker, model and firmware with read-only SNMP questions in every scan window. Enter its address and its community or v3 user here; the device is added with SNMP on. You can change them later on the device's own page.",
+      "snmp": "Vedette reads a device's maker, model and firmware with read-only SNMP questions right after you save, and again in every scan window. Enter its address and its community or v3 user here; the device is added with SNMP on. You can change them later on the device's own page.",
       "osquery": "Create a token, then run one command on the server. osquery reports installed software with exact versions, so findings are confirmed instead of unconfirmed.",
       "wazuh": "Vedette reads the agents and packages of your Wazuh server through its read-only API. Nothing is installed on the machines.",
       "csv": "Columns name, ip, product, version and kind; up to 500 rows. Wrong rows are reported by line, correct rows are still added."
@@ -1669,6 +1669,16 @@
     "descriptionInfo": "They are not scanned and raise no new-device or vulnerability alerts; a trap hit or an intrusion alert from one still reaches you.",
     "none": "No ignored devices."
   },
+  "firstRead": {
+    "reading": "Reading {{ip}} with SNMP… this takes up to 15 seconds.",
+    "readingNoIp": "Reading the device with SNMP… this takes up to 15 seconds.",
+    "slow": "Reading after the current round — you can close this; the result appears on the device page.",
+    "answered": "Read: {{what}}",
+    "answeredBare": "The device answered SNMP.",
+    "busy": "Reading…",
+    "edit": "Edit settings",
+    "done": "Done"
+  },
   "deviceSnmp": {
     "noSoftware": "SNMP reads the model and system, not the installed software. For its software and vulnerabilities, install osquery.",
     "noSoftwareLink": "Install osquery",
@@ -1686,7 +1696,7 @@
     "noIp": "This device has no address yet: SNMP can be set up once a sensor has seen its address.",
     "why": {
       "working": "The last read at {{ip}} got an answer.",
-      "waiting": "Set up, not read yet: the next scan window reads it, or press Check now.",
+      "waiting": "Set up, but the read did not finish yet: it is read again in the next scan window, or press Check now.",
       "notAnswering": "The last read at {{ip}} got no answer."
     },
     "notReady": "SNMP reads are not available right now",
@@ -1792,10 +1802,10 @@
       "again": "Read from changed: type it again, so it is sent to the new address only because you said so.",
       "port": "Port",
       "portHint": "Only if the device answers SNMP on another port. Leave empty for 161.",
-      "consentOff": "Saving turns SNMP on for this device (Sources): Vedette then sends read-only SNMP questions to {{ip}} in the scan window and when you press Check now.",
-      "consentOffNoIp": "Saving turns SNMP on for this device (Sources): once you enter its IP, Vedette sends read-only SNMP questions to it in the scan window and when you press Check now.",
-      "consentOnNoIp": "Vedette sends read-only SNMP questions to the device's IP in the scan window and when you press Check now.",
-      "consentOn": "Vedette sends read-only SNMP questions to {{ip}} in the scan window and when you press Check now.",
+      "consentOff": "Saving turns SNMP on for this device (Sources): Vedette then sends read-only SNMP questions to {{ip}} right after you save, in every scan window and when you press Check now.",
+      "consentOffNoIp": "Saving turns SNMP on for this device (Sources): once you enter its IP, Vedette sends read-only SNMP questions to it right after you save, in every scan window and when you press Check now.",
+      "consentOnNoIp": "Vedette sends read-only SNMP questions to the device's IP right after you save, in every scan window and when you press Check now.",
+      "consentOn": "Vedette sends read-only SNMP questions to {{ip}} right after you save, in every scan window and when you press Check now.",
       "create": "Set up SNMP",
       "save": "Save"
     },

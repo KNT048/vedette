@@ -9,7 +9,7 @@ export const HpService = z.enum(['smb', 'rdp', 'ssh', 'mssql', 'http', 'https', 
   .describe('A trap service. tcpbanner = a mail server greeting on port 25; tftp, ntp and sip are UDP and never answer, they only log')
 
 export const TrapState = z.enum(['off', 'listening', 'conflict', 'starting', 'stopping', 'failed'])
-  .describe('What the box reports, not the switch. conflict = on, but the IP clashes with a device in the inventory or the host refused it. starting = switched on, the box is bringing it up (container start and health check take minutes). stopping = switched off, the host has not confirmed yet. failed = switched on, but the box could not set it up (see problem / reason)')
+  .describe('What the box reports, not the switch. conflict = on, but the address cannot be used: it clashes with a device in the inventory, is outside the network of the box, or the host refused it (the reason says which). starting = switched on, the box is bringing it up (container start and health check take minutes). stopping = switched off, the host has not confirmed yet. failed = switched on, but the box could not set it up (see problem / reason)')
 
 /** One service across the box: on when at least one enabled Trap IP has it. */
 export const Trap = z.object({

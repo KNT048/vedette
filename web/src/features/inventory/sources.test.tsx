@@ -144,6 +144,9 @@ describe('Device page: Sources switches', () => {
     await vi.waitFor(async () => expect(sw(await row('snmp'))).not.toBeChecked(), T)
     expect(await row('snmp')).toHaveTextContent('Off')
     await user.click(sw(await row('snmp')))
+    // settings are saved, so turning it on reads the device at once in the Check now dialog
+    await screen.findByRole('dialog', { name: /^SNMP of / }, T)
+    await user.keyboard('{Escape}')
     await vi.waitFor(async () => expect(sw(await row('snmp'))).toBeChecked(), T)
   })
 

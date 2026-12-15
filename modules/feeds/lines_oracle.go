@@ -66,12 +66,64 @@ type CSAFSelector struct {
 	// Other are texts that mark another edition of the product in a release's name or CPE ("-perf", Java SE's Enterprise Performance
 	// Pack, which runs a newer JVM): such a release is not the product's, so a CVE listed only for it does not make the line affected.
 	Other []string `json:"other"`
-	// Own are the components of the product only the source's builds ship ("Install", "Java plugin", "JavaFX"), as the description of
-	// the branch's product family names them ("... product of Oracle Java SE (component: Install)"): a CVE all of whose components are
-	// such parts is stated for the source's builds only (lineStatement.OnlyBuilds).
+	// Own are the components of the product on which the source speaks for its own builds only ("Install", "Java plugin", "JavaFX"), as
+	// the description of the branch's product family names them ("... product of Oracle Java SE (component: Install)"): a CVE all of
+	// whose components are such parts is stated for the source's builds only (lineStatement.OnlyBuilds), with its components
+	// (lineStatement.Components).
 	Own []string `json:"own_components"`
+	// Parts are, per component of Own, the builds known to ship none of it (line-sources.json csaf parts): a build that ships none of
+	// the components a CVE is in is not affected by it (LineCover.AbsentFrom). A component with no entry is one any build may ship.
+	Parts map[string]CSAFPart `json:"parts"`
 
 	builds []string // the source's builds (LineSourceDef.Builds), set when line-sources.json is read
+}
+
+// CSAFPart is what is known of one component of a product that only some builds ship (line-sources.json csaf parts).
+type CSAFPart struct {
+	// Name is how a sentence names the part: as the source's own where it is ("Oracle's installer", "Oracle's Java plugin"), so that a
+	// build shipping a part of the same kind made by others (IcedTea-Web's Java Web Start) is not read as shipping the source's.
+	Name string `json:"name"`
+	// Ref is the page that states the builds of AbsentFrom ship none of it, for every entry that names no page of its own.
+	Ref        string        `json:"ref"`
+	AbsentFrom []PartAbsence `json:"absent_from"`
+}
+
+// PartAbsence is one build known to ship none of a part: the catalogue's name of the build, the first release line that holds for
+// ("11": Corretto 8 shipped JavaFX, Corretto 11 on does not; "" for every line), and the page that states it ("" for the part's).
+type PartAbsence struct {
+	Build    string `json:"build"`
+	FromLine string `json:"from_line"`
+	Ref      string `json:"ref"`
+}
+
+// partLineRE is a release line a part's absence holds from ("11"): numbers only, so that lines compare by their numbers (cmpLineName).
+var partLineRE = regexp.MustCompile(`^[0-9]{1,6}(?:\.[0-9]{1,6}){0,2}$`)
+
+// checkParts checks the parts of catalogue product id's csaf entry of source s: each one of its own_components, named, with at least
+// one build; each build one the catalogue names for the product and none the source numbers or speaks for (its word on those is its
+// own), named once per part, with a release line it holds from or none, and an https page that states it (its own, else the part's).
+func checkParts(s LineSourceDef, id string, sel CSAFSelector) error {
+	p, _ := productid.ByID(id)
+	for comp, part := range sel.Parts {
+		if !slices.Contains(sel.Own, comp) || strings.TrimSpace(part.Name) == "" || len(part.Name) > 100 || len(part.AbsentFrom) == 0 {
+			return fmt.Errorf("feeds: line-sources.json: source %q: part %q of %q is not one of its own_components, or has no name or build", s.Source, comp, id)
+		}
+		seen := map[string]bool{}
+		for _, a := range part.AbsentFrom {
+			if !slices.Contains(p.Builds, a.Build) || slices.Contains(s.Builds, a.Build) || slices.Contains(s.OnlyBuilds, a.Build) || seen[a.Build] ||
+				a.FromLine != "" && !partLineRE.MatchString(a.FromLine) || !pageRef(cmp.Or(a.Ref, part.Ref)) {
+				return fmt.Errorf("feeds: line-sources.json: source %q: part %q of %q: build %q is not one the catalogue names, is the source's own, is named twice, or has no readable line or page", s.Source, comp, id, a.Build)
+			}
+			seen[a.Build] = true
+		}
+	}
+	return nil
+}
+
+// pageRef says u is a page a sentence may cite: an https address with a host, of a bounded length, with no space or quote.
+func pageRef(u string) bool {
+	x, err := url.Parse(u)
+	return err == nil && x.Scheme == "https" && x.Host != "" && len(u) <= 500 && !strings.ContainsAny(u, " \"<>")
 }
 
 // csafComponentRE reads the product family and the components a CSAF description of Oracle's names ("Vulnerability in the Oracle Java
@@ -363,7 +415,9 @@ type oracleLine struct {
 type oracleDocCVE struct {
 	lines  map[string]oracleLine
 	unread bool
-	own    bool // the CVE is in a part only the source's builds ship (CSAFSelector.Own)
+	own    bool // the CVE is in parts on which the source speaks for its own builds only (CSAFSelector.Own)
+	// components are those parts, as CSAFSelector.Own spells them, sorted (own only)
+	components []string
 }
 
 // oracleDoc is the facts kept of one document: its day (first release, UTC), the page a person reads, and per catalogue product
@@ -514,7 +568,8 @@ func oracleFacts(d csafRawDoc, sels map[string]CSAFSelector) oracleDoc {
 			affected    map[string]string
 			notAffected map[string][]string
 			unread      bool
-			own         int // the vulnerability entries of the CVE: 1 all in parts only the source's builds ship, -1 one is not
+			own         int      // the vulnerability entries of the CVE: 1 all in parts only the source's builds ship, -1 one is not
+			components  []string // the parts its entries name (own 1)
 		}{}
 		for _, v := range d.Vulns {
 			cve := strings.ToUpper(strings.TrimSpace(v.CVE))
@@ -534,13 +589,15 @@ func oracleFacts(d csafRawDoc, sels map[string]CSAFSelector) oracleDoc {
 							notAffected map[string][]string
 							unread      bool
 							own         int
+							components  []string
 						}{affected: map[string]string{}, notAffected: map[string][]string{}}
 						cves[cve] = c
 					}
-					switch {
+					switch comps, own := ownParts(v.Components, sel); {
 					case c.own < 0:
-					case ownPart(v.Components, sel):
+					case own:
 						c.own = 1
+						c.components = append(c.components, comps...)
 					default:
 						c.own = -1
 					}
@@ -563,6 +620,9 @@ func oracleFacts(d csafRawDoc, sels map[string]CSAFSelector) oracleDoc {
 		stated := map[string]oracleDocCVE{}
 		for cve, c := range cves {
 			st := oracleDocCVE{lines: map[string]oracleLine{}, unread: c.unread, own: c.own > 0 && len(sel.builds) > 0}
+			if st.own {
+				st.components = slices.Compact(slices.Sorted(slices.Values(c.components)))
+			}
 			for line, rels := range perLine {
 				na := slices.Sorted(slices.Values(c.notAffected[line]))
 				na = slices.Compact(na)
@@ -586,26 +646,28 @@ func oracleFacts(d csafRawDoc, sels map[string]CSAFSelector) oracleDoc {
 	return out
 }
 
-// ownPart says whether the descriptions of a vulnerability name, for the selector's product family (its branch), only components the
-// source's builds alone ship: at least one such description, and every component each names one of sel.Own. A description of another
-// family says nothing about the product; none for the family, or one other component, is a part every build ships.
-func ownPart(descs []csafComponent, sel CSAFSelector) bool {
+// ownParts says whether the descriptions of a vulnerability name, for the selector's product family (its branch), only components on
+// which the source speaks for its own builds alone, and gives them as sel.Own spells them: at least one such description, and every
+// component each names one of sel.Own. A description of another family says nothing about the product; none for the family, or one
+// other component, is a part every build ships.
+func ownParts(descs []csafComponent, sel CSAFSelector) ([]string, bool) {
 	if sel.Branch == "" || len(sel.Own) == 0 {
-		return false
+		return nil, false
 	}
-	seen := false
+	var comps []string
 	for _, d := range descs {
 		if d.family != sel.Branch {
 			continue
 		}
-		seen = true
 		for c := range strings.SplitSeq(d.components, ",") {
-			if !slices.ContainsFunc(sel.Own, func(o string) bool { return strings.EqualFold(strings.TrimSpace(c), o) }) {
-				return false
+			i := slices.IndexFunc(sel.Own, func(o string) bool { return strings.EqualFold(strings.TrimSpace(c), o) })
+			if i < 0 {
+				return nil, false
 			}
+			comps = append(comps, sel.Own[i])
 		}
 	}
-	return seen
+	return comps, len(comps) > 0
 }
 
 // combineOracle is the line statements of every document read (in the feed's order): per product and CVE, the rows of all the
@@ -616,12 +678,13 @@ func ownPart(descs []csafComponent, sel CSAFSelector) bool {
 // feed could not be read: what it states is unknown, so no line is read as not affected by the convention.
 func combineOracle(docs []oracleDoc, complete bool) []lineStatement {
 	type acc struct {
-		lines  map[string]oracleLine
-		unread bool
-		own    bool // every document states the CVE in a part only the source's builds ship
-		builds []string
-		day    string
-		ref    string
+		lines      map[string]oracleLine
+		unread     bool
+		own        bool     // every document states the CVE in a part only the source's builds ship
+		components []string // the parts the documents place it in, every one of them (own only)
+		builds     []string
+		day        string
+		ref        string
 	}
 	by := map[[2]string]*acc{}
 	for _, d := range docs {
@@ -634,6 +697,7 @@ func combineOracle(docs []oracleDoc, complete bool) []lineStatement {
 				}
 				a.unread = a.unread || st.unread
 				a.own = a.own && st.own
+				a.components = append(a.components, st.components...)
 				if a.builds == nil {
 					a.builds = d.builds[key]
 				}
@@ -668,8 +732,8 @@ func combineOracle(docs []oracleDoc, complete bool) []lineStatement {
 			continue
 		}
 		st := lineStatement{CVE: k[1], Product: k[0], Ref: a.ref, StatedAt: a.day}
-		if a.own {
-			st.OnlyBuilds = a.builds
+		if a.own { // in a part some builds do not ship: the statement holds for the source's builds, and names the parts
+			st.OnlyBuilds, st.Components = a.builds, slices.Compact(slices.Sorted(slices.Values(a.components)))
 		}
 		for _, line := range slices.Sorted(maps.Keys(a.lines)) {
 			l := a.lines[line]

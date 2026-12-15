@@ -278,11 +278,13 @@ func TestOracleLinesPull(t *testing.T) {
 	if len(rows) != 6 {
 		t.Errorf("rows %+v", rows)
 	}
-	if len(covers) == 1 && len(covers[0].OnlyBuilds) != 0 {
-		t.Errorf("a CVE of the JSSE limited to builds %v", covers[0].OnlyBuilds)
+	if len(covers) == 1 && len(covers[0].OnlyBuilds)+len(covers[0].Parts)+len(covers[0].AbsentFrom) != 0 {
+		t.Errorf("a CVE of the JSSE limited to builds %v, parts %v", covers[0].OnlyBuilds, covers[0].Parts)
 	}
-	// the August CVE is in Oracle's installer: a part only Oracle's own build ships
-	if _, covers, _, err := st.LineData(t.Context(), []string{"CVE-2026-62574"}, e.clock()); err != nil || len(covers) != 1 || !slices.Equal(covers[0].OnlyBuilds, []string{"Oracle"}) {
+	// the August CVE is in Oracle's installer: a part only Oracle's own build ships, which Temurin's and the other builds of OpenJDK's
+	// source do not
+	if _, covers, _, err := st.LineData(t.Context(), []string{"CVE-2026-62574"}, e.clock()); err != nil || len(covers) != 1 || !slices.Equal(covers[0].OnlyBuilds, []string{"Oracle"}) ||
+		!slices.Equal(covers[0].Parts, []string{"Oracle's installer"}) || len(covers[0].AbsentFrom) != 7 || covers[0].AbsentFrom[0].Build != "Temurin" {
 		t.Errorf("installer CVE covers %+v %v", covers, err)
 	}
 	for path := range served {
@@ -340,10 +342,11 @@ func oracleNotedDoc(id string, vulns map[string][]string) string {
 }
 
 // A CVE in a part of Java only Oracle's own build ships (line-sources.json csaf own_components: its installer, the Java plugin, JavaFX
-// in Java 8), as the description of the Java SE family names it, is stated for Oracle's builds only: Temurin, Zulu or Corretto ship no
-// such part. The component is read from the Java SE family's description only (one vulnerability carries one description per product
-// family); a CVE whose components are not all such parts, or whose Java SE description names none, is stated for every build, and so is
-// one that any document states for every build.
+// in Java 8), as the description of the Java SE family names it, is stated for Oracle's builds only, with the parts it names (as
+// own_components spells them, every document's together): Temurin or Corretto ship no such part. The component is read from the Java SE
+// family's description only (one vulnerability carries one description per product family); a CVE whose components are not all such
+// parts, or whose Java SE description names none, is stated for every build with no parts, and so is one that any document states for
+// every build.
 func TestOracleLines_OwnBuildParts(t *testing.T) {
 	t.Parallel()
 	const java = "Vulnerability in the Oracle Java SE, Oracle GraalVM for JDK product of Oracle Java SE (component: %s).  Supported versions that are affected are ..."
@@ -356,15 +359,22 @@ func TestOracleLines_OwnBuildParts(t *testing.T) {
 		"CVE-2026-90006": {},
 		"CVE-2026-90007": {"Vulnerability in the Oracle Hyperion product of Oracle Hyperion (component: Install)."},
 		"CVE-2026-90008": {fmt.Sprintf(java, "Install")},
+		"CVE-2026-90009": {fmt.Sprintf(java, "Install")},
+		"CVE-2026-90010": {fmt.Sprintf(java, "javafx")},
+		"CVE-2026-90011": {fmt.Sprintf(java, "Deployment, Java Web Start")},
 	})
-	nov := oracleNotedDoc("cspunov2026csaf", map[string][]string{"CVE-2026-90008": {fmt.Sprintf(java, "2D")}})
+	nov := oracleNotedDoc("cspunov2026csaf", map[string][]string{"CVE-2026-90008": {fmt.Sprintf(java, "2D")}, "CVE-2026-90009": {fmt.Sprintf(java, "Java plugin")}})
 	sts := combineOracle([]oracleDoc{oracleDocOf(t, oct), oracleDocOf(t, nov)}, true)
-	got := map[string][]string{}
+	got, parts := map[string][]string{}, map[string][]string{}
 	for _, st := range sts {
-		got[st.CVE] = st.OnlyBuilds
+		got[st.CVE], parts[st.CVE] = st.OnlyBuilds, st.Components
 	}
-	want := map[string][]string{"CVE-2026-90001": {"Oracle"}, "CVE-2026-90002": {"Oracle"}, "CVE-2026-90003": {"Oracle"}, "CVE-2026-90004": nil,
-		"CVE-2026-90005": nil, "CVE-2026-90006": nil, "CVE-2026-90007": nil, "CVE-2026-90008": nil}
+	oracle := []string{"Oracle"}
+	want := map[string][]string{"CVE-2026-90001": oracle, "CVE-2026-90002": oracle, "CVE-2026-90003": oracle, "CVE-2026-90004": nil,
+		"CVE-2026-90005": nil, "CVE-2026-90006": nil, "CVE-2026-90007": nil, "CVE-2026-90008": nil, "CVE-2026-90009": oracle,
+		"CVE-2026-90010": oracle, "CVE-2026-90011": oracle}
+	wantParts := map[string][]string{"CVE-2026-90001": {"Install"}, "CVE-2026-90002": {"JavaFX"}, "CVE-2026-90003": {"Java plugin"},
+		"CVE-2026-90009": {"Install", "Java plugin"}, "CVE-2026-90010": {"JavaFX"}, "CVE-2026-90011": {"Deployment", "Java Web Start"}}
 	if len(sts) != len(want) {
 		t.Errorf("%d statements, want %d", len(sts), len(want))
 	}
@@ -372,5 +382,136 @@ func TestOracleLines_OwnBuildParts(t *testing.T) {
 		if !slices.Equal(got[cve], w) {
 			t.Errorf("%s: limited to %v, want %v", cve, got[cve], w)
 		}
+		if !slices.Equal(parts[cve], wantParts[cve]) {
+			t.Errorf("%s: parts %v, want %v", cve, parts[cve], wantParts[cve])
+		}
+	}
+}
+
+// oracleStatement is a statement of Oracle's CSAF source on Java, line 8 affected up to 8u491, limited to Oracle's builds when it
+// names parts.
+func oracleStatement(cve string, comps ...string) lineStatement {
+	st := lineStatement{CVE: cve, Product: javaKey, Ref: "https://www.oracle.com/security-alerts/cpuoct2026.html", StatedAt: "2026-10-20",
+		Rows: []lineRow{{Line: "8", Status: "affected", LastAffected: "1.8.0_491", Explicit: true}}}
+	if len(comps) > 0 {
+		st.OnlyBuilds, st.Components = []string{"Oracle"}, comps
+	}
+	return st
+}
+
+// The parts a statement places its CVE in are stored beside the builds it is limited to, and LineData gives findings the builds
+// line-sources.json knows to ship none of them: a build every part names, from the highest release line any of them holds from, with
+// every page that states it, and how a sentence names the parts. Nothing when the statement names no parts (the OpenJDK advisories
+// limit every statement to builds and name none: never "in nothing any build ships"), names a part no build is known to lack, or its
+// stored parts do not read. A change of parts changes the statement, so its CVE is matched again.
+func TestLineData_BuildsThatDoNotShipTheParts(t *testing.T) {
+	e, _ := pullEnv(t)
+	e.only(oracleLineFeedID)
+	cves := []string{"CVE-2026-90021", "CVE-2026-90022", "CVE-2026-90023", "CVE-2026-90024", "CVE-2026-90025", "CVE-2026-90026", "CVE-2026-90027"}
+	write(t, e.db, func(tx *sql.Tx) error {
+		for _, c := range cves {
+			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, published, nvd_status, updated_at) VALUES (?, '2026-10-20T00:00:00.000Z', 'Analyzed', '2026-11-01T00:00:00.000Z')`, c); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	unlimited := oracleStatement("CVE-2026-90026")
+	unlimited.Components = []string{"JavaFX"} // parts without a limit to builds: not kept
+	stmts := []lineStatement{
+		oracleStatement("CVE-2026-90021", "JavaFX"),
+		oracleStatement("CVE-2026-90022", "Install"),
+		oracleStatement("CVE-2026-90023", "Install", "Installation"),
+		oracleStatement("CVE-2026-90024", "Install", "JavaFX"),
+		{CVE: "CVE-2026-90025", Product: javaKey, StatedAt: "2026-10-20", OnlyBuilds: []string{"Oracle"}, Rows: []lineRow{{Line: "8", Status: "affected", LastAffected: "1.8.0_491", Explicit: true}}},
+		unlimited,
+		oracleStatement("CVE-2026-90027", "Install", "AWT"),
+	}
+	apply := func(sts []lineStatement) (changed []string) {
+		t.Helper()
+		write(t, e.db, func(tx *sql.Tx) error {
+			var err error
+			changed, err = applyLines(t.Context(), tx, e.clock(), oracleLineFeedID, sts)
+			return err
+		})
+		return changed
+	}
+	apply(stmts)
+	type absence struct{ build, from, refs string }
+	read := func() map[string][]absence {
+		t.Helper()
+		_, covers, _, err := NewStore(e.db).LineData(t.Context(), cves, e.clock())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(covers) != len(cves) {
+			t.Fatalf("%d covers, want %d", len(covers), len(cves))
+		}
+		out := map[string][]absence{}
+		for _, c := range covers {
+			for _, a := range c.AbsentFrom {
+				out[c.CVE] = append(out[c.CVE], absence{a.Build, a.FromLine, strings.Join(a.Refs, " ")})
+			}
+			out[c.CVE+" parts"] = []absence{{build: strings.Join(c.Parts, "; ")}}
+			if len(c.AbsentFrom) > 0 && !slices.Equal(c.OnlyBuilds, []string{"Oracle"}) {
+				t.Errorf("%s: builds that do not ship the parts of a statement limited to %v", c.CVE, c.OnlyBuilds)
+			}
+		}
+		return out
+	}
+	const (
+		openjdk  = "https://openjdk.org/"
+		adoptium = "https://adoptium.net/docs/migration/"
+		corretto = "https://aws.amazon.com/corretto/faqs/"
+	)
+	closed := func(ref string) []absence {
+		var out []absence
+		for _, b := range []string{"Temurin", "Zulu", "Corretto", "Microsoft", "Liberica", "Semeru", "Red Hat"} {
+			out = append(out, absence{b, "", ref})
+		}
+		return out
+	}
+	got := read()
+	for cve, w := range map[string][]absence{
+		"CVE-2026-90021":       {{"Temurin", "", adoptium}, {"Corretto", "11", corretto}},
+		"CVE-2026-90021 parts": {{build: "JavaFX"}},
+		"CVE-2026-90022":       closed(openjdk),
+		"CVE-2026-90022 parts": {{build: "Oracle's installer"}},
+		"CVE-2026-90023":       closed(openjdk),
+		"CVE-2026-90023 parts": {{build: "Oracle's installer"}},
+		"CVE-2026-90024":       {{"Temurin", "", openjdk + " " + adoptium}, {"Corretto", "11", openjdk + " " + corretto}},
+		"CVE-2026-90024 parts": {{build: "Oracle's installer; JavaFX"}},
+		"CVE-2026-90025":       nil,
+		"CVE-2026-90025 parts": {{}},
+		"CVE-2026-90026":       nil,
+		"CVE-2026-90026 parts": {{}},
+		"CVE-2026-90027":       nil,
+		"CVE-2026-90027 parts": {{}},
+	} {
+		if !slices.Equal(got[cve], w) {
+			t.Errorf("%s: %+v, want %+v", cve, got[cve], w)
+		}
+	}
+	var stored sql.NullString
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT components FROM feeds_line_cve WHERE cve = 'CVE-2026-90026'`).Scan(&stored); err != nil || stored.Valid {
+		t.Errorf("parts of a statement for every build stored as %v (%v)", stored, err)
+	}
+	// stored parts that do not read decide nothing; the statement stays, limited to Oracle's builds
+	for _, bad := range []string{`not json`, `[]`, `{"JavaFX":1}`, `["JavaFX",`, `["` + strings.Repeat("x", 3000) + `"]`, `[""]`} {
+		write(t, e.db, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE feeds_line_cve SET components = ? WHERE cve = 'CVE-2026-90021'`, bad)
+			return err
+		})
+		if got := read(); got["CVE-2026-90021"] != nil || got["CVE-2026-90021 parts"][0].build != "" {
+			t.Errorf("stored parts %q read as %+v", bad, got["CVE-2026-90021"])
+		}
+	}
+	apply(stmts) // written again as stated: nothing changed
+	if changed := apply(stmts); len(changed) != 0 {
+		t.Errorf("unchanged statements changed %v", changed)
+	}
+	stmts[0].Components = []string{"Install", "JavaFX"}
+	if changed := apply(stmts); !slices.Equal(changed, []string{"CVE-2026-90021"}) {
+		t.Errorf("a change of parts changed %v, want CVE-2026-90021", changed)
 	}
 }

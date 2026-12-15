@@ -147,7 +147,8 @@ func TestOpenJDKLinesPull(t *testing.T) {
 	if len(covers) != 1 || covers[0].Name != "The OpenJDK Vulnerability Group" || covers[0].Rank != RankVendor || covers[0].Absent != AbsentUnknown ||
 		covers[0].Listed != ListedLastAffected || covers[0].Ref != "https://openjdk.org/groups/vulnerability/advisories/2026-11-17" ||
 		slices.Contains(covers[0].Builds, "Corretto") || !slices.Contains(covers[0].OnlyBuilds, "Corretto") || slices.Contains(covers[0].OnlyBuilds, "Oracle") ||
-		!slices.Contains(covers[0].Builds, "Temurin") || covers[0].StatedAt.Format(time.DateOnly) != "2026-11-17" {
+		!slices.Contains(covers[0].Builds, "Temurin") || covers[0].StatedAt.Format(time.DateOnly) != "2026-11-17" ||
+		len(covers[0].Parts)+len(covers[0].AbsentFrom) != 0 { // limited to builds, in no part: never "in nothing any build ships"
 		t.Errorf("covers %+v", covers)
 	}
 	if len(rows) != 3 {

@@ -114,8 +114,8 @@ func (p scanOSPages) OSShown(ctx context.Context, ids []string) (map[string]stri
 type scanInv interface {
 	Settings(ctx context.Context) (inventory.Settings, error)
 	Devices(ctx context.Context) (inventory.DeviceList, error)
-	VulnScanPolicy(ctx context.Context, assetID string, explicit bool) (inventory.ScanDecision, error)
-	VulnScanPolicies(ctx context.Context, assetIDs []string, explicit bool) (map[string]inventory.ScanDecision, error)
+	VulnScanPolicy(ctx context.Context, assetID string, explicit, consented bool) (inventory.ScanDecision, error)
+	VulnScanPolicies(ctx context.Context, assetIDs []string, explicit, consented bool) (map[string]inventory.ScanDecision, error)
 }
 
 func (s scanInventory) Scope(ctx context.Context) (scan.Scope, error) {
@@ -196,7 +196,7 @@ func (s scanInventory) VulnScanPolicy(ctx context.Context, assetID string, expli
 	if s.inv == nil {
 		return scan.Decision{}, fmt.Errorf("vedette: scan: the inventory is not wired")
 	}
-	dec, err := s.inv.VulnScanPolicy(ctx, assetID, explicit)
+	dec, err := s.inv.VulnScanPolicy(ctx, assetID, explicit, false)
 	if errors.Is(err, inventory.ErrNotFound) { // deleted since the device list was read: it leaves the list (scan review L6)
 		return scan.Decision{Reason: scan.ReasonGone}, nil
 	}
@@ -214,7 +214,7 @@ func (s scanInventory) VulnScanPolicies(ctx context.Context, assetIDs []string, 
 	}
 	out := make(map[string]scan.Decision, len(assetIDs))
 	for c := range slices.Chunk(assetIDs, inventory.MaxPolicyBatch) {
-		m, err := s.inv.VulnScanPolicies(ctx, c, explicit)
+		m, err := s.inv.VulnScanPolicies(ctx, c, explicit, false)
 		if err != nil {
 			return nil, err
 		}

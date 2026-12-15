@@ -23,12 +23,12 @@ func (f *fakeScanInv) Devices(context.Context) (inventory.DeviceList, error) {
 	f.devices++
 	return inventory.DeviceList{}, nil
 }
-func (f *fakeScanInv) VulnScanPolicy(context.Context, string, bool) (inventory.ScanDecision, error) {
+func (f *fakeScanInv) VulnScanPolicy(context.Context, string, bool, bool) (inventory.ScanDecision, error) {
 	f.policy++
 	return inventory.ScanDecision{Allowed: true, Rate: 12, Reason: inventory.ReasonOK, Careful: true, IP: netip.MustParseAddr("192.168.10.20")}, nil
 }
 
-func (f *fakeScanInv) VulnScanPolicies(_ context.Context, ids []string, _ bool) (map[string]inventory.ScanDecision, error) {
+func (f *fakeScanInv) VulnScanPolicies(_ context.Context, ids []string, _, _ bool) (map[string]inventory.ScanDecision, error) {
 	f.batches = append(f.batches, ids)
 	out := map[string]inventory.ScanDecision{}
 	for _, id := range ids {

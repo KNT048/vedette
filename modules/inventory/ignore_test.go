@@ -93,7 +93,7 @@ func TestContract_AnIgnoredDeviceIsKnownButNotWatched(t *testing.T) {
 	if d, _ := e.svc.SNMPPolicy(e.ctx(), id); d.Allowed || d.Reason != inventory.ReasonSNMPOff {
 		t.Fatalf("snmp: %+v", d)
 	}
-	if d, _ := e.svc.VulnScanPolicy(e.ctx(), id, true); d.Allowed {
+	if d, _ := e.svc.VulnScanPolicy(e.ctx(), id, true, false); d.Allowed {
 		t.Fatalf("vulnerability scan: %+v", d)
 	}
 	if list, _ := e.svc.ProtectedIPs(e.ctx()); !slices.Contains(list, ip) {

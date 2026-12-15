@@ -75,6 +75,7 @@ func (h *Handlers) InventoryGetInventoryDevices(ctx context.Context, p oas.Inven
 	if f.Software, err = SoftwareWords(p.Software.Value); err != nil {
 		return nil, err
 	}
+	f.Scan = string(p.Scan.Value) // included, off or "" (the schema checked it)
 	l, err := h.svc.DevicesPage(ctx, f)
 	if err != nil {
 		return nil, err

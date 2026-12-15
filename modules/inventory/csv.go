@@ -553,7 +553,7 @@ func ipOwner(ctx context.Context, q querier, ip string) (string, error) {
 func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (io.Reader, error) {
 	// the CSV has no sources column; its risk column says what the marker says; when the markers cannot be read it is empty, and a
 	// risk filter is 503 risk_unavailable (filtered), never every device
-	items, _, err := s.filtered(ctx, s.db.Reader(), f, 0, false, true)
+	items, _, err := s.filtered(ctx, s.db.Reader(), f, 0, false, true, false)
 	if err != nil {
 		return nil, err
 	}

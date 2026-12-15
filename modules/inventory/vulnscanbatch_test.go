@@ -37,7 +37,7 @@ func TestContract_VulnScanPolicy_CarefulAndIP(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			d, err := e.svc.VulnScanPolicy(e.ctx(), id, true)
+			d, err := e.svc.VulnScanPolicy(e.ctx(), id, true, false)
 			if err != nil || !d.Allowed {
 				t.Fatalf("%+v, %v", d, err)
 			}
@@ -48,7 +48,7 @@ func TestContract_VulnScanPolicy_CarefulAndIP(t *testing.T) {
 			if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", okSettings("10.1.0.0/24")); err != nil {
 				t.Fatal(err)
 			}
-			d, err = e.svc.VulnScanPolicy(e.ctx(), id, true)
+			d, err = e.svc.VulnScanPolicy(e.ctx(), id, true, false)
 			if err != nil || d.Allowed || d.IP.IsValid() || d.Careful {
 				t.Errorf("denied decision = %+v, %v; want no IP and not careful", d, err)
 			}
@@ -83,7 +83,7 @@ func TestContract_VulnScanPolicies_EqualsPerDevice(t *testing.T) {
 	}()
 	ids := []string{box, noIP, mk(1, "10.9.9.9", "pc"), mk(2, "192.168.10.21", "printer"), mk(3, "192.168.10.22", "pc"), mk(4, "192.168.10.23", "")}
 	for _, explicit := range []bool{false, true} {
-		got, err := e.svc.VulnScanPolicies(e.ctx(), append(slicesClone(ids), "a-gone"), explicit)
+		got, err := e.svc.VulnScanPolicies(e.ctx(), append(slicesClone(ids), "a-gone"), explicit, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,7 +91,7 @@ func TestContract_VulnScanPolicies_EqualsPerDevice(t *testing.T) {
 			t.Errorf("explicit=%v: %d entries, gone id present=%v; a missing id must be absent, not fail the batch", explicit, len(got), ok)
 		}
 		for _, id := range ids {
-			want, err := e.svc.VulnScanPolicy(e.ctx(), id, explicit)
+			want, err := e.svc.VulnScanPolicy(e.ctx(), id, explicit, false)
 			if err != nil || got[id] != want {
 				t.Errorf("explicit=%v %s: batch %+v, single %+v (%v)", explicit, id, got[id], want, err)
 			}
@@ -108,13 +108,13 @@ func TestContract_VulnScanPolicies_Cap(t *testing.T) {
 	for i := range ids {
 		ids[i] = fmt.Sprintf("a-%d", i)
 	}
-	if _, err := e.svc.VulnScanPolicies(e.ctx(), ids, false); err == nil {
+	if _, err := e.svc.VulnScanPolicies(e.ctx(), ids, false, false); err == nil {
 		t.Fatal("no error above the cap")
 	}
-	if got, err := e.svc.VulnScanPolicies(e.ctx(), ids[:inventory.MaxPolicyBatch], false); err != nil || len(got) != 0 {
+	if got, err := e.svc.VulnScanPolicies(e.ctx(), ids[:inventory.MaxPolicyBatch], false, false); err != nil || len(got) != 0 {
 		t.Fatalf("at the cap: %v, %v", got, err)
 	}
-	if got, err := e.svc.VulnScanPolicies(e.ctx(), nil, false); err != nil || len(got) != 0 {
+	if got, err := e.svc.VulnScanPolicies(e.ctx(), nil, false, false); err != nil || len(got) != 0 {
 		t.Fatalf("empty: %v, %v", got, err)
 	}
 }

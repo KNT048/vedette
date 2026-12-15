@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -118,6 +119,8 @@ type pushOpts struct {
 	Gates     string // gates.json of `release gates` (step 3): only the platform images it checked are pushed
 	// HTTP reads an existing remote list anonymously (registryBase of Registry; a test points it at httptest).
 	HTTP registryHTTP
+	// RetryWait is the pause between two pushes of one list (pushAttempts): 20 s for a release, none in the tests.
+	RetryWait time.Duration
 }
 
 // versionLabel is the label every Containerfile sets from VERSION (make images IMAGE_VERSION=...).
@@ -355,14 +358,15 @@ func Push(ctx context.Context, run runFunc, o pushOpts, stdout io.Writer) (*Imag
 	if err := os.MkdirAll(o.Out, 0o755); err != nil { //nolint:gosec // build output, not secret
 		return nil, err
 	}
-	doc := &ImagesDoc{Version: o.Version}
 	_, ns := registryBase(o.Registry)
 	short := func(ctx context.Context, argv ...string) ([]byte, error) {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		return run(ctx, argv...)
 	}
-	for n, im := range publishedImages {
+	stdout = &syncWriter{w: stdout} // the lists below print from their own goroutines
+	one := func(ctx context.Context, n int) (PushedImage, error) {
+		im := publishedImages[n]
 		local := "localhost/vedette-" + im.local + ":" + o.Version
 		repo := o.Registry + "/vedette-" + im.service
 		repoPath := strings.TrimPrefix(ns+"/vedette-"+im.service, "/")
@@ -370,60 +374,104 @@ func Push(ctx context.Context, run runFunc, o pushOpts, stdout io.Writer) (*Imag
 		// podman resolves a name to local storage first: with a local image of the remote name the read-back below would read it,
 		// not the registry (podman manifest inspect has no docker:// form, measured with 5.7). Refuse instead.
 		if _, err := short(ctx, "podman", "image", "exists", repo+":"+o.Version); err == nil {
-			return nil, fmt.Errorf("a local image is named %s:%s: remove it (podman rmi or podman manifest rm) so the read-back reads the registry", repo, o.Version)
+			return PushedImage{}, fmt.Errorf("a local image is named %s:%s: remove it (podman rmi or podman manifest rm) so the read-back reads the registry", repo, o.Version)
 		}
 		var digest string
 		switch _, err := short(ctx, append(append([]string{"podman", "manifest", "inspect"}, tls...), repo+":"+o.Version)...); {
 		case err == nil:
 			// a re-run after a failed push, or a version pushed before: the same images are reused, other images are refused
 			if digest, err = sameRemote(ctx, o.HTTP, repoPath, o.Version, lp, o.Platforms); err != nil {
-				return nil, err
+				return PushedImage{}, err
 			}
 			say(stdout, "%s:%s is already in the registry with these images: not pushed again", repo, o.Version)
 		case absentRemote(err):
-			if digest, err = pushList(ctx, run, tls, local, repo+":"+o.Version, o.Out); err != nil {
-				return nil, err
+			if digest, err = pushList(ctx, run, tls, local, repo+":"+o.Version, o.Out, o.RetryWait, stdout); err != nil {
+				return PushedImage{}, err
 			}
 			// podman pushed the list it found under the name at push time (up to 30 min after the check above): it must still be
 			// the gated images, or the registry now holds others than images.json would record. Local storage only, no registry read.
 			if err := samePlatforms(ctx, run, local, lp, gates, im.service, o.Platforms); err != nil {
-				return nil, err
+				return PushedImage{}, err
 			}
 		default:
-			return nil, fmt.Errorf("does %s:%s exist? %w", repo, o.Version, err)
+			return PushedImage{}, fmt.Errorf("does %s:%s exist? %w", repo, o.Version, err)
 		}
 		// Read back by digest: podman refuses a manifest whose bytes do not hash to the digest asked for ("Manifest does not match
 		// provided manifest digest", measured with podman 5.7), so a list read here is the one the boxes will pull.
 		raw, err := short(ctx, append(append([]string{"podman", "manifest", "inspect"}, tls...), repo+"@"+digest)...)
 		if err != nil {
-			return nil, fmt.Errorf("read back %s@%s: %w", repo, digest, err)
+			return PushedImage{}, fmt.Errorf("read back %s@%s: %w", repo, digest, err)
 		}
 		plats, err := platformDigests(raw, o.Platforms, repo+"@"+digest)
 		if err != nil {
-			return nil, err
+			return PushedImage{}, err
 		}
 		raw, err = short(ctx, append(append([]string{"podman", "manifest", "inspect"}, tls...), repo+":"+o.Version)...)
 		if err != nil {
-			return nil, fmt.Errorf("read back %s:%s: %w", repo, o.Version, err)
+			return PushedImage{}, fmt.Errorf("read back %s:%s: %w", repo, o.Version, err)
 		}
 		byTag, err := platformDigests(raw, o.Platforms, repo+":"+o.Version)
 		if err != nil {
-			return nil, err
+			return PushedImage{}, err
 		}
 		if !slices.Equal(byTag, plats) {
-			return nil, fmt.Errorf("%s:%s does not name the list just pushed (%s): another push of this version?", repo, o.Version, digest)
+			return PushedImage{}, fmt.Errorf("%s:%s does not name the list just pushed (%s): another push of this version?", repo, o.Version, digest)
 		}
 		for i := range plats {
 			j := slices.IndexFunc(lp, func(l localPlatform) bool { return l.Platform == plats[i].Platform })
 			if j < 0 {
-				return nil, fmt.Errorf("%s@%s: %s is not a platform of %s", repo, digest, plats[i].Platform, local)
+				return PushedImage{}, fmt.Errorf("%s@%s: %s is not a platform of %s", repo, digest, plats[i].Platform, local)
 			}
 			plats[i].Config = lp[j].Config
 		}
-		doc.Images = append(doc.Images, PushedImage{Service: im.service, Repo: repo, IndexDigest: digest, Platforms: plats})
 		say(stdout, "in the registry and read back: %s@%s (%s)", repo, digest, strings.Join(o.Platforms, ", "))
+		return PushedImage{Service: im.service, Repo: repo, IndexDigest: digest, Platforms: plats}, nil
 	}
-	return doc, nil
+	// The lists go at once, one podman each: one push sends a list's layers over few connections, and the four lists one after
+	// another used about a ninth of the build machine's upload (989 MB in 16 minutes for 1.2.1, on a 74 Mbit/s uplink). The first
+	// failure cancels the other pushes and is the error returned; images.json keeps the order of publishedImages.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	start := time.Now()
+	pushed := make([]PushedImage, len(publishedImages))
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		firstErr error
+	)
+	for n := range publishedImages {
+		wg.Go(func() {
+			im, err := one(ctx, n)
+			if err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+					cancel()
+				}
+				mu.Unlock()
+				return
+			}
+			pushed[n] = im
+		})
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	say(stdout, "%d lists in the registry after %s", len(pushed), time.Since(start).Round(time.Second))
+	return &ImagesDoc{Version: o.Version, Images: pushed}, nil
+}
+
+// syncWriter serializes the lines the concurrent pushes print (say writes a line in one Write).
+type syncWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *syncWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
 }
 
 // samePlatforms reads a local list again after its push and refuses when a platform image is not the one checked before the push
@@ -450,9 +498,14 @@ func samePlatforms(ctx context.Context, run runFunc, local string, lp []localPla
 	return nil
 }
 
+// pushAttempts is how many times a list is pushed before its push fails: an upload dropped by the network ("write: broken pipe"
+// on the last blob of honeypot, 1.2.1) needs only the push again, which sends the blobs the registry does not have yet.
+const pushAttempts = 3
+
 // pushList pushes a local list to dest (repo:tag) with every image (--all) and gzip layers (what every podman and Docker on a box
-// can pull, whatever the build machine's containers.conf says) and returns the index digest podman writes.
-func pushList(ctx context.Context, run runFunc, tls []string, local, dest, tmpDir string) (string, error) {
+// can pull, whatever the build machine's containers.conf says) and returns the index digest podman writes. A failed push is tried
+// again, wait apart, up to pushAttempts in all; each push and its time are printed.
+func pushList(ctx context.Context, run runFunc, tls []string, local, dest, tmpDir string, wait time.Duration, stdout io.Writer) (string, error) {
 	dfile, err := os.CreateTemp(tmpDir, ".digest-*")
 	if err != nil {
 		return "", err
@@ -460,11 +513,26 @@ func pushList(ctx context.Context, run runFunc, tls []string, local, dest, tmpDi
 	_ = dfile.Close()
 	dpath := dfile.Name()
 	defer func() { _ = os.Remove(dpath) }()
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
-	defer cancel()
 	argv := append(append([]string{"podman", "manifest", "push", "--all", "--quiet", "--compression-format=gzip"}, tls...), "--digestfile", dpath, local, "docker://"+dest)
-	if _, err := run(ctx, argv...); err != nil {
-		return "", fmt.Errorf("push %s: %w", dest, err)
+	for attempt := 1; ; attempt++ {
+		start := time.Now()
+		actx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+		_, err := run(actx, argv...)
+		cancel()
+		took := time.Since(start).Round(time.Second)
+		if err == nil {
+			say(stdout, "pushed %s in %s", dest, took)
+			break
+		}
+		if attempt == pushAttempts || ctx.Err() != nil {
+			return "", fmt.Errorf("push %s: %w", dest, err)
+		}
+		say(stdout, "push %s failed after %s (attempt %d of %d), trying again in %s: %v", dest, took, attempt, pushAttempts, wait, err)
+		select {
+		case <-ctx.Done():
+			return "", fmt.Errorf("push %s: %w", dest, ctx.Err())
+		case <-time.After(wait):
+		}
 	}
 	dig, err := os.ReadFile(dpath) //nolint:gosec // the temporary file made above
 	digest := strings.TrimSpace(string(dig))
@@ -489,7 +557,7 @@ func cmdPush(ctx context.Context, args []string, stdout io.Writer) error {
 		*gates = filepath.Join(*out, gatesFile)
 	}
 	base, _ := registryBase(*reg)
-	doc, err := Push(ctx, execRun, pushOpts{Version: *version, Registry: *reg, Platforms: strings.Split(*plats, ","), Repo: *repo, Out: *out, Gates: *gates, HTTP: newRegistryHTTP(base)}, stdout)
+	doc, err := Push(ctx, execRun, pushOpts{Version: *version, Registry: *reg, Platforms: strings.Split(*plats, ","), Repo: *repo, Out: *out, Gates: *gates, HTTP: newRegistryHTTP(base), RetryWait: 20 * time.Second}, stdout)
 	if err != nil {
 		return err
 	}

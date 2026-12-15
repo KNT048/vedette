@@ -226,6 +226,7 @@ func TestContract_PendingGentleScans(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ids := loadLab(e)
+	confirmScope(e) // the lab's network: every lab device is inside the automatic scope
 	fragile, never := true, "never"
 	if err := e.svc.PatchDevice(e.ctx(), "it@acme.example", ids["10.142.0.109"], inventory.Patch{Fragile: &fragile}); err != nil {
 		t.Fatal(err)
@@ -247,6 +248,55 @@ func TestContract_PendingGentleScans(t *testing.T) {
 	for _, ip := range []string{"10.142.0.109", "10.142.0.47", "10.142.0.251"} {
 		if slices.Contains(got, ids[ip]) {
 			t.Errorf("%s listed", ip)
+		}
+	}
+}
+
+// The devices waiting for their gentle scan are only those inside the automatic scope (ScopeOf), as every automatic scan reads it:
+// a device found outside the networks is not listed (its check would only be refused at its turn, a failed run at every start), one
+// included one by one outside them is, and one whose address is excluded is not, even inside a network.
+func TestContract_PendingGentleScansKeepToTheScope(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	st, err := e.svc.Settings(e.ctx())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := inventory.SettingsInput{Settings: st, ScopeConfirmed: true}
+	in.LANRanges = []string{"10.142.0.0/24"}
+	in.Active.Enabled = true
+	in.Active.Exclusions = []string{"10.142.0.60"}
+	if _, err := e.svc.SaveSettings(e.ctx(), "it@acme.example", in); err != nil {
+		t.Fatal(err)
+	}
+	found := func(ip, mac string) string {
+		t.Helper()
+		e.record(obs(netip.MustParseAddr(ip), mac, observe.MAC, mac, observe.Passive, 0.9))
+		return e.idByMAC(mac)
+	}
+	inside := found("10.142.0.20", "02:00:00:00:00:20")
+	outside := found("10.20.0.5", "02:00:00:00:00:05")
+	included := found("10.20.0.6", "02:00:00:00:00:06")
+	on := inventory.SourceOn
+	if _, err := e.svc.SetSources(e.ctx(), "it@acme.example", included, &on, nil); err != nil {
+		t.Fatal(err)
+	}
+	excluded := found("10.142.0.60", "02:00:00:00:00:60")
+	got, err := e.svc.PendingGentleScans(e.ctx())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, id string
+		want     bool
+	}{
+		{"found inside a network", inside, true},
+		{"found outside every network", outside, false},
+		{"included one by one outside the networks", included, true},
+		{"inside a network, address excluded", excluded, false},
+	} {
+		if slices.Contains(got, c.id) != c.want {
+			t.Errorf("%s: listed = %v, want %v (pending %v)", c.name, !c.want, c.want, got)
 		}
 	}
 }

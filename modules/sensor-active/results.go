@@ -449,7 +449,8 @@ func servicesOf(h host) []observe.Service {
 
 // Why a device scan recorded no software with a version (Identification.Why), in nmap's terms. Without it the vulnerability
 // scan has nothing to compare with the KEV list. IdentifyDevice also passes the inventory's refusal reasons (box, declared_by_hand,
-// no_ip, out_of_scope, scope_not_confirmed, regular_scan_never, scanning_off) and its own WhyUnavailable.
+// no_ip, out_of_scope, scope_not_confirmed, regular_scan_never, scanning_off), its own (needs_consent, moved) and WhyUnavailable.
+// A person's check run says each in words (whyWords, words.go: outcomeWords and refusalClauses), never the code.
 const (
 	WhyHostDown    = "host_down"     // no answer at all: off, asleep, gone, or a firewall drops even the ARP/ping
 	WhyNoOpenPorts = "no_open_ports" // answered, but every port tried was closed

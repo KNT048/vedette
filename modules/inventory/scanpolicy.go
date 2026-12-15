@@ -496,25 +496,45 @@ func (s *Service) MarkFirstScan(ctx context.Context, assetID string) error {
 }
 
 // PendingGentleScans lists the devices whose one gentle scan is still to come (#714): discovered
-// (or added by hand with its network scan turned on, and never one whose scan is off), kind unknown, not fragile, not set to never, not the box, with an IP and no first scan. Migration 0004 cleared the first scan of such
-// devices seen before, so the gentle scan with titles reaches them; sensor-active queues them once per start, since only a new
-// device's inventory.asset.discovered queues one otherwise. Read-only.
+// (or added by hand with its network scan turned on, and never one whose scan is off), kind unknown, not fragile, not set to never, not the box, with an IP and no first scan,
+// and inside the automatic scope (ScopeOf: the networks plus the devices included one by one, less the exclusions), as every
+// automatic scan is. Migration 0004 cleared the first scan of such devices seen before, so the gentle scan with titles reaches them;
+// sensor-active queues them once per start, since only a new device's inventory.asset.discovered queues one otherwise. A device
+// outside the scope is not listed (its check would only be refused at its turn); once a network or its own inclusion brings it in,
+// sensor-active's first check of the window reaches it (its "first_check"). Read-only.
 func (s *Service) PendingGentleScans(ctx context.Context) ([]string, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM inv_asset WHERE (origin = 'discovered' OR scan_source = 'on') AND coalesce(scan_source, '') <> 'off' AND kind = 'unknown' AND fragile = 0
+	db := s.db.Reader()
+	rows, err := db.QueryContext(ctx, `SELECT id FROM inv_asset WHERE (origin = 'discovered' OR scan_source = 'on') AND coalesce(scan_source, '') <> 'off' AND kind = 'unknown' AND fragile = 0
 		AND regular_scan <> 'never' AND is_box = 0 AND ip IS NOT NULL AND first_scan_at IS NULL AND ignored_at IS NULL ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read devices waiting for their gentle scan: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []string
+	var ids []string
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read devices waiting for their gentle scan: %w", err)
 		}
-		out = append(out, id)
+		ids = append(ids, id)
 	}
-	return out, rows.Err()
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("inventory: read devices waiting for their gentle scan: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	scopes, err := s.scopes(ctx, db, "")
+	if err != nil {
+		return nil, err
+	}
+	out := ids[:0]
+	for _, id := range ids {
+		if scopes[id].On {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // SNMPKnown lists, for the move of SNMP credentials to devices (sensor-active), the devices (not the box) an SNMP read has

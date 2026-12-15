@@ -25,7 +25,7 @@ type ImportError struct {
 // ImportResult is POST /inventory/import.
 type ImportResult struct {
 	Created int `json:"created"`
-	// IDs are the created devices, in the order of their rows in the file.
+	// IDs are the created devices, in the order of their rows in the file (the page starts the first checks of the first ones).
 	IDs []string `json:"ids"`
 	// Included counts the created devices whose network scan the import turned on; IncludedOutside those of them outside every
 	// network.
@@ -208,7 +208,11 @@ func parseKind(text string) string {
 
 // Import adds devices from CSV text (S-INV-2, INV-13): at most 200 KB and 500 rows; the header needs a name or
 // product column; a bad row is reported by its number and the valid rows are still added.
-func (s *Service) Import(ctx context.Context, actor, filename, text string) (ImportResult, error) {
+//
+// scan includes every created device with a local IPv4 address in the automatic scans (an administrator's choice, checked by the
+// handler), as AddInput.Scan. A Vedette export's network_scan "off" and regular_scan "never" are kept over it; its network_scan "on"
+// is never taken (only scan, by an administrator, turns a network scan on).
+func (s *Service) Import(ctx context.Context, actor, filename, text string, scan bool) (ImportResult, error) {
 	if strings.TrimSpace(text) == "" {
 		return ImportResult{}, badRequest("empty_file", "The file is empty. Download the template, fill in your devices and choose it again.")
 	}
@@ -270,6 +274,8 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 		a     addChecked
 		kind  string
 		notes []string // words on a row that is added
+		// netScan and regular are a Vedette export's network_scan and regular_scan (lower case, "" when the file has none)
+		netScan, regular string
 	}
 	rows := make([]row, 0, len(data))
 	declared := 0 // the declared products of an export added beside a device's first, across the file (maxDeclaredFile)
@@ -334,12 +340,13 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 		}
 		r.err, r.a, r.kind = prepareRow(cat, get, export)
 		r.a.also = also
+		r.netScan, r.regular = strings.ToLower(get("network_scan")), strings.ToLower(get("regular_scan"))
 		rows = append(rows, r)
 	}
 
 	res := ImportResult{IDs: []string{}, Errors: []ImportError{}, Notes: []ImportError{}}
 	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		res = ImportResult{Errors: []ImportError{}, Notes: []ImportError{}} // the transaction body must be safe to start from scratch
+		res = ImportResult{IDs: []string{}, Errors: []ImportError{}, Notes: []ImportError{}} // the transaction body must be safe to start from scratch
 		noIP, err := devicesWithoutIP(ctx, tx)
 		if err != nil {
 			return err
@@ -382,10 +389,39 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 			}
 			res.Created++
 			res.IDs = append(res.IDs, id)
+			// what an export says the person chose is kept, but only what holds the box back: never scan, network scan off
+			if r.regular == "never" {
+				if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET regular_scan = 'never' WHERE id = ?`, id); err != nil {
+					return fmt.Errorf("inventory: set regular scan: %w", err)
+				}
+				if err := s.auditTx(ctx, tx, actor, "inventory.set_regular_scan", deviceName(ctx, tx, id), "never"); err != nil {
+					return err
+				}
+			}
+			included := false
+			switch {
+			case r.netScan == SourceOff:
+				if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = ? WHERE id = ?`, SourceOff, id); err != nil {
+					return fmt.Errorf("inventory: set network scan: %w", err)
+				}
+				if err := s.auditTx(ctx, tx, actor, "inventory.set_source", deviceName(ctx, tx, id), "network scan: "+SourceOff); err != nil {
+					return err
+				}
+			case scan:
+				if included, err = s.includeTx(ctx, tx, actor, id, a.ip); err != nil {
+					return err
+				}
+			}
+			if included {
+				res.Included++
+				if addr, ok := ipv4(a.ip); ok && st.network(addr) == "" {
+					res.IncludedOutside++
+				}
+			}
 			for _, n := range r.notes {
 				res.Notes = append(res.Notes, ImportError{Line: r.line, Message: n})
 			}
-			if note := ipNote(st, a.ip); note != "" {
+			if note := ipNote(st, a.ip, included); note != "" {
 				res.Notes = append(res.Notes, ImportError{Line: r.line, Message: note})
 			}
 		}
@@ -473,9 +509,9 @@ func plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// ipNote says what is unusual about an imported IP: a public address, or one outside the saved network ranges
-// (declaring such a device by hand is allowed, but Vedette will not scan it, INV-7).
-func ipNote(st Settings, ip string) string {
+// ipNote says what is unusual about an imported IP: a public address, or one outside the saved networks. Declaring such a device by hand
+// is allowed; included (its network scan turned on) it is scanned at that address, otherwise not by itself.
+func ipNote(st Settings, ip string, included bool) string {
 	a, ok := ipv4(ip)
 	if !ok {
 		return ""
@@ -486,10 +522,13 @@ func ipNote(st Settings, ip string) string {
 		}
 	}
 	if !localnet.Addr(a) && !a.IsLinkLocalUnicast() && !a.IsLoopback() { // a 100.64/10 device is on a local network, not public
-		return fmt.Sprintf("IP %s is a public address. The device was added, but Vedette only scans your own network ranges.", ip)
+		return fmt.Sprintf("IP %s is a public address. The device was added, but Vedette only scans addresses of your own networks.", ip)
+	}
+	if included {
+		return fmt.Sprintf("IP %s is outside your networks. The device was added and included in the automatic scans as a device, at that address.", ip)
 	}
 	if len(st.LANRanges) > 0 {
-		return fmt.Sprintf("IP %s is outside your saved network ranges. The device was added, but Vedette will not scan it.", ip)
+		return fmt.Sprintf("IP %s is outside your networks. The device was added; Vedette does not scan it by itself until its network scan is turned on.", ip)
 	}
 	return ""
 }
@@ -563,7 +602,13 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 	// Import reads both back the same way. product and version are the products a person declared on the device (its lines in use
 	// that are a person's, declaredSep between them; a version only where it is the person's): what an import adds again; software
 	// is everything read, for people.
-	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version\r\n")
+	// network_scan is the stored network scan setting (on, off or default: not the value it resolves to) and regular_scan as stored, so
+	// a re-import keeps what holds the box back (off, never) and never turns a network scan on by itself.
+	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version,network_scan,regular_scan\r\n")
+	stored, err := storedScanSources(ctx, s.db.Reader())
+	if err != nil {
+		return nil, err
+	}
 	for i := range items {
 		d := &items[i]
 		sum := d.Summary
@@ -600,7 +645,11 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 		if anyVersion {
 			version = strings.Join(versions, declaredSep)
 		}
-		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS), strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk), product, version}
+		netScan := stored[d.ID]
+		if netScan == "" {
+			netScan = "default"
+		}
+		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS), strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk), product, version, netScan, d.RegularScan}
 		for j, c := range cells {
 			if j > 0 {
 				b.WriteByte(',')
@@ -641,4 +690,22 @@ func yesNo(b bool) string {
 		return "yes"
 	}
 	return "no"
+}
+
+// storedScanSources is the stored network scan setting of every device (on, off, or "" for the default), for the export.
+func storedScanSources(ctx context.Context, q querier) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, coalesce(scan_source, '') FROM inv_asset`)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read the network scan settings: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, v string
+		if err := rows.Scan(&id, &v); err != nil {
+			return nil, fmt.Errorf("inventory: read the network scan settings: %w", err)
+		}
+		out[id] = v
+	}
+	return out, rows.Err()
 }

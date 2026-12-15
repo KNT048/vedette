@@ -11,6 +11,7 @@ import (
 	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/lifecycle"
+	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/store"
 )
@@ -25,6 +26,10 @@ type AddInput struct {
 	Name      string
 	IP        string
 	UserName  string // the name in Vedette: only CSV import sets it, from its name_in_vedette column
+	// Scan includes the device in the automatic scans (its network scan turned on, audited) in the add's transaction: an
+	// administrator's choice (the handler refuses it from another role). A device with no address or a non-local one keeps the
+	// default (off). AddManualDevice never sets it.
+	Scan bool
 }
 
 // AddResult is POST /inventory/devices.
@@ -212,9 +217,31 @@ func (s *Service) AddDevice(ctx context.Context, actor string, in AddInput) (Add
 			return err
 		}
 		res = AddResult{ID: id, Display: a.entry.display, KevCVEs: a.entry.kevCount}
-		return s.auditTx(ctx, tx, actor, "inventory.add_manual", a.entry.display, a.ip)
+		if err := s.auditTx(ctx, tx, actor, "inventory.add_manual", a.entry.display, a.ip); err != nil {
+			return err
+		}
+		if in.Scan {
+			if _, err := s.includeTx(ctx, tx, actor, id, a.ip); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return res, mapUnique(err, a.ip)
+}
+
+// includeTx turns the network scan of device id on as actor (audited as PUT /inventory/devices/{id}/sources does) when its address ip
+// is a local IPv4 address: the device is then in the automatic scope wherever that address is. A device with no address or a
+// non-local one is left at its default. It says whether it included the device.
+func (s *Service) includeTx(ctx context.Context, tx *sql.Tx, actor, id, ip string) (bool, error) {
+	a, ok := ipv4(ip)
+	if !ok || !localnet.Addr(a) {
+		return false, nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = ? WHERE id = ?`, SourceOn, id); err != nil {
+		return false, fmt.Errorf("inventory: set network scan: %w", err)
+	}
+	return true, s.auditTx(ctx, tx, actor, "inventory.set_source", deviceName(ctx, tx, id), "network scan: "+SourceOn)
 }
 
 // duplicateSoftware is the 409 of adding software the device already has (line dup): a row a source reads is named with the release

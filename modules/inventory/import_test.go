@@ -15,7 +15,7 @@ import (
 
 func (e *env) importCSV(text string) inventory.ImportResult {
 	e.t.Helper()
-	r, err := e.svc.Import(e.ctx(), "it@acme.example", "devices.csv", text)
+	r, err := e.svc.Import(e.ctx(), "it@acme.example", "devices.csv", text, false)
 	if err != nil {
 		e.t.Fatalf("Import: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestContract_INV13_CSVImportAndExport(t *testing.T) {
 		}
 		b, _ := io.ReadAll(rd)
 		s := string(b)
-		if !strings.HasPrefix(s, "\xef\xbb\xbfname,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version\r\n") {
+		if !strings.HasPrefix(s, "\xef\xbb\xbfname,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version,network_scan,regular_scan\r\n") {
 			t.Fatalf("header = %q", s[:80])
 		}
 		if !strings.Contains(s, `'=HYPERLINK("http://evil")`) && !strings.Contains(s, `"'=HYPERLINK(""http://evil"")"`) {
@@ -158,12 +158,12 @@ func TestContract_INV13_CSVImportAndExport(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := e.importCSV("name,ip\ninside,192.168.1.1\npub,8.8.8.8\nfar,172.16.5.5\n")
-		if r.Created != 3 || len(r.Notes) != 2 || r.Notes[0].Line != 3 || !strings.Contains(r.Notes[0].Message, "public address") || r.Notes[1].Line != 4 || !strings.Contains(r.Notes[1].Message, "outside your saved network ranges") {
+		if r.Created != 3 || len(r.Notes) != 2 || r.Notes[0].Line != 3 || !strings.Contains(r.Notes[0].Message, "public address") || r.Notes[1].Line != 4 || !strings.Contains(r.Notes[1].Message, "outside your networks") {
 			t.Fatalf("result = %+v", r)
 		}
 		// A 100.64/10 device is on a local network (outside the saved ranges here), a 100.128 one is public.
 		r = e.importCSV("name,ip\ncgnat,100.66.254.7\npub100,100.128.0.7\n")
-		if r.Created != 2 || len(r.Notes) != 2 || !strings.Contains(r.Notes[0].Message, "outside your saved network ranges") || !strings.Contains(r.Notes[1].Message, "public address") {
+		if r.Created != 2 || len(r.Notes) != 2 || !strings.Contains(r.Notes[0].Message, "outside your networks") || !strings.Contains(r.Notes[1].Message, "public address") {
 			t.Fatalf("result = %+v", r)
 		}
 	})
@@ -179,7 +179,7 @@ func TestContract_INV13_CSVImportAndExport(t *testing.T) {
 			"too large":     {"name\n" + strings.Repeat("a", inventory.MaxImportBytes), "too_large"},
 			"too many rows": {"name\n" + strings.Repeat("x\n", inventory.MaxImportRows+1), "too_many_rows"},
 		} {
-			_, err := e.svc.Import(e.ctx(), "it@acme.example", "f.csv", tc.text)
+			_, err := e.svc.Import(e.ctx(), "it@acme.example", "f.csv", tc.text, false)
 			t.Run(name, func(t *testing.T) { wantAPIError(t, err, 400, tc.code) })
 		}
 		// exactly 500 rows is fine

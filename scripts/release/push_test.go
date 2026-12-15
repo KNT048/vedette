@@ -9,20 +9,27 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/internal/release"
 )
 
-// fakeRun records every argv and answers with fn.
+// fakeRun records every argv and answers with fn, one call at a time (Push runs the lists' commands from several goroutines).
 type fakeRun struct {
+	mu    sync.Mutex
 	calls [][]string
 	fn    func(argv []string) ([]byte, error)
 }
 
 func (f *fakeRun) run(_ context.Context, argv ...string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, argv)
 	return f.fn(argv)
 }
@@ -230,7 +237,10 @@ func TestPushWritesImagesJSON(t *testing.T) {
 			if slices.ContainsFunc(calls, func(c string) bool { return strings.HasPrefix(c, "git ") }) == loop {
 				t.Errorf("git checks run for the real registry only: %v", calls)
 			}
-			push := fr.calls[slices.IndexFunc(fr.calls, func(c []string) bool { return len(c) > 2 && c[2] == "push" })]
+			corePush := func(c []string) bool {
+				return len(c) > 2 && c[2] == "push" && c[len(c)-1] == "docker://"+reg+"/vedette-core:0.2.0"
+			}
+			push := fr.calls[slices.IndexFunc(fr.calls, corePush)]
 			wantArgv := []string{"podman", "manifest", "push", "--all", "--quiet", "--compression-format=gzip", "--digestfile", "?", "localhost/vedette-core:0.2.0", "docker://" + reg + "/vedette-core:0.2.0"}
 			if loop {
 				wantArgv = slices.Insert(wantArgv, 6, "--tls-verify=false")
@@ -249,7 +259,7 @@ func TestPushWritesImagesJSON(t *testing.T) {
 			}
 			// the existence check of the remote name comes before the push, and a local image of that name is looked for first
 			ex := slices.Index(calls, "podman image exists "+reg+"/vedette-core:0.2.0")
-			pu := slices.IndexFunc(calls, func(c string) bool { return strings.HasPrefix(c, "podman manifest push") })
+			pu := slices.IndexFunc(fr.calls, corePush)
 			if ex < 0 || ex > pu {
 				t.Errorf("order: %v", calls)
 			}
@@ -427,6 +437,135 @@ func TestPushRefusals(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// pushTo is Push of the fake local lists to ghcr.io/knt048, the way cmdPush calls it but with no pause between attempts.
+func pushTo(t *testing.T, run runFunc, out string, stdout *bytes.Buffer) (*ImagesDoc, error) {
+	t.Helper()
+	return Push(context.Background(), run, pushOpts{Version: "0.2.0", Registry: "ghcr.io/knt048", Platforms: allPlatforms, Repo: "repo", Out: out,
+		Gates: gatesPath(t, gatesDoc(t, "0.2.0", ""))}, stdout)
+}
+
+func isPushOf(argv []string, service string) bool {
+	return len(argv) > 2 && argv[2] == "push" && strings.HasSuffix(argv[len(argv)-1], "/vedette-"+service+":0.2.0")
+}
+
+// An upload the network drops ("write: broken pipe" on honeypot's last blob, 1.2.1) is pushed again, up to three pushes in all.
+func TestPushTriesADroppedUploadAgain(t *testing.T) {
+	for drops, want := range map[int]string{1: "", 2: "", 3: "broken pipe"} {
+		t.Run(fmt.Sprint(drops), func(t *testing.T) {
+			dropped := 0
+			rf := &registryFake{head: "a", tag: "a", tweak: func(_ *registryFake, argv []string) ([]byte, error, bool) {
+				if isPushOf(argv, "honeypot") && dropped < drops {
+					dropped++
+					return nil, errors.New("writing blob: write tcp: write: broken pipe"), true
+				}
+				return nil, nil, false
+			}}
+			fr := &fakeRun{fn: rf.fn}
+			var out bytes.Buffer
+			dir := t.TempDir()
+			doc, err := pushTo(t, fr.run, dir, &out)
+			pushes := 0
+			for _, c := range fr.calls {
+				if isPushOf(c, "honeypot") {
+					pushes++
+				}
+			}
+			if want != "" {
+				if err == nil || !strings.Contains(err.Error(), want) || pushes != pushAttempts {
+					t.Fatalf("got %v after %d pushes, want %q after %d", err, pushes, want, pushAttempts)
+				}
+				if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) > 0 {
+					t.Errorf("left %v", left)
+				}
+				return
+			}
+			must(t, err)
+			if pushes != drops+1 || doc.Images[3].IndexDigest != digestBytes(rf.remote["ghcr.io/knt048/vedette-honeypot"]) {
+				t.Errorf("%d pushes, %+v", pushes, doc.Images[3])
+			}
+			for i := 1; i <= drops; i++ {
+				if !regexp.MustCompile(fmt.Sprintf(`push ghcr\.io/knt048/vedette-honeypot:0\.2\.0 failed after \d+s \(attempt %d of 3\)`, i)).MatchString(out.String()) {
+					t.Errorf("attempt %d not said:\n%s", i, out.String())
+				}
+			}
+			for _, svc := range []string{"core", "sensor", "scan", "honeypot"} {
+				if !regexp.MustCompile(`pushed ghcr\.io/knt048/vedette-` + svc + `:0\.2\.0 in \d+s`).MatchString(out.String()) {
+					t.Errorf("the time of %s's push is not said:\n%s", svc, out.String())
+				}
+			}
+		})
+	}
+}
+
+// The four lists are pushed at the same time: each push here waits until all four have started.
+func TestPushSendsTheListsAtOnce(t *testing.T) {
+	rf := &registryFake{head: "a", tag: "a"}
+	var mu sync.Mutex
+	var started atomic.Int32
+	all := make(chan struct{})
+	run := func(_ context.Context, argv ...string) ([]byte, error) {
+		if len(argv) > 2 && argv[2] == "push" {
+			if int(started.Add(1)) == len(publishedImages) {
+				close(all)
+			}
+			select {
+			case <-all:
+			case <-time.After(5 * time.Second):
+				return nil, errors.New("the other lists were not being pushed while this one was")
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return rf.fn(argv)
+	}
+	var out bytes.Buffer
+	doc, err := pushTo(t, run, t.TempDir(), &out)
+	must(t, err)
+	for i, svc := range []string{"core", "sensor", "scan", "honeypot"} {
+		if doc.Images[i].Service != svc {
+			t.Errorf("images.json order: %d is %s, want %s", i, doc.Images[i].Service, svc)
+		}
+	}
+	if !strings.Contains(out.String(), "4 lists in the registry after") {
+		t.Errorf("no total:\n%s", out.String())
+	}
+}
+
+// A list whose push fails stops the pushes of the others (their podman is killed with the context), and its error is returned.
+func TestPushStopsTheOtherListsWhenOneFails(t *testing.T) {
+	rf := &registryFake{head: "a", tag: "a"}
+	var mu sync.Mutex
+	var stopped atomic.Int32
+	run := func(ctx context.Context, argv ...string) ([]byte, error) {
+		if len(argv) > 2 && argv[2] == "push" {
+			if isPushOf(argv, "honeypot") {
+				return nil, errors.New("denied")
+			}
+			select {
+			case <-ctx.Done():
+				stopped.Add(1)
+				return nil, ctx.Err()
+			case <-time.After(5 * time.Second):
+				return nil, errors.New("not stopped")
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return rf.fn(argv)
+	}
+	dir := t.TempDir()
+	_, err := pushTo(t, run, dir, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "push ghcr.io/knt048/vedette-honeypot:0.2.0: denied") {
+		t.Fatalf("got %v", err)
+	}
+	if n := stopped.Load(); n != 3 {
+		t.Errorf("%d of the other 3 pushes were stopped", n)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) > 0 {
+		t.Errorf("left %v", left)
 	}
 }
 

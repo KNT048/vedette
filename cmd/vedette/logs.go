@@ -242,8 +242,9 @@ func logsSNMP(d deps) func(ctx context.Context) (map[string]netip.Addr, error) {
 	}
 }
 
-// logsBox says where the box listens: its own address inside the first declared LAN range (nil when no range is declared,
-// as the page expects) and its host name.
+// logsBox says where the box listens: its own address and network as the host reports them (the scan ranges say what to
+// scan, not where the box lives, and may be absent), and its host name. Without a host view the first declared LAN range
+// stands in for the network, and the address is unknown.
 type logsBox struct{ d deps }
 
 func (b logsBox) Info(ctx context.Context) (logs.BoxInfo, error) {
@@ -252,21 +253,14 @@ func (b logsBox) Info(ctx context.Context) (logs.BoxInfo, error) {
 	if err != nil {
 		return info, err
 	}
-	if len(st.LANRanges) == 0 {
+	if own, ip := boxNetFor(b.d.HostSocket).get(ctx); own.IsValid() {
+		lan, addr := own.String(), ip.String()
+		info.LAN, info.IP = &lan, &addr
 		return info, nil
 	}
-	lan := st.LANRanges[0]
-	info.LAN = &lan
-	prefix, err := netip.ParsePrefix(lan)
-	if err != nil || b.d.HostNet == nil {
-		return info, nil //nolint:nilerr // an unreadable range or no host: the box address is simply unknown
-	}
-	for _, p := range b.d.HostNet.Get(ctx) {
-		if a := p.Addr(); a.Is4() && prefix.Contains(a) {
-			ip := a.String()
-			info.IP = &ip
-			break
-		}
+	if len(st.LANRanges) > 0 {
+		lan := st.LANRanges[0]
+		info.LAN = &lan
 	}
 	return info, nil
 }

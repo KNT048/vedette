@@ -336,10 +336,13 @@ type Device struct {
 	MAC      string // lower case, "" when none: a device carrying a decoy's own MAC is the box's decoy, never a device (B2 lab)
 }
 
-// Box is the box itself; IP is the zero Addr when unknown.
+// Box is the box itself; IP is the zero Addr when unknown. Network is the network of the box's own interface as the host
+// reports it (address and prefix length, host bits cleared); the zero Prefix when the host view is unavailable, and the
+// declared scan ranges are then the only hint.
 type Box struct {
-	IP   netip.Addr
-	Name string
+	IP      netip.Addr
+	Name    string
+	Network netip.Prefix
 }
 
 // Inventory is what the module reads of the inventory (cmd/vedette adapts inventory.Service; modules do not import each other).

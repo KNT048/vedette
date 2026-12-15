@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/modules/honeypot"
 )
 
@@ -294,4 +296,45 @@ func (s *stack) addTrapIP(t *testing.T, body string) string {
 		t.Fatalf("add trap IP: %d %v", code, b)
 	}
 	return field(t, b, "id").(string)
+}
+
+// The box's network is the one of its own card as the host reports it, whatever the scan ranges are, and a decoy sharing the
+// card is never the box.
+func TestBoxNetworkOfTheHostState(t *testing.T) {
+	t.Parallel()
+	st := api.NetState{
+		Interfaces: []api.NetInterface{
+			{Name: "docker0", Addresses: []string{"172.17.0.1/16"}},
+			{Name: "eth1", Role: api.NetRoleSPAN},
+			{Name: "eth0", Role: api.NetRoleManagement, Addresses: []string{"10.0.18.201/24", "10.0.18.146/24", "fe80::1/64"}},
+		},
+		Decoys: []api.NetDecoy{{IP: "10.0.18.201"}},
+	}
+	p, ip := boxNetworkOf(st)
+	if p != netip.MustParsePrefix("10.0.18.0/24") || ip != netip.MustParseAddr("10.0.18.146") {
+		t.Fatalf("network %v ip %v", p, ip)
+	}
+	if p, ip := boxNetworkOf(api.NetState{}); p.IsValid() || ip.IsValid() {
+		t.Fatalf("an empty state gave %v %v", p, ip)
+	}
+	// a card with only a /32 says nothing about the network
+	if p, _ := boxNetworkOf(api.NetState{Interfaces: []api.NetInterface{{Name: "eth0", Addresses: []string{"10.0.18.146/32"}}}}); p.IsValid() {
+		t.Fatalf("a /32 gave the network %v", p)
+	}
+}
+
+// The reader serves the network from one host read for a while, and a box without a host knows no network.
+func TestBoxNetReaderReadsTheHostOnce(t *testing.T) {
+	t.Parallel()
+	f := &fakeNet{st: lanBox().st}
+	r := &boxNetReader{api: f}
+	if p, ip := r.get(t.Context()); p != netip.MustParsePrefix("192.168.10.0/24") || ip != netip.MustParseAddr("192.168.10.250") {
+		t.Fatalf("got %v %v", p, ip)
+	}
+	if r.get(t.Context()); f.calls != 1 {
+		t.Fatalf("%d host reads", f.calls)
+	}
+	if p, _ := (*boxNetReader)(nil).get(t.Context()); p.IsValid() {
+		t.Fatal("no host gave a network")
+	}
 }

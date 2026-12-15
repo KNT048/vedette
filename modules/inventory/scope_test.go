@@ -283,3 +283,24 @@ func TestContract_AddressDoubtPausesAnIncludedAddressOnlyDevice(t *testing.T) {
 		t.Fatalf("after a person's merge: %s", got)
 	}
 }
+
+// INV-7: the setup's commitment with no network turns active scanning on: the automatic scope then holds the devices a person
+// includes one by one, and a device included is in it.
+func TestContract_INV7_SetupWithNoNetworkTurnsScanningOn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if err := e.setupScope(nil, true, false); err != nil {
+		t.Fatal(err)
+	}
+	st, err := e.svc.Settings(e.ctx())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.LANRanges) != 0 || st.ScopeConfirmedAt == nil || !st.Active.Enabled {
+		t.Fatalf("settings after a setup with no network: %+v", st)
+	}
+	id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "192.168.30.1", Scan: true})
+	if d, _ := e.svc.ScanPolicy(e.ctx(), id); !d.Allowed || d.Scope != inventory.ScopeIncluded {
+		t.Fatalf("an included device with no network: %+v", d)
+	}
+}

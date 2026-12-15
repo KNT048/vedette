@@ -171,3 +171,38 @@ func TestContract_INV1_ASchedulesRunCarriesNoConsent(t *testing.T) {
 		t.Fatalf("a schedule's run carried a consent: asked %v, sent %+v", asked, r.eng.sent())
 	}
 }
+
+// INV-1: a device whose address changes while it is identified is not checked afterwards, with or without a consent: its policy was
+// decided for the old address. Its result line says it moved and no job goes to either address.
+func TestContract_INV1_ADeviceThatMovesDuringItsIdentificationIsNotChecked(t *testing.T) {
+	t.Parallel()
+	for _, consent := range []bool{false, true} {
+		r := consentEnv(t)
+		target := "a-web01"
+		old := "192.168.10.12"
+		var override []string
+		if consent {
+			target, old, override = "a-far", "10.9.9.9", []string{"a-far"}
+		} else {
+			r.giveCheck("a-web01")
+		}
+		ident := &consentIdentify{got: map[string]string{}}
+		ident.then = func(id string) {
+			if id == target {
+				r.inv.edit(target, func(d *Device) { d.IP = "10.9.9.77" })
+			}
+		}
+		r.svc.cfg.Identify = ident
+		v, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{target}, override)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.wait()
+		if sentTo(r, old) || sentTo(r, "10.9.9.77") {
+			t.Fatalf("consent=%v: a device that moved during its identification was checked: %+v", consent, r.eng.sent())
+		}
+		if row := rowOf(r.run(v.ID), target, "skipped"); row == nil || row.Note != skipNote["moved"] {
+			t.Fatalf("consent=%v: %+v", consent, r.run(v.ID).Results)
+		}
+	}
+}

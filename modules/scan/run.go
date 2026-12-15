@@ -715,9 +715,12 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 			return []RunRow{{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "skipped", Note: noteIdentInterrupted}}, ident, ""
 		}
 		// What the identification recorded changed the device: its open ports (where nuclei goes) and, through the findings
-		// module, its findings (what plan reads). The address it was checked for stays the one consent decided on.
+		// module, its findings (what plan reads). A device whose address changed while it was identified (DeviceChanged does not watch
+		// the identification) is not checked: its policy was decided for the old address, and the check would reach whatever is there.
 		if devs, err := s.devicesByID(ctx); err == nil {
-			if now, ok := devs[id]; ok && now.IP == d.IP {
+			if now, ok := devs[id]; ok && now.IP != d.IP {
+				return []RunRow{s.skip(d, "moved")}, ident, ""
+			} else if ok {
 				d = now
 			}
 		}

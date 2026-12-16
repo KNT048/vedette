@@ -159,7 +159,35 @@ func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
 	if r := o.CheckBackend(); r != nil {
 		return r
 	}
+	if _, st := o.readSpanNetwork(); st == fileBroken {
+		return refuse412(api.CodeSpanBackendUnsupported, "/"+spanNetDir+"/"+spanNetName+" is not the file Vedette wrote (it was changed or replaced), and systemd-networkd would still apply it to the card it names. Remove it, then apply again.")
+	}
 	return nil
+}
+
+// dropStaleSpan removes the SPAN file net.span wrote while the box's network was set outside Vedette (spanBlock). Once the
+// host owns netplan the SPAN card is part of netplan, and the old file would still win over netplan for its card in
+// systemd-networkd: the card chosen as the management card or a new SPAN card would keep no address or the old setting.
+// networkd is told at once; netplan apply tells it again. It reports whether a file was removed.
+func (o *Ops) dropStaleSpan(ctx context.Context, rc *server.RunContext) (bool, error) {
+	card, st := o.readSpanNetwork()
+	if st != fileOK {
+		return false, nil
+	}
+	rc.Log("Removing the SPAN port file from the time this box's network was set outside Vedette.")
+	if err := o.removeIn(spanNetDir, spanNetName); err != nil {
+		return false, err
+	}
+	if _, code, err := o.exec(ctx, binNetworkctl, "reload"); err != nil || code != 0 {
+		o.log.WarnContext(ctx, "networkctl reload after removing the old SPAN file failed; netplan apply reloads it")
+		return true, nil
+	}
+	if o.cardExists(card) {
+		if _, code, err := o.exec(ctx, binNetworkctl, "reconfigure", card); err != nil || code != 0 {
+			o.log.WarnContext(ctx, "networkctl reconfigure after removing the old SPAN file failed", "card", card)
+		}
+	}
+	return true, nil
 }
 
 // checkSPANCard refuses a SPAN card that is not a physical card or that holds an address now. A SPAN
@@ -205,12 +233,17 @@ func (o *Ops) runNetApply(ctx context.Context, rc *server.RunContext, a api.NetA
 			return nil, err
 		}
 	}
+	dropped, err := o.dropStaleSpan(ctx, rc)
+	if err != nil {
+		o.log.ErrorContext(ctx, "could not remove the old SPAN network file", "error", err.Error())
+		return nil, fail(api.CodeNetplanApplyFailed, "The old SPAN port file /"+spanNetDir+"/"+spanNetName+" could not be removed, so the network was not changed.")
+	}
 	cfgChanged := !curOK || !bytes.Equal(curText, text)
 	mgmtChanged := !curOK || !sameMgmt(cur.Mgmt, want.Mgmt)
 	ntpChanged := !o.ntpUnchanged(a.NTP)
 	if !cfgChanged && !ntpChanged {
 		rc.Log("The box already has this configuration; nothing to change.")
-		return api.NetApplyResult{}, nil
+		return api.NetApplyResult{Changed: dropped}, nil
 	}
 	if !mgmtChanged {
 		return o.applyWithoutConfirm(ctx, rc, want, text, a.NTP, cfgChanged, ntpChanged)

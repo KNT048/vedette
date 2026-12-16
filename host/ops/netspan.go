@@ -157,21 +157,20 @@ func (o *Ops) spanBlock(sys *sysfs, h HostIface, routes map[string]bool, backend
 
 // networkdBlock reads which .network file systemd-networkd applies to h (its link state file names it, and its drop-ins) and
 // refuses a card that file gives an address, DHCP, a gateway, routes or a role in a bond, bridge, VLAN or tunnel. The host's
-// own file and a card no file matches are fine. Anything it cannot read counts as configured.
+// own file and a card networkd says it leaves alone (ADMIN_STATE=unmanaged: no file matches it) are fine. It runs only when
+// systemd-networkd does (spanBackend), and networkd keeps a record for every link it has looked at, so a card with no record
+// yet (just plugged in, the box still starting) or a record it cannot read counts as configured: never guessed quiet.
 func (o *Ops) networkdBlock(h HostIface) string {
 	if h.Index <= 0 {
-		return ""
+		return api.SpanBlockConfigured
 	}
 	r, err := os.OpenRoot(o.path("run/systemd/netif/links"))
 	if err != nil {
-		return "" // networkd keeps no state for any link yet: none is configured by it
+		return api.SpanBlockConfigured
 	}
 	defer func() { _ = r.Close() }()
 	b, st := readNoFollow(r, strconv.Itoa(h.Index), maxLinkState)
-	switch st {
-	case fileAbsent:
-		return ""
-	case fileBroken:
+	if st != fileOK {
 		return api.SpanBlockConfigured
 	}
 	// The file is networkd's own record (it calls it private): read only the keys systemd has written since v2xx, and when it names
@@ -192,8 +191,8 @@ func (o *Ops) networkdBlock(h HostIface) string {
 			files = append(files, strings.Fields(strings.Trim(v, `"`))...)
 		}
 	}
-	if len(files) == 0 && !slices.Contains([]string{"unmanaged", "pending", "initialized", "linger", ""}, admin) {
-		return api.SpanBlockConfigured
+	if len(files) == 0 && admin != "unmanaged" {
+		return api.SpanBlockConfigured // networkd has not settled on the link, or names no file in a format this host does not know
 	}
 	for _, f := range files {
 		if f == "/"+spanNetDir+"/"+spanNetName {

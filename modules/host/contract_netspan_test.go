@@ -236,3 +236,37 @@ func TestNetworkctlArgvIsFixed(t *testing.T) {
 		}
 	}
 }
+
+// A box whose network was set outside Vedette, and later handed over: the SPAN file net.span wrote then must not stay, or
+// systemd-networkd would keep applying it to its card over netplan (the card chosen as the SPAN card or the management card
+// would keep the old setting). net.apply removes the host's own file and tells networkd; a file someone changed at that name
+// is refused with what to do, and nothing runs.
+func TestContract_NetApply_RemovesTheSPANFileOfAnUnmanagedPast(t *testing.T) {
+	t.Parallel()
+	n := startNet(t)
+	n.establish(t)
+	calls := len(n.m.AllCalls())
+
+	n.m.WriteRoot(spanFile, strings.Replace(spanFileEth1, "DHCP=no", "DHCP=yes", 1))
+	r := n.refusedWith(t, "net.apply", staticArgs("10.0.0.5/24", "10.0.0.1", span("eth1")), 412, api.CodeSpanBackendUnsupported)
+	if !strings.Contains(r.Message, "Remove it, then apply again.") {
+		t.Fatalf("refusal %q", r.Message)
+	}
+	if got := len(n.m.AllCalls()); got != calls {
+		t.Fatalf("a program ran for a refused apply: %v", n.m.AllCalls()[calls:])
+	}
+
+	n.m.WriteRoot(spanFile, spanFileEth1)
+	n.final(t, "net.apply", staticArgs("10.0.0.5/24", "10.0.0.1", span("eth1")), api.StatusSucceeded, "")
+	if _, err := n.m.ReadRoot(spanFile); err == nil {
+		t.Fatal("the old SPAN file is still there")
+	}
+	if c := n.m.Calls("networkctl"); len(c) != 2 || strings.Join(c[0], " ") != "reload" || strings.Join(c[1], " ") != "reconfigure eth1" {
+		t.Fatalf("networkctl calls %v", c)
+	}
+	// Applied the same again: no file, nothing more for networkd.
+	n.final(t, "net.apply", staticArgs("10.0.0.5/24", "10.0.0.1", span("eth1")), api.StatusSucceeded, "")
+	if c := n.m.Calls("networkctl"); len(c) != 2 {
+		t.Fatalf("networkctl ran again: %v", c)
+	}
+}

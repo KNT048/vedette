@@ -103,4 +103,22 @@ func TestNetworkdBlockReadsTheLinkStateOfSystemd(t *testing.T) {
 	if b := o.networkdBlock(h); b != "" {
 		t.Fatalf("a link networkd leaves alone: %q", b)
 	}
+	// networkd has not decided yet (the card is still being set up): configured until it says otherwise.
+	for _, st := range []string{"ADMIN_STATE=pending\n", "ADMIN_STATE=initialized\n", ""} {
+		put(t, root, "run/systemd/netif/links/3", st)
+		if b := o.networkdBlock(h); b != api.SpanBlockConfigured {
+			t.Fatalf("an unsettled link %q: %q", st, b)
+		}
+	}
+	// networkd runs but keeps no record of the card (just plugged in, the box still starting), or no index: configured.
+	if b := o.networkdBlock(HostIface{Name: "span1", Index: 9}); b != api.SpanBlockConfigured {
+		t.Fatalf("no record for the link: %q", b)
+	}
+	if b := o.networkdBlock(HostIface{Name: "span0"}); b != api.SpanBlockConfigured {
+		t.Fatalf("no index: %q", b)
+	}
+	o2, _ := newNetOps(t)
+	if b := o2.networkdBlock(h); b != api.SpanBlockConfigured {
+		t.Fatalf("no links directory at all: %q", b)
+	}
 }

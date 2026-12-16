@@ -2200,7 +2200,7 @@
     },
     "unmanaged": {
       "title": "Vedette does not change this box's network",
-      "foreign_netplan": "The server's own settings give it its address: {{files}}. Vedette shows the address and leaves it as it is; to change it, edit that file on the box. The time servers and the Box address are still set here.",
+      "foreign_netplan": "The server's own settings give it its address: <code>{{files}}</code>. Vedette shows the address and leaves it as it is; to change it, edit that file on the box. The time servers and the Box address are still set here.",
       "no_netplan": "The server sets its network with its own tools (it has no netplan). Vedette shows the address and leaves it as it is; to change it, use those tools on the box. The time servers and the Box address are still set here.",
       "unreadable": "Vedette cannot read the server's network settings as plain files, so it leaves the network as it is. The time servers and the Box address are still set here.",
       "info": "Vedette changes a box's network only when the installer handed it over: a box with one wired card on DHCP, installed with --network-handover. On this box the mirror (SPAN) port cannot be chosen here either.",

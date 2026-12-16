@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
@@ -304,7 +304,7 @@ function NotManagedNote({ u }: { u: NetUnmanaged | null }) {
   if (!u) return null
   return (
     <Notice tone="off" role="note" className="mb-4" title={t('network.unmanaged.title')} info={t('network.unmanaged.info')} data-testid="network-unmanaged">
-      {t(`network.unmanaged.${u.reason}`, { files: u.files.join(', ') })}
+      <Trans t={t} i18nKey={`network.unmanaged.${u.reason}`} values={{ files: u.files.join(', ') }} components={{ code: <code className="font-mono text-meta text-ink" /> }} />
     </Notice>
   )
 }

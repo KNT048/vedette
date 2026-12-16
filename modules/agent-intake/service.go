@@ -50,8 +50,8 @@ type Config struct {
 	Software observe.SoftwareSink // the inventory: the software list of a device
 	Approver observe.Approver     // the inventory: the enrolment approves the device a node reports on
 	Services observe.ServiceSink  // the inventory: the open ports a machine's agent reports (INV-22); nil: they are not recorded
-	Secrets *secrets.Store // the Wazuh password (purpose intake_wazuh.password)
-	Conn    *conn.Service  // the HTTPS client and address policy for the Wazuh server
+	Secrets  *secrets.Store       // the Wazuh password (purpose intake_wazuh.password)
+	Conn     *conn.Service        // the HTTPS client and address policy for the Wazuh server
 	// Schedules keeps the Wazuh pull's schedule in step with the connection form (core/schedule Service.SaveTx); nil: the form's interval is not stored.
 	Schedules interface {
 		SaveTx(ctx context.Context, tx *sql.Tx, key string, st coreschedule.Setting, by string) error

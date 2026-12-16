@@ -84,6 +84,11 @@ func (c *Client) NetApply(ctx context.Context, args api.NetApplyArgs, requestID,
 	return c.Run(ctx, api.CmdNetApply, args, requestID, actor)
 }
 
+// NetNTP runs net.ntp: the NTP servers alone.
+func (c *Client) NetNTP(ctx context.Context, servers []string, requestID, actor string) (api.Run, error) {
+	return c.Run(ctx, api.CmdNetNTP, api.NetNTPArgs{NTP: servers}, requestID, actor)
+}
+
 // NetConfirm runs net.confirm for the awaiting net.apply run runID.
 func (c *Client) NetConfirm(ctx context.Context, runID, requestID, actor string) (api.Run, error) {
 	return c.Run(ctx, api.CmdNetConfirm, api.NetRunArgs{RunID: runID}, requestID, actor)

@@ -9964,6 +9964,24 @@ func (s *CoreGetCoreNetworkOK) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -10376,6 +10394,53 @@ func (s CoreGetCoreNetworkOKSpanStatusVerdict) Validate() error {
 	case "no_link":
 		return nil
 	case "sensor_unreachable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CoreGetCoreNetworkOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CoreGetCoreNetworkOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -16994,6 +17059,24 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -17412,6 +17495,53 @@ func (s CorePostCoreNetworkBoxAddressForgetOKSpanStatusVerdict) Validate() error
 	}
 }
 
+func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePostCoreNetworkManagementConfirmOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -17527,6 +17657,24 @@ func (s *CorePostCoreNetworkManagementConfirmOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span_status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
 			Error: err,
 		})
 	}
@@ -17948,6 +18096,53 @@ func (s CorePostCoreNetworkManagementConfirmOKSpanStatusVerdict) Validate() erro
 	}
 }
 
+func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkManagementConfirmOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePostCoreNetworkManagementRevertOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -18063,6 +18258,24 @@ func (s *CorePostCoreNetworkManagementRevertOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span_status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
 			Error: err,
 		})
 	}
@@ -18478,6 +18691,53 @@ func (s CorePostCoreNetworkManagementRevertOKSpanStatusVerdict) Validate() error
 	case "no_link":
 		return nil
 	case "sensor_unreachable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkManagementRevertOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -23806,6 +24066,24 @@ func (s *CorePutCoreNetworkBoxAddressOK) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -24224,6 +24502,53 @@ func (s CorePutCoreNetworkBoxAddressOKSpanStatusVerdict) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkBoxAddressOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkInterfacesOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -24339,6 +24664,24 @@ func (s *CorePutCoreNetworkInterfacesOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span_status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
 			Error: err,
 		})
 	}
@@ -24760,6 +25103,53 @@ func (s CorePutCoreNetworkInterfacesOKSpanStatusVerdict) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkInterfacesOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkInterfacesOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkInterfacesReq) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -24933,6 +25323,24 @@ func (s *CorePutCoreNetworkManagementOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span_status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
 			Error: err,
 		})
 	}
@@ -25354,6 +25762,53 @@ func (s CorePutCoreNetworkManagementOKSpanStatusVerdict) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkManagementOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkManagementOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkManagementReq) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -25531,6 +25986,24 @@ func (s *CorePutCoreNetworkNtpOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span_status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
 			Error: err,
 		})
 	}
@@ -25952,6 +26425,53 @@ func (s CorePutCoreNetworkNtpOKSpanStatusVerdict) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkNtpOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkNtpOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkNtpReq) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -26112,6 +26632,24 @@ func (s *CorePutCoreNetworkSpanOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span_status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
 			Error: err,
 		})
 	}
@@ -26527,6 +27065,53 @@ func (s CorePutCoreNetworkSpanOKSpanStatusVerdict) Validate() error {
 	case "no_link":
 		return nil
 	case "sensor_unreachable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePutCoreNetworkSpanOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkSpanOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

@@ -15,8 +15,8 @@ const DROP = 'spamhaus-drop'
 /**
  * The last step of first-run setup (S-FEED-1, S-FEED-4): the box is already loading its feeds (it started before the wizard); this
  * step shows how far the data findings need has got, what it waits for and the latest pulls, as Nessus shows its first plugin download
- * and Greenbone its feed sync. It never traps the administrator: "Start using Vedette" lights up once the data is ready, and "Go in now"
- * is always there (an offline box keeps loading in the background; Home shows the same panel). Spamhaus DROP's switch and terms are
+ * and Greenbone its feed sync. It never traps the administrator: its one button, right under the progress, always goes on: "Go to Vedette now" while the
+ * data loads (an offline box keeps loading in the background; Home shows the same panel), "Start using Vedette" once it is ready. Spamhaus DROP's switch and terms are
  * here, since the box fetches it by default. Skipped when the feeds module is off.
  */
 export function SetupData({ onDone }: { onDone: () => void }) {
@@ -40,6 +40,11 @@ export function SetupData({ onDone }: { onDone: () => void }) {
       </div>
       <p className="mt-1 text-sm text-muted">{t('setupData.desc')}</p>
       <div className="mt-4">{readiness ? <ReadinessBody readiness={readiness} /> : <p className="text-sm text-muted" role="status">{t('row.fetching')}</p>}</div>
+      {/* one way on, always available and right under the progress: the load goes on in the background (Home shows the same panel) */}
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button variant="primary" aria-describedby={ready ? undefined : 'setup-data-why'} onClick={onDone}>{t(ready ? 'setupData.start' : 'setupData.goNow')}</Button>
+        {ready ? null : <span id="setup-data-why" className="text-meta text-muted">{t('setupData.goNowWhy')}</span>}
+      </div>
       {drop ? (
         <div className="mt-4 flex items-start gap-3 rounded-md border border-rule p-3 text-sm">
           <Switch id="setup-drop" checked={drop.enabled} pending={patch.isPending} failed={patch.isError} aria-label={t(drop.enabled ? 'row.disable' : 'row.enable', { name: drop.name })}
@@ -52,13 +57,6 @@ export function SetupData({ onDone }: { onDone: () => void }) {
           </span>
         </div>
       ) : sources.isError ? <p className="mt-4 text-meta text-danger">{t('setupData.loadFailed')}</p> : null}
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-        <Button variant="ghost" onClick={onDone}>{t('setupData.skip')}</Button>
-        <span className="grid justify-items-end gap-1">
-          <Button variant="primary" disabled={!ready} aria-describedby={ready ? undefined : 'setup-data-why'} onClick={onDone}>{t('setupData.start')}</Button>
-          {ready ? null : <span id="setup-data-why" className="text-meta text-muted">{t('setupData.startWhy')}</span>}
-        </span>
-      </div>
     </Card>
   )
 }

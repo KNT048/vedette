@@ -25,6 +25,7 @@ const CONTENT_TAG = /<(?!\/)(?!(?:p|span|div|strong|em|b|i|br|code|small|time|ul
 /** The named exceptions: file, the heading's text, and why it stays. */
 const ALLOWED: { file: string; heading: string; why: string }[] = [
   { file: 'features/core/parts.tsx', heading: "t('readOnly'", why: 'says the reader\'s role cannot change the section: a state of this page, not an explanation' },
+  { file: 'features/core/NetworkSection.tsx', heading: "t('network.unmanaged.title')", why: 'says this box\'s network is set outside Vedette and where: a state of this page, and the reason the controls below it are greyed out' },
   { file: 'features/scanning/EnginesTab.tsx', heading: "t('adminOnly')", why: 'says the reader\'s role cannot change the engines: a state of this page' },
   { file: 'features/scanning/SafetyTab.tsx', heading: "t('safety.adminOnly')", why: 'says the reader\'s role cannot change the settings: a state of this page' },
   { file: 'features/response/ApprovePage.tsx', heading: 't(`approve.state.', why: 'the state of an approval link (expired, used, decided): the whole answer of that page' },

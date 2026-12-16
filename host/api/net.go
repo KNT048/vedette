@@ -113,6 +113,27 @@ type NetState struct {
 	// nameserver lines of /run/systemd/resolve/resolv.conf and /etc/resolv.conf, without loopback stubs. An older host does not
 	// send the field.
 	Resolvers []string `json:"resolvers"`
+	// Unmanaged says why the host cannot change the box's network (net.apply would be refused with net_backend_unsupported);
+	// null when it can. An older host does not send it.
+	Unmanaged *NetUnmanaged `json:"unmanaged"`
+}
+
+// Why the host cannot change the box's network (NetUnmanaged.Reason).
+const (
+	NetUnmanagedNoNetplan      = "no_netplan"      // netplan is not installed (ifupdown, NetworkManager without netplan)
+	NetUnmanagedForeignNetplan = "foreign_netplan" // netplan holds files that are not the host's: the installer did not hand it over
+	NetUnmanagedUnreadable     = "unreadable"      // a netplan directory or the host's own file is not plain
+)
+
+// MaxNetUnmanagedFiles bounds NetUnmanaged.Files.
+const MaxNetUnmanagedFiles = 16
+
+// NetUnmanaged is the reason the host leaves the box's network alone, and the netplan files that are in its way.
+type NetUnmanaged struct {
+	Reason string `json:"reason"`
+	// Files are the netplan files that are not the host's, as full paths ("/etc/netplan/00-installer-config.yaml"), in the order
+	// netplan reads the directories, at most MaxNetUnmanagedFiles; [] for the other reasons.
+	Files []string `json:"files"`
 }
 
 // Commands of the network part (spec 6.5).
@@ -120,6 +141,8 @@ const (
 	CmdNetApply   = "net.apply"
 	CmdNetConfirm = "net.confirm"
 	CmdNetRevert  = "net.revert"
+	// CmdNetNTP sets only the NTP servers (chrony), on any box: it needs no netplan and no management configuration.
+	CmdNetNTP = "net.ntp"
 )
 
 // Refusal codes (HTTP 412) and run-ending codes of the network commands (spec 11).
@@ -171,6 +194,12 @@ type NetApplyArgs struct {
 	NTP []string `json:"ntp"`
 	// ConfirmTimeoutS is the confirm window of a management change, 30 to 600; 0 means 120.
 	ConfirmTimeoutS int `json:"confirm_timeout_s"`
+}
+
+// NetNTPArgs are the args of net.ntp: up to four IPv4 addresses or names added to the distribution's own chrony sources; empty
+// writes the default `pool pool.ntp.org` into vedette.sources (the same rule as NetApplyArgs.NTP).
+type NetNTPArgs struct {
+	NTP []string `json:"ntp"`
 }
 
 // NetRunArgs are the args of net.confirm and net.revert: the run that waits.

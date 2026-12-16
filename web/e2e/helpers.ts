@@ -75,7 +75,7 @@ export async function startClean(page: Page, org = 'Acme Test Ltd') {
 export async function finishSetup(page: Page) {
   await page.getByRole('button', { name: 'Finish setup' }).click()
   await page.getByRole('button', { name: 'Skip for now' }).click()
-  await page.getByRole('button', { name: /^Go in now/ }).click()
+  await page.getByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ }).click()
 }
 
 /** A clean box loads its threat data in the background for a while after setup; a spec that needs findings asks for the load

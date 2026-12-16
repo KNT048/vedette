@@ -233,13 +233,14 @@ type netOpts struct {
 // a gate that holds the read of state/net.
 type faultHost struct {
 	core.NetHost
-	stateCalls  atomic.Int32
-	hidePending atomic.Bool  // state/net says nothing waits although the run does
-	stateErr    atomic.Value // error
-	confirmErr  atomic.Value // error
-	getRunErr   atomic.Value // error
-	gate        chan struct{}
-	onState     func() // runs inside the read of state/net
+	stateCalls    atomic.Int32
+	hidePending   atomic.Bool  // state/net says nothing waits although the run does
+	hideUnmanaged atomic.Bool  // state/net says the host may write although a foreign netplan file appeared
+	stateErr      atomic.Value // error
+	confirmErr    atomic.Value // error
+	getRunErr     atomic.Value // error
+	gate          chan struct{}
+	onState       func() // runs inside the read of state/net
 }
 
 type errBox struct{ err error }
@@ -258,6 +259,9 @@ func (f *faultHost) StateNet(ctx context.Context) (api.NetState, error) {
 	st, err := f.NetHost.StateNet(ctx)
 	if f.hidePending.Load() {
 		st.Pending = nil
+	}
+	if f.hideUnmanaged.Load() {
+		st.Unmanaged = nil
 	}
 	return st, err
 }
@@ -724,8 +728,11 @@ func TestNetworkHostRefusalsAreMapped(t *testing.T) {
 	})
 	t.Run("the network files are not the installer's", func(t *testing.T) {
 		e := newNetEnv(t, netOpts{})
+		e.configured()
+		// A file appears after the state was read: the host's own Check still refuses (core's early answer missed it).
 		e.m.WriteRoot("etc/netplan/50-cloud-init.yaml", "network: {version: 2}\n")
-		r := e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true}))
+		e.fault.hideUnmanaged.Store(true)
+		r := e.admin.put("/core/network/management", nwBody(map[string]any{"address": "192.168.1.70", "confirm": true}))
 		wantStatus(t, r, 409, "net_backend_unsupported")
 		if !strings.Contains(jstr(r, "error", "message"), "network files were not set up by the Vedette installer") {
 			t.Errorf("message = %q", jstr(r, "error", "message"))
@@ -829,9 +836,68 @@ func TestNetworkSpanNeedsTheManagementAddressSavedFirst(t *testing.T) {
 	t.Parallel()
 	e := newNetEnv(t, netOpts{})
 	wantStatus(t, e.admin.put("/core/network/span", spanBody(nil)), 409, "management_not_set")
-	wantStatus(t, e.admin.put("/core/network/ntp", map[string]any{"mode": "custom", "servers": []any{"ntp.example.com"}}), 409, "management_not_set")
 	// Turning SPAN off when none is set needs no host call.
 	wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"enabled": false, "interface": nil})), 200)
+	// The time servers are chrony's: they need no management configuration.
+	r := e.admin.put("/core/network/ntp", map[string]any{"mode": "custom", "servers": []any{"ntp1.example.com"}})
+	wantOK(t, r, 200)
+	if fmt.Sprint(jval(r, "ntp", "servers")) != "[ntp1.example.com]" || len(e.m.Calls("netplan")) != 0 {
+		t.Errorf("NTP without a management configuration: %v, netplan %v", r.JSON["ntp"], e.m.Calls("netplan"))
+	}
+}
+
+// A box whose network the installer did not hand over (a fixed address typed at install time: the installer's own netplan file).
+// The page says so and names the file, every change of the network is refused before the host is asked, and the time servers
+// still save.
+func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.m.WriteRoot("etc/netplan/00-installer-config.yaml", "network: {version: 2}\n")
+	r := e.admin.get("/core/network")
+	wantOK(t, r, 200)
+	if jstr(r, "unmanaged", "reason") != "foreign_netplan" || fmt.Sprint(jval(r, "unmanaged", "files")) != "[/etc/netplan/00-installer-config.yaml]" {
+		t.Fatalf("unmanaged = %v", r.JSON["unmanaged"])
+	}
+	for _, c := range []struct {
+		p string
+		b any
+	}{
+		{"/core/network/management", nwBody(map[string]any{"confirm": true})},
+		{"/core/network/management", map[string]any{"mode": "dhcp", "confirm": true}},
+		{"/core/network/span", spanBody(nil)},
+		{"/core/network/interfaces", map[string]any{"roles": map[string]any{"eth0": "management", "eth1": "span", "eth2": "unused"}}},
+	} {
+		r := e.admin.put(c.p, c.b)
+		wantStatus(t, r, 409, "net_backend_unsupported")
+		if msg := jstr(r, "error", "message"); msg != "This box's network is set in /etc/netplan/00-installer-config.yaml, not by Vedette, so Vedette shows it and does not change it. Change it there." {
+			t.Errorf("%s message = %q", c.p, msg)
+		}
+	}
+	if len(e.actions()) != 0 || len(e.m.Calls("netplan")) != 0 {
+		t.Errorf("a refused change reached the host: audit %v, netplan %v", e.actions(), e.m.Calls("netplan"))
+	}
+	r = e.admin.put("/core/network/ntp", map[string]any{"mode": "custom", "servers": []any{"ntp1.example.com", "203.0.113.7"}})
+	wantOK(t, r, 200)
+	if fmt.Sprint(jval(r, "ntp", "servers")) != "[ntp1.example.com 203.0.113.7]" {
+		t.Errorf("NTP = %v", r.JSON["ntp"])
+	}
+	if got := e.actions(); !slices.Equal(got, []string{"network.ntp"}) || len(e.m.Calls("netplan")) != 0 {
+		t.Errorf("audit %v, netplan %v", got, e.m.Calls("netplan"))
+	}
+	wantOK(t, e.admin.put("/core/network/ntp", map[string]any{"mode": "default", "servers": []any{}}), 200)
+
+	// A box without netplan at all (ifupdown): said in other words.
+	e.m.RemoveRoot("usr/sbin/netplan")
+	e.clock.Advance(7 * time.Second)
+	r = e.admin.get("/core/network")
+	if jstr(r, "unmanaged", "reason") != "no_netplan" || len(getArr(r, "unmanaged", "files")) != 0 {
+		t.Fatalf("unmanaged = %v", r.JSON["unmanaged"])
+	}
+	r = e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true}))
+	wantStatus(t, r, 409, "net_backend_unsupported")
+	if !strings.Contains(jstr(r, "error", "message"), "by the server's own network tools (it has no netplan)") {
+		t.Errorf("message = %q", jstr(r, "error", "message"))
+	}
 }
 
 func TestNetworkInterfaceRoles(t *testing.T) {

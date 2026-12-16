@@ -274,11 +274,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   records by ID, when a CISA list load asked for them, right after nvd-kev; its whole-list pull last); `pull` runs every other feed,
   the CISA list first, then the distribution feeds. Whether a feed is pulled is decided in one place, `dueNow`, with the feed's row and
   the clock read when its turn comes (a feed pulled meanwhile by Fetch now is not pulled again); the lanes and `GET /feeds/sources`
-  (`state`, `next_at`) read the same decision. A request (`POST /feeds/fetch-all`, a CISA list's first load) lifts a feed's schedule and
+  (`state`, `next_at`) read the same decision; a feed whose last pull was good and that only waits for its source's floor is `ok` with
+  `next_at` the time the floor ends, never `waiting`. A request (`POST /feeds/fetch-all`, a CISA list's first load, a feed turned on or
+  given a new API key through `PUT /feeds/sources/{id}`, which also wakes the feed's lane) lifts a feed's schedule and
   back-off for one pull, never Spamhaus DROP's floor (INV-38), a wait NVD asked for, or the setup gate; Fetch all skips a feed fetched
   and up to date. The CISA list's first load (one `feeds.sync.baseline`, INV-36) leaves nvd-kev and cve-org to the heavy lane; every
   later load still pulls them before its events (pull), waiting for a pull of them the heavy lane is running and then asking again. Spamhaus DROP is never asked before first-run setup is complete
-  (`core_org.setup_complete`). `TestLanes_*`, `TestDueNow_RequestsAndHolds`, `TestFetchAll_AsksForWhatIsNotUpToDate`.
+  (`core_org.setup_complete`). `TestLanes_*`, `TestDueNow_RequestsAndHolds`, `TestFeedState_AFloorWithoutAGoodPullIsWaiting`, `TestFetchAll_AsksForWhatIsNotUpToDate`.
 - **INV-61** The first load of NVD's records reads NVD's copy on GitHub (`nvd_mirror.go`, `loadMirror`: fkie-cad/nvd-json-data-feeds
   `CVE-all.json.xz` and `CVE-all.meta`) instead of NVD's API, in two places only: the start of the first fill of a box that never pulled
   the feed (`freshFill`: no `recent` cursor yet; the exploited lists' records nvd-kev stored before it do not count, the copy never writes

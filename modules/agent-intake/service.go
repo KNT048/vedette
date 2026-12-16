@@ -340,8 +340,8 @@ func (s *Service) enrollTx(ctx context.Context, tx *sql.Tx, t tokenRow, in enrol
 	if oldKernelPkg == "" {
 		oldKernel = ""
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_osquery_nodes (id, token_id, node_key_hash, host_identifier, hostname, platform, osquery_version, enrolled_at, last_seen, last_call_at, call_every_s, kernel, kernel_package) VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, NULLIF(?, ''))`,
-		store.NewID("node"), t.id, hashHex(nodeKey), in.hostIdentifier, in.hostname, in.platform, in.osqueryVersion, ts, ts, ts, int64(every/time.Second), oldKernel, oldKernelPkg); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_osquery_nodes (id, token_id, node_key_hash, host_identifier, hostname, platform, osquery_version, enrolled_at, last_seen, last_call_at, run_since, call_every_s, kernel, kernel_package) VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`,
+		store.NewID("node"), t.id, hashHex(nodeKey), in.hostIdentifier, in.hostname, in.platform, in.osqueryVersion, ts, ts, ts, ts, int64(every/time.Second), oldKernel, oldKernelPkg); err != nil {
 		return "", fmt.Errorf("agentintake: insert node: %w", err)
 	}
 	if replaced && now.Sub(oldAt) < auditEnrollEvery { // one audit row per node per day (a flapping client must not fill core_audit)
@@ -536,7 +536,7 @@ func (s *Service) touch(ctx context.Context, n nodeRow, every, report time.Durat
 		report = n.reportEvery
 	}
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET last_seen = ?1, last_call_at = ?1, call_gap_s = coalesce(?2, call_gap_s), report_every_s = ?3 WHERE id = ?4`,
+		if _, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET run_since = `+runSinceSQL+`, last_seen = ?1, last_call_at = ?1, call_gap_s = coalesce(?2, call_gap_s), report_every_s = ?3 WHERE id = ?4`,
 			store.FormatTS(now), learned, int64(report/time.Second), n.id); err != nil {
 			return fmt.Errorf("agentintake: touch node: %w", err)
 		}

@@ -565,7 +565,7 @@ func (s *Service) markResult(ctx context.Context, n nodeRow, ip netip.Addr, mac 
 	ts := store.FormatTS(s.now())
 	gone := false
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
-		r, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET last_seen = ?1, last_call_at = ?1, last_result_at = ?1, call_gap_s = `+forgetSQL+` WHERE id = ?2`, ts, n.id)
+		r, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET run_since = `+runSinceSQL+`, last_seen = ?1, last_call_at = ?1, last_result_at = ?1, call_gap_s = `+forgetSQL+` WHERE id = ?2`, ts, n.id)
 		if err != nil {
 			return fmt.Errorf("agentintake: mark node: %w", err)
 		}

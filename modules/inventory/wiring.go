@@ -111,7 +111,8 @@ func (s *Service) DeviceRefs(ctx context.Context, ids []string) (map[string]Devi
 // or another reading the resolver keeps for matching (the same ID).
 type MatchSoftware struct {
 	ID, Display, Vendor, Product, Version, CPE string
-	// ReadName is the effective reading's own name (Resolution.ReadName) when Display is a person's name for the line; "" otherwise.
+	// ReadName is the effective reading's own name (Resolution.ReadName), which differs from Display when Display is a person's name for
+	// the line; "" on the other readings kept for matching, whose Display is their own name.
 	ReadName string
 	KevKeys                                    []string
 	// Source is the class of who read it (MK-2): "agent" (osquery, Wazuh, the box's package list), "manual" (a person's entry),

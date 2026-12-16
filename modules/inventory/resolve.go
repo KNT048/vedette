@@ -111,8 +111,8 @@ type Resolution struct {
 	// State is the line's state after the readings; Unmarked says a "not installed" mark ended (rule 5).
 	State    string
 	Unmarked bool
-	// ReadName is the effective reading's own name, kept when rule 3 shows the person's name for the line instead: facts the device
-	// states in its name (an ESXi build) are read from it by the matcher.
+	// ReadName is the effective reading's own name: the same as Effective.Display, except when rule 3 shows the person's name for the
+	// line instead. Facts the device states in its name (an ESXi build) are read from it by the matcher.
 	ReadName string
 }
 

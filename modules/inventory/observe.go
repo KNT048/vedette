@@ -1110,6 +1110,28 @@ func (s *Service) ReleaseAgents(ctx context.Context, agents []string) error {
 	})
 }
 
+// ReplaceAgent implements observe.AgentReplacer: the device bound to the agent from (a node agent-intake found dead, with a live node of
+// the same machine) and at address ip, the verified address of the live node's reports, is bound to to, in one statement, so it is
+// never left unbound for another agent to take or bound to a node about to be deleted. Nothing when no such device is bound to from or
+// when some device is already bound to to (that device is another row of the machine: a person decides). The agent's address is the
+// device's own, as bindAgent keeps it.
+func (s *Service) ReplaceAgent(ctx context.Context, from, to string, ip netip.Addr) (bool, error) {
+	if from == "" || to == "" || from == to || !ip.IsValid() {
+		return false, nil
+	}
+	moved := false
+	err := s.write(ctx, func(tx *sql.Tx, _ *outbox) error {
+		r, err := tx.ExecContext(ctx, `UPDATE inv_asset SET agent_key = ?1, agent_ip = ip WHERE agent_key = ?2 AND ip = ?3 AND NOT EXISTS (SELECT 1 FROM inv_asset WHERE agent_key = ?1)`, to, from, ip.String())
+		if err != nil {
+			return fmt.Errorf("inventory: replace an agent: %w", err)
+		}
+		n, _ := r.RowsAffected()
+		moved = n > 0
+		return nil
+	})
+	return moved, err
+}
+
 // AgentDevice implements observe.AgentDevices: the agent bound to the device id, its address and its MAC; found is false when
 // no device has that id. Read only.
 func (s *Service) AgentDevice(ctx context.Context, id string) (observe.AgentDevice, bool, error) {

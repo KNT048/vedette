@@ -338,7 +338,7 @@ detail is in its doc comment.
 - **INV-18, INV-19, INV-21** Readers that other modules use to decide (`DevicesOfKind`, `AssetIDs`, `AddressInUse`, `AddressMap`,
   `KnownMACs`, `AllDevices`, `BoxName`) read every row with no list limit, and return an error, never a short list.
 - **INV-33** The device list and the CSV export take the same filters; a list row carries counts, never the software lines.
-- **INV-39** `AgentDevice` gives agent-intake a device's agent key and addresses for "ask the agent now". `AgentBindings` gives, in one read, every device bound to an agent node (the agents list names the device each node reads).
+- **INV-39** `AgentDevice` gives agent-intake a device's agent key and addresses for "ask the agent now". `AgentBindings` gives, in one read, every device bound to an agent node (the agents list names the device each node reads). `ReplaceAgent(old, new, ip)` (`observe.AgentReplacer`, agent-intake INV-34) moves the device bound to the agent `old` and at the address `ip` to `new` in one UPDATE, only when no device is bound to `new`; it reports whether a device moved.
 
 ## Preconditions and postconditions
 

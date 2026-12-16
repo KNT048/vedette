@@ -20,6 +20,12 @@
 ## Modifying: `IssueToken(ctx, actor, name, ttlDays) (Token, secret string, error)` / `IssueTokenFor(..., device)` — 1 caller: `AdminHandlers.InventoryPostInventoryAgentsTokens` (through `IssueTokenFor`)
 - `device_id` (INV-26): the device's agent row shows the token under Show setup (`ReportState.Setup`, `setupToken`); merge moves it (`DeviceMerged`, registered in cmd/vedette `registerLifecycle`), delete clears it (foreign key).
 
+## Modifying: the replacement of a dead agent (`replace.go`, INV-34)
+- **inventory**: `observe.AgentReplacer` (`inventory.Service.ReplaceAgent`) rebinds a device from one agent key to another and nothing else; it never creates a device or touches observations.
+- **Prune** (`jobs.go`): shifts `last_seen` after a downtime, so the rule reads `last_call_at`; a change to what `last_call_at` means (`touch`, `markResult`) changes who counts as dead.
+- **Re-enrolment** (`enrollTx`): the same token and host name still replace the node at once; this rule is for another token. Changing either one's key (`UNIQUE(token_id, host_identifier)`) changes what counts as the same machine.
+- **Columns** `run_since` (set in `touch` and `markResult` by `runSinceSQL`, and at enrolment) and `replaced_at` (the 7-day guard against two agents replacing each other in a loop): a new place that records a call must use `runSinceSQL`, or the node's run is not seen to break after a downtime and a slower live agent can be replaced.
+
 ## Modifying: `DeviceDeleted` (core/lifecycle, INV-28)
 - **inventory** `DeleteDevice` with `?agent=stop` calls it inside its write; nothing is kept with the removal, so `Enroll` never refuses a machine for a past delete (`TestContract_RemovingADeviceWithAnAgent`).
 - The delete dialog's text (`web/src/features/inventory/DeleteDialog.tsx`, `delete.agentStopBody`) says which token goes: keep it in step with the rule "made for this device and no other node".

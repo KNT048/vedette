@@ -86,6 +86,28 @@
   itself within minutes unless it is uninstalled or the token is revoked (the delete dialog says so). `?agent=keep` changes nothing
   here. `TestContract_RemovingADeviceWithAnAgent`.
 
+- **INV-34** **A dead agent of the same machine is replaced by the live one** (`replace.go`). A machine that enrols again under another
+  token has two nodes, and the inventory keeps its device bound to the first node that read it. At a result post that carries an
+  `interfaces` answer (bound address and card of that very post), node N replaces node M, and M's device is rebound to N, when all
+  hold: the same `host_identifier` and `platform`; the same `bound_mac`, a burned-in card (locally administered bit clear; a private
+  address names no machine) and the same `bound_ip`, N's verified TCP address (the card is the node's own claim, only the address is
+  verified: a token holder who declares another machine's card from his own address replaces nothing; the inventory also moves only a
+  device at that address); N has called without a break since `run_since` (a break is a gap of more than three of its call intervals:
+  a box downtime, a machine that was off; `touch`, `markResult`; nodes that existed when the column was added start at their
+  enrolment), that is at least max(24 h, 3 x M's `call_every_s`) ago, and M's last real call (`last_call_at`, never `last_seen`, which
+  Prune moves forward after a downtime; a node with none is never replaced) is before `run_since`: M was silent the whole time the box
+  saw N calling, so after a downtime a slower live agent is never taken for dead; neither node took part in a replacement in the last
+  7 days (`replaced_at`, set on N: no ping-pong). Two agents that both call are both alive: nothing happens, however long they run. The
+  order is the inventory first (`observe.AgentReplacer.ReplaceAgent(old, new, ip)`: one UPDATE, only when no device is bound to N),
+  then M's deletion, N's `replaced_at` and the audit line in one transaction. If the deletion finds M called meanwhile, the device is
+  given back to M; if it fails, the device reads N and M is still listed, and the next report tries again: a device never points at a
+  deleted node and a live node never loses its device. When no device reads M, or N's device is another row, nothing is deleted. The
+  same token enrolling again is unchanged (`enrollTx`). Audit `inventory.agent_replaced`: "<host> enrolled again with token "<name>";
+  its earlier agent, silent for <n> days, was replaced." A failure is logged, never returned to the agent.
+  `TestContract_ADeadAgentOfTheSameMachineIsReplacedByTheLiveOne`, `TestContract_TwoLiveAgentsOfOneMachineReplaceNothing`,
+  `TestContract_ABoxBackAfterADowntimeReplacesNothing`, `TestContract_ACardClaimedFromAnotherAddressTakesNoDevice`,
+  `TestContract_ANodeThatCallsBeforeItsDeletionKeepsItsDevice`, `TestContract_AReplacementIsNotRepeatedWithinAWeek`.
+
 ## Preconditions (before calling)
 - **PRE-1** Creating a token / configuring Wazuh: admin role (`/inventory/agents*`).
 - **PRE-2** `PUT /inventory/agents/wazuh`: a trial login to the API succeeds **before** saving (`/test` checks without saving).

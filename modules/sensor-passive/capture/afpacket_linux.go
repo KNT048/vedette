@@ -64,7 +64,7 @@ func openPacket(iface string, lan bool) (Source, error) {
 		for i, in := range lanFilter {
 			prog[i] = unix.SockFilter{Code: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}
 		}
-		fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]} //nolint:gosec // a program of 14 instructions
+		fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]} //nolint:gosec // lanFilter: a few dozen instructions
 		if err := unix.SetsockoptSockFprog(fd, unix.SOL_SOCKET, unix.SO_ATTACH_FILTER, &fprog); err != nil {
 			return fail("kernel filter", err)
 		}

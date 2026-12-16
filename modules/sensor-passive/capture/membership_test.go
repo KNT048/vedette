@@ -282,6 +282,13 @@ func TestLanFilter(t *testing.T) {
 		{"SSDP answer with IP options", pktgen.Eth(box, pktgen.Router, 0x0800, withOptions), true},
 		{"browse (broadcast)", udpTo(pktgen.Bcast, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("192.168.10.255"), 138, 138, []byte{0x11, 0x02}), true},
 		{"IGMP query", generalQuery(pktgen.RouterIP), true},
+		{"WS-Discovery Hello to the group", udpTo(pktgen.MAC{0x01, 0x00, 0x5e, 0x7f, 0xff, 0xfa}, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("239.255.255.250"), 3702, 3702, []byte("<?xml")), true},
+		{"LLMNR (224.0.0.252)", udpTo(pktgen.MAC{0x01, 0x00, 0x5e, 0x00, 0x00, 0xfc}, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("224.0.0.252"), 50000, 5355, []byte{0, 1}), true},
+		{"IPv6 multicast (33:33)", pktgen.Eth(pktgen.MAC{0x33, 0x33, 0, 0, 0, 0xfb}, pktgen.PC, 0x86dd, make([]byte, 40)), true},
+		{"a flooded camera stream to 239.1.1.1", udpTo(pktgen.MAC{0x01, 0x00, 0x5e, 0x01, 0x01, 0x01}, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("239.1.1.1"), 5004, 5004, make([]byte, 1200)), false},
+		{"IPTV to 232.10.0.1", udpTo(pktgen.MAC{0x01, 0x00, 0x5e, 0x0a, 0x00, 0x01}, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("232.10.0.1"), 5000, 5000, make([]byte, 1316)), false},
+		{"another group next to the discovery one (239.255.255.251)", udpTo(pktgen.MAC{0x01, 0x00, 0x5e, 0x7f, 0xff, 0xfb}, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("239.255.255.251"), 37810, 37810, []byte{1}), false},
+		{"a group of 224.0.1.x (01:00:5e:00:01:xx)", udpTo(pktgen.MAC{0x01, 0x00, 0x5e, 0x00, 0x01, 0x81}, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("224.0.1.129"), 319, 319, []byte{1}), false},
 		{"a web request to the box", pktgen.TCPFrame(box, pktgen.PC, pktgen.PCIP, pktgen.BoxIP, 50000, 443, []byte("\x16\x03\x01")), false},
 		{"a DNS answer to the box", udpTo(box, pktgen.Router, pktgen.DNSIP, pktgen.BoxIP, 53, 40000, []byte{0, 1, 0x81, 0x80}), false},
 		{"a later fragment", fragment, false},
@@ -427,5 +434,41 @@ func TestTheGroupIsTheDiscoveryGroup(t *testing.T) {
 	t.Parallel()
 	if discoveryGroup != [4]byte{239, 255, 255, 250} {
 		t.Errorf("group %v", discoveryGroup)
+	}
+}
+
+// A card that went away and came back under its name has a new index, and the membership made on the old one is gone: it is made
+// again, even with a querier on the LAN (when nothing would ever renew it).
+func TestMembershipFollowsTheCardIndex(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	eth0 := card("eth0", "192.168.10.2/24")
+	eth0.Index = 3
+	g := &fakeGroup{}
+	r, err := New(Config{Link: newFakeLink(), Join: g.join,
+		Interfaces: func(context.Context) ([]Interface, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return []Interface{eth0}, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.setWant(Settings{Interface: "eth0"})
+	r.tendDiscovery(t.Context())
+	r.tendDiscovery(t.Context())
+	if g.joins() != 1 || g.closed() != 0 {
+		t.Fatalf("joins %v, closes %d with the same card", g.joined(), g.closed())
+	}
+	mu.Lock()
+	eth0.Index = 7 // unplugged and plugged again
+	mu.Unlock()
+	r.tendDiscovery(t.Context())
+	if g.joins() != 2 || g.closed() != 1 || g.members() != 1 {
+		t.Errorf("joins %v, closes %d, members %d after the card came back with a new index", g.joined(), g.closed(), g.members())
+	}
+	r.tendDiscovery(t.Context())
+	if g.joins() != 2 {
+		t.Errorf("joined again with the index unchanged: %v", g.joined())
 	}
 }

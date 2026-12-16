@@ -135,7 +135,7 @@ func osInterfaces(context.Context) ([]capture.Interface, error) {
 		if i.Flags&net.FlagLoopback != 0 || len(i.HardwareAddr) != 6 || sensorlink.VirtualIfaceName(i.Name) {
 			continue
 		}
-		c := capture.Interface{Name: i.Name, MAC: i.HardwareAddr.String(), Link: i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0}
+		c := capture.Interface{Name: i.Name, MAC: i.HardwareAddr.String(), Link: i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0, Index: i.Index}
 		c.RouteMetric, c.DefaultRoute = routes[i.Name]
 		if addrs, err := i.Addrs(); err == nil {
 			for _, a := range addrs {

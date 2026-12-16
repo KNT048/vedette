@@ -110,65 +110,106 @@ func checkNeverTransmits(t *testing.T) {
 			t.Errorf("%s has methods %v, want exactly %v: no capture type may have a write or send method", name, got, c.want)
 		}
 	}
-	allowedSyscall := []string{"AF_PACKET", "SOCK_RAW", "SOCK_CLOEXEC", "ETH_P_ALL", "Socket", "Bind", "SockaddrLinklayer",
-		"SOL_SOCKET", "SO_RCVTIMEO", "NsecToTimeval", "SetsockoptTimeval", "Recvfrom", "EAGAIN", "EINTR", "Close"}
-	// x/sys/unix only for receive-side socket options (the card's promiscuous or all-multicast membership, the kernel filter of the
-	// discovery card, skipping the box's own outgoing frames, reading the kernel's drop statistics), so no unsafe pointer is needed
-	allowedUnix := []string{"PacketMreq", "PACKET_MR_PROMISC", "PACKET_MR_ALLMULTI", "SetsockoptPacketMreq", "SOL_PACKET", "PACKET_ADD_MEMBERSHIP",
-		"SetsockoptInt", "PACKET_IGNORE_OUTGOING", "GetsockoptTpacketStats", "PACKET_STATISTICS",
-		"SockFilter", "SockFprog", "SetsockoptSockFprog", "SOL_SOCKET", "SO_ATTACH_FILTER"}
-	// the discovery membership, in its one file: an AF_INET datagram socket that joins and leaves 239.255.255.250 and is closed
-	membershipFile := filepath.Join("capture", "membership_linux.go")
-	membershipUnix := []string{"Socket", "AF_INET", "SOCK_DGRAM", "SOCK_CLOEXEC", "IPMreqn", "SetsockoptIPMreqn", "IPPROTO_IP",
-		"IP_ADD_MEMBERSHIP", "IP_DROP_MEMBERSHIP", "Close"}
 	seenMembership := false
 	for name, af := range sources(t) {
-		for _, imp := range af.Imports {
-			switch path := strings.Trim(imp.Path.Value, `"`); path {
-			case "net/http", "net/rpc", "net/smtp", "net/textproto", "crypto/tls", "os/exec", "golang.org/x/net/ipv4", "golang.org/x/net/ipv6", "golang.org/x/net/bpf":
-				t.Errorf("%s imports %s: the module must not be able to talk to a network", name, path)
-			}
+		problems, membership := transmitProblems(name, af)
+		for _, p := range problems {
+			t.Error(p)
 		}
-		for _, s := range selectors(af, "syscall") {
-			if !slices.Contains(allowedSyscall, s) {
-				t.Errorf("%s uses syscall.%s: only the receive-side calls are allowed", name, s)
-			}
-		}
-		for _, s := range selectors(af, "unix") {
-			switch {
-			case name == membershipFile && slices.Contains(membershipUnix, s):
-				seenMembership = true
-			case !slices.Contains(allowedUnix, s):
-				t.Errorf("%s uses unix.%s: only the audited receive-side calls, and the membership's in %s, are allowed", name, s, membershipFile)
-			}
-		}
-		for _, s := range selectors(af, "net") {
-			if s != "InterfaceByName" {
-				t.Errorf("%s uses net.%s: only net.InterfaceByName (a lookup) is allowed", name, s)
-			}
-		}
-		for _, s := range selectors(af, "os") {
-			if s == "NewFile" {
-				t.Errorf("%s uses os.NewFile: a descriptor must not become a writable file", name)
-			}
-		}
-		ast.Inspect(af, func(n ast.Node) bool {
-			if se, ok := n.(*ast.SelectorExpr); ok && slices.Contains([]string{"Sendto", "Sendmsg", "SendmsgN", "Sendfile", "WriteTo", "WriteMsgUDP", "WriteToUDP", "Connect", "Listen"}, se.Sel.Name) {
-				t.Errorf("%s calls %s", name, se.Sel.Name)
-			}
-			// every bind is the capture socket's link-layer bind: nothing binds an IP address or a port
-			if call, ok := n.(*ast.CallExpr); ok {
-				if se, ok := call.Fun.(*ast.SelectorExpr); ok && se.Sel.Name == "Bind" {
-					if len(call.Args) != 2 || !isLinkLayer(call.Args[1]) {
-						t.Errorf("%s binds something that is not a link-layer address", name)
-					}
-				}
-			}
-			return true
-		})
+		seenMembership = seenMembership || membership
 	}
 	if !seenMembership {
 		t.Errorf("%s does not hold the membership any more: update this test", membershipFile)
+	}
+}
+
+var (
+	allowedSyscall = []string{"AF_PACKET", "SOCK_RAW", "SOCK_CLOEXEC", "ETH_P_ALL", "Socket", "Bind", "SockaddrLinklayer",
+		"SOL_SOCKET", "SO_RCVTIMEO", "NsecToTimeval", "SetsockoptTimeval", "Recvfrom", "EAGAIN", "EINTR", "Close"}
+	// x/sys/unix only for receive-side socket options (the card's promiscuous or all-multicast membership, the kernel filter of the
+	// discovery card, skipping the box's own outgoing frames, reading the kernel's drop statistics), so no unsafe pointer is needed
+	allowedUnix = []string{"PacketMreq", "PACKET_MR_PROMISC", "PACKET_MR_ALLMULTI", "SetsockoptPacketMreq", "SOL_PACKET", "PACKET_ADD_MEMBERSHIP",
+		"SetsockoptInt", "PACKET_IGNORE_OUTGOING", "GetsockoptTpacketStats", "PACKET_STATISTICS",
+		"SockFilter", "SockFprog", "SetsockoptSockFprog", "SOL_SOCKET", "SO_ATTACH_FILTER"}
+	// the discovery membership, in its one file: an AF_INET datagram socket that joins and leaves 239.255.255.250 and is closed
+	membershipFile = filepath.Join("capture", "membership_linux.go")
+	membershipUnix = []string{"Socket", "AF_INET", "SOCK_DGRAM", "SOCK_CLOEXEC", "IPMreqn", "SetsockoptIPMreqn", "IPPROTO_IP",
+		"IP_ADD_MEMBERSHIP", "IP_DROP_MEMBERSHIP", "Close"}
+	// guardedImports are checked by their package name, so they may not be imported under another name, or with a dot (which would
+	// hide every call from the selector checks).
+	guardedImports = map[string]string{"syscall": "syscall", "golang.org/x/sys/unix": "unix", "net": "net", "os": "os"}
+)
+
+// transmitProblems is checkNeverTransmits for one file: what it finds wrong, and whether the file holds the membership.
+func transmitProblems(name string, af *ast.File) (problems []string, membership bool) {
+	bad := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
+	for _, imp := range af.Imports {
+		path := strings.Trim(imp.Path.Value, `"`)
+		switch {
+		case slices.Contains([]string{"net/http", "net/rpc", "net/smtp", "net/textproto", "crypto/tls", "os/exec"}, path),
+			strings.HasPrefix(path, "golang.org/x/net/"):
+			bad("%s imports %s: the module must not be able to talk to a network", name, path)
+		case guardedImports[path] != "" && imp.Name != nil && imp.Name.Name != guardedImports[path]:
+			bad("%s imports %s as %q: these packages are checked by name and must keep it", name, path, imp.Name.Name)
+		}
+	}
+	for _, s := range selectors(af, "syscall") {
+		if !slices.Contains(allowedSyscall, s) {
+			bad("%s uses syscall.%s: only the receive-side calls are allowed", name, s)
+		}
+	}
+	for _, s := range selectors(af, "unix") {
+		switch {
+		case name == membershipFile && slices.Contains(membershipUnix, s):
+			membership = true
+		case !slices.Contains(allowedUnix, s):
+			bad("%s uses unix.%s: only the audited receive-side calls, and the membership's in %s, are allowed", name, s, membershipFile)
+		}
+	}
+	for _, s := range selectors(af, "net") {
+		if s != "InterfaceByName" {
+			bad("%s uses net.%s: only net.InterfaceByName (a lookup) is allowed", name, s)
+		}
+	}
+	for _, s := range selectors(af, "os") {
+		if s == "NewFile" {
+			bad("%s uses os.NewFile: a descriptor must not become a writable file", name)
+		}
+	}
+	ast.Inspect(af, func(n ast.Node) bool {
+		if se, ok := n.(*ast.SelectorExpr); ok && slices.Contains([]string{"Sendto", "Sendmsg", "SendmsgN", "Sendfile", "WriteTo", "WriteMsgUDP", "WriteToUDP", "Connect", "Listen"}, se.Sel.Name) {
+			bad("%s calls %s", name, se.Sel.Name)
+		}
+		// every bind is the capture socket's link-layer bind: nothing binds an IP address or a port
+		if call, ok := n.(*ast.CallExpr); ok {
+			if se, ok := call.Fun.(*ast.SelectorExpr); ok && se.Sel.Name == "Bind" {
+				if len(call.Args) != 2 || !isLinkLayer(call.Args[1]) {
+					bad("%s binds something that is not a link-layer address", name)
+				}
+			}
+		}
+		return true
+	})
+	return problems, membership
+}
+
+// The checks of INV-1 cannot be dodged by importing a guarded package under another name or with a dot.
+func TestContract_INV1_RenamedImportsAreCaught(t *testing.T) {
+	t.Parallel()
+	for name, src := range map[string]string{
+		"renamed unix":    "package capture\nimport u \"golang.org/x/sys/unix\"\nfunc f(fd int) { _, _ = u.Write(fd, nil) }\n",
+		"renamed net":     "package capture\nimport n \"net\"\nfunc f() { c, _ := n.ListenUDP(\"udp\", nil); _ = c }\n",
+		"dot net":         "package capture\nimport . \"net\"\nfunc f() { c, _ := DialUDP(\"udp\", nil, nil); _, _ = c.Write(nil) }\n",
+		"renamed syscall": "package capture\nimport s \"syscall\"\nfunc f(fd int) { _, _ = s.Write(fd, nil) }\n",
+		"x/net":           "package capture\nimport \"golang.org/x/net/icmp\"\nvar _ icmp.Message\n",
+	} {
+		af, err := parser.ParseFile(token.NewFileSet(), "x.go", src, 0)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if problems, _ := transmitProblems(filepath.Join("capture", "x.go"), af); len(problems) == 0 {
+			t.Errorf("%s: not caught", name)
+		}
 	}
 }
 

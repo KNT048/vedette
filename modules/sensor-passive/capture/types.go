@@ -92,6 +92,9 @@ type Interface struct {
 	// of those. They choose the discovery card while the listened card is a SPAN port (discoveryCard); not in the heartbeat.
 	DefaultRoute bool
 	RouteMetric  uint32
+	// Index is the kernel's index of the card (0: not known). A card unplugged and plugged again (a USB card, a driver reload)
+	// comes back under its name with a new index, and a group membership made on the old one is gone; not in the heartbeat.
+	Index int
 }
 
 // MetaKind names the kind of a SPAN metadata item.

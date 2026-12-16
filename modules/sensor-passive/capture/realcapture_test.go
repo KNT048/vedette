@@ -27,6 +27,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/net/bpf"
+
 	"github.com/knt048/vedette/core/observe"
 )
 
@@ -65,6 +67,18 @@ func TestRealCaptureBeforeAfter(t *testing.T) {
 		cfg.OwnIPs, cfg.OwnPrefixes = append(cfg.OwnIPs, pf.Addr()), append(cfg.OwnPrefixes, pf)
 	}
 	span, lan := readAll(t, spanPath, false), readAll(t, lanPath, true)
+	// the recording of the LAN card is unfiltered: keep what the kernel filter of OpenLAN keeps
+	var prog []bpf.Instruction
+	for _, in := range lanFilter {
+		prog = append(prog, bpf.RawInstruction{Op: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}.Disassemble())
+	}
+	vm, err := bpf.NewVM(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded := len(lan)
+	lan = slices.DeleteFunc(lan, func(p Packet) bool { n, err := vm.Run(p.Data); return err != nil || n == 0 })
+	t.Logf("LAN card: %d frames recorded, %d through the kernel filter", recorded, len(lan))
 	both := append(slices.Clone(span), lan...)
 	sort.SliceStable(both, func(i, j int) bool { return both[i].At.Before(both[j].At) })
 	end := both[len(both)-1].At.Add(time.Minute)

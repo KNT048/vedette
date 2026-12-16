@@ -173,6 +173,7 @@ func firstInternal(cards []Interface, name string) netip.Addr {
 // discovery is the Runner's membership (Runner.dmu).
 type discovery struct {
 	card            string
+	index           int        // the card's index when it was joined (0: not known)
 	m               Membership // nil: not a member
 	joined, renewed time.Time
 	said            string // what the log last said about the discovery card, so that it says it once per change
@@ -182,9 +183,9 @@ type discovery struct {
 func (r *Runner) setWant(st Settings) { r.mu.Lock(); r.want = st; r.mu.Unlock() }
 
 // tendDiscovery makes the membership match what Run follows and the machine's cards: joined on the discovery card while the module
-// is on and a card is listened on, moved when that card changes, ended otherwise; renewed when no querier is heard. A settings
-// change that keeps the card (other filters, SPAN on or off) keeps the membership. Called by Run when the settings change and by
-// discoveryLoop every beat.
+// is on and a card is listened on, moved when that card changes, made again when it comes back with another kernel index, ended
+// otherwise; renewed when no querier is heard. A settings change that keeps the card (other filters, SPAN on or off) keeps the
+// membership. Called by Run when the settings change and by discoveryLoop every beat.
 func (r *Runner) tendDiscovery(ctx context.Context) {
 	if r.join == nil {
 		return
@@ -214,7 +215,8 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 		}
 		return
 	}
-	if r.disc.m != nil && r.disc.card == card {
+	index := cardIndex(cards, card)
+	if r.disc.m != nil && r.disc.card == card && (index == 0 || r.disc.index == 0 || index == r.disc.index) {
 		frame, query := r.heard.times()
 		if renewDue(now, r.disc.joined, r.disc.renewed, frame, query) {
 			if err := r.disc.m.Renew(); err != nil {
@@ -237,11 +239,22 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 		}
 		return
 	}
-	r.disc.card, r.disc.m, r.disc.joined, r.disc.renewed = card, m, now, now
+	r.disc.card, r.disc.index, r.disc.m, r.disc.joined, r.disc.renewed = card, index, m, now, now
 	if r.disc.said != "on:"+card {
 		r.disc.said = "on:" + card
 		r.log.InfoContext(ctx, "sensor-passive: discovery on the box's own card", "card", card, "address", firstInternal(cards, card).String())
 	}
+}
+
+// cardIndex is the kernel index the list gives the named card, 0 when it gives none. A membership is made on an index: the same
+// name with another index is a card that went away and came back, and the membership must be made again.
+func cardIndex(cards []Interface, name string) int {
+	for _, c := range cards {
+		if c.Name == name {
+			return c.Index
+		}
+	}
+	return 0
 }
 
 // leaveDiscovery ends the membership at once (module off, Run returning).

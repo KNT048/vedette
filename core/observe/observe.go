@@ -205,10 +205,10 @@ type AgentReleaser interface {
 }
 
 // AgentReplacer moves the device bound to a dead agent over to the live agent of the same machine (agent-intake's replacement of a
-// silent node, replace.go): in one write, the device bound to old and at address ip is bound to new instead, unless some device is
-// already bound to new. moved says a device was rebound. Optional: the inventory implements it next to AgentReleaser.
+// silent node, replace.go): in one write, the device bound to from and at address ip is bound to to instead, unless some device is
+// already bound to to. moved says a device was rebound. Optional: the inventory implements it next to AgentReleaser.
 type AgentReplacer interface {
-	ReplaceAgent(ctx context.Context, old, new string, ip netip.Addr) (moved bool, err error)
+	ReplaceAgent(ctx context.Context, from, to string, ip netip.Addr) (moved bool, err error)
 }
 
 // AgentDevice is what the inventory knows of one device for the agents that report on it: the agent bound to it (AssetHint.Agent,

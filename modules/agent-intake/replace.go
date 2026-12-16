@@ -140,7 +140,7 @@ func (s *Service) deleteReplaced(ctx context.Context, rep observe.AgentReplacer,
 			return fmt.Errorf("agentintake: mark the replacement: %w", err)
 		}
 		return s.auditTx(ctx, tx, systemActor, auditReplaced, n.hostID,
-			fmt.Sprintf("%s enrolled again with token %q; its earlier agent, silent since %s, was replaced.", n.hostID, token, m.lastCall.UTC().Format("2006-01-02 15:04 UTC")))
+			fmt.Sprintf("%s enrolled again with token %q; its earlier agent, silent for %s, was replaced.", n.hostID, token, silentFor(now.Sub(m.lastCall))))
 	})
 	if err != nil || deleted {
 		if err != nil { // the device already reads n and m is still listed; the next report tries the deletion again
@@ -163,4 +163,14 @@ func burnedIn(mac string) bool {
 	}
 	first, err := strconv.ParseUint(mac[:2], 16, 8)
 	return err == nil && first&0x02 == 0
+}
+
+// silentFor says how long a replaced agent was silent, in whole days (at least one: the rule needs 24 hours), so the audit line needs
+// no time zone.
+func silentFor(d time.Duration) string {
+	days := int(d / (24 * time.Hour))
+	if days <= 1 {
+		return "1 day"
+	}
+	return fmt.Sprintf("%d days", days)
 }

@@ -103,7 +103,7 @@
   given back to M; if it fails, the device reads N and M is still listed, and the next report tries again: a device never points at a
   deleted node and a live node never loses its device. When no device reads M, or N's device is another row, nothing is deleted. The
   same token enrolling again is unchanged (`enrollTx`). Audit `inventory.agent_replaced`: "<host> enrolled again with token "<name>";
-  its earlier agent, silent since <time>, was replaced." A failure is logged, never returned to the agent.
+  its earlier agent, silent for <n> days, was replaced." A failure is logged, never returned to the agent.
   `TestContract_ADeadAgentOfTheSameMachineIsReplacedByTheLiveOne`, `TestContract_TwoLiveAgentsOfOneMachineReplaceNothing`,
   `TestContract_ABoxBackAfterADowntimeReplacesNothing`, `TestContract_ACardClaimedFromAnotherAddressTakesNoDevice`,
   `TestContract_ANodeThatCallsBeforeItsDeletionKeepsItsDevice`, `TestContract_AReplacementIsNotRepeatedWithinAWeek`.

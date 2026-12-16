@@ -1,10 +1,10 @@
 {
- "_about": "#910 phase 1 (PR 3): the operating systems network gear states about itself, each one the software the matcher compares (modules/findings networkos.go, INV-4c). One row per OS: statement = the whole OS value as Vedette records it (capture.ParseSysDesc for sysDescr/LLDP, sensor-active for the FortiGate ENTITY-MIB firmware), group 1 its version; the statement that counts is the device's own answer to Vedette's SNMP read of its address, which always wins; lldp_oui (Junos only: the EX4200 states its OS only over LLDP) also reads an LLDP statement when there is no SNMP answer and the device's MAC at its address has that IEEE vendor (review r1 H1 of #919); scheme = how the version orders against NVD: junos (maintenance trains, junosEval), dotted (numbers, an optional letter: generic comparison), none (not orderable, classic Cisco IOS 15.2(4)M3: never compared, listed as not comparable); cpe = NVD part:vendor:product; kev_keys = the CISA KEV vendor|product keys (lower case) that name this OS, with the vendor's Multiple Products. A version the scheme cannot read gives a not-comparable row too. Order matters: the first row whose statement matches wins (IOS XE before IOS). Checked by TestNetworkOS_DataIsValid against kev-products.json.",
+ "_about": "The operating systems network gear states about itself, each one the software the matcher compares (modules/findings networkos.go, INV-4c). One row per OS: statement = the whole OS value as Vedette records it (capture.ParseSysDesc for sysDescr/LLDP/CDP, the MNDP and CDP readers for RouterOS, sensor-active for the FortiGate ENTITY-MIB firmware), group 1 its version. Which statement counts: the device's own answer to Vedette's SNMP read of its address always, and it always wins. card_ouis (IEEE organisation names of content/oui, compared without case; a vendor may be registered under several spellings) also lets the device's own discovery announcement count (LLDP, CDP or MNDP, source passive) when there is no SNMP answer and the card a sighting confirmed at the device's address (inventory ip_mac) carries one of them; no confirmed card, or a row without card_ouis: the announcement never counts. Of the announcements that count, inventory takes the lowest version stated within 24 hours of the newest one (a forged newer version never closes a finding; a real upgrade shows once the older version has not been stated for 24 hours). closed_platform = the OS hosts no container or third-party system behind its management address, so its statement also rules out a CVE limited to other systems on the device's scan-seen software (findings networkStated); only an OS that cannot host one sets it (Junos; Junos OS Evolved is excluded by name). scheme = how the version orders against NVD: junos (maintenance trains, junosEval), dotted (numbers, an optional letter: generic comparison), none (not orderable, classic Cisco IOS 15.2(4)M3: never compared, listed as not comparable); cpe = NVD part:vendor:product; kev_keys = the CISA KEV vendor|product keys (lower case) that name this OS, with the vendor's Multiple Products. A version the scheme cannot read gives a not-comparable row too. Order matters: the first row whose statement matches wins (IOS XE before IOS). Checked by TestNetworkOS_DataIsValid against kev-products.json and the OUI table.",
  "os": [
   {
    "display": "Juniper Junos OS", "vendor": "Juniper", "product": "Junos OS", "cpe": "o:juniper:junos",
    "statement": "(?i)^\\s*junos(?:\\s+os)?\\s+(\\d{1,2}\\.\\d{1,2}(?:[rf]\\d{1,3}(?:-s\\d{1,3})?|x\\d{1,3}-d\\d{1,4})(?:\\.\\d{1,4})?)\\s*$",
-   "lldp_oui": "Juniper Networks", "scheme": "junos",
+   "card_ouis": ["Juniper Networks"], "closed_platform": true, "scheme": "junos",
    "kev_keys": ["juniper|junos os"]
   },
   {
@@ -16,8 +16,14 @@
   {
    "display": "Cisco IOS XE", "vendor": "Cisco", "product": "IOS XE", "cpe": "o:cisco:ios_xe",
    "statement": "^Cisco IOS XE (\\S{1,40})$",
-   "scheme": "dotted",
+   "card_ouis": ["Cisco Systems, Inc", "Cisco Systems Inc"], "scheme": "dotted",
    "kev_keys": ["cisco|ios xe software", "cisco|ios xe web ui", "cisco|cisco ios xe web ui", "cisco|ios and ios xe", "cisco|ios and ios xe software", "cisco|ios software and cisco ios xe software", "cisco|ios, ios xr, and ios xe", "cisco|ios, xr, and xe software", "cisco|multiple products"]
+  },
+  {
+   "display": "Cisco IOS XR", "vendor": "Cisco", "product": "IOS XR", "cpe": "o:cisco:ios_xr",
+   "statement": "^Cisco IOS XR (\\d{1,2}(?:\\.\\d{1,3}){1,3})$",
+   "card_ouis": ["Cisco Systems, Inc", "Cisco Systems Inc"], "scheme": "dotted",
+   "kev_keys": ["cisco|ios xr", "cisco|ios, ios xr, and ios xe", "cisco|ios, xr, and xe software", "cisco|multiple products"]
   },
   {
    "display": "Cisco IOS", "vendor": "Cisco", "product": "IOS", "cpe": "o:cisco:ios",
@@ -28,8 +34,14 @@
   {
    "display": "MikroTik RouterOS", "vendor": "MikroTik", "product": "RouterOS", "cpe": "o:mikrotik:routeros",
    "statement": "^RouterOS (\\S{1,40})$",
-   "scheme": "dotted",
+   "card_ouis": ["Routerboard.com"], "scheme": "dotted",
    "kev_keys": ["mikrotik|routeros", "mikrotik|multiple products"]
+  },
+  {
+   "display": "Arista EOS", "vendor": "Arista", "product": "EOS", "cpe": "o:arista:eos",
+   "statement": "^Arista EOS (\\d{1,2}(?:\\.\\d{1,3}){1,3}[A-Za-z]{0,2})$",
+   "card_ouis": ["Arista Networks", "Arista Networks, Inc.", "Arista Network, Inc."], "scheme": "dotted",
+   "kev_keys": ["arista|extensible operating system"]
   }
  ]
 }

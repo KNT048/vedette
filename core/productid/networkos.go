@@ -1,18 +1,22 @@
 package productid
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"net"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
+	"github.com/knt048/vedette/content/oui"
 )
 
-// The operating systems network gear states about itself (content/catalog/network-os.json: Junos, FortiOS, Cisco IOS XE and IOS,
-// RouterOS): each is a product of the catalogue, so the OS a device states is a software line like any other, with the product's
-// exploited-list keys and its NVD name.
+// The operating systems network gear states about itself (content/catalog/network-os.json: Junos, FortiOS, Cisco IOS XE, IOS XR and
+// IOS, RouterOS, Arista EOS): each is a product of the catalogue, so the OS a device states is a software line like any other, with
+// the product's exploited-list keys and its NVD name.
 
 // netOS is one row of network-os.json.
 type netOS struct {
@@ -21,7 +25,7 @@ type netOS struct {
 	Product   string   `json:"product"`
 	CPE       string   `json:"cpe"`
 	Statement string   `json:"statement"`
-	LLDPOUI   string   `json:"lldp_oui"`
+	CardOUIs  []string `json:"card_ouis"`
 	Scheme    string   `json:"scheme"`
 	KevKeys   []string `json:"kev_keys"`
 	re        *regexp.Regexp
@@ -78,23 +82,168 @@ func loadNetOS(c *catalogue, data []byte) ([]netOS, error) {
 	return f.OS, nil
 }
 
-// StatedOS reads the operating system a network device states (its SNMP system description, or for some its LLDP description, as
-// the inventory records it: "JUNOS 15.1R7.9", "FortiOS 7.0.1"): the product, the version the statement gives, and the IEEE vendor
-// whose network card must carry an LLDP statement of it ("" when only an SNMP answer counts). ok is false when no row reads it.
+// Statement is an OS a network device states about itself, as one row of network-os.json reads it.
+type Statement struct {
+	Product Product // the catalogue's product, with the row's display
+	Version string  // the version the statement gives ("15.1R7.9", "7.25.2")
+	// CardOUIs are the IEEE organisation names of the card the device's own announcement (LLDP, CDP, MNDP) must come with to count;
+	// nil when only its answer to Vedette's SNMP read counts.
+	CardOUIs []string
+	row      int    // the row's index: two statements order only under one row
+	scheme   string // how the row's versions order (Orderable, Compare)
+}
+
+// ReadStatement reads the operating system a network device states (its SNMP system description, or its LLDP, CDP or MNDP
+// announcement, as the inventory records it: "JUNOS 15.1R7.9", "FortiOS 7.0.1", "RouterOS 7.25.2"). ok is false when no row reads it.
 // The first row whose statement matches decides.
-func StatedOS(text string) (p Product, version, lldpVendor string, ok bool) {
+func ReadStatement(text string) (s Statement, ok bool) {
 	if len(text) > maxName {
-		return Product{}, "", "", false
+		return Statement{}, false
 	}
-	for _, r := range netOSRows {
+	for i, r := range netOSRows {
 		m := r.re.FindStringSubmatch(text)
 		if m == nil {
 			continue
 		}
-		e := cat.byKey[r.key]
-		p = e.p
+		p := cat.byKey[r.key].p
 		p.Display = r.Display
-		return p, m[1], r.LLDPOUI, true
+		return Statement{Product: p, Version: m[1], CardOUIs: r.CardOUIs, row: i, scheme: r.Scheme}, true
 	}
-	return Product{}, "", "", false
+	return Statement{}, false
+}
+
+// OnCard says whether the device's own announcement of this OS counts on the device whose address a sighting confirmed with card
+// mac (inventory ip_mac): the row names the card's maker (CardVouches). A row without card_ouis never lets an announcement count.
+func (s Statement) OnCard(mac string) bool { return CardVouches(s.CardOUIs, mac) }
+
+// CardVouches says whether mac ("3c:8a:b0:9c:85:ff") carries an OUI the IEEE table (content/oui) assigns to one of ouis, compared
+// without case. No MAC, a MAC that does not parse, a private MAC (no vendor) or an empty list: false. This is the one card check of
+// a device's own OS announcement: findings and inventory both read it.
+func CardVouches(ouis []string, mac string) bool {
+	if len(ouis) == 0 || mac == "" {
+		return false
+	}
+	hw, err := net.ParseMAC(mac)
+	if err != nil || len(hw) != 6 {
+		return false
+	}
+	v, ok := oui.Lookup([6]byte(hw))
+	return ok && slices.ContainsFunc(ouis, func(o string) bool { return strings.EqualFold(o, v) })
+}
+
+// The version schemes of network-os.json (findings networkos.go orders them against NVD the same way).
+const (
+	schemeJunos  = "junos"
+	schemeDotted = "dotted"
+)
+
+// dottedVer is a version the dotted scheme orders: two to four numbers and an optional letter ("17.3.1a", "4.28.6.1M"), after an
+// optional "v"; lower case.
+var dottedVer = regexp.MustCompile(`^v?(\d{1,4}(?:\.\d{1,4}){1,3})([a-z])?$`)
+
+// junosVer is a Junos version: release, then R or F with its number and service release, or an X train with its D release; then an
+// optional build. Lower case.
+var junosVer = regexp.MustCompile(`^(\d{1,2})\.(\d{1,2})(?:([rf])(\d{1,3})(?:-s(\d{1,3}))?|x(\d{1,3})-d(\d{1,4}))(?:\.\d{1,4})?$`)
+
+// Orderable says whether the row's scheme orders the statement's version against NVD's (junos, dotted); a version of scheme none
+// ("15.2(4)M3") or one the scheme does not read ("7.14rc1") is not.
+func (s Statement) Orderable() bool {
+	_, ok := s.order()
+	return ok
+}
+
+// order is the version as numbers to compare and the train they compare within ("" for dotted; "r", "f" or "x<n>" for Junos, whose
+// trains of one release do not order against each other).
+func (s Statement) order() (orderKey, bool) {
+	v := strings.ToLower(strings.TrimSpace(s.Version))
+	num := func(x string) uint64 {
+		n, _ := strconv.ParseUint(x, 10, 64) // at most 4 digits, by the patterns
+		return n
+	}
+	switch s.scheme {
+	case schemeDotted:
+		m := dottedVer.FindStringSubmatch(v)
+		if m == nil {
+			return orderKey{}, false
+		}
+		var k orderKey
+		for _, p := range strings.Split(m[1], ".") {
+			k.nums = append(k.nums, num(p))
+		}
+		if m[2] != "" {
+			k.letter = m[2][0] - 'a' + 1
+		}
+		return k, true
+	case schemeJunos:
+		m := junosVer.FindStringSubmatch(v)
+		if m == nil {
+			return orderKey{}, false
+		}
+		k := orderKey{release: [2]uint64{num(m[1]), num(m[2])}, junos: true}
+		if m[3] != "" {
+			k.train, k.nums = m[3], []uint64{num(m[4]), num(m[5])}
+		} else {
+			k.train, k.nums = "x"+m[6], []uint64{num(m[7])}
+		}
+		return k, true
+	}
+	return orderKey{}, false
+}
+
+// orderKey is a version as Statement.Compare orders it.
+type orderKey struct {
+	junos   bool
+	release [2]uint64 // Junos: "15.1"
+	train   string    // Junos: "r", "f", "x49"
+	nums    []uint64  // dotted: its numbers; Junos: the R/F number and service release, or the D release
+	letter  byte      // dotted: 0 none, 1 "a" … 26 "z"
+}
+
+// Compare orders the statement's version against o's (-1, 0, 1) when both are of one row and its scheme orders both. ok is false
+// otherwise: two rows, a version the scheme does not read, or two Junos versions of one release on different trains ("15.1R7" and
+// "15.1X49-D200"), which no order compares.
+func (s Statement) Compare(o Statement) (c int, ok bool) {
+	if s.row != o.row {
+		return 0, false
+	}
+	a, okA := s.order()
+	b, okB := o.order()
+	if !okA || !okB {
+		return 0, false
+	}
+	if a.junos {
+		if c := cmp.Or(cmp.Compare(a.release[0], b.release[0]), cmp.Compare(a.release[1], b.release[1])); c != 0 {
+			return c, true
+		}
+		if a.train != b.train {
+			return 0, false
+		}
+		return slices.Compare(a.nums, b.nums), true
+	}
+	for i := range max(len(a.nums), len(b.nums)) { // "7.0" is "7.0.0"
+		var x, y uint64
+		if i < len(a.nums) {
+			x = a.nums[i]
+		}
+		if i < len(b.nums) {
+			y = b.nums[i]
+		}
+		if c := cmp.Compare(x, y); c != 0 {
+			return c, true
+		}
+	}
+	return cmp.Compare(a.letter, b.letter), true
+}
+
+// StatedOS is ReadStatement as the product, the version and the first card maker ("" when SNMP only). TEMPORARY: removed once
+// inventory reads ReadStatement.
+func StatedOS(text string) (p Product, version, cardVendor string, ok bool) {
+	st, ok := ReadStatement(text)
+	if !ok {
+		return Product{}, "", "", false
+	}
+	if len(st.CardOUIs) > 0 {
+		cardVendor = st.CardOUIs[0]
+	}
+	return st.Product, st.Version, cardVendor, true
 }

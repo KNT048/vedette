@@ -4,14 +4,12 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"net"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
-	"github.com/knt048/vedette/content/oui"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -29,9 +27,10 @@ const (
 )
 
 // Which statement counts (review r1 H1, L1 of #919): the device's answer to Vedette's own SNMP read of its address (Asset.SNMPOS)
-// always, and it always wins: an LLDP frame can carry another device's MAC as its chassis id. Only a row with lldp_oui also
-// reads an LLDP statement (Asset.StatedOS), and only when the device gave no SNMP answer and its network card is that vendor's
-// (lldpCard).
+// always, and it always wins: an LLDP, CDP or MNDP frame can carry another device's MAC. Only a row with card_ouis also reads the
+// device's own announcement (Asset.StatedOS: inventory gives the lowest version it announced within 24 hours of its newest
+// announcement, so a forged newer version closes nothing), and only when the device gave no SNMP answer and the card a sighting
+// confirmed at its address (Asset.MAC) is one that row's vendor made (productid.CardVouches; no confirmed card: never).
 
 // osRow is one row of network-os.json.
 type osRow struct {
@@ -40,10 +39,13 @@ type osRow struct {
 	Product   string   `json:"product"`
 	CPE       string   `json:"cpe"` // part:vendor:product, "o:fortinet:fortios"
 	Statement string   `json:"statement"`
-	LLDPOUI   string   `json:"lldp_oui"` // the IEEE vendor of the card an LLDP statement must come with; "" = SNMP only
-	Scheme    string   `json:"scheme"`
-	KevKeys   []string `json:"kev_keys"`
-	re        *regexp.Regexp
+	CardOUIs  []string `json:"card_ouis"` // the IEEE organisation names of the card the device's announcement must come with; nil = SNMP only
+	// ClosedPlatform: the OS hosts no container or other system behind its management address, so its statement also says what a
+	// service a scan sees on the device runs on (networkStated).
+	ClosedPlatform bool     `json:"closed_platform"`
+	Scheme         string   `json:"scheme"`
+	KevKeys        []string `json:"kev_keys"`
+	re             *regexp.Regexp
 }
 
 var osRows, osRowsErr = loadNetworkOS(catalogdata.NetworkOS)
@@ -73,6 +75,9 @@ func loadNetworkOS(data []byte) ([]osRow, error) {
 		}
 		if r.Display == "" || r.Vendor == "" || r.Product == "" || len(r.KevKeys) == 0 {
 			return out, fmt.Errorf("network-os.json %q: display, vendor, product and kev_keys are required", r.Display)
+		}
+		if r.ClosedPlatform && (len(platformsIn(r.Display)) != 1 || junosEvolved.MatchString(r.Display)) {
+			return out, fmt.Errorf("network-os.json %q: a closed platform's display names one system of core/platformid", r.Display)
 		}
 		for i, k := range r.KevKeys {
 			r.KevKeys[i] = productid.NormalizeKey(k)
@@ -249,7 +254,7 @@ func (d osRow) reads(ver string) bool {
 		_, ok := junosParse(ver)
 		return ok
 	case schemeDotted:
-		ver = OSVersion(ver)
+		ver = strings.ToLower(OSVersion(ver)) // Arista's "4.28.6.1M", as dottedDecide reads it
 		return dottedRe.MatchString(ver) && versionKnown(ver)
 	}
 	return false
@@ -307,12 +312,28 @@ func deviceOS(a Asset) (os Software, orderable, ok bool) {
 }
 
 // statedText is what the device states about its OS that row d may read: its answer to Vedette's own SNMP read always, else, for a
-// row with lldp_oui, its LLDP statement when its network card is that vendor's (lldpCard).
+// row with card_ouis, its own announcement when the card a sighting confirmed at its address is that vendor's (cardSays).
 func statedText(a Asset, d osRow) string {
-	if a.SNMPOS == "" && d.LLDPOUI != "" && lldpCard(a.MAC, d.LLDPOUI) {
+	if a.SNMPOS == "" && cardSays(a, d) {
 		return a.StatedOS
 	}
 	return a.SNMPOS
+}
+
+// cardSays says whether the device's own announcement of its OS (LLDP, CDP, MNDP: Asset.StatedOS) counts for row d: the card a
+// sighting confirmed at its address (Asset.MAC, inventory ip_mac) is one the row's vendor made. A device without a confirmed card (no
+// address, or one a frame only stated) never counts: a frame names any MAC it likes, and only a card at a confirmed address is the
+// device itself. A frame forged with another device's MAC lands on that device, whose card the vendor did not make.
+func cardSays(a Asset, d osRow) bool { return productid.CardVouches(d.CardOUIs, a.MAC) }
+
+// statedRowOf is the row of network-os.json whose statement reads os (the first that matches), false when none does.
+func statedRowOf(os string) (osRow, bool) {
+	for _, d := range osRows {
+		if d.re.MatchString(os) {
+			return d, true
+		}
+	}
+	return osRow{}, false
 }
 
 // statedRow says row s holds the very release of the network OS the device states about itself (statedText, as deviceOS reads it):
@@ -409,22 +430,6 @@ func deviceOSSoftware(a Asset) []Software {
 		return out
 	}
 	return append(out, os)
-}
-
-// lldpCard says whether an LLDP statement counts for the device: its MAC at its address (Asset.MAC) has an IEEE OUI of vendor,
-// or it has none: a device known only through LLDP frames (no address, so no MAC at one) is the frame's own record, where a forged
-// frame makes a device that is not there but silences nothing; a frame forged with another device's MAC as its chassis id lands on
-// that device, whose card the vendor did not make.
-func lldpCard(mac, vendor string) bool {
-	if mac == "" {
-		return true
-	}
-	hw, err := net.ParseMAC(mac)
-	if err != nil || len(hw) != 6 {
-		return false
-	}
-	v, ok := oui.Lookup([6]byte(hw))
-	return ok && v == vendor
 }
 
 // NotComparable is an exploited CVE of the network OS a device states whose version Vedette cannot order against NVD's (#910

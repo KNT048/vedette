@@ -1166,7 +1166,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4b** The finding page's fixed version comes from the same rows as the match; a version is a fix only when it is outside
   every applicable range.
 - **INV-4c** Network device operating systems become software lines through one table, `content/catalog/network-os.json`. The
-  device page shows the OS the matcher decides on (`DeclaredOSRow`).
+  device page shows the OS the matcher decides on (`DeclaredOSRow`). Which statement a row reads (`statedText`): the device's answer
+  to Vedette's own SNMP read of its address (`Asset.SNMPOS`) always, and it wins; else, for a row with `card_ouis`, the device's own
+  announcement (`Asset.StatedOS`: LLDP, CDP or MNDP, as inventory gives it: the lowest orderable version announced within 24 hours of
+  the newest announcement, inventory INV-44) only when the card a sighting confirmed at its address (`Asset.MAC`, inventory `ip_mac`)
+  is one that row's vendor made (`cardSays` → `productid.CardVouches`, the one card check inventory reads too). No confirmed card (no
+  address, or one a frame only stated) never counts. A row's `closed_platform` (Junos only) is a separate rule: only such an OS's
+  statement also rules other systems out for every row of the device (`networkStated`, INV-16); matching an announcement does not.
+  `TestStatedCard_*`, `TestNetworkOS_*`.
 - **INV-4d** Questions are computed in the same match pass and written in the same transaction as the findings (`fnd_question`).
 - **INV-4e** `Reachability` sorts every exploited-list entry into the first class that explains whether it can reach a device; the
   result of each run is kept in `fnd_reach_run`.
@@ -1793,8 +1800,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   without version evidence, opens no finding and says so), computed by judging the row again as if the person had said it, stored
   with the question (`QuestionDetail.Answers`) and listed with its row of the possible list (`PossibleRow.choices`, kind platform or
   not_comparable of attribute platform only). What the box trusts about the line's system (`trustedPlatform`: the OS the device's
-  agent reports or a person set for an agent's row, the device's SNMP answer for an SNMP row, a Junos statement for any row, the
-  package database) chooses one answer with that evidence (`chosen`, `evidence`); never a banner; it closes nothing by itself. An
+  agent reports or a person set for an agent's row, the device's SNMP answer for an SNMP row, the statement of a `closed_platform`
+  network OS for any row (`networkStated`: Junos, over SNMP or announced on a Juniper card, INV-4c), the package database) chooses one answer with that evidence (`chosen`, `evidence`); never a banner; it closes nothing by itself. An
   answer is a correction of the line in inventory (INV-60 there: `Software.Platform`, never the device's OS, kept across versions, set
   aside when the line's evidence or the device's OS moves). "Another system" for a scope (`PlatformSaid.rulesOut`) settles the pair: no
   finding, no question, no proof (the closing gate holds an open finding of it: a person's word about a platform is no proof); the

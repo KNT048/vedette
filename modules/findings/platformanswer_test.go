@@ -94,7 +94,7 @@ func TestPlatformAnswers_OnlyTrustedEvidenceChooses(t *testing.T) {
 		evidence string
 	}{
 		{"LLDP from a Juniper card", Asset{ID: "a", Name: "ex", StatedOS: "JUNOS 15.1R7.9", MAC: "3c:8a:b0:9c:85:ff"}, sshRow("6.9", "", "nmap"),
-			"The device states JUNOS 15.1R7.9 over LLDP, from a Juniper network card."},
+			"The device announces JUNOS 15.1R7.9 itself on the network (LLDP, CDP or MNDP), from a Juniper network card."},
 		{"LLDP from another card", Asset{ID: "a", Name: "ex", StatedOS: "JUNOS 15.1R7.9", MAC: "00:11:22:33:44:55"}, sshRow("6.9", "", "nmap"), ""},
 		{"a banner naming Ubuntu", Asset{ID: "a", Name: "gw"}, sshRow("9.6p1 Ubuntu 3ubuntu13.20", "Ubuntu Linux; protocol 2.0", "nmap"), ""},
 		{"an agent's Ubuntu", Asset{ID: "a", Name: "pc", AgentOS: "Ubuntu 24.04.3 LTS"}, sshRow("9.6p1", "", "agent"), "Its agent reports Ubuntu 24.04.3 LTS."},

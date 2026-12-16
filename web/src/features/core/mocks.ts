@@ -681,6 +681,16 @@ const ADVISORIES: Omit<Advisory, 'status'>[] = [
 /** The software version that is running. */
 export const softwareVersion = () => updStore.get().components.find((c) => c.id === 'software')!.version
 
+/** The public demo runs the release it was built from: the software and its system helper at that version, with no earlier
+ *  software release on record (the sample's own releases are older and would read as the running one or as an update). */
+export function setRunningRelease(version: string) {
+  updStore.update((s) => ({
+    ...s,
+    components: s.components.map((c) => (c.id === 'software' || c.id === 'host' ? { ...c, version, previous: null } : c)),
+    history: s.history.filter((h) => h.component !== 'software' && h.component !== 'host'),
+  }))
+}
+
 /** Packages pinned by Vedette and updated with the release; none is taken from the operating system repository by itself. */
 function managedOf(components: UpdateComponent[], available: UpdateAvailable[]): ManagedPackage[] {
   const nuclei = components.find((c) => c.id === 'pack-nuclei')?.version ?? '–'

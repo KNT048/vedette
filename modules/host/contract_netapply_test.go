@@ -1186,6 +1186,70 @@ func TestContract_NTP_AnEffectCheckThatFailsPutsTheOldFileBack(t *testing.T) {
 	}
 }
 
+// A box whose network the installer did not hand over (the customer's own netplan file, a fixed address): the state says so and
+// names the file, net.apply is refused, and net.ntp still sets the time servers through chrony without touching netplan.
+func TestContract_NetNTP_WorksOnABoxWhoseNetworkWasNotHandedOver(t *testing.T) {
+	t.Parallel()
+	n := startNet(t)
+	n.m.WriteRoot("etc/netplan/00-installer-config.yaml", "network: {version: 2}\n")
+	st := n.state(t)
+	if st.Unmanaged == nil || st.Unmanaged.Reason != api.NetUnmanagedForeignNetplan || strings.Join(st.Unmanaged.Files, ",") != "/etc/netplan/00-installer-config.yaml" {
+		t.Fatalf("state/net unmanaged %+v", st.Unmanaged)
+	}
+	n.refused(t, "net.apply", staticArgs("10.0.0.5/24", "10.0.0.1"), http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
+
+	servers := []string{"203.0.113.7", "ntp1.example.com"}
+	n.final(t, "net.ntp", api.NetNTPArgs{NTP: servers}, api.StatusSucceeded, "")
+	src, _ := n.file(sourcesRel)
+	if src != "# Written by vedette-host. Do not edit: the host rewrites this file.\nserver 203.0.113.7 iburst\nserver ntp1.example.com iburst\n" {
+		t.Fatalf("sources %q", src)
+	}
+	if st := n.state(t); strings.Join(st.Config.NTP, ",") != strings.Join(servers, ",") || st.Config.Mgmt != nil {
+		t.Fatalf("state/net config %+v", st.Config)
+	}
+	if n.applies() != 0 {
+		t.Fatal("net.ntp ran netplan")
+	}
+	n.gone(t, etcNetplan)
+	n.gone(t, runNetplan)
+	// The same servers again: nothing to do, chrony is not reloaded.
+	reloads := len(n.m.Calls("chronyc"))
+	if r := n.final(t, "net.ntp", api.NetNTPArgs{NTP: servers}, api.StatusSucceeded, ""); string(r.Result) != `{"changed":false,"confirm":false}` {
+		t.Fatalf("result %s", r.Result)
+	}
+	if len(n.m.Calls("chronyc")) != reloads {
+		t.Fatal("an unchanged NTP list reloaded chrony")
+	}
+	// chrony does not list a new server: the previous file is back.
+	n.final(t, "net.ntp", api.NetNTPArgs{NTP: []string{"nope.example"}}, api.StatusFailed, api.CodeNTPNotApplied)
+	if after, _ := n.file(sourcesRel); after != src {
+		t.Fatalf("the old sources were not put back: %q", after)
+	}
+	// Bad lists never reach the system.
+	before := len(n.m.AllCalls())
+	n.refused(t, "net.ntp", api.NetNTPArgs{NTP: []string{"a.example\nallow 0.0.0.0/0"}}, http.StatusBadRequest, api.CodeInvalidArgs)
+	n.refused(t, "net.ntp", api.NetNTPArgs{NTP: []string{"a.example", "b.example", "c.example", "d.example", "e.example"}}, http.StatusBadRequest, api.CodeInvalidArgs)
+	if len(n.m.AllCalls()) != before {
+		t.Fatal("a refused net.ntp ran a program")
+	}
+	// Back to the default pool.
+	n.m.ClearRules("chronyc")
+	n.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0,0,0\n", 0, "", "")
+	n.final(t, "net.ntp", api.NetNTPArgs{}, api.StatusSucceeded, "")
+	if src, _ := n.file(sourcesRel); !strings.Contains(src, "pool pool.ntp.org iburst\n") {
+		t.Fatalf("sources after the default: %q", src)
+	}
+}
+
+// net.ntp is a write command: while a management change waits for its confirmation it is refused like every other.
+func TestContract_NetNTP_WaitsForAPendingNetworkChange(t *testing.T) {
+	t.Parallel()
+	n := startNet(t)
+	run := n.apply(t, staticArgs("10.0.0.5/24", "10.0.0.1"))
+	n.refused(t, "net.ntp", api.NetNTPArgs{NTP: []string{"ntp1.example.com"}}, http.StatusConflict, api.CodePendingConfirm)
+	n.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+}
+
 func TestContract_NTP_AFailingReloadIsNotApplied(t *testing.T) {
 	t.Parallel()
 	n := startNet(t)

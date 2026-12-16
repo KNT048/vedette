@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 
@@ -311,9 +313,26 @@ var netplanDirs = []string{"etc/netplan", "run/netplan", "lib/netplan"}
 // never reads the other files; it only lists the directories. Its own file must be a regular
 // file: a symlink at that name is refused too. It only reads.
 func (o *Ops) CheckBackend() *server.Refusal {
-	unsupported := func(msg string) *server.Refusal { return refuse412("net_backend_unsupported", msg) }
+	if u, msg := o.netBackend(); u != nil {
+		return refuse412("net_backend_unsupported", msg)
+	}
+	return nil
+}
+
+// netBackend is what CheckBackend decides, for GET /v1/state/net too: nil when the host may change the network, otherwise why
+// not (the reason and the netplan files that are in the way) and the sentence of the refusal. The first problem found gives the
+// reason and the sentence; the directories are still listed to name every foreign file. It only lists directories.
+func (o *Ops) netBackend() (*api.NetUnmanaged, string) {
+	because := func(reason string) *api.NetUnmanaged { return &api.NetUnmanaged{Reason: reason, Files: []string{}} }
 	if st, err := os.Stat(o.path("usr/sbin/netplan")); err != nil || !st.Mode().IsRegular() {
-		return unsupported("netplan is not installed on this machine, so the host cannot manage its network.")
+		return because(api.NetUnmanagedNoNetplan), "netplan is not installed on this machine, so the host cannot manage its network."
+	}
+	var first *api.NetUnmanaged
+	msg := ""
+	problem := func(reason, m string) {
+		if first == nil {
+			first, msg = because(reason), m
+		}
 	}
 	for _, dir := range netplanDirs {
 		p := o.path(dir)
@@ -322,11 +341,13 @@ func (o *Ops) CheckBackend() *server.Refusal {
 			continue
 		}
 		if err != nil || !st.IsDir() { // Lstat: a symlink is not a directory here
-			return unsupported("The netplan directory /" + dir + " cannot be read as a plain directory.")
+			problem(api.NetUnmanagedUnreadable, "The netplan directory /"+dir+" cannot be read as a plain directory.")
+			continue
 		}
 		entries, err := os.ReadDir(p)
 		if err != nil {
-			return unsupported("The netplan directory /" + dir + " cannot be read.")
+			problem(api.NetUnmanagedUnreadable, "The netplan directory /"+dir+" cannot be read.")
+			continue
 		}
 		for _, e := range entries {
 			n := e.Name()
@@ -334,12 +355,26 @@ func (o *Ops) CheckBackend() *server.Refusal {
 				continue
 			}
 			if n != netplanName || dir == "lib/netplan" {
-				return unsupported("Another netplan file exists in /" + dir + ". The host needs netplan to itself.")
+				problem(api.NetUnmanagedForeignNetplan, "Another netplan file exists in /"+dir+". The host needs netplan to itself.")
+				if first.Reason == api.NetUnmanagedForeignNetplan && len(first.Files) < api.MaxNetUnmanagedFiles {
+					first.Files = append(first.Files, "/"+dir+"/"+printableName(n))
+				}
+				continue
 			}
 			if !e.Type().IsRegular() {
-				return unsupported("The host's netplan file in /" + dir + " is not a plain file.")
+				problem(api.NetUnmanagedUnreadable, "The host's netplan file in /"+dir+" is not a plain file.")
 			}
 		}
 	}
-	return nil
+	return first, msg
+}
+
+// printableName is a file name as text a screen can show: invalid UTF-8 and control characters become "?".
+func printableName(n string) string {
+	return strings.Map(func(r rune) rune {
+		if r == utf8.RuneError || unicode.IsControl(r) {
+			return '?'
+		}
+		return r
+	}, n)
 }

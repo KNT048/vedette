@@ -12288,6 +12288,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -12299,7 +12333,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -12721,6 +12756,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -12732,7 +12801,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -13151,6 +13221,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -13162,7 +13266,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -13592,6 +13697,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -13603,7 +13742,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -14047,6 +14187,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -14058,7 +14232,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -14458,6 +14633,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -14469,7 +14678,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -14869,6 +15079,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -14880,7 +15124,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -15311,6 +15556,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -15322,7 +15601,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }
@@ -15813,6 +16093,40 @@
                         }
                       ],
                       "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -15824,7 +16138,8 @@
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
-                    "pending"
+                    "pending",
+                    "unmanaged"
                   ],
                   "additionalProperties": false
                 }

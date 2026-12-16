@@ -25,13 +25,19 @@ export function networkView() {
     interfaces: s.ifaces.map(({ hears: _h, ...i }) => ({ ...i, address: i.role === 'management' && m.address && m.prefix ? `${m.address}/${m.prefix}` : null })),
     management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
     pending: s.pending ? { expires_at: s.pending.expires_at, previous_address: s.pending.previous.address, window_s: CONFIRM_SECONDS, reboot_at: s.pending.reboot_at ?? null } : null,
+    unmanaged: s.unmanaged ?? null,
   }
 }
 const ok = () => HttpResponse.json(networkView())
 const guardRead = () => { const d = guard('viewer'); if (d) return d; if (settlePending()) audit('network.management_reverted', 'management interface', 'not confirmed in time'); return null }
-const UNSUPPORTED = 'This box\'s network files were not set up by the Vedette installer, so Vedette cannot change them. Reinstall with the installer or change the network on the box itself.'
-/** Every change goes through the host's network backend; a box the installer did not set up refuses all of them. */
-const backendRefusal = () => (networkStore.get().unsupported ? fail(409, 'net_backend_unsupported', UNSUPPORTED) : null)
+/** A change of the management address or the SPAN port goes through the host's netplan; a box whose network is set outside Vedette refuses
+ *  it, naming where it is set (NTP is chrony's and still saves). */
+function backendRefusal() {
+  const u = networkStore.get().unmanaged
+  if (!u) return null
+  const where = u.reason === 'foreign_netplan' && u.files.length ? `in ${u.files.join(', ')}` : u.reason === 'no_netplan' ? 'by the server\'s own network tools (it has no netplan)' : 'outside Vedette'
+  return fail(409, 'net_backend_unsupported', `This box's network is set ${where}, not by Vedette, so Vedette shows it and does not change it. Change it there.`)
+}
 const lease = (m: Management) => (m.address ? m.address.replace(/\d+$/, '131') : '192.168.1.131')
 
 type Body = { roles: Record<string, IfaceRole> }
@@ -63,6 +69,7 @@ export const networkHandlers = [
   http.put(`${API}/core/network/management`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const s = networkStore.get()
+    { const refused = backendRefusal(); if (refused) return refused }
     if (s.pending) return fail(409, 'change_pending', 'A change is waiting for confirmation. Confirm it from the new address or cancel it first.')
     const b = await body<MgmtBody>(request)
     let next: Management
@@ -78,13 +85,12 @@ export const networkHandlers = [
     } else return fail(400, 'invalid_mode', 'The mode must be dhcp or static.')
     const m = s.mgmt
     const moves = next.mode !== m.mode || next.address !== m.address || next.prefix !== m.prefix || next.gateway !== m.gateway
-    if (!moves) { if (next.dns.join() !== m.dns.join()) { const refused = backendRefusal(); if (refused) return refused } networkStore.set({ ...s, mgmt: next }); if (next.dns.join() !== m.dns.join()) audit('network.dns', 'management interface', next.dns.join(', ')); return ok() }
+    if (!moves) { networkStore.set({ ...s, mgmt: next }); if (next.dns.join() !== m.dns.join()) audit('network.dns', 'management interface', next.dns.join(', ')); return ok() }
     if (b.confirm !== true) {
       // With DHCP the box does not know the new address until the server answers: new_ip is null and the page says where to look.
       const where = next.mode === 'static' ? `Open https://${next.address}:8443` : 'Find the new address your DHCP server gives the box, open it on port 8443'
       return HttpResponse.json({ error: { code: 'confirm_required', message: `This changes the address you use to reach the box. ${where} within ${CONFIRM_SECONDS / 60} minutes and confirm, or the box returns to the old settings. You will need to sign in again at the new address.`, new_ip: next.mode === 'static' ? next.address : null } }, { status: 409 })
     }
-    const refused = backendRefusal(); if (refused) return refused
     // Before it takes the address the box asks the network whether anybody answers for it (ARP probe).
     if (next.mode === 'static' && next.address && SILENT_DEVICES.includes(next.address)) return fail(409, 'address_conflict', 'Another device already uses this address.')
     networkStore.set({ ...s, mgmt: next, pending: { previous: m, expires_at: new Date(Date.now() + CONFIRM_SECONDS * 1000).toISOString() } })
@@ -139,7 +145,6 @@ export const networkHandlers = [
   http.put(`${API}/core/network/ntp`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const b = await body<{ mode: 'default' | 'custom'; servers: string[] }>(request)
-    if ((b.mode === 'default' || b.mode === 'custom') && JSON.stringify(networkStore.get().ntp) !== JSON.stringify(b.mode === 'default' ? { mode: 'default', servers: [] } : { mode: 'custom', servers: (b.servers ?? []).map((x) => String(x).trim().toLowerCase()) })) { const refused = backendRefusal(); if (refused) return refused }
     if (b.mode === 'default') {
       if (b.servers && b.servers.length) return fail(400, 'default_no_servers', 'The default pool takes no server list. Choose "your own servers" to enter some.')
       networkStore.update((s) => ({ ...s, ntp: { mode: 'default', servers: [] } }))

@@ -23,7 +23,7 @@ import { boxAddressProblem, normaliseBoxAddress } from './networkRules'
 import { ReadOnlyNote, useGate } from './parts'
 import { SpanCard } from './SpanCard'
 import { SpanGuides } from './SpanGuides'
-import type { IfaceRole, Management, NetInterface, NetworkState, NtpConfig } from './types'
+import type { IfaceRole, Management, NetInterface, NetUnmanaged, NetworkState, NtpConfig } from './types'
 import { fmtTime } from '@/lib/format'
 import { errorText } from '@/lib/errorText'
 
@@ -53,10 +53,11 @@ function Interfaces({ d }: { d: NetworkState }) {
   const roleControl = (row: { original: NetInterface }) => {
     const r = row.original.role
     // #824: the why is behind ⓘ (reachable by keyboard and touch), not a hover-only title.
-    if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t('network.interfaces.mgmtLocked')}</InfoTip></span>
+    if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t(d.unmanaged ? 'network.unmanaged.mgmtTip' : 'network.interfaces.mgmtLocked')}</InfoTip></span>
     if (!SPAN_IN_UI && r !== 'span') return <Tag>{t('network.role.unused')}</Tag>
+    // A box whose network is set outside Vedette: no card can be made the SPAN port here (the page says why above the tabs).
     return (
-      <Select aria-label={t('network.interfaces.roleOf', { name: row.original.name })} value={r} disabled={gate.disabled || roles.isPending} title={gate.title} className="w-44" onChange={(e) => setRole(row.original.name, e.target.value as IfaceRole)}>
+      <Select aria-label={t('network.interfaces.roleOf', { name: row.original.name })} value={r} disabled={gate.disabled || roles.isPending || !!d.unmanaged} title={d.unmanaged ? t('network.unmanaged.short') : gate.title} className="w-44" onChange={(e) => setRole(row.original.name, e.target.value as IfaceRole)}>
         {/* With SPAN switched off in the GUI it is offered only as the role a card already has, so it can be set back to Unused. */}
         {(['span', 'unused'] as const).map((o) => <option key={o} value={o}>{t(`network.role.${o}`)}</option>)}
       </Select>
@@ -142,7 +143,7 @@ function ManagementForm({ d }: { d: NetworkState }) {
   const [error, setError] = useState<string | null>(null)
   // The address the box will have; null with DHCP (it is not known until the server answers). `ask` is set while the confirm dialog is open.
   const [ask, setAsk] = useState<{ ip: string | null } | null>(null)
-  const locked = gate.disabled || !!d.pending
+  const locked = gate.disabled || !!d.pending || !!d.unmanaged
   const pick = (v: Management['mode']) => {
     setMode(v); setError(null)
     // Fields of the other option do not carry over.
@@ -184,9 +185,9 @@ function ManagementForm({ d }: { d: NetworkState }) {
           </>
         )}
         {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-        <div><Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={gate.title}>{t('network.management.save')}</Button></div>
+        <div><Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={d.unmanaged ? t('network.unmanaged.short') : gate.title}>{t('network.management.save')}</Button></div>
         <BusyNote busy={management.isPending && !ask}>{t('network.applyWaiting')}</BusyNote>
-        <p className="max-w-lg text-meta text-muted">{t('network.management.restartNote')}</p>
+        {d.unmanaged ? null : <p className="max-w-lg text-meta text-muted">{t('network.management.restartNote')}</p>}
       </form>
       </Card>
       {ask ? (
@@ -296,6 +297,18 @@ function BoxAddressForm({ d }: { d: NetworkState }) {
   )
 }
 
+/** A box whose network is set outside Vedette (the installer did not hand it over): said once, above the tabs, with where it is set and
+ *  what still works. The management address and the SPAN port are greyed out below it; Time and Box address work as ever. */
+function NotManagedNote({ u }: { u: NetUnmanaged | null }) {
+  const { t } = useTranslation('core')
+  if (!u) return null
+  return (
+    <Notice tone="off" role="note" className="mb-4" title={t('network.unmanaged.title')} info={t('network.unmanaged.info')} data-testid="network-unmanaged">
+      {t(`network.unmanaged.${u.reason}`, { files: u.files.join(', ') })}
+    </Notice>
+  )
+}
+
 /** A box with SPAN on keeps seeing it (read-only, with Turn off) while the GUI does not offer it. A card left in the SPAN role
  *  with SPAN off keeps "SPAN capture" among its role options, which is its way out. */
 const spanSetUp = (d: NetworkState) => d.span.enabled
@@ -310,13 +323,14 @@ function Body({ d }: { d: NetworkState }) {
     <>
       <OldHashToTab map={OLD_HASH} />
       <ReadOnlyNote role="admin" />
+      <NotManagedNote u={d.unmanaged} />
       {/* A pending address change counts down on every tab: it must be confirmed from the new address or the box goes back. */}
       <Pending d={d} />
       <PageTabs label={t('network.tabs.label')} tabs={[
         { id: 'interfaces', label: t('network.tabs.interfaces'), panel: (
           <>
             <Interfaces d={d} />
-            {SPAN_IN_UI || spanSetUp(d) ? <SpanCard key={JSON.stringify(d.span)} d={d} readOnly={!SPAN_IN_UI} /> : null}
+            {SPAN_IN_UI || spanSetUp(d) ? <SpanCard key={JSON.stringify(d.span)} d={d} readOnly={!SPAN_IN_UI} lockedBy={d.unmanaged ? t('network.unmanaged.short') : undefined} /> : null}
             {SPAN_IN_UI ? <SpanGuides spanPort={d.span.interface ?? d.interfaces.find((i) => i.role === 'span')?.name ?? 'eth1'} /> : null}
             <Section id="decoys" title={t('network.decoys.title')} description={t('network.decoys.desc')} info={t('network.decoys.info')} stories={['S-CORE-8']}>
               {d.decoy_ips.length

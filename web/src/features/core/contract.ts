@@ -343,9 +343,14 @@ export const BoxAddress = z.object({
   self_signed: z.boolean().describe('The box issues its own certificate (it adds the Box address within seconds); false: the owner\'s certificate, which must include it'),
 }).describe('the address every link the box makes carries (alert messages, approval links, sign-in mail, block list URL, URL honey tokens, agent install commands); also a name of the box\'s own certificate')
 export const BoxAddressBody = z.object({ address: z.string().describe('A host name (vedette.office.lan) or an IPv4 address; no scheme, port or path. Empty = go back to the default') })
+export const NetUnmanaged = z.object({
+  reason: z.enum(['foreign_netplan', 'no_netplan', 'unreadable']).describe('foreign_netplan = the server\'s own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette\'s own file is not a plain one'),
+  files: z.array(z.string()).describe('The netplan files that set the network, as full paths (at most 16); empty for the other reasons'),
+})
 export const NetworkState = z.object({
   interfaces: z.array(NetInterface), management: Management, box_address: BoxAddress, span: SpanConfig, span_status: SpanStatus, ntp: NtpConfig,
   default_ntp: z.string(), decoy_ips: z.array(z.string()), pending: PendingManagement.nullable().describe('A management address change waiting for confirmation from the new address; the box reverts at expires_at'),
+  unmanaged: NetUnmanaged.nullable().describe('Set when the box\'s network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network'),
 })
 export const ManagementBody = z.object({
   mode: z.enum(['dhcp', 'static']), address: z.string().optional(), prefix: z.number().int().optional(), gateway: z.string().optional(), dns: z.array(z.string()).optional(),

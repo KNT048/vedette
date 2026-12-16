@@ -22,8 +22,8 @@ export interface NetStore {
   box_address?: string | null
   /** Earlier Box addresses the box still answers to (review M1). */
   box_previous?: string[]
-  /** Set by a test to play a box whose network files the installer did not set up (host code net_backend_unsupported). */
-  unsupported?: boolean
+  /** Set by a test to play a box whose network is set outside Vedette (the installer did not hand it over; host code net_backend_unsupported). */
+  unmanaged?: { reason: 'foreign_netplan' | 'no_netplan' | 'unreadable'; files: string[] } | null
 }
 export type SpanVerdict = 'off' | 'ok' | 'own_only' | 'no_traffic' | 'no_link' | 'sensor_unreachable'
 export interface SpanStatus { verdict: SpanVerdict; interface: string | null; packets_per_s: number; other_macs: number; last_packet_at: string | null }

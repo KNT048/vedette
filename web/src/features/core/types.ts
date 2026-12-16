@@ -68,6 +68,7 @@ export type { ModuleId, ModuleState, Role }
 
 export type NetworkState = z.infer<typeof C.NetworkState>
 export type NetInterface = z.infer<typeof C.NetInterface>
+export type NetUnmanaged = z.infer<typeof C.NetUnmanaged>
 export type IfaceRole = z.infer<typeof C.IfaceRole>
 export type Management = z.infer<typeof C.Management>
 export type ManagementBody = z.infer<typeof C.ManagementBody>

@@ -2198,6 +2198,15 @@
       "restartNote": "If the box restarts before you confirm, it comes back on the old address.",
       "reverted": "The change was not confirmed in time, so the box went back to the old settings."
     },
+    "unmanaged": {
+      "title": "Vedette does not change this box's network",
+      "foreign_netplan": "The server's own settings give it its address: {{files}}. Vedette shows the address and leaves it as it is; to change it, edit that file on the box. The time servers and the Box address are still set here.",
+      "no_netplan": "The server sets its network with its own tools (it has no netplan). Vedette shows the address and leaves it as it is; to change it, use those tools on the box. The time servers and the Box address are still set here.",
+      "unreadable": "Vedette cannot read the server's network settings as plain files, so it leaves the network as it is. The time servers and the Box address are still set here.",
+      "info": "Vedette changes a box's network only when the installer handed it over: a box with one wired card on DHCP, installed with --network-handover. On this box the mirror (SPAN) port cannot be chosen here either.",
+      "short": "Set outside Vedette, in the server's own network settings",
+      "mgmtTip": "This is the port you reach this page through. Its address is set outside Vedette, in the server's own network settings."
+    },
     "applyWaiting": "Applying the network settings… this can take up to 2 minutes.",
     "confirm": {
       "title": "Change the management address?",

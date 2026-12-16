@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/store"
 )
 
 // A new box's first load of NVD's records (the 12 months of nvd-recent, and the pass over NVD's whole set for the older CVEs the
@@ -229,12 +230,12 @@ func (s *Service) mirrorLoadMeta() (mirrorMeta, bool) {
 func affectedKey(r NVDRecord) string {
 	h := sha256.New()
 	for i, a := range r.Affected {
-		fmt.Fprintf(h, "%q %q %q %q %q", a.CPE, a.StartIncl, a.StartExcl, a.EndIncl, a.EndExcl)
+		_, _ = fmt.Fprintf(h, "%q %q %q %q %q", a.CPE, a.StartIncl, a.StartExcl, a.EndIncl, a.EndExcl)
 		if i < len(r.Platforms) {
-			fmt.Fprintf(h, " p%q", r.Platforms[i])
+			_, _ = fmt.Fprintf(h, " p%q", r.Platforms[i])
 		}
 		if i < len(r.Hardware) {
-			fmt.Fprintf(h, " h%q", r.Hardware[i])
+			_, _ = fmt.Fprintf(h, " h%q", r.Hardware[i])
 		}
 		_, _ = h.Write([]byte{'\n'})
 	}
@@ -283,7 +284,7 @@ func (s *Service) loadMirror(ctx context.Context, rp *recentPull, now time.Time,
 		s.mirrorClean() // nothing of an earlier load (or of another address) is of use
 	}
 	save := func(c recentCursor) error {
-		wctx := context.WithoutCancel(ctx) // a step that ended because the pull did still records where it stands
+		wctx := store.Detach(ctx) // a step that ended because the pull did still records where it stands
 		return writeDB(wctx, s.DB, func(tx *sql.Tx) error {
 			return saveNVDCursor(wctx, tx, selectorMirror, mirrorEncode(c, feedURL, second))
 		})
@@ -859,9 +860,9 @@ func mirrorText(c recentCursor, asked, of int) string {
 }
 
 // mirrorNote is the sentence the feed's note carries after a load from the copy.
-func mirrorNote(modified time.Time) string {
+func mirrorNote(modified time.Time, loc *time.Location) string {
 	return fmt.Sprintf("Loaded from NVD's copy on GitHub (fkie-cad/nvd-json-data-feeds), as of %s; NVD's API was asked only for what changed since.",
-		modified.UTC().Format("2 Jan 2006 15:04")+" UTC")
+		orgtime.StampZone(modified, loc))
 }
 
 // What kevListReady found of the CISA exploited list.

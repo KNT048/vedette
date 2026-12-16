@@ -592,7 +592,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 		line += fmt.Sprintf(" The catalogue keeps %s older CVEs: %s.", grouped(total-all), why)
 	}
 	if !rp.mirrorFrom.IsZero() {
-		line += " " + mirrorNote(rp.mirrorFrom)
+		line += " " + mirrorNote(rp.mirrorFrom, orgtime.At(ctx, s.Zone))
 	} else if rp.mirrorWhy != "" {
 		line += " NVD's copy on GitHub was not used (" + rp.mirrorWhy + "); Vedette read NVD's API instead."
 	}

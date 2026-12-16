@@ -185,7 +185,7 @@ func scanMirror(src io.Reader, stamp *string, each func(i int, raw []byte) error
 	cr := &elementCap{r: src}
 	dec := json.NewDecoder(cr)
 	consumed := func() { cr.base = dec.InputOffset() }
-	bad := func(format string, a ...any) error { return fail(ErrBadSample, format, a...) }
+	bad := func(what string) error { return fail(ErrBadSample, "%s", what) }
 	tok := func() (json.Token, error) {
 		t, err := dec.Token()
 		consumed()

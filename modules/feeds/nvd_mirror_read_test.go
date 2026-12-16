@@ -25,7 +25,7 @@ func TestReadNVDMirror_SameRecordAsTheAPI(t *testing.T) {
 		t.Fatal(page, err)
 	}
 	var got []NVDRecord
-	sum, err := readNVDMirror(strings.NewReader(mirrorJSON(1, obj)), 0, func(r []NVDRecord, next int) error { got = append(got, r...); return nil })
+	sum, err := readNVDMirror(strings.NewReader(mirrorJSON(1, obj)), 0, func(r []NVDRecord, _ int) error { got = append(got, r...); return nil })
 	if err != nil || sum.Count != 1 || sum.Elements != 1 || sum.Accepted != 1 {
 		t.Fatalf("%+v %v", sum, err)
 	}
@@ -56,7 +56,7 @@ func TestReadNVDMirror_RejectsRecordsAndBatches(t *testing.T) {
 	}
 	// from: the records before are scanned, not handed over
 	var again int
-	if _, err := readNVDMirror(strings.NewReader(mirrorJSON(2500, items...)), 2000, func(r []NVDRecord, next int) error { again += len(r); return nil }); err != nil || again != 500 {
+	if _, err := readNVDMirror(strings.NewReader(mirrorJSON(2500, items...)), 2000, func(r []NVDRecord, _ int) error { again += len(r); return nil }); err != nil || again != 500 {
 		t.Fatalf("resumed read handed %d records: %v", again, err)
 	}
 }

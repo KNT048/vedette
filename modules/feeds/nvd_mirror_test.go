@@ -110,7 +110,7 @@ type github struct {
 }
 
 func (g *github) serve(o *origin) {
-	o.serve("/gh/CVE-all.meta", func(w http.ResponseWriter, r *http.Request) {
+	o.serve("/gh/CVE-all.meta", func(w http.ResponseWriter, _ *http.Request) {
 		g.mu.Lock()
 		fix, code := g.fix, g.metaCode
 		g.mu.Unlock()
@@ -251,7 +251,7 @@ func TestMirror_NewBoxLoadsFromTheCopy(t *testing.T) {
 		t.Fatalf("the update did not start one day before the copy's time %s: %v", wantFrom, n.requests())
 	}
 	f := e.feed(recentFeedID)
-	if f.Status != "ok" || f.Error == nil || !strings.Contains(*f.Error, "Loaded from NVD's copy on GitHub (fkie-cad/nvd-json-data-feeds), as of 5 Nov 2026 07:00 UTC") {
+	if f.Status != "ok" || f.Error == nil || !strings.Contains(*f.Error, "Loaded from NVD's copy on GitHub (fkie-cad/nvd-json-data-feeds), as of 5 Nov 2026, 07:00 UTC") {
 		t.Fatalf("feed %+v %v", f, f.Error)
 	}
 	if m, _, err := e.svc.st.mirrorCursor(t.Context(), e.feed(recentFeedID).URL); err != nil || m == nil || m.Mode != mirrorDone || m.NextIndex != 60 {
@@ -307,9 +307,9 @@ func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {
 		build func(t *testing.T, f *mirrorFixture)
 		why   string
 	}{
-		{"checksum", func(t *testing.T, f *mirrorFixture) { f.badSum = true; f.build() }, "the checksum does not match (twice)"},
-		{"count", func(t *testing.T, f *mirrorFixture) { f.count = 59; f.build() }, "says it holds 59 records and lists 60"},
-		{"oversized record", func(t *testing.T, f *mirrorFixture) {
+		{"checksum", func(_ *testing.T, f *mirrorFixture) { f.badSum = true; f.build() }, "the checksum does not match (twice)"},
+		{"count", func(_ *testing.T, f *mirrorFixture) { f.count = 59; f.build() }, "says it holds 59 records and lists 60"},
+		{"oversized record", func(_ *testing.T, f *mirrorFixture) {
 			f.items[7] = strings.Replace(f.items[7], `"Record`, `"`+huge+` Record`, 1)
 			f.build()
 		}, "a record larger than 4 MB"},
@@ -366,7 +366,7 @@ func TestMirror_ChecksumMismatchIsFetchedOnce(t *testing.T) {
 	fix.pack()
 	e, o, g, n := mirrorEnv(t, fix)
 	n.agree(fix)
-	o.serve("/gh/CVE-all.meta", func(w http.ResponseWriter, r *http.Request) {
+	o.serve("/gh/CVE-all.meta", func(w http.ResponseWriter, _ *http.Request) {
 		g.mu.Lock()
 		meta := fix.meta
 		fix.meta = good // the first answer is the wrong one, the next request finds the meta file that matches
@@ -716,7 +716,13 @@ func TestFixHistory_BacklogIsOwedAtTheNextCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := envStart.Add(6 * time.Minute)
-	due := func() bool { return e.svc.dueNow(ctx, e.feed(fixHistoryFeedID), now, nil, nil).due }
+	due := func() bool {
+		r, err := e.svc.st.source(ctx, fixHistoryFeedID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.svc.dueNow(ctx, r, now, nil, nil).due
+	}
 	if due() {
 		t.Fatal("due with no backlog")
 	}
@@ -888,15 +894,13 @@ func TestMirror_WaitsForTheExploitedList(t *testing.T) {
 	if f := e.feed(recentFeedID); f.Status == "error" {
 		t.Fatalf("waiting is no error: %+v", f)
 	}
-	setKEV := func(set string) {
-		if err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET `+set+` WHERE id = 'cisa-kev'`)
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
+	// its pulls fail: NVD's API fills the window
+	if err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET status = 'error', failures = 3 WHERE id = 'cisa-kev'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
-	setKEV(`status = 'error', failures = 3`) // its pulls fail: NVD's API fills the window
 	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
 		t.Fatal(err)
 	}

@@ -110,7 +110,7 @@ test.describe('first-run setup', () => {
     await page.getByRole('button', { name: 'Finish setup' }).dblclick()
     // Setup is sent once; the optional extras and the first data load follow, then Home
     await page.getByRole('button', { name: 'Skip for now' }).click()
-    await page.getByRole('button', { name: /^Go in now/ }).click()
+    await page.getByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ }).click()
     // Home of a clean box: its first-run list shows it landed
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByText(/^Get alerts/).first()).toBeVisible({ timeout: 20_000 }) // the first-run list on Home, once its data has come (the first view of a clean box takes several seconds)

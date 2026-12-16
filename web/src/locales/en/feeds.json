@@ -720,8 +720,8 @@
     "spamhausOff": "Off: the box does not fetch the list.",
     "spamhausTerms": "Spamhaus DROP terms of use",
     "start": "Start using Vedette",
-    "startWhy": "Available once the data findings need is loaded.",
-    "skip": "Go in now, keep loading in the background",
+    "goNow": "Go to Vedette now",
+    "goNowWhy": "The data keeps loading in the background. Findings appear as it arrives.",
     "loadFailed": "The feed list could not be loaded."
   },
   "newx": {

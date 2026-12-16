@@ -33,7 +33,7 @@ import { statusesOf } from './StatusFilter'
 import { PAGE_DEFAULT } from './contract'
 import { AiFoundCount } from './FoundByAi'
 import { HandleDialog } from './HandleDialog'
-import { NotAdded } from './NotAdded'
+import { NotAdded, NotAddedMark } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
 import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, RansomwareTag, shortLine, useFixTitle, usePublicKind } from './parts'
 import { when } from './sections'
@@ -222,8 +222,10 @@ function FixCardRow({ card, state, open, onToggle, activeId, onOpen, onHandle, p
 }) {
   const title = useFixTitle()(card.fix, null)
   const installed = useInstalled()(card.items.map((d) => d.software?.version ?? ''))
+  const devices = [...new Map(card.items.map((d) => [d.device.id, d.device])).values()]
   return (
-    <FixRow title={title} note={installed} tag={card.items.some((d) => d.device.public) ? <ExternalTag /> : undefined} status={card.status} severity={worst(card.severity)} devices={[...new Map(card.items.map((d) => [d.device.id, d.device.name])).values()]} count={card.findings} open={open} onToggle={onToggle}>
+    <FixRow title={title} note={installed} tag={card.items.some((d) => d.device.public) ? <ExternalTag /> : undefined} status={card.status} severity={worst(card.severity)} devices={devices.map((d) => d.name)}
+      deviceMark={<NotAddedMark devices={devices} />} count={card.findings} open={open} onToggle={onToggle}>
       <FixCardBody card={card} title={title} state={state} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={covered} />
     </FixRow>
   )
@@ -236,6 +238,8 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
 }) {
   const { t } = useTranslation('findings')
   const ids = useMemo(() => [...new Set(card.items.map((d) => d.device.id))], [card.items])
+  // a device of this fix nobody added yet: its Add device and Ignore, as By device offers them (the row's mark says how many)
+  const waiting = useMemo(() => [...new Map(card.items.filter((d) => !d.device.added && !d.device.ignored && !d.device.public).map((d) => [d.device.id, d.device])).values()], [card.items])
   const rows = useFixRows(ids, { q: state.q, status: state.status })
   const lines = useMemo(() => new Set(card.items.map((d) => `${d.device.id}/${d.software?.id ?? ''}`)), [card.items])
   const blocks = useMemo(() => (rows.data?.pages ?? []).flatMap((p) => p.items).flatMap((c) =>
@@ -252,6 +256,12 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
     <>
       <CveRows items={items} total={card.findings} withDevice={card.devices > 1} activeId={activeId} onOpen={onOpen}
         more={rows.hasNextPage ? () => void rows.fetchNextPage() : undefined} />
+      {waiting.map((d) => (
+        <ListActions key={d.id} className="border-t-0">
+          {card.devices > 1 ? <span className="text-sm text-ink">{d.name}</span> : null}
+          <NotAdded asset={asAsset(d)} findings={card.items.filter((x) => x.device.id === d.id).reduce((n, x) => n + x.findings, 0)} />
+        </ListActions>
+      ))}
       <ListActions>
         <HandleFix title={title} blocks={blocks} state={state} onHandle={onHandle} />
         {/* the fix's devices are read page by page: until all are, the line counts the devices shown */}

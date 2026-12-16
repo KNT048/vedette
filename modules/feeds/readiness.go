@@ -52,6 +52,8 @@ func (s *Service) feedState(ctx context.Context, r sourceRow, now time.Time, sch
 		return StateQueued, nil
 	case t.wait == waitNVD:
 		return StatePaused, at()
+	case t.wait == waitFloor && r.Status == "ok": // up to date; its source allows the next download at t.at (Spamhaus DROP: once a day)
+		return StateOK, at()
 	case t.wait == waitFloor, t.wait == waitSetup:
 		return StateWaiting, at()
 	case t.wait == waitBackoff:

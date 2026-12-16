@@ -21,6 +21,15 @@ export function NotAddedChip({ asset }: { asset: { approved: boolean; ignored?: 
   return <Chip tone="off" title={t('notAdded.body')}>{t('notAdded.chip')}</Chip>
 }
 
+/** The mark after the devices of a row that names several (a fix): "Not added" when none of them is added yet, "2 not added" when
+ *  some are; nothing when every one is added or ignored. Each device's Add device and Ignore are inside the opened row. */
+export function NotAddedMark({ devices }: { devices: { added: boolean; ignored?: boolean; public?: unknown }[] }) {
+  const { t } = useTranslation('findings')
+  const waiting = devices.filter((d) => !d.added && !d.ignored && !d.public).length
+  if (!waiting) return null
+  return <Chip tone="off" title={t('notAdded.body')}>{waiting === devices.length ? t('notAdded.chip') : t('notAdded.chipSome', { count: waiting })}</Chip>
+}
+
 /** Add device (approve it) and Ignore (hide the device and all its findings for good, after the inventory's Ignore dialog): the
  *  actions, the Ignore dialog to render, and whether this person may (operator). The buttons below and a finding row's menu use it. */
 export function useNotAddedActions(asset: FindingAsset | null | undefined, findings = 1) {

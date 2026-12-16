@@ -21,7 +21,8 @@ func TestReadViewCoversTheMatchInput(t *testing.T) {
 	// network reading of the line says, on which open ports and when: like SeenAt they decide no verdict, and a mitigation's check
 	// (findings M-3c) reads them at the device's next match.
 	notCompared := []string{"Guess", "SeenAt", "Ports", "LinePorts", "LineReadAt"}
-	ofReading := map[string]string{"Display": "display", "Version": "version", "PkgVersion": "pkgVersion", "PkgSource": "pkgSource",
+	// ReadName is the effective reading's own display, the same readView field.
+	ofReading := map[string]string{"Display": "display", "ReadName": "display", "Version": "version", "PkgVersion": "pkgVersion", "PkgSource": "pkgSource",
 		"CPE": "cpe", "SetBy": "setBy", "Packaged": "packaged", "PkgOrigin": "meta", "Meta": "meta"}
 	view := reflect.TypeFor[readView]()
 	for f := range reflect.TypeFor[MatchSoftware]().Fields() {

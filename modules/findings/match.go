@@ -52,6 +52,10 @@ const (
 // Software is one inventory software row of an asset.
 type Software struct {
 	ID, Display, Vendor, Product, Version string
+	// ReadName is the name the source read for the line ("VMware ESXi 8.0 Update 3 (build 24022510)"), which Display replaces
+	// with a person's name for the line when they entered one without a version ("VMware ESXi"). Facts a device states in its
+	// name, such as its build, are read from it (readName), never from Display; "" in rows that carry no reading of their own.
+	ReadName string
 	// KevKeys are the KEV keys the inventory matched this software to
 	// ("vendorproject|product", see productid.NormalizeKey).
 	KevKeys []string

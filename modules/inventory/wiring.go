@@ -111,7 +111,10 @@ func (s *Service) DeviceRefs(ctx context.Context, ids []string) (map[string]Devi
 // or another reading the resolver keeps for matching (the same ID).
 type MatchSoftware struct {
 	ID, Display, Vendor, Product, Version, CPE string
-	KevKeys                                    []string
+	// ReadName is the effective reading's own name (Resolution.ReadName), which differs from Display when Display is a person's name for
+	// the line; "" on the other readings kept for matching, whose Display is their own name.
+	ReadName string
+	KevKeys  []string
 	// Source is the class of who read it (MK-2): "agent" (osquery, Wazuh, the box's package list), "manual" (a person's entry),
 	// "scan" (the vulnerability scan), or a sensor ("nmap", "snmp", "passive").
 	Source string
@@ -344,6 +347,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 			continue
 		}
 		sw := row(res.Effective)
+		sw.ReadName = res.ReadName
 		if res.Effective.entry() && det != nil {
 			sw.Correction = correctionNote(entry, det, entry.Display, entry.SetBy, entry.FirstSeen, false, loc)
 			sw.ReportedSource = sourceClass(det.Source) // the product its source reads: that source's distribution and platform rules hold

@@ -4,6 +4,36 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-16
+
+Published on the stable channel. A person can scan any device they pick, with consent, and the automatic scan scope holds devices as well as networks. Removing a device deletes it, a host name suggests the same machine for a device added by hand, and Java builds are no longer asked about CVEs in parts they do not ship. Boxes on 1.0.0 or later update in place from Settings → Updates.
+
+### Upgrade notes
+- Boxes on 1.0.0, 1.1.1, 1.1.2, 1.2.0 and 1.2.1 are offered 1.2.2 under Settings → Updates. Boxes that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable).
+- The update drops the hidden list of removed devices. A device removed earlier that is still on the network comes back once, under To review; Ignore it there to keep it out. (#1849)
+- A device whose network scan was turned on is now scanned automatically wherever its address is, outside the scan networks too; exclusions still win. Devices left at the default keep the scope they had. (#1841)
+- Rolling back from 1.2.2 to 1.2.1 restores the database backup taken just before the update: what changed after the update is lost. 1.2.1 still expects the list of removed devices that 1.2.2 drops, so the older release cannot keep the database as it is.
+
+### Added
+- The automatic scan scope is the scan networks plus the devices included one by one, minus the exclusions. A device's network-scan switch is its row in Scans › Policy › Devices, and the inclusion follows the device (its card or its agent), not an address. Networks are optional in the setup wizard and the scan policy; with none, nothing is swept while included devices and SNMP keep working. Add device and CSV import have a "scan" box for administrators (an import never takes "on" from the file). (#1841)
+- A person's pick acts at once: Scan selected, Check this device now, I updated it and the vulnerability-check selection scan every ticked device. Devices outside the automatic scope (turned off, added by hand, outside the networks, an address only an agent reported, an address in doubt) are listed in one dialog: Scan once, Scan and include in automatic scans, or Don't scan these. The consent is per device and bound to its address, for administrators only, and written to the audit log before any packet is sent. Exclusions, the box and its decoys, ignored devices, "Regular scans: Never", addresses that are not local and active scanning turned off are never crossed. A device known only by its address is paused when two different network cards answered there within 72 hours. (#1841)
+- Saving a device's SNMP settings reads the device at once, and the dialog shows the answer or the reason. (#1838)
+- A host name suggests the same machine for a device added by hand and the one found on the network under that name. It never joins two devices on its own, and devices of different stated kinds (a phone and a laptop) are kept apart. (#1850)
+- A read-only demo of the interface on its sample data, as static files for GitHub Pages. Nothing on a box changes. (#1837)
+
+### Changed
+- Removing a device deletes it and everything known about it, and nothing keeps it out any more: seen again, it is a new device under To review with the new-device notice. Ignore is the one way to keep a known device out, and the delete dialog suggests it for a device seen in the last 24 hours. A device added by hand at the address of a removed machine can now take that machine's network card, so a device check's software list lands on it. (#1849)
+
+### Fixed
+- A Java build that does not ship the part a CVE is in is no longer asked about it: JavaFX in Eclipse Temurin (and Amazon Corretto 11 and later), and Oracle's own installer, Java plugin, Java Web Start, deployment and Usage Tracker in the Temurin, Zulu, Corretto, Microsoft, Liberica, Semeru and Red Hat builds. The box reads the component Oracle's advisory names; another source that states the build affected still wins, and a build not known to leave the part out is still asked. (#1842)
+- An ESXi host whose line a person added by hand without a version is compared by the build its own reading states (for example "VMware ESXi 8.0 Update 3 (build 24022510)"), so the vendor's fixed builds decide it instead of an "add a version" question. (#1847)
+- A machine whose agent enrols again under a new token: the dead agent is replaced by the live one, and the device page and "report now" follow it. (#1848)
+- A device check that ran but identified no software ends done instead of failed, and its words say only what that scan saw, not a claim about the whole device. (#1845)
+- A device check that ended without a result says why in words instead of a raw code, and a refusal says what to do. The automatic gentle scans no longer queue checks for devices outside the scope that would only fail. (#1844)
+- On the Devices pages the toolbar stays in one place while rows are ticked or a Scan selected run goes on: the run shows in its button, Scan network now leaves the selection's actions, and turning SNMP off for a device no longer shows a warning. (#1843)
+- The honeypot takes the box's network from the host's own network card instead of the scan ranges, so Trap IPs are no longer refused or misplaced when the ranges are single addresses or empty. The Logs page reads it the same way. (#1839)
+- A Trap IP whose address cannot be used shows its real reason (outside the box's network, refused by the host) instead of always reading as a clash with a device. (#1840)
+
 ## [1.2.1] - 2026-12-15
 
 Published on the stable channel. Findings follow more of each vendor's own word: CVE records are read the way the CVE format states each version, and Red Hat's VEX statements, Microsoft's .NET release data, the Go vulnerability database, the OpenJDK Vulnerability Group's advisories and Ubuntu Pro's own streams decide the builds they speak for. Devices are asked far less about CVEs that do not apply to what they run, and the public targets of External exposure count as findings everywhere. Boxes on 1.0.0 or later update in place from Settings → Updates.
@@ -414,7 +444,9 @@ First public beta, for testing on a lab or spare box, not for production. Instal
 - SPAN capture and the offline update bundle are not in this beta.
 - Zalo personal is experimental.
 
-[Unreleased]: https://github.com/KNT048/vedette/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/KNT048/vedette/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/KNT048/vedette/releases/tag/v1.2.2
+[1.2.1]: https://github.com/KNT048/vedette/releases/tag/v1.2.1
 [1.2.0]: https://github.com/KNT048/vedette/releases/tag/v1.2.0
 [1.1.2]: https://github.com/KNT048/vedette/releases/tag/v1.1.2
 [1.1.1]: https://github.com/KNT048/vedette/releases/tag/v1.1.1

@@ -281,3 +281,42 @@ func FuzzParseNVD(f *testing.F) {
 		}
 	})
 }
+
+// FuzzReadNVDMirror: the reader of NVD's copy on GitHub is untrusted input. Whatever the bytes, it ends with a clean error or a
+// summary whose count is the records listed, every record it hands over has a CVE ID, and the groups respect their bounds.
+func FuzzReadNVDMirror(f *testing.F) {
+	rec := `{"id":"CVE-2026-0001","published":"2026-08-01T03:16:25.307","lastModified":"2026-08-03T00:00:00.000","vulnStatus":"Analyzed",` +
+		`"configurations":[{"nodes":[{"cpeMatch":[{"vulnerable":true,"criteria":"cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*","versionEndExcluding":"2.0"}]}]}]}`
+	f.Add([]byte(`{"timestamp":"t","cve_count":1,"feed_name":"x","source":"y","cve_items":[`+rec+`]}`), 0)
+	f.Add([]byte(`{"cve_count":2,"cve_items":[`+rec+`,`+rec+`]}`), 1)
+	f.Add([]byte(`{"cve_items":[`+rec+`],"cve_count":1}`), 0)
+	f.Add([]byte(`{"cve_count":1,"cve_items":[`+rec), 0)
+	f.Add([]byte(`{"cve_count":1,"cve_items":[{"id":42}]}`), 0)
+	f.Add([]byte(`{"cve_count":-1,"cve_items":[]}`), 0)
+	f.Add([]byte(`[]`), 0)
+	f.Add([]byte(``), 0)
+	f.Fuzz(func(t *testing.T, data []byte, from int) {
+		if from < 0 || from > 5 {
+			from = 0
+		}
+		handed := 0
+		sum, err := readNVDMirror(strings.NewReader(string(data)), from, func(recs []NVDRecord, next int) error {
+			if len(recs) > mirrorBatchRecords || next <= from {
+				t.Fatalf("a group of %d records ending at %d (from %d)", len(recs), next, from)
+			}
+			for _, r := range recs {
+				if !cveRE.MatchString(r.CVE) || r.LastModified.IsZero() {
+					t.Fatalf("a record that was not checked: %+v", r)
+				}
+			}
+			handed += len(recs)
+			return nil
+		})
+		if err != nil {
+			return
+		}
+		if sum.Count != sum.Elements || handed > sum.Elements || sum.Accepted != handed {
+			t.Fatalf("accounting broken: %+v handed %d", sum, handed)
+		}
+	})
+}

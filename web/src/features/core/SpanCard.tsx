@@ -49,12 +49,12 @@ function Status({ iface }: { iface: string | null }) {
 }
 
 /** readOnly (SPAN switched off in the GUI): what this box already has, every control locked, no Save; one way out, Turn off, which also
- *  works when the SPAN card is no longer in the card list (unplugged, renamed). lockedBy (the box's network is set outside Vedette): every
- *  control greyed out with that reason as its title and no Save; the page says why above the tabs. */
-export function SpanCard({ d, readOnly = false, lockedBy }: { d: NetworkState; readOnly?: boolean; lockedBy?: string }) {
+ *  works when the SPAN card is no longer in the card list (unplugged, renamed). A card that cannot be the SPAN port is offered
+ *  disabled, with the reason after its name. */
+export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: boolean }) {
   const { t } = useTranslation('core')
   const gate = useGate('admin')
-  const locked = gate.disabled || readOnly || !!lockedBy
+  const locked = gate.disabled || readOnly
   const { span } = useNetworkActions()
   const [v, setV] = useState<SpanConfig>(d.span)
   const [ftype, setFtype] = useState<FilterType>('cidr')
@@ -88,14 +88,14 @@ export function SpanCard({ d, readOnly = false, lockedBy }: { d: NetworkState; r
           span.mutate(v, { onSuccess: () => toast.success(t('network.span.saved')), onError: (er) => setError(errorText(er)) })
         }}>
           <div className="flex items-center gap-3">
-            <Switch id="span-enabled" checked={v.enabled} disabled={locked} title={lockedBy ?? gate.title} onCheckedChange={(on) => setV({ ...v, enabled: on })} />
+            <Switch id="span-enabled" checked={v.enabled} disabled={locked} title={gate.title} onCheckedChange={(on) => setV({ ...v, enabled: on })} />
             <Label htmlFor="span-enabled">{t('network.span.enabled')}</Label>
           </div>
           <Field label={t('network.span.port')} htmlFor="span-iface" hint={t('network.span.portHint')} info={t('network.span.portInfo')} className="max-w-sm">
-            <Select id="span-iface" value={v.interface ?? ''} disabled={locked} title={lockedBy} onChange={(e) => setV({ ...v, interface: e.target.value || null })}>
+            <Select id="span-iface" value={v.interface ?? ''} disabled={locked} onChange={(e) => setV({ ...v, interface: e.target.value || null })}>
               <option value="">{t('network.span.choose')}</option>
               {d.interfaces.map((i) => (
-                <option key={i.name} value={i.name} disabled={i.role === 'management'}>{i.name}{i.role === 'management' ? ` ${t('network.span.isManagement')}` : i.link ? '' : ` ${t('network.span.noLink')}`}</option>
+                <option key={i.name} value={i.name} disabled={i.role === 'management' || (!!i.span_block && i.name !== d.span.interface)}>{i.name}{i.role === 'management' ? ` ${t('network.span.isManagement')}` : i.span_block && i.name !== d.span.interface ? ` (${i.span_block})` : i.link ? '' : ` ${t('network.span.noLink')}`}</option>
               ))}
             </Select>
           </Field>
@@ -148,7 +148,7 @@ export function SpanCard({ d, readOnly = false, lockedBy }: { d: NetworkState; r
           </fieldset>
 
           {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-          {readOnly || lockedBy ? null : <div className="flex flex-wrap items-center gap-3">
+          {readOnly ? null : <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" variant="primary" disabled={gate.disabled || !dirty} busy={span.isPending} busyLabel={t('common:busy.saving')} title={gate.title}>{t('network.span.save')}</Button>
             {dirty ? <span className="text-meta text-muted">{t('network.span.unsaved')}</span> : null}
           </div>}

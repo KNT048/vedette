@@ -35,6 +35,7 @@ type NetHost interface {
 	NetConfirm(ctx context.Context, runID, requestID, actor string) (api.Run, error)
 	NetRevert(ctx context.Context, runID, requestID, actor string) (api.Run, error)
 	NetNTP(ctx context.Context, servers []string, requestID, actor string) (api.Run, error)
+	NetSpan(ctx context.Context, iface *string, requestID, actor string) (api.Run, error)
 	GetRun(ctx context.Context, runID string) (api.Run, error)
 	Events(ctx context.Context, runID string, after uint64) *client.Stream
 }
@@ -443,6 +444,20 @@ type netIfaceView struct {
 	Speed   *string `json:"speed"`
 	MAC     string  `json:"mac"`
 	Address *string `json:"address"`
+	// SpanBlock says why the card cannot be the SPAN port; null when it can (the host's span_block in words).
+	SpanBlock *string `json:"span_block"`
+}
+
+// spanBlockText is a card's span_block in the words of the page.
+var spanBlockText = map[string]string{
+	api.SpanBlockNotPhysical:    "Not a network card: a VLAN, bridge, bond or virtual link.",
+	api.SpanBlockWireless:       "A Wi-Fi card: a switch mirror needs a wired card.",
+	api.SpanBlockHasAddress:     "It has an address, so it carries traffic for the box.",
+	api.SpanBlockDefaultRoute:   "The box reaches its network through it.",
+	api.SpanBlockMember:         "A bond, bridge or VLAN is built on it.",
+	api.SpanBlockConfigured:     "The box's own network settings give it an address, DHCP or routes.",
+	api.SpanBlockNetworkManager: "NetworkManager runs on this box: set the card up without an address there.",
+	api.SpanBlockNoNetworkd:     "systemd-networkd does not run on this box: bring the card up without an address in its own settings.",
 }
 
 type netMgmtView struct {
@@ -590,6 +605,13 @@ func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp Spa
 	}
 	for _, c := range cardsOf(st) {
 		iv := netIfaceView{Name: c.Name, Role: "unused", Link: c.State == "up", Speed: speedText(c.SpeedMbps), MAC: c.MAC}
+		if c.SpanBlock != "" {
+			text, ok := spanBlockText[c.SpanBlock]
+			if !ok {
+				text = "This card cannot be the SPAN port."
+			}
+			iv.SpanBlock = refTo(text)
+		}
 		switch c.Name {
 		case mgmt:
 			iv.Role = api.NetRoleManagement
@@ -945,6 +967,21 @@ func (h *NetworkHandlers) apply(ctx context.Context, requestID, actor string, d 
 // applyNTP sets the NTP servers alone (net.ntp) and waits until the host is done.
 func (h *NetworkHandlers) applyNTP(ctx context.Context, requestID, actor string, servers []string) error {
 	run, err := h.host.NetNTP(ctx, nonNil(servers), requestID, actor)
+	if err != nil {
+		return h.netErr(ctx, err)
+	}
+	_, err = waitRunTo(ctx, h.log, h.host, run, netApplyLimit, false)
+	return err
+}
+
+// applySpan sets the SPAN card of a box whose network is set outside Vedette (net.span; "" = none) and waits until the host is
+// done.
+func (h *NetworkHandlers) applySpan(ctx context.Context, requestID, actor, iface string) error {
+	var card *string
+	if iface != "" {
+		card = &iface
+	}
+	run, err := h.host.NetSpan(ctx, card, requestID, actor)
 	if err != nil {
 		return h.netErr(ctx, err)
 	}
@@ -1381,10 +1418,10 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	}
 	cur := spanIface(st)
 	d, ok := currentDesired(st)
-	if iface != cur && st.Unmanaged != nil {
-		return errNotManaged(st.Unmanaged)
-	}
-	if iface != cur && !ok {
+	// A box whose network is set outside Vedette takes its SPAN card through net.span (one networkd file of the host's,
+	// the management card untouched); a box Vedette manages through net.apply with the rest of its network.
+	unmanaged := st.Unmanaged != nil
+	if iface != cur && !unmanaged && !ok {
 		return errManagementNotSet()
 	}
 	if iface != cur && st.Pending != nil {
@@ -1397,7 +1434,13 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	}
 	return h.act(ctx, c, action, target, detail, func(ctx context.Context, id, actor string) error {
 		if iface != cur {
-			if err := h.apply(ctx, id, actor, d, nil); err != nil {
+			var err error
+			if unmanaged {
+				err = h.applySpan(ctx, id, actor, iface)
+			} else {
+				err = h.apply(ctx, id, actor, d, nil)
+			}
+			if err != nil {
 				return err
 			}
 		}

@@ -324,7 +324,7 @@ const id = z.object({ id: z.string() })
 
 // ---- the box's network (S-CORE-8) ----
 export const IfaceRole = z.enum(['management', 'span', 'unused'])
-export const NetInterface = z.object({ name: z.string(), role: IfaceRole, link: z.boolean(), speed: z.string().nullable(), mac: z.string(), address: z.string().nullable().describe('address/prefix, only on the management interface') })
+export const NetInterface = z.object({ name: z.string(), role: IfaceRole, link: z.boolean(), speed: z.string().nullable(), mac: z.string(), address: z.string().nullable().describe('address/prefix, only on the management interface'), span_block: z.string().nullable().describe('Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box\'s own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can') })
 export const Management = z.object({ mode: z.enum(['dhcp', 'static']), address: z.string().nullable(), prefix: z.number().int().nullable(), gateway: z.string().nullable(), dns: z.array(z.string()) })
 export const SpanExtract = z.object({ dns: z.boolean(), tls_sni: z.boolean(), http_host: z.boolean(), flows: z.boolean() }).describe('What is read from mirrored traffic. Packet contents are never stored.')
 export const SpanFilter = z.object({ type: z.enum(['cidr', 'host', 'port']), value: z.string() })
@@ -350,7 +350,7 @@ export const NetUnmanaged = z.object({
 export const NetworkState = z.object({
   interfaces: z.array(NetInterface), management: Management, box_address: BoxAddress, span: SpanConfig, span_status: SpanStatus, ntp: NtpConfig,
   default_ntp: z.string(), decoy_ips: z.array(z.string()), pending: PendingManagement.nullable().describe('A management address change waiting for confirmation from the new address; the box reverts at expires_at'),
-  unmanaged: NetUnmanaged.nullable().describe('Set when the box\'s network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network'),
+  unmanaged: NetUnmanaged.nullable().describe('Set when the box\'s network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network'),
 })
 export const ManagementBody = z.object({
   mode: z.enum(['dhcp', 'static']), address: z.string().optional(), prefix: z.number().int().optional(), gateway: z.string().optional(), dns: z.array(z.string()).optional(),

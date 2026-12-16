@@ -189,6 +189,16 @@ func mapHostCode(ctx context.Context, log *slog.Logger, code, hostMsg string, re
 	case api.CodeShuttingDown:
 		return apierr.New(503, CodeHostUnreachable, "The operating system helper is restarting. Try again in a minute.")
 	}
+	switch code { // net.span: the host's sentence names the card and says what to do by hand, so it is passed on
+	case api.CodeSpanCardInUse:
+		return apierr.New(409, CodeSpanCardInUse, hostMsg)
+	case api.CodeSpanBackendUnsupported:
+		return apierr.New(409, CodeSpanBackendUnsupp, hostMsg)
+	case api.CodeSpanNetworkManaged:
+		return apierr.New(409, CodeSpanNetworkManaged, hostMsg)
+	case api.CodeSpanNotApplied:
+		return apierr.New(502, CodeSpanNotApplied, hostMsg)
+	}
 	if e := mapNetCode(code); e != nil { // the network commands (S-CORE-8)
 		return e
 	}

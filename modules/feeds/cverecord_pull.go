@@ -798,9 +798,35 @@ func (s *Service) saveRecordCursorAt(ctx context.Context, run *recordRun, select
 // downloadArchive gets the rest of the daily archive into path (the file's size is where it goes on), at most recordRate bytes a second,
 // until the pull's budget leaves only recordReadReserve. done: the file is whole.
 func (s *Service) downloadArchive(ctx context.Context, run *recordRun, cur *recentCursor, path string) (done bool, err error) {
+	done, got, err := s.resumeDownload(ctx, downloadJob{
+		URL: run.from.archiveURL(cur.From, true), Max: recordArchiveMax, Redirect: run.from.redirect, Reserve: recordReadReserve,
+		Guess: recordArchiveSize, What: "the CVE Program's whole list",
+	}, cur, path)
+	run.bytes += got
+	if errors.Is(err, ErrFileChanged) { // another file under the same name: start it over
+		run.notes = append(run.notes, "The CVE Program's whole list changed during its download; Vedette downloads it again from the start.")
+		return false, errRecordsLater
+	}
+	return done, err
+}
+
+// downloadJob is one big file a pull downloads over several pulls (the CVE Program's daily archive, NVD's copy on GitHub).
+type downloadJob struct {
+	URL      string
+	Max      int64         // the largest file Vedette accepts
+	Redirect []string      // hosts a redirect may lead to
+	Reserve  time.Duration // the part of the pull's budget left for what follows the download
+	Guess    int64         // the size to expect while the source has not said it (the free-space check)
+	What     string        // for the message about a full disk
+}
+
+// resumeDownload gets the rest of job's file into path, going on from the file's size when cur says the bytes before are this file's
+// (cur.NextIndex of cur.Total bytes; both are updated), at most recordRate bytes a second. done: the file is whole; got: the bytes
+// this call added. A file that changed under the same address since the part read is emptied and ends with ErrFileChanged.
+func (s *Service) resumeDownload(ctx context.Context, job downloadJob, cur *recentCursor, path string) (done bool, got int64, err error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // path is the module's own work file (recordWorkDir and a day's name)
 	if err != nil {
-		return false, diskError(err)
+		return false, 0, diskError(err)
 	}
 	defer func() {
 		if cerr := f.Close(); err == nil && cerr != nil {
@@ -809,24 +835,24 @@ func (s *Service) downloadArchive(ctx context.Context, run *recordRun, cur *rece
 	}()
 	info, err := f.Stat()
 	if err != nil {
-		return false, diskError(err)
+		return false, 0, diskError(err)
 	}
 	have := info.Size()
 	total := int64(cur.Total)
 	if total > 0 && have == total {
 		cur.NextIndex = int(have)
-		return true, nil
+		return true, 0, nil
 	}
 	if total > 0 && have > total || total == 0 && have > 0 && cur.NextIndex == 0 {
 		have = 0 // not this archive's bytes
 	}
 	if err := f.Truncate(have); err != nil {
-		return false, diskError(err)
+		return false, 0, diskError(err)
 	}
 	if _, err := f.Seek(have, io.SeekStart); err != nil {
-		return false, diskError(err)
+		return false, 0, diskError(err)
 	}
-	want := int64(recordArchiveSize)
+	want := job.Guess
 	if total > 0 {
 		want = total
 	}
@@ -835,8 +861,8 @@ func (s *Service) downloadArchive(ctx context.Context, run *recordRun, cur *rece
 		freeOf = s.free
 	}
 	if free, ok := freeOf(filepath.Dir(path)); ok && free < want-have+recordDiskMargin {
-		return false, &Error{Err: errWorkFile, Detail: fmt.Sprintf("Not enough free disk space to download the CVE Program's whole list: %s MB free, about %s MB needed. "+
-			"Vedette tries again later; the records read before are kept.", grouped(int(free>>20)), grouped(int((want-have+recordDiskMargin)>>20)))}
+		return false, 0, &Error{Err: errWorkFile, Detail: fmt.Sprintf("Not enough free disk space to download %s: %s MB free, about %s MB needed. "+
+			"Vedette tries again later; the records read before are kept.", job.What, grouped(int(free>>20)), grouped(int((want-have+recordDiskMargin)>>20)))}
 	}
 	var wantTotal int64
 	if have > 0 {
@@ -845,42 +871,36 @@ func (s *Service) downloadArchive(ctx context.Context, run *recordRun, cur *rece
 	dctx := ctx
 	if dl, ok := ctx.Deadline(); ok {
 		var cancel context.CancelFunc
-		dctx, cancel = context.WithDeadline(ctx, dl.Add(-recordReadReserve))
+		dctx, cancel = context.WithDeadline(ctx, dl.Add(-job.Reserve))
 		defer cancel()
 	}
-	got := int64(0)
-	resp, err := s.Fetcher.Fetch(dctx, Request{URL: run.from.archiveURL(cur.From, true), MaxBytes: recordArchiveMax, From: have, WantTotal: wantTotal,
-		RedirectHosts: run.from.redirect, Stream: func(r io.Reader) error {
+	resp, err := s.Fetcher.Fetch(dctx, Request{URL: job.URL, MaxBytes: job.Max, From: have, WantTotal: wantTotal,
+		RedirectHosts: job.Redirect, Stream: func(r io.Reader) error {
 			n, err := s.throttledCopy(dctx, f, r)
 			got = n
 			return err
 		}})
 	cur.NextIndex = int(have + got)
-	run.bytes += got
-	switch {
-	case resp != nil && resp.Partial && resp.Total > 0:
-		cur.Total = int(resp.Total)
-	case resp != nil && resp.Total > 0: // a whole answer: its size is the archive's
+	if resp != nil && resp.Total > 0 { // a part's Content-Range, or a whole answer's size: the file's
 		cur.Total = int(resp.Total)
 	}
-	if errors.Is(err, ErrFileChanged) { // another file under the same name: start it over
+	if errors.Is(err, ErrFileChanged) {
 		if terr := f.Truncate(0); terr != nil {
-			return false, diskError(terr)
+			return false, got, diskError(terr)
 		}
 		cur.NextIndex, cur.Total = 0, 0
-		run.notes = append(run.notes, "The CVE Program's whole list changed during its download; Vedette downloads it again from the start.")
-		return false, errRecordsLater
+		return false, got, err
 	}
 	if err != nil {
 		if dctx.Err() != nil && ctx.Err() == nil && got > 0 {
-			return false, nil // the budget of this pull is spent: the next one goes on
+			return false, got, nil // the budget of this pull is spent: the next one goes on
 		}
-		return false, err
+		return false, got, err
 	}
 	if cur.Total <= 0 { // the source did not say the size: the answer that ended is the whole file
 		cur.Total = cur.NextIndex
 	}
-	return cur.NextIndex == cur.Total, nil
+	return cur.NextIndex == cur.Total, got, nil
 }
 
 // throttledCopy copies r to w at most recordRate bytes a second.

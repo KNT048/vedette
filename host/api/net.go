@@ -51,7 +51,22 @@ type NetInterface struct {
 	// flag is unset, what `ip address` prints as "dynamic". [] when none; absent from an older host.
 	Dynamic  []string    `json:"dynamic"`
 	Counters NetCounters `json:"counters"`
+	// SpanBlock is why this card cannot be the SPAN port (one of the SpanBlock* codes); absent when it can. An older host does not
+	// send it.
+	SpanBlock string `json:"span_block,omitempty"`
 }
+
+// Why a card cannot be the SPAN port (NetInterface.SpanBlock). The SPAN port listens only: it must carry nothing the box needs.
+const (
+	SpanBlockNotPhysical    = "not_physical"    // a VLAN, bridge, bond or virtual link, not a network card
+	SpanBlockWireless       = "wireless"        // a Wi-Fi card: it cannot receive a switch mirror
+	SpanBlockHasAddress     = "has_address"     // it holds an address that is not link-local
+	SpanBlockDefaultRoute   = "default_route"   // a default route goes through it: the box reaches its network by it
+	SpanBlockMember         = "member"          // a bond, bridge or VLAN is built on it
+	SpanBlockConfigured     = "configured"      // its systemd-networkd file gives it an address, DHCP, a gateway, routes or VLANs
+	SpanBlockNetworkManager = "network_manager" // NetworkManager runs: the host does not set cards it may manage
+	SpanBlockNoNetworkd     = "no_networkd"     // systemd-networkd does not run (ifupdown): the host's file would do nothing
+)
 
 // NetMgmt is the management part of the running configuration, as the host wrote it.
 type NetMgmt struct {
@@ -141,6 +156,9 @@ const (
 	CmdNetApply   = "net.apply"
 	CmdNetConfirm = "net.confirm"
 	CmdNetRevert  = "net.revert"
+	// CmdNetSpan sets the SPAN card of a box whose network the installer did not hand over (state/net.unmanaged set): one
+	// systemd-networkd file of the host's own that brings the card up with no address, never a change of the management card.
+	CmdNetSpan = "net.span"
 	// CmdNetNTP sets only the NTP servers (chrony), on any box: it needs no netplan and no management configuration.
 	CmdNetNTP = "net.ntp"
 )
@@ -195,6 +213,19 @@ type NetApplyArgs struct {
 	// ConfirmTimeoutS is the confirm window of a management change, 30 to 600; 0 means 120.
 	ConfirmTimeoutS int `json:"confirm_timeout_s"`
 }
+
+// NetSpanArgs are the args of net.span: the card, or null for none.
+type NetSpanArgs struct {
+	Iface *string `json:"iface"`
+}
+
+// Codes of net.span besides span_not_physical and span_has_address.
+const (
+	CodeSpanCardInUse          = "span_card_in_use"         // 412: the card carries something the box needs (SpanBlock default_route, member, configured, wireless)
+	CodeSpanBackendUnsupported = "span_backend_unsupported" // 412: NetworkManager runs, systemd-networkd does not, or the host's file is not plain
+	CodeSpanNetworkManaged     = "span_network_managed"     // 412: the host manages the network: the SPAN card goes with net.apply
+	CodeSpanNotApplied         = "span_not_applied"         // run failure: networkctl did not take the change, or the management card moved; undone
+)
 
 // NetNTPArgs are the args of net.ntp: up to four IPv4 addresses or names added to the distribution's own chrony sources; empty
 // writes the default `pool pool.ntp.org` into vedette.sources (the same rule as NetApplyArgs.NTP).

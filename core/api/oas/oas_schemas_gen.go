@@ -16077,8 +16077,9 @@ type CoreGetCoreNetworkOK struct {
 	Span       CoreGetCoreNetworkOKSpan       `json:"span"`
 	SpanStatus CoreGetCoreNetworkOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCoreGetCoreNetworkOKUnmanaged `json:"unmanaged"`
 }
 
@@ -16257,7 +16258,11 @@ type CoreGetCoreNetworkOKInterfacesItem struct {
 	MAC     string                                 `json:"mac"`
 	Name    string                                 `json:"name"`
 	Role    CoreGetCoreNetworkOKInterfacesItemRole `json:"role"`
-	Speed   NilString                              `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -16283,6 +16288,11 @@ func (s *CoreGetCoreNetworkOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CoreGetCoreNetworkOKInterfacesItem) GetRole() CoreGetCoreNetworkOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CoreGetCoreNetworkOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -16313,6 +16323,11 @@ func (s *CoreGetCoreNetworkOKInterfacesItem) SetName(val string) {
 // SetRole sets the value of Role.
 func (s *CoreGetCoreNetworkOKInterfacesItem) SetRole(val CoreGetCoreNetworkOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CoreGetCoreNetworkOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -29656,8 +29671,9 @@ type CorePostCoreNetworkBoxAddressForgetOK struct {
 	Span       CorePostCoreNetworkBoxAddressForgetOKSpan       `json:"span"`
 	SpanStatus CorePostCoreNetworkBoxAddressForgetOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged `json:"unmanaged"`
 }
 
@@ -29836,7 +29852,11 @@ type CorePostCoreNetworkBoxAddressForgetOKInterfacesItem struct {
 	MAC     string                                                  `json:"mac"`
 	Name    string                                                  `json:"name"`
 	Role    CorePostCoreNetworkBoxAddressForgetOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                               `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -29862,6 +29882,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) GetRole() CorePostCoreNetworkBoxAddressForgetOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -29892,6 +29917,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) SetName(val string
 // SetRole sets the value of Role.
 func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) SetRole(val CorePostCoreNetworkBoxAddressForgetOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -30597,8 +30627,9 @@ type CorePostCoreNetworkManagementConfirmOK struct {
 	Span       CorePostCoreNetworkManagementConfirmOKSpan       `json:"span"`
 	SpanStatus CorePostCoreNetworkManagementConfirmOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePostCoreNetworkManagementConfirmOKUnmanaged `json:"unmanaged"`
 }
 
@@ -30777,7 +30808,11 @@ type CorePostCoreNetworkManagementConfirmOKInterfacesItem struct {
 	MAC     string                                                   `json:"mac"`
 	Name    string                                                   `json:"name"`
 	Role    CorePostCoreNetworkManagementConfirmOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                                `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -30803,6 +30838,11 @@ func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) GetName() string 
 // GetRole returns the value of Role.
 func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) GetRole() CorePostCoreNetworkManagementConfirmOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -30833,6 +30873,11 @@ func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) SetName(val strin
 // SetRole sets the value of Role.
 func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) SetRole(val CorePostCoreNetworkManagementConfirmOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -31524,8 +31569,9 @@ type CorePostCoreNetworkManagementRevertOK struct {
 	Span       CorePostCoreNetworkManagementRevertOKSpan       `json:"span"`
 	SpanStatus CorePostCoreNetworkManagementRevertOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePostCoreNetworkManagementRevertOKUnmanaged `json:"unmanaged"`
 }
 
@@ -31704,7 +31750,11 @@ type CorePostCoreNetworkManagementRevertOKInterfacesItem struct {
 	MAC     string                                                  `json:"mac"`
 	Name    string                                                  `json:"name"`
 	Role    CorePostCoreNetworkManagementRevertOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                               `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -31730,6 +31780,11 @@ func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) GetRole() CorePostCoreNetworkManagementRevertOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -31760,6 +31815,11 @@ func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) SetName(val string
 // SetRole sets the value of Role.
 func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) SetRole(val CorePostCoreNetworkManagementRevertOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -42784,8 +42844,9 @@ type CorePutCoreNetworkBoxAddressOK struct {
 	Span       CorePutCoreNetworkBoxAddressOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkBoxAddressOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePutCoreNetworkBoxAddressOKUnmanaged `json:"unmanaged"`
 }
 
@@ -42964,7 +43025,11 @@ type CorePutCoreNetworkBoxAddressOKInterfacesItem struct {
 	MAC     string                                           `json:"mac"`
 	Name    string                                           `json:"name"`
 	Role    CorePutCoreNetworkBoxAddressOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                        `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -42990,6 +43055,11 @@ func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) GetRole() CorePutCoreNetworkBoxAddressOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -43020,6 +43090,11 @@ func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) SetName(val string) {
 // SetRole sets the value of Role.
 func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) SetRole(val CorePutCoreNetworkBoxAddressOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -43727,8 +43802,9 @@ type CorePutCoreNetworkInterfacesOK struct {
 	Span       CorePutCoreNetworkInterfacesOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkInterfacesOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePutCoreNetworkInterfacesOKUnmanaged `json:"unmanaged"`
 }
 
@@ -43907,7 +43983,11 @@ type CorePutCoreNetworkInterfacesOKInterfacesItem struct {
 	MAC     string                                           `json:"mac"`
 	Name    string                                           `json:"name"`
 	Role    CorePutCoreNetworkInterfacesOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                        `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -43933,6 +44013,11 @@ func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) GetRole() CorePutCoreNetworkInterfacesOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -43963,6 +44048,11 @@ func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) SetName(val string) {
 // SetRole sets the value of Role.
 func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) SetRole(val CorePutCoreNetworkInterfacesOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -44727,8 +44817,9 @@ type CorePutCoreNetworkManagementOK struct {
 	Span       CorePutCoreNetworkManagementOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkManagementOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePutCoreNetworkManagementOKUnmanaged `json:"unmanaged"`
 }
 
@@ -44907,7 +44998,11 @@ type CorePutCoreNetworkManagementOKInterfacesItem struct {
 	MAC     string                                           `json:"mac"`
 	Name    string                                           `json:"name"`
 	Role    CorePutCoreNetworkManagementOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                        `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -44933,6 +45028,11 @@ func (s *CorePutCoreNetworkManagementOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CorePutCoreNetworkManagementOKInterfacesItem) GetRole() CorePutCoreNetworkManagementOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePutCoreNetworkManagementOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -44963,6 +45063,11 @@ func (s *CorePutCoreNetworkManagementOKInterfacesItem) SetName(val string) {
 // SetRole sets the value of Role.
 func (s *CorePutCoreNetworkManagementOKInterfacesItem) SetRole(val CorePutCoreNetworkManagementOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePutCoreNetworkManagementOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -45767,8 +45872,9 @@ type CorePutCoreNetworkNtpOK struct {
 	Span       CorePutCoreNetworkNtpOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkNtpOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePutCoreNetworkNtpOKUnmanaged `json:"unmanaged"`
 }
 
@@ -45947,7 +46053,11 @@ type CorePutCoreNetworkNtpOKInterfacesItem struct {
 	MAC     string                                    `json:"mac"`
 	Name    string                                    `json:"name"`
 	Role    CorePutCoreNetworkNtpOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                 `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -45973,6 +46083,11 @@ func (s *CorePutCoreNetworkNtpOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CorePutCoreNetworkNtpOKInterfacesItem) GetRole() CorePutCoreNetworkNtpOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePutCoreNetworkNtpOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -46003,6 +46118,11 @@ func (s *CorePutCoreNetworkNtpOKInterfacesItem) SetName(val string) {
 // SetRole sets the value of Role.
 func (s *CorePutCoreNetworkNtpOKInterfacesItem) SetRole(val CorePutCoreNetworkNtpOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePutCoreNetworkNtpOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.
@@ -46761,8 +46881,9 @@ type CorePutCoreNetworkSpanOK struct {
 	Span       CorePutCoreNetworkSpanOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkSpanOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
-	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
-	// the Box address still can. null when Vedette manages the network.
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
 	Unmanaged NilCorePutCoreNetworkSpanOKUnmanaged `json:"unmanaged"`
 }
 
@@ -46941,7 +47062,11 @@ type CorePutCoreNetworkSpanOKInterfacesItem struct {
 	MAC     string                                     `json:"mac"`
 	Name    string                                     `json:"name"`
 	Role    CorePutCoreNetworkSpanOKInterfacesItemRole `json:"role"`
-	Speed   NilString                                  `json:"speed"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
 }
 
 // GetAddress returns the value of Address.
@@ -46967,6 +47092,11 @@ func (s *CorePutCoreNetworkSpanOKInterfacesItem) GetName() string {
 // GetRole returns the value of Role.
 func (s *CorePutCoreNetworkSpanOKInterfacesItem) GetRole() CorePutCoreNetworkSpanOKInterfacesItemRole {
 	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePutCoreNetworkSpanOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
 }
 
 // GetSpeed returns the value of Speed.
@@ -46997,6 +47127,11 @@ func (s *CorePutCoreNetworkSpanOKInterfacesItem) SetName(val string) {
 // SetRole sets the value of Role.
 func (s *CorePutCoreNetworkSpanOKInterfacesItem) SetRole(val CorePutCoreNetworkSpanOKInterfacesItemRole) {
 	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePutCoreNetworkSpanOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
 }
 
 // SetSpeed sets the value of Speed.

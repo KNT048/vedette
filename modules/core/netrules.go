@@ -50,6 +50,10 @@ const (
 	CodeDefaultNoServers      = "default_no_servers"
 	CodeBadNTP                = "bad_ntp"
 	CodeBadBoxAddress         = "bad_box_address"
+	CodeSpanCardInUse         = "span_card_in_use"
+	CodeSpanBackendUnsupp     = "span_backend_unsupported"
+	CodeSpanNetworkManaged    = "span_network_managed"
+	CodeSpanNotApplied        = "span_not_applied"
 )
 
 // msgNothingPending is what a confirm or a cancel says when no change waits.

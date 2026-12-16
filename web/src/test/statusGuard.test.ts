@@ -36,6 +36,7 @@ const LEGACY: { name: string; from: RegExp }[] = [
 /** Named exceptions: the file, the locale key (or the text) of the chip, and why it stays. */
 const ALLOWED: { file: string; key: string; why: string }[] = [
   { file: 'features/findings/NotAdded.tsx', key: 'notAdded.chip', why: '"Not added" has one component, this one, used wherever a device nobody added is named' },
+  { file: 'features/findings/NotAdded.tsx', key: 'notAdded.chipSome', why: 'the same mark on a fix row naming several devices, some not added ("2 not added"); one component with the one above' },
 ]
 
 const ALLOWED_RUNS: { file: string; text: string; why: string }[] = [

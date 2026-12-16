@@ -70,6 +70,7 @@ const (
 	ReasonRotatingModel    = "rotating_model"      // one stated model, a private Wi-Fi address, never online at once
 	ReasonMACAtAddedDevice = "mac_at_added_device" // a MAC seen at the address of a device added by hand
 	ReasonSameOS           = "same_os"             // a device added by hand without an address runs the OS the only found device running that release runs
+	ReasonSameNameHand     = "same_name_hand"      // a device added by hand and a found device of the same name that its agent, SNMP or the network announced (INV-57)
 )
 
 // SamePairs is GET /inventory/possible-same.
@@ -82,11 +83,17 @@ type SamePairs struct {
 type sameRow struct {
 	id, origin, host, model, first, last, agent, ip string
 	approved, box                                   bool
-	burned, private                                 []string          // sorted
-	atAddr                                          []string          // a hand-added row known by its address only: the MACs seen there since (inv_hand_seen, #829)
-	lastWire                                        string            // when a sensor last saw any of its MACs on the wire; last when none
-	osNames                                         map[string]string // machine keys of its OS and firmware lines (machineKeys) -> the line's name
+	burned, private                                 []string            // sorted
+	atAddr                                          []string            // a hand-added row known by its address only: the MACs seen there since (inv_hand_seen, #829)
+	lastWire                                        string              // when a sensor last saw any of its MACs on the wire; last when none
+	osNames                                         map[string]string   // machine keys of its OS and firmware lines (machineKeys) -> the line's name
+	names                                           map[string]nameRead // loose machine names (machineNameLoose) an agent, SNMP or the passive sensor read from it -> who
+	kind                                            string              // the group of the kind a person, an agent or SNMP stated (kindGuard); "" when none did
+	hand                                            bool                // added by hand and nothing ties it to a card or an agent: origin manual, no MAC, no agent
 }
+
+// nameRead is who read a host name from a device: names a scan took from reverse DNS name the lease, so they are never here.
+type nameRead struct{ agent, snmp, passive bool }
 
 // lastOnline is when the row was last seen online: a sensor's MAC sighting, else any sighting. A late scan result, software list or
 // open-port list for an old row moves last_seen but says nothing about the machine answering then (review r2 of #871 L2).
@@ -104,6 +111,9 @@ func (r *sameRow) ref(ctx context.Context, q querier) SameRef {
 // burnedOnly reports a row whose only MACs were burned in by a maker: a server, a printer, a switch. It never rotates its MAC, so a
 // private address that carries its name is another machine (an intruder naming itself after a server).
 func (r *sameRow) burnedOnly() bool { return len(r.burned) > 0 && len(r.private) == 0 }
+
+// privateOnly reports a row whose MACs are all private (locally administered): a phone or laptop on Wi-Fi.
+func (r *sameRow) privateOnly() bool { return len(r.private) > 0 && len(r.burned) == 0 }
 
 // loadSameRows reads the rows of ids (every device but the box when ids is nil), with their MACs.
 func loadSameRows(ctx context.Context, q querier, ids []string) (map[string]*sameRow, error) {
@@ -192,12 +202,75 @@ func loadSameRows(ctx context.Context, q querier, ids []string) (map[string]*sam
 			r.osNames = keys
 		}
 	}
+	if err := loadNameReads(ctx, q, macWhere, args, out); err != nil {
+		return nil, err
+	}
 	for _, r := range out {
 		slices.Sort(r.burned)
 		slices.Sort(r.private)
 		slices.Sort(r.atAddr)
+		r.hand = r.origin == "manual" && r.agent == "" && len(r.burned)+len(r.private) == 0 && !r.box
 	}
 	return out, nil
+}
+
+// loadNameReads fills the names and the stated kind of rows: the host names an agent, SNMP or the passive sensor read (not a scan's
+// reverse DNS) and the kind somebody stated.
+func loadNameReads(ctx context.Context, q querier, where string, args []any, rows map[string]*sameRow) error {
+	names, err := q.QueryContext(ctx, `SELECT asset_id, value, source FROM inv_observation WHERE field = 'hostname' AND source IN ('agent', 'snmp', 'passive')`+where, args...)
+	if err != nil {
+		return fmt.Errorf("inventory: read the host names: %w", err)
+	}
+	defer func() { _ = names.Close() }()
+	for names.Next() {
+		var id, value, source string
+		if err := names.Scan(&id, &value, &source); err != nil {
+			return fmt.Errorf("inventory: read the host names: %w", err)
+		}
+		r, k := rows[id], machineNameLoose(value)
+		if r == nil || k == "" {
+			continue
+		}
+		if r.names == nil {
+			r.names = map[string]nameRead{}
+		}
+		n := r.names[k]
+		switch source {
+		case "agent":
+			n.agent = true
+		case "snmp":
+			n.snmp = true
+		default:
+			n.passive = true
+		}
+		r.names[k] = n
+	}
+	if err := names.Err(); err != nil {
+		return fmt.Errorf("inventory: read the host names: %w", err)
+	}
+	kinds, err := q.QueryContext(ctx, `SELECT asset_id, id, field, value, source, confidence, seen_at FROM inv_observation WHERE field = 'kind' AND source IN `+statedKindSources+where, args...)
+	if err != nil {
+		return fmt.Errorf("inventory: read the kinds: %w", err)
+	}
+	defer func() { _ = kinds.Close() }()
+	lists := map[string][]obs{}
+	for kinds.Next() {
+		var asset string
+		var o obs
+		if err := kinds.Scan(&asset, &o.id, &o.field, &o.value, &o.source, &o.confidence, &o.seenAt); err != nil {
+			return fmt.Errorf("inventory: read the kinds: %w", err)
+		}
+		lists[asset] = append(lists[asset], o)
+	}
+	if err := kinds.Err(); err != nil {
+		return fmt.Errorf("inventory: read the kinds: %w", err)
+	}
+	for id, list := range lists {
+		if r := rows[id]; r != nil {
+			r.kind = statedKindGroup(list)
+		}
+	}
+	return nil
 }
 
 // sameCandidates is device only and the rows that share its name label, its model or one of its MACs: the only rows a pair of it
@@ -211,6 +284,13 @@ func sameCandidates(ctx context.Context, q *sql.Tx, only string) ([]string, erro
 	// Name and model are compared in Go (sameLabel, strings.ToLower), as samePairs groups them: SQLite's lower() and trim() know only
 	// ASCII letters and spaces (review r2 of #871 L1). inv_asset is small; the MAC observations are read through their index.
 	label, model := sameLabel(r.host), strings.ToLower(strings.TrimSpace(r.model))
+	loose := map[string]bool{} // the loose names the row carries or was read with (a hand-added row meets a found one by it)
+	for k := range r.names {
+		loose[k] = true
+	}
+	if k := machineNameLoose(r.host); k != "" {
+		loose[k] = true
+	}
 	rows, err := q.QueryContext(ctx, `SELECT id, coalesce(hostname, ''), coalesce(model, '') FROM inv_asset WHERE is_box = 0`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read devices: %w", err)
@@ -222,12 +302,23 @@ func sameCandidates(ctx context.Context, q *sql.Tx, only string) ([]string, erro
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read devices: %w", err)
 		}
-		if id != only && (label != "" && sameLabel(host) == label || model != "" && strings.ToLower(strings.TrimSpace(mod)) == model) {
+		if id != only && (label != "" && sameLabel(host) == label || model != "" && strings.ToLower(strings.TrimSpace(mod)) == model || loose[machineNameLoose(host)]) {
 			ids = append(ids, id)
 		}
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, fmt.Errorf("inventory: read devices: %w", err)
+	}
+	if len(loose) > 0 { // the rows an agent, SNMP or the passive sensor read one of those names from (a hand-added row and its found device)
+		reads, err := candidatePairs(ctx, q, `SELECT DISTINCT asset_id, value FROM inv_observation WHERE field = 'hostname' AND source IN ('agent', 'snmp', 'passive')`)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range reads {
+			if loose[machineNameLoose(p[1])] && p[0] != only && !slices.Contains(ids, p[0]) {
+				ids = append(ids, p[0])
+			}
+		}
 	}
 	if all := slices.Concat(r.burned, r.private, r.atAddr); len(all) > 0 { // the rows carrying a MAC, and the hand-added rows it was seen at
 		in := "(" + strings.TrimSuffix(strings.Repeat("?,", len(all)), ",") + ")"
@@ -325,6 +416,7 @@ const (
 	byAddress // a MAC seen at the address of a hand-added row known by that address only (#829, n71), and a row carrying that MAC
 	byBlock   // burned-in MACs from one block of a maker (the first five bytes): the interfaces of one router or firewall (INV-57)
 	byOS      // a hand-added row with no address and a found device that run one OS at one release (sameos.go)
+	byHand    // a hand-added row and a found device one agent, SNMP or the network named the same (handWhy)
 )
 
 // samePairs lists the pairs of rows that may be one machine, only the pairs of device only when it is not "". A pair shares
@@ -361,7 +453,7 @@ func (s *Service) samePairs(ctx context.Context, only string) ([]samePair, error
 	for _, p := range sep {
 		separate[p] = true
 	}
-	groups := [6]map[string][]*sameRow{{}, {}, {}, {}, {}, {}}
+	groups := [7]map[string][]*sameRow{{}, {}, {}, {}, {}, {}, {}}
 	ids := make([]string, 0, len(rows))
 	for id := range rows {
 		ids = append(ids, id)
@@ -390,6 +482,15 @@ func (s *Service) samePairs(ctx context.Context, only string) ([]samePair, error
 		}
 		for k := range r.osNames {
 			groups[byOS][k] = append(groups[byOS][k], r)
+		}
+		if r.hand {
+			if k := machineNameLoose(r.host); k != "" {
+				groups[byHand][k] = append(groups[byHand][k], r)
+			}
+		} else {
+			for k := range r.names {
+				groups[byHand][k] = append(groups[byHand][k], r)
+			}
 		}
 	}
 	for m, g := range groups[byAddress] { // with the rows that carry the MAC
@@ -421,7 +522,7 @@ func (s *Service) samePairs(ctx context.Context, only string) ([]samePair, error
 					key := [2]string{min(x.id, y.id), max(x.id, y.id)}
 					// a pair another signal tried may still share a hand-added address or a MAC block: those have rules of their own
 					// (addressWhy, cardsWhy)
-					if tried[key] && (signal(sig) != byAddress && signal(sig) != byBlock && signal(sig) != byOS || offered[key]) || separate[key] || only != "" && x.id != only && y.id != only || !recent(x) && !recent(y) {
+					if tried[key] && (signal(sig) != byAddress && signal(sig) != byBlock && signal(sig) != byOS && signal(sig) != byHand || offered[key]) || separate[key] || only != "" && x.id != only && y.id != only || !recent(x) && !recent(y) {
 						continue
 					}
 					tried[key] = true
@@ -434,6 +535,31 @@ func (s *Service) samePairs(ctx context.Context, only string) ([]samePair, error
 						out = append(out, samePair{x: x, y: y, why: why, reason: reason})
 					}
 				}
+			}
+		}
+	}
+	withHand := map[string][]int{} // the found devices of one hand-added row, each its own pair
+	for i, p := range out {
+		if p.reason == ReasonSameNameHand {
+			h := p.x
+			if !h.hand {
+				h = p.y
+			}
+			withHand[h.id] = append(withHand[h.id], i)
+		}
+	}
+	for _, idx := range withHand {
+		cards := len(idx) > 1
+		for _, i := range idx {
+			f := out[i].x
+			if f.hand {
+				f = out[i].y
+			}
+			cards = cards && len(f.burned) > 0
+		}
+		for _, i := range idx {
+			if cards {
+				out[i].why += " Every device found with that name has its own hardware MAC address: two cards of one machine? Merge them in one step."
 			}
 		}
 	}
@@ -474,8 +600,12 @@ func pairWhy(ctx context.Context, tx *sql.Tx, x, y *sameRow, sig signal, value s
 	if sig == byBlock || sig == byName && x.burnedOnly() && y.burnedOnly() {
 		return cardsWhy(ctx, tx, x, y, sig, value)
 	}
-	if strongConflict(x, y) != "" {
+	if strongConflict(x, y) != "" || sig != byMAC && kindsClash(x.kind, y.kind) {
 		return "", "", nil
+	}
+	if sig == byHand {
+		why, err := handWhy(ctx, tx, x, y, value)
+		return why, ReasonSameNameHand, err
 	}
 	if sig == byOS {
 		why, err := osWhy(ctx, tx, x, y, value)
@@ -485,7 +615,11 @@ func pairWhy(ctx context.Context, tx *sql.Tx, x, y *sameRow, sig signal, value s
 		why, err := addressWhy(ctx, tx, x, y, value)
 		return why, ReasonMACAtAddedDevice, err
 	}
-	if sig != byMAC && (x.burnedOnly() || y.burnedOnly() || len(x.private) == 0 && len(y.private) == 0) {
+	// One card burned in by a maker and one private Wi-Fi address of one machine name: a laptop that came back with a new card or a new
+	// install keeps its name, so it is the person's call, never a join (a server's name may also be taken by a private address).
+	mixed := sig == byName && (x.burnedOnly() && y.privateOnly() || y.burnedOnly() && x.privateOnly()) && machineNameLoose(x.host) != "" &&
+		machineNameLoose(x.host) == machineNameLoose(y.host)
+	if sig != byMAC && !mixed && (x.burnedOnly() || y.burnedOnly() || len(x.private) == 0 && len(y.private) == 0) {
 		return "", "", nil
 	}
 	fx, err := facts(ctx, tx, x.id)
@@ -514,6 +648,10 @@ func pairWhy(ctx context.Context, tx *sql.Tx, x, y *sameRow, sig signal, value s
 		return "Both were seen with the MAC address " + value + ", never online at the same time.", ReasonSameMAC, nil
 	case byName:
 		label, _, _ := strings.Cut(strings.TrimSpace(x.host), ".")
+		if mixed {
+			return `Same name "` + label + `": one has a hardware MAC address, the other a private Wi-Fi address, and they were never online at the same time. ` +
+				"A laptop that comes back with another card or a fresh install keeps its name.", ReasonRotatingName, nil
+		}
 		return `Same name "` + label + `"` + rotates, ReasonRotatingName, nil
 	default:
 		return `Same model "` + fx["model"] + `"` + rotates, ReasonRotatingModel, nil
@@ -537,8 +675,8 @@ func cardsWhy(ctx context.Context, tx *sql.Tx, x, y *sameRow, sig signal, value 
 		return "", "", err
 	}
 	if sig == byName {
-		name := machineName(x.host)
-		if name == "" || machineName(y.host) != name {
+		name := machineNameLoose(x.host)
+		if name == "" || machineNameLoose(y.host) != name || kindsClash(x.kind, y.kind) {
 			return "", "", nil
 		}
 		label, _, _ := strings.Cut(strings.TrimSpace(x.host), ".")
@@ -590,7 +728,51 @@ func addressWhy(ctx context.Context, tx *sql.Tx, x, y *sameRow, mac string) (str
 	if differ(fx, fy) {
 		return "", nil
 	}
+	// A phone's own name on a found row says it is not the laptop or desktop a person typed the address of: that address was a lease
+	// the phone took later.
+	if l, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(y.host)), "."); phoneName.MatchString(l) && x.kind != "" && x.kind != "mobile" {
+		return "", nil
+	}
 	return "Its MAC address " + mac + " was seen at " + x.ip + ", the address " + deviceName(ctx, tx, x.id) + " was added with.", nil
+}
+
+// handWhy is the reason to offer a hand-added row and a found device that carry the same name (value, the loose machine name): the
+// name was read by the device's agent, by SNMP or announced on the network, never taken from a scan's reverse DNS, which names the
+// lease. Only a name suggests: the person decides (a name alone never joins). Not offered when the pair is not one hand-added row and
+// one found device, when two agents or two hardware MACs say two machines, or when they state another name, model, OS or kind.
+func handWhy(ctx context.Context, tx *sql.Tx, x, y *sameRow, name string) (string, error) {
+	if y.hand {
+		x, y = y, x
+	}
+	if !x.hand || y.hand {
+		return "", nil
+	}
+	read, ok := y.names[name]
+	if !ok {
+		return "", nil
+	}
+	fx, err := facts(ctx, tx, x.id)
+	if err != nil {
+		return "", err
+	}
+	fy, err := facts(ctx, tx, y.id)
+	if err != nil || differ(fx, fy) {
+		return "", err
+	}
+	var who string
+	switch {
+	case read.agent:
+		who = "its agent says so"
+	case read.snmp:
+		who = "it says so over SNMP"
+	default:
+		who = "it announced that name on the network"
+	}
+	at := ""
+	if y.ip != "" {
+		at = " at " + y.ip
+	}
+	return "Added by hand as " + x.host + "; a device of that name was found" + at + " (" + who + ").", nil
 }
 
 // PossibleSameAs lists the devices that may be the same machine as device id, the one seen last first. None for the box or

@@ -287342,6 +287342,8 @@ func (s *InventoryGetInventoryDevicesIDOKPossibleSameItemReason) Decode(d *jx.De
 		*s = InventoryGetInventoryDevicesIDOKPossibleSameItemReasonMACAtAddedDevice
 	case InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameOs:
 		*s = InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameOs
+	case InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameNameHand:
+		*s = InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameNameHand
 	default:
 		*s = InventoryGetInventoryDevicesIDOKPossibleSameItemReason(v)
 	}
@@ -293789,6 +293791,8 @@ func (s *InventoryGetInventoryPossibleSameOKItemsItemReason) Decode(d *jx.Decode
 		*s = InventoryGetInventoryPossibleSameOKItemsItemReasonMACAtAddedDevice
 	case InventoryGetInventoryPossibleSameOKItemsItemReasonSameOs:
 		*s = InventoryGetInventoryPossibleSameOKItemsItemReasonSameOs
+	case InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand:
+		*s = InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand
 	default:
 		*s = InventoryGetInventoryPossibleSameOKItemsItemReason(v)
 	}

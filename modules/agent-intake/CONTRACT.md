@@ -87,6 +87,22 @@
   `node_invalid`, not counted as a credential guess) until a person forgets the removal. `?agent=keep` changes nothing here.
   `TestContract_RemovingADeviceWithAnAgent`.
 
+- **INV-29** **A dead agent of the same machine is replaced by the live one** (`replace.go`). A machine that enrols again under another
+  token has two nodes, and the inventory keeps its device bound to the first node that read it. At a result post that carries an
+  `interfaces` answer (bound address and card of that very post), node N replaces node M, and M's device is rebound to N, when all
+  hold: the same `host_identifier` and `platform`; the same `bound_mac`, a burned-in card (locally administered bit clear; a private
+  address names no machine); M's last real call (`last_call_at`, never `last_seen`, which Prune moves forward after a downtime) is at
+  least max(24 h, 3 x M's `call_every_s`) ago; N's own previous call came at least that long after M's last call (the box was running
+  while M kept silent: after a box downtime every node is silent and the first to call again deletes no other); no
+  `inventory.agent_replaced` audit line on this host name in the last 7 days (no ping-pong). Two agents that both call are both alive:
+  nothing happens, however long they run. The order is the inventory first (`observe.AgentReplacer.ReplaceAgent(old, new)`: one UPDATE,
+  only when no device is bound to N), then M's deletion with the audit line in one transaction: a failure between them leaves the
+  device bound to N and M still listed, and the next report tries again; a device never points at a deleted node. When no device reads M,
+  or N's device is another row, nothing is deleted. The same token enrolling again is unchanged (`enrollTx`). Audit
+  `inventory.agent_replaced`: "<host> enrolled again with token "<name>"; its earlier agent, silent since <time>, was replaced."
+  A failure is logged, never returned to the agent. `TestContract_ADeadAgentOfTheSameMachineIsReplacedByTheLiveOne`,
+  `TestContract_TwoLiveAgentsOfOneMachineReplaceNothing`, `TestContract_ABoxBackAfterADowntimeReplacesNothing`.
+
 ## Preconditions (before calling)
 - **PRE-1** Creating a token / configuring Wazuh: admin role (`/inventory/agents*`).
 - **PRE-2** `PUT /inventory/agents/wazuh`: a trial login to the API succeeds **before** saving (`/test` checks without saving).

@@ -35,6 +35,9 @@ func (s *Service) Log(ctx context.Context, src netip.Addr, in logIn) error {
 	if err := s.markResult(ctx, n, ip, mac, update); err != nil {
 		return err
 	}
+	if update && ip.IsValid() { // a dead node of this machine is replaced before the report is delivered: the device then reads this node
+		s.replaceDeadAgent(ctx, n, ip, mac)
+	}
 	// The hint is the TCP address and the node, never the MAC. The MAC is the node's own claim, and the inventory resolves a
 	// device by MAC: with it in the hint a node could write onto any device whose MAC it names. It goes in as a 0.9 observation only,
 	// which the inventory refuses when another device owns that MAC. The node is the id this box gave it at enrolment:

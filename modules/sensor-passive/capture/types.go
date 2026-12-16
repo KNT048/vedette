@@ -2,7 +2,7 @@
 // (vedette-sensor passive). It reads frames from a receive-only Source, turns them into observations with fail-closed parsers,
 // and reports them to core over the sensor link (Link). It never sends a frame to a device and never sends on a SPAN card (INV-1):
 // its only effects on the LAN are the membership of the discovery group on the box's own card, whose IGMP reports the kernel sends
-// to the switch, and the SSDP search it sends to that group twice every 30 minutes (asker.go). It holds no database: core decides what is kept.
+// to the switch, and the SSDP search it sends to that group twice about every 30 minutes (asker.go). It holds no database: core decides what is kept.
 package capture
 
 import (

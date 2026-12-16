@@ -27,12 +27,13 @@ type Asker interface {
 // searchMessage is the only datagram the sensor sends: one SSDP search for root devices. ST upnp:rootdevice and not ssdp:all: an
 // iLO answers only the first, and ssdp:all draws one answer per device, embedded device and service. MX 2: answers spread over
 // two seconds. No USER-AGENT.
-var searchMessage = []byte("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: upnp:rootdevice\r\n\r\n")
+// A constant: nothing can change it at run time.
+const searchMessage = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: upnp:rootdevice\r\n\r\n"
 
 const (
 	askFirstAfter = time.Minute      // the first round waits this long after the query socket opens (a process that crash-loops asks nothing)
 	askEvery      = 30 * time.Minute // then one round every 30 minutes
-	askFloor      = 5 * time.Minute  // and never two rounds closer than this, whatever happens to the membership or the settings
+	askFloor      = 5 * time.Minute  // and, within one process, never two rounds closer than this, whatever happens to the membership or the settings
 	askGap        = 5 * time.Second  // the second search of a round (UDP may lose one; two answers 2 s or more apart confirm a new MAC)
 )
 

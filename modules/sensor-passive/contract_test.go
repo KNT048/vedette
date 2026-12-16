@@ -141,7 +141,7 @@ var (
 	membershipUnix = []string{"Socket", "AF_INET", "SOCK_DGRAM", "SOCK_CLOEXEC", "IPMreqn", "SetsockoptIPMreqn", "IPPROTO_IP",
 		"IP_ADD_MEMBERSHIP", "IP_DROP_MEMBERSHIP", "Close"}
 	// the discovery questions, in their one file: an AF_INET datagram socket bound to the card's address and a port the kernel
-	// picks, sending one fixed message (searchMessage) to one fixed address (searchTo, 239.255.255.250:1900), never read
+	// picks, sending one constant message (searchMessage) to one address written in the call (239.255.255.250:1900), never read
 	askerFile = filepath.Join("capture", "asker_linux.go")
 	askerUnix = []string{"Socket", "AF_INET", "SOCK_DGRAM", "SOCK_CLOEXEC", "SetsockoptInt", "SOL_SOCKET", "SO_RCVBUF", "Bind",
 		"SockaddrInet4", "IPMreqn", "SetsockoptIPMreqn", "IPPROTO_IP", "IP_MULTICAST_IF", "IP_MULTICAST_TTL", "IP_MULTICAST_LOOP",
@@ -189,44 +189,185 @@ func transmitProblems(name string, af *ast.File) (problems []string, membership,
 			bad("%s uses os.NewFile: a descriptor must not become a writable file", name)
 		}
 	}
+	// The one send, in the query socket's file: unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr:
+	// [4]byte{239, 255, 255, 250}}), word for word; the selector of that call is the only Sendto allowed anywhere (a method value,
+	// send := unix.Sendto, is another selector and is refused). The query socket sets TTL 1 and no loopback, with literals.
+	allowed := map[*ast.SelectorExpr]bool{}
+	if name == askerFile {
+		sends := 0
+		ast.Inspect(af, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			se, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || !isIdent(se.X, "unix") {
+				return true
+			}
+			switch se.Sel.Name {
+			case "Sendto":
+				sends++
+				if len(call.Args) == 4 && isByteConversionOf(call.Args[1], "searchMessage") && isLit(call.Args[2], "0") && isTheGroupAddress(call.Args[3]) {
+					allowed[se] = true
+					asker = true
+				} else {
+					bad("%s sends something other than []byte(searchMessage) to 239.255.255.250:1900", name)
+				}
+			case "SetsockoptInt":
+				if len(call.Args) == 4 {
+					if opt, ok := call.Args[2].(*ast.SelectorExpr); ok &&
+						(opt.Sel.Name == "IP_MULTICAST_TTL" && isLit(call.Args[3], "1") || opt.Sel.Name == "IP_MULTICAST_LOOP" && isLit(call.Args[3], "0")) {
+						allowed[opt] = true
+					}
+				}
+			}
+			return true
+		})
+		if sends > 1 {
+			bad("%s has %d sends: one is allowed", name, sends)
+		}
+	}
+	setTTL, setLoop := false, false
 	ast.Inspect(af, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		se, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-		switch {
-		case se.Sel.Name == "Sendto" && name == askerFile:
-			// the one send: the fixed question to the fixed group address
-			if len(call.Args) != 4 || !isIdent(call.Args[1], "searchMessage") || !isIdent(call.Args[3], "searchTo") {
-				bad("%s sends something other than searchMessage to searchTo", name)
+		switch n := n.(type) {
+		case *ast.SelectorExpr:
+			switch n.Sel.Name {
+			case "Sendto", "Sendmsg", "SendmsgN", "Sendfile", "WriteTo", "WriteMsgUDP", "WriteToUDP", "Connect", "Listen":
+				if !allowed[n] {
+					bad("%s uses %s", name, n.Sel.Name)
+				}
+			case "IP_MULTICAST_TTL", "IP_MULTICAST_LOOP":
+				if !allowed[n] {
+					bad("%s sets %s other than to TTL 1 / no loopback with SetsockoptInt", name, n.Sel.Name)
+				}
+				setTTL = setTTL || n.Sel.Name == "IP_MULTICAST_TTL"
+				setLoop = setLoop || n.Sel.Name == "IP_MULTICAST_LOOP"
 			}
-			asker = true
-		case slices.Contains([]string{"Sendto", "Sendmsg", "SendmsgN", "Sendfile", "WriteTo", "WriteMsgUDP", "WriteToUDP", "Connect", "Listen"}, se.Sel.Name):
-			bad("%s calls %s", name, se.Sel.Name)
-		case se.Sel.Name == "Bind" && name == askerFile:
-			// the query socket: the card's address, a port the kernel picks
-			if len(call.Args) != 2 || !isInet4WithoutPort(call.Args[1]) {
-				bad("%s binds the query socket to something other than an address with port 0", name)
+		case *ast.CallExpr:
+			se, ok := n.Fun.(*ast.SelectorExpr)
+			if !ok || se.Sel.Name != "Bind" {
+				break
 			}
-		case se.Sel.Name == "Bind":
-			// every other bind is the capture socket's link-layer bind
-			if len(call.Args) != 2 || !isLinkLayer(call.Args[1]) {
+			switch {
+			case name == askerFile: // the query socket: the card's address, a port the kernel picks
+				if len(n.Args) != 2 || !isInet4WithoutPort(n.Args[1]) {
+					bad("%s binds the query socket to something other than an address with port 0", name)
+				}
+			case len(n.Args) != 2 || !isLinkLayer(n.Args[1]): // every other bind is the capture socket's link-layer bind
 				bad("%s binds something that is not a link-layer address", name)
 			}
 		}
+		if mutatesProtected(n) {
+			bad("%s changes the discovery group or the question at run time", name)
+		}
 		return true
 	})
-	if name == askerFile && !searchToIsTheGroup(af) {
-		bad("%s: searchTo is not &unix.SockaddrInet4{Port: 1900, Addr: discoveryGroup}", name)
+	if name == askerFile && (!setTTL || !setLoop) {
+		bad("%s does not set TTL 1 and no loopback on the query socket", name)
 	}
 	return problems, membership, asker
 }
 
 func isIdent(e ast.Expr, name string) bool { id, ok := e.(*ast.Ident); return ok && id.Name == name }
+
+func isLit(e ast.Expr, v string) bool { l, ok := e.(*ast.BasicLit); return ok && l.Value == v }
+
+// isByteConversionOf reports whether e is []byte(name).
+func isByteConversionOf(e ast.Expr, name string) bool {
+	c, ok := e.(*ast.CallExpr)
+	if !ok || len(c.Args) != 1 || !isIdent(c.Args[0], name) {
+		return false
+	}
+	at, ok := c.Fun.(*ast.ArrayType)
+	return ok && at.Len == nil && isIdent(at.Elt, "byte")
+}
+
+// isTheGroupAddress reports whether e is &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}, nothing more.
+func isTheGroupAddress(e ast.Expr) bool {
+	u, ok := e.(*ast.UnaryExpr)
+	if !ok || u.Op != token.AND {
+		return false
+	}
+	cl, ok := u.X.(*ast.CompositeLit)
+	if !ok || len(cl.Elts) != 2 {
+		return false
+	}
+	if se, ok := cl.Type.(*ast.SelectorExpr); !ok || se.Sel.Name != "SockaddrInet4" || !isIdent(se.X, "unix") {
+		return false
+	}
+	port, addr := false, false
+	for _, el := range cl.Elts {
+		kv, ok := el.(*ast.KeyValueExpr)
+		if !ok {
+			return false
+		}
+		switch {
+		case isIdent(kv.Key, "Port"):
+			port = isLit(kv.Value, "1900")
+		case isIdent(kv.Key, "Addr"):
+			a, ok := kv.Value.(*ast.CompositeLit)
+			if !ok || len(a.Elts) != 4 {
+				return false
+			}
+			addr = true
+			for i, want := range []string{"239", "255", "255", "250"} {
+				addr = addr && isLit(a.Elts[i], want)
+			}
+		}
+	}
+	return port && addr
+}
+
+// protected are the names a run-time change of which would change what the module sends or joins.
+var protected = []string{"discoveryGroup", "searchMessage"}
+
+// mutatesProtected reports whether n assigns to, increments, takes the address of, or copies into a value rooted at a protected
+// name (discoveryGroup[0] = 10, discoveryGroup := ..., &discoveryGroup, copy(discoveryGroup[:], ...)).
+func mutatesProtected(n ast.Node) bool {
+	var targets []ast.Expr
+	switch n := n.(type) {
+	case *ast.AssignStmt:
+		targets = n.Lhs
+	case *ast.IncDecStmt:
+		targets = []ast.Expr{n.X}
+	case *ast.UnaryExpr:
+		if n.Op == token.AND {
+			targets = []ast.Expr{n.X}
+		}
+	case *ast.CallExpr:
+		if (isIdent(n.Fun, "copy") || isIdent(n.Fun, "append")) && len(n.Args) > 0 {
+			targets = []ast.Expr{n.Args[0]}
+		}
+	}
+	for _, t := range targets {
+		if slices.Contains(protected, rootName(t)) {
+			return true
+		}
+	}
+	return false
+}
+
+// rootName is the identifier an expression's value is rooted at (x of x.f[i]), "" when there is none.
+func rootName(e ast.Expr) string {
+	for {
+		switch x := e.(type) {
+		case *ast.Ident:
+			return x.Name
+		case *ast.SelectorExpr:
+			e = x.X
+		case *ast.IndexExpr:
+			e = x.X
+		case *ast.SliceExpr:
+			e = x.X
+		case *ast.StarExpr:
+			e = x.X
+		case *ast.ParenExpr:
+			e = x.X
+		default:
+			return ""
+		}
+	}
+}
 
 // isInet4WithoutPort reports whether e is &unix.SockaddrInet4{...} with no Port, or Port: 0.
 func isInet4WithoutPort(e ast.Expr) bool {
@@ -255,62 +396,46 @@ func isInet4WithoutPort(e ast.Expr) bool {
 	return true
 }
 
-// searchToIsTheGroup reports whether the file declares searchTo = &unix.SockaddrInet4{Port: 1900, Addr: discoveryGroup}.
-func searchToIsTheGroup(af *ast.File) bool {
-	found := false
-	ast.Inspect(af, func(n ast.Node) bool {
-		vs, ok := n.(*ast.ValueSpec)
-		if !ok || len(vs.Names) != 1 || vs.Names[0].Name != "searchTo" || len(vs.Values) != 1 {
-			return true
-		}
-		u, ok := vs.Values[0].(*ast.UnaryExpr)
-		if !ok {
-			return true
-		}
-		cl, ok := u.X.(*ast.CompositeLit)
-		if !ok || len(cl.Elts) != 2 {
-			return true
-		}
-		port, group := false, false
-		for _, el := range cl.Elts {
-			if kv, ok := el.(*ast.KeyValueExpr); ok {
-				if lit, ok := kv.Value.(*ast.BasicLit); ok && isIdent(kv.Key, "Port") && lit.Value == "1900" {
-					port = true
-				}
-				if isIdent(kv.Key, "Addr") && isIdent(kv.Value, "discoveryGroup") {
-					group = true
-				}
-			}
-		}
-		found = port && group
-		return true
-	})
-	return found
-}
-
-// The one send of the module is the fixed question to the fixed group, from a port the kernel picks.
+// The one send of the module is the constant question to the group address written in the call, from a port the kernel picks,
+// one hop, no loopback; nothing changes the group or the question at run time.
 func TestContract_INV1_OnlyTheQuestionIsSent(t *testing.T) {
 	t.Parallel()
 	const head = "package capture\nimport \"golang.org/x/sys/unix\"\n"
-	const group = "var searchTo = &unix.SockaddrInet4{Port: 1900, Addr: discoveryGroup}\n"
-	for name, src := range map[string]string{
-		"another message":  head + group + "func f(fd int) error { return unix.Sendto(fd, []byte(\"x\"), 0, searchTo) }\n",
-		"another address":  head + "var searchTo = &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{10, 0, 0, 1}}\nfunc f(fd int) error { return unix.Sendto(fd, searchMessage, 0, searchTo) }\n",
-		"another port":     head + "var searchTo = &unix.SockaddrInet4{Port: 5353, Addr: discoveryGroup}\nfunc f(fd int) error { return unix.Sendto(fd, searchMessage, 0, searchTo) }\n",
-		"a fixed own port": head + group + "func f(fd int) error { return unix.Bind(fd, &unix.SockaddrInet4{Port: 1900}) }\n",
-		"a send elsewhere": "package capture\nimport \"golang.org/x/sys/unix\"\nfunc f(fd int) error { return unix.Sendto(fd, searchMessage, 0, searchTo) }\n",
+	const opts = "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 1); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"
+	const good = "func s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}) }\n"
+	run := filepath.Join("capture", "run.go")
+	for name, c := range map[string]struct{ file, src string }{
+		"another message":          {askerFile, head + opts + "func s(fd int) error { return unix.Sendto(fd, []byte(\"x\"), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}) }\n"},
+		"another address":          {askerFile, head + opts + "func s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{10, 0, 0, 1}}) }\n"},
+		"another port":             {askerFile, head + opts + "func s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 22, Addr: [4]byte{239, 255, 255, 250}}) }\n"},
+		"an address in a variable": {askerFile, head + opts + "var to = &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}\nfunc s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, to) }\n"},
+		"two sends":                {askerFile, head + opts + good + "func t(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}) }\n"},
+		"a method value":           {askerFile, head + opts + good + "func m(fd int) { send := unix.Sendto; _ = send(fd, []byte(\"x\"), 0, &unix.SockaddrInet4{Port: 22, Addr: [4]byte{10, 0, 0, 1}}) }\n"},
+		"a fixed own port":         {askerFile, head + opts + good + "func b(fd int) error { return unix.Bind(fd, &unix.SockaddrInet4{Port: 1900}) }\n"},
+		"TTL 255":                  {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 255); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"},
+		"loopback on":              {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 1); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 1) }\n"},
+		"TTL not set":              {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"},
+		"a send elsewhere":         {run, head + good},
+		"the group changed":        {run, "package capture\nfunc g() { discoveryGroup[0] = 10 }\n"},
+		"the group shadowed":       {run, "package capture\nfunc g() { discoveryGroup := [4]byte{10, 0, 0, 1}; _ = discoveryGroup }\n"},
+		"the group's address":      {run, "package capture\nfunc g() *[4]byte { return &discoveryGroup }\n"},
+		"the group copied into":    {run, "package capture\nfunc g() { copy(discoveryGroup[:], []byte{10, 0, 0, 1}) }\n"},
 	} {
-		file := askerFile
-		if name == "a send elsewhere" {
-			file = filepath.Join("capture", "run.go")
-		}
-		af, err := parser.ParseFile(token.NewFileSet(), "x.go", src, 0)
+		af, err := parser.ParseFile(token.NewFileSet(), "x.go", c.src, 0)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if problems, _, _ := transmitProblems(file, af); len(problems) == 0 {
+		if problems, _, _ := transmitProblems(c.file, af); len(problems) == 0 {
 			t.Errorf("%s: not caught", name)
 		}
+	}
+	// the shape the rules allow passes
+	af, err := parser.ParseFile(token.NewFileSet(), "x.go", head+opts+good+"func b(fd int, a [4]byte) error { return unix.Bind(fd, &unix.SockaddrInet4{Addr: a}) }\n", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problems, _, asker := transmitProblems(askerFile, af); len(problems) != 0 || !asker {
+		t.Errorf("the allowed shape: %v (asker %v)", problems, asker)
 	}
 }
 

@@ -41,7 +41,7 @@ function Remove({ r, onDone }: { r: Row; onDone: () => void }) {
   const act = useDeviceAction(r.d.id)
   const name = r.sw?.display ?? r.d.id
   return (
-    <DeleteDialog open onOpenChange={(o) => { if (!o) onDone() }} name={name} findings={r.d.findings_count} pending={act.remove.isPending} keepsOut={false} error={act.remove}
+    <DeleteDialog open onOpenChange={(o) => { if (!o) onDone() }} name={name} findings={r.d.findings_count} pending={act.remove.isPending} returns={false} error={act.remove}
       onConfirm={() => act.remove.mutate(undefined, { onSuccess: () => { toast.success(t('declaredPage.removed', { name })); onDone() } })} />
   )
 }

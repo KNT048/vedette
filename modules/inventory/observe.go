@@ -614,9 +614,6 @@ const ipTrust = 72 * time.Hour
 // the duplicate an earlier batch made). A hint with only a MAC that a join left as a chassis MAC is about the device it
 // joined.
 func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs) (id string, created bool, err error) {
-	if ok, err := s.admit(ctx, tx, c, false); !ok || err != nil { // a card a removal keeps out: the sighting reaches nothing (INV-59)
-		return "", false, err
-	}
 	if c.device != "" { // that device or nothing; never by address, never a new one, never the box
 		err := tx.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE id = ? AND is_box = 0`, c.device).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -739,8 +736,12 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 			return id, false, confirmIP(ctx, tx, id, c.ip, c.source, c.seenAt)
 		}
 	}
-	if ok, err := s.admit(ctx, tx, c, true); !ok || err != nil {
-		return "", false, err
+	if c.list && c.agent == "" && c.mac == "" && c.card == "" && len(c.claims) == 0 {
+		// a list (software, services) with neither a card nor an agent key never makes a device: a list is what a device runs, not who
+		// it is. The same report's observations, which name its card, come first (Wazuh's pull, a device check) and make the device
+		// when one may be made; when they made none, the list has no device either.
+		s.staleLog(ctx, c.ip.String(), c, "", staleKeyless)
+		return "", false, nil
 	}
 	now := c.seenAt
 	id = store.NewID("a")
@@ -853,9 +854,6 @@ func (s *Service) ownDevice(ctx context.Context, tx *sql.Tx, c cleanObs) (string
 	if c.agent == "" && c.card == "" { // no key and no card (Wazuh with no network data): nothing would find it again; held, logged
 		s.staleLog(ctx, c.ip.String(), c, "", staleHandNoKey)
 		return "", false, nil
-	}
-	if ok, err := s.admit(ctx, tx, c, true); !ok || err != nil {
-		return "", false, err
 	}
 	id = store.NewID("a")
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, kind, origin, approved, fragile, first_seen, last_seen) VALUES (?, 'unknown', 'discovered', 0, 0, ?, ?)`,
@@ -971,7 +969,6 @@ const (
 	staleSwept     = "inventory: reports by address only are not given to the device at that address: the discovery sweep has not seen it there for 3 days (DHCP may have given the address to another machine)"
 	staleHandList  = "inventory: a list by address only is not given to the hand-added device at that address: another machine was seen there since it was added (on the device page: merge it when it is that machine; else delete the hand-added device, or keep it, and the machine's own lists by address only stay held)"
 	staleHandNoKey = "inventory: an agent report by address only, with no card and no key, is not given to the hand-added device at that address: another machine was seen there since it was added"
-	staleRemoved   = "inventory: a sighting of a device a person removed makes no device (Devices, To review, Removed: forget the removal to see it again)"
 	staleKeyless   = "inventory: a list by address only with no card and no key makes no device: it attaches only to the device its report's observations made"
 )
 
@@ -997,8 +994,6 @@ func (s *Service) staleLog(ctx context.Context, id string, c cleanObs, confirmed
 			s.log.InfoContext(ctx, staleHandList, args...)
 		case staleHandNoKey:
 			s.log.InfoContext(ctx, staleHandNoKey, args...)
-		case staleRemoved:
-			s.log.InfoContext(ctx, staleRemoved, args...)
 		case staleKeyless:
 			s.log.InfoContext(ctx, staleKeyless, args...)
 		default:
@@ -1356,8 +1351,7 @@ func (s *Service) recomputeColumns(ctx context.Context, tx *sql.Tx, assetID stri
 	}
 	best := winners(list)
 	dropContradictedOS(list, best) // nmap's OS guess never wins against the device's type (Android on a firewall)
-	// A MAC another device already owns, or one a removal keeps out (INV-59: a row that stored it as an observation while the removed
-	// device owned it does not take it now), cannot become this device's MAC: take the best one that is free.
+	// A MAC another device already owns cannot become this device's MAC: take the best one that is free.
 	if _, ok := best["mac"]; ok {
 		cands := slices.DeleteFunc(slices.Clone(list), func(o obs) bool { return o.field != "mac" })
 		slices.SortFunc(cands, func(a, b obs) int {
@@ -1374,7 +1368,7 @@ func (s *Service) recomputeColumns(ctx context.Context, tx *sql.Tx, assetID stri
 			var other string
 			// a MAC of an address row is an interface of its own (INV-57), never a device's main MAC, this device's included
 			err := tx.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE mac = ?1 AND id <> ?2 UNION ALL SELECT asset_id FROM inv_asset_address WHERE mac = ?1
-				UNION ALL SELECT removed_id FROM inv_removed_id WHERE kind = 'mac' AND value = ?1 LIMIT 1`,
+				LIMIT 1`,
 				c.value, assetID).Scan(&other)
 			if errors.Is(err, sql.ErrNoRows) {
 				best["mac"] = c

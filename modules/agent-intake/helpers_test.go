@@ -106,7 +106,7 @@ func newWorld(t *testing.T, opts ...func(*agentintake.Config)) *world {
 		t.Fatal(err)
 	}
 	mirror := t.TempDir()
-	cfg := agentintake.Config{DB: db, Audit: aud, Sink: inv, Software: inv, Services: inv, Approver: inv, Removed: inv.RemovedAgent, Secrets: sec, Conn: cs, Clock: clk.Now, Log: lg,
+	cfg := agentintake.Config{DB: db, Audit: aud, Sink: inv, Software: inv, Services: inv, Approver: inv, Secrets: sec, Conn: cs, Clock: clk.Now, Log: lg,
 		TrustAnchor: func() ([]byte, error) { return []byte(testCA), nil }, HostAllowed: server.HostMatcher(boxHosts, nil), BoxURL: func() string { return boxURL }, MirrorDir: mirror}
 	sched, err := schedule.New(schedule.Config{DB: db, Clock: clk.Now})
 	if err != nil {

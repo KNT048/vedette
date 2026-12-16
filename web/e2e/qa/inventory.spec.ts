@@ -282,7 +282,7 @@ test.describe('P2 IT person, day to day: list, add manually, CSV, detail', () =>
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
     await expect(page).toHaveURL(/a-nas02/)
     await openRemove()
-    await page.getByRole('dialog').getByRole('button', { name: 'Remove from list' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Remove from list|Remove anyway)$/ }).click() // a device seen in the last day offers Ignore first
     await expect(page).toHaveURL(/\/devices$/)
     await page.goto('/devices/a-nas02')
     await expect(page.getByText('This device does not exist').first()).toBeVisible()

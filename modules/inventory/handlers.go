@@ -261,26 +261,6 @@ func (h *Handlers) InventoryDeleteInventoryDevicesID(ctx context.Context, params
 	return fail(h.svc.DeleteDevice(ctx, who, params.ID, agent))
 }
 
-// InventoryGetInventoryRemoved implements GET /inventory/removed (viewer).
-func (h *Handlers) InventoryGetInventoryRemoved(ctx context.Context) (*oas.InventoryGetInventoryRemovedOK, error) {
-	items, err := h.svc.RemovedDevices(ctx)
-	if err != nil {
-		return nil, fail(err)
-	}
-	return convert[oas.InventoryGetInventoryRemovedOK](struct {
-		Items []RemovedDevice `json:"items"`
-	}{items})
-}
-
-// InventoryDeleteInventoryRemovedID implements DELETE /inventory/removed/{id} (operator).
-func (h *Handlers) InventoryDeleteInventoryRemovedID(ctx context.Context, params oas.InventoryDeleteInventoryRemovedIDParams) error {
-	who, err := actor(ctx)
-	if err != nil {
-		return err
-	}
-	return fail(h.svc.ForgetRemoved(ctx, who, params.ID))
-}
-
 // InventoryPostInventoryDevicesIDApprove implements POST /inventory/devices/{id}/approve (operator).
 func (h *Handlers) InventoryPostInventoryDevicesIDApprove(ctx context.Context, params oas.InventoryPostInventoryDevicesIDApproveParams) (*oas.InventoryPostInventoryDevicesIDApproveOK, error) {
 	who, err := actor(ctx)

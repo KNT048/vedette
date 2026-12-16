@@ -175,9 +175,6 @@ type MatchDevice struct {
 	// announced within a day of the newest, with when it was last announced), even when nmap's guess won OS; nil when none. Its SNMP
 	// answer is SNMPOS, which wins.
 	StatedOS []AnnouncedOS
-	// StatedOSDisputed: the announcements may not rule other systems out for the device (more than one OS, an OS a row must not be
-	// taken for such as Junos OS Evolved, or an OS value the sensor refused, all within the window): findings' closed_platform.
-	StatedOSDisputed bool
 	// AgentOS is the newest OS the device's own agent reports (source agent: osquery, Wazuh, the box's own reading), even when a
 	// person's value won OS; "" when no agent reported one (the platform of an agent's software rows, findings INV-16).
 	AgentOS string
@@ -236,7 +233,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if detectedOS != nil {
 		d.OS = *detectedOS
 	}
-	if d.StatedOS, d.StatedOSDisputed, err = announcedOS(ctx, q, id, d.MAC); err != nil {
+	if d.StatedOS, err = announcedOS(ctx, q, id, d.MAC); err != nil {
 		return MatchDevice{}, false, err
 	}
 	if d.AgentOS, err = osFrom(ctx, q, id, "agent"); err != nil {
@@ -406,7 +403,7 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return deviceView{}, fmt.Errorf("inventory: read device OS: %w", err)
 	}
-	announced, disputed, err := announcedOS(ctx, q, id, mac.String)
+	announced, err := announcedOS(ctx, q, id, mac.String)
 	if err != nil {
 		return deviceView{}, err
 	}
@@ -423,7 +420,7 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 		return deviceView{}, err
 	}
 	manual, _, _, _, err := manualOS(ctx, q, id) // a newer reading lapses it (INV-52), even one that leaves the shown OS as it was
-	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced, disputed), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
+	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
 }
 
 // HasDevice reports whether the inventory has a device of one of these kinds whose vendor (the device's own

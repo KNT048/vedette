@@ -341,16 +341,6 @@ func statedTexts(a Asset, d osRow) []statedText {
 // device itself. A frame forged with another device's MAC lands on that device, whose card the vendor did not make.
 func cardSays(a Asset, d osRow) bool { return productid.CardVouches(d.CardOUIs, a.MAC) }
 
-// statedRowOf is the row of network-os.json whose statement reads os (the first that matches), false when none does.
-func statedRowOf(os string) (osRow, bool) {
-	for _, d := range osRows {
-		if d.re.MatchString(os) {
-			return d, true
-		}
-	}
-	return osRow{}, false
-}
-
 // statedRow says row s holds the very release of a network OS the device states about itself (statedTexts, as deviceOS reads them):
 // a row of that OS (its KEV key or its CPE's product) whose version is a stated one, while no agent of the device reports another
 // OS. Inventory writes the release of each announced OS as a line of its own ("JUNOS 15.1R7.9" gives Junos OS 15.1R7.9); that row,

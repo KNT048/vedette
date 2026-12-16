@@ -37,8 +37,11 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
-	announced, _, err := announcedOS(ctx, tx, assetID, mac.String)
+	announced, err := readAnnounced(ctx, tx, assetID, mac.String) // before any line is rewritten: the floors read the lines as they are
 	if err != nil {
+		return false, err
+	}
+	if err := keepFloors(ctx, tx, assetID, announced, now); err != nil { // whatever wins the line below (a person, SNMP, an agent)
 		return false, err
 	}
 	agent, err := osFrom(ctx, tx, assetID, "agent")
@@ -61,7 +64,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 		if st, ok := productid.ReadStatement(snmp); ok {
 			wants = append(wants, statedReading(st.Product, st.Version, "snmp", snmpAt))
 		} else {
-			for _, a := range announced { // announcedOS read the card
+			for _, a := range announced.entries { // readAnnounced read the card and the guard
 				if st, ok := productid.ReadStatement(a.OS); ok {
 					wants = append(wants, statedReading(st.Product, st.Version, "passive", a.At))
 				}

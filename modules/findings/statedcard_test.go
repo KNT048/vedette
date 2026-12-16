@@ -93,9 +93,9 @@ func TestStatedCard_NewRowsGetTheirExploitedCVEsByVersion(t *testing.T) {
 	}
 }
 
-// Matching an announcement and ruling other systems out are two rules (closed_platform): a RouterOS, IOS XR or Arista EOS device that
-// announces its OS on its own card gets that OS compared, but its scan-seen OpenSSH is still asked about the Alpine-only CVE, since
-// those systems can host a container behind their address. Only Junos rules it out.
+// Matching an announcement and ruling other systems out are two rules: a Junos, RouterOS, IOS XR or Arista EOS device that announces
+// its OS on its own card gets that OS compared, but its scan-seen OpenSSH is still asked about the Alpine-only CVE. Only a closed
+// platform (Junos) stated over SNMP rules it out.
 func TestStatedCard_OnlyAClosedPlatformRulesOtherSystemsOut(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -104,8 +104,7 @@ func TestStatedCard_OnlyAClosedPlatformRulesOtherSystemsOut(t *testing.T) {
 		stated   string // networkStated
 		evidence string // the "another system" answer's evidence
 	}{
-		{"Junos on a Juniper card", Asset{ID: "a", Name: "ex", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID}, "JUNOS 15.1R7.9",
-			"The device announces JUNOS 15.1R7.9 itself on the network (LLDP, CDP or MNDP), from a Juniper network card."},
+		{"Junos on a Juniper card", Asset{ID: "a", Name: "ex", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID}, "", ""},
 		{"Junos, no card confirmed at an address", Asset{ID: "a", Name: "ex", StatedOS: said("JUNOS 15.1R7.9")}, "", ""},
 		{"Junos over SNMP", Asset{ID: "a", Name: "ex", SNMPOS: "JUNOS 15.1R7.9"}, "JUNOS 15.1R7.9", "The device states JUNOS 15.1R7.9 over SNMP."},
 		{"RouterOS on a Routerboard card", Asset{ID: "a", Name: "mt", StatedOS: said("RouterOS 7.25.2"), MAC: routerboardCard}, "", ""},
@@ -128,29 +127,25 @@ func TestStatedCard_OnlyAClosedPlatformRulesOtherSystemsOut(t *testing.T) {
 	}
 }
 
-// A Junos announcement rules other systems out only when it is the device's one announced OS and inventory disputes nothing: a forged
-// second OS beside it, an Evolved announcement or a refused value (StatedOSDisputed) turns that off, and never takes the Junos OS away.
-func TestStatedCard_ClosedPlatformOnlyForOneUndisputedOS(t *testing.T) {
+// No announcement rules other systems out, however it is announced: a forged "JUNOS x" frame on a Juniper-card device that says
+// nothing itself would be its only announcement. Only SNMP or a person's OS does; an announced Junos is still matched as its OS line.
+func TestStatedCard_NoAnnouncementRulesOtherSystemsOut(t *testing.T) {
 	t.Parallel()
 	vulns := loadGolden(t, "testdata/kev-nvd-junos-n23.json")
 	for _, tc := range []struct {
-		name     string
-		stated   []Announcement
-		disputed bool
-		closed   bool
+		name   string
+		a      Asset
+		closed bool
 	}{
-		{"Junos alone", said("JUNOS 15.1R7.9"), false, true},
-		{"Junos and a forged second train", said("JUNOS 15.1R7.9", "JUNOS 15.1X49-D200"), true, false},
-		{"Junos, disputed", said("JUNOS 15.1R7.9"), true, false},
+		{"Junos announced alone on a Juniper card", Asset{ID: "sw", Name: "ex", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID}, false},
+		{"Junos and a forged second train", Asset{ID: "sw", Name: "ex", StatedOS: said("JUNOS 15.1R7.9", "JUNOS 15.1X49-D200"), MAC: juniperCardID}, false},
+		{"Junos over SNMP", Asset{ID: "sw", Name: "ex", SNMPOS: "JUNOS 15.1R7.9"}, true},
+		{"Junos set by a person", Asset{ID: "sw", Name: "ex", ManualOS: "JUNOS 15.1R7.9", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID}, true},
 	} {
-		a := Asset{ID: "sw", Name: "ex", StatedOS: tc.stated, StatedOSDisputed: tc.disputed, MAC: juniperCardID}
-		if got := networkStated(a) != ""; got != tc.closed {
+		if got := networkStated(tc.a) != ""; got != tc.closed {
 			t.Errorf("%s: closed platform %v, want %v", tc.name, got, tc.closed)
 		}
-		if sws := deviceSoftware(a); len(sws) == 0 || sws[0].Version != "15.1R7.9" {
-			t.Errorf("%s: the Junos row %+v", tc.name, sws)
-		}
-		if res := MatchAsset(a, vulns, nil, t0); len(res.New) == 0 {
+		if res := MatchAsset(tc.a, vulns, nil, t0); len(res.New) == 0 {
 			t.Errorf("%s: the Junos findings are gone", tc.name)
 		}
 	}
@@ -163,7 +158,7 @@ func TestStatedCard_EveryAnnouncedOSMarksItsLine(t *testing.T) {
 	line := func(id, display, product, version string, keys ...string) Software {
 		return Software{ID: id, Display: display, Vendor: "Cisco", Product: product, Version: version, KevKeys: keys, Source: "passive"}
 	}
-	a := Asset{ID: "d", StatedOS: said("Cisco IOS XE 17.3.1", "Cisco IOS XR 7.3.2"), StatedOSDisputed: true, MAC: ciscoCard,
+	a := Asset{ID: "d", StatedOS: said("Cisco IOS XE 17.3.1", "Cisco IOS XR 7.3.2"), MAC: ciscoCard,
 		Software: []Software{line("xe", "Cisco IOS XE", "IOS XE", "17.3.1", "cisco|ios xe software"), line("xr", "Cisco IOS XR", "IOS XR", "7.3.2", "cisco|ios xr")}}
 	for _, s := range a.Software {
 		if !statedRow(a, s) {

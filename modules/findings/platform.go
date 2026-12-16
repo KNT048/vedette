@@ -155,35 +155,18 @@ var closedOS = func() []string {
 var junosEvolved = regexp.MustCompile(`(?i)-evo\b|\bevolved\b`)
 
 // networkStated is the OS the device states for every row of it: a closedOS platform, not Junos Evolved, on a device no agent reports
-// another OS for, stated either
-//   - in the device's answer to Vedette's own SNMP read of its address (Asset.SNMPOS), or
-//   - when there is no SNMP answer, in its own announcement (StatedOS, source passive: LLDP, CDP or MNDP) read by a closed_platform
-//     row, on a device whose card a sighting confirmed at its address is one that row's vendor made (cardSays), and only when it is
-//     the device's one announced OS and inventory finds nothing to dispute it (StatedOSDisputed: another OS announced, Junos OS
-//     Evolved announced, or an OS value the sensor refused, within the last day). A frame alone can be forged with another
-//     device's MAC (review r1 #3 of #800); the forged claim then sits on a device whose network card that vendor did not make, and
-//     is not read; a forged frame on the device's own card adds an OS and so disputes it. A device with a Juniper card that
-//     announces Junos alone is Juniper gear, which runs no container behind its management address (the EX4200 switch .47, stated
-//     over LLDP "JUNOS 15.1R7.9", MAC 3c:8a:b0:…).
-//
-// An SNMP answer naming another OS wins over any announcement. "" otherwise.
+// another OS for, stated by a person (Asset.ManualOS) or in the device's answer to Vedette's own SNMP read of its address
+// (Asset.SNMPOS). Never an announcement (StatedOS: LLDP, CDP, MNDP): any host can send one with the device's MAC, and a device whose
+// own frames say nothing (LLDP off) would take a single forged frame for its OS, which would rule its other systems' CVEs out (review
+// r1 #3 of #800). An announced Junos is matched as the device's OS line, but rules nothing out. "" otherwise.
 func networkStated(a Asset) string {
 	if a.AgentOS != "" {
 		return ""
 	}
-	states := func(os string) bool {
-		return os != "" && !junosEvolved.MatchString(os) &&
-			slices.ContainsFunc(platformsIn(os), func(id string) bool { return slices.Contains(closedOS, id) })
-	}
-	switch {
-	case a.SNMPOS != "":
-		if states(a.SNMPOS) {
-			return a.SNMPOS
-		}
-	case len(a.StatedOS) == 1 && !a.StatedOSDisputed && states(a.StatedOS[0].OS):
-		if d, ok := statedRowOf(a.StatedOS[0].OS); ok && d.ClosedPlatform && cardSays(a, d) {
-			return a.StatedOS[0].OS
-		}
+	os := cmp.Or(a.ManualOS, a.SNMPOS)
+	if os != "" && !junosEvolved.MatchString(os) &&
+		slices.ContainsFunc(platformsIn(os), func(id string) bool { return slices.Contains(closedOS, id) }) {
+		return os
 	}
 	return ""
 }
@@ -217,9 +200,9 @@ func platformsIn(text string) []string { return platformid.In(text) }
 // a fingerprint or DHCP guess (review r2 of #790); an SNMP row takes only the OS the device states to Vedette's SNMP read of its address (Asset.SNMPOS).
 // A row a scan saw on a port, a row a person typed and a row of unknown source say nothing about it: a Ubuntu host may run or forward
 // the service from an Alpine container (CVE-2026-123158's references are Docker sshd images), so only the row's own text decides
-// there (review r1 #1, #2). Exception: on network gear that states a closedOS platform over SNMP, or in its own
-// announcement on a card its vendor made (a Junos switch, networkStated), that statement counts for every row, since such gear runs no
-// container behind its own address.
+// there (review r1 #1, #2). Exception: on network gear that states a closedOS platform over SNMP or that a person
+// says runs one (a Junos switch, networkStated), that statement counts for every row, since such gear runs no container behind its
+// own address.
 //
 // A person's answers. The OS a person set on the device (Asset.ManualOS, inventory INV-41) is the OS of an agent or SNMP row (as
 // #950 already gives it). On a row a scan saw it only confirms a platform the CVE affects (platformCheck asks for the package release

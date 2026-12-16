@@ -265,14 +265,19 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 	refused := make([]bool, len(items))
 	var rec []int                   // indices into items that go to the inventory
 	var marks []observe.Observation // core's own refusals of a device's value, once a window (observe.Refused)
+	var markOf []capture.Claim      // the claim each mark is for: recorded in the budget only once the mark is stored
+	marked := map[[2]string]bool{}  // one mark per device and field in a batch
 	exhausted := 0
 	for i, k := range items {
 		if !verdicts[i].Pass {
 			rejected = append(rejected, sensorlink.Rejected{Index: k.index, Code: codeBudgetExhaused})
 			exhausted++
-			if verdicts[i].Admit && s.budget.Refusal(k.claim, now) {
+			key := [2]string{k.obs.AssetHint.MAC, string(k.obs.Field)}
+			if verdicts[i].Admit && !marked[key] && s.budget.RefusalDue(k.claim, now) {
+				marked[key] = true
 				marks = append(marks, observe.Observation{AssetHint: observe.AssetHint{MAC: k.obs.AssetHint.MAC}, Field: observe.Refused,
 					Value: string(k.obs.Field), Source: observe.Passive, Confidence: capture.ConfRefused, SeenAt: k.obs.SeenAt})
+				markOf = append(markOf, k.claim)
 			}
 			continue
 		}
@@ -299,6 +304,7 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 		var rj *observe.ErrRejected
 		if errors.As(err, &rj) && rj.Index >= len(rec) && rj.Index < len(rec)+len(marks) { // a mark of core's own: dropped
 			marks = slices.Delete(marks, rj.Index-len(rec), rj.Index-len(rec)+1)
+			markOf = slices.Delete(markOf, rj.Index-len(rec), rj.Index-len(rec)+1)
 			continue
 		}
 		if errors.As(err, &rj) && rj.Index >= 0 && rj.Index < len(rec) {
@@ -318,6 +324,9 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 		}
 	}
 	s.budget.Commit(cc, cv, now)
+	for _, c := range markOf { // stored: no other mark for these devices and fields in this window
+		s.budget.RefusalRecorded(c, now)
+	}
 	for _, i := range recorded {
 		if !refused[i] {
 			s.repeats.add(items[i].obs, now)

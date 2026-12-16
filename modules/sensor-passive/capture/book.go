@@ -261,30 +261,52 @@ func (b *deviceBook) allowSlot(m mac, i int, value string, now time.Time) bool {
 	return true
 }
 
-// refusal says whether a refusal of a value of field for the known device m in this window is the first: the sensor reports one
-// per window (observe.Refused), so the inventory knows a value of the device may have been lost.
-func (b *deviceBook) refusal(m mac, field observe.Field, now time.Time) bool {
+// refusal says whether a refusal of a value of field for the known device m in this window is the first one not reported yet: the
+// sensor reports one per window (observe.Refused), so the inventory knows a value of the device may have been lost. record false
+// only asks (core's Decide records nothing); record true also marks it reported. A report that is then lost (refusalLost) is
+// reported again at the next refusal of the window.
+func (b *deviceBook) refusal(m mac, field observe.Field, now time.Time, record bool) bool {
+	fb := b.refusalSlot(m, field)
+	if fb == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	*fb = fb.rolled(now)
+	if fb.refused {
+		return false
+	}
+	fb.refused = record
+	return true
+}
+
+// refusalLost says the refusal report of m and field in this window never reached core (the sensor's queue dropped it): the next
+// refusal of the window reports again.
+func (b *deviceBook) refusalLost(m mac, field observe.Field) {
+	if fb := b.refusalSlot(m, field); fb != nil {
+		b.mu.Lock()
+		fb.refused = false
+		b.mu.Unlock()
+	}
+}
+
+// refusalSlot is the budget of field for the known device m, nil when there is none (an unknown device, an address claim).
+func (b *deviceBook) refusalSlot(m mac, field observe.Field) *fieldBudget {
 	i := fieldIndex(field)
 	if i < 0 || i >= maxFields {
-		return false
+		return nil
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	el, ok := b.index[m]
 	if !ok {
-		return false
+		return nil
 	}
 	k := el.Value.(*known)
-	if k.vals == nil {
-		return false
+	if k.vals == nil { // a device seeded as known, with no value yet
+		k.vals = new([budgetSlots]fieldBudget)
 	}
-	fb := &k.vals[i]
-	*fb = fb.rolled(now)
-	if fb.refused {
-		return false
-	}
-	fb.refused = true
-	return true
+	return &k.vals[i]
 }
 
 func fieldIndex(f observe.Field) int {

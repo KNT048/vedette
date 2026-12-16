@@ -475,7 +475,7 @@ func (e *Engine) add(now time.Time, hintMAC mac, hintIP netip.Addr, field observ
 	}
 	if !e.book.allowValue(hintMAC, field, value, now) {
 		e.drop("values_dropped")
-		if e.book.refusal(hintMAC, field, now) { // once a window: the inventory learns a value of the device may have been lost
+		if e.book.refusal(hintMAC, field, now, true) { // once a window: the inventory learns a value of the device may have been lost
 			e.queue(now, hintMAC, netip.Addr{}, observe.Refused, string(field), ConfRefused)
 		}
 		return
@@ -1117,6 +1117,9 @@ func (e *Engine) discardOldest(n int) {
 	for _, o := range e.obs[:n] {
 		delete(e.sent, obsKey{o.AssetHint.MAC, o.AssetHint.IP.String(), string(o.Field), o.Value})
 		e.drop("observations_dropped")
+		if m, ok := parseMAC(o.AssetHint.MAC); ok && o.Field == observe.Refused { // a lost refusal report is made again
+			e.book.refusalLost(m, observe.Field(o.Value))
+		}
 	}
 	e.obs = e.obs[n:]
 }

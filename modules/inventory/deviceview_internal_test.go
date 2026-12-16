@@ -11,8 +11,8 @@ import (
 // placed here: otherwise a write that changes only it would leave the device's findings as they were.
 func TestDeviceViewCoversTheMatchInput(t *testing.T) {
 	t.Parallel()
-	inView := map[string]string{"OS": "os", "Model": "model", "StatedOS": "stated", "StatedOSDisputed": "stated", "AgentOS": "agent", "SNMPOS": "snmp", "SNMPModel": "snmpModel", "ManualOS": "manual", "MAC": "mac"}
-	// StatedOS and StatedOSDisputed are compared as one text (announcedText). ID and Name say which device, not what it runs; SNMPOSAt
+	inView := map[string]string{"OS": "os", "Model": "model", "StatedOS": "stated", "AgentOS": "agent", "SNMPOS": "snmp", "SNMPModel": "snmpModel", "ManualOS": "manual", "MAC": "mac"}
+	// StatedOS is compared as one text (announcedText). ID and Name say which device, not what it runs; SNMPOSAt
 	// and SNMPModelAt say when the OS or the model was stated
 	// (the same SNMP answer states both: the time moves with the value read in it), and OSCorrection who set the
 	// person's OS and when: none decides a verdict. Software and NotInstalled are the device's lines, compared by ReplaceSoftware

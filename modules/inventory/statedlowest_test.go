@@ -90,8 +90,8 @@ func TestAnnouncedOS_AForgedNewerVersionClosesNothing(t *testing.T) {
 	announceAt(e, juniperMAC, "JUNOS 22.4R3", t0.Add(3*time.Minute))
 	d := matchOf(t, e, id)
 	line, src := lineOf(d, "Juniper Junos OS")
-	if !slices.Equal(statedOSes(d), []string{"JUNOS 15.1R7.9"}) || d.StatedOS[0].At != "2026-11-09T08:02:00.000Z" || line != "15.1R7.9" || src != "passive" || d.StatedOSDisputed {
-		t.Fatalf("StatedOS %v (disputed %v), line %q (%s); want the real 15.1R7.9 at its last announcement", d.StatedOS, d.StatedOSDisputed, line, src)
+	if !slices.Equal(statedOSes(d), []string{"JUNOS 15.1R7.9"}) || d.StatedOS[0].At != "2026-11-09T08:02:00.000Z" || line != "15.1R7.9" || src != "passive" {
+		t.Fatalf("StatedOS %v, line %q (%s); want the real 15.1R7.9 at its last announcement", d.StatedOS, line, src)
 	}
 }
 
@@ -175,7 +175,7 @@ func TestAnnouncedOS_OnlyOnTheConfirmedCardOfItsVendor(t *testing.T) {
 }
 
 // Another OS of the same maker (a forged IOS XR frame from an IOS XE switch's MAC) is added beside the real one, never in its place: both
-// are lines, matched each at its lowest version, and the announcements are disputed (no closed platform).
+// are lines, matched each at its lowest version.
 func TestAnnouncedOS_AnotherOSIsAddedNeverInPlace(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -186,8 +186,8 @@ func TestAnnouncedOS_AnotherOSIsAddedNeverInPlace(t *testing.T) {
 	d := matchOf(t, e, id)
 	xe, _ := lineOf(d, "Cisco IOS XE")
 	xr, _ := lineOf(d, "Cisco IOS XR")
-	if len(d.StatedOS) != 2 || !d.StatedOSDisputed || xe != "17.3.1" || xr != "7.3.2" {
-		t.Fatalf("StatedOS %v (disputed %v), IOS XE line %q, IOS XR line %q", d.StatedOS, d.StatedOSDisputed, xe, xr)
+	if len(d.StatedOS) != 2 || xe != "17.3.1" || xr != "7.3.2" {
+		t.Fatalf("StatedOS %v, IOS XE line %q, IOS XR line %q", d.StatedOS, xe, xr)
 	}
 }
 
@@ -273,15 +273,15 @@ func TestAnnouncedOS_AForgedJunosTrainIsAddedBeside(t *testing.T) {
 		}
 	}
 	d := matchOf(t, e, id)
-	if got := versionsOf(d, "Juniper Junos OS"); !slices.Equal(got, []string{"15.1R7.9", "15.1X49-D200"}) || !d.StatedOSDisputed {
-		t.Fatalf("Junos readings %v, StatedOS %v (disputed %v); want the R train it moved along beside the forged one", got, d.StatedOS, d.StatedOSDisputed)
+	if got := versionsOf(d, "Juniper Junos OS"); !slices.Equal(got, []string{"15.1R7.9", "15.1X49-D200"}) {
+		t.Fatalf("Junos readings %v, StatedOS %v; want the R train it moved along beside the forged one", got, d.StatedOS)
 	}
 }
 
-// Junos OS Evolved ("JUNOS 22.2R3-S1.3-EVO", which no row reads) disputes the announcements, and never takes one away: one forged
-// Evolved frame on a plain Junos switch leaves its Junos line as it is (only no closed platform); a forged plain Junos frame on an
-// Evolved switch adds a Junos line (more findings), never a closed platform.
-func TestAnnouncedOS_EvolvedDisputesButTakesNothingAway(t *testing.T) {
+// Junos OS Evolved ("JUNOS 22.2R3-S1.3-EVO", which no row reads) takes nothing away: one forged Evolved frame on a plain Junos switch
+// leaves its Junos line as it is; a forged plain Junos frame on an Evolved switch adds a Junos line (more findings, the side Vedette
+// errs on). No announcement rules other systems out (findings networkStated reads SNMP and a person only).
+func TestAnnouncedOS_EvolvedTakesNothingAway(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	plain := cardAt(e, netip.MustParseAddr("192.168.40.80"), juniperMAC, e.now)
@@ -293,25 +293,21 @@ func TestAnnouncedOS_EvolvedDisputesButTakesNothingAway(t *testing.T) {
 		announceAt(e, juniperMAC, "JUNOS 15.1R7.9", e.now)
 	}
 	d := matchOf(t, e, plain)
-	if line, _ := lineOf(d, "Juniper Junos OS"); !slices.Equal(statedOSes(d), []string{"JUNOS 15.1R7.9"}) || line != "15.1R7.9" || !d.StatedOSDisputed {
-		t.Fatalf("plain switch, forged Evolved: StatedOS %v (disputed %v), line %q", d.StatedOS, d.StatedOSDisputed, line)
+	if line, _ := lineOf(d, "Juniper Junos OS"); !slices.Equal(statedOSes(d), []string{"JUNOS 15.1R7.9"}) || line != "15.1R7.9" {
+		t.Fatalf("plain switch, forged Evolved: StatedOS %v, line %q", d.StatedOS, line)
 	}
 	const evoMAC = "3c:8a:b0:9c:85:01"
 	evo := cardAt(e, netip.MustParseAddr("192.168.40.57"), evoMAC, e.now)
 	announceAt(e, evoMAC, "JUNOS 22.2R3-S1.3-EVO", e.now)
 	e.tick(time.Minute)
 	announceAt(e, evoMAC, "JUNOS 22.2R3-S1.3", e.now) // forged, once
-	for h := 1; h <= 50; h++ {
-		e.tick(time.Hour)
-		announceAt(e, evoMAC, "JUNOS 22.2R3-S1.3-EVO", e.now)
-		if d := matchOf(t, e, evo); !d.StatedOSDisputed {
-			t.Fatalf("after %d h: StatedOS %v not disputed", h, d.StatedOS)
-		}
+	if line, _ := lineOf(matchOf(t, e, evo), "Juniper Junos OS"); line != "22.2R3-S1.3" {
+		t.Fatalf("Evolved switch, forged plain Junos: line %q, want the added Junos line", line)
 	}
 }
 
 // While the sensor refused an OS value of the device lately (more new values than its budget: the real one may be among those
-// dropped), the line keeps its version or goes down, never up, and stays when its version leaves the window; once no refusal is
+// dropped), the line keeps the lowest version it held (its floor) and stays when its version leaves the window; once no refusal is
 // left in the window, the lines follow the announcements again.
 func TestAnnouncedOS_ARefusalKeepsTheLineFromRisingOrGoing(t *testing.T) {
 	t.Parallel()
@@ -325,16 +321,16 @@ func TestAnnouncedOS_ARefusalKeepsTheLineFromRisingOrGoing(t *testing.T) {
 		refusedAt(e, ciscoMAC, e.now)
 	}
 	d := matchOf(t, e, id)
-	if xe, _ := lineOf(d, "Cisco IOS XE"); xe != "17.3.1" || !d.StatedOSDisputed {
-		t.Fatalf("under refusals: IOS XE line %q (disputed %v), want 17.3.1 kept", xe, d.StatedOSDisputed)
+	if xe, _ := lineOf(d, "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("under refusals: IOS XE line %q, want 17.3.1 kept", xe)
 	}
 	for h := 1; h <= 26; h++ { // the forger leaves; the switch's own value gets through, no refusal any more
 		e.tick(time.Hour)
 		announceAt(e, ciscoMAC, "Cisco IOS XE 17.9.4", e.now)
 	}
 	d = matchOf(t, e, id)
-	if xe, _ := lineOf(d, "Cisco IOS XE"); xe != "17.9.4" || d.StatedOSDisputed {
-		t.Fatalf("after the refusals: IOS XE line %q (disputed %v), want 17.9.4", xe, d.StatedOSDisputed)
+	if xe, _ := lineOf(d, "Cisco IOS XE"); xe != "17.9.4" || e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ?`, id) != 0 {
+		t.Fatalf("after the refusals: IOS XE line %q, want 17.9.4 and no floor left", xe)
 	}
 }
 
@@ -345,5 +341,131 @@ func TestAnnouncedOS_ARefusalMakesNoDevice(t *testing.T) {
 	refusedAt(e, "00:00:0c:99:99:99", e.now)
 	if n := e.count(`SELECT count(*) FROM inv_asset WHERE is_box = 0`); n != 0 {
 		t.Fatalf("%d devices", n)
+	}
+}
+
+// starve plays a forger who takes the sensor's budget in every hour from..to: only its forged IOS XE 99.x values get through, and the
+// sensor marks each hour's refusal.
+func starve(e *env, from, to int) {
+	e.t.Helper()
+	for h := from; h <= to; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, fmt.Sprintf("Cisco IOS XE 99.%d", h), e.now)
+		refusedAt(e, ciscoMAC, e.now)
+	}
+}
+
+// guardedSwitch is a Cisco switch on IOS XE 17.3.1 whose real announcements the forger starves for 30 hours: its line holds 17.3.1.
+func guardedSwitch(t *testing.T, e *env, ip netip.Addr) string {
+	t.Helper()
+	id := cardAt(e, ip, ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	starve(e, 1, 30)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("guarded: IOS XE line %q", xe)
+	}
+	return id
+}
+
+// The guard is kept on the device, not in the line: a person setting then clearing the OS (which rewrites the line) under refusals
+// does not let the forged version in.
+func TestAnnouncedOS_TheGuardOutlastsAPersonsOS(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := guardedSwitch(t, e, netip.MustParseAddr("192.168.40.59"))
+	for _, os := range []string{"Cisco IOS XE 17.3.1", ""} {
+		if err := e.svc.PatchDevice(e.ctx(), "it@acme.example", id, inventory.Patch{OS: ptr(os)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	starve(e, 31, 32)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("after a person's OS set and cleared under refusals: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// Another card answering at the switch's address for a moment (its confirmed card gone) under refusals neither removes the line nor
+// lets the forged version in once the switch answers again.
+func TestAnnouncedOS_TheGuardOutlastsALostCard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := netip.MustParseAddr("192.168.40.60")
+	id := guardedSwitch(t, e, ip)
+	e.tick(time.Minute)
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: ip, MAC: "02:11:22:33:44:55"}, Field: observe.MAC, Value: "02:11:22:33:44:55", Source: observe.Passive, Confidence: 0.9, SeenAt: e.now})
+	e.tick(time.Second)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 99.30", e.now)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("while another card holds the address: IOS XE line %q, want 17.3.1", xe)
+	}
+	e.tick(time.Minute)
+	cardAt(e, ip, ciscoMAC, e.now)
+	starve(e, 31, 32)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("after another card's ARP under refusals: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// A merge keeps the later refusal and the lower floor of each OS: the kept device's line stays at the guarded version.
+func TestAnnouncedOS_AMergeKeepsTheGuard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := guardedSwitch(t, e, netip.MustParseAddr("192.168.40.61"))
+	other := cardAt(e, netip.MustParseAddr("192.168.40.62"), "00:00:0c:aa:bb:cc", e.now)
+	if err := e.svc.Merge(e.ctx(), admin, other, id); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND os_refused_at IS NOT NULL`, other); n != 1 {
+		t.Fatalf("the kept device lost the refusal")
+	}
+	if xe, _ := lineOf(matchOf(t, e, other), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("right after the merge: IOS XE line %q, want 17.3.1", xe)
+	}
+	e.tick(time.Minute)
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: netip.MustParseAddr("192.168.40.61"), MAC: ciscoMAC}, Field: observe.MAC, Value: ciscoMAC, Source: observe.Nmap, Confidence: 0.9, SeenAt: e.now})
+	starve(e, 31, 32)
+	if xe, _ := lineOf(matchOf(t, e, other), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("after a merge under refusals: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// A device first seen while the sensor refuses its values (a forger out-shouting it from its first frame) gets no line from its
+// announcements: nothing is claimed with confidence, and the device asks what it runs (nothing to check).
+func TestAnnouncedOS_FirstContactUnderRefusalsMakesNoLine(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.63"), ciscoMAC, e.now)
+	refusedAt(e, ciscoMAC, e.now)
+	starve(e, 1, 3)
+	if d := matchOf(t, e, id); len(d.StatedOS) != 0 {
+		t.Fatalf("StatedOS %v, want none", d.StatedOS)
+	}
+}
+
+// A device whose confirmed card is gone keeps the lines its announcements held, until they have not been announced for a day before
+// its newest announcement; and a mark that arrives late never moves the refusal back.
+func TestAnnouncedOS_ALostCardAgesOutAndALateMarkStays(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := netip.MustParseAddr("192.168.40.64")
+	id := cardAt(e, ip, ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	e.tick(time.Minute)
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: ip, MAC: "02:11:22:33:44:56"}, Field: observe.MAC, Value: "02:11:22:33:44:56", Source: observe.Passive, Confidence: 0.9, SeenAt: e.now})
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("card gone: IOS XE line %q, want 17.3.1 kept", xe)
+	}
+	for h := 1; h <= 25; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now) // still announced, but no card confirmed at an address
+	}
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "" {
+		t.Fatalf("a day with no card: IOS XE line %q, want it aged out", xe)
+	}
+	late := e.now
+	refusedAt(e, ciscoMAC, late)
+	refusedAt(e, ciscoMAC, late.Add(-10*time.Hour))
+	if n := e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND os_refused_at = ?`, id, late.UTC().Format("2006-01-02T15:04:05.000Z")); n != 1 {
+		t.Fatalf("a late mark moved the refusal back")
 	}
 }

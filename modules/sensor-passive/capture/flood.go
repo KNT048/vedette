@@ -227,11 +227,25 @@ func contains(s []uint64, h uint64) bool {
 	return false
 }
 
-// Refusal says whether a value of the claim's field that Decide did not pass (an admitted device over its new-value budget) is the
-// first such refusal of the device and field in this window: core records a mark (observe.Refused) for it, once a window.
-func (f *FloodBudget) Refusal(c Claim, now time.Time) bool {
+// RefusalDue says whether a value of the claim's field that Decide did not pass (an admitted device over its new-value budget) is the
+// first refusal of the device and field in this window not recorded yet: core records a mark (observe.Refused) for it. It records
+// nothing (as Decide); RefusalRecorded does, once the mark is in the store.
+func (f *FloodBudget) RefusalDue(c Claim, now time.Time) bool {
 	m, ok := claimKey(c)
-	return ok && c.MAC != "" && observe.AttributeField(c.Field) && f.b.refusal(m, c.Field, now)
+	if !ok || c.MAC == "" || !observe.AttributeField(c.Field) {
+		return false
+	}
+	f.b.mu.Lock()
+	_, known := f.b.index[m]
+	f.b.mu.Unlock()
+	return !known || f.b.refusal(m, c.Field, now, false) // a device Decide admitted in this very call has no budget yet
+}
+
+// RefusalRecorded records that core stored the refusal mark of the claim's device and field in this window.
+func (f *FloodBudget) RefusalRecorded(c Claim, now time.Time) {
+	if m, ok := claimKey(c); ok && c.MAC != "" && observe.AttributeField(c.Field) {
+		f.b.refusal(m, c.Field, now, true)
+	}
 }
 
 // Commit records the devices and values Decide allowed for the same claims at the same time.

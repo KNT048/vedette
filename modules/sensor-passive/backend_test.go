@@ -1384,3 +1384,37 @@ func TestBudgetRefusalIsRecordedOnceAnHour(t *testing.T) {
 		t.Errorf("a mark naming no attribute field: %+v %v", rep, err)
 	}
 }
+
+// A batch the store fails records no refusal either: when the sensor sends it again, core's refusal mark is made then (the budget
+// records the mark only once it is stored, as it records values only at Commit).
+func TestBudgetRefusalOfAFailedBatchIsMadeOnTheResend(t *testing.T) {
+	t.Parallel()
+	backendOnly(t)
+	e := newEnv(t, nil, false, withFlakyStore(1))
+	ctx := t.Context()
+	var now time.Time
+	e.setClock(func() time.Time { return now })
+	now = pktgen.T0.Add(time.Minute)
+	items := make([]sensorlink.ObservationItem, 6)
+	for i := range items {
+		items[i] = item(macN(10), "os", fmt.Sprintf("RouterOS 7.%d", i), 0.5)
+	}
+	var se *sensorlink.Error
+	if _, err := e.svc.Observations(ctx, request(epochA, 1, items...)); !errors.As(err, &se) || se.Code != sensorlink.CodeStoreBusy {
+		t.Fatalf("a failing store: %v", err)
+	}
+	if _, err := e.svc.Observations(ctx, request(epochA, 2, items...)); err != nil {
+		t.Fatal(err)
+	}
+	marks := 0
+	e.sink.mu.Lock()
+	for _, o := range e.sink.got {
+		if o.Field == observe.Refused {
+			marks++
+		}
+	}
+	e.sink.mu.Unlock()
+	if marks != 1 {
+		t.Errorf("%d refusal marks after the resend, want 1", marks)
+	}
+}

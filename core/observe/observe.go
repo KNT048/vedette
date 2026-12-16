@@ -74,7 +74,8 @@ const (
 	// attribute fields (the value: "os", "model", …) because the device's MAC said more new values in an hour than the budget takes:
 	// a value the device really announces may then have been lost. MAC-only hint, passive source, at most once per hour per MAC and
 	// field. It is no attribute and no address: the inventory keeps when it last came for the OS (inv_asset.os_refused_at), and while
-	// one is recent an OS line the device's announcements hold may not rise or go (inventory announcedOS).
+	// one is recent the device's announced OS lines are guarded: each keeps the lowest version it held since (a floor kept on the device)
+	// and does not go, and an OS first seen then makes no line (inventory announcedOS).
 	Refused Field = "refused"
 )
 

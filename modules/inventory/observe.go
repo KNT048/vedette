@@ -354,7 +354,7 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 							return err
 						}
 					}
-					if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET os_refused_at = ? WHERE id = ?`, c.seenAt, id); err != nil {
+					if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET os_refused_at = max(coalesce(os_refused_at, ''), ?) WHERE id = ?`, c.seenAt, id); err != nil { // a late mark never moves it back
 						return fmt.Errorf("inventory: record a refused OS: %w", err)
 					}
 				}

@@ -155,9 +155,6 @@ type Asset struct {
 	// source's value won OS; nil when none (deviceSoftware reads them, never nmap's guess). Each is the device's word as much as the
 	// others: a forged one adds what is checked, it never replaces another.
 	StatedOS []Announcement
-	// StatedOSDisputed: inventory says the announcements may not rule other systems out (more than one OS, Junos OS Evolved
-	// announced, or an OS value the sensor refused, within the last day): networkStated reads no announcement then.
-	StatedOSDisputed bool
 	// AgentOS is the OS the device's own agent reports (osquery, Wazuh, the box's own reading), even when another source's value
 	// won OS (a person's); "" when no agent reported one. Only it is evidence of the platform of an agent row (#790:
 	// the folded OS of a Wazuh-only device can be nmap's or DHCP's guess).

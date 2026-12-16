@@ -338,9 +338,9 @@ func TestStatement_Compare(t *testing.T) {
 	}
 }
 
-// A statement's group is its row, and for Junos its train: the versions that order against each other as one OS. A stored line's
-// product and version give the same group; an Evolved announcement rules a Junos OS statement out.
-func TestStatement_GroupAndRuledOutBy(t *testing.T) {
+// A statement's group is its product, and for Junos its train: the versions that order against each other as one OS. A stored line's
+// product and version give the same group, which names no row by its place (it is stored).
+func TestStatement_Group(t *testing.T) {
 	t.Parallel()
 	group := func(text string) string {
 		t.Helper()
@@ -352,7 +352,10 @@ func TestStatement_GroupAndRuledOutBy(t *testing.T) {
 	}
 	if group("JUNOS 15.1R7.9") != group("JUNOS 12.3R12.4") || group("JUNOS 15.1R7.9") == group("JUNOS 15.1X49-D200") ||
 		group("Cisco IOS XE 17.3.1") != group("Cisco IOS XE 17.9.4") || group("Cisco IOS XE 17.3.1") == group("Cisco IOS XR 7.3.2") {
-		t.Error("groups: one per row, one per Junos train")
+		t.Error("groups: one per product, one per Junos train")
+	}
+	if g := group("JUNOS 15.1X49-D200"); g != "juniper|junos os/x49" {
+		t.Errorf("Junos X49 group %q", g)
 	}
 	for _, c := range []struct{ key, version, like string }{
 		{"juniper|junos os", "15.1R7.9", "JUNOS 15.1R7.9"},
@@ -365,12 +368,6 @@ func TestStatement_GroupAndRuledOutBy(t *testing.T) {
 	}
 	if _, ok := GroupOf("fortinet|fortigate", "7.0.1"); ok {
 		t.Error("a product of no row has no group")
-	}
-	junos, _ := ReadStatement("JUNOS 21.4R1.12")
-	ios, _ := ReadStatement("Cisco IOS XE 17.3.1")
-	if !junos.RuledOutBy("JUNOS 22.2R3-S1.3-EVO") || !junos.RuledOutBy("Junos OS Evolved 22.4R3") || junos.RuledOutBy("JUNOS 21.4R1.12") ||
-		ios.RuledOutBy("JUNOS 22.2R3-S1.3-EVO") {
-		t.Error("ruled_out_by: Junos OS Evolved rules Junos OS out, nothing else")
 	}
 }
 

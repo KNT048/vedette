@@ -333,6 +333,9 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 		scanSrc = fromScan
 	}
 	droppedOn := !person && fromScan == SourceOn && scanSrc != SourceOn
+	if err := joinFloors(ctx, tx, from, into); err != nil { // the guard of announced OS lines: the later refusal, the lower floors
+		return "", err
+	}
 	for _, q := range []string{
 		`UPDATE inv_asset SET agent_key = NULL, agent_ip = NULL WHERE id = ?2`, // the key is unique: free it before into takes it
 		// what earlier merges into from kept follows it (their readings with them); what from was before them is not into's to get back

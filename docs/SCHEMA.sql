@@ -1046,6 +1046,14 @@ BEGIN
         AND NOT EXISTS (SELECT 1 FROM inv_asset_address WHERE asset_id = OLD.asset_id AND mac = OLD.mac);
 END;
 
+CREATE TABLE inv_os_floor (
+    asset_id TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    grp      TEXT NOT NULL CHECK (length(grp) BETWEEN 1 AND 420),
+    os       TEXT NOT NULL CHECK (length(os) BETWEEN 1 AND 253),
+    set_at   TEXT NOT NULL CHECK (set_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (asset_id, grp)
+) WITHOUT ROWID;
+
 -- module agent-intake
 
 CREATE TABLE intake_agent_tokens (

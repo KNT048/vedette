@@ -172,8 +172,8 @@ func trustedPlatform(a Asset, s Software, in swInfo) (ids []string, says string)
 		os, how = a.SNMPOS, "the device states %s over SNMP"
 	case networkStated(a) != "":
 		os, how = networkStated(a), "the device states %s over SNMP"
-		if d, ok := statedRowOf(os); a.SNMPOS == "" && ok {
-			how = "the device announces %s itself on the network (LLDP, CDP or MNDP), from a " + d.Vendor + " network card"
+		if a.ManualOS != "" {
+			how = "a person set the device's OS to %s"
 		}
 	}
 	if ids = specific(platformsIn(os)); len(ids) > 0 {

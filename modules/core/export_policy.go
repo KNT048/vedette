@@ -153,6 +153,7 @@ var exportPolicy = map[string]tablePolicy{
 	"inv_hand_seen":          {export: "asset_id mac first_seen last_seen"},                          // #829: MACs seen at a hand-added device's address
 	"inv_asset_address":      {export: "id asset_id ip mac source first_seen last_seen main_card"},   // a device's addresses besides its main one
 	"inv_address_claim":      {export: "asset_id ip kind source first_seen last_seen"},               // addresses a device states about itself
+	"inv_os_floor":           {export: "asset_id grp os set_at"},                                     // the guard of a device's announced OS lines
 	"inv_merged_from":        {export: "asset_id from_id ip mac user_name merged_at", json: "facts"}, // what a person's merge took in, for Split off
 	"inv_merged_reading":     {export: "asset_id from_id software_id product_key line source instance shared"},
 	"mit_ai_output":          {export: "finding_id skill model profile created_at activity_id", json: "payload"},

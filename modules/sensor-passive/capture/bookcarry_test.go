@@ -54,13 +54,20 @@ func TestBook_ARefusalIsReportedOnceAWindow(t *testing.T) {
 	for i := range maxNewValuesPerHour {
 		b.allowValue(m, observe.OS, fmt.Sprintf("v%d", i), t0)
 	}
-	if b.allowValue(m, observe.OS, "v9", t0) || !b.refusal(m, observe.OS, t0) || b.refusal(m, observe.OS, t0.Add(time.Minute)) {
+	if !b.refusal(m, observe.OS, t0, false) || !b.refusal(m, observe.OS, t0.Add(time.Second), false) {
+		t.Fatal("asking records nothing")
+	}
+	if b.allowValue(m, observe.OS, "v9", t0) || !b.refusal(m, observe.OS, t0, true) || b.refusal(m, observe.OS, t0.Add(time.Minute), true) {
 		t.Fatal("one report in the window")
 	}
-	if !b.refusal(m, observe.OS, t0.Add(time.Hour+time.Second)) {
+	b.refusalLost(m, observe.OS)
+	if !b.refusal(m, observe.OS, t0.Add(2*time.Minute), true) {
+		t.Fatal("a lost report is made again")
+	}
+	if !b.refusal(m, observe.OS, t0.Add(time.Hour+time.Second), true) {
 		t.Error("a new window reports again")
 	}
-	if b.refusal(m, observe.SelfIP, t0) || b.refusal(mac{0x00, 0x00, 0x0c, 9, 9, 9}, observe.OS, t0) {
+	if b.refusal(m, observe.SelfIP, t0, true) || b.refusal(mac{0x00, 0x00, 0x0c, 9, 9, 9}, observe.OS, t0, true) {
 		t.Error("an address claim or an unknown device")
 	}
 }
@@ -83,7 +90,11 @@ func TestFloodBudget_ACarriedValuePasses(t *testing.T) {
 	if !v[0].Pass || v[1].Pass {
 		t.Fatalf("carried %+v, fifth new %+v", v[0], v[1])
 	}
-	if !f.Refusal(more, next.Add(time.Minute)) || f.Refusal(more, next.Add(2*time.Minute)) {
+	if !f.RefusalDue(more, next.Add(time.Minute)) || !f.RefusalDue(more, next.Add(time.Minute+time.Second)) {
+		t.Error("core's refusal: due until recorded")
+	}
+	f.RefusalRecorded(more, next.Add(time.Minute))
+	if f.RefusalDue(more, next.Add(2*time.Minute)) {
 		t.Error("core's refusal: once a window")
 	}
 }
@@ -112,5 +123,33 @@ func TestEngine_ADroppedValueSendsOneRefusalMark(t *testing.T) {
 	}
 	if marks != 1 {
 		t.Errorf("%d refusal marks, want 1", marks)
+	}
+}
+
+// A refusal mark the sensor's full queue drops is made again at the next refusal of the window: it is reported once it can be.
+func TestEngine_ARefusalMarkTheQueueDropsIsMadeAgain(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(strictCfg(newDeviceBook(defaultLimits)))
+	dhcp := func(at time.Duration, name string) {
+		req := pktgen.DHCP(1, pktgen.PC, netip.Addr{}, netip.Addr{}, pktgen.DHCPOpts{Type: 3, Hostname: name})
+		e.Handle(Packet{At: pktgen.T0.Add(at), Data: pktgen.UDPFrame(pktgen.Bcast, pktgen.PC, netip.MustParseAddr("0.0.0.0"), netip.MustParseAddr("255.255.255.255"), 68, 67, req)})
+	}
+	dhcp(0, "pc")
+	dhcp(3*time.Second, "pc")
+	for i := range 6 {
+		dhcp(4*time.Second+time.Duration(i)*time.Millisecond, fmt.Sprintf("n%05d", i))
+	}
+	e.mu.Lock()
+	e.discardOldest(len(e.obs)) // the queue was full: everything, the mark too, is dropped
+	e.mu.Unlock()
+	dhcp(5*time.Second, "n99999")
+	marks := 0
+	for _, o := range first(e.Drain(pktgen.T0.Add(time.Minute), true)) {
+		if o.Field == observe.Refused {
+			marks++
+		}
+	}
+	if marks != 1 {
+		t.Errorf("%d refusal marks after the dropped one, want 1", marks)
 	}
 }

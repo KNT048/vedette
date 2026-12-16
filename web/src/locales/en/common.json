@@ -327,7 +327,7 @@
     },
     "sensor-passive": {
       "name": "Network listener",
-      "summary": "Listens to DHCP, mDNS, SSDP, ARP, LLDP to learn devices without scanning."
+      "summary": "Listens to DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP and MNDP to learn devices without scanning."
     },
     "sensor-active": {
       "name": "Network scanner",

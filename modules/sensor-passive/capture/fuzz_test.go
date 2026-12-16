@@ -244,15 +244,21 @@ func FuzzEngineHandle(f *testing.F) {
 		f.Add(b)
 	}
 	f.Add([]byte{})
+	f.Add(generalQuery(pktgen.RouterIP))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		cfg := spanCfg(Filter{"port", "9"})
 		cfg.Clock = func() time.Time { return pktgen.T0 }
+		cfg.Heard = &heardClock{} // the IGMP query read runs too
 		e, err := newEngine(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		e.Handle(Packet{At: pktgen.T0, Data: b})
+		lan := len(b) > 0 && b[len(b)-1]&1 == 1 // half the inputs as frames of the discovery card beside the SPAN card
+		e.Handle(Packet{At: pktgen.T0, Data: b, Lan: lan})
 		obs, meta := e.Drain(pktgen.T0, true)
+		if lan && len(meta) > 0 {
+			t.Fatalf("metadata from the discovery card: %+v", meta[0])
+		}
 		for _, o := range obs {
 			if _, ok := parseMAC(o.AssetHint.MAC); !ok || len(o.Value) > maxValue || !printable(o.Value) || o.Confidence <= 0 || o.Confidence > 1 {
 				t.Fatalf("bad observation %+v", o)

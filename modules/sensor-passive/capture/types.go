@@ -1,7 +1,8 @@
 // Package capture is the capture half of the passive discovery module: the part that runs in the sensor container
 // (vedette-sensor passive). It reads frames from a receive-only Source, turns them into observations with fail-closed parsers,
-// and reports them to core over the sensor link (Link). It never sends a frame (INV-1) and holds no database: core decides what
-// is kept.
+// and reports them to core over the sensor link (Link). It never sends a frame to a device and never sends on a SPAN card (INV-1):
+// its only effect on the LAN is the membership of the discovery group on the box's own card, whose IGMP reports the kernel sends
+// to the switch. It holds no database: core decides what is kept.
 package capture
 
 import (
@@ -15,6 +16,9 @@ import (
 type Packet struct {
 	At   time.Time
 	Data []byte
+	// Lan marks a frame of the discovery card read while the listened card is a SPAN port: it feeds discovery only (no SPAN
+	// statistics, no metadata, no flows), see Engine.Handle.
+	Lan bool
 }
 
 // ErrIdle is returned by Source.Next when nothing arrived for about a second and ctx is still alive; it
@@ -26,8 +30,8 @@ var ErrIdle = errors.New("capture: no packet yet")
 var ErrDropped = errors.New("capture: unusable record")
 
 // Source is where frames come from. It has no way to write to the network and must never get one (INV-1,
-// FORBID-1): there is no Write, Send or Inject method on any implementation, and TestContract_INV1 fails if
-// one appears. Next returns io.EOF at the end of a recording; a live source never ends.
+// FORBID-1): there is no Write, Send or Inject method on any implementation, and TestContract_INV1_OnlyMembershipIsSent fails
+// if one appears. Next returns io.EOF at the end of a recording; a live source never ends.
 type Source interface {
 	Next(ctx context.Context) (Packet, error)
 	Close() error
@@ -84,6 +88,10 @@ type Interface struct {
 	MAC       string // aa:bb:cc:dd:ee:ff
 	Link      bool
 	Addresses []netip.Prefix // IPv4 only; the prefix is what the heartbeat reports
+	// DefaultRoute says the card carries an IPv4 default route that is up and not a reject route, RouteMetric the lowest metric
+	// of those. They choose the discovery card while the listened card is a SPAN port (discoveryCard); not in the heartbeat.
+	DefaultRoute bool
+	RouteMetric  uint32
 }
 
 // MetaKind names the kind of a SPAN metadata item.

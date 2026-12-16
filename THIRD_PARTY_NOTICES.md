@@ -44,7 +44,7 @@ Pure Go, no cgo. Versions pinned in `go.mod`/`go.sum`; licenses read from each m
 | github.com/mfridman/interpolate | v0.0.2 | MIT | embedded: via goose |
 | github.com/sethvargo/go-retry | v0.5.0 | Apache-2.0 | embedded: via goose |
 | go.uber.org/multierr | v1.11.0 | MIT | embedded: via goose |
-| golang.org/x/sync, golang.org/x/sys | v0.25.0, v0.50.0 | BSD-3-Clause | embedded: via goose and modernc.org/sqlite; golang.org/x/sys/unix is also used directly by `modules/sensor-passive` (AF_PACKET promiscuous membership, Linux), `host/peer` (Linux only, `vedette-host`: `SO_PEERPIDFD` and `SO_PEERCRED` of the socket peer) and, `host/ops` (Linux only: the `AF_PACKET` socket that sends and reads fixed 42-byte ARP frames) |
+| golang.org/x/sync, golang.org/x/sys | v0.25.0, v0.50.0 | BSD-3-Clause | embedded: via goose and modernc.org/sqlite; golang.org/x/sys/unix is also used directly by `modules/sensor-passive` (AF_PACKET membership and kernel filter, IPv4 multicast membership, Linux), `host/peer` (Linux only, `vedette-host`: `SO_PEERPIDFD` and `SO_PEERCRED` of the socket peer) and, `host/ops` (Linux only: the `AF_PACKET` socket that sends and reads fixed 42-byte ARP frames) |
 | golang.org/x/crypto (packages `argon2` and `ssh`, with what they use) | v0.60.0 | BSD-3-Clause | embedded: argon2id password hashing in `core/auth`; `ssh` reads and fingerprints the private key of an SSH connection in `core/conn` (the key must parse, no passphrase, SHA256 fingerprint of the public half), and opens the SSH session itself: `ssh.NewClientConn` over a connection from the policy dialer, a pseudo-terminal session, host key pinned on first use, only the library's secure algorithm lists (`ssh.SupportedAlgorithms`), in the `core` process; no new module and no change to `go.mod`. Already in the module graph through goose and x/net; a direct dependency, version unchanged. `blake2b` is also used directly by `internal/release` (minisign prehashed `ED` signatures), in `core` and `vedette-host` |
 | golang.org/x/mod (package `semver` only) | v0.42.0 | BSD-3-Clause | embedded: SemVer precedence for downgrade and rollback rules in `internal/release`, in `core` and `vedette-host`. Was an indirect requirement; now direct (same version) through `internal/release` |
 | filippo.io/age | v1.3.2 | BSD-3-Clause | embedded: encrypts a backup downloaded with a password and decrypts it on the first-run restore (`modules/core`), in the age v1 format with the scrypt passphrase recipient only, so the standard `age -d` tool opens the file too |
@@ -305,7 +305,7 @@ VulnCheck Community, AbuseIPDB, VirusTotal, GreyNoise, Shodan, AlienVault OTX, u
 
 ### Passive sensor (`modules/sensor-passive`)
 
-No third-party library: the pcap/pcapng readers and the ARP, DHCP, DNS/mDNS, SSDP, LLDP, TLS ClientHello and HTTP Host parsers are written in Go on the standard library (`syscall` for the Linux AF_PACKET socket).
+No third-party library: the pcap/pcapng readers and the ARP, DHCP, DNS/mDNS, SSDP, LLDP, TLS ClientHello and HTTP Host parsers are written in Go on the standard library (`syscall` for the Linux AF_PACKET socket, and a UDP socket for the multicast membership).
 
 | Data | License | How it is used |
 |---|---|---|

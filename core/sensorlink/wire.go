@@ -632,9 +632,10 @@ const (
 // counts instead of passing on. A key outside it (of a good shape) is ignored by core and logged once, so a newer sensor does
 // not make core refuse its heartbeat. The capture package's tests check that every counter the capture can produce is here.
 var DropKeys = []string{
-	"arp_mac_mismatch", "batch_dropped", "capture_failed", "dhcp_mac_mismatch", "dns_name_rejected", "excluded", "filters_invalid",
-	"flows_dropped", "fragment_skipped", "kernel_dropped", "malformed_arp", "malformed_dhcp", "malformed_dns", "malformed_ethernet", "malformed_http",
-	"malformed_ipv4", "malformed_lldp", "malformed_mdns", "malformed_ssdp", "malformed_tcp", "malformed_tls", "malformed_udp", "metadata_dropped",
+	"arp_mac_mismatch", "batch_dropped", "capture_failed", "dhcp_mac_mismatch", "discovery_failed", "discovery_no_card",
+	"dns_name_rejected", "excluded", "filters_invalid", "flows_dropped", "fragment_skipped", "kernel_dropped", "lan_capture_failed",
+	"lan_kernel_dropped", "malformed_arp", "malformed_dhcp", "malformed_dns", "malformed_ethernet", "malformed_http", "malformed_ipv4",
+	"malformed_lldp", "malformed_mdns", "malformed_ssdp", "malformed_tcp", "malformed_tls", "malformed_udp", "metadata_dropped",
 	"metadata_failed", "new_macs_dropped", "new_macs_unconfirmed", "non_unicast_ip", "observation_failed", "observation_rejected",
 	"observations_dropped", "unusable_record", "value_empty", "value_meaningless", "value_truncated", "values_dropped", "vendor_rejected",
 }

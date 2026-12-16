@@ -296,8 +296,11 @@ web-release:
 lint:
 	pnpm --dir web lint
 
+# Every package but the generated API server (core/api/oas, about a million lines of ogen output): golangci-lint reports nothing in
+# generated files, yet analysing it was half of a cold run on the CI runner (490 s with it, 223 s without, the same issues), and
+# every API change makes it cold. The packages that import it are linted as before.
 lint-go:
-	$(GO_TOOL) golangci-lint run
+	$(GO_TOOL) golangci-lint run $$(go list ./... | grep -v '/core/api/oas$$' | sed 's|^github.com/knt048/vedette|.|')
 
 vuln:
 	$(GO_TOOL) govulncheck ./...

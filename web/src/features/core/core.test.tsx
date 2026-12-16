@@ -135,10 +135,14 @@ describe('core: initial setup', () => {
     expect(screen.getByText(/Vedette is provided as is under the Apache-2.0 license/)).toBeInTheDocument()
     await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
-    // step 3: optional, choosing a module pulls in its dependencies
+    // step 3: Custom with every module this build offers ticked (Preview ones too; v1Scope.test checks no post-v1 one); dropping a module drops
+    // those that need it, choosing one pulls in its dependencies
     expect(await screen.findByRole('heading', { level: 2, name: 'Choose a module bundle' })).toBeInTheDocument()
-    await u.click(screen.getByRole('radio', { name: /Custom/ }))
-    await u.click(await screen.findByRole('checkbox', { name: /^Safe checks/ }))
+    expect(screen.getByRole('radio', { name: /Custom/ })).toBeChecked()
+    for (const name of [/^Inventory/, /^Threat data/, /^Safe checks/, /^External exposure/]) expect(await screen.findByRole('checkbox', { name })).toBeChecked()
+    await u.click(screen.getByRole('checkbox', { name: /^Inventory/ }))
+    expect(screen.getByRole('checkbox', { name: /^Safe checks/ })).not.toBeChecked()
+    await u.click(screen.getByRole('checkbox', { name: /^Safe checks/ }))
     expect(screen.getByRole('checkbox', { name: /^Inventory/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /^Threat data/ })).toBeChecked()
     // Modules is the last step before the box is set up: Finish, not Continue; the optional extras come after it
@@ -146,7 +150,7 @@ describe('core: initial setup', () => {
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
-    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
+    await u.click(await screen.findByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ })) // Load data: the first load goes on in the background
     await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
     expect(orgStore.get().name).toBe('ABC Company')
@@ -154,7 +158,7 @@ describe('core: initial setup', () => {
     expect(usersStore.get().map((x) => x.email)).toEqual(['lan@abc.vn'])
     expect(assetsStore.get()).toHaveLength(0)
     expect(modulesStore.get().find((m) => m.id === 'scan')!.enabled).toBe(true)
-    expect(modulesStore.get().find((m) => m.id === 'agent-intake')!.enabled).toBe(false)
+    expect(modulesStore.get().find((m) => m.id === 'agent-intake')!.enabled).toBe(false) // dropped with Inventory above, not brought back by Safe checks
     // the scan scope is written into the real inventory module
     const inv = (await (await fetch(`${location.origin}/api/v1/inventory/settings`)).json()) as { lan_ranges: string[]; scope_confirmed_at: string | null; scope_confirmed_by: string | null; active: { enabled: boolean } }
     expect(inv.lan_ranges).toEqual(['192.168.10.0/24', '10.20.0.0/16'])
@@ -247,7 +251,7 @@ describe('core: initial setup', () => {
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
-    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
+    await u.click(await screen.findByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ })) // Load data: the first load goes on in the background
     await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
     // A new box has no device yet: Home's first-run card holds the reminder as its "Get alerts" step (#825), linked to the channel list.
@@ -290,7 +294,7 @@ describe('core: initial setup', () => {
     await u.click(await screen.findByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
-    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
+    await u.click(await screen.findByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ })) // Load data: the first load goes on in the background
     await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
   })
@@ -307,7 +311,8 @@ describe('core: initial setup', () => {
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Continue' }))
-    await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
+    await u.click(await screen.findByRole('radio', { name: /Small business/ }))
+    await u.click(screen.getByRole('button', { name: 'Finish setup' }))
     // the box is set up: the step is optional and has no Back
     expect(await screen.findByRole('heading', { level: 2, name: 'Connect what you already have' })).toHaveFocus()
     expect(orgStore.get().setup_complete).toBe(true)
@@ -325,11 +330,11 @@ describe('core: initial setup', () => {
     expect(await within(list).findByText('Added')).toBeInTheDocument()
     // something was added: the way on is Continue, not Skip
     await u.click(screen.getByRole('button', { name: 'Continue' }))
-    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data
+    await u.click(await screen.findByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ })) // Load data
     await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
   })
 
-  /** Through the first four steps to Finish setup, with the default bundle. */
+  /** Through the first four steps to Finish setup, with the Small business bundle (the default is Custom with every module). */
   async function finishSetup(u: ReturnType<typeof user>) {
     renderApp('/setup', { role: null, setupComplete: false })
     await acceptTerms(u)
@@ -341,7 +346,8 @@ describe('core: initial setup', () => {
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Continue' }))
-    await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
+    await u.click(await screen.findByRole('radio', { name: /Small business/ }))
+    await u.click(screen.getByRole('button', { name: 'Finish setup' }))
   }
 
   it('the optional last step says when the feed list did not load, instead of leaving the key out unseen', async () => {
@@ -364,9 +370,27 @@ describe('core: initial setup', () => {
     await finishSetup(u)
     expect(await screen.findByRole('heading', { level: 2, name: 'Load the vulnerability data' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: 'Connect what you already have' })).toBeNull()
-    await u.click(screen.getByRole('button', { name: /^Go in now/ }))
+    await u.click(screen.getByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ }))
     await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
+  })
+
+  it('Load data has one button right under the progress that always goes on: Go to Vedette now while loading, Start using Vedette once ready', async () => {
+    let ready = false
+    server.use(http.get('*/api/v1/feeds/readiness', () => HttpResponse.json({ ready, ready_at: ready ? '2026-12-16T05:00:00Z' : null, total: 24, settled: ready ? 24 : 23, waiting: ready ? [] : [{ id: 'vulncheck-kev', name: 'VulnCheck KEV', state: 'queued', note: null, next_at: null }], background: [], recent: [] })))
+    const u = user()
+    await finishSetup(u)
+    await u.click(await screen.findByRole('button', { name: 'Skip for now' }))
+    const go = await screen.findByRole('button', { name: 'Go to Vedette now' })
+    expect(go).toBeEnabled()
+    expect(go).toHaveAccessibleDescription('The data keeps loading in the background. Findings appear as it arrives.')
+    expect(screen.queryByRole('button', { name: 'Start using Vedette' })).toBeNull()
+    // the button comes before the Spamhaus DROP switch, so a long panel never hides the way on
+    expect(go.compareDocumentPosition(screen.getByRole('switch')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    ready = true
+    expect(await screen.findByRole('button', { name: 'Start using Vedette' }, { timeout: 15000 })).toBeEnabled()
+    await u.click(screen.getByRole('button', { name: 'Start using Vedette' }))
+    await screen.findByRole('heading', { level: 1, name: /^Today/ })
   })
 
   it('a double-click on Continue moves one step and never finishes setup; a repeated click on Finish setup does not submit', async () => {
@@ -398,7 +422,7 @@ describe('core: initial setup', () => {
       // a single click finishes; Finish and Back are off while it saves, so it cannot be sent twice
       await u.click(screen.getByRole('button', { name: 'Finish setup' }))
       await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
-      await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
+      await u.click(await screen.findByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ })) // Load data: the first load goes on in the background
       await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
       expect(posts).toBe(1)
     } finally { server.events.removeListener('request:start', seen) }

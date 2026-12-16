@@ -369,6 +369,7 @@
   },
   "notAdded": {
     "chip": "Not added",
+    "chipSome": "{{count}} not added",
     "body": "Nobody approved this device yet. Add it to your devices to track it, or ignore it to hide it and all its findings for good.",
     "add": "Add device",
     "addOf": "Add device {{name}}",

@@ -28,25 +28,6 @@ func (e *env) ok(err error) {
 	}
 }
 
-// auditDetails are the details of the audit rows of one action, oldest first.
-func (e *env) auditDetails(action string) []string {
-	e.t.Helper()
-	rows, err := e.db.Reader().QueryContext(e.ctx(), `SELECT detail FROM core_audit WHERE action = ? ORDER BY seq`, action)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var d string
-		if err := rows.Scan(&d); err != nil {
-			e.t.Fatal(err)
-		}
-		out = append(out, d)
-	}
-	return out
-}
-
 // The lifecycle of a found device, as one table (INV-9, INV-49, INV-59): every way a device comes in, and the one state each ends in.
 // Every reader agrees with that state: the Devices list holds the added devices only, To review the review ones (its count, its notice
 // list ToReviewIDs), its Seen briefly group the quiet ones, and a deleted device that is seen again is a new device in To review.

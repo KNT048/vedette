@@ -114,7 +114,7 @@ type MatchSoftware struct {
 	// ReadName is the effective reading's own name (Resolution.ReadName), which differs from Display when Display is a person's name for
 	// the line; "" on the other readings kept for matching, whose Display is their own name.
 	ReadName string
-	KevKeys                                    []string
+	KevKeys  []string
 	// Source is the class of who read it (MK-2): "agent" (osquery, Wazuh, the box's package list), "manual" (a person's entry),
 	// "scan" (the vulnerability scan), or a sensor ("nmap", "snmp", "passive").
 	Source string

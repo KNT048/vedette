@@ -18,8 +18,14 @@ func strictCfg(book *deviceBook) engineConfig {
 	return engineConfig{OwnMACs: own.OwnMACs, OwnIPs: own.OwnIPs, Devices: book}
 }
 
+// arpFrom is an ARP request of m from ip for the router; from 0.0.0.0 it names no target either, so that it is one observation (the
+// MAC) and not an ARP probe, which also states the address it probes.
 func arpFrom(m pktgen.MAC, ip netip.Addr) []byte {
-	return pktgen.ARP(pktgen.Bcast, 1, m, ip, pktgen.MAC{}, pktgen.RouterIP)
+	target := pktgen.RouterIP
+	if ip.IsUnspecified() {
+		target = ip
+	}
+	return pktgen.ARP(pktgen.Bcast, 1, m, ip, pktgen.MAC{}, target)
 }
 
 func macOf(a, b, c byte) pktgen.MAC { return pktgen.MAC{0x00, 0x16, 0x3e, a, b, c} }

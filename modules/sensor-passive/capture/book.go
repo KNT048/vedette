@@ -21,7 +21,7 @@ const (
 	maxFirstSightings   = 20000           // slots of the ring of first sightings (FIFO)
 	maxNewValuesPerHour = 4               // per known MAC and field: new values the sensor passes on in an hour
 	valueWindow         = time.Hour       // the window of maxNewValuesPerHour
-	maxFields           = 6               // the fields of observe.Field
+	maxFields           = 6               // the attribute fields of observe.Field (not the address claims)
 	ipSlot              = maxFields       // the slot after them: the distinct addresses of a device (maxNewValuesPerHour an hour too)
 	budgetSlots         = maxFields + 1
 )
@@ -228,6 +228,8 @@ func fieldIndex(f observe.Field) int {
 		return 4
 	case observe.Kind:
 		return 5
+	case observe.SelfIP, observe.StatedIP: // an address a device claims counts with the addresses it was seen at (allowIP)
+		return ipSlot
 	}
 	return -1
 }

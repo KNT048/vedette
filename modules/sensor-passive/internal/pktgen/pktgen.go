@@ -139,6 +139,7 @@ type DHCPOpts struct {
 	VendorClass string
 	ClientID    []byte
 	Requested   netip.Addr
+	ServerID    netip.Addr // option 54
 }
 
 // DHCP builds a BOOTP/DHCP message (op 1 or 2) for an Ethernet client.
@@ -172,6 +173,10 @@ func DHCP(op byte, chaddr MAC, ciaddr, yiaddr netip.Addr, o DHCPOpts) []byte {
 	if o.Requested.IsValid() {
 		a := o.Requested.As4()
 		opt(50, a[:])
+	}
+	if o.ServerID.IsValid() {
+		a := o.ServerID.As4()
+		opt(54, a[:])
 	}
 	return append(b, 255)
 }
@@ -248,11 +253,13 @@ func SSDPNotify(server, nt, usn, location string) []byte {
 
 // LLDPInfo is what an LLDP frame carries.
 type LLDPInfo struct {
-	Chassis MAC
-	Port    string
-	SysName string
-	SysDesc string
-	Caps    uint16 // enabled capabilities (also advertised)
+	Chassis     MAC
+	ChassisName string // a locally assigned chassis ID (subtype 7) instead of Chassis
+	Port        string
+	SysName     string
+	SysDesc     string
+	Caps        uint16       // enabled capabilities (also advertised)
+	MgmtIPs     []netip.Addr // management addresses (TLV 8), IPv4 or IPv6
 }
 
 // LLDP builds an LLDP frame from src.
@@ -262,7 +269,11 @@ func LLDP(src MAC, i LLDPInfo) []byte {
 		b = binary.BigEndian.AppendUint16(b, u16(t<<9|len(v)))
 		b = append(b, v...)
 	}
-	tlv(1, append([]byte{4}, i.Chassis[:]...))
+	if i.ChassisName != "" {
+		tlv(1, append([]byte{7}, i.ChassisName...))
+	} else {
+		tlv(1, append([]byte{4}, i.Chassis[:]...))
+	}
 	tlv(2, append([]byte{5}, i.Port...))
 	tlv(3, []byte{0, 120})
 	if i.SysName != "" {
@@ -273,6 +284,15 @@ func LLDP(src MAC, i LLDPInfo) []byte {
 	}
 	if i.Caps != 0 {
 		tlv(7, binary.BigEndian.AppendUint16(binary.BigEndian.AppendUint16(nil, i.Caps), i.Caps))
+	}
+	for _, a := range i.MgmtIPs {
+		sub, raw := byte(1), a.AsSlice()
+		if a.Is6() {
+			sub = 2
+		}
+		v := append([]byte{u8(1 + len(raw)), sub}, raw...)
+		v = append(v, 2, 0, 0, 0, 6, 0) // interface numbering ifIndex 6, no OID
+		tlv(8, v)
 	}
 	tlv(0, nil)
 	return Eth(LLDPDst, src, 0x88cc, b)

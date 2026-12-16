@@ -107,7 +107,6 @@ func TestMatchKeys_PickedNameGainsNoOtherProductsNames(t *testing.T) {
 	for _, c := range []struct{ vendor, product, line string }{
 		{"Cisco", "Identity Services Engine", "cisco|identity services engine"},
 		{"Cisco", "Secure Firewall Management Center (FMC)", "cisco|secure firewall management center (fmc)"},
-		{"Cisco", "IOS XR", "cisco|ios xr"},
 		{"SolarWinds", "Serv-U", "solarwinds|serv-u"},
 		{"SonicWall", "SMA1000 Appliance", "sonicwall|sma1000 appliance"},
 		{"D-Link", "DNS-320 Storage Device", "d-link|dns-320 storage device"},
@@ -127,6 +126,23 @@ func TestMatchKeys_PickedNameGainsNoOtherProductsNames(t *testing.T) {
 			if got := matchKeys(id.productKey, false); id.productKey == key && !slices.Equal(got, []string{key}) {
 				t.Errorf("%s (%s): its own line gained %v", key, source, got)
 			}
+		}
+	}
+}
+
+// A network OS of content/catalog/network-os.json keeps its own line and gains only the exploited-list names that name it (its row's
+// kev_keys: CISA's combined products and the vendor's Multiple Products), never a neighbour's (Cisco IOS XR never takes IOS XE's).
+func TestMatchKeys_ANetworkOSGainsOnlyNamesThatNameIt(t *testing.T) {
+	t.Parallel()
+	key := productid.Key("Cisco", "IOS XR")
+	for _, source := range []string{"manual", "nmap", "snmp"} {
+		id, _ := identify(SoftwareItem{Display: "Cisco IOS XR", Vendor: "Cisco", Product: "IOS XR", KevKeys: []string{key}}, source)
+		if id.productKey != key {
+			t.Errorf("%s: line %q, want %q", source, id.productKey, key)
+		}
+		got := matchKeys(id.productKey, false)
+		if want := []string{"cisco|ios xr", "cisco|ios, ios xr, and ios xe", "cisco|ios, xr, and xe software", "cisco|multiple products"}; !slices.Equal(got, want) {
+			t.Errorf("%s: keys %v, want %v", source, got, want)
 		}
 	}
 }

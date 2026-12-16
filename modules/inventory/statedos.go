@@ -10,12 +10,12 @@ import (
 	"github.com/knt048/vedette/core/productid"
 )
 
-// The operating system a network device states about itself (a switch's or firewall's SNMP system description, a Junos LLDP
-// description on Juniper's own card) is a software line of the device like any other (core/productid StatedOS): it has an id, a
-// history, findings and a fix, and no reader needs a made-up software row for it. Its reading has the instance "os" and the source
-// of the statement (snmp, or passive for LLDP). Vedette's own SNMP read of the device's address always counts; an LLDP statement
-// only when no SNMP answer reads one and the card a sighting confirmed at the device's address (ip_mac, INV-64; never a MAC a frame
-// only stated) is that OS vendor's (lldpStated). When the device's own agent reports
+// The operating system a network device states about itself (a switch's or firewall's SNMP system description, its own LLDP, CDP or
+// MNDP announcement on its vendor's card) is a software line of the device like any other (core/productid ReadStatement): it has an
+// id, a history, findings and a fix, and no reader needs a made-up software row for it. Its reading has the instance "os" and the
+// source of the statement (snmp, or passive for an announcement). Vedette's own SNMP read of the device's address always counts; an
+// announcement only when no SNMP answer reads one, as announcedOS reads it (the card a sighting confirmed at the device's address,
+// ip_mac, INV-64, is that OS vendor's; the lowest version announced within a day of the newest). When the device's own agent reports
 // another OS, the agent's reading wins and the statement is no line. While a person's OS stands (INV-41), it replaces the statement:
 // the line is the person's product and version (a reading of source manual, instance "os": the line's entry), or no line when the
 // person's OS is not a network OS.
@@ -34,7 +34,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
-	lldp, lldpAt, err := osFromAt(ctx, tx, assetID, "passive")
+	announced, announcedAt, err := announcedOS(ctx, tx, assetID, mac.String)
 	if err != nil {
 		return false, err
 	}
@@ -49,19 +49,19 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	var want *listed
 	switch {
 	case corrected: // a person's OS (INV-41) is what the device runs in place of every statement it corrects
-		if p, v, _, ok := productid.StatedOS(person); ok {
-			want = statedReading(p, v, sourceManual, setAt)
+		if st, ok := productid.ReadStatement(person); ok {
+			want = statedReading(st.Product, st.Version, sourceManual, setAt)
 			want.reading.SetBy, want.reading.Confidence = setBy, 1
 		}
 	default:
-		if p, v, _, ok := productid.StatedOS(snmp); ok {
-			want = statedReading(p, v, "snmp", snmpAt)
-		} else if p, v, vendor, ok := productid.StatedOS(lldp); ok && vendor != "" && lldpStated(lldp, mac.String) {
-			want = statedReading(p, v, "passive", lldpAt)
+		if st, ok := productid.ReadStatement(snmp); ok {
+			want = statedReading(st.Product, st.Version, "snmp", snmpAt)
+		} else if st, ok := productid.ReadStatement(announced); ok { // announcedOS read the card
+			want = statedReading(st.Product, st.Version, "passive", announcedAt)
 		}
 	}
 	if want != nil && agent != "" && !corrected {
-		if p, _, _, ok := productid.StatedOS(agent); !ok || p.Key != want.id.productKey && !strings.EqualFold(p.Product, want.id.product) {
+		if st, ok := productid.ReadStatement(agent); !ok || st.Product.Key != want.id.productKey && !strings.EqualFold(st.Product.Product, want.id.product) {
 			want = nil // the device's own agent reads another OS
 		}
 	}

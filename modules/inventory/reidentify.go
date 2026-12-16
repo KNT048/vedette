@@ -45,7 +45,8 @@ type identifier func(it SoftwareItem, source string) (lineIdentity, string)
 const identifyRules = "6"
 
 // catalogueRevision is the revision of the product catalogue this build identifies with: a hash of the identification rules'
-// generation and of the catalogue files core/productid loads (products/*.json, curated.json, kev-products.json).
+// generation and of the catalogue files core/productid loads (products/*.json, curated.json, kev-products.json, network-os.json: its rows
+// are products of the catalogue too, with their exploited-list keys and names).
 var catalogueRevision = sync.OnceValue(func() string {
 	h := sha256.New()
 	put := func(name string, b []byte) {
@@ -67,6 +68,7 @@ var catalogueRevision = sync.OnceValue(func() string {
 	}
 	put("curated.json", catalogdata.Curated)
 	put("kev-products.json", catalogdata.KEVProducts)
+	put("network-os.json", catalogdata.NetworkOS)
 	return hex.EncodeToString(h.Sum(nil))[:32]
 })
 

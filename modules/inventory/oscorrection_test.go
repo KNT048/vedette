@@ -103,7 +103,7 @@ func TestINV41_CorrectedOSWinsDrivesMatchingAndClears(t *testing.T) {
 		t.Fatalf("correction %+v (SNMP's Alpine Linux does not contradict Alpine Linux 3.23)", c)
 	}
 	m, ok, err := e.svc.MatchInput(e.ctx(), dev)
-	if err != nil || !ok || m.OS != "Alpine Linux 3.23" || m.SNMPOS != "Alpine Linux 3.23" || m.StatedOS != "Alpine Linux 3.23" || m.AgentOS != "" || m.ManualOS != "Alpine Linux 3.23" ||
+	if err != nil || !ok || m.OS != "Alpine Linux 3.23" || m.SNMPOS != "Alpine Linux 3.23" || m.StatedOS != "" || m.AgentOS != "" || m.ManualOS != "Alpine Linux 3.23" ||
 		!strings.HasPrefix(m.OSCorrection, "op@example.com set the OS to Alpine Linux 3.23 on ") {
 		t.Fatalf("matching must read the person's OS: %+v %v %v", m, ok, err)
 	}

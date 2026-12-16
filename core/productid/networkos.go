@@ -234,16 +234,3 @@ func (s Statement) Compare(o Statement) (c int, ok bool) {
 	}
 	return cmp.Compare(a.letter, b.letter), true
 }
-
-// StatedOS is ReadStatement as the product, the version and the first card maker ("" when SNMP only). TEMPORARY: removed once
-// inventory reads ReadStatement.
-func StatedOS(text string) (p Product, version, cardVendor string, ok bool) {
-	st, ok := ReadStatement(text)
-	if !ok {
-		return Product{}, "", "", false
-	}
-	if len(st.CardOUIs) > 0 {
-		cardVendor = st.CardOUIs[0]
-	}
-	return st.Product, st.Version, cardVendor, true
-}

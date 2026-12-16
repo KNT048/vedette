@@ -170,8 +170,9 @@ type MatchDevice struct {
 	Name  string // DisplayName, else the id
 	OS    string // the current operating system ("Ubuntu 26.04.1 LTS", LLDP "JUNOS 15.1R7.9"), "" when unknown
 	Model string // the current model ("EX4200-48T"), "" when unknown (the Juniper series of a Junos flaw)
-	// StatedOS is the newest OS the device states itself (an LLDP or SNMP system description, source passive or snmp),
-	// even when nmap's guess won OS; "" when none.
+	// StatedOS is the OS the device announces about itself on the network (LLDP, CDP, MNDP: source passive) that counts for
+	// matching (announcedOS: a network-os.json row on the card confirmed at its address, the lowest version announced within a day of
+	// the newest), even when nmap's guess won OS; "" when none. Its SNMP answer is SNMPOS, which wins.
 	StatedOS string
 	// AgentOS is the newest OS the device's own agent reports (source agent: osquery, Wazuh, the box's own reading), even when a
 	// person's value won OS; "" when no agent reported one (the platform of an agent's software rows, findings INV-16).
@@ -180,7 +181,7 @@ type MatchDevice struct {
 	// LLDP, which any host can send with another device's MAC).
 	SNMPOS string
 	// StatedOSAt and SNMPOSAt are when the device last stated StatedOS and SNMPOS (the observation's seen_at, RFC 3339), "" when none:
-	// findings says when the device gave the version of its network OS.
+	// findings says when the device gave the version of its network OS (for StatedOS, the last announcement of that very version).
 	StatedOSAt, SNMPOSAt string
 	// SNMPModel is the newest model the device stated to Vedette's own SNMP read of its address (source snmp: its system description
 	// or ENTITY-MIB chassis), "" when none, and SNMPModelAt when (RFC 3339): unlike a model an LLDP frame, an mDNS or an SSDP answer
@@ -231,7 +232,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if detectedOS != nil {
 		d.OS = *detectedOS
 	}
-	if d.StatedOS, d.StatedOSAt, err = statedOSAt(ctx, q, id); err != nil {
+	if d.StatedOS, d.StatedOSAt, err = announcedOS(ctx, q, id, d.MAC); err != nil {
 		return MatchDevice{}, false, err
 	}
 	if d.AgentOS, err = osFrom(ctx, q, id, "agent"); err != nil {
@@ -364,22 +365,6 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 	return live, notInstalled, nil
 }
 
-// statedOS is the newest OS observation of the device from its own statement (LLDP, SNMP: sources passive and snmp).
-func statedOS(ctx context.Context, q querier, id string) (string, error) {
-	v, _, err := statedOSAt(ctx, q, id)
-	return v, err
-}
-
-// statedOSAt is statedOS with the time of that observation ("" when none).
-func statedOSAt(ctx context.Context, q querier, id string) (v, at string, err error) {
-	err = q.QueryRowContext(ctx, `SELECT value, seen_at FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source IN ('passive', 'snmp')
-		ORDER BY seen_at DESC, id DESC LIMIT 1`, id).Scan(&v, &at)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", "", fmt.Errorf("inventory: read the stated OS: %w", err)
-	}
-	return v, at, nil
-}
-
 // osFrom is the newest OS observation of the device from one source (agent: its own agent; snmp: Vedette's SNMP read of its address).
 func osFrom(ctx context.Context, q querier, id, source string) (string, error) {
 	v, _, err := osFromAt(ctx, q, id, source)
@@ -414,7 +399,7 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return deviceView{}, fmt.Errorf("inventory: read device OS: %w", err)
 	}
-	stated, err := statedOS(ctx, q, id)
+	stated, _, err := announcedOS(ctx, q, id, mac.String)
 	if err != nil {
 		return deviceView{}, err
 	}

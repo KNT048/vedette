@@ -342,10 +342,11 @@ func TestVersionEntryMatrix(t *testing.T) {
 				t.Errorf("the answer for release %s was dropped although the line runs that release throughout", junos)
 			}
 		}},
-		// The switch deleted and found again by the passive sensor alone: a device nobody added, with no address, no software line,
-		// and the OS it states in its LLDP frame. Its firmware release is matched like any stated OS, and the device is one item of
-		// every list, never two.
-		{"firmware / passive only, no address, not added / no person action: OS-level findings, the device listed once", func(t *testing.T, s *stack) {
+		// The switch deleted and found again by the passive sensor alone: a device nobody added, no software line, the OS it states
+		// in its LLDP frame and its own card seen at its address (an ARP sighting). Its firmware release is matched like any stated
+		// OS, and the device is one item of every list, never two. Without the card confirmed at an address, the frame alone opens
+		// nothing (a frame names any MAC it likes).
+		{"firmware / passive only, its own card at its address, not added / no person action: OS-level findings, the device listed once", func(t *testing.T, s *stack) {
 			junosFeeds(t, s)
 			ctx := t.Context()
 			const mac = "3c:8a:b0:00:71:20"
@@ -359,6 +360,17 @@ func TestVersionEntryMatrix(t *testing.T) {
 			}
 			var asset string
 			if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT asset_id FROM inv_observation WHERE field = 'mac' AND value = ?`, mac).Scan(&asset); err != nil {
+				t.Fatal(err)
+			}
+			if err := findingsJobs(*s.d)[0].Run(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if n := s.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = ?`, asset); n != 0 {
+				t.Fatalf("the frame alone, no card confirmed at an address: %d findings", n)
+			}
+			arp := observe.Observation{AssetHint: observe.AssetHint{IP: netip.MustParseAddr("192.0.2.120"), MAC: mac}, Field: observe.MAC, Value: mac,
+				Source: observe.Passive, Confidence: 0.9, SeenAt: time.Now().UTC()}
+			if err := s.d.Inventory.Record(ctx, []observe.Observation{arp}); err != nil {
 				t.Fatal(err)
 			}
 			if err := findingsJobs(*s.d)[0].Run(ctx); err != nil {

@@ -200,8 +200,9 @@ func TestDeviceRefsKeepsAnIgnoredDevice(t *testing.T) {
 	}
 }
 
-// The OS a device states over SNMP is its StatedOS for findings, as LLDP's is, even when nmap's guess wins the OS
-// field; DeviceRefs says whether a device is approved (sensor-active sends SNMP credentials to approved devices only).
+// The OS a device states over SNMP is its SNMPOS for findings, even when nmap's guess wins the OS field; StatedOS is only what it
+// announces itself on the network (none here); DeviceRefs says whether a device is approved (sensor-active sends SNMP credentials
+// to approved devices only).
 func TestSNMPStatedOSAndApproval(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -223,7 +224,7 @@ func TestSNMPStatedOSAndApproval(t *testing.T) {
 	}
 	id := addrs[ip.String()]
 	d, ok, err := e.svc.MatchInput(e.ctx(), id)
-	if err != nil || !ok || d.StatedOS != "JUNOS 15.1R7.9" || d.SNMPOS != "JUNOS 15.1R7.9" || d.AgentOS != "" || d.Model != "EX4200-48T" { // SNMPOS is the SNMP read only
+	if err != nil || !ok || d.StatedOS != "" || d.SNMPOS != "JUNOS 15.1R7.9" || d.AgentOS != "" || d.Model != "EX4200-48T" { // SNMPOS is the SNMP read only
 		t.Fatalf("MatchInput: %+v %v %v", d, ok, err)
 	}
 	refs, err := e.svc.DeviceRefs(e.ctx(), []string{id})
@@ -232,16 +233,18 @@ func TestSNMPStatedOSAndApproval(t *testing.T) {
 	}
 }
 
-// StatedOSAt and SNMPOSAt are when the device last stated its OS: a repeat of the same SNMP answer moves the time forward; an LLDP
-// statement gives StatedOSAt only.
+// StatedOSAt and SNMPOSAt are when the device last stated its OS: a repeat of the same SNMP answer moves the time forward (SNMPOSAt
+// only); an LLDP announcement on the vendor's card confirmed at the device's address gives StatedOSAt only.
 func TestMatchInputStatedOSTimes(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	at := time.Date(2026, 11, 9, 6, 0, 0, 0, time.UTC) // before the env clock (a later time is clamped to it)
 	snmp, lldp := netip.MustParseAddr("192.168.30.60"), netip.MustParseAddr("192.168.30.61")
+	card := observe.AssetHint{IP: lldp, MAC: "3c:8a:b0:9c:85:ff"} // Juniper Networks, confirmed at its address
 	for _, o := range []observe.Observation{
 		{AssetHint: observe.AssetHint{IP: snmp}, Field: observe.OS, Value: "JUNOS 15.1R7.9", Source: observe.SNMP, Confidence: 0.9, SeenAt: at},
 		{AssetHint: observe.AssetHint{IP: snmp}, Field: observe.OS, Value: "JUNOS 15.1R7.9", Source: observe.SNMP, Confidence: 0.9, SeenAt: at.Add(time.Hour)},
+		{AssetHint: card, Field: observe.MAC, Value: card.MAC, Source: observe.Nmap, Confidence: 0.9, SeenAt: at.Add(time.Hour)},
 		{AssetHint: observe.AssetHint{IP: lldp}, Field: observe.OS, Value: "JUNOS 15.1R7.9", Source: observe.Passive, Confidence: 0.8, SeenAt: at.Add(2 * time.Hour)},
 	} {
 		if err := e.svc.Record(e.ctx(), []observe.Observation{o}); err != nil {
@@ -253,7 +256,7 @@ func TestMatchInputStatedOSTimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, ok, err := e.svc.MatchInput(e.ctx(), addrs[snmp.String()])
-	if err != nil || !ok || d.SNMPOSAt != "2026-11-09T07:00:00.000Z" || d.StatedOSAt != d.SNMPOSAt {
+	if err != nil || !ok || d.SNMPOSAt != "2026-11-09T07:00:00.000Z" || d.StatedOSAt != "" {
 		t.Fatalf("SNMP device: StatedOSAt %q SNMPOSAt %q %v %v", d.StatedOSAt, d.SNMPOSAt, ok, err)
 	}
 	d, ok, err = e.svc.MatchInput(e.ctx(), addrs[lldp.String()])
@@ -728,7 +731,7 @@ func TestEveryCallInTheCallersTransactionAnnouncesItsEvents(t *testing.T) {
 }
 
 // MatchDevice.MAC is the MAC a device answers with at its address (findings reads its OUI before an LLDP statement of Junos counts);
-// a device known only by MAC (an LLDP frame, no address) gives none.
+// a device known only by MAC (an LLDP frame, no address) gives none, and its announcement is no StatedOS.
 func TestMatchInputMACAtAnAddress(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -759,10 +762,10 @@ func TestMatchInputMACAtAnAddress(t *testing.T) {
 	}
 	var n int
 	for _, id := range ids {
-		if d, ok, err := e.svc.MatchInput(e.ctx(), id); err == nil && ok && d.StatedOS == "JUNOS 15.1R7.9" {
+		if d, ok, err := e.svc.MatchInput(e.ctx(), id); err == nil && ok && d.ID != addrs[ip.String()] {
 			n++
-			if d.MAC != "" {
-				t.Errorf("a device without an address: MAC %q", d.MAC)
+			if d.MAC != "" || d.StatedOS != "" {
+				t.Errorf("a device without an address: MAC %q, StatedOS %q", d.MAC, d.StatedOS)
 			}
 		}
 	}

@@ -117,7 +117,7 @@ detail is in its doc comment.
   with a MAC of the device: its MAC or one of its other addresses'; one without a MAC leaves it), and by a card of one of the
   device's other addresses seen at the main address when that card is of the device's own block (`anchored`). A new main address
   clears it (trigger), as does its card leaving the device. `MatchInput`'s `MAC`, `matchView` and `syncStatedOS` read it: empty, no
-  LLDP statement is a software line (`lldpStated`). Selfcheck `inventory.ip_mac_is_the_devices_card`.
+  announcement counts (`announcedOS`), for matching or as a software line. Selfcheck `inventory.ip_mac_is_the_devices_card`.
   `TestClaims_TheCardCheckReadsTheConfirmedCard`, `TestClaims_ACardAtTheMainAddressConfirmsIt`.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
@@ -253,8 +253,14 @@ detail is in its doc comment.
   `inventory.entry_cleaned` per entry, the device matched again. `TestEdit_ClaimsAreCheckedAgainstTheLine`,
   `TestCleanStoredClaims_DropsStrayPackageReleasesAndNamesLostAuthors`, `cmd/vedette/versionentry_matrix_test.go`.
 - **INV-42** nmap's OS guess is stored and shown but never matched, and is used only when nothing better names the OS.
-- **INV-44** What a device states about itself (LLDP on its own vendor's card, SNMP) ranks above a scan's guess. The card is the
-  one confirmed at its address (INV-64).
+- **INV-44** What a device states about itself (SNMP; its own LLDP, CDP or MNDP announcement on its vendor's card) ranks above a
+  scan's guess: a person > agent > SNMP > announcement on the vendor's card > nmap's fingerprint > other passive hints. The card is
+  the one confirmed at its address (INV-64), checked against the row's `card_ouis` of `content/catalog/network-os.json` by the one
+  check findings reads too (`core/productid` `Statement.OnCard`). Which announcement counts for matching (`announcedOS`, the one
+  reading of `MatchInput.StatedOS` and of the "os" software line): a value a network-os row reads and orders, on that row's card;
+  of those announced within 24 hours of the newest, the lowest version, of the OS announced longest. A forged newer version closes
+  no finding; a real upgrade counts once the older version has not been announced for 24 hours; the window follows the device's own
+  announcements, not the clock. SNMP is not part of `StatedOS` (its answer is `SNMPOS` and wins). `TestAnnouncedOS_*`.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
   the device.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is

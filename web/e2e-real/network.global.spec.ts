@@ -18,6 +18,7 @@ interface Net {
   management: { mode: string; address: string | null; gateway?: string | null; dns: string[] }
   pending: null | { expires_at: string; window_s: number; previous_address: string | null }
   ntp: { mode: string; servers: string[] }
+  span: { interface: string | null }
 }
 const as = (role: 'admin' | 'operator' | 'viewer') => request.newContext({ baseURL: box().base_url, storageState: authFile(role) })
 const net = async () => { const c = await as('admin'); const r = await api<Net>(c, 'GET', '/core/network'); await c.dispose(); return r }
@@ -92,16 +93,25 @@ test('a viewer and an operator read the page and cannot change it', async ({ bro
   expect((await net()).body.pending).toBeNull()
 })
 
-test('before any management address is saved the host refuses other network changes in words (management_not_set)', async ({ page }) => {
+test('before any management address is saved a SPAN port is refused in words (management_not_set), and the time servers save anyway', async ({ page }) => {
   const errors = collectErrors(page)
   const said = "Vedette has not set up this box's network yet. Save the management address first, then change the other settings."
   await page.goto('/settings/network')
+  if (SPAN_IN_UI) {
+    await page.getByRole('combobox', { name: 'Role of eth1' }).selectOption('span')
+    await expect(page.getByRole('alert').filter({ hasText: said })).toBeVisible()
+    expect((await net()).body.span.interface, 'nothing was changed').toBeNull()
+    await shot(page, 'real', 'network-management-not-set')
+  }
+  // NTP is chrony's, not netplan's: it needs no management configuration (net.ntp).
+  await page.getByRole('tab', { name: 'Time' }).click()
   await page.getByLabel('Time source', { exact: true }).selectOption('custom')
   await page.getByLabel('NTP servers', { exact: true }).fill('ntp1.example.com')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('alert').filter({ hasText: said })).toBeVisible()
-  expect((await net()).body.ntp.mode, 'nothing was changed').toBe('default')
-  await shot(page, 'real', 'network-management-not-set')
+  await expect.poll(async () => (await net()).body.ntp).toMatchObject({ mode: 'custom', servers: ['ntp1.example.com'] })
+  const c = await as('admin')
+  expect((await api(c, 'PUT', '/core/network/ntp', { mode: 'default', servers: [] })).status, 'NTP put back').toBe(200)
+  await c.dispose()
   noErrors(errors, /status of 4\d\d/)
 })
 

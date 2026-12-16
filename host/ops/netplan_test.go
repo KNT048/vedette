@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -357,6 +358,10 @@ func TestCheckBackend(t *testing.T) {
 		if r != nil && (r.Status != 412 || r.Code != "net_backend_unsupported") {
 			t.Fatalf("refusal %d %s", r.Status, r.Code)
 		}
+		// GET /v1/state/net reports the very same decision, so the screen never offers what the Check refuses.
+		if u, msg := o.netBackend(); (u != nil) != wantRefused || (r != nil && msg != r.Message) {
+			t.Fatalf("netBackend = %+v %q, want unmanaged=%v with the refusal's sentence", u, msg, wantRefused)
+		}
 	}
 	t.Run("nothing else", func(t *testing.T) { o, _ := good(t); want(t, o, false) })
 	t.Run("only ours in /etc and /run", func(t *testing.T) {
@@ -434,6 +439,79 @@ func TestCheckBackend(t *testing.T) {
 			t.Fatal(err)
 		}
 		want(t, o, true) // would fail with a permission error, not a refusal, if it were opened
+	})
+}
+
+// The state names why the host leaves the network alone and every netplan file in its way: the box of a customer who installed
+// with a fixed address (the installer's own file), a cloud image (cloud-init's file in /run), a desktop (NetworkManager's file).
+func TestNetBackendSaysWhyAndNamesTheFiles(t *testing.T) {
+	t.Parallel()
+	good := func(t *testing.T) (*Ops, string) {
+		o, root := newNetOps(t)
+		put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+		return o, root
+	}
+	t.Run("ours alone is managed", func(t *testing.T) {
+		o, root := good(t)
+		put(t, root, "etc/netplan/90-vedette.yaml", "x")
+		put(t, root, "run/netplan/90-vedette.yaml", "x") // a change that waits for its confirmation
+		if u, _ := o.netBackend(); u != nil {
+			t.Fatalf("unmanaged = %+v, want null", u)
+		}
+	})
+	t.Run("no netplan", func(t *testing.T) {
+		o, _ := newNetOps(t)
+		u, _ := o.netBackend()
+		if u == nil || u.Reason != api.NetUnmanagedNoNetplan || u.Files == nil || len(u.Files) != 0 {
+			t.Fatalf("unmanaged = %+v, want no_netplan with files []", u)
+		}
+	})
+	t.Run("every foreign file, in netplan's directory order, ours left out", func(t *testing.T) {
+		o, root := good(t)
+		put(t, root, "etc/netplan/00-installer-config.yaml", "x")
+		put(t, root, "etc/netplan/90-vedette.yaml", "x")
+		put(t, root, "run/netplan/50-cloud-init.yaml", "x")
+		put(t, root, "lib/netplan/90-vedette.yaml", "x")
+		put(t, root, "etc/netplan/README", "x")
+		u, msg := o.netBackend()
+		want := []string{"/etc/netplan/00-installer-config.yaml", "/run/netplan/50-cloud-init.yaml", "/lib/netplan/90-vedette.yaml"}
+		if u == nil || u.Reason != api.NetUnmanagedForeignNetplan || !slices.Equal(u.Files, want) {
+			t.Fatalf("unmanaged = %+v, want foreign_netplan %v", u, want)
+		}
+		if msg != "Another netplan file exists in /etc/netplan. The host needs netplan to itself." {
+			t.Fatalf("sentence %q", msg)
+		}
+	})
+	t.Run("at most 16 files", func(t *testing.T) {
+		o, root := good(t)
+		for i := range 20 {
+			put(t, root, fmt.Sprintf("etc/netplan/%02d.yaml", i), "x")
+		}
+		if u, _ := o.netBackend(); u == nil || len(u.Files) != api.MaxNetUnmanagedFiles {
+			t.Fatalf("unmanaged = %+v, want %d files", u, api.MaxNetUnmanagedFiles)
+		}
+	})
+	t.Run("a name a screen cannot show", func(t *testing.T) {
+		o, root := good(t)
+		put(t, root, "etc/netplan/a\x1b[2Jb.yaml", "x")
+		u, _ := o.netBackend()
+		if u == nil || !slices.Equal(u.Files, []string{"/etc/netplan/a?[2Jb.yaml"}) {
+			t.Fatalf("unmanaged = %+v", u)
+		}
+		if got := printableName("b\xffc\u200bd"); got != "b?c\u200bd" { // not every file system takes invalid UTF-8 as a name
+			t.Fatalf("printableName = %q", got)
+		}
+	})
+	t.Run("a directory at our name is unreadable, the first problem gives the reason", func(t *testing.T) {
+		o, root := good(t)
+		if err := os.MkdirAll(filepath.Join(root, "etc/netplan/90-vedette.yaml"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		put(t, root, "run/netplan/50-cloud-init.yaml", "x")
+		u, _ := o.netBackend()
+		if u == nil || u.Reason != api.NetUnmanagedUnreadable || len(u.Files) != 0 {
+			t.Fatalf("unmanaged = %+v, want unreadable", u)
+		}
 	})
 }
 

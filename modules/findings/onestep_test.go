@@ -77,11 +77,12 @@ func coversAll(e *env, a Asset, sw Software, fs []Finding, x string) bool {
 	return true
 }
 
-// Class count: device lines that By fix splits into more than one update step although one of those steps' releases clears every CVE
-// of the line, so the reader is told to install several releases where one does. Before a release name with a two-letter patch
-// ("8.0 U3se (build 24659227)") was read back by its scheme: 2 of 3 lines (esx-a and esx-b, 5 steps each). After: 0 of 3; the Junos
-// line keeps two steps, as no single release is known to fix both of its CVEs, and each step says so.
-func TestOneStep_Count_LinesSplitWhereOneReleaseCoversAll(t *testing.T) {
+// Class count: device lines that By fix lists in more than one step, so the reader is told to install several releases of one
+// software on one device (kien 16 Dec: three Junos rows for one switch). Before: every line whose CVEs need different releases, name
+// no release for some, or need a package and an upstream release was split (real data: 20 of 68 and 54 of 150 lines). After: 0, with
+// what the step's release is not known to fix said on its row (rest); and every step's release clears every CVE it does not list as
+// rest.
+func TestOneStep_Count_LinesInSeveralSteps(t *testing.T) {
 	t.Parallel()
 	e := oneStepWorld(t)
 	fx, err := e.svc.ByFix(t.Context(), ListFilter{}, Page{Limit: PageMax})
@@ -90,51 +91,55 @@ func TestOneStep_Count_LinesSplitWhereOneReleaseCoversAll(t *testing.T) {
 	}
 	type line struct{ asset, software string }
 	steps := map[line][]string{}
+	wrong := 0
 	for _, c := range fx.Items {
-		if c.Fix.Kind != string(FixUpdate) || c.Fix.Version == nil {
-			continue
-		}
 		for _, d := range c.Items {
-			if d.Software != nil {
-				l := line{d.Device.ID, d.Software.ID}
-				steps[l] = append(steps[l], *c.Fix.Version)
-			}
-		}
-	}
-	split, covered := 0, 0
-	for l, vs := range steps {
-		if len(vs) < 2 {
-			continue
-		}
-		split++
-		a := e.inv.match[l.asset]
-		fs, err := e.svc.Findings(t.Context(), l.asset)
-		if err != nil {
-			t.Fatal(err)
-		}
-		fs = slices.DeleteFunc(fs, func(f Finding) bool { return !f.Open() || f.SoftwareID != l.software })
-		for _, sw := range deviceSoftware(a) {
-			if sw.ID != l.software {
+			if d.Software == nil {
 				continue
 			}
-			if i := slices.IndexFunc(vs, func(x string) bool { return coversAll(e, a, sw, fs, x) }); i >= 0 {
-				covered++
-				t.Logf("%s: %d steps %v, %s alone clears all %d CVEs", l.asset, len(vs), vs, vs[i], len(fs))
+			l := line{d.Device.ID, d.Software.ID}
+			steps[l] = append(steps[l], c.Fix.Key)
+			if c.Fix.Kind != string(FixUpdate) || c.Fix.Version == nil {
+				continue
+			}
+			a := e.inv.match[l.asset]
+			fs, err := e.svc.Findings(t.Context(), l.asset)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rest := map[string]bool{}
+			for _, r := range d.Rest {
+				rest[ptrOr(r.Fix.Version)] = true
+			}
+			fs = slices.DeleteFunc(fs, func(f Finding) bool { return !f.Open() || f.SoftwareID != l.software || rest[f.Fix.Version] })
+			for _, sw := range deviceSoftware(a) {
+				if sw.ID == l.software && !coversAll(e, a, sw, fs, *c.Fix.Version) {
+					wrong++
+					t.Logf("%s: step %s leaves open a CVE it does not list as rest", l.asset, *c.Fix.Version)
+				}
 			}
 		}
 	}
-	t.Logf("lines split into several update steps where one release covers all: %d of %d lines (%d split)", covered, len(steps), split)
-	if covered != 0 {
-		t.Errorf("%d lines are split into several steps where one release clears every CVE", covered)
+	split := 0
+	for l, ks := range steps {
+		if len(ks) > 1 {
+			split++
+			t.Logf("%s/%s: %d steps %v", l.asset, l.software, len(ks), ks)
+		}
+	}
+	t.Logf("lines in several steps: %d of %d; steps leaving a claimed CVE open: %d", split, len(steps), wrong)
+	if split != 0 || wrong != 0 {
+		t.Errorf("%d lines are in several steps, %d steps leave open a CVE they claim", split, wrong)
 	}
 	if len(steps) != 3 {
-		t.Errorf("lines with an update step: %d, want 3 (esx-a, esx-b, jx-1)", len(steps))
+		t.Errorf("lines with a step: %d, want 3 (esx-a, esx-b, jx-1)", len(steps))
 	}
 }
 
 // The ESXi hosts get one step, the newest release of the train (U3k), with the counts of every CVE; the finding page keeps each CVE's
-// own fixed release; the Junos switch keeps two steps, each naming the other on the device's row.
-func TestOneStep_OneReleasePerTrainAndTheSplitSaysSo(t *testing.T) {
+// own fixed release; the Junos switch gets one step too (each of its two releases fixes one CVE: the one on its own release line),
+// whose row names the release the other CVE needs.
+func TestOneStep_OneStepPerLineAndItsRestSaysSo(t *testing.T) {
 	t.Parallel()
 	e := oneStepWorld(t)
 	fx, err := e.svc.ByFix(t.Context(), ListFilter{}, Page{Limit: PageMax})
@@ -148,7 +153,7 @@ func TestOneStep_OneReleasePerTrainAndTheSplitSaysSo(t *testing.T) {
 		sum += c.Findings
 	}
 	slices.Sort(titles)
-	want := []string{"Juniper Junos OS 19.1R3-S9", "Juniper Junos OS 23.2R2-S7.7", "VMware ESXi 8.0 U3k (build 25595708)"}
+	want := []string{"Juniper Junos OS 19.1R3-S9", "VMware ESXi 8.0 U3k (build 25595708)"}
 	if !slices.Equal(titles, want) {
 		t.Errorf("By fix steps %v, want %v", titles, want)
 	}
@@ -157,16 +162,16 @@ func TestOneStep_OneReleasePerTrainAndTheSplitSaysSo(t *testing.T) {
 	}
 	for _, c := range fx.Items {
 		for _, d := range c.Items {
-			var others []string
-			for _, o := range d.Others {
-				others = append(others, ptrOr(o.Version))
+			var rest []string
+			for _, r := range d.Rest {
+				rest = append(rest, fmt.Sprintf("%s×%d", ptrOr(r.Fix.Version), r.Findings))
 			}
 			switch {
-			case c.Fix.Product == "VMware ESXi" && len(others) != 0:
-				t.Errorf("%s on %s names other steps %v", ptrOr(c.Fix.Version), d.Device.Name, others)
-			case ptrOr(c.Fix.Version) == "19.1R3-S9" && !slices.Equal(others, []string{"23.2R2-S7.7"}),
-				ptrOr(c.Fix.Version) == "23.2R2-S7.7" && !slices.Equal(others, []string{"19.1R3-S9"}):
-				t.Errorf("%s on %s: other steps %v", ptrOr(c.Fix.Version), d.Device.Name, others)
+			case c.Fix.Product == "VMware ESXi" && (len(rest) != 0 || d.LineChange):
+				t.Errorf("%s on %s: rest %v, line change %v", ptrOr(c.Fix.Version), d.Device.Name, rest, d.LineChange)
+			case c.Fix.Product == "Juniper Junos OS" && (!slices.Equal(rest, []string{"23.2R2-S7.7×1"}) || !d.LineChange):
+				// 19.1R3-S9 is on another release line than the switch's 15.1R7.9: the row says so
+				t.Errorf("%s on %s: rest %v (want [23.2R2-S7.7×1]), line change %v (want true)", ptrOr(c.Fix.Version), d.Device.Name, rest, d.LineChange)
 			}
 		}
 	}

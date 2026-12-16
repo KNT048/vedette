@@ -347,7 +347,12 @@ export const CveRow = z.object({
   community: z.boolean().describe('The reading behind this finding was shared by other Vedette boxes (research mode community), not made by this box\'s own AI; ai is true too. The list marks it "From the community" instead of "Found by your AI", with the source and "Not right?"'),
   other_hardware: OtherHardware.nullable().describe('The same as the finding\'s View: the vendor lists the CVE only on other hardware than the device\'s model. The device\'s list offers "Not relevant" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled'),
   ransomware: z.boolean().describe('The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike'),
+  rest_fix: Fix.nullable().describe('The CVE\'s own fix when the step it is listed under names a release not known to fix it (part of the step\'s rest): the row says what it needs instead ("needs 15.1R7-S7", "no fixed release named"). null when the step\'s release fixes it'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
+export const StepRest = z.object({
+  fix: Fix.describe('Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream release of a distribution\'s package, or a package only a subscription carries'),
+  findings: z.number().int().min(1).describe('How many of the step\'s findings the list shows need it'),
+}).describe('Findings of a step whose release is not known to fix them. Every software line of a device is in one step; what that step\'s release does not fix is said on its row, never as another step')
 export const SeverityCounts = z.object({
   critical: z.number().int().min(0), high: z.number().int().min(0), medium: z.number().int().min(0), low: z.number().int().min(0),
   none: z.number().int().min(0), unscored: z.number().int().min(0).describe('No CVSS score yet'),
@@ -370,7 +375,9 @@ export const FixBlock = z.object({
   findings: z.array(CveRow).min(1).describe('Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id'),
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
   community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says "N found by your AI" for the rest and "From the community" for these'),
-}).describe('One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when fix.kind is none_yet')
+  rest: z.array(StepRest).describe('What the block\'s release is not known to fix among its findings, the most findings first (their rows carry rest_fix). Empty when it fixes all'),
+  line_change: z.boolean().describe('The block\'s release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it'),
+}).describe('The one step of one software line on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when fix.kind is none_yet')
 export const DeviceCard = z.object({
   device: DeviceRef,
   status: DeviceStatus,
@@ -391,7 +398,8 @@ export const FixDevice = z.object({
   status: OpenStatus,
   severity: SeverityCounts,
   findings: z.number().int().min(1),
-  others: z.array(Fix).describe('The fixes of the other steps for the same software line on this device, the most findings first: a line is in several steps only when no single release is known to fix all of its CVEs (or some name no release). Empty when this step is the line\'s only one'),
+  rest: z.array(StepRest).describe('What the card\'s release is not known to fix among this device\'s findings of the card, the most findings first. Empty when it fixes all'),
+  line_change: z.boolean().describe('The card\'s release is on another release line than this device runs'),
 })
 export const FixCard = z.object({
   fix: Fix,

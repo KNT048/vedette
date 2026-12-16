@@ -58073,6 +58073,87 @@
                                       "ransomware": {
                                         "type": "boolean",
                                         "description": "The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike"
+                                      },
+                                      "rest_fix": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "key": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 400,
+                                                "description": "The \"By fix\" group (the same key on every device the same fix applies to); opaque"
+                                              },
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "update",
+                                                  "distro_update",
+                                                  "os_update",
+                                                  "feature_update",
+                                                  "restart",
+                                                  "none_yet",
+                                                  "unknown"
+                                                ],
+                                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                              },
+                                              "product": {
+                                                "type": "string",
+                                                "description": "The product the fix is for, as people name it (\"OpenSSH\")"
+                                              },
+                                              "version": {
+                                                "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known; restart: the installed kernel's package release the device runs after the restart",
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "ref": {
+                                                "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "channel": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "public",
+                                                  "ubuntu_pro",
+                                                  "esu"
+                                                ],
+                                                "description": "Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of another channel is its own \"By fix\" group"
+                                              },
+                                              "url": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "format": "uri"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ],
+                                                "description": "The vendor advisory or release notes"
+                                              }
+                                            },
+                                            "required": [
+                                              "key",
+                                              "kind",
+                                              "product",
+                                              "version",
+                                              "ref",
+                                              "channel",
+                                              "url"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
                                       }
                                     },
                                     "required": [
@@ -58088,7 +58169,8 @@
                                       "ai",
                                       "community",
                                       "other_hardware",
-                                      "ransomware"
+                                      "ransomware",
+                                      "rest_fix"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -58106,6 +58188,105 @@
                                   "minimum": 0,
                                   "maximum": 9007199254740991,
                                   "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                                },
+                                "rest": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "fix": {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                            "description": "The \"By fix\" group (the same key on every device the same fix applies to); opaque"
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "update",
+                                              "distro_update",
+                                              "os_update",
+                                              "feature_update",
+                                              "restart",
+                                              "none_yet",
+                                              "unknown"
+                                            ],
+                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                          },
+                                          "product": {
+                                            "type": "string",
+                                            "description": "The product the fix is for, as people name it (\"OpenSSH\")"
+                                          },
+                                          "version": {
+                                            "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known; restart: the installed kernel's package release the device runs after the restart",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "ref": {
+                                            "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "channel": {
+                                            "type": "string",
+                                            "enum": [
+                                              "public",
+                                              "ubuntu_pro",
+                                              "esu"
+                                            ],
+                                            "description": "Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of another channel is its own \"By fix\" group"
+                                          },
+                                          "url": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "format": "uri"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "The vendor advisory or release notes"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "kind",
+                                          "product",
+                                          "version",
+                                          "ref",
+                                          "channel",
+                                          "url"
+                                        ],
+                                        "additionalProperties": false,
+                                        "description": "Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream release of a distribution's package, or a package only a subscription carries"
+                                      },
+                                      "findings": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991,
+                                        "description": "How many of the step's findings the list shows need it"
+                                      }
+                                    },
+                                    "required": [
+                                      "fix",
+                                      "findings"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "Findings of a step whose release is not known to fix them. Every software line of a device is in one step; what that step's release does not fix is said on its row, never as another step"
+                                  },
+                                  "description": "What the block's release is not known to fix among its findings, the most findings first (their rows carry rest_fix). Empty when it fixes all"
+                                },
+                                "line_change": {
+                                  "type": "boolean",
+                                  "description": "The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it"
                                 }
                               },
                               "required": [
@@ -58116,10 +58297,12 @@
                                 "severity",
                                 "findings",
                                 "ai_found",
-                                "community_found"
+                                "community_found",
+                                "rest",
+                                "line_change"
                               ],
                               "additionalProperties": false,
-                              "description": "One fix on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
+                              "description": "The one step of one software line on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
                             },
                             "description": "The most urgent first, then the most findings"
                           }
@@ -58667,82 +58850,104 @@
                                   "minimum": 1,
                                   "maximum": 9007199254740991
                                 },
-                                "others": {
+                                "rest": {
                                   "type": "array",
                                   "items": {
                                     "type": "object",
                                     "properties": {
-                                      "key": {
-                                        "type": "string",
-                                        "minLength": 1,
-                                        "maxLength": 400,
-                                        "description": "The \"By fix\" group (the same key on every device the same fix applies to); opaque"
-                                      },
-                                      "kind": {
-                                        "type": "string",
-                                        "enum": [
-                                          "update",
-                                          "distro_update",
-                                          "os_update",
-                                          "feature_update",
-                                          "restart",
-                                          "none_yet",
-                                          "unknown"
-                                        ],
-                                        "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
-                                      },
-                                      "product": {
-                                        "type": "string",
-                                        "description": "The product the fix is for, as people name it (\"OpenSSH\")"
-                                      },
-                                      "version": {
-                                        "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known; restart: the installed kernel's package release the device runs after the restart",
-                                        "type": [
-                                          "string",
-                                          "null"
-                                        ]
-                                      },
-                                      "ref": {
-                                        "description": "os_update: the KB number; none_yet: the advisory id when known",
-                                        "type": [
-                                          "string",
-                                          "null"
-                                        ]
-                                      },
-                                      "channel": {
-                                        "type": "string",
-                                        "enum": [
-                                          "public",
-                                          "ubuntu_pro",
-                                          "esu"
-                                        ],
-                                        "description": "Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of another channel is its own \"By fix\" group"
-                                      },
-                                      "url": {
-                                        "anyOf": [
-                                          {
+                                      "fix": {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
                                             "type": "string",
-                                            "format": "uri"
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                            "description": "The \"By fix\" group (the same key on every device the same fix applies to); opaque"
                                           },
-                                          {
-                                            "type": "null"
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "update",
+                                              "distro_update",
+                                              "os_update",
+                                              "feature_update",
+                                              "restart",
+                                              "none_yet",
+                                              "unknown"
+                                            ],
+                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                          },
+                                          "product": {
+                                            "type": "string",
+                                            "description": "The product the fix is for, as people name it (\"OpenSSH\")"
+                                          },
+                                          "version": {
+                                            "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known; restart: the installed kernel's package release the device runs after the restart",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "ref": {
+                                            "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "channel": {
+                                            "type": "string",
+                                            "enum": [
+                                              "public",
+                                              "ubuntu_pro",
+                                              "esu"
+                                            ],
+                                            "description": "Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of another channel is its own \"By fix\" group"
+                                          },
+                                          "url": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "format": "uri"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "The vendor advisory or release notes"
                                           }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "kind",
+                                          "product",
+                                          "version",
+                                          "ref",
+                                          "channel",
+                                          "url"
                                         ],
-                                        "description": "The vendor advisory or release notes"
+                                        "additionalProperties": false,
+                                        "description": "Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream release of a distribution's package, or a package only a subscription carries"
+                                      },
+                                      "findings": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991,
+                                        "description": "How many of the step's findings the list shows need it"
                                       }
                                     },
                                     "required": [
-                                      "key",
-                                      "kind",
-                                      "product",
-                                      "version",
-                                      "ref",
-                                      "channel",
-                                      "url"
+                                      "fix",
+                                      "findings"
                                     ],
-                                    "additionalProperties": false
+                                    "additionalProperties": false,
+                                    "description": "Findings of a step whose release is not known to fix them. Every software line of a device is in one step; what that step's release does not fix is said on its row, never as another step"
                                   },
-                                  "description": "The fixes of the other steps for the same software line on this device, the most findings first: a line is in several steps only when no single release is known to fix all of its CVEs (or some name no release). Empty when this step is the line's only one"
+                                  "description": "What the card's release is not known to fix among this device's findings of the card, the most findings first. Empty when it fixes all"
+                                },
+                                "line_change": {
+                                  "type": "boolean",
+                                  "description": "The card's release is on another release line than this device runs"
                                 }
                               },
                               "required": [
@@ -58751,7 +58956,8 @@
                                 "status",
                                 "severity",
                                 "findings",
-                                "others"
+                                "rest",
+                                "line_change"
                               ],
                               "additionalProperties": false
                             },
@@ -61386,6 +61592,87 @@
                                     "ransomware": {
                                       "type": "boolean",
                                       "description": "The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike"
+                                    },
+                                    "rest_fix": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "key": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 400,
+                                              "description": "The \"By fix\" group (the same key on every device the same fix applies to); opaque"
+                                            },
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "update",
+                                                "distro_update",
+                                                "os_update",
+                                                "feature_update",
+                                                "restart",
+                                                "none_yet",
+                                                "unknown"
+                                              ],
+                                              "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                            },
+                                            "product": {
+                                              "type": "string",
+                                              "description": "The product the fix is for, as people name it (\"OpenSSH\")"
+                                            },
+                                            "version": {
+                                              "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known; restart: the installed kernel's package release the device runs after the restart",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "ref": {
+                                              "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "channel": {
+                                              "type": "string",
+                                              "enum": [
+                                                "public",
+                                                "ubuntu_pro",
+                                                "esu"
+                                              ],
+                                              "description": "Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of another channel is its own \"By fix\" group"
+                                            },
+                                            "url": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "format": "uri"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ],
+                                              "description": "The vendor advisory or release notes"
+                                            }
+                                          },
+                                          "required": [
+                                            "key",
+                                            "kind",
+                                            "product",
+                                            "version",
+                                            "ref",
+                                            "channel",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
                                     }
                                   },
                                   "required": [
@@ -61401,7 +61688,8 @@
                                     "ai",
                                     "community",
                                     "other_hardware",
-                                    "ransomware"
+                                    "ransomware",
+                                    "rest_fix"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -61419,6 +61707,105 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
                                 "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                              },
+                              "rest": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "fix": {
+                                      "type": "object",
+                                      "properties": {
+                                        "key": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400,
+                                          "description": "The \"By fix\" group (the same key on every device the same fix applies to); opaque"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "update",
+                                            "distro_update",
+                                            "os_update",
+                                            "feature_update",
+                                            "restart",
+                                            "none_yet",
+                                            "unknown"
+                                          ],
+                                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                        },
+                                        "product": {
+                                          "type": "string",
+                                          "description": "The product the fix is for, as people name it (\"OpenSSH\")"
+                                        },
+                                        "version": {
+                                          "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known; restart: the installed kernel's package release the device runs after the restart",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "ref": {
+                                          "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "enum": [
+                                            "public",
+                                            "ubuntu_pro",
+                                            "esu"
+                                          ],
+                                          "description": "Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of another channel is its own \"By fix\" group"
+                                        },
+                                        "url": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "format": "uri"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The vendor advisory or release notes"
+                                        }
+                                      },
+                                      "required": [
+                                        "key",
+                                        "kind",
+                                        "product",
+                                        "version",
+                                        "ref",
+                                        "channel",
+                                        "url"
+                                      ],
+                                      "additionalProperties": false,
+                                      "description": "Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream release of a distribution's package, or a package only a subscription carries"
+                                    },
+                                    "findings": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many of the step's findings the list shows need it"
+                                    }
+                                  },
+                                  "required": [
+                                    "fix",
+                                    "findings"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Findings of a step whose release is not known to fix them. Every software line of a device is in one step; what that step's release does not fix is said on its row, never as another step"
+                                },
+                                "description": "What the block's release is not known to fix among its findings, the most findings first (their rows carry rest_fix). Empty when it fixes all"
+                              },
+                              "line_change": {
+                                "type": "boolean",
+                                "description": "The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it"
                               }
                             },
                             "required": [
@@ -61429,10 +61816,12 @@
                               "severity",
                               "findings",
                               "ai_found",
-                              "community_found"
+                              "community_found",
+                              "rest",
+                              "line_change"
                             ],
                             "additionalProperties": false,
-                            "description": "One fix on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
+                            "description": "The one step of one software line on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
                           }
                         },
                         "required": [

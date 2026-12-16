@@ -14,6 +14,7 @@ import (
 
 	"github.com/knt048/vedette/core/apkver"
 	"github.com/knt048/vedette/core/debver"
+	"github.com/knt048/vedette/core/rpmver"
 	"github.com/knt048/vedette/core/versionscheme"
 )
 
@@ -193,8 +194,12 @@ type lineGroup struct {
 	Asset, Software, Product, Key string
 	Fix                           Fix
 	All, N, Urgency               int
-	Block                         string // the combined fix key the group is listed under
+	Block                         string // the combined fix key of the group: what fixes its findings (ListedFix, a handle)
 	BlockFix                      Fix
+	// Step is the key of the line's one step, the block the line is listed under (By fix, By device, Home): the line's main block.
+	// The group's findings are part of that step even when Block is another (the step's rest).
+	Step    string
+	StepFix Fix
 }
 
 // lineGroups groups the open rows of f's devices by (device, line, fix key) and combines them into blocks.
@@ -242,7 +247,104 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 	if err != nil {
 		return nil, err
 	}
-	return append(out, ps.lineGroups(f)...), nil // the public targets' groups, combined apart (each is its own device)
+	out = append(out, ps.lineGroups(f)...) // the public targets' groups, combined apart (each is its own device)
+	assignSteps(out)
+	return out, nil
+}
+
+// fixFamily is what a fix kind installs: a package release of the distribution (package), a release of the product itself (release),
+// or "" for a kind without a release to install. Fixes of one family on one line are one order, so they combine whatever their kind
+// (Windows' update to a build and its cumulative update to a later build are one step).
+func fixFamily(k FixKind) string {
+	switch k {
+	case FixDistroUpdate, FixRestart:
+		return "package"
+	case FixUpdate, FixOSUpdate, FixFeatureUpdate:
+		return "release"
+	}
+	return ""
+}
+
+// familyKind is the kind compareFix orders a family's versions as.
+func familyKind(family string) FixKind {
+	if family == "package" {
+		return FixDistroUpdate
+	}
+	return FixUpdate
+}
+
+// shownFix is the fix a block names: a package release without its zero epoch ("0:2.34-284.el9_8.4" is "2.34-284.el9_8.4"), so one
+// release is one block and one By fix card whichever way the distribution's data writes it.
+func shownFix(fx Fix) Fix {
+	if fixFamily(fx.Kind) == "package" {
+		fx.Version = strings.TrimPrefix(fx.Version, "0:")
+	}
+	return fx
+}
+
+// assignSteps sets each group's step: every (device, software line) is in exactly one step, its main block, so a device never shows
+// two rows to update one software to two releases. The main block is the line's block of a versioned package fix (the line is the
+// distribution's package: its package manager installs that, not an upstream release), else of a versioned release, else the line's
+// other blocks (no fix yet, no fixed release named); inside that, the block with the most findings, then the most urgent, then its
+// key. Findings are counted with every status (All), so the step a line is listed under does not change with the tab. The line's
+// other blocks are its rest, said on the step's row. Findings on no line keep their own block as their step.
+func assignSteps(gs []lineGroup) {
+	type cand struct {
+		key          string
+		fx           Fix
+		rank, all, u int
+	}
+	lines := map[[2]string]map[string]*cand{}
+	for _, g := range gs {
+		if g.Software == "" {
+			continue
+		}
+		k := [2]string{g.Asset, g.Software}
+		if lines[k] == nil {
+			lines[k] = map[string]*cand{}
+		}
+		c := lines[k][g.Block]
+		if c == nil {
+			rank := 2
+			if g.BlockFix.Version != "" {
+				switch fixFamily(g.BlockFix.Kind) {
+				case "package":
+					rank = 0
+				case "release":
+					rank = 1
+				}
+			}
+			c = &cand{key: g.Block, fx: g.BlockFix, rank: rank, u: g.Urgency}
+			lines[k][g.Block] = c
+		}
+		c.all += g.All
+		if g.Urgency != 0 && (c.u == 0 || g.Urgency < c.u) {
+			c.u = g.Urgency
+		}
+	}
+	main := make(map[[2]string]*cand, len(lines))
+	for k, cs := range lines {
+		for _, c := range cs {
+			m := main[k]
+			if m == nil || cmp.Or(cmp.Compare(c.rank, m.rank), cmp.Compare(m.all, c.all), cmp.Compare(urgencyOrder(c.u), urgencyOrder(m.u)), cmp.Compare(c.key, m.key)) < 0 {
+				main[k] = c
+			}
+		}
+	}
+	for i := range gs {
+		gs[i].Step, gs[i].StepFix = gs[i].Block, gs[i].BlockFix
+		if m := main[[2]string{gs[i].Asset, gs[i].Software}]; m != nil && gs[i].Software != "" {
+			gs[i].Step, gs[i].StepFix = m.key, m.fx
+		}
+	}
+}
+
+// urgencyOrder orders an urgency with 0 (no row the list selects) last.
+func urgencyOrder(u int) int {
+	if u == 0 {
+		return 1 << 30
+	}
+	return u
 }
 
 // combine sets the block of each group: the groups of one device, line, product and fix kind with a version combine, except a group
@@ -252,34 +354,39 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 func combine(gs []lineGroup, j *releaseJudge) {
 	type bucket struct {
 		asset, software, product string
-		kind                     FixKind
+		family                   string     // fixFamily: the kinds of one family combine
 		channel                  FixChannel // a fix only a subscription carries never combines with a public one
 	}
 	idx := map[bucket][]int{}
 	for i := range gs {
-		gs[i].Block, gs[i].BlockFix = blockKey(gs[i].Product, gs[i].Fix), gs[i].Fix
-		if gs[i].Fix.Version == "" {
+		fx := shownFix(gs[i].Fix)
+		gs[i].Block, gs[i].BlockFix = blockKey(gs[i].Product, fx), fx
+		fam := fixFamily(gs[i].Fix.Kind)
+		if gs[i].Fix.Version == "" || fam == "" {
 			continue
 		}
-		b := bucket{gs[i].Asset, gs[i].Software, gs[i].Product, gs[i].Fix.Kind, gs[i].Fix.Chan()}
+		b := bucket{gs[i].Asset, gs[i].Software, gs[i].Product, fam, gs[i].Fix.Chan()}
 		idx[b] = append(idx[b], i)
 	}
 	for b, is := range idx {
-		is = orderable(gs, is, b.kind, b.product)
+		kind := familyKind(b.family)
+		is = orderable(gs, is, kind, b.product)
 		if len(is) < 2 {
 			continue
 		}
 		top := is[0]
 		for _, i := range is[1:] {
-			if c, _ := compareFix(b.kind, b.product, gs[i].Fix.Version, gs[top].Fix.Version); c > 0 {
+			c, _ := compareFix(kind, b.product, gs[i].Fix.Version, gs[top].Fix.Version)
+			// one release written two ways, or of two kinds: the cumulative update (its KB) names it best, then the plain text
+			if c > 0 || c == 0 && (gs[i].Fix.Kind == FixOSUpdate && gs[top].Fix.Kind != FixOSUpdate || len(gs[i].Fix.Version) < len(gs[top].Fix.Version)) {
 				top = i
 			}
 		}
-		if b.kind == FixUpdate && slices.ContainsFunc(is, func(i int) bool { return gs[i].Fix.Version != gs[top].Fix.Version }) {
+		if b.family == "release" && slices.ContainsFunc(is, func(i int) bool { return gs[i].Fix.Version != gs[top].Fix.Version }) {
 			planReleases(gs, is, b.product, j)
 			continue
 		}
-		fx := gs[top].Fix
+		fx := shownFix(gs[top].Fix)
 		key := blockKey(b.product, fx)
 		for _, i := range is {
 			gs[i].Block, gs[i].BlockFix = key, fx
@@ -360,14 +467,21 @@ func compareFix(kind FixKind, product, a, b string) (int, bool) {
 		return 0, true
 	}
 	if kind == FixDistroUpdate || kind == FixRestart {
+		// A package release of the distribution: Debian's order, then Alpine's, then RPM's (a Red Hat release such as "2.34-290.el9_9.2"
+		// is no Debian version: '_'). RPM's reader takes almost any text, so it comes last. Two texts of one release ("0:2.34-1.el9" and
+		// "2.34-1.el9") compare equal: one release to install.
 		if debver.Valid(a) && debver.Valid(b) {
 			c, err := debver.Compare(a, b)
-			return c, err == nil && c != 0
+			return c, err == nil
 		}
 		if va, ok := apkver.Parse(a); ok {
 			if vb, ok := apkver.Parse(b); ok {
-				c := apkver.Compare(va, vb)
-				return c, c != 0
+				return apkver.Compare(va, vb), true
+			}
+		}
+		if ra, ok := rpmver.Parse(a); ok {
+			if rb, ok := rpmver.Parse(b); ok {
+				return rpmver.Compare(ra, rb), true
 			}
 		}
 		return 0, false
@@ -416,9 +530,18 @@ func blocksOf(gs []lineGroup) blockOf {
 	return m
 }
 
+// of is the block of f: what fixes it.
 func (m blockOf) of(f Finding) (string, Fix) {
 	if g, ok := m[[3]string{f.AssetID, f.SoftwareID, f.FixKey}]; ok {
 		return g.Block, g.BlockFix
+	}
+	return f.FixKey, f.Fix
+}
+
+// step is the step f is listed under: its line's one step (assignSteps).
+func (m blockOf) step(f Finding) (string, Fix) {
+	if g, ok := m[[3]string{f.AssetID, f.SoftwareID, f.FixKey}]; ok {
+		return g.Step, g.StepFix
 	}
 	return f.FixKey, f.Fix
 }
@@ -541,15 +664,74 @@ type FixBlockJS struct {
 	AIFound  int            `json:"ai_found"`
 	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
 	CommunityFound int `json:"community_found"`
-	urgency        int
+	// Rest is the part of the step its release is not known to fix (StepRest), LineChange that the release is on another release line.
+	Rest       []restJS `json:"rest"`
+	LineChange bool     `json:"line_change"`
+	urgency    int
 }
 
-// block builds one fix block from its findings (one device, one line, one combined fix).
-func block(key string, fx Fix, vs []View) FixBlockJS {
+// restJS is contract.ts StepRest: findings of a step its release is not known to fix, under their own fix (another release, no fixed
+// release named, no fix yet, the upstream release of a distribution's package, a subscription's package), and how many the list selects.
+type restJS struct {
+	Fix      fixJS `json:"fix"`
+	Findings int   `json:"findings"`
+}
+
+// stepParts reads, for the views vs of one device line listed under the step keyed step, which are its rest (their own block is
+// another) and that rest by own block, the most findings first; each rest row's own fix is set on rows by rowRest.
+func stepParts(vs []View, step string, blocks blockOf) (rest []restJS, own map[string]fixJS) {
+	type part struct {
+		fx fixJS
+		n  int
+	}
+	parts := map[string]*part{}
+	own = map[string]fixJS{}
+	for _, v := range vs {
+		key, fx := blocks.of(v.Finding)
+		if key == step {
+			continue
+		}
+		p := parts[key]
+		if p == nil {
+			p = &part{fx: fixOf(key, fx, productName(v.Finding, v.Line))}
+			parts[key] = p
+		}
+		p.n++
+		own[v.Finding.ID] = p.fx
+	}
+	rest = make([]restJS, 0, len(parts))
+	for _, p := range parts {
+		rest = append(rest, restJS{Fix: p.fx, Findings: p.n})
+	}
+	slices.SortFunc(rest, func(a, b restJS) int {
+		return cmp.Or(cmp.Compare(b.Findings, a.Findings), cmp.Compare(a.Fix.Key, b.Fix.Key))
+	})
+	return rest, own
+}
+
+// lineChange reports whether fx, the step's release, is on another release line than the version line runs, for a product with a
+// version scheme (the scheme's line or variant differ: Junos OS 15.1R7.9 → 23.2R2-S7.7, ESXi 7.0 → 8.0). The device may not run that
+// line (old hardware stays on the last line it supports), which the row says.
+func lineChange(f Finding, line *Line, fx Fix) bool {
+	if line == nil || line.Version == "" || fx.Version == "" || fixFamily(fx.Kind) != "release" {
+		return false
+	}
+	sc := productScheme(productPart(f))
+	if sc == nil {
+		return false
+	}
+	a, okA := sc.Release(line.Version)
+	b, okB := sc.Release(fx.Version)
+	return okA && okB && (!slices.Equal(a.Line, b.Line) || a.Variant != b.Variant)
+}
+
+// block builds one fix block from its findings (one device, one line, its step), with the step's rest (blocks: each finding's own block).
+func block(key string, fx Fix, vs []View, blocks blockOf) FixBlockJS {
 	slices.SortFunc(vs, rowOrder)
 	c := causeOf(vs)
+	rest, own := stepParts(vs, key, blocks)
 	b := FixBlockJS{Fix: fixOf(key, fx, productName(c.Finding, c.Line)), Software: softwareRef(c), Status: LayerCode(c.Finding.Urgency),
-		Cause: c.Finding.CVE, Findings: make([]cveRowJS, 0, len(vs)), urgency: c.Finding.Urgency}
+		Cause: c.Finding.CVE, Findings: make([]cveRowJS, 0, len(vs)), urgency: c.Finding.Urgency, Rest: rest, LineChange: lineChange(c.Finding, c.Line, fx)}
 	if b.Software != nil && c.Line != nil {
 		if v := c.Line.Version; v != "" { // the block names the version the line runs now, each CVE row its own
 			b.Software.Version = &v
@@ -557,7 +739,11 @@ func block(key string, fx Fix, vs []View) FixBlockJS {
 	}
 	for _, v := range vs {
 		b.Severity.add(v)
-		b.Findings = append(b.Findings, cveRow(v))
+		row := cveRow(v)
+		if o, ok := own[v.Finding.ID]; ok {
+			row.RestFix = &o
+		}
+		b.Findings = append(b.Findings, row)
 		if foundByAI(v.Finding) {
 			b.AIFound++
 		}
@@ -696,7 +882,7 @@ func (s *Service) deviceCards(ctx context.Context, f ListFilter, assets []string
 	found := map[string]int{}
 	devices := map[string]AssetView{}
 	for _, v := range vs {
-		key, fx := blocks.of(v.Finding)
+		key, fx := blocks.step(v.Finding)
 		k := bk{v.Finding.AssetID, v.Finding.SoftwareID, key}
 		if _, ok := groups[k]; !ok {
 			byAsset[k.asset] = append(byAsset[k.asset], k)
@@ -718,7 +904,7 @@ func (s *Service) deviceCards(ctx context.Context, f ListFilter, assets []string
 		}
 		c := DeviceCardJS{Device: deviceRef(devices[a]), Status: statuses[a], Counts: *counts[a], Findings: found[a], CVEs: len(cves[a])}
 		for _, k := range byAsset[a] {
-			c.Blocks = append(c.Blocks, block(k.key, fixes[k], groups[k]))
+			c.Blocks = append(c.Blocks, block(k.key, fixes[k], groups[k], blocks))
 		}
 		slices.SortFunc(c.Blocks, func(x, y FixBlockJS) int {
 			return cmp.Or(cmp.Compare(x.urgency, y.urgency), cmp.Compare(len(y.Findings), len(x.Findings)), cmp.Compare(x.Fix.Key, y.Fix.Key))
@@ -820,8 +1006,11 @@ type FixDeviceJS struct {
 	Status   string         `json:"status"`
 	Severity SeverityCounts `json:"severity"`
 	Findings int            `json:"findings"`
-	Others   []fixJS        `json:"others"`
-	urgency  int
+	// Rest is the part of the step on this device its release is not known to fix (StepRest), LineChange that the release is on
+	// another release line than the device runs.
+	Rest       []restJS `json:"rest"`
+	LineChange bool     `json:"line_change"`
+	urgency    int
 }
 
 // FixCardJS is contract.ts FixCard.
@@ -874,10 +1063,10 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		if g.N == 0 {
 			continue
 		}
-		a := byKey[g.Block]
+		a := byKey[g.Step]
 		if a == nil {
-			a = &agg{key: g.Block, urgency: g.Urgency, assets: map[string]bool{}}
-			byKey[g.Block] = a
+			a = &agg{key: g.Step, urgency: g.Urgency, assets: map[string]bool{}}
+			byKey[g.Step] = a
 		}
 		if g.Urgency < a.urgency {
 			a.internet = false
@@ -895,9 +1084,14 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		aggs = append(aggs, a)
 	}
 	out.Total = len(aggs)
+	blocks := blocksOf(gs)
+	worst, err := s.stepSeverity(ctx, f, blocks)
+	if err != nil {
+		return FixCards{}, err
+	}
 	slices.SortFunc(aggs, func(a, b *agg) int {
-		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(a.internet, b.internet), cmp.Compare(b.n, a.n), cmp.Compare(len(b.assets), len(a.assets)),
-			cmp.Compare(a.key, b.key))
+		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(a.internet, b.internet), cmp.Compare(worst[b.key], worst[a.key]), cmp.Compare(b.n, a.n),
+			cmp.Compare(len(b.assets), len(a.assets)), cmp.Compare(a.key, b.key))
 	})
 	lo, hi := p.cut(len(aggs))
 	if lo == hi {
@@ -908,14 +1102,6 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		want[a.key] = true
 		for id := range a.assets {
 			assets[id] = true
-		}
-	}
-	blocks := blocksOf(gs)
-	lineBlocks := map[[2]string][]lineGroup{} // (device, line) -> its groups with rows the list selects: the line's steps
-	for _, g := range gs {
-		if g.N > 0 && g.Software != "" {
-			k := [2]string{g.Asset, g.Software}
-			lineBlocks[k] = append(lineBlocks[k], g)
 		}
 	}
 	fs, err := s.listRows(ctx, f, keys(assets))
@@ -931,7 +1117,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	all := map[string][]View{}
 	fixes := map[string]Fix{}
 	for _, v := range vs {
-		k, fx := blocks.of(v.Finding)
+		k, fx := blocks.step(v.Finding)
 		if !want[k] {
 			continue
 		}
@@ -962,8 +1148,9 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		}
 		for _, dvs := range per[a.key] {
 			dc := causeOf(dvs)
+			rest, _ := stepParts(dvs, a.key, blocks)
 			d := FixDeviceJS{Device: deviceRef(dc.Device), Software: softwareRef(dc), Status: LayerCode(dc.Finding.Urgency), Findings: len(dvs), urgency: dc.Finding.Urgency,
-				Others: otherSteps(lineBlocks[[2]string{dc.Finding.AssetID, dc.Finding.SoftwareID}], a.key, productName(dc.Finding, dc.Line))}
+				Rest: rest, LineChange: lineChange(dc.Finding, dc.Line, fixes[a.key])}
 			if d.Software != nil && dc.Line != nil && dc.Line.Version != "" {
 				v := dc.Line.Version
 				d.Software.Version = &v
@@ -988,29 +1175,69 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	return out, nil
 }
 
-// otherSteps are the fixes of a line's other steps than the one keyed key (combine keeps a line in several steps only when no single
-// release is known to clear every CVE of it, or some CVEs name no release), the most findings first; empty when the step is the line's
-// only one. By fix says so on the device's row, so the reader knows the steps belong together.
-func otherSteps(line []lineGroup, key, product string) []fixJS {
-	n := map[string]int{}
-	var bs []lineGroup
-	for _, g := range line {
-		if g.Block == key {
-			continue
-		}
-		if _, ok := n[g.Block]; !ok {
-			bs = append(bs, g)
-		}
-		n[g.Block] += g.N
+// stepSeverity is the worst severity band (4 critical … 0 none, -1 unscored) of the findings f selects under each step, for the
+// order of By fix before its page is cut: the CVEs of the selected rows and one read of their scores (as openBySeverity).
+func (s *Service) stepSeverity(ctx context.Context, f ListFilter, blocks blockOf) (map[string]int, error) {
+	rows, args, status, sargs, err := s.where(ctx, StateOpen, f)
+	if err != nil {
+		return nil, err
 	}
-	slices.SortFunc(bs, func(a, b lineGroup) int {
-		return cmp.Or(cmp.Compare(n[b.Block], n[a.Block]), cmp.Compare(a.Block, b.Block))
-	})
-	out := make([]fixJS, 0, len(bs))
-	for _, g := range bs {
-		out = append(out, fixOf(g.Block, g.BlockFix, product))
+	q := `SELECT DISTINCT asset_id, ifnull(software_id, ''), fix_key, cve FROM fnd_finding WHERE ` + rows
+	all := slices.Clone(args)
+	if status != "" {
+		q += ` AND (` + status + `)`
+		all = append(all, sargs...)
 	}
-	return out
+	r, err := s.rd(ctx).QueryContext(ctx, q, all...)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the severity of fix steps: %w", err)
+	}
+	type row struct{ step, cve string }
+	var got []row
+	cves := map[string]bool{}
+	for r.Next() {
+		var fd Finding
+		var cve string
+		if err := r.Scan(&fd.AssetID, &fd.SoftwareID, &fd.FixKey, &cve); err != nil {
+			_ = r.Close()
+			return nil, fmt.Errorf("findings: reading the severity of fix steps: %w", err)
+		}
+		k, _ := blocks.step(fd)
+		got = append(got, row{k, cve})
+		cves[cve] = true
+	}
+	if err := errors.Join(r.Err(), r.Close()); err != nil {
+		return nil, fmt.Errorf("findings: reading the severity of fix steps: %w", err)
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range ps.open() {
+		if ps.rowsSelect(f, u) && ps.statusSelects(f, u) {
+			k, _ := blocks.step(u.f)
+			got = append(got, row{k, u.f.CVE})
+			cves[u.f.CVE] = true
+		}
+	}
+	out := map[string]int{}
+	if len(cves) == 0 {
+		return out, nil
+	}
+	scores, err := s.cfg.Feeds.CVSS(ctx, keys(cves))
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the severity of fix steps: %w", err)
+	}
+	for _, g := range got {
+		band := -1
+		if sc, ok := scores[g.cve]; ok && severityJS(&sc) != nil {
+			band = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}[SeverityBand(sc)]
+		}
+		if b, ok := out[g.step]; !ok || band > b {
+			out[g.step] = band
+		}
+	}
+	return out, nil
 }
 
 // FixFindings are the open findings of one device listed under one fix on one software line ("" for the block on no line): its block

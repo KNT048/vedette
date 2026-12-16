@@ -535,10 +535,31 @@
   },
   "byFix": {
     "handleOf": "Close {{fix}} on {{device}}",
-    "otherSteps_one": "{{product}} on this device is also in another fix ({{fixes}}): no single release is known to fix all of its findings.",
-    "otherSteps_other": "{{product}} on this device is also in {{count}} other fixes ({{fixes}}): no single release is known to fix all of its findings.",
-    "otherAdvisory": "see the vendor advisory",
-    "otherNoneYet": "no fix yet"
+    "rest": {
+      "lead": "Not fixed by this update: {{parts}}.",
+      "leadAlso": "Also on this software: {{parts}}.",
+      "release_one": "{{count}} CVE needs {{version}}",
+      "release_other": "{{count}} CVEs need {{version}}",
+      "upstream_one": "{{count}} CVE has only an upstream fix ({{version}}), no fixed package",
+      "upstream_other": "{{count}} CVEs have only an upstream fix ({{version}}), no fixed package",
+      "unknown_one": "{{count}} CVE names no fixed release (see the vendor advisory)",
+      "unknown_other": "{{count}} CVEs name no fixed release (see the vendor advisory)",
+      "noneYet_one": "{{count}} CVE has no fix yet",
+      "noneYet_other": "{{count}} CVEs have no fix yet",
+      "noPackage_one": "{{count}} CVE has no fixed package yet",
+      "noPackage_other": "{{count}} CVEs have no fixed package yet",
+      "pro": "{{version}} with Ubuntu Pro",
+      "esu": "{{version}} with ESU"
+    },
+    "restTag": {
+      "release": "Needs {{version}}",
+      "upstream": "Upstream fix {{version}} only",
+      "unknown": "No fixed release named",
+      "noneYet": "No fix yet",
+      "noPackage": "No fixed package yet"
+    },
+    "lineChange": "{{to}} is on another release line than {{from}}: check that this device can run it. If it cannot, protect it another way or plan to replace it.",
+    "otherLine": "another release line"
   },
   "handle": {
     "title": "Close findings",

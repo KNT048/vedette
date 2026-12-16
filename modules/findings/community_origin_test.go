@@ -139,7 +139,7 @@ func TestLists_CommunityCountedApart(t *testing.T) {
 		v("own", "CVE-2026-1", RangeAIRead, false), v("c1", "CVE-2026-2", RangeAIRead, true), v("c2", "CVE-2026-3", RangeAIRead, true),
 		v("data", "CVE-2026-4", "", false),
 		v("stray", "CVE-2026-5", RangeNVD, true), // a mark on a finding no reading opened is not read
-	})
+	}, blockOf{})
 	if b.AIFound != 3 || b.CommunityFound != 2 {
 		t.Errorf("ai_found %d community_found %d, want 3 and 2", b.AIFound, b.CommunityFound)
 	}

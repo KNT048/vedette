@@ -35,7 +35,8 @@ import { AiFoundCount } from './FoundByAi'
 import { HandleDialog } from './HandleDialog'
 import { NotAdded, NotAddedMark } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
-import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, RansomwareTag, shortLine, useFixTitle, usePublicKind } from './parts'
+import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
+import { useStepWords } from './rest'
 import { when } from './sections'
 import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, SeverityCounts } from './types'
 
@@ -56,7 +57,6 @@ const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUS
 const layer = (s: string) => { const i = (OPEN_FINDING_STATUSES as readonly string[]).indexOf(s); return i < 0 ? 9 : i }
 const byUrgency = (a: Item, b: Item) => layer(a.row.status) - layer(b.row.status) || (b.row.severity?.score ?? -1) - (a.row.severity?.score ?? -1) || a.row.cve.localeCompare(b.row.cve)
 const fmt = (n: number) => n.toLocaleString('en-US')
-const listOf = (xs: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs)
 /** A line the vendor has no fix for yet, at the least urgent status: nothing to install, so it waits after the device's updates. */
 const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status === 'update_recommended'
 
@@ -220,8 +220,10 @@ function FixCardRow({ card, state, open, onToggle, activeId, onOpen, onHandle, p
   card: FixCard; state: OpenState; open: boolean; onToggle: () => void; activeId: string; onOpen: (id: string) => void; onHandle: (h: Handling) => void
   pairs?: { a: { id: string; name: string }; b: { id: string; name: string } }[]; covered: number
 }) {
+  const { t } = useTranslation('findings')
   const title = useFixTitle()(card.fix, null)
-  const installed = useInstalled()(card.items.map((d) => d.software?.version ?? ''))
+  // the release is on another release line than a device runs: said on the row itself, the details when it opens
+  const installed = [useInstalled()(card.items.map((d) => d.software?.version ?? '')), card.items.some((d) => d.line_change) ? t('byFix.otherLine') : ''].filter(Boolean).join(' · ')
   const devices = [...new Map(card.items.map((d) => [d.device.id, d.device])).values()]
   return (
     <FixRow title={title} note={installed} tag={card.items.some((d) => d.device.public) ? <ExternalTag /> : undefined} status={card.status} severity={worst(card.severity)} devices={devices.map((d) => d.name)}
@@ -237,6 +239,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
   pairs?: { a: { id: string; name: string }; b: { id: string; name: string } }[]; covered: number
 }) {
   const { t } = useTranslation('findings')
+  const words = useStepWords()
   const ids = useMemo(() => [...new Set(card.items.map((d) => d.device.id))], [card.items])
   // a device of this fix nobody added yet: its Add device and Ignore, as By device offers them (the row's mark says how many)
   const waiting = useMemo(() => [...new Map(card.items.filter((d) => !d.device.added && !d.device.ignored && !d.device.public).map((d) => [d.device.id, d.device])).values()], [card.items])
@@ -271,9 +274,10 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         {card.findings > 1 ? <span>{t('byDevice.cause', { cve: card.cause })}</span> : null}
         {/* the undecided CVEs of these devices' software that this update already covers: part of the fix, listed under Maybe affected */}
         {covered ? <Link to={NOT_DECIDED} className="link" data-testid="fix-covered">{t('possible.covered.more', { count: covered })}</Link> : null}
-        {card.items.filter((d) => d.others.length).map((d) => (
-          <span key={`others-${d.device.id}/${d.software?.id ?? ''}`} className="[overflow-wrap:anywhere]">
-            {card.devices > 1 ? `${d.device.name}: ` : ''}{t('byFix.otherSteps', { count: d.others.length, product: d.others[0]!.product, fixes: listOf(d.others.map((o) => o.version ?? t(o.kind === 'none_yet' ? 'byFix.otherNoneYet' : 'byFix.otherAdvisory'))) })}
+        {/* what the step's release does not fix on each device, and a release on another line than the device runs: said once, here */}
+        {card.items.filter((d) => d.rest.length || d.line_change).map((d) => (
+          <span key={`rest-${d.device.id}/${d.software?.id ?? ''}`} className="[overflow-wrap:anywhere]" data-testid="step-rest">
+            {card.devices > 1 ? `${d.device.name}: ` : ''}{[d.line_change ? words.lineChange(card.fix, d.software?.version) : '', words.line(card.fix, d.rest)].filter(Boolean).join(' ')}
           </span>
         ))}
         {same.map((p) => (
@@ -316,6 +320,7 @@ function CveRows({ items, total, withDevice, activeId, onOpen, more }: { items: 
           device={place(i).label} deviceTitle={place(i).full} active={i.row.id === activeId} onOpen={() => onOpen(i.row.id)}>
           {i.row.ransomware ? <RansomwareTag /> : null}
           {i.row.other_hardware ? <OtherHardwareTag hw={i.row.other_hardware} cve={i.row.cve} /> : null}
+          {i.row.rest_fix ? <RestTag step={i.block.fix} fix={i.row.rest_fix} /> : null}
         </CveRow>
       ))}
       {total > TOP ? (
@@ -327,14 +332,17 @@ function CveRows({ items, total, withDevice, activeId, onOpen, more }: { items: 
 }
 
 /** "Close these" for a fix: one device, one dialog; several devices, a menu of them (the dialog acts on one device). */
-function HandleFix({ title, blocks, state, onHandle }: { title: string; blocks: { device: DeviceRef; block: FixBlock }[]; state: OpenState; onHandle: (h: Handling) => void }) {
+function HandleFix({ title, blocks: all, state, onHandle }: { title: string; blocks: { device: DeviceRef; block: FixBlock }[]; state: OpenState; onHandle: (h: Handling) => void }) {
   const { t } = useTranslation('findings')
   const can = useCan('operator')
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
+  // closing a step closes what its release fixes: the rows of its rest stay open (each closes from its own row), so the line's next
+  // step names them; a block whose rows the list shows are all rest has nothing to close here
   const handling = (device: DeviceRef, block: FixBlock): Handling => ({
     device, fix: block.fix.key, software: block.software?.id ?? null, complete: !state.q && !state.status,
-    rows: block.findings.map((f) => ({ id: f.id, cve: f.cve, severity: f.severity, status: f.status })),
+    rows: block.findings.filter((f) => !f.rest_fix).map((f) => ({ id: f.id, cve: f.cve, severity: f.severity, status: f.status })),
   })
+  const blocks = all.filter(({ block }) => block.findings.some((f) => !f.rest_fix))
   if (!blocks.length) return null
   if (blocks.length === 1) {
     const { device, block } = blocks[0]!
@@ -350,7 +358,7 @@ function HandleFix({ title, blocks, state, onHandle }: { title: string; blocks: 
         {blocks.map(({ device, block }) => (
           <DropdownMenuItem key={`${device.id}/${block.software?.id ?? ''}`} aria-label={t('byFix.handleOf', { fix: title, device: device.name })} onSelect={() => onHandle(handling(device, block))}>
             <span className="min-w-0 flex-1 truncate">{device.name}{twice(device.id) && block.software ? ` · ${block.software.name}` : ''}</span>
-            <span className="text-caption text-faint tabular-nums">{fmt(block.findings.length)}</span>
+            <span className="text-caption text-faint tabular-nums">{fmt(block.findings.filter((f) => !f.rest_fix).length)}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

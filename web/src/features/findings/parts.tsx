@@ -8,6 +8,7 @@ import { Tag } from '@/components/common/Tag'
 import { StatusBadge } from '@/components/common/status'
 import { kindIcon } from '@/features/inventory/kinds'
 import type { DeviceRef, DeviceStatus, Fix, Handled, SeverityCounts, SoftwareRef } from './types'
+import { useStepWords } from './rest'
 import { NotAddedChip } from './NotAdded'
 import { deviceFindingsLink } from '@/features/inventory/RiskMarker'
 
@@ -25,6 +26,12 @@ export function ExternalTag() {
 }
 
 /** The tag of a CVE row the exploited list says ransomware campaigns use (CveRow.ransomware), on a device or a public target alike. */
+/** The tag on a CVE row its step's release is not known to fix: what it needs instead. */
+export function RestTag({ step, fix }: { step: Fix; fix: Fix }) {
+  const words = useStepWords()
+  return <Tag tone="warn">{words.tag(step, fix)}</Tag>
+}
+
 export function RansomwareTag() {
   const { t } = useTranslation()
   return <Tag tone="danger" title={t('publicIssue.ransomwareHint')}>{t('findings:meta.ransomware')}</Tag>

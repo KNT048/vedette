@@ -82,10 +82,9 @@
 - **INV-28** (S-INV-3) **The agent of a removed device.** When a person removes a device with `?agent=stop` (inventory INV-59), the
   inventory's delete calls `DeviceDeleted` (core/lifecycle `Delete.StopAgent`) in its write: the device's osquery node is deleted, so
   its next `config` or `log` gets `node_invalid`. Its token goes too only when it was made for that device (`device_id`) and no other
-  node uses it; a token other machines use is never revoked, and the machine's enrolment on it (`EnrolKey`: token and
-  `host_identifier`) is kept with the removal, so `enroll` refuses it (`Config.Removed`, the inventory's `RemovedAgent`; HTTP 200 +
-  `node_invalid`, not counted as a credential guess) until a person forgets the removal. `?agent=keep` changes nothing here.
-  `TestContract_RemovingADeviceWithAnAgent`.
+  node uses it; a token other machines use is never revoked, and nothing refuses the machine at `enroll`: osquery enrols again by
+  itself within minutes unless it is uninstalled or the token is revoked (the delete dialog says so). `?agent=keep` changes nothing
+  here. `TestContract_RemovingADeviceWithAnAgent`.
 
 ## Preconditions (before calling)
 - **PRE-1** Creating a token / configuring Wazuh: admin role (`/inventory/agents*`).

@@ -20,7 +20,7 @@ import type {
   InventorySettings, KeepSeparateInput, MergeField, MergeInput, MergePreview, MergeSide, ObsField, Observation, OsqueryPackage, PossibleSame, RegularScan, SamePairs, Sensor, SettingsInput,
   DeviceSnmp, DeviceSnmpInput, SnmpAnswer, SnmpAuth, SnmpCheckResult, SnmpNotice, SnmpPriv, SnmpReason, SnmpResponse, SnmpVersion,
   DeviceSourceRow, DeviceSourcesView, SoftwareLine, SoftwareName, SplitInput, WazuhConnection, WazuhInput,
-  DeviceState, RemovedDevice, RemovedList,
+  DeviceState,
 } from './types'
 type ScanScope = NonNullable<DeviceRow['scan_scope']>
 import { KINDS } from './types'
@@ -447,8 +447,6 @@ function agentStateOf(a: Asset): { state: 'reporting' | 'quiet'; quiet_since: st
 }
 /** Agent records a person removed in Settings > Agents (by device id; the mock has one record per device). */
 const removedNodes = collection<string[]>('agent_nodes_removed', () => [], () => [])
-/** The removals that keep devices out of discovery (GET /inventory/removed), newest first. */
-const removedStore = collection<RemovedDevice[]>('inv_removed', () => [], () => [])
 /** An osquery node is bound to the device: removing it asks whether to stop the agent. */
 const hasAgentNode = (a: Asset) => a.id !== BOX_ID && sourcesOf(a).includes('osquery') && !removedNodes.get().includes(a.id)
 /** The older record of a machine that enrolled again under another token: the box keeps it, replaced, until a person removes it or its
@@ -628,11 +626,6 @@ const sameRef = (a: Asset) => ({ id: a.id, name: nameOf(a, a.kind), approved: a.
 /** A device's addresses besides its main one (inventory INV-57): a merge keeps the merged device's address here, a split takes one out. */
 export const addrStore = collection<Record<string, DeviceAddress[]>>('inv_addresses', () => ({}))
 /** Every address of a device as the box lists them: the main one first, then the others. */
-/** What a removal would keep (inventory removedIdentifiers): a fixed card on any of its addresses, or an address when it has no card. */
-const removalKeeps = (a: Asset) => {
-  const macs = addressesOf(a).map((x) => x.mac).filter((m): m is string => !!m)
-  return macs.length ? macs.some((m) => !isPrivateMac(m)) : addressesOf(a).some((x) => !!x.ip)
-}
 function addressesOf(a: Asset): DeviceAddress[] {
   const ip = a.ip && a.ip !== '—' ? a.ip : null
   const main: DeviceAddress[] = ip || a.mac ? [{ ip, mac: a.mac ?? null, main: true, source: hasAgent(a) ? 'agent' : a.origin === 'manual' ? 'manual' : 'passive', first_seen: a.first_seen, last_seen: a.last_seen, agent: hasAgent(a) }] : []
@@ -1236,7 +1229,7 @@ export const handlers = [
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
     const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1472,37 +1465,19 @@ export const handlers = [
     const agent = new URL(request.url).searchParams.get('agent')
     if (agent !== null && agent !== 'keep' && agent !== 'stop') return fail(400, 'invalid', 'agent is keep or stop.')
     if (agent === 'stop') { const admin = guard('admin'); if (admin) return admin }
-    const node = hasAgentNode(a) && isOn('agent-intake') // with the Agents module off there is no choice: kept out as a device with none
+    const node = hasAgentNode(a) && isOn('agent-intake') // with the Agents module off there is no choice
     const stop = node && agent === 'stop'
     if (stop) removedNodes.update((l) => [...l, a.id])
-    // The removal stays, as the backend keeps it (INV-59): a burned-in MAC, or the address of a device with no MAC. "Remove only" of a
-    // device whose agent keeps reporting keeps nothing, and neither does a private Wi-Fi address (it rotates)
-    if ((!node || stop) && removalKeeps(a)) {
-      removedStore.update((l) => [{ id: newId('rm'), name: nameOf(a, a.kind), ip: a.ip !== '—' ? a.ip : null, agent: stop ? 'stopped' as const : 'none' as const, removed_by: 'admin@example.test', removed_at: nowIso(), identifiers: 1 }, ...l])
-    }
     assetsStore.update((l) => l.filter((x) => x.id !== a.id))
     metaStore.update((m) => { const { [a.id]: _gone, ...rest } = m; return rest })
     obsStore.update((m) => { const { [a.id]: _gone, ...rest } = m; return rest })
     // A finding tied to a deleted device makes no sense: remove them together so no orphan finding remains.
     const orphaned = findingsStore.get().filter((f) => f.asset_id === a.id).length
     if (orphaned) findingsStore.update((l) => l.filter((f) => f.asset_id !== a.id))
-    const said = stop ? '; kept out of discovery; its agent was stopped' : node ? '; its agent was left running and adds the device back on its next report' : '; kept out of discovery'
+    const said = stop ? '; its agent was stopped' : node ? '; its agent was left running and adds the device back on its next report' : ''
     audit('inventory.delete', nameOf(a, a.kind), (orphaned ? `${a.id}; removed ${orphaned} findings of the device` : a.id) + said)
     return new HttpResponse(null, { status: 204 })
   }),
-  http.get(`${API}/inventory/removed`, () => {
-    const denied = guard('viewer'); if (denied) return denied
-    return HttpResponse.json({ items: removedStore.get() } satisfies RemovedList)
-  }),
-  http.delete(`${API}/inventory/removed/:id`, ({ params }) => {
-    const denied = guard('operator'); if (denied) return denied
-    const r = removedStore.get().find((x) => x.id === params.id)
-    if (!r) return fail(404, 'not_found', 'Not found.')
-    removedStore.update((l) => l.filter((x) => x.id !== r.id))
-    audit('inventory.removal_forget', r.name, r.id)
-    return new HttpResponse(null, { status: 204 })
-  }),
-
   // S-INV-3
   http.post(`${API}/inventory/devices/:id/approve`, ({ params, request }) => {
     const denied = guard('operator'); if (denied) return denied

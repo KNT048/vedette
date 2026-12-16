@@ -5,15 +5,16 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/render'
 import { assetsStore, modulesStore } from '@/mocks/stores'
-import type { Asset } from '@/lib/types'
-import { addrStore } from './mocks'
 
-// Removing a device (S-INV-3): the removal stays, so it is listed under Removed in To review, where Forget lets the device come back.
-// A device whose osquery agent reports asks what happens to the agent, and says what each choice does: an administrator can stop it
-// with the device; Remove only leaves it running, and it adds the device back on its next report.
+// Removing a device (S-INV-3) deletes it and everything known about it; nothing keeps it out (seen again it is a new device in To
+// review). A device seen in the last 24 hours steers to Ignore, with "Remove anyway" second. A device whose osquery agent reports asks
+// what happens to the agent, and says what each choice does.
 vi.setConfig({ testTimeout: 30_000 })
 const T = { timeout: 5000 }
 const enableModule = (id: string, enabled: boolean) => modulesStore.update((l) => l.map((m) => (m.id === id ? { ...m, enabled } : m)))
+const HOURS = 3600 * 1000
+/** Sets when the sensors last saw device id (the dialog's primary button follows it). */
+const seen = (id: string, agoMs: number) => assetsStore.update((l) => l.map((a) => (a.id === id ? { ...a, origin: 'discovered' as const, last_seen: new Date(Date.now() - agoMs).toISOString() } : a)))
 
 async function openRemove(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'More' }, T))
@@ -22,61 +23,91 @@ async function openRemove(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('removing a device', () => {
-  it('an administrator stops the agent with the device; the removal is listed and can be forgotten', async () => {
+  it('an administrator stops the agent with the device, and the dialog says a shared token enrols it again', async () => {
     const user = userEvent.setup()
     enableModule('agent-intake', true)
+    seen('a-fw01', 3 * 24 * HOURS)
     renderApp('/devices/a-fw01', { role: 'admin' })
     const dialog = await openRemove(user)
     const choice = within(dialog).getByTestId('delete-agent-choice')
     expect(within(choice).getByRole('radio', { name: /Remove and stop its agent/ })).toBeChecked()
-    expect(choice).toHaveTextContent('a token other machines use stays')
-    expect(dialog).toHaveTextContent('Discovery keeps it out from now on')
+    expect(choice).toHaveTextContent('enrols again by itself within minutes')
     await user.click(within(dialog).getByRole('button', { name: 'Remove and stop its agent' }))
     await waitFor(() => expect(assetsStore.get().some((a) => a.id === 'a-fw01')).toBe(false), T)
-    const removed = await (await fetch(`${location.origin}/api/v1/inventory/removed`)).json() as { items: { name: string; agent: string }[] }
-    expect(removed.items).toHaveLength(1)
-    expect(removed.items[0]).toMatchObject({ agent: 'stopped' })
-
-    renderApp('/devices?tab=review', { role: 'admin' })
-    const group = await screen.findByTestId('removed-devices', undefined, T)
-    expect(group).toHaveTextContent('Removed: 1 device kept out')
-    await user.click(within(group).getByText('Removed: 1 device kept out'))
-    await user.click(within(group).getByRole('button', { name: /^Forget the removal of / }))
-    await waitFor(() => expect(screen.queryByTestId('removed-devices')).toBeNull(), T)
   })
 
   it('an operator can only remove the device and leave its agent running, and the dialog says it comes back', async () => {
     const user = userEvent.setup()
     enableModule('agent-intake', true)
+    seen('a-fw01', 3 * 24 * HOURS)
     renderApp('/devices/a-fw01', { role: 'operator' })
     const dialog = await openRemove(user)
     const choice = within(dialog).getByTestId('delete-agent-choice')
     expect(within(choice).getByRole('radio', { name: /Remove and stop its agent/ })).toBeDisabled()
     expect(within(choice).getByRole('radio', { name: /Remove only/ })).toBeChecked()
     expect(choice).toHaveTextContent('adds the device back on its next report')
-    expect(dialog).not.toHaveTextContent('Discovery keeps it out')
     await user.click(within(dialog).getByRole('button', { name: 'Remove from list' }))
     await waitFor(() => expect(assetsStore.get().some((a) => a.id === 'a-fw01')).toBe(false), T)
-    const removed = await (await fetch(`${location.origin}/api/v1/inventory/removed`)).json() as { items: unknown[] }
-    expect(removed.items).toHaveLength(0)
   })
 
-  it('with the Agents module off, nothing reports for the agent: no choice, and the device is kept out', async () => {
+  it('a device seen in the last 24 hours makes Ignore the primary button, with Remove anyway second', async () => {
+    const user = userEvent.setup()
+    seen('a-pc02', 3 * 60 * 1000)
+    renderApp('/devices/a-pc02', { role: 'admin' })
+    const dialog = await openRemove(user)
+    expect(dialog).toHaveTextContent(/Seen .*: removing it brings it back under To review the next time it is seen\. Ignore keeps it known and stops watching it\./)
+    const buttons = within(dialog).getAllByRole('button').map((b) => b.textContent)
+    expect(buttons.indexOf('Remove anyway')).toBeGreaterThan(-1)
+    expect(buttons.indexOf('Ignore')).toBeGreaterThan(buttons.indexOf('Remove anyway'))
+    expect(within(dialog).queryByRole('button', { name: 'Remove from list' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Remove anyway' }))
+    await waitFor(() => expect(assetsStore.get().some((a) => a.id === 'a-pc02')).toBe(false), T)
+  })
+
+  it('Ignore in the dialog moves to the Ignore confirmation instead of removing', async () => {
+    const user = userEvent.setup()
+    seen('a-pc02', 60 * 1000)
+    renderApp('/devices/a-pc02', { role: 'admin' })
+    const dialog = await openRemove(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Ignore' }))
+    await waitFor(() => expect(screen.getByRole('dialog')).not.toBe(dialog), T)
+    expect(assetsStore.get().some((a) => a.id === 'a-pc02')).toBe(true)
+  })
+
+  it('a device not seen for days has Remove as the primary button', async () => {
+    const user = userEvent.setup()
+    seen('a-pc02', 3 * 24 * HOURS)
+    renderApp('/devices/a-pc02', { role: 'admin' })
+    const dialog = await openRemove(user)
+    expect(dialog).not.toHaveTextContent('Seen ')
+    expect(dialog).toHaveTextContent('comes back as a new device under To review')
+    expect(within(dialog).queryByRole('button', { name: 'Ignore' })).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Remove from list' })).toBeInTheDocument()
+  })
+
+  it('a device with no card address says it comes back at every network sweep', async () => {
+    const user = userEvent.setup()
+    assetsStore.update((l) => l.map((a) => (a.id === 'a-pc02' ? { ...a, mac: null, origin: 'discovered' as const, last_seen: new Date(Date.now() - 5 * 24 * HOURS).toISOString() } : a)))
+    renderApp('/devices/a-pc02', { role: 'admin' })
+    const dialog = await openRemove(user)
+    expect(dialog).toHaveTextContent('comes back at every network sweep')
+  })
+
+  it('with the Agents module off, nothing reports for the agent: no choice', async () => {
     const user = userEvent.setup()
     enableModule('agent-intake', false)
+    seen('a-fw01', 3 * 24 * HOURS)
     renderApp('/devices/a-fw01', { role: 'admin' })
     const dialog = await openRemove(user)
     expect(within(dialog).queryByTestId('delete-agent-choice')).toBeNull()
-    expect(dialog).toHaveTextContent('Discovery keeps it out from now on')
     await user.click(within(dialog).getByRole('button', { name: 'Remove from list' }))
     await waitFor(() => expect(assetsStore.get().some((a) => a.id === 'a-fw01')).toBe(false), T)
-    const removed = await (await fetch(`${location.origin}/api/v1/inventory/removed`)).json() as { items: { agent: string }[] }
-    expect(removed.items).toEqual([expect.objectContaining({ agent: 'none' })])
   })
 
   it('a refused removal says why inside the dialog, which stays open; reopened, it starts clean', async () => {
     const user = userEvent.setup()
     server.use(http.delete('*/api/v1/inventory/devices/:id', () => HttpResponse.json({ error: { code: 'busy', message: 'The box is merging this device; try again in a minute.' } }, { status: 409 })))
+    seen('a-pc02', 3 * 24 * HOURS)
     renderApp('/devices/a-pc02', { role: 'admin' })
     let dialog = await openRemove(user)
     await user.click(within(dialog).getByRole('button', { name: 'Remove from list' }))
@@ -91,44 +122,9 @@ describe('removing a device', () => {
 
   it('a device with no agent asks nothing about one', async () => {
     const user = userEvent.setup()
+    seen('a-pc02', 3 * 24 * HOURS)
     renderApp('/devices/a-pc02', { role: 'admin' })
     const dialog = await openRemove(user)
     expect(within(dialog).queryByTestId('delete-agent-choice')).toBeNull()
-    expect(dialog).toHaveTextContent('Discovery keeps it out from now on')
-  })
-
-  it('a device with a private main address and a fixed card on another address is said to be kept out, and is', async () => {
-    const now = new Date().toISOString()
-    assetsStore.update((l) => [...l.filter((a) => a.id !== 'a-rp2'), {
-      id: 'a-rp2', site: 'hq', ip: '10.0.10.74', mac: '6a:b2:19:00:00:0a', hostname: 'Sales-Laptop', kind: 'laptop', vendor: null, model: null, os: null,
-      software: [], services: [], first_seen: now, last_seen: now, approved: true, fragile: false, origin: 'discovered',
-    } as Asset])
-    addrStore.update((m) => ({ ...m, 'a-rp2': [{ ip: '10.0.10.75', mac: '3c:22:fb:00:00:75', main: false, source: 'passive', first_seen: now, last_seen: now, agent: false }] }))
-    const user = userEvent.setup()
-    renderApp('/devices/a-rp2', { role: 'admin' })
-    const dialog = await openRemove(user)
-    expect(dialog).toHaveTextContent('Discovery keeps it out from now on')
-    expect(dialog).not.toHaveTextContent('private Wi-Fi address')
-    await user.click(within(dialog).getByRole('button', { name: 'Remove from list' }))
-    await waitFor(() => expect(assetsStore.get().some((a) => a.id === 'a-rp2')).toBe(false), T)
-    const removed = await (await fetch(`${location.origin}/api/v1/inventory/removed`)).json() as { items: unknown[] }
-    expect(removed.items).toHaveLength(1)
-  })
-
-  it('a device known only by a private Wi-Fi address is not said to be kept out, and no removal is kept', async () => {
-    const now = new Date().toISOString()
-    assetsStore.update((l) => [...l.filter((a) => a.id !== 'a-rp1'), {
-      id: 'a-rp1', site: 'hq', ip: '10.0.10.70', mac: '6a:b2:19:00:00:09', hostname: 'Guest-Phone', kind: 'smartphone', vendor: null, model: null, os: null,
-      software: [], services: [], first_seen: now, last_seen: now, approved: true, fragile: false, origin: 'discovered',
-    } as Asset])
-    const user = userEvent.setup()
-    renderApp('/devices/a-rp1', { role: 'admin' })
-    const dialog = await openRemove(user)
-    expect(dialog).not.toHaveTextContent('Discovery keeps it out')
-    expect(dialog).toHaveTextContent('private Wi-Fi address')
-    await user.click(within(dialog).getByRole('button', { name: 'Remove from list' }))
-    await waitFor(() => expect(assetsStore.get().some((a) => a.id === 'a-rp1')).toBe(false), T)
-    const removed = await (await fetch(`${location.origin}/api/v1/inventory/removed`)).json() as { items: unknown[] }
-    expect(removed.items).toHaveLength(0)
   })
 })

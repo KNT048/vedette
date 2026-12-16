@@ -367,7 +367,7 @@ func declaredOS(d inventory.MatchDevice, candidates []string) (id, version strin
 func findingsSoftware(s inventory.MatchSoftware) findings.Software {
 	out := findings.Software{ID: s.ID, Display: s.Display, Vendor: s.Vendor, Product: s.Product, Version: s.Version, KevKeys: s.KevKeys, CPE: s.CPE,
 		Source: s.Source, Packaged: s.Packaged, PkgVersion: s.PkgVersion, PkgSource: s.PkgSource, ReportedSource: s.ReportedSource, Correction: s.Correction, Superseded: s.Superseded,
-		Key: s.Key, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta, Ports: s.Ports}
+		Key: s.Key, ReadName: s.ReadName, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta, Ports: s.Ports}
 	if p := s.Platform; p != nil { // a person's answer about the line's system (inventory INV-60), while its evidence holds
 		out.Platform = findings.PlatformSaid{Is: p.Is, Not: p.Not, By: p.By, On: p.Day}
 	}
@@ -1624,7 +1624,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.OIDC, err = authoidc.New(authoidc.Deps{DB: d.DB, Secrets: d.Secrets, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d)}); err != nil {
 		return fmt.Errorf("auth-oidc: %w", err)
 	}
-	intakeCfg := agentintake.Config{DB: d.DB, Audit: d.Audit, Sink: d.Inventory, Software: d.Inventory, Services: d.Inventory, Approver: d.Inventory, Removed: d.Inventory.RemovedAgent, Secrets: d.Secrets, Conn: d.Conn, Clock: d.Clock, Log: d.Log,
+	intakeCfg := agentintake.Config{DB: d.DB, Audit: d.Audit, Sink: d.Inventory, Software: d.Inventory, Services: d.Inventory, Approver: d.Inventory, Secrets: d.Secrets, Conn: d.Conn, Clock: d.Clock, Log: d.Log,
 		TrustAnchor: d.TrustAnchor, HostAllowed: d.HostAllowed, BoxURL: d.BaseURL, MirrorDir: d.OsqueryDir}
 	if d.Schedules != nil { // a nil *schedule.Service inside the field would not compare equal to nil
 		intakeCfg.Schedules = d.Schedules

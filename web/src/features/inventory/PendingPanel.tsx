@@ -10,13 +10,12 @@ import { Chip } from '@/components/common/StatusChip'
 import { Card } from '@/components/common/Card'
 import { fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { useApproveAll, useDeviceAction, useForgetRemoved, useNotifyNew, useRemovedDevices } from './api'
+import { useApproveAll, useDeviceAction, useNotifyNew } from './api'
 import { Dialog, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { TurnOnModule } from './Inline'
 import { IgnoreDialog } from './IgnoreDevice'
 import { nameOf } from './nameOf'
-import type { DeviceRow, RemovedDevice } from './types'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
+import type { DeviceRow } from './types'
 import { kindLabel } from '@/lib/deviceTypes'
 import { InfoTip } from '@/components/common/InfoTip'
 import { InfoLine } from '@/components/common/InfoLine'
@@ -79,41 +78,8 @@ function SeenBriefly({ items, sameAs }: { items: DeviceRow[]; sameAs?: ReadonlyM
   )
 }
 
-/** One removal: the device as it was named, when and by whom, and Forget. */
-function RemovedRow({ r }: { r: RemovedDevice }) {
-  const { t } = useTranslation('inventory')
-  const forget = useForgetRemoved()
-  const can = useCan('operator')
-  return (
-    <ListRow title={r.name} sub={r.ip ?? undefined}
-      meta={[t(r.agent === 'stopped' ? 'removed.metaStopped' : 'removed.meta', { when: fmtRelative(r.removed_at), by: r.removed_by })]}
-      actions={<Button size="sm" disabled={!can} busy={forget.isPending} busyLabel={t('common:busy.saving')}
-        title={can ? t('removed.forgetHint') : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('removed.forgetLabel', { name: r.name })}
-        onClick={() => forget.mutate(r.id, { onSuccess: () => toast.success(t('removed.forgotten', { name: r.name })), onError: (e) => toast.error(errorText(e)) })}>{t('removed.forget')}</Button>} />
-  )
-}
-
-/** The devices a person removed that discovery keeps out (GET /inventory/removed): collapsed, only while there are any. Forget lets the
- *  device come back under To review the next time a sensor sees it. */
-function RemovedGroup() {
-  const { t } = useTranslation('inventory')
-  const q = useRemovedDevices()
-  const items = q.data?.items ?? []
-  const columns: ColumnDef<RemovedDevice>[] = [{ id: 'text', header: t('removed.col'), accessorFn: (r) => [r.name, r.ip ?? '', r.removed_by].join(' ') }]
-  if (!items.length) return null
-  return (
-    <details data-testid="removed-devices" className="rounded-md border border-rule p-3">
-      <summary className="cursor-pointer text-sm font-medium">{t('removed.title', { count: items.length })}</summary>
-      <p className="mt-2 text-meta text-muted">{t('removed.body')}</p>
-      <div className="mt-3">
-        <DataTable urlKey="removed" caption={t('removed.title', { count: items.length })} data={items} columns={columns} pageSize={50} list={(r) => <RemovedRow r={r} />} />
-      </div>
-    </details>
-  )
-}
-
 /** S-INV-3, #849 "To review": devices found by a scan or by listening and not approved yet; approve, ignore or remove. Under them the
- *  collapsed Seen briefly group (`seen`) and the devices a person removed. The switch "notify me about new devices". `items` is the
+ *  collapsed Seen briefly group (`seen`). The switch "notify me about new devices". `items` is the
  *  list after the search; `total` before it. */
 export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailable, search, filtered, onClear, none, sameAs }: {
   items: DeviceRow[]; seen?: DeviceRow[]; total: number; notifyNew: boolean; notifyAvailable: boolean; search?: ReactNode; filtered?: boolean; onClear?: () => void
@@ -177,7 +143,6 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
         </Card>
       ) : null}
       <SeenBriefly items={seen} sameAs={sameAs} />
-      <RemovedGroup />
     </section>
   )
 }

@@ -10,7 +10,7 @@ inventory service; everything else reads devices and software lines through inve
 | Route | Minimum role |
 |---|---|
 | `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/removed` | viewer |
-| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `DELETE /inventory/removed/{id}`, `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
+| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
 | `GET`/`PUT /inventory/settings`, `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
 
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
@@ -267,30 +267,23 @@ detail is in its doc comment.
 - **INV-49** A device with only private Wi-Fi addresses that shows nothing to look at (state seen) is in To review's collapsed Seen
   briefly group, outside the To review count and with no new-device notice; once it shows a reason, its review is sticky
   (`review_earned_at`).
-- **INV-59** A device a person removed stays removed (`DeleteDevice`, `removed.go`): its row goes with everything known about it (the history of its software, `inv_software_event`, included: `TestContract_DeleteDeviceRemovesItsSoftwareHistory`),
-  and what identified it stays (`inv_removed`, `inv_removed_id`): its MACs that are no private (rotating) one; for a device with no MAC
-  at all, its addresses. One admission check (`admit`) decides every way a sighting reaches a device: `resolve` calls it first for
-  every observation and list (passive, scans, SNMP, Wazuh, software and services lists), and again where a found device would be made
-  (`resolve`'s insert, `ownDevice`). A sighting that names a kept card (its hint's MAC, or a mac value the same report states, as
-  Wazuh and an agent by address send it) reaches nothing, so it neither makes a device nor binds the card to one; one with no card
-  makes no device at a kept address (another machine given the address is a new device), nor at the address a removed device was
-  last shown at (a device check that was running when it was removed). A list (software, services) with neither a card nor an agent
-  key never makes a device: it only attaches to the device its report's observations made (a list is what a device runs, not who it
-  is), so a Wazuh list from the removed machine's new DHCP address makes nothing. No device takes a kept card as its MAC from an
-  observation stored before the removal (`RecomputeAsset`). An osquery agent's report is a person's act: admitted, and it forgets the
-  removals of its cards and of the address where it makes the device, so the Removed list does not name it (audit
-  `inventory.removal_forget`). By design a re-enrolled agent (the person ran the install command again) brings a removed device back,
-  and so does any enrolled node that reports the card: a node is a credential a person handed out. A stopped agent on a shared token
-  cannot enrol again (`RemovedAgent`, agent-intake INV-28). A kept card is in `KnownMACs`, so a sweep spends no new-device budget on it. Merge and split
-  only move identifiers between devices that exist, and an SNMP read with a device hint carries no MAC, so neither can bring one
-  back. A person undoes a removal by forgetting it (`GET /inventory/removed`, `DELETE /inventory/removed/{id}`) or by adding a device by
-  hand at a kept address, which forgets only removals kept by that address (a removed card stays out though the address is reused).
-  It does not expire. With an agent bound to the device and the Agents module on, the person chooses (`?agent=`): `stop` (admin)
-  hands the agent to agent-intake inside the delete (`lifecycle.Delete.StopAgent`) and keeps the machine's enrolment on a shared
-  token; `keep` leaves the agent running and keeps nothing, since its next report adds the device back. With the module off there is
-  no choice (`Detail.agent` false) and the device is kept out as one with no agent. The audit row `inventory.delete` names the choice.
-  `TestContract_INV59_ARemovalKeepsTheDeviceOut`, `TestContract_INV59_EveryWayBackIsChecked`,
-  `TestContract_INV59_AnAgentOfAModuleThatIsOffIsNoChoice`, `TestMigrationRemovedKeepsTheStoredDevices`, agent-intake
+- **INV-59** (S-INV-3) **Removing a device deletes it and everything known about it, and nothing keeps it out.** `DeleteDevice` deletes
+  the row and every module's part in one write (core/lifecycle; the history of its software, `inv_software_event`, included:
+  `TestContract_DeleteDeviceRemovesItsSoftwareHistory`) and writes nothing more: no removal list, no tombstone, no rule in any reader.
+  Seen again, it is a new device (under To review, or Seen briefly, INV-49, with the new-device notice), and its card is unknown to
+  `KnownMACs` again (`TestContract_INV59_ADeletedDeviceSeenAgainIsANewDevice`). A device added by hand at its address takes its card
+  when it is seen there, and a device check's list lands on it (`TestContract_INV59_AHandAddedDeviceTakesTheCardOfADeletedOne`).
+  Known but not watched is Ignore (INV-38), the one visible exclusion; the delete dialog steers to it when the device was seen in the
+  last 24 hours and says when a removed one comes back (at every network sweep for a device with no card address). One rule stays:
+  a list (software, services) with neither a card nor an agent key never makes a device (a list is what a device runs, not who it
+  is): it attaches only to the device its report's observations made (`TestContract_INV59_AListWithNoCardAndNoKeyMakesNoDevice`).
+  With an agent bound to the device and the Agents module on, the person chooses (`?agent=`): `stop` (admin) hands the agent to
+  agent-intake inside the delete (`lifecycle.Delete.StopAgent`): its node goes, and its token when it was made for this device alone;
+  a token other machines share stays, so osquery on that machine enrols again by itself within minutes (the dialog says so: uninstall
+  it or revoke the token); `keep` leaves the agent running and its next report adds the device back. With the module off there is no
+  choice (`Detail.agent` false). The audit row `inventory.delete` names the choice. Migration 0011 dropped `inv_removed` and
+  `inv_removed_id` (forward-only: the machines they kept out come back once if they are still on the network,
+  `TestMigrationRemovalDropKeepsTheStoredDevices`). `TestContract_INV59_AnAgentOfAModuleThatIsOffIsNoChoice`, agent-intake
   `TestContract_RemovingADeviceWithAnAgent`.
 - **INV-25** An osquery machine's first report approves the device it enrolled for (`ApproveEnrolled`, called by agent-intake).
 - **INV-26** `approved_at` is set by a person's approval or an agent's first report. One naming rule gives every device its shown
@@ -309,7 +302,7 @@ detail is in its doc comment.
   the sources read another value. A keep holds for the pair (the person's value, the value read): when the person's value of the
   field changes (set, cleared, Use detected) every keep of that field goes. Within that pair a reading that goes A → B → A stays
   quiet on A again (the keep of A remains), and a second Keep of a kept value is 409 `detected_changed`.
-- **INV-11** Deleting a device deletes its findings (the count is shown first); the removal stays (INV-59).
+- **INV-11** Deleting a device deletes its findings (the count is shown first); nothing keeps the device out afterwards (INV-59).
 - **INV-27** Device kinds come from `content/devicetypes/types.json`; each kind acts as one of the base kinds for fragility and
   scanning.
 - **INV-20** `TrustedKind` is true for a kind from a person or an agent, or from SNMP/nmap on an approved device.
@@ -403,7 +396,7 @@ and to the feeds events (re-match: `feeds.vuln.new_kev`, `feeds.vuln.updated`, `
   `Settle` as `Config.MatchOutcome`: a person's write matched in the request, with what came of it).
 - **Used by** (adapters in `cmd/vedette`): findings (`MatchInput`, `SoftwareLines`, `DeviceRefs`, `AssetIDs`, `ToReviewIDs`, `OthersChangedSoftware`), sensor-active
   (`ScanPolicy`, `AddressMap`, `KnownMACs`), scan (`VulnScanPolicy`, `Checks`), feeds (`AddManualDevice`,
-  `DevicesRunning`), agent-intake (`ApproveEnrolled`, `AgentDevice`, `RemovedAgent`), the selfcheck (`ReadIgnoredIDs`, `ReadDeviceIDs` on its read-only handle), response, ai and logs (`DevicesOfKind`), reports, ai,
+  `DevicesRunning`), agent-intake (`ApproveEnrolled`, `AgentDevice`), the selfcheck (`ReadIgnoredIDs`, `ReadDeviceIDs` on its read-only handle), response, ai and logs (`DevicesOfKind`), reports, ai,
   honeypot and the exposure gateway (`AllDevices`), notify and audit names (`DeviceRefs`), core setup (`SetupScope`), the reach
   audit (`Catalog.Curated`).
 

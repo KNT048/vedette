@@ -159645,9 +159645,6 @@ func (s *InventoryDeleteInventoryDevicesIDSoftwareSidOK) SetOutcome(val OptOutco
 	s.Outcome = val
 }
 
-// InventoryDeleteInventoryRemovedIDNoContent is response for InventoryDeleteInventoryRemovedID operation.
-type InventoryDeleteInventoryRemovedIDNoContent struct{}
-
 // InventoryDeleteInventorySnmpDevicesIDNoContent is response for InventoryDeleteInventorySnmpDevicesID operation.
 type InventoryDeleteInventorySnmpDevicesIDNoContent struct{}
 
@@ -163024,8 +163021,7 @@ type InventoryGetInventoryDevicesIDOK struct {
 	// device is found by any of them. Split off = POST /inventory/devices/{id}/split.
 	Addresses []InventoryGetInventoryDevicesIDOKAddressesItem `json:"addresses"`
 	// An osquery agent is bound to the device and the Agents module is on: removing it asks whether to
-	// stop the agent too (DELETE ?agent=); with the module off it is false and a removal keeps the device
-	// out as one with no agent.
+	// stop the agent too (DELETE ?agent=); with the module off it is false.
 	Agent bool                                  `json:"agent"`
 	Asset InventoryGetInventoryDevicesIDOKAsset `json:"asset"`
 	// INV-47: fields where a trusted source reads another value than the one a person entered, which still
@@ -163049,11 +163045,7 @@ type InventoryGetInventoryDevicesIDOK struct {
 	// other was. Two network cards of one machine are offered too: one host name on two burned-in MACs, or
 	// burned-in MACs from one block of a maker on network gear (reason).
 	PossibleSame []InventoryGetInventoryDevicesIDOKPossibleSameItem `json:"possible_same"`
-	// Removing the device would keep it out of discovery: it has a fixed (burned-in or stable) card on one
-	// of its addresses, or no card at all and an address. false for a device known only by private Wi-Fi
-	// addresses, which comes back when it is seen again.
-	RemovalKeeps bool                                    `json:"removal_keeps"`
-	Risk         NilInventoryGetInventoryDevicesIDOKRisk `json:"risk"`
+	Risk         NilInventoryGetInventoryDevicesIDOKRisk            `json:"risk"`
 	// The badge could not be read (the findings module failed).
 	RiskUnavailable bool `json:"risk_unavailable"`
 	Suspicious      bool `json:"suspicious"`
@@ -163102,11 +163094,6 @@ func (s *InventoryGetInventoryDevicesIDOK) GetObservations() []InventoryGetInven
 // GetPossibleSame returns the value of PossibleSame.
 func (s *InventoryGetInventoryDevicesIDOK) GetPossibleSame() []InventoryGetInventoryDevicesIDOKPossibleSameItem {
 	return s.PossibleSame
-}
-
-// GetRemovalKeeps returns the value of RemovalKeeps.
-func (s *InventoryGetInventoryDevicesIDOK) GetRemovalKeeps() bool {
-	return s.RemovalKeeps
 }
 
 // GetRisk returns the value of Risk.
@@ -163167,11 +163154,6 @@ func (s *InventoryGetInventoryDevicesIDOK) SetObservations(val []InventoryGetInv
 // SetPossibleSame sets the value of PossibleSame.
 func (s *InventoryGetInventoryDevicesIDOK) SetPossibleSame(val []InventoryGetInventoryDevicesIDOKPossibleSameItem) {
 	s.PossibleSame = val
-}
-
-// SetRemovalKeeps sets the value of RemovalKeeps.
-func (s *InventoryGetInventoryDevicesIDOK) SetRemovalKeeps(val bool) {
-	s.RemovalKeeps = val
 }
 
 // SetRisk sets the value of Risk.
@@ -175812,147 +175794,6 @@ func (s *InventoryGetInventoryPossibleSameOKItemsItemReason) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand:
 		*s = InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type InventoryGetInventoryRemovedOK struct {
-	Items []InventoryGetInventoryRemovedOKItemsItem `json:"items"`
-}
-
-// GetItems returns the value of Items.
-func (s *InventoryGetInventoryRemovedOK) GetItems() []InventoryGetInventoryRemovedOKItemsItem {
-	return s.Items
-}
-
-// SetItems sets the value of Items.
-func (s *InventoryGetInventoryRemovedOK) SetItems(val []InventoryGetInventoryRemovedOKItemsItem) {
-	s.Items = val
-}
-
-type InventoryGetInventoryRemovedOKItemsItem struct {
-	// Stopped: the person stopped its osquery agent with it.
-	Agent InventoryGetInventoryRemovedOKItemsItemAgent `json:"agent"`
-	ID    string                                       `json:"id"`
-	// What keeps it out: its burned-in MACs, its addresses when it had none, an agent enrolment on a
-	// shared token.
-	Identifiers int `json:"identifiers"`
-	// Its main address then.
-	IP NilString `json:"ip"`
-	// The device as Devices named it when it was removed.
-	Name      string    `json:"name"`
-	RemovedAt time.Time `json:"removed_at"`
-	RemovedBy string    `json:"removed_by"`
-}
-
-// GetAgent returns the value of Agent.
-func (s *InventoryGetInventoryRemovedOKItemsItem) GetAgent() InventoryGetInventoryRemovedOKItemsItemAgent {
-	return s.Agent
-}
-
-// GetID returns the value of ID.
-func (s *InventoryGetInventoryRemovedOKItemsItem) GetID() string {
-	return s.ID
-}
-
-// GetIdentifiers returns the value of Identifiers.
-func (s *InventoryGetInventoryRemovedOKItemsItem) GetIdentifiers() int {
-	return s.Identifiers
-}
-
-// GetIP returns the value of IP.
-func (s *InventoryGetInventoryRemovedOKItemsItem) GetIP() NilString {
-	return s.IP
-}
-
-// GetName returns the value of Name.
-func (s *InventoryGetInventoryRemovedOKItemsItem) GetName() string {
-	return s.Name
-}
-
-// GetRemovedAt returns the value of RemovedAt.
-func (s *InventoryGetInventoryRemovedOKItemsItem) GetRemovedAt() time.Time {
-	return s.RemovedAt
-}
-
-// GetRemovedBy returns the value of RemovedBy.
-func (s *InventoryGetInventoryRemovedOKItemsItem) GetRemovedBy() string {
-	return s.RemovedBy
-}
-
-// SetAgent sets the value of Agent.
-func (s *InventoryGetInventoryRemovedOKItemsItem) SetAgent(val InventoryGetInventoryRemovedOKItemsItemAgent) {
-	s.Agent = val
-}
-
-// SetID sets the value of ID.
-func (s *InventoryGetInventoryRemovedOKItemsItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetIdentifiers sets the value of Identifiers.
-func (s *InventoryGetInventoryRemovedOKItemsItem) SetIdentifiers(val int) {
-	s.Identifiers = val
-}
-
-// SetIP sets the value of IP.
-func (s *InventoryGetInventoryRemovedOKItemsItem) SetIP(val NilString) {
-	s.IP = val
-}
-
-// SetName sets the value of Name.
-func (s *InventoryGetInventoryRemovedOKItemsItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetRemovedAt sets the value of RemovedAt.
-func (s *InventoryGetInventoryRemovedOKItemsItem) SetRemovedAt(val time.Time) {
-	s.RemovedAt = val
-}
-
-// SetRemovedBy sets the value of RemovedBy.
-func (s *InventoryGetInventoryRemovedOKItemsItem) SetRemovedBy(val string) {
-	s.RemovedBy = val
-}
-
-// Stopped: the person stopped its osquery agent with it.
-type InventoryGetInventoryRemovedOKItemsItemAgent string
-
-const (
-	InventoryGetInventoryRemovedOKItemsItemAgentNone    InventoryGetInventoryRemovedOKItemsItemAgent = "none"
-	InventoryGetInventoryRemovedOKItemsItemAgentStopped InventoryGetInventoryRemovedOKItemsItemAgent = "stopped"
-)
-
-// AllValues returns all InventoryGetInventoryRemovedOKItemsItemAgent values.
-func (InventoryGetInventoryRemovedOKItemsItemAgent) AllValues() []InventoryGetInventoryRemovedOKItemsItemAgent {
-	return []InventoryGetInventoryRemovedOKItemsItemAgent{
-		InventoryGetInventoryRemovedOKItemsItemAgentNone,
-		InventoryGetInventoryRemovedOKItemsItemAgentStopped,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s InventoryGetInventoryRemovedOKItemsItemAgent) MarshalText() ([]byte, error) {
-	switch s {
-	case InventoryGetInventoryRemovedOKItemsItemAgentNone:
-		return []byte(s), nil
-	case InventoryGetInventoryRemovedOKItemsItemAgentStopped:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *InventoryGetInventoryRemovedOKItemsItemAgent) UnmarshalText(data []byte) error {
-	switch InventoryGetInventoryRemovedOKItemsItemAgent(data) {
-	case InventoryGetInventoryRemovedOKItemsItemAgentNone:
-		*s = InventoryGetInventoryRemovedOKItemsItemAgentNone
-		return nil
-	case InventoryGetInventoryRemovedOKItemsItemAgentStopped:
-		*s = InventoryGetInventoryRemovedOKItemsItemAgentStopped
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

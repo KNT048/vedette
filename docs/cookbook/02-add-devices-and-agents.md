@@ -18,7 +18,7 @@
 
    ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (only when you confirmed scanning) ⑤ Sources: Scan, Passive (listening), Manual, SNMP, osquery…
 
-2. **Add what the sensor found.** Open **Not added**. Press **Add device** on yours, or **Ignore** on a device you know but need not watch (it moves to the ignored list). A device you do not recognise can be removed from the list (**More → Remove from list** on its page): discovery then keeps it out, and it waits under **Removed** in **Not added** in case you want it back. **Add all** takes them all.
+2. **Add what the sensor found.** Open **Not added**. Press **Add device** on yours, or **Ignore** on a device you know but need not watch (it moves to the ignored list). A device you do not recognise can be removed from the list (**More → Remove from list** on its page). Removing deletes it and what Vedette knows about it, and nothing keeps it out: if it is seen again, it comes back under **Not added** as a new device. For a device that is still on your network and that you do not want to watch, use **Ignore** instead. **Add all** takes them all.
 
    ![The Not added tab](images/02-to-review.webp)
 

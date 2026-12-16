@@ -538,11 +538,12 @@ func deviceQuestions(a Asset, m MatchResult) []Question {
 }
 
 // nothingToCheck says the matcher has nothing to match device a by: no software line (a row a person said is not installed is none),
-// no network OS it states as a line (deviceLines), and no OS its agent, SNMP or LLDP states or a person set. A network scan's
+// no network OS it states as a line (deviceLines), and no OS its agent or SNMP states, it announces on its vendor's card (StatedOS:
+// inventory gives no passive family hint there) or a person set. A network scan's
 // fingerprint guess (Asset.OS alone) is matched against nothing. Such a device has no finding whatever it runs (a firewall whose SNMP
 // read fails and whose scan sees an SSH port only), so its empty list must not read as safe: the queue asks for what runs there.
 func nothingToCheck(a Asset) bool {
-	return len(deviceLines(a)) == 0 && a.StatedOS == "" && a.SNMPOS == "" && a.AgentOS == "" && a.ManualOS == ""
+	return len(deviceLines(a)) == 0 && len(a.StatedOS) == 0 && a.SNMPOS == "" && a.AgentOS == "" && a.ManualOS == ""
 }
 
 // questionsOfMatch is the device's questions as a match gives them: one version_needed per software line that has no version Vedette

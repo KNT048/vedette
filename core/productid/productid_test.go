@@ -244,23 +244,129 @@ func TestCuratedProductsResolve(t *testing.T) {
 	}
 }
 
-// The OS a network device states is a product of the catalogue with the exploited-list keys of network-os.json.
+// The OS a network device states is a product of the catalogue with the exploited-list keys of network-os.json, and the card its own
+// announcement must come with.
 func TestStatedOS(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ text, key, version, lldp string }{
-		{"JUNOS 15.1R7.9", "juniper|junos os", "15.1R7.9", "Juniper Networks"},
-		{"FortiOS 7.0.1", "fortinet|fortios", "7.0.1", ""},
+	for _, c := range []struct {
+		text, key, version string
+		cards              []string
+	}{
+		{"JUNOS 15.1R7.9", "juniper|junos os", "15.1R7.9", []string{"Juniper Networks"}},
+		{"FortiOS 7.0.1", "fortinet|fortios", "7.0.1", nil},
+		{"RouterOS 7.25.2", Key("MikroTik", "RouterOS"), "7.25.2", []string{"Routerboard.com"}},
+		{"Cisco IOS XR 6.6.3", "cisco|ios xr", "6.6.3", []string{"Cisco Systems, Inc", "Cisco Systems Inc"}},
+		{"Arista EOS 4.28.6.1M", "arista|eos", "4.28.6.1M", []string{"Arista Networks", "Arista Networks, Inc.", "Arista Network, Inc."}},
 	} {
-		p, v, lldp, ok := StatedOS(c.text)
-		if !ok || p.Key != c.key || v != c.version || lldp != c.lldp {
-			t.Fatalf("%q: %q %q %q %v", c.text, p.Key, v, lldp, ok)
+		st, ok := ReadStatement(c.text)
+		if !ok || st.Product.Key != c.key || st.Version != c.version || !slices.Equal(st.CardOUIs, c.cards) {
+			t.Fatalf("%q: %q %q %q %v", c.text, st.Product.Key, st.Version, st.CardOUIs, ok)
 		}
-		q, ok := ByKey(p.Key)
-		if !ok || !slices.Contains(q.KEV, p.Key) || c.key == "fortinet|fortios" && !slices.Contains(q.KEV, "fortinet|multiple products") {
+		q, ok := ByKey(st.Product.Key)
+		if !ok || !slices.Contains(q.KEV, st.Product.Key) || c.key == "fortinet|fortios" && !slices.Contains(q.KEV, "fortinet|multiple products") {
 			t.Fatalf("%q: ByKey %v %v", c.text, q.KEV, ok)
 		}
 	}
-	if _, _, _, ok := StatedOS("Linux 4.15 - 5.19"); ok {
+	if _, ok := ReadStatement("Linux 4.15 - 5.19"); ok {
 		t.Fatal("a fingerprint is no statement")
+	}
+}
+
+// A device's own announcement counts only on a card whose maker its row names, read from the card a sighting confirmed at its address.
+func TestStatement_OnCard(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		os, mac string
+		want    bool
+	}{
+		{"JUNOS 15.1R7.9", "3c:8a:b0:9c:85:ff", true},
+		{"JUNOS 15.1R7.9", "3C:8A:B0:9C:85:FF", true},
+		{"JUNOS 15.1R7.9", "00:0c:29:9c:85:ff", false}, // another maker's card
+		{"JUNOS 15.1R7.9", "3e:8a:b0:9c:85:ff", false}, // a private MAC has no maker
+		{"JUNOS 15.1R7.9", "", false},                  // no card confirmed at the address
+		{"JUNOS 15.1R7.9", "not a mac", false},
+		{"RouterOS 7.25.2", "48:a9:8a:00:00:01", true},  // Routerboard.com
+		{"RouterOS 7.25.2", "3c:8a:b0:9c:85:ff", false}, // a Juniper card does not vouch for RouterOS
+		{"Cisco IOS XR 6.6.3", "00:00:0c:12:34:56", true},
+		{"Arista EOS 4.28.6.1M", "00:1c:73:12:34:56", true},
+		{"FortiOS 7.0.1", "00:09:0f:aa:bb:cc", false}, // a row without card_ouis: SNMP only
+	} {
+		st, ok := ReadStatement(c.os)
+		if !ok {
+			t.Fatalf("%q does not read", c.os)
+		}
+		if got := st.OnCard(c.mac); got != c.want {
+			t.Errorf("%q on %q = %v, want %v", c.os, c.mac, got, c.want)
+		}
+	}
+	if CardVouches(nil, "3c:8a:b0:9c:85:ff") || !CardVouches([]string{"juniper networks"}, "3c:8a:b0:9c:85:ff") {
+		t.Error("CardVouches: an empty list vouches for nothing; names compare without case")
+	}
+}
+
+// Two statements order only under one row and its scheme: the lowest of a device's announcements is picked with it.
+func TestStatement_Compare(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		a, b string
+		want int
+		ok   bool
+	}{
+		{"RouterOS 7.25.2", "RouterOS 7.25.10", -1, true},
+		{"RouterOS 7.25", "RouterOS 7.25.0", 0, true},
+		{"RouterOS 6.49.10", "RouterOS 7.1", -1, true},
+		{"RouterOS 7.14rc1", "RouterOS 7.14", 0, false}, // not of the scheme
+		{"Arista EOS 4.28.6.1M", "Arista EOS 4.28.10M", -1, true},
+		{"Arista EOS 4.28.6.1M", "Arista EOS 4.28.6.1M", 0, true},
+		{"Cisco IOS XR 7.0.2", "Cisco IOS XR 6.6.3", 1, true},
+		{"Cisco IOS XE 17.3.1a", "Cisco IOS XE 17.3.1", 1, true},
+		{"JUNOS 15.1R7.9", "JUNOS 15.1R6.7", 1, true},
+		{"JUNOS 15.1R7-S2", "JUNOS 15.1R7.9", 1, true},
+		{"JUNOS 21.4R3", "JUNOS 15.1R7.9", 1, true},
+		{"JUNOS 15.1R7.9", "JUNOS 15.1X49-D200", 0, false}, // two trains of one release
+		{"JUNOS 15.1R7.9", "RouterOS 7.25.2", 0, false},    // two rows
+		{"Cisco IOS 15.2(4)M3", "Cisco IOS 15.2(5)E", 0, false},
+	} {
+		a, okA := ReadStatement(c.a)
+		b, okB := ReadStatement(c.b)
+		if !okA || !okB {
+			t.Fatalf("%q or %q does not read", c.a, c.b)
+		}
+		if got, ok := a.Compare(b); ok != c.ok || ok && got != c.want {
+			t.Errorf("%q vs %q = %d %v, want %d %v", c.a, c.b, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+// A statement's group is its product, and for Junos its train: the versions that order against each other as one OS. A stored line's
+// product and version give the same group, which names no row by its place (it is stored).
+func TestStatement_Group(t *testing.T) {
+	t.Parallel()
+	group := func(text string) string {
+		t.Helper()
+		st, ok := ReadStatement(text)
+		if !ok {
+			t.Fatalf("%q does not read", text)
+		}
+		return st.Group()
+	}
+	if group("JUNOS 15.1R7.9") != group("JUNOS 12.3R12.4") || group("JUNOS 15.1R7.9") == group("JUNOS 15.1X49-D200") ||
+		group("Cisco IOS XE 17.3.1") != group("Cisco IOS XE 17.9.4") || group("Cisco IOS XE 17.3.1") == group("Cisco IOS XR 7.3.2") {
+		t.Error("groups: one per product, one per Junos train")
+	}
+	if g := group("JUNOS 15.1X49-D200"); g != "juniper|junos os/x49" {
+		t.Errorf("Junos X49 group %q", g)
+	}
+	for _, c := range []struct{ key, version, like string }{
+		{"juniper|junos os", "15.1R7.9", "JUNOS 15.1R7.9"},
+		{"juniper|junos os", "15.1X49-D200", "JUNOS 15.1X49-D200"},
+		{"cisco|ios xe", "17.9.4", "Cisco IOS XE 17.3.1"},
+	} {
+		if g, ok := GroupOf(c.key, c.version); !ok || g != group(c.like) {
+			t.Errorf("GroupOf(%q, %q) = %q %v, want %q", c.key, c.version, g, ok, group(c.like))
+		}
+	}
+	if _, ok := GroupOf("fortinet|fortigate", "7.0.1"); ok {
+		t.Error("a product of no row has no group")
 	}
 }

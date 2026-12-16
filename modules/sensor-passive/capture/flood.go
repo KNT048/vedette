@@ -55,6 +55,8 @@ func MaxConfidence(f observe.Field, value string) (limit float64, ok bool) {
 		return ConfStatedIP, true
 	case observe.IntendedIP:
 		return ConfIntendedIP, true
+	case observe.Refused:
+		return ConfRefused, true
 	}
 	return ConfMDNSIotKind, true
 }
@@ -78,6 +80,8 @@ func UsefulValue(f observe.Field, v string) bool {
 		return !idName.MatchString(l)
 	case observe.Model:
 		return strings.ContainsFunc(v, unicode.IsLetter)
+	case observe.Refused: // names the attribute field whose value was dropped
+		return observe.AttributeField(observe.Field(v))
 	}
 	return true
 }
@@ -168,17 +172,16 @@ func (f *FloodBudget) Decide(claims []Claim, now time.Time) []Verdict {
 		// the value must fit the device's values of this field, and a device that says an address must fit its addresses
 		fits := func(si int, text string) (ok bool, record func()) {
 			h := hashOf(b, text)
-			var have []uint64
+			var have, carried []uint64
 			if el, ok := b.index[m]; ok {
 				if k := el.Value.(*known); k.vals != nil {
-					if fb := &k.vals[si]; fb.n > 0 && now.Sub(fb.start) < valueWindow {
-						have = fb.h[:fb.n]
-					}
+					cur := k.vals[si].rolled(now) // as allowSlot will read it: a value of the last window passes again (rolled)
+					have, carried = cur.h[:cur.n], cur.prev[:cur.np]
 				}
 			}
 			mine := added[slot{m, si}]
 			switch {
-			case contains(have, h), contains(mine, h):
+			case contains(have, h), contains(carried, h), contains(mine, h):
 				return true, func() {}
 			case len(have)+len(mine) < maxNewValuesPerHour:
 				return true, func() { added[slot{m, si}] = append(added[slot{m, si}], h) }
@@ -222,6 +225,27 @@ func contains(s []uint64, h uint64) bool {
 		}
 	}
 	return false
+}
+
+// RefusalDue says whether a value of the claim's field that Decide did not pass (an admitted device over its new-value budget) is the
+// first refusal of the device and field in this window not recorded yet: core records a mark (observe.Refused) for it. It records
+// nothing (as Decide); RefusalRecorded does, once the mark is in the store.
+func (f *FloodBudget) RefusalDue(c Claim, now time.Time) bool {
+	m, ok := claimKey(c)
+	if !ok || c.MAC == "" || !observe.AttributeField(c.Field) {
+		return false
+	}
+	f.b.mu.Lock()
+	_, known := f.b.index[m]
+	f.b.mu.Unlock()
+	return !known || f.b.refusal(m, c.Field, now, false) // a device Decide admitted in this very call has no budget yet
+}
+
+// RefusalRecorded records that core stored the refusal mark of the claim's device and field in this window.
+func (f *FloodBudget) RefusalRecorded(c Claim, now time.Time) {
+	if m, ok := claimKey(c); ok && c.MAC != "" && observe.AttributeField(c.Field) {
+		f.b.refusal(m, c.Field, now, true)
+	}
 }
 
 // Commit records the devices and values Decide allowed for the same claims at the same time.

@@ -4,14 +4,12 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"net"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
-	"github.com/knt048/vedette/content/oui"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -29,9 +27,10 @@ const (
 )
 
 // Which statement counts (review r1 H1, L1 of #919): the device's answer to Vedette's own SNMP read of its address (Asset.SNMPOS)
-// always, and it always wins: an LLDP frame can carry another device's MAC as its chassis id. Only a row with lldp_oui also
-// reads an LLDP statement (Asset.StatedOS), and only when the device gave no SNMP answer and its network card is that vendor's
-// (lldpCard).
+// always, and it always wins: an LLDP, CDP or MNDP frame can carry another device's MAC. Only a row with card_ouis also reads the
+// device's own announcements (Asset.StatedOS: inventory gives every OS it announced, each at the lowest version announced within 24
+// hours of its newest announcement, so a forged newer version or a forged other OS closes nothing), and only when the device gave no SNMP answer and the card a sighting
+// confirmed at its address (Asset.MAC) is one that row's vendor made (productid.CardVouches; no confirmed card: never).
 
 // osRow is one row of network-os.json.
 type osRow struct {
@@ -40,10 +39,13 @@ type osRow struct {
 	Product   string   `json:"product"`
 	CPE       string   `json:"cpe"` // part:vendor:product, "o:fortinet:fortios"
 	Statement string   `json:"statement"`
-	LLDPOUI   string   `json:"lldp_oui"` // the IEEE vendor of the card an LLDP statement must come with; "" = SNMP only
-	Scheme    string   `json:"scheme"`
-	KevKeys   []string `json:"kev_keys"`
-	re        *regexp.Regexp
+	CardOUIs  []string `json:"card_ouis"` // the IEEE organisation names of the card the device's announcement must come with; nil = SNMP only
+	// ClosedPlatform: the OS hosts no container or other system behind its management address, so its statement also says what a
+	// service a scan sees on the device runs on (networkStated).
+	ClosedPlatform bool     `json:"closed_platform"`
+	Scheme         string   `json:"scheme"`
+	KevKeys        []string `json:"kev_keys"`
+	re             *regexp.Regexp
 }
 
 var osRows, osRowsErr = loadNetworkOS(catalogdata.NetworkOS)
@@ -73,6 +75,9 @@ func loadNetworkOS(data []byte) ([]osRow, error) {
 		}
 		if r.Display == "" || r.Vendor == "" || r.Product == "" || len(r.KevKeys) == 0 {
 			return out, fmt.Errorf("network-os.json %q: display, vendor, product and kev_keys are required", r.Display)
+		}
+		if r.ClosedPlatform && (len(platformsIn(r.Display)) != 1 || junosEvolved.MatchString(r.Display)) {
+			return out, fmt.Errorf("network-os.json %q: a closed platform's display names one system of core/platformid", r.Display)
 		}
 		for i, k := range r.KevKeys {
 			r.KevKeys[i] = productid.NormalizeKey(k)
@@ -249,7 +254,7 @@ func (d osRow) reads(ver string) bool {
 		_, ok := junosParse(ver)
 		return ok
 	case schemeDotted:
-		ver = OSVersion(ver)
+		ver = strings.ToLower(OSVersion(ver)) // Arista's "4.28.6.1M", as dottedDecide reads it
 		return dottedRe.MatchString(ver) && versionKnown(ver)
 	}
 	return false
@@ -270,55 +275,76 @@ func multiKey(k string) bool {
 // osSoftwareID is the software id of the row a device's own OS gives (deviceSoftware): no inventory row has it.
 func osSoftwareID(assetID string) string { return "os:" + assetID }
 
-// deviceOS is the row the OS the device states gives (network-os.json): its first row whose statement is the whole value the
-// device states, through the source the row allows (from). Never nmap's OS guess: "Juniper Junos OS 12.1 - 15.1" or
-// "Juniper JUNOS 10.4R1.9 (EX4200 switch)" are not statements, even when they won the device's OS field (review M2 of #703).
-// orderable is false when the row's scheme cannot order the version (scheme none, or a version it does not read, "7.14rc1"):
-// that row is never compared, only listed (MatchResult.NotComparable). ok is false when the device states no such OS, when its
-// own agent reports another OS (the agent's reading wins), or when a row a person, an agent or a scan recorded for the OS
-// decides instead: one keyed to it with a version the scheme reads, or, for a version that is not orderable, any one keyed to
-// it (it gives what it gives today).
+// deviceOS is the row the OS the device states gives (network-os.json): of its statements (statedTexts: its SNMP answer, else its
+// announcements on the row's card), the first one a row reads whose OS has no recorded row deciding instead, through the source the
+// row allows. Never nmap's OS guess: "Juniper Junos OS 12.1 - 15.1" or "Juniper JUNOS 10.4R1.9 (EX4200 switch)" are not statements,
+// even when they won the device's OS field (review M2 of #703). orderable is false when the row's scheme cannot order the version
+// (scheme none, or a version it does not read, "7.14rc1"): that row is never compared, only listed (MatchResult.NotComparable). ok is
+// false when the device states no such OS, when its own agent reports another OS (the agent's reading wins), or when a row a person,
+// an agent or a scan recorded for each OS decides instead: one keyed to it with a version the scheme reads, or, for a version that is
+// not orderable, any one keyed to it (it gives what it gives today). Inventory writes every announced OS as a line of its own
+// (syncStatedOS), so on a real device each is a recorded row; this row stands in only where none is.
 func deviceOS(a Asset) (os Software, orderable, ok bool) {
 	for _, d := range osRows {
-		text := statedText(a, d)
-		m := d.re.FindStringSubmatch(text)
-		if m == nil {
-			continue
-		}
-		if a.AgentOS != "" && !d.re.MatchString(a.AgentOS) {
-			return Software{}, false, false
-		}
-		orderable = d.reads(m[1])
-		for _, s := range a.Software {
-			if slices.ContainsFunc(s.KevKeys, d.own) && versionGiven(s.Version) && (!orderable || d.reads(s.Version)) {
-				return Software{}, false, false // "15.1" or "JUNOS 15.1R7.9" typed by a person is not a Junos version: the stated one decides (review L2)
+		for _, st := range statedTexts(a, d) {
+			m := d.re.FindStringSubmatch(st.OS)
+			if m == nil {
+				continue
 			}
+			if a.AgentOS != "" && !d.re.MatchString(a.AgentOS) {
+				return Software{}, false, false
+			}
+			orderable = d.reads(m[1])
+			if slices.ContainsFunc(a.Software, func(s Software) bool {
+				// "15.1" or "JUNOS 15.1R7.9" typed by a person is not a Junos version: the stated one decides (review L2)
+				return slices.ContainsFunc(s.KevKeys, d.own) && versionGiven(s.Version) && (!orderable || d.reads(s.Version))
+			}) {
+				continue // this OS has its recorded row; another stated OS may not
+			}
+			os = Software{ID: osSoftwareID(a.ID), Display: d.Display, Vendor: d.Vendor, Product: d.Product, Version: m[1],
+				KevKeys: slices.Clone(d.KevKeys), CPE: d.cpe23(), stated: true, SeenAt: st.At}
+			if st.snmp {
+				os.Source = "snmp" // the device's own SNMP answer (platformOS, knownVersion); an announced OS keeps no source
+			}
+			return os, orderable, true
 		}
-		os = Software{ID: osSoftwareID(a.ID), Display: d.Display, Vendor: d.Vendor, Product: d.Product, Version: m[1],
-			KevKeys: slices.Clone(d.KevKeys), CPE: d.cpe23(), stated: true}
-		os.SeenAt = a.StatedOSAt
-		if a.SNMPOS != "" && text == a.SNMPOS {
-			os.Source = "snmp" // the device's own SNMP answer (platformOS, knownVersion); an LLDP-stated Junos keeps no source
-			os.SeenAt = a.SNMPOSAt
-		}
-		return os, orderable, true
 	}
 	return Software{}, false, false
 }
 
-// statedText is what the device states about its OS that row d may read: its answer to Vedette's own SNMP read always, else, for a
-// row with lldp_oui, its LLDP statement when its network card is that vendor's (lldpCard).
-func statedText(a Asset, d osRow) string {
-	if a.SNMPOS == "" && d.LLDPOUI != "" && lldpCard(a.MAC, d.LLDPOUI) {
-		return a.StatedOS
-	}
-	return a.SNMPOS
+// statedText is one statement of the device's OS that a row may read, with when it was made and whether it is its SNMP answer.
+type statedText struct {
+	Announcement
+	snmp bool
 }
 
-// statedRow says row s holds the very release of the network OS the device states about itself (statedText, as deviceOS reads it):
-// a row of that OS (its KEV key or its CPE's product) whose version is the stated one, while no agent of the device reports another
-// OS. The passive sensor writes the release of a switch's LLDP statement as a row of its own ("JUNOS 15.1R7.9" gives Junos OS
-// 15.1R7.9); that row, not deviceOS's, is then the one compared, and its version is the device's own word, not a banner's.
+// statedTexts are the statements of the device's OS that row d may read: its answer to Vedette's own SNMP read always, and alone; else,
+// for a row with card_ouis, every announcement of the device when the card a sighting confirmed at its address is that vendor's
+// (cardSays).
+func statedTexts(a Asset, d osRow) []statedText {
+	if a.SNMPOS != "" {
+		return []statedText{{Announcement: Announcement{OS: a.SNMPOS, At: a.SNMPOSAt}, snmp: true}}
+	}
+	if !cardSays(a, d) {
+		return nil
+	}
+	out := make([]statedText, 0, len(a.StatedOS))
+	for _, s := range a.StatedOS {
+		out = append(out, statedText{Announcement: s})
+	}
+	return out
+}
+
+// cardSays says whether the device's own announcements of its OS (LLDP, CDP, MNDP: Asset.StatedOS) count for row d: the card a
+// sighting confirmed at its address (Asset.MAC, inventory ip_mac) is one the row's vendor made. A device without a confirmed card (no
+// address, or one a frame only stated) never counts: a frame names any MAC it likes, and only a card at a confirmed address is the
+// device itself. A frame forged with another device's MAC lands on that device, whose card the vendor did not make.
+func cardSays(a Asset, d osRow) bool { return productid.CardVouches(d.CardOUIs, a.MAC) }
+
+// statedRow says row s holds the very release of a network OS the device states about itself (statedTexts, as deviceOS reads them):
+// a row of that OS (its KEV key or its CPE's product) whose version is a stated one, while no agent of the device reports another
+// OS. Inventory writes the release of each announced OS as a line of its own ("JUNOS 15.1R7.9" gives Junos OS 15.1R7.9); that row,
+// not deviceOS's, is then the one compared, and its version is the device's own word, not a banner's.
 func statedRow(a Asset, s Software) bool {
 	ver := strings.TrimSpace(s.Version)
 	if ver == "" {
@@ -332,12 +358,13 @@ func statedRow(a Asset, s Software) bool {
 		if !slices.ContainsFunc(s.KevKeys, d.own) && (id == "" || !strings.EqualFold(id, d.CPE)) {
 			continue
 		}
-		m := d.re.FindStringSubmatch(statedText(a, d))
-		if m == nil || a.AgentOS != "" && !d.re.MatchString(a.AgentOS) {
+		if a.AgentOS != "" && !d.re.MatchString(a.AgentOS) {
 			continue
 		}
-		if strings.EqualFold(m[1], ver) {
-			return true
+		for _, st := range statedTexts(a, d) {
+			if m := d.re.FindStringSubmatch(st.OS); m != nil && strings.EqualFold(m[1], ver) {
+				return true
+			}
 		}
 	}
 	return false
@@ -357,7 +384,7 @@ func cpeProductID(c CPE) string {
 // withStated is rows with every row that holds the release the device states (statedRow) marked as its own word (Software.stated).
 // rows itself is never changed: a marked copy comes back when one is marked.
 func withStated(a Asset, rows []Software) []Software {
-	if a.SNMPOS == "" && a.StatedOS == "" {
+	if a.SNMPOS == "" && len(a.StatedOS) == 0 {
 		return rows
 	}
 	var out []Software
@@ -409,22 +436,6 @@ func deviceOSSoftware(a Asset) []Software {
 		return out
 	}
 	return append(out, os)
-}
-
-// lldpCard says whether an LLDP statement counts for the device: its MAC at its address (Asset.MAC) has an IEEE OUI of vendor,
-// or it has none: a device known only through LLDP frames (no address, so no MAC at one) is the frame's own record, where a forged
-// frame makes a device that is not there but silences nothing; a frame forged with another device's MAC as its chassis id lands on
-// that device, whose card the vendor did not make.
-func lldpCard(mac, vendor string) bool {
-	if mac == "" {
-		return true
-	}
-	hw, err := net.ParseMAC(mac)
-	if err != nil || len(hw) != 6 {
-		return false
-	}
-	v, ok := oui.Lookup([6]byte(hw))
-	return ok && v == vendor
 }
 
 // NotComparable is an exploited CVE of the network OS a device states whose version Vedette cannot order against NVD's (#910

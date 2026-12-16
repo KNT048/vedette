@@ -130,8 +130,8 @@ func readingRank(r Reading) int {
 	case "snmp":
 		return 5
 	case "passive":
-		if r.Instance == instanceOS {
-			return 5 // the OS a device states over LLDP on its own vendor's card
+		if statedInstance(r.Instance) {
+			return 5 // the OS a device announces on its own vendor's card (LLDP, CDP, MNDP)
 		}
 		return 2
 	case "nmap", "scan":

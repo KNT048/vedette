@@ -20,6 +20,7 @@ const (
 	maxKnown            = 50000           // devices remembered as reported (LRU)
 	maxFirstSightings   = 20000           // slots of the ring of first sightings (FIFO)
 	maxNewValuesPerHour = 4               // per known MAC and field: new values the sensor passes on in an hour
+	maxCarried          = 4               // per known MAC and field: values of the last hour passed on again without a slot
 	valueWindow         = time.Hour       // the window of maxNewValuesPerHour
 	maxFields           = 6               // the attribute fields of observe.Field (not the address claims)
 	ipSlot              = maxFields       // the slot after them: the distinct addresses of a device (maxNewValuesPerHour an hour too)
@@ -60,11 +61,58 @@ type known struct {
 }
 
 // fieldBudget counts the distinct values of one field of one MAC in the current window. Values are kept as keyed
-// hashes (8 bytes each, seed chosen at start-up), not as text: 50,000 devices x 6 fields stay at a few megabytes.
+// hashes (8 bytes each, seed chosen at start-up), not as text: 50,000 devices x 7 slots stay at a few tens of megabytes.
+//
+// A value passed on in the previous window (prev: the values seen again in it first, oldest first, then its new ones) is passed on
+// again without a slot, so a device's steady value is never starved by a sender that spends the new-value budget at the start of
+// every window: once admitted, it stays admitted while the device keeps saying it. Only maxCarried are carried; the oldest win.
 type fieldBudget struct {
-	start time.Time
-	n     uint8
-	h     [maxNewValuesPerHour]uint64
+	start   time.Time
+	n       uint8
+	h       [maxNewValuesPerHour]uint64
+	np      uint8
+	prev    [maxCarried]uint64
+	again   uint8 // bit i: prev[i] was seen in this window
+	refused bool  // a refusal of this window was reported (refusal)
+}
+
+// rolled is fb as it stands at now: when its window has ended, a new window whose prev is what the ended one passed on.
+func (fb fieldBudget) rolled(now time.Time) fieldBudget {
+	if !fb.start.IsZero() && now.Sub(fb.start) < valueWindow { // a timestamp that goes back never ends a window
+		return fb
+	}
+	next := fieldBudget{start: now}
+	if fb.start.IsZero() || now.Sub(fb.start) >= 2*valueWindow { // no window just before this one: nothing is carried
+		return next
+	}
+	for i := range fb.np {
+		if fb.again&(1<<i) != 0 && next.np < maxCarried {
+			next.prev[next.np] = fb.prev[i]
+			next.np++
+		}
+	}
+	for _, h := range fb.h[:fb.n] {
+		if next.np < maxCarried {
+			next.prev[next.np] = h
+			next.np++
+		}
+	}
+	return next
+}
+
+// seen says whether h was passed on in this window (new) or in the last one (carried); i is its place in prev, -1 for a new one.
+func (fb *fieldBudget) seen(h uint64) (ok bool, i int) {
+	for _, x := range fb.h[:fb.n] {
+		if x == h {
+			return true, -1
+		}
+	}
+	for j := range fb.np {
+		if fb.prev[j] == h {
+			return true, int(j)
+		}
+	}
+	return false, -1
 }
 
 // deviceBook is the set of devices the sensor has already reported. It lives on the Service, so a new Engine
@@ -197,14 +245,13 @@ func (b *deviceBook) allowSlot(m mac, i int, value string, now time.Time) bool {
 		k.vals = new([budgetSlots]fieldBudget)
 	}
 	fb := &k.vals[i]
-	if fb.n == 0 || now.Sub(fb.start) >= valueWindow {
-		*fb = fieldBudget{start: now}
-	}
+	*fb = fb.rolled(now)
 	h := maphash.String(b.seed, value)
-	for _, x := range fb.h[:fb.n] {
-		if x == h {
-			return true
+	if ok, j := fb.seen(h); ok {
+		if j >= 0 {
+			fb.again |= 1 << j
 		}
+		return true
 	}
 	if int(fb.n) >= maxNewValuesPerHour {
 		return false
@@ -212,6 +259,54 @@ func (b *deviceBook) allowSlot(m mac, i int, value string, now time.Time) bool {
 	fb.h[fb.n] = h
 	fb.n++
 	return true
+}
+
+// refusal says whether a refusal of a value of field for the known device m in this window is the first one not reported yet: the
+// sensor reports one per window (observe.Refused), so the inventory knows a value of the device may have been lost. record false
+// only asks (core's Decide records nothing); record true also marks it reported. A report that is then lost (refusalLost) is
+// reported again at the next refusal of the window.
+func (b *deviceBook) refusal(m mac, field observe.Field, now time.Time, record bool) bool {
+	fb := b.refusalSlot(m, field)
+	if fb == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	*fb = fb.rolled(now)
+	if fb.refused {
+		return false
+	}
+	fb.refused = record
+	return true
+}
+
+// refusalLost says the refusal report of m and field in this window never reached core (the sensor's queue dropped it): the next
+// refusal of the window reports again.
+func (b *deviceBook) refusalLost(m mac, field observe.Field) {
+	if fb := b.refusalSlot(m, field); fb != nil {
+		b.mu.Lock()
+		fb.refused = false
+		b.mu.Unlock()
+	}
+}
+
+// refusalSlot is the budget of field for the known device m, nil when there is none (an unknown device, an address claim).
+func (b *deviceBook) refusalSlot(m mac, field observe.Field) *fieldBudget {
+	i := fieldIndex(field)
+	if i < 0 || i >= maxFields {
+		return nil
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	el, ok := b.index[m]
+	if !ok {
+		return nil
+	}
+	k := el.Value.(*known)
+	if k.vals == nil { // a device seeded as known, with no value yet
+		k.vals = new([budgetSlots]fieldBudget)
+	}
+	return &k.vals[i]
 }
 
 func fieldIndex(f observe.Field) int {

@@ -1166,7 +1166,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4b** The finding page's fixed version comes from the same rows as the match; a version is a fix only when it is outside
   every applicable range.
 - **INV-4c** Network device operating systems become software lines through one table, `content/catalog/network-os.json`. The
-  device page shows the OS the matcher decides on (`DeclaredOSRow`).
+  device page shows the OS the matcher decides on (`DeclaredOSRow`). Which statement a row reads (`statedText`): the device's answer
+  to Vedette's own SNMP read of its address (`Asset.SNMPOS`) always, and it wins; else, for a row with `card_ouis`, the device's own
+  announcements (`Asset.StatedOS`, a list: LLDP, CDP or MNDP, as inventory gives them: every OS the device announces, each at the
+  lowest orderable version announced within 24 hours of the newest announcement, and each a line of its own; inventory INV-44) only when the card a sighting confirmed at its address (`Asset.MAC`, inventory `ip_mac`)
+  is one that row's vendor made (`cardSays` → `productid.CardVouches`, the one card check inventory reads too). No confirmed card (no
+  address, or one a frame only stated) never counts. A row's `closed_platform` (Junos only) is a separate rule: only such an OS
+  stated over SNMP or by a person also rules other systems out for every row of the device (`networkStated`, INV-16); an announcement
+  never does (any host can send one, and a device whose own frames say nothing would take one forged frame for its OS). Each announced
+  OS marks the line that holds its version as the device's own word (`statedRow`); `deviceOS` stands in for the first one without a line.
+  `TestStatedCard_*`, `TestNetworkOS_*`.
 - **INV-4d** Questions are computed in the same match pass and written in the same transaction as the findings (`fnd_question`).
 - **INV-4e** `Reachability` sorts every exploited-list entry into the first class that explains whether it can reach a device; the
   result of each run is kept in `fnd_reach_run`.
@@ -1223,7 +1232,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   question whatever its kind, while it was given for the version the line runs (`answeredFor`): the CVE is not asked again under
   another kind nor in an `older_line` group; a CVE joining an answered `older_line` asks it again (`replaceQuestions`).
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
-  states as a line, no OS its agent, SNMP or LLDP states or a person set: `nothingToCheck`) has one `nothing_to_check` question. The
+  states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
+  set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS
+  "Android 17") is no such OS: it is matched against nothing. The
   queue shows it as a `device_unchecked` item (add its firmware, SNMP read access, or an agent) and the device badge counts it; it
   cannot be answered "not affected" and leaves once something says what runs there (`TestNothingToCheck_QueueBadgeAndAnswer`). Count
   test: `TestQueue_Count_ResidueByKindAndCause`.
@@ -1773,7 +1784,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestGateWindows_ReleasedAfterTheFixIsMicrosoftsReleaseData`.
 - **INV-16** `content/catalog/platform-limits.json` lists CVEs that affect a product only on some platforms. The list is kept by hand,
   so it proves nothing: a row whose evidence names no platform, or names only platforms the list says the CVE does not affect (the
-  device's own reading: agent OS, its SNMP answer; the software's version or banner; its package database), is a `platform` question
+  device's own reading: agent OS, its SNMP answer, a `closed_platform` OS stated over SNMP or set by a person for every row
+  (`networkStated`; never an LLDP, CDP or MNDP announcement); the software's version or banner; its package database), is a `platform` question
   (INV-16c, reason `platform_unknown`), never "not affected", never ruled out on the exposure page or the CVE page; its note says what
   the evidence names, and only a person's answer settles it (INV-16p). Once the platform is one the list names, the fixed versions per release
   come from the distribution's data, never copied by hand (INV-16d), and only they prove a release fixed (`shadowPlatformFixed`, a
@@ -1793,8 +1805,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   without version evidence, opens no finding and says so), computed by judging the row again as if the person had said it, stored
   with the question (`QuestionDetail.Answers`) and listed with its row of the possible list (`PossibleRow.choices`, kind platform or
   not_comparable of attribute platform only). What the box trusts about the line's system (`trustedPlatform`: the OS the device's
-  agent reports or a person set for an agent's row, the device's SNMP answer for an SNMP row, a Junos statement for any row, the
-  package database) chooses one answer with that evidence (`chosen`, `evidence`); never a banner; it closes nothing by itself. An
+  agent reports or a person set for an agent's row, the device's SNMP answer for an SNMP row, the statement of a `closed_platform`
+  network OS for any row (`networkStated`: Junos, over SNMP or set by a person, never announced, INV-4c), the package database) chooses one answer with that evidence (`chosen`, `evidence`); never a banner; it closes nothing by itself. An
   answer is a correction of the line in inventory (INV-60 there: `Software.Platform`, never the device's OS, kept across versions, set
   aside when the line's evidence or the device's OS moves). "Another system" for a scope (`PlatformSaid.rulesOut`) settles the pair: no
   finding, no question, no proof (the closing gate holds an open finding of it: a person's word about a platform is no proof); the

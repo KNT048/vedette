@@ -470,7 +470,7 @@ func (s *Service) giveBackSoftware(ctx context.Context, tx *sql.Tx, id, newID, a
 		}
 		for _, x := range list {
 			b, ok := brought(x.r.Source, x.r.Instance)
-			if !ok || x.r.Addr != "" || x.r.Source == "nmap" || x.r.Source == "scan" || x.r.Instance == instanceOS {
+			if !ok || x.r.Addr != "" || x.r.Source == "nmap" || x.r.Source == "scan" || statedInstance(x.r.Instance) {
 				continue
 			}
 			target, err := s.lineOf(ctx, tx, newID, lineIdentity{productKey: l.key, line: l.train, install: installOf(x.r.Source, x.r.Packaged, x.r.PkgSource, x.ev.meta),

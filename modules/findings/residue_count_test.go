@@ -350,7 +350,7 @@ func TestNothingToCheck_QueueBadgeAndAnswer(t *testing.T) {
 		want bool
 	}{
 		{"guess only", Asset{OS: "Fortinet FortiOS 6.x"}, true},
-		{"stated over LLDP", Asset{StatedOS: "FortiOS v7.2.8"}, false},
+		{"stated over LLDP", Asset{StatedOS: said("FortiOS v7.2.8")}, false},
 		{"SNMP", Asset{SNMPOS: "FortiGate-60F v7.2.8"}, false},
 		{"agent", Asset{AgentOS: "Ubuntu 24.04"}, false},
 		{"a person", Asset{ManualOS: "FortiOS 7.2"}, false},

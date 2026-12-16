@@ -263,12 +263,22 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 	}
 	verdicts := s.budget.Decide(claims, now)
 	refused := make([]bool, len(items))
-	var rec []int // indices into items that go to the inventory
+	var rec []int                   // indices into items that go to the inventory
+	var marks []observe.Observation // core's own refusals of a device's value, once a window (observe.Refused)
+	var markOf []capture.Claim      // the claim each mark is for: recorded in the budget only once the mark is stored
+	marked := map[[2]string]bool{}  // one mark per device and field in a batch
 	exhausted := 0
 	for i, k := range items {
 		if !verdicts[i].Pass {
 			rejected = append(rejected, sensorlink.Rejected{Index: k.index, Code: codeBudgetExhaused})
 			exhausted++
+			key := [2]string{k.obs.AssetHint.MAC, string(k.obs.Field)}
+			if verdicts[i].Admit && !marked[key] && s.budget.RefusalDue(k.claim, now) {
+				marked[key] = true
+				marks = append(marks, observe.Observation{AssetHint: observe.AssetHint{MAC: k.obs.AssetHint.MAC}, Field: observe.Refused,
+					Value: string(k.obs.Field), Source: observe.Passive, Confidence: capture.ConfRefused, SeenAt: k.obs.SeenAt})
+				markOf = append(markOf, k.claim)
+			}
 			continue
 		}
 		rec = append(rec, i)
@@ -282,16 +292,21 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 	}
 	// Record what is left; the inventory names an item it refuses and the rest goes in the same call.
 	recorded := slices.Clone(rec)
-	for len(rec) > 0 {
-		obs := make([]observe.Observation, len(rec))
+	for len(rec) > 0 || len(marks) > 0 {
+		obs := make([]observe.Observation, len(rec), len(rec)+len(marks))
 		for j, i := range rec {
 			obs[j] = items[i].obs
 		}
-		err := s.sink.Record(ctx, obs)
+		err := s.sink.Record(ctx, append(obs, marks...))
 		if err == nil {
 			break
 		}
 		var rj *observe.ErrRejected
+		if errors.As(err, &rj) && rj.Index >= len(rec) && rj.Index < len(rec)+len(marks) { // a mark of core's own: dropped
+			marks = slices.Delete(marks, rj.Index-len(rec), rj.Index-len(rec)+1)
+			markOf = slices.Delete(markOf, rj.Index-len(rec), rj.Index-len(rec)+1)
+			continue
+		}
 		if errors.As(err, &rj) && rj.Index >= 0 && rj.Index < len(rec) {
 			i := rec[rj.Index]
 			rejected = append(rejected, sensorlink.Rejected{Index: items[i].index, Code: codeRefused})
@@ -309,6 +324,9 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 		}
 	}
 	s.budget.Commit(cc, cv, now)
+	for _, c := range markOf { // stored: no other mark for these devices and fields in this window
+		s.budget.RefusalRecorded(c, now)
+	}
 	for _, i := range recorded {
 		if !refused[i] {
 			s.repeats.add(items[i].obs, now)
@@ -411,7 +429,7 @@ func checkItem(it sensorlink.ObservationItem, now time.Time) (observe.Observatio
 	if f == observe.MAC && (it.MAC == "" || it.Value != it.MAC) { // a MAC row says the MAC of the device it is about, nothing else
 		return o, codeInvalidItem
 	}
-	if observe.AddressField(f) && (it.MAC == "" || it.IP != "") { // an address claim is about a MAC, and never finds a device by address
+	if (observe.AddressField(f) || f == observe.Refused) && (it.MAC == "" || it.IP != "") { // about a MAC, never found by address
 		return o, codeInvalidItem
 	}
 	if n := len(it.Value); n < 1 || n > capture.MaxValueBytes || !capture.Printable(it.Value) || !capture.UsefulValue(f, it.Value) {

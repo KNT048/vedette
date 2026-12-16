@@ -1,69 +1,26 @@
 package inventory
 
 import (
-	"encoding/json"
-	"fmt"
-	"net"
-	"regexp"
-
-	catalogdata "github.com/knt048/vedette/content/catalog"
-	"github.com/knt048/vedette/content/oui"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/productid"
 )
 
 // What a device announces about itself ranks above what a scan guesses (INV-44). A switch's LLDP system description states its
 // OS with the exact release ("JUNOS 15.1R7.9"); nmap's OS fingerprint guesses a family and a range, and the guess can change
 // between two scans ("JUNOS 8.5 - 11.2", then "JUNOS 12"). So the OS ranking is: a person > the device's agent > its SNMP
-// answer > its LLDP statement > nmap's fingerprint > any other passive hint (a DHCP client's OS family).
+// answer > its own announcement (LLDP, CDP, MNDP) on its vendor's card > nmap's fingerprint > any other passive hint (a DHCP
+// client's OS family, a Windows browse announcement).
 //
-// An LLDP frame can carry another device's MAC as its chassis id, so a statement counts only when the device's own network card
-// is the stating vendor's: the rows of content/catalog/network-os.json with lldp_oui, the same rows and the same check the
-// findings matcher reads an LLDP statement with (findings networkos.go, lldpCard). A new vendor is one row of that data.
+// An LLDP, CDP or MNDP frame can carry another device's MAC, so a statement counts only when the device's own network card is the
+// stating vendor's: the rows of content/catalog/network-os.json with card_ouis, read with the one card check findings reads too
+// (core/productid Statement.OnCard). A new vendor is one row of that data.
 
-// lldpStatement is one OS an LLDP description may state, with the IEEE vendor its device's card must have.
-type lldpStatement struct {
-	re     *regexp.Regexp
-	vendor string
-}
-
-var lldpStatements = func() []lldpStatement {
-	var f struct {
-		OS []struct {
-			Statement string `json:"statement"`
-			LLDPOUI   string `json:"lldp_oui"`
-		} `json:"os"`
-	}
-	if err := json.Unmarshal(catalogdata.NetworkOS, &f); err != nil {
-		panic(fmt.Sprintf("inventory: network-os.json: %v", err)) // embedded data, checked by TestStatedOSReadsTheNetworkOSTable
-	}
-	var out []lldpStatement
-	for _, r := range f.OS {
-		if r.LLDPOUI == "" {
-			continue
-		}
-		out = append(out, lldpStatement{re: regexp.MustCompile(r.Statement), vendor: r.LLDPOUI})
-	}
-	return out
-}()
-
-// lldpStated says whether os, an OS a passive frame read from a device's LLDP description, is a statement the device's card
-// vouches for: it matches a row of network-os.json whose lldp_oui is the IEEE vendor of mac. No MAC, a private MAC or another
-// vendor's card: false.
+// lldpStated says whether os, an OS a passive frame read from a device's own announcement (LLDP, CDP, MNDP), is a statement the
+// device's card vouches for: it matches a row of network-os.json that names the IEEE maker of mac among its card_ouis. No MAC, a
+// private MAC or another vendor's card: false.
 func lldpStated(os, mac string) bool {
-	hw, err := net.ParseMAC(mac)
-	if err != nil || len(hw) != 6 {
-		return false
-	}
-	vendor, ok := oui.Lookup([6]byte(hw))
-	if !ok {
-		return false
-	}
-	for _, st := range lldpStatements {
-		if st.vendor == vendor && st.re.MatchString(os) {
-			return true
-		}
-	}
-	return false
+	st, ok := productid.ReadStatement(os)
+	return ok && st.OnCard(mac)
 }
 
 // The basis of a value, beside its source and confidence (contract.ts Observed.basis): how Vedette knows it.

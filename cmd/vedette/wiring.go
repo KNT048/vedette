@@ -338,13 +338,17 @@ func (a findingsInventory) MatchInput(ctx context.Context, assetID string) (find
 // findingsAsset is a device as the matcher reads it. The device page asks the matcher which OS a person's declared row gives it
 // (inventory Config.DeclaredOS, findings.DeclaredOSRow) through the same conversion.
 func findingsAsset(d inventory.MatchDevice) findings.Asset {
-	out := findings.Asset{ID: d.ID, Name: d.Name, OS: d.OS, Model: d.Model, StatedOS: d.StatedOS, AgentOS: d.AgentOS, SNMPOS: d.SNMPOS, SNMPModel: d.SNMPModel, MAC: d.MAC, ManualOS: d.ManualOS,
+	out := findings.Asset{ID: d.ID, Name: d.Name, OS: d.OS, Model: d.Model, AgentOS: d.AgentOS, SNMPOS: d.SNMPOS, SNMPModel: d.SNMPModel, MAC: d.MAC, ManualOS: d.ManualOS,
 		Software: make([]findings.Software, len(d.Software)), OSCorrection: d.OSCorrection, StaleCorrections: d.StaleCorrections}
 	for i, s := range d.Software {
 		out.Software[i] = findingsSoftware(s)
 	}
-	if t, err := time.Parse(time.RFC3339Nano, d.StatedOSAt); err == nil {
-		out.StatedOSAt = t
+	for _, a := range d.StatedOS { // every OS the device announces that counts, each its own (inventory announcedOS)
+		st := findings.Announcement{OS: a.OS}
+		if t, err := time.Parse(time.RFC3339Nano, a.At); err == nil {
+			st.At = t
+		}
+		out.StatedOS = append(out.StatedOS, st)
 	}
 	if t, err := time.Parse(time.RFC3339Nano, d.SNMPOSAt); err == nil {
 		out.SNMPOSAt = t

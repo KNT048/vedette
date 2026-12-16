@@ -77,6 +77,12 @@ func TestWiringLLDPJunosSwitchGetsItsFindings(t *testing.T) {
 		}
 		return out
 	}
+	// The switch answers ARP at its address: the card confirmed there is its own Juniper card, so its LLDP announcement counts
+	// (without a card confirmed at an address, none does).
+	if err := s.d.Inventory.Record(ctx, []observe.Observation{{AssetHint: observe.AssetHint{IP: netip.MustParseAddr("192.0.2.47"), MAC: mac},
+		Field: observe.MAC, Value: mac, Source: observe.Passive, Confidence: 0.9, SeenAt: time.Now().UTC()}}); err != nil {
+		t.Fatal(err)
+	}
 	// The usual LLDP order (review L5 of #703): the MAC and vendor first, the system description (model, OS) later.
 	record(observe.Passive, 0.6, map[observe.Field]string{observe.MAC: mac, observe.Vendor: "Juniper Networks", observe.Kind: "switch"})
 	if got := cves(); len(got) != 0 {
@@ -155,7 +161,31 @@ func junosSwitch(t *testing.T) (s *stack, cves []string, lldp func()) {
 	return s, cves, lldp
 }
 
-// The test switch. Its LLDP row holds the Junos findings (one marked a false positive by a person);
+// junosByPerson sets the OS of the device the switch's LLDP frames made (chassis base, no address) to its release, as a person
+// would: the frames alone count for matching only on a card confirmed at an address, so a person's OS is what gives this row its
+// Junos findings.
+func junosByPerson(t *testing.T, s *stack) {
+	t.Helper()
+	ctx := t.Context()
+	list, err := s.d.Inventory.Devices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := ""
+	for _, d := range list.Items {
+		if d.MAC != nil && *d.MAC == "3c:8a:b0:9c:85:80" {
+			id = d.ID
+		}
+	}
+	if id == "" {
+		t.Fatalf("no device of the LLDP frames in %+v", list.Items)
+	}
+	if err := s.d.Inventory.PatchDevice(ctx, "anna@acme.example", id, inventory.Patch{OS: ptrTo("JUNOS 15.1R7.9")}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The test switch. Its LLDP row holds the Junos findings (the OS a person set on it; one marked a false positive by a person);
 // when it joins the .47 device, the findings move with their status and nothing is created or announced again.
 func TestWiringJoinedSwitchKeepsItsFindings(t *testing.T) {
 	t.Parallel()
@@ -163,6 +193,10 @@ func TestWiringJoinedSwitchKeepsItsFindings(t *testing.T) {
 	ctx := t.Context()
 	const mgmt, ip = "3c:8a:b0:9c:85:ff", "10.142.0.47"
 	lldp()
+	if recs := s.boxFindings(ctx, ""); len(recs) != 0 {
+		t.Fatalf("an announcement without a card confirmed at an address: %d findings", len(recs))
+	}
+	junosByPerson(t, s)
 	recs := s.boxFindings(ctx, "")
 	if len(recs) != len(cves) {
 		t.Fatalf("findings of the LLDP row: %d", len(recs))
@@ -214,6 +248,7 @@ func TestWiringAFailedMoveKeepsTheFindings(t *testing.T) {
 	s, cves, lldp := junosSwitch(t)
 	ctx := t.Context()
 	lldp()
+	junosByPerson(t, s)
 	recs := s.boxFindings(ctx, "")
 	if len(recs) != len(cves) {
 		t.Fatalf("findings of the LLDP row: %d", len(recs))

@@ -15,7 +15,8 @@ import (
 //   - CVE-2023-36846: before 20.4, but CISA names "SRX Series" only: not on an EX.
 //   - CVE-2023-36851: rows from 21.2 on only, SRX: outside. CVE-2015-7755: ScreenOS, another product.
 func labEX4200() Asset {
-	return Asset{ID: "a-bjehktolua77qnpyk2vc6lbune", Name: "Juniper Networks EX4200-48T", OS: "JUNOS 15.1R7.9", StatedOS: "JUNOS 15.1R7.9", Model: "EX4200-48T"}
+	return Asset{ID: "a-bjehktolua77qnpyk2vc6lbune", Name: "Juniper Networks EX4200-48T", OS: "JUNOS 15.1R7.9", StatedOS: said("JUNOS 15.1R7.9"), Model: "EX4200-48T",
+		MAC: juniperCardID} // its own card, confirmed at its address: the LLDP statement counts
 }
 
 func matchedCVEs(ms []Match) []string {
@@ -74,7 +75,7 @@ func TestJunos_SeriesNamedByCISAFollowsTheModel(t *testing.T) {
 		{"ex2300-24t", "JUNOS 18.2R3.4", []string{"CVE-2020-1631", "CVE-2023-36844", "CVE-2023-36845", "CVE-2023-36847", "CVE-2025-21590"}},
 	} {
 		a := labEX4200()
-		a.Model, a.OS, a.StatedOS = tc.model, tc.os, tc.os
+		a.Model, a.OS, a.StatedOS = tc.model, tc.os, said(tc.os)
 		if got := matchedCVEs(MatchAsset(a, vulns, nil, t0).New); !slices.Equal(got, tc.want) {
 			t.Errorf("%q on %q: got %v, want %v", tc.model, tc.os, got, tc.want)
 		}
@@ -160,7 +161,7 @@ func TestJunos_DeviceOSForms(t *testing.T) {
 		{"Cisco IOS 15.2(4)M3", ""},
 		{"", ""},
 	} {
-		sws := deviceSoftware(Asset{ID: "a", StatedOS: tc.os})
+		sws := deviceSoftware(Asset{ID: "a", StatedOS: said(tc.os), MAC: juniperCardID})
 		got := ""
 		if len(sws) == 1 {
 			got = sws[0].Version
@@ -170,14 +171,14 @@ func TestJunos_DeviceOSForms(t *testing.T) {
 		}
 	}
 	// nmap's guess won the OS field: the OS the device itself stated still decides; the folded OS alone gives nothing.
-	if sws := deviceSoftware(Asset{ID: "a", OS: "Juniper JUNOS 10.4R1.9 (EX4200 switch)", StatedOS: "JUNOS 15.1R7.9"}); len(sws) != 1 || sws[0].Version != "15.1R7.9" {
+	if sws := deviceSoftware(Asset{ID: "a", OS: "Juniper JUNOS 10.4R1.9 (EX4200 switch)", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID}); len(sws) != 1 || sws[0].Version != "15.1R7.9" {
 		t.Fatalf("%+v", sws)
 	}
-	if sws := deviceSoftware(Asset{ID: "a", OS: "JUNOS 15.1R7.9"}); len(sws) != 0 {
+	if sws := deviceSoftware(Asset{ID: "a", OS: "JUNOS 15.1R7.9", MAC: juniperCardID}); len(sws) != 0 {
 		t.Fatalf("only the device's own statement gives a row: %+v", sws)
 	}
 	// A row a person (or a scan) recorded for Junos with a version wins: the OS gives no second row.
-	a := Asset{ID: "a", StatedOS: "JUNOS 15.1R7.9", Software: []Software{{ID: "s", Display: "Juniper Junos OS", Vendor: "Juniper", Product: "Junos OS", Version: "15.1R7", KevKeys: []string{"Juniper|Junos OS"}}}}
+	a := Asset{ID: "a", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID, Software: []Software{{ID: "s", Display: "Juniper Junos OS", Vendor: "Juniper", Product: "Junos OS", Version: "15.1R7", KevKeys: []string{"Juniper|Junos OS"}}}}
 	if sws := deviceSoftware(a); len(sws) != 1 || sws[0].ID != "s" {
 		t.Fatalf("%+v", sws)
 	}

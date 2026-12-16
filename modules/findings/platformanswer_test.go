@@ -42,7 +42,7 @@ func TestPlatformAnswers_TheJunosSwitch(t *testing.T) {
 	t.Parallel()
 	row := sshRow("6.9", "", "nmap")
 	row.Ports = []int{22}
-	sw := Asset{ID: "a-ex", Name: "ex4200", OS: "JUNOS 15.1R7.9", SNMPOS: "JUNOS 15.1R7.9", StatedOS: "JUNOS 15.1R7.9", MAC: "3c:8a:b0:9c:85:ff", Software: []Software{row}}
+	sw := Asset{ID: "a-ex", Name: "ex4200", OS: "JUNOS 15.1R7.9", SNMPOS: "JUNOS 15.1R7.9", StatedOS: said("JUNOS 15.1R7.9"), MAC: "3c:8a:b0:9c:85:ff", Software: []Software{row}}
 	res := MatchAsset(sw, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
 	if len(res.Asked) != 1 || len(res.Unchecked) != 1 || res.Unchecked[0].Reason != UncheckedPlatformUnknown || len(res.New)+len(res.Existing) != 0 {
 		t.Fatalf("result %+v", res)
@@ -83,8 +83,8 @@ func TestPlatformAnswers_TheJunosSwitch(t *testing.T) {
 	}
 }
 
-// A LLDP statement counts only from a Juniper network card; without SNMP the evidence says so. Banner text is never trusted: it chooses
-// nothing.
+// An LLDP statement is no evidence of the system (any host can send one); the device's SNMP answer is. Banner text is never trusted: it
+// chooses nothing.
 func TestPlatformAnswers_OnlyTrustedEvidenceChooses(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -93,9 +93,9 @@ func TestPlatformAnswers_OnlyTrustedEvidenceChooses(t *testing.T) {
 		row      Software
 		evidence string
 	}{
-		{"LLDP from a Juniper card", Asset{ID: "a", Name: "ex", StatedOS: "JUNOS 15.1R7.9", MAC: "3c:8a:b0:9c:85:ff"}, sshRow("6.9", "", "nmap"),
-			"The device states JUNOS 15.1R7.9 over LLDP, from a Juniper network card."},
-		{"LLDP from another card", Asset{ID: "a", Name: "ex", StatedOS: "JUNOS 15.1R7.9", MAC: "00:11:22:33:44:55"}, sshRow("6.9", "", "nmap"), ""},
+		{"LLDP from a Juniper card: no evidence of the system", Asset{ID: "a", Name: "ex", StatedOS: said("JUNOS 15.1R7.9"), MAC: "3c:8a:b0:9c:85:ff"}, sshRow("6.9", "", "nmap"), ""},
+		{"SNMP Junos", Asset{ID: "a", Name: "ex", SNMPOS: "JUNOS 15.1R7.9"}, sshRow("6.9", "", "nmap"), "The device states JUNOS 15.1R7.9 over SNMP."},
+		{"LLDP from another card", Asset{ID: "a", Name: "ex", StatedOS: said("JUNOS 15.1R7.9"), MAC: "00:11:22:33:44:55"}, sshRow("6.9", "", "nmap"), ""},
 		{"a banner naming Ubuntu", Asset{ID: "a", Name: "gw"}, sshRow("9.6p1 Ubuntu 3ubuntu13.20", "Ubuntu Linux; protocol 2.0", "nmap"), ""},
 		{"an agent's Ubuntu", Asset{ID: "a", Name: "pc", AgentOS: "Ubuntu 24.04.3 LTS"}, sshRow("9.6p1", "", "agent"), "Its agent reports Ubuntu 24.04.3 LTS."},
 	} {

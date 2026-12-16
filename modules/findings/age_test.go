@@ -111,7 +111,7 @@ func TestGolden_WhatTheAgeRuleCloses(t *testing.T) {
 	golden := dated(goldenVulns(t))
 	junos := dated(loadGolden(t, "testdata/kev-nvd-junos-n23.json"))
 	ex4200SNMP := labEX4200()
-	ex4200SNMP.SNMPOS = ex4200SNMP.StatedOS
+	ex4200SNMP.SNMPOS = ex4200SNMP.StatedOS[0].OS
 	devices := []struct {
 		name  string
 		a     Asset

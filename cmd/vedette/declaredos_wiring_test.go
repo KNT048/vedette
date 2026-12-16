@@ -144,7 +144,7 @@ func matchedOS(a findings.Asset) string {
 			if r.Source == "snmp" {
 				return a.SNMPOS
 			}
-			return a.StatedOS
+			return a.StatedOS[0].OS
 		}
 	}
 	for _, r := range rows {

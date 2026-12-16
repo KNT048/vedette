@@ -215,7 +215,7 @@ func (s *Service) checkOne(i int, o observe.Observation) (cleanObs, error) {
 	}
 	value := o.Value
 	switch o.Field {
-	case observe.SelfIP, observe.StatedIP: // an address a device states about itself (claimAddress): the passive sensor's, by MAC only
+	case observe.SelfIP, observe.StatedIP, observe.IntendedIP: // an address a device states about itself (claimAddress): the passive sensor's, by MAC only
 		if o.Source != observe.Passive || mac == "" || ip.IsValid() || agent != "" || device != "" || from.IsValid() {
 			return cleanObs{}, invalid("observation %d: %s comes from the passive sensor with a MAC-only hint", i, o.Field)
 		}

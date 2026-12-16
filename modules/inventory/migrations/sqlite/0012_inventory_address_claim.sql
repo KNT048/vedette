@@ -1,9 +1,11 @@
 -- +goose Up
--- An address a device states about itself on the wire, as the passive sensor heard it (observe.SelfIP, observe.StatedIP): self, the
--- device's own IP packet says it is at the address (a MikroTik MNDP announcement, a link-local announcement); stated, a frame states
--- the address without being an IP packet from it (an LLDP management address, a CDP address). A claim never moves an address and
--- never finds a device: a device without a main address takes a free one it claims (claimed), and the rest is evidence, read by the
--- join rules (sameDevice rule (a), claimCard) and by the To review row of a device without an address. One row per device, address
+-- An address a device states about itself on the wire, as the passive sensor heard it (observe.SelfIP, observe.StatedIP,
+-- observe.IntendedIP): self, the device's own IP packet says it is at the address (a MikroTik MNDP announcement, an announcement to
+-- its link); stated, a frame states the address without being an IP packet from it (an LLDP management address, a CDP address);
+-- intended, the address the device is about to take (an ARP probe's target, a DHCP request in the selecting state). A claim never
+-- moves an address and never finds a device: a device without a main address takes a free one it claims, and the rest is evidence,
+-- read by the join rules (sameDevice rule (a), claimCard; never an intended claim) and by the To review row of a device without an
+-- address. One row per device, address
 -- and kind, at most addressClaimsPerDevice per device (the oldest go first). Deleting the device deletes its claims; a join moves
 -- them to the device it joined. Forward-only: there is no Down section. The backfill and the triggers below make the file not add-only
 -- for a rollback (the release says so, and a rollback restores the database); a build from before it never names the new table or
@@ -11,7 +13,7 @@
 CREATE TABLE inv_address_claim (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
     ip         TEXT NOT NULL CHECK (length(ip) BETWEEN 7 AND 15),
-    kind       TEXT NOT NULL CHECK (kind IN ('self', 'stated')),
+    kind       TEXT NOT NULL CHECK (kind IN ('self', 'stated', 'intended')),
     source     TEXT NOT NULL CHECK (source IN ('passive')),
     first_seen TEXT NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen  TEXT NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),

@@ -27,7 +27,7 @@ var (
 	// "HP J9772A 2530-48G-PoE+ Switch, revision YA.16.04.0008, ROM …", "ProCurve J8692A Switch 3500yl-24G, revision K.15.18.0008, ROM …", "Aruba JL261A 2930F-24G-PoE+-4SFP Switch, revision WC.16.10.0011, …"
 	descAruba = regexp.MustCompile(`^(?:HP|HPE|Aruba|ProCurve) [A-Z]{1,2}[0-9]{3,5}[A-Z]? (?:Switch )?([A-Za-z0-9][A-Za-z0-9+-]{1,39})(?: Switch)?, revision ([A-Z]{1,3}\.[0-9][0-9.]{1,20})`)
 	// RouterOS over LLDP: "<platform> RouterOS <version>[ (<channel>)][ <date> <time>] <board>". The platform is "MikroTik" unless
-	// the owner branded it: "MikroTik RouterOS 6.49.10 (long-term) CRS326-24G-2S+", "FPT RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS".
+	// the owner branded it: "MikroTik RouterOS 6.49.10 (long-term) CRS326-24G-2S+", "ISP RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS".
 	descRouterOS = regexp.MustCompile(`^[^ ]{1,32} RouterOS (` + routerOSVer + `)(?: \([a-z -]{1,20}\))?(?: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})? ([A-Za-z0-9][A-Za-z0-9+-]{1,39})$`)
 	// RouterOS over SNMP: "RouterOS <board>", newer releases add "<version> (<channel>)": "RouterOS CCR2004-1G-12S+2XS 7.24.2 (stable)".
 	descRouterOSSNMP = regexp.MustCompile(`^RouterOS ([A-Za-z0-9][A-Za-z0-9+-]{1,39})(?: (` + routerOSVer + `) \([a-z -]{1,20}\))?$`)

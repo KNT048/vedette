@@ -133,11 +133,11 @@ func TestParseEthernetReadsCDPOnly(t *testing.T) {
 func TestParseCDPRealFrames(t *testing.T) {
 	t.Parallel()
 	r, err := parseCDP(realFrame(t, realRouterPort, etherCDP).payload)
-	if err != nil || r.deviceID != "FPT" || r.platform != "FPT" || r.version != "7.25.2 2026-11-20 11:11:10" || r.addr != netip.MustParseAddr("192.168.18.175") {
+	if err != nil || r.deviceID != "ISP" || r.platform != "ISP" || r.version != "7.25.2 2026-11-20 11:11:10" || r.addr != netip.MustParseAddr("192.0.2.175") {
 		t.Errorf("router: %+v %v", r, err)
 	}
 	p, err := parseCDP(realFrame(t, realPhone, etherCDP).payload)
-	if err != nil || p.deviceID != "GXP1610_00:0b:82:00:02:26" || p.platform != "GXP1610" || p.version != "GXP1610 1.0.4.152" || p.addr != netip.MustParseAddr("192.168.18.109") {
+	if err != nil || p.deviceID != "GXP1610_00:0b:82:00:02:26" || p.platform != "GXP1610" || p.version != "GXP1610 1.0.4.152" || p.addr != netip.MustParseAddr("192.0.2.109") {
 		t.Errorf("phone: %+v %v", p, err)
 	}
 }
@@ -203,10 +203,10 @@ func TestCDPModelAndOS(t *testing.T) {
 		{"cisco WS-C3750X-48P", "Cisco IOS Software, C3750E Software (C3750E-UNIVERSALK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)", "Cisco Systems, Inc", "WS-C3750X-48P", "Cisco IOS 15.0(2)SE11"},
 		{"Cisco IP Phone 7975", "SCCP75.9-4-2SR1-1S", "Cisco Systems, Inc", "IP Phone 7975", ""}, // a load name is neither a model nor an OS
 		{"N9K-C93180YC-FX", "Cisco NX-OS(tm) Nexus9000 C93180YC-FX3, Software (NXOS 64-bit), Version 10.5(2), RELEASE SOFTWARE", "Cisco Systems, Inc", "N9K-C93180YC-FX", "Cisco NX-OS 10.5(2)"},
-		// the real frames: a MikroTik branded "FPT" and a Grandstream phone
-		{"FPT", "7.25.2 2026-11-20 11:11:10", vendorMikroTik, "", "RouterOS 7.25.2"},
+		// the real frames: a MikroTik branded "ISP" and a Grandstream phone
+		{"ISP", "7.25.2 2026-11-20 11:11:10", vendorMikroTik, "", "RouterOS 7.25.2"},
 		{"MikroTik", "6.49.10 (long-term)", vendorMikroTik, "", "RouterOS 6.49.10"},
-		{"FPT", "7.25.2 2026-11-20 11:11:10", "Some Other Maker", "FPT", ""}, // the RouterOS layout counts only from a MikroTik MAC
+		{"ISP", "7.25.2 2026-11-20 11:11:10", "Some Other Maker", "ISP", ""}, // the RouterOS layout counts only from a MikroTik MAC
 		{"GXP1610", "GXP1610 1.0.4.152", "Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 1.0.4.152"},
 		{"GXP1610", "GXP1610 1.0.4.152", "Some Other Maker", "GXP1610", ""},
 		{"GXP1610", "GXP2170 1.0.4.152", "Grandstream Networks Inc", "GXP1610", ""}, // the version must name the platform
@@ -242,7 +242,7 @@ func mndpOf(tlvs ...[]byte) []byte {
 func TestParseMNDP(t *testing.T) {
 	t.Parallel()
 	r, err := parseMNDP(realUDP(t, realRouterPort, mndpPort))
-	if err != nil || !r.hasMAC || r.mac.String() != realRouterPort || r.identity != "FPT" || r.version != "7.25.2 2026-11-20 11:11:10" || r.board != "RB760iGS" || r.ipv4 != netip.MustParseAddr("192.168.18.175") {
+	if err != nil || !r.hasMAC || r.mac.String() != realRouterPort || r.identity != "ISP" || r.version != "7.25.2 2026-11-20 11:11:10" || r.board != "RB760iGS" || r.ipv4 != netip.MustParseAddr("192.0.2.175") {
 		t.Errorf("real announcement: %+v %v", r, err)
 	}
 	f, err := parseMNDP(mndpOf(mndpTLV(mndpMAC, []byte{1, 2, 3}), mndpTLV(mndpBoard, []byte("RB<script>")), mndpTLV(mndpIPv4, []byte{255, 255, 255, 255}), mndpTLV(mndpIdentity, []byte("a\x00b"))))
@@ -278,7 +278,7 @@ func TestRouterOSVersion(t *testing.T) {
 		"7.15beta9 (development)":               "7.15beta9",
 		"7.14.2":                                "7.14.2",
 		"7.14.2 (stable) extra":                 "",
-		"FPT 7.25.2":                            "",
+		"ISP 7.25.2":                            "",
 		"7.25.2 2026-11-20":                     "",
 		"":                                      "",
 	} {
@@ -294,9 +294,9 @@ func TestParseBrowseRealFrames(t *testing.T) {
 		src, name string
 		from      string
 	}{
-		{realPC, "PC-DESK-2", "192.168.18.113"}, // a local master announcement
-		{realPCOther, "PC-OFFICE-1", "100.65.255.49"},
-		{"e0:2e:0b:00:05:8a", "DESKTOP-ABC1234", "192.168.18.117"}, // a host announcement
+		{realPC, "PC-DESK-2", "192.0.2.113"}, // a local master announcement
+		{realPCOther, "PC-OFFICE-1", "198.51.100.49"},
+		{"e0:2e:0b:00:05:8a", "DESKTOP-ABC1234", "192.0.2.117"}, // a host announcement
 	} {
 		a, err := parseBrowse(realUDP(t, c.src, browsePort))
 		if err != nil || a.name != c.name || a.datagramFrom != netip.MustParseAddr(c.from) || a.osMajor != 10 || a.osMinor != 0 || !a.windows() {
@@ -354,7 +354,7 @@ func TestParseBrowse(t *testing.T) {
 func TestParseLLDPManagementAddressAndChassisName(t *testing.T) {
 	t.Parallel()
 	r, err := parseLLDP(realFrame(t, realRouterPort, etherLLDP).payload)
-	if err != nil || r.chassisMAC.String() != "d0:ea:11:00:01:86" || r.mgmtIP != netip.MustParseAddr("192.168.18.175") || r.sysName != "FPT" || r.sysDesc != "FPT RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS" {
+	if err != nil || r.chassisMAC.String() != "d0:ea:11:00:01:86" || r.mgmtIP != netip.MustParseAddr("192.0.2.175") || r.sysName != "ISP" || r.sysDesc != "ISP RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS" {
 		t.Errorf("the router's real LLDP: %+v %v", r, err)
 	}
 	w, err := parseLLDP(realFrame(t, realPC, etherLLDP).payload)
@@ -392,7 +392,7 @@ func TestParseLLDPManagementAddressAndChassisName(t *testing.T) {
 func TestParseSysDescVendorLayouts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ desc, model, os string }{
-		{"FPT RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS", "RB760iGS", "RouterOS 7.25.2"},                                        // discovery-real.pcap
+		{"ISP RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS", "RB760iGS", "RouterOS 7.25.2"},                                        // discovery-real.pcap
 		{"MikroTik RouterOS 7.24rc1 (testing) 2026-07-01 13:53:30 CRS812-8DS-2DQ-2DDQ", "CRS812-8DS-2DQ-2DDQ", "RouterOS 7.24rc1"}, // MikroTik manual
 		{"MikroTik RouterOS 7.24rc1 (testing) 2026-07-01 13:53:30 L009UiGS", "L009UiGS", "RouterOS 7.24rc1"},                       // MikroTik manual
 		{"MikroTik RouterOS 7.15beta9 (development) 2024-03-27 19:55:08 CRS326-24G-2S+", "CRS326-24G-2S+", "RouterOS 7.15beta9"},   // forum
@@ -419,7 +419,7 @@ func TestParseSysDescVendorLayouts(t *testing.T) {
 		{"Arista Networks EOS version 4.30.6M running on an Arista vEOS-lab", "vEOS-lab", "Arista EOS 4.30.6M"},                                                                                                                               // Recog
 		{"NetScaler NS11.1: Build 51.26.nc, Date: Jan 31 2017, 00:12:01", "", "NetScaler 11.1-51.26"},                                                                                                                                         // LibreNMS netscaler
 		// near misses: nothing
-		{"FPT RouterOS 7.25.2 2026-11-20 RB760iGS", "", ""},
+		{"ISP RouterOS 7.25.2 2026-11-20 RB760iGS", "", ""},
 		{"RouterOS RB760iGS 7.24.2", "", ""},
 		{"Arista Networks EOS version 4.28.6.1M running on an Arista Networks DCS 7050", "", ""},
 	} {

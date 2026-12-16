@@ -15,7 +15,7 @@ import (
 	"github.com/knt048/vedette/core/observe"
 )
 
-// An address a device states about itself (observe.SelfIP, observe.StatedIP; INV-63). Inventory knows one kind of address evidence
+// An address a device states about itself (observe.SelfIP, observe.StatedIP, observe.IntendedIP; INV-63). Inventory knows one kind of address evidence
 // besides these: a binding (an ARP reply or request, a DHCP acknowledgement, a scan, an agent), which moves an address to the MAC seen
 // at it, from any other device. A claim is weaker by design, because any machine on the LAN can send one about any MAC and address:
 //
@@ -23,16 +23,19 @@ import (
 //   - it acts only on a device that has no main address: that device takes the address when no device holds it and it is a local
 //     address (self: confirmed, the card at the address is the claiming MAC; stated: unconfirmed, no card), and a later binding at the
 //     address takes it as from any device;
-//   - on a device that has a main address, or when another device holds the address, it is evidence only: the join rules read it
-//     (sameDevice rule (a), claimCard) and the To review row says why the device has no address (noAddresses).
+//   - on a device that has a main address, or when another device holds the address, it is evidence only: the join rules read a
+//     self or stated claim (sameDevice rule (a): stated only; claimCard), never an intended one (an address a device is about to
+//     take: a probe of an address another device holds is an address conflict between two machines), and the To review row says
+//     why the device has no address (noAddresses).
 //
 // So a forged claim moves no address and confirms no card another device answers with: the vendor-card checks of matching read the
 // card a sighting confirmed at the address (ip_mac, setIPMAC), never a claim.
 
 // The kinds of inv_address_claim.
 const (
-	claimSelf   = "self"   // the device's own IP packet says it is at the address
-	claimStated = "stated" // a frame states the address (LLDP management address, CDP address)
+	claimSelf     = "self"     // the device's own IP packet says it is at the address
+	claimStated   = "stated"   // a frame states the address (LLDP management address, CDP address)
+	claimIntended = "intended" // the address the device is about to take (ARP probe target, DHCP SELECTING): never read by a join
 )
 
 // addressClaimsPerDevice is how many claims one device keeps; the oldest (by last sighting) go first, so a MAC that states a new
@@ -42,11 +45,10 @@ const addressClaimsPerDevice = 16
 // claim reports whether c is an address a device states about itself rather than an observation of a field.
 func (c cleanObs) claim() bool { return observe.AddressField(observe.Field(c.field)) }
 
-// claimedAddr parses the value of a claim: a plain unicast IPv4 address (not 0.0.0.0/8, multicast, broadcast, loopback,
-// link-local or reserved).
+// claimedAddr parses the value of a claim: an address a host can hold (observe.ClaimableAddr, the sensor's rule too).
 func claimedAddr(v string) (netip.Addr, bool) {
 	a, err := netip.ParseAddr(v)
-	if err != nil || !a.Is4() || !a.IsGlobalUnicast() || a.As4()[0] == 0 || a.As4()[0] >= 240 {
+	if err != nil || !observe.ClaimableAddr(a) {
 		return netip.Addr{}, false
 	}
 	return a, true
@@ -54,11 +56,14 @@ func claimedAddr(v string) (netip.Addr, bool) {
 
 // claimAddress stores the claim c of device id (inv_address_claim, at most addressClaimsPerDevice per device) and gives the device
 // the address when it has none and the address is a free local one. A self claim confirms the address with the claiming MAC as its
-// card (confirmIP); a stated one leaves it unconfirmed. Never the box, never an address another device holds (no freeMainIP).
+// card (confirmIP); a stated or intended one leaves it unconfirmed. Never the box, never an address another device holds (no freeMainIP).
 func (s *Service) claimAddress(ctx context.Context, tx *sql.Tx, id string, c cleanObs) error {
 	kind := claimStated
-	if c.field == string(observe.SelfIP) {
+	switch c.field {
+	case string(observe.SelfIP):
 		kind = claimSelf
+	case string(observe.IntendedIP):
+		kind = claimIntended
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_address_claim (asset_id, ip, kind, source, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (asset_id, ip, kind) DO UPDATE SET first_seen = min(first_seen, excluded.first_seen), last_seen = max(last_seen, excluded.last_seen)`,
@@ -148,9 +153,9 @@ func claimCard(ctx context.Context, tx *sql.Tx, id string) (into, why string, er
 	if ip.Valid || !mac.Valid || origin != "discovered" || isBox || agent || localMAC(mac.String) {
 		return "", "", nil
 	}
-	holders, err := candidates(ctx, tx, `SELECT DISTINCT h FROM (SELECT e.id AS h FROM inv_address_claim c JOIN inv_asset e ON e.ip = c.ip WHERE c.asset_id = ?1
-		UNION SELECT x.asset_id FROM inv_address_claim c JOIN inv_asset_address x ON x.ip = c.ip WHERE c.asset_id = ?1)
-		WHERE h <> ?1 AND h NOT IN (SELECT id FROM inv_asset WHERE is_box = 1)`, id)
+	holders, err := candidates(ctx, tx, `SELECT DISTINCT h FROM (SELECT e.id AS h FROM inv_address_claim c JOIN inv_asset e ON e.ip = c.ip WHERE c.asset_id = ?1 AND c.kind <> ?2
+		UNION SELECT x.asset_id FROM inv_address_claim c JOIN inv_asset_address x ON x.ip = c.ip WHERE c.asset_id = ?1 AND c.kind <> ?2)
+		WHERE h <> ?1 AND h NOT IN (SELECT id FROM inv_asset WHERE is_box = 1)`, id, claimIntended)
 	if err != nil || len(holders) != 1 {
 		return "", "", err
 	}
@@ -179,7 +184,7 @@ func withClaimants(ctx context.Context, tx *sql.Tx, joinable, touched []string) 
 		return nil, fmt.Errorf("inventory: list the devices: %w", err)
 	}
 	ids, err := candidates(ctx, tx, `SELECT DISTINCT c.asset_id FROM inv_address_claim c JOIN inv_asset e ON e.ip = c.ip JOIN inv_asset d ON d.id = c.asset_id
-		WHERE e.id IN (SELECT value FROM json_each(?)) AND d.id <> e.id AND d.ip IS NULL ORDER BY c.asset_id`, string(list))
+		WHERE e.id IN (SELECT value FROM json_each(?)) AND d.id <> e.id AND d.ip IS NULL AND c.kind <> ? ORDER BY c.asset_id`, string(list), claimIntended)
 	if err != nil {
 		return nil, err
 	}

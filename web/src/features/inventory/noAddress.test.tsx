@@ -24,7 +24,7 @@ const CARD = found({ id: 'a-rb-card', mac: 'd0:ea:11:03:59:90' })
 const WAN = found({ id: 'a-rb-wan', mac: 'd0:ea:11:03:59:91' })
 
 const WHY: Record<string, DeviceRow['no_address']> = {
-  'a-rb-port': { reason: 'held', ip: '192.168.18.175', holder_id: 'a-fw01', holder_name: 'fw-edge' },
+  'a-rb-port': { reason: 'held', ip: '192.168.40.175', holder_id: 'a-fw01', holder_name: 'fw-edge' },
   'a-rb-card': { reason: 'none' },
   'a-rb-wan': { reason: 'not_local', ip: '203.0.113.7' },
 }
@@ -50,8 +50,8 @@ describe('To review: a device without an address says why', () => {
   it('names the address it states and the device that holds it, once, and keeps the row', async () => {
     renderApp('/devices?tab=review', { role: 'viewer' })
     const port = await row('d0:ea:11:03:59:8a')
-    expect(within(port).getByTestId('no-address')).toHaveTextContent('No address: it states 192.168.18.175, which fw-edge holds.')
-    expect(within(port).getAllByText(/192\.168\.18\.175/)).toHaveLength(1)
+    expect(within(port).getByTestId('no-address')).toHaveTextContent('No address: it states 192.168.40.175, which fw-edge holds.')
+    expect(within(port).getAllByText(/192\.168\.40\.175/)).toHaveLength(1)
     expect(within(await row('d0:ea:11:03:59:90')).getByTestId('no-address')).toHaveTextContent('No address yet: only its network card was seen.')
     expect(within(await row('d0:ea:11:03:59:91')).getByTestId('no-address')).toHaveTextContent('No address: it states 203.0.113.7, outside the local networks.')
   })

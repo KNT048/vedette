@@ -11,70 +11,74 @@ import (
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
 
-// realLAN is the box of the recording discovery-real.pcap: its card on 192.168.18.0/24. A second subnet, 100.65.255.0/24, shares
+// realLAN is the box of the recording discovery-real.pcap: its card on 192.0.2.0/24. A second subnet, 198.51.100.0/24, shares
 // the wire; the box has no address in it.
 var realLAN = engineConfig{
 	OwnMACs:     []string{pktgen.Box.String()},
-	OwnIPs:      []netip.Addr{netip.MustParseAddr("192.168.18.2")},
-	OwnPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.18.2/24")},
+	OwnIPs:      []netip.Addr{netip.MustParseAddr("192.0.2.2")},
+	OwnPrefixes: []netip.Prefix{netip.MustParsePrefix("192.0.2.2/24")},
 }
 
 // discovery-real.pcap holds discovery frames recorded on a real office LAN (the device-specific MAC bytes, the host names, a
-// serial, a licence id and a server UUID replaced by neutral values of the same length): a MikroTik RB760iGS branded "FPT" (LLDP
+// serial, a licence id and a server UUID replaced by neutral values of the same length): a MikroTik RB760iGS branded "ISP" (LLDP
 // from its port :8a naming chassis :86, CDP and MNDP from :8a), a Grandstream GXP1610 phone (CDP), two Windows PCs (LLDP with the
 // computer name as chassis ID, browse announcements, one of them from the other subnet), a Windows PC's browse and WS-Discovery,
 // an HP iLO 4 (SSDP NOTIFY), a Juniper EX4200 (LLDP from a port, management address), an ARP probe, a Brother printer's mDNS
-// answer (TTL 255) and a Windows PC's mDNS from the other subnet (TTL 1).
+// answer (TTL 255) and a Windows PC's mDNS from the other subnet (TTL 1). The addresses are documentation ranges and the router's
+// brand token a neutral one (the cut script rewrites them in every field and recomputes the checksums).
 func TestRealDiscoveryFrames(t *testing.T) {
 	t.Parallel()
 	e := replay(t, "discovery-real.pcap", realLAN)
 	obs, _ := e.Drain(pktgen.T0.Add(time.Hour), true)
 	got := obsSet(obs)
 	const (
-		chassis = "d0:ea:11:00:01:86" // the MikroTik's chassis, named by its LLDP
-		port    = realRouterPort      // the MikroTik's port: CDP, MNDP and the LLDP frames' source
-		phone   = realPhone
-		pc      = realPC
-		pcOther = realPCOther
-		pc3     = "e0:2e:0b:00:05:8a"
-		ilo     = "94:57:a5:00:07:aa"
-		juniper = "3c:8a:b0:00:08:80"
-		prober  = "10:2d:41:00:09:1d"
-		printer = "4c:d5:77:00:0b:f2"
+		chassis  = "d0:ea:11:00:01:86" // the MikroTik's chassis, named by its LLDP
+		port     = realRouterPort      // the MikroTik's port: CDP, MNDP and the LLDP frames' source
+		phone    = realPhone
+		pc       = realPC
+		pcOther  = realPCOther
+		pc3      = "e0:2e:0b:00:05:8a"
+		ilo      = "94:57:a5:00:07:aa"
+		juniper  = "3c:8a:b0:00:08:80"
+		prober   = "10:2d:41:00:09:1d"
+		printer  = "4c:d5:77:00:0b:f2"
+		pcSecond = "bc:0f:f3:00:06:56"
 	)
 	want := []string{
-		// LLDP names the chassis; its management address is stated, its description gives the board and RouterOS 7 (branded "FPT")
-		chassis + " mac=" + chassis + " @ 0.9", chassis + " hostname=FPT @ 0.7", chassis + " stated_ip=192.168.18.175 @ 0.6",
+		// LLDP names the chassis; its management address is stated, its description gives the board and RouterOS 7 (branded "ISP")
+		chassis + " mac=" + chassis + " @ 0.9", chassis + " hostname=ISP @ 0.7", chassis + " stated_ip=192.0.2.175 @ 0.6",
 		chassis + " model=RB760iGS @ 0.5", chassis + " os=RouterOS 7.25.2 @ 0.5", chassis + " kind=switch @ 0.6",
 		chassis + " vendor=Routerboard.com @ 0.4",
 		// CDP and MNDP from the port: MNDP's own address is self_ip; the CDP address and RouterOS come from a MikroTik MAC
-		port + " mac=" + port + " @ 0.9", port + " hostname=FPT @ 0.7", port + " stated_ip=192.168.18.175 @ 0.6",
-		port + " self_ip=192.168.18.175 @ 0.9", port + " model=RB760iGS @ 0.5", port + " os=RouterOS 7.25.2 @ 0.5",
+		port + " mac=" + port + " @ 0.9", port + " hostname=ISP @ 0.7", port + " stated_ip=192.0.2.175 @ 0.6",
+		port + " self_ip=192.0.2.175 @ 0.9", port + " model=RB760iGS @ 0.5", port + " os=RouterOS 7.25.2 @ 0.5",
 		port + " vendor=Routerboard.com @ 0.4",
 		// the phone: CDP's platform, its firmware in one fixed form, its address; the device ID holds colons: no host name
 		phone + " mac=" + phone + " @ 0.9", phone + " model=GXP1610 @ 0.5", phone + " os=Grandstream GXP1610 firmware 1.0.4.152 @ 0.5",
-		phone + " stated_ip=192.168.18.109 @ 0.6", phone + " vendor=Grandstream Networks, Inc. @ 0.4",
+		phone + " stated_ip=192.0.2.109 @ 0.6", phone + " vendor=Grandstream Networks, Inc. @ 0.4",
 		// Windows: the computer name from LLDP's chassis ID; the browse announcement says Windows; on-link: its address
 		pc + " mac=" + pc + " @ 0.9", pc + " hostname=PC-DESK-2 @ 0.7", pc + " os=Microsoft Windows @ 0.4",
-		pc + " self_ip=192.168.18.113 @ 0.9", pc + " vendor=HP Inc. @ 0.4",
+		pc + " self_ip=192.0.2.113 @ 0.9", pc + " vendor=HP Inc. @ 0.4",
 		// the same from the other subnet: name and family, no address
 		pcOther + " mac=" + pcOther + " @ 0.9", pcOther + " hostname=PC-OFFICE-1 @ 0.7", pcOther + " os=Microsoft Windows @ 0.4",
 		pcOther + " vendor=GIGA-BYTE TECHNOLOGY CO.,LTD. @ 0.4",
 		// browse only: the name at the browse confidence; its browse broadcast and WS-Discovery give its address
-		pc3 + " hostname=DESKTOP-ABC1234 @ 0.4", pc3 + " os=Microsoft Windows @ 0.4", pc3 + " self_ip=192.168.18.117 @ 0.9",
+		pc3 + " hostname=DESKTOP-ABC1234 @ 0.4", pc3 + " os=Microsoft Windows @ 0.4", pc3 + " self_ip=192.0.2.117 @ 0.9",
 		pc3 + " vendor=Intel Corporate @ 0.4",
 		// the iLO: its NOTIFY names generation and firmware, and gives its address
-		ilo + " model=iLO 4 @192.168.18.100 0.5", ilo + " os=HPE iLO 4 firmware 2.77 @192.168.18.100 0.5",
-		ilo + " self_ip=192.168.18.100 @ 0.9", ilo + " vendor=Hewlett Packard @ 0.4",
+		ilo + " model=iLO 4 @192.0.2.100 0.5", ilo + " os=HPE iLO 4 firmware 2.77 @192.0.2.100 0.5",
+		ilo + " self_ip=192.0.2.100 @ 0.9", ilo + " vendor=Hewlett Packard @ 0.4",
 		// the Juniper: LLDP from a port of the chassis' block, its management address stated
 		juniper + " mac=" + juniper + " @ 0.9", juniper + " model=EX4200-48T @ 0.5", juniper + " os=JUNOS 15.1R7.9 @ 0.5",
-		juniper + " kind=switch @ 0.6", juniper + " stated_ip=192.168.18.47 @ 0.6", juniper + " vendor=Juniper Networks @ 0.4",
-		// an ARP probe states the address its sender is about to take
-		prober + " mac=" + prober + " @ 0.9", prober + " stated_ip=192.168.18.254 @ 0.6",
+		juniper + " kind=switch @ 0.6", juniper + " stated_ip=192.0.2.47 @ 0.6", juniper + " vendor=Juniper Networks @ 0.4",
+		// an ARP probe names the address its sender is about to take
+		prober + " mac=" + prober + " @ 0.9", prober + " intended_ip=192.0.2.254 @ 0.6",
 		prober + " vendor=Sichuan AI-Link Technology Co., Ltd. @ 0.4",
 		// the printer's mDNS answer (TTL 255, on-link): as before, and its address
-		printer + " hostname=brw4cd577000bf2 @192.168.18.200 0.6", printer + " kind=printer @192.168.18.200 0.5",
-		printer + " self_ip=192.168.18.200 @ 0.9", printer + " vendor=CHONGQING FUGUI ELECTRONICS CO.,LTD. @ 0.4",
+		printer + " hostname=brw4cd577000bf2 @192.0.2.200 0.6", printer + " kind=printer @192.0.2.200 0.5",
+		printer + " self_ip=192.0.2.200 @ 0.9", printer + " vendor=CHONGQING FUGUI ELECTRONICS CO.,LTD. @ 0.4",
+		// a Windows PC's second card on the other subnet: its mDNS to 224.0.0.251 (never forwarded) gives its address
+		pcSecond + " self_ip=198.51.100.214 @ 0.9", pcSecond + " vendor=HP Inc. @ 0.4",
 	}
 	for _, w := range want {
 		if !got[w] {
@@ -92,18 +96,18 @@ func TestRealDiscoveryFrames(t *testing.T) {
 		}
 		t.Errorf("%d distinct observations, want %d", len(got), len(want))
 	}
-	// the Windows PC on the other subnet sends mDNS with TTL 1 under identifier names: nothing about it at all
-	if n := countObs(obs, "bc:0f:f3:00:06:56", observe.SelfIP); n != 0 {
-		t.Errorf("an off-link sender got %d addresses", n)
+	// that PC's mDNS (TTL 1) names only identifiers: its address is all it gives, and no host name
+	if n := countObs(obs, pcSecond, observe.Hostname); n != 0 {
+		t.Errorf("an identifier name became a host name (%d)", n)
 	}
 	if c := e.Counters(); c["malformed_lldp"]+c["malformed_udp"]+c["malformed_ethernet"] != 0 {
 		t.Errorf("real frames counted as malformed: %v", c)
 	}
 }
 
-// fixture box: 192.168.10.2/24 (own). Hosts of 192.168.10.0/24 are on-link; 100.65.255.0/24 shares the wire but not the box's networks.
+// fixture box: 192.168.10.2/24 (own). Hosts of 192.168.10.0/24 are on-link; 198.51.100.0/24 shares the wire but not the box's networks.
 var (
-	offLinkIP = netip.MustParseAddr("100.65.255.214")
+	offLinkIP = netip.MustParseAddr("198.51.100.214")
 	subnetBC  = netip.MustParseAddr("192.168.10.255")
 	mdnsGroup = netip.MustParseAddr("224.0.0.251")
 )
@@ -135,7 +139,7 @@ func TestSelfIPOnlyFromOnLinkAnnouncementsToTheLink(t *testing.T) {
 	}{
 		{"LLMNR to 224.0.0.252", udpTTL(pc, ip, netip.MustParseAddr("224.0.0.252"), 50000, 5355, 1, nil), true},
 		{"mDNS with TTL 255", udpTTL(pc, ip, mdnsGroup, 5353, 5353, 255, nil), true},
-		{"mDNS with TTL 1 (may be forwarded)", udpTTL(pc, ip, mdnsGroup, 5353, 5353, 1, nil), false},
+		{"mDNS with TTL 1 (224.0.0.251 is never forwarded)", udpTTL(pc, ip, mdnsGroup, 5353, 5353, 1, nil), true},
 		{"SSDP NOTIFY", udpTTL(pc, ip, ssdpGroup, 1900, 1900, 4, nil), true},
 		{"SSDP from another subnet (a multicast router's frame)", udpTTL(pc, offLinkIP, ssdpGroup, 1900, 1900, 3, nil), false},
 		{"WS-Discovery", udpTTL(pc, ip, ssdpGroup, 50000, 3702, 1, nil), true},
@@ -159,16 +163,39 @@ func TestSelfIPOnlyFromOnLinkAnnouncementsToTheLink(t *testing.T) {
 			}
 		})
 	}
-	// a box that knows none of its networks has no link: no address is on-link
-	e, _ := newEngine(engineConfig{OwnMACs: own.OwnMACs, OwnIPs: own.OwnIPs})
-	e.Handle(udpTTL(pc, ip, limitedBroadcast, 137, 137, 128, nil))
-	if obs, _ := e.Drain(pktgen.T0, true); len(selfIPs(obs)) != 0 {
-		t.Errorf("a self_ip without the box's networks: %v", obs)
+	// A host of another subnet on the box's wire (a second card, a second subnet): a packet to 224.0.0.0/24 or 255.255.255.255 never
+	// crosses a router, so its source is the sender's own address; to 239.255.255.250 (forwarded by a multicast router) or to a subnet's
+	// broadcast it is not. A box that knows none of its networks is the same for these two.
+	for _, c := range []struct {
+		name string
+		cfg  engineConfig
+		p    Packet
+		want bool
+	}{
+		{"mDNS to 224.0.0.251", own, udpTTL(pc, offLinkIP, mdnsGroup, 5353, 5353, 1, nil), true},
+		{"LLMNR to 224.0.0.252", own, udpTTL(pc, offLinkIP, netip.MustParseAddr("224.0.0.252"), 50000, 5355, 1, nil), true},
+		{"NetBIOS to 255.255.255.255", own, udpTTL(pc, offLinkIP, limitedBroadcast, 137, 137, 128, nil), true},
+		{"no networks known, to 255.255.255.255", engineConfig{OwnMACs: own.OwnMACs, OwnIPs: own.OwnIPs}, udpTTL(pc, offLinkIP, limitedBroadcast, 137, 137, 128, nil), true},
+		{"SSDP to 239.255.255.250", own, udpTTL(pc, offLinkIP, ssdpGroup, 1900, 1900, 4, nil), false},
+		{"browse to its own subnet's broadcast", own, udpTTL(pc, offLinkIP, netip.MustParseAddr("198.51.100.255"), 138, 138, 128, nil), false},
+		{"no networks known, to a subnet broadcast", engineConfig{OwnMACs: own.OwnMACs, OwnIPs: own.OwnIPs}, udpTTL(pc, ip, subnetBC, 137, 137, 128, nil), false},
+		{"a link-local source", own, udpTTL(pc, netip.MustParseAddr("169.254.10.20"), mdnsGroup, 5353, 5353, 255, nil), false},
+	} {
+		e, _ := newEngine(c.cfg)
+		e.Handle(c.p)
+		obs, _ := e.Drain(pktgen.T0, true)
+		src := c.p.Data[26:30]
+		want := pc.String() + "=" + netip.AddrFrom4([4]byte(src)).String()
+		if got := selfIPs(obs); (len(got) == 1 && got[0] == want) != c.want || len(got) > 1 {
+			t.Errorf("%s: self_ip %v, want it: %v", c.name, got, c.want)
+		}
 	}
 }
 
-// The address an mDNS or SSDP observation already carried binds it to the MAC; from another subnet on the same wire it is left out.
-func TestMDNSAndSSDPHintsNeedAnOnLinkSource(t *testing.T) {
+// The address an mDNS or SSDP observation already carried binds it to the MAC. An mDNS answer to 224.0.0.251 (never forwarded) that
+// names the sender's own address keeps it for the host name, from another subnet on the same wire too; SSDP from another subnet (a
+// multicast router forwards it) and the other mDNS records of such a sender are left without one.
+func TestMDNSAndSSDPHintsFollowTheLinkRule(t *testing.T) {
 	t.Parallel()
 	answer := pktgen.DNSMessage(0, true, nil, []pktgen.DNSRecord{pktgen.RR("ws7.local", 1, pktgen.A(offLinkIP))})
 	notify := pktgen.SSDPNotify("FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57", "upnp:rootdevice", "uuid:1", "http://x/")
@@ -177,14 +204,24 @@ func TestMDNSAndSSDPHintsNeedAnOnLinkSource(t *testing.T) {
 	e.Handle(udpTTL(pktgen.Router, offLinkIP, ssdpGroup, 1900, 1900, 4, notify))
 	obs, _ := e.Drain(pktgen.T0, true)
 	got := obsSet(obs)
-	for _, w := range []string{pktgen.PC.String() + " hostname=ws7 @ 0.6", pktgen.Router.String() + " model=FRITZ!Box 7590 @ 0.5"} {
+	for _, w := range []string{pktgen.PC.String() + " hostname=ws7 @" + offLinkIP.String() + " 0.6", pktgen.PC.String() + " self_ip=" + offLinkIP.String() + " @ 0.9",
+		pktgen.Router.String() + " model=FRITZ!Box 7590 @ 0.5"} {
 		if !got[w] {
 			t.Errorf("missing %q in %v", w, got)
 		}
 	}
 	for _, o := range obs {
+		if o.AssetHint.MAC == pktgen.Router.String() && (o.AssetHint.IP.IsValid() || o.Field == observe.SelfIP) {
+			t.Errorf("a forwarded SSDP sender's address reached the sink: %+v", o)
+		}
+	}
+	// the same answer sent to one host (not to the link) keeps the on-link rule: no address
+	uni, _ := newEngine(own)
+	uni.Handle(udpTTL(pktgen.PC, offLinkIP, pktgen.RouterIP, 5353, 5353, 255, answer))
+	obs, _ = uni.Drain(pktgen.T0, true)
+	for _, o := range obs {
 		if o.AssetHint.IP.IsValid() || o.Field == observe.SelfIP {
-			t.Errorf("an off-link address reached the sink: %+v", o)
+			t.Errorf("a unicast answer from another subnet gave an address: %+v", o)
 		}
 	}
 	on, _ := newEngine(own)
@@ -208,6 +245,21 @@ func statedIPs(obs []observe.Observation) []string {
 	return out
 }
 
+func intendedIPs(obs []observe.Observation) []string {
+	var out []string
+	for _, o := range obs {
+		if o.Field == observe.IntendedIP {
+			out = append(out, o.AssetHint.MAC+"="+o.Value)
+			if o.AssetHint.IP.IsValid() {
+				out = append(out, "with a hint address")
+			}
+		}
+	}
+	return out
+}
+
+// An ARP probe names the address its sender is about to take (intended_ip), never a stated management address; a link-local
+// probe (IPv4LL, RFC 3927) names nothing the inventory takes, and is dropped here, counted.
 func TestARPProbeStatesTheAddress(t *testing.T) {
 	t.Parallel()
 	zero := netip.IPv4Unspecified()
@@ -221,12 +273,19 @@ func TestARPProbeStatesTheAddress(t *testing.T) {
 		{"probe of a broadcast address", pktgen.ARP(pktgen.Bcast, 1, pktgen.PC, zero, pktgen.MAC{}, bcastIP), ""},
 		{"announcement (already a binding)", pktgen.ARP(pktgen.Bcast, 1, pktgen.PC, pktgen.PCIP, pktgen.MAC{}, pktgen.PCIP), ""},
 		{"reply from 0.0.0.0", pktgen.ARP(pktgen.Router, 2, pktgen.PC, zero, pktgen.Router, pktgen.PCIP), ""},
+		{"link-local probe", pktgen.ARP(pktgen.Bcast, 1, pktgen.PC, zero, pktgen.MAC{}, netip.MustParseAddr("169.254.10.20")), ""},
 	} {
 		e, _ := newEngine(own)
 		e.Handle(Packet{At: pktgen.T0, Data: c.p})
 		obs, _ := e.Drain(pktgen.T0, true)
-		if got := fmt.Sprint(statedIPs(obs)); got != fmt.Sprint(nonEmpty(c.want)) {
+		if got := fmt.Sprint(intendedIPs(obs)); got != fmt.Sprint(nonEmpty(c.want)) {
 			t.Errorf("%s: %s, want %v", c.name, got, nonEmpty(c.want))
+		}
+		if s := statedIPs(obs); len(s) != 0 {
+			t.Errorf("%s: a probe stated %v", c.name, s)
+		}
+		if c.name == "link-local probe" && e.Counters()["non_unicast_ip"] != 1 {
+			t.Errorf("a link-local probe not counted: %v", e.Counters())
 		}
 	}
 }
@@ -256,7 +315,7 @@ func TestDHCPSelectingStatesTheOfferedAddress(t *testing.T) {
 		e, _ := newEngine(own)
 		e.Handle(frameDHCP(c.src, pktgen.Bcast, zeroIP, bcastIP, 68, 67, c.msg))
 		obs, _ := e.Drain(pktgen.T0, true)
-		if got := fmt.Sprint(statedIPs(obs)); got != fmt.Sprint(nonEmpty(c.want)) {
+		if got := fmt.Sprint(intendedIPs(obs)); got != fmt.Sprint(nonEmpty(c.want)) {
 			t.Errorf("%s: %s, want %v", c.name, got, nonEmpty(c.want))
 		}
 	}
@@ -321,8 +380,8 @@ func TestCDPFromTheWire(t *testing.T) {
 	notMikrotik := pktgen.MAC{0x00, 0x16, 0x3e, 0, 0, 1} // another maker
 	addr := netip.MustParseAddr("192.168.10.175")
 	frameOf := func(src pktgen.MAC) Packet {
-		return Packet{At: pktgen.T0, Data: cdpFrameOf(src, cdpTLV(cdpDeviceID, []byte("FPT")), cdpTLV(cdpAddresses, cdpAddrs(addr)),
-			cdpTLV(cdpVersion, []byte("7.25.2 2026-11-20 11:11:10")), cdpTLV(cdpPlatform, []byte("FPT")))}
+		return Packet{At: pktgen.T0, Data: cdpFrameOf(src, cdpTLV(cdpDeviceID, []byte("ISP")), cdpTLV(cdpAddresses, cdpAddrs(addr)),
+			cdpTLV(cdpVersion, []byte("7.25.2 2026-11-20 11:11:10")), cdpTLV(cdpPlatform, []byte("ISP")))}
 	}
 	e, _ := newEngine(own)
 	e.Handle(frameOf(mikrotik))
@@ -331,14 +390,14 @@ func TestCDPFromTheWire(t *testing.T) {
 	got := obsSet(obs)
 	m, n := pktgen.MAC(mikrotik).String(), pktgen.MAC(notMikrotik).String()
 	for _, w := range []string{
-		m + " hostname=FPT @ 0.7", m + " stated_ip=192.168.10.175 @ 0.6", m + " os=RouterOS 7.25.2 @ 0.5",
-		n + " hostname=FPT @ 0.7", n + " stated_ip=192.168.10.175 @ 0.6", n + " model=FPT @ 0.5",
+		m + " hostname=ISP @ 0.7", m + " stated_ip=192.168.10.175 @ 0.6", m + " os=RouterOS 7.25.2 @ 0.5",
+		n + " hostname=ISP @ 0.7", n + " stated_ip=192.168.10.175 @ 0.6", n + " model=ISP @ 0.5",
 	} {
 		if !got[w] {
 			t.Errorf("missing %q in %v", w, got)
 		}
 	}
-	if got[m+" model=FPT @ 0.5"] || countObs(obs, n, observe.OS) != 0 {
+	if got[m+" model=ISP @ 0.5"] || countObs(obs, n, observe.OS) != 0 {
 		t.Errorf("a MikroTik's brand became its model, or another maker's frame its RouterOS: %v", got)
 	}
 	// INV-7 on the stated address; a malformed CDP frame is counted
@@ -358,7 +417,7 @@ func TestMNDPFromTheWire(t *testing.T) {
 	payload := func(m pktgen.MAC, ip netip.Addr) []byte {
 		raw := ip.As4()
 		return mndpOf(mndpTLV(mndpMAC, m[:]), mndpTLV(mndpIdentity, []byte("edge-1")), mndpTLV(mndpVersion, []byte("7.25.2 2026-11-20 11:11:10")),
-			mndpTLV(8, []byte("FPT")), mndpTLV(mndpBoard, []byte("RB760iGS")), mndpTLV(mndpIPv4, raw[:]))
+			mndpTLV(8, []byte("ISP")), mndpTLV(mndpBoard, []byte("RB760iGS")), mndpTLV(mndpIPv4, raw[:]))
 	}
 	send := func(cfg engineConfig, m pktgen.MAC, sip, dst netip.Addr, body []byte) map[string]bool {
 		e, _ := newEngine(cfg)
@@ -390,9 +449,12 @@ func TestMNDPFromTheWire(t *testing.T) {
 	if got := send(own, other, src, limitedBroadcast, payload(mikrotik, src)); len(got) != 0 {
 		t.Errorf("an announcement for another card: %v", got)
 	}
-	// off-link, or not to the link: no self_ip
-	if got := send(own, mikrotik, offLinkIP, limitedBroadcast, payload(mikrotik, offLinkIP)); got[mt+" self_ip=100.65.255.214 @ 0.9"] || got[mt+" stated_ip=100.65.255.214 @ 0.6"] {
-		t.Errorf("off-link: %v", got)
+	// another subnet on the wire: to 255.255.255.255 (never forwarded) its own address; to its subnet's broadcast nothing
+	if got := send(own, mikrotik, offLinkIP, limitedBroadcast, payload(mikrotik, offLinkIP)); !got[mt+" self_ip=198.51.100.214 @ 0.9"] || got[mt+" stated_ip=198.51.100.214 @ 0.6"] {
+		t.Errorf("another subnet to 255.255.255.255: %v", got)
+	}
+	if got := send(own, mikrotik, offLinkIP, netip.MustParseAddr("198.51.100.255"), payload(mikrotik, offLinkIP)); got[mt+" self_ip=198.51.100.214 @ 0.9"] {
+		t.Errorf("another subnet to its broadcast: %v", got)
 	}
 	if got := send(own, mikrotik, src, pktgen.BoxIP, payload(mikrotik, src)); got[mt+" self_ip=192.168.10.175 @ 0.9"] {
 		t.Errorf("unicast to the box is no announcement to the link: %v", got)
@@ -443,8 +505,8 @@ func TestAddressClaimsShareTheAddressBudget(t *testing.T) {
 		e.Handle(Packet{At: pktgen.T0, Data: pktgen.ARP(pktgen.Bcast, 1, pktgen.PC, netip.IPv4Unspecified(), pktgen.MAC{}, a)})
 	}
 	obs, _ := e.Drain(pktgen.T0, true)
-	if n := len(statedIPs(obs)); n != maxNewValuesPerHour-1 {
-		t.Errorf("%d stated addresses passed, want %d (the bound one counts)", n, maxNewValuesPerHour-1)
+	if n := len(intendedIPs(obs)); n != maxNewValuesPerHour-1 {
+		t.Errorf("%d intended addresses passed, want %d (the bound one counts)", n, maxNewValuesPerHour-1)
 	}
 	if e.Counters()["values_dropped"] == 0 {
 		t.Errorf("not counted: %v", e.Counters())
@@ -458,9 +520,10 @@ func TestAddressFieldsAreCheckedLikeAnyValue(t *testing.T) {
 	for v, ok := range map[string]bool{
 		"192.168.1.5": true, "10.0.0.1": true,
 		"224.0.0.1": false, "255.255.255.255": false, "0.0.0.0": false, "127.0.0.1": false, "fe80::1": false,
+		"169.254.10.20": false, "169.254.0.1": false, "240.0.0.1": false,
 		"192.168.001.005": false, "1.2.3": false, "": false, "::ffff:10.0.0.1": false,
 	} {
-		for _, f := range []observe.Field{observe.SelfIP, observe.StatedIP} {
+		for _, f := range []observe.Field{observe.SelfIP, observe.StatedIP, observe.IntendedIP} {
 			if UsefulValue(f, v) != ok {
 				t.Errorf("%s %q: %v, want %v", f, v, !ok, ok)
 			}
@@ -471,6 +534,9 @@ func TestAddressFieldsAreCheckedLikeAnyValue(t *testing.T) {
 	}
 	if c, ok := MaxConfidence(observe.StatedIP, "10.0.0.1"); !ok || c != ConfStatedIP {
 		t.Errorf("stated_ip cap %v %v", c, ok)
+	}
+	if c, ok := MaxConfidence(observe.IntendedIP, "10.0.0.1"); !ok || c != ConfIntendedIP {
+		t.Errorf("intended_ip cap %v %v", c, ok)
 	}
 	// core's budget: the fifth new address of one MAC in an hour is refused, whichever field says it
 	b := NewFloodBudget()

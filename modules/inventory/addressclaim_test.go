@@ -21,7 +21,7 @@ const (
 	rbChassis = "d0:ea:11:03:59:86"
 	rbBridge  = "d0:ea:11:03:59:88"
 	rbPort    = "d0:ea:11:03:59:8a"
-	rbIP      = "192.168.18.175"
+	rbIP      = "192.168.40.175"
 )
 
 func byMAC(mac string, f observe.Field, v string, conf float64) observe.Observation {
@@ -30,7 +30,7 @@ func byMAC(mac string, f observe.Field, v string, conf float64) observe.Observat
 
 func rbLLDP() []observe.Observation {
 	return []observe.Observation{byMAC(rbChassis, observe.MAC, rbChassis, 0.9), byMAC(rbChassis, observe.Vendor, "Routerboard.com", 0.4),
-		byMAC(rbChassis, observe.Kind, "router", 0.6), byMAC(rbChassis, observe.Hostname, "FPT", 0.7), byMAC(rbChassis, observe.StatedIP, rbIP, 0.5)}
+		byMAC(rbChassis, observe.Kind, "router", 0.6), byMAC(rbChassis, observe.Hostname, "ISP", 0.7), byMAC(rbChassis, observe.StatedIP, rbIP, 0.5)}
 }
 
 func rbARP() []observe.Observation {
@@ -150,8 +150,8 @@ func TestClaims_NeverMoveAnAddress(t *testing.T) {
 	}
 	// a device with an address states another, free one: evidence only
 	e.tick(time.Minute)
-	e.record(byMAC(rbBridge, observe.StatedIP, "192.168.18.60", 0.5), byMAC(rbBridge, observe.SelfIP, "192.168.18.61", 0.5))
-	if e.idOf(rbIP) != id || e.count(`SELECT count(*) FROM inv_asset WHERE ip IN ('192.168.18.60', '192.168.18.61')`) != 0 {
+	e.record(byMAC(rbBridge, observe.StatedIP, "192.168.40.60", 0.5), byMAC(rbBridge, observe.SelfIP, "192.168.40.61", 0.5))
+	if e.idOf(rbIP) != id || e.count(`SELECT count(*) FROM inv_asset WHERE ip IN ('192.168.40.60', '192.168.40.61')`) != 0 {
 		t.Fatalf("a claim moved the address of a device that has one")
 	}
 	if n := e.count(`SELECT count(*) FROM inv_address_claim WHERE asset_id = ?`, id); n != 2 {
@@ -170,9 +170,9 @@ func TestClaims_AFreeAddress(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	self, stated := "d0:ea:11:00:00:01", "d0:ea:11:00:00:20"
-	e.record(byMAC(self, observe.SelfIP, "192.168.18.10", 0.5))
-	e.record(byMAC(stated, observe.StatedIP, "192.168.18.20", 0.5))
-	a, b := e.idOf("192.168.18.10"), e.idOf("192.168.18.20")
+	e.record(byMAC(self, observe.SelfIP, "192.168.40.10", 0.5))
+	e.record(byMAC(stated, observe.StatedIP, "192.168.40.20", 0.5))
+	a, b := e.idOf("192.168.40.10"), e.idOf("192.168.40.20")
 	if e.ipMAC(a) != self || e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND ip_confirmed_at IS NOT NULL`, a) != 1 {
 		t.Fatalf("an announced address is confirmed with the announcing card")
 	}
@@ -183,16 +183,16 @@ func TestClaims_AFreeAddress(t *testing.T) {
 		t.Fatalf("matching reads the card %q at a stated address (%v, %v)", m.MAC, ok, err)
 	}
 	e.tick(time.Minute)
-	e.record(arp("00:11:22:33:44:55", "192.168.18.20")...)
-	if e.idOf("192.168.18.20") == b || e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND ip IS NULL`, b) != 1 {
+	e.record(arp("00:11:22:33:44:55", "192.168.40.20")...)
+	if e.idOf("192.168.40.20") == b || e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND ip IS NULL`, b) != 1 {
 		t.Fatalf("a binding at a stated address takes it")
 	}
 	// the claimer's own card at its stated address confirms it
-	e.record(byMAC("d0:ea:11:00:00:30", observe.StatedIP, "192.168.18.30", 0.5))
-	c := e.idOf("192.168.18.30")
+	e.record(byMAC("d0:ea:11:00:00:30", observe.StatedIP, "192.168.40.30", 0.5))
+	c := e.idOf("192.168.40.30")
 	e.tick(time.Minute)
-	e.record(arp("d0:ea:11:00:00:30", "192.168.18.30")...)
-	if e.idOf("192.168.18.30") != c || e.ipMAC(c) != "d0:ea:11:00:00:30" {
+	e.record(arp("d0:ea:11:00:00:30", "192.168.40.30")...)
+	if e.idOf("192.168.40.30") != c || e.ipMAC(c) != "d0:ea:11:00:00:30" {
 		t.Fatalf("its own card confirms a stated address")
 	}
 	if m, _, _ := e.svc.MatchInput(e.ctx(), c); m.MAC != "d0:ea:11:00:00:30" {
@@ -210,7 +210,7 @@ func TestClaims_AFreeAddress(t *testing.T) {
 // answers on is dropped (INV-17).
 func TestClaims_TheBoundary(t *testing.T) {
 	t.Parallel()
-	decoy := netip.MustParseAddr("192.168.18.250")
+	decoy := netip.MustParseAddr("192.168.40.250")
 	e := newEnv(t, func(c *inventory.Config) {
 		c.BoxOwnedIPs = func(context.Context) []netip.Addr { return []netip.Addr{decoy} }
 	})
@@ -220,8 +220,10 @@ func TestClaims_TheBoundary(t *testing.T) {
 		{AssetHint: observe.AssetHint{IP: netip.MustParseAddr(rbIP)}, Field: observe.StatedIP, Value: rbIP, Source: observe.Passive, Confidence: 0.5},
 		byMAC(rbPort, observe.StatedIP, "224.0.0.251", 0.5), byMAC(rbPort, observe.StatedIP, "255.255.255.255", 0.5),
 		byMAC(rbPort, observe.StatedIP, "0.1.2.3", 0.5), byMAC(rbPort, observe.StatedIP, "127.0.0.1", 0.5),
-		byMAC(rbPort, observe.StatedIP, "fe80::1", 0.5), byMAC(rbPort, observe.StatedIP, "::ffff:192.168.18.175", 0.5),
-		byMAC(rbPort, observe.StatedIP, "192.168.18.175 ", 0.5),
+		byMAC(rbPort, observe.StatedIP, "fe80::1", 0.5), byMAC(rbPort, observe.StatedIP, "::ffff:192.168.40.175", 0.5),
+		byMAC(rbPort, observe.StatedIP, "192.168.40.175 ", 0.5), byMAC(rbPort, observe.SelfIP, "169.254.10.20", 0.5),
+		byMAC(rbPort, observe.IntendedIP, "169.254.10.20", 0.5),
+		{AssetHint: observe.AssetHint{MAC: rbPort}, Field: observe.IntendedIP, Value: rbIP, Source: observe.SNMP, Confidence: 0.5},
 	}
 	for i, o := range bad {
 		var rej *observe.ErrRejected
@@ -241,7 +243,7 @@ func TestClaims_ACardAtTheMainAddressConfirmsIt(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	other := "00:11:22:33:44:66" // another maker's machine, seen before the router: a merge keeps the router's main address
-	e.record(arp(other, "192.168.18.99")...)
+	e.record(arp(other, "192.168.40.99")...)
 	e.tick(time.Minute)
 	e.record(rbARP()...)
 	id := e.idOf(rbIP)
@@ -256,7 +258,7 @@ func TestClaims_ACardAtTheMainAddressConfirmsIt(t *testing.T) {
 		t.Fatalf("the port seen at the main address did not confirm it")
 	}
 	// another maker's card merged by a person
-	if err := e.svc.Merge(e.ctx(), admin, id, e.idOf("192.168.18.99")); err != nil {
+	if err := e.svc.Merge(e.ctx(), admin, id, e.idOf("192.168.40.99")); err != nil {
 		t.Fatal(err)
 	}
 	e.tick(time.Minute)
@@ -266,7 +268,7 @@ func TestClaims_ACardAtTheMainAddressConfirmsIt(t *testing.T) {
 		t.Fatalf("a card of another block confirmed the address")
 	}
 	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(e.ctx(), `UPDATE inv_asset SET ip = '192.168.18.176' WHERE id = ?`, id)
+		_, err := tx.ExecContext(e.ctx(), `UPDATE inv_asset SET ip = '192.168.40.176' WHERE id = ?`, id)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -326,4 +328,35 @@ func TestClaims_ToReviewSaysWhy(t *testing.T) {
 	if !slices.ContainsFunc(list["items"].([]any), func(it any) bool { return it.(map[string]any)["mac"] == foreign }) {
 		t.Fatalf("a device without an address left To review")
 	}
+}
+
+// INV-29, INV-63: a device about to take an address another device holds (an ARP probe, a DHCP request in the selecting state) is
+// another machine, even with a MAC of the holder's own block (two cameras of one batch, one set by hand to the other's address): it
+// stays a device of its own, without an address. The same MAC stating the address as its management address would be a card.
+// A probe of a free address gives an IP-less device that address, unconfirmed.
+func TestClaims_AProbeOfAHeldAddressKeepsTwoDevices(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.record(rbARP()...)
+	id := e.idOf(rbIP)
+	twin := "d0:ea:11:03:59:8c" // the holder's block
+	e.tick(time.Minute)
+	e.record(byMAC(twin, observe.MAC, twin, 0.9), byMAC(twin, observe.IntendedIP, rbIP, 0.6))
+	e.tick(time.Minute)
+	e.record(rbARP()...) // the holder's next binding runs the join rules on the claimants too (withClaimants)
+	if n := e.devices(); n != 2 {
+		t.Fatalf("%d devices: a probe of the holder's address joined the prober", n)
+	}
+	if e.idOf(rbIP) != id || e.count(`SELECT count(*) FROM inv_asset WHERE mac = ? AND ip IS NULL`, twin) != 1 {
+		t.Fatalf("the holder lost its address, or the prober is not a device of its own without one")
+	}
+	if n := e.count(`SELECT count(*) FROM inv_address_claim WHERE kind = 'intended' AND ip = ?`, rbIP); n != 1 {
+		t.Fatalf("%d intended claims recorded, want 1", n)
+	}
+	e.tick(time.Minute)
+	e.record(byMAC(twin, observe.IntendedIP, "192.168.40.40", 0.6))
+	if got := e.idOf("192.168.40.40"); e.ipMAC(got) != "" || e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND mac = ? AND ip_confirmed_at IS NULL`, got, twin) != 1 {
+		t.Fatalf("a probe of a free address gives it unconfirmed, with no card")
+	}
+	e.selfchecksClean()
 }

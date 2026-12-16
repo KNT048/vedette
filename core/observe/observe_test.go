@@ -3,6 +3,7 @@ package observe_test
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -27,6 +28,28 @@ func TestValidSourceAndField(t *testing.T) {
 	}
 	if observe.ValidField("ip") || observe.ValidField("") {
 		t.Error("ip is a hint, not a field")
+	}
+	for _, f := range []observe.Field{observe.SelfIP, observe.StatedIP, observe.IntendedIP} {
+		if !observe.ValidField(f) || !observe.AddressField(f) {
+			t.Errorf("field %q should be a valid address claim", f)
+		}
+	}
+	if observe.AddressField(observe.Hostname) || observe.AddressField(observe.MAC) {
+		t.Error("an attribute is no address claim")
+	}
+}
+
+// One rule for the value of an address claim, on the sensor's side and the inventory's: an address a host can hold.
+func TestClaimableAddr(t *testing.T) {
+	for v, want := range map[string]bool{
+		"192.168.10.5": true, "10.0.0.1": true, "100.64.1.2": true, "203.0.113.7": true,
+		"169.254.10.20": false, "169.254.0.1": false, "0.1.2.3": false, "127.0.0.1": false, "224.0.0.251": false,
+		"239.255.255.250": false, "255.255.255.255": false, "240.0.0.1": false, "0.0.0.0": false,
+		"::ffff:192.168.10.5": false, "fe80::1": false, "2001:db8::1": false,
+	} {
+		if got := observe.ClaimableAddr(netip.MustParseAddr(v)); got != want {
+			t.Errorf("%s: %v, want %v", v, got, want)
+		}
 	}
 }
 

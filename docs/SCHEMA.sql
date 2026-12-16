@@ -1010,7 +1010,7 @@ CREATE UNIQUE INDEX inv_software_install_uq ON inv_software (asset_id, product_k
 CREATE TABLE inv_address_claim (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
     ip         TEXT NOT NULL CHECK (length(ip) BETWEEN 7 AND 15),
-    kind       TEXT NOT NULL CHECK (kind IN ('self', 'stated')),
+    kind       TEXT NOT NULL CHECK (kind IN ('self', 'stated', 'intended')),
     source     TEXT NOT NULL CHECK (source IN ('passive')),
     first_seen TEXT NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen  TEXT NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),

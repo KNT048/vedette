@@ -53,6 +53,8 @@ func MaxConfidence(f observe.Field, value string) (limit float64, ok bool) {
 		return ConfSelfIP, true
 	case observe.StatedIP:
 		return ConfStatedIP, true
+	case observe.IntendedIP:
+		return ConfIntendedIP, true
 	}
 	return ConfMDNSIotKind, true
 }
@@ -64,13 +66,13 @@ var idName = regexp.MustCompile(`^(?i:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 
 // UsefulValue reports whether a value says something about a device (n69): a host name whose first label is not a bare identifier
 // (idName), a model with at least one letter (an mDNS TXT "model=0,1,2" is a list of numbers, not a model), an address claim
-// (observe.SelfIP, observe.StatedIP) that is a unicast IPv4 address in its usual dotted form. Other fields pass. The engine drops
+// (observe.AddressField) that is an address a host can hold (observe.ClaimableAddr, the inventory's rule) in its dotted form. Other fields pass. The engine drops
 // what fails (value_meaningless); the backend refuses it from a remote sensor (invalid_item).
 func UsefulValue(f observe.Field, v string) bool {
 	switch f {
-	case observe.SelfIP, observe.StatedIP:
+	case observe.SelfIP, observe.StatedIP, observe.IntendedIP:
 		a, err := netip.ParseAddr(v)
-		return err == nil && a.Is4() && a.String() == v && UnicastIP(a)
+		return err == nil && a.String() == v && observe.ClaimableAddr(a)
 	case observe.Hostname:
 		l, _, _ := strings.Cut(v, ".")
 		return !idName.MatchString(l)

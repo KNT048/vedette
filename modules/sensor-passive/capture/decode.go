@@ -113,7 +113,6 @@ type ipv4 struct {
 	proto    uint8
 	totalLen int
 	payload  []byte
-	ttl      uint8
 	firstFrg bool // false for a fragment that is not the first: it has no L4 header
 }
 
@@ -137,7 +136,6 @@ func parseIPv4(b []byte) (ipv4, error) {
 		src:      netip.AddrFrom4([4]byte(b[12:16])),
 		dst:      netip.AddrFrom4([4]byte(b[16:20])),
 		proto:    b[9],
-		ttl:      b[8],
 		totalLen: total,
 		payload:  b[ihl:total],
 		firstFrg: frag&0x1fff == 0,

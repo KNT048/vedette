@@ -228,7 +228,7 @@ func fieldIndex(f observe.Field) int {
 		return 4
 	case observe.Kind:
 		return 5
-	case observe.SelfIP, observe.StatedIP: // an address a device claims counts with the addresses it was seen at (allowIP)
+	case observe.SelfIP, observe.StatedIP, observe.IntendedIP: // an address a device claims counts with the addresses it was seen at (allowIP)
 		return ipSlot
 	}
 	return -1

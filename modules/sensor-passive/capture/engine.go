@@ -18,7 +18,8 @@ import (
 const (
 	ConfMACBinding  = 0.9 // ARP sender, DHCP ACK: the address pair is what the frame itself says
 	ConfSelfIP      = 0.9 // self_ip: the device's own IP packet to its link (MNDP, a link-local announcement), as an ARP sender
-	ConfStatedIP    = 0.6 // stated_ip: a frame names the address without being a packet from it (LLDP, CDP, ARP probe, DHCP SELECTING)
+	ConfStatedIP    = 0.6 // stated_ip: a frame names the management address without being a packet from it (LLDP, CDP, MNDP)
+	ConfIntendedIP  = 0.6 // intended_ip: the address the device is about to take (ARP probe target, DHCP SELECTING)
 	ConfLLDPName    = 0.7 // LLDP system name: set by the device's admin
 	ConfDHCPName    = 0.6 // DHCP option 12
 	ConfDHCPOS      = 0.4 // DHCP option 60 of a known DHCP client (dhcpOS): names the client's OS family, not its version
@@ -375,6 +376,26 @@ func lastAddr(p netip.Prefix) netip.Addr {
 	return netip.AddrFrom4(b)
 }
 
+// selfSource reports whether the source of ip is its sender's own address, for a packet a host sends to its whole link. A packet to
+// the local network control block (224.0.0.0/24: mDNS, LLMNR; RFC 5771) or to 255.255.255.255 (RFC 919, 922) is never forwarded by a
+// router, so its sender is on the box's wire whatever its subnet (a second subnet that shares the wire): any host address counts. A
+// packet to the SSDP and WS-Discovery group 239.255.255.250 (a multicast router such as igmpproxy forwards it) or to the broadcast
+// address of one of the box's networks counts only from a source on the box's link (onLink).
+func (e *Engine) selfSource(ip ipv4) bool {
+	switch {
+	case neverForwarded(ip.dst):
+		return UnicastIP(ip.src) && !e.ownIP[ip.src.Unmap()]
+	case e.toLink(ip.dst):
+		return e.onLink(ip.src)
+	}
+	return false
+}
+
+// neverForwarded reports whether dst is a link-scoped destination no router forwards: 224.0.0.0/24 or 255.255.255.255.
+func neverForwarded(dst netip.Addr) bool {
+	return dst == limitedBroadcast || localControl.Contains(dst)
+}
+
 // toLink reports whether dst is an address a packet to every host of the link goes to: the local network control block
 // (224.0.0.0/24: mDNS, LLMNR), the SSDP and WS-Discovery group 239.255.255.250, 255.255.255.255, or the broadcast address of one
 // of the box's networks. No router forwards a packet to one of them onto another link, except a multicast router for 239.255.255.250,
@@ -397,17 +418,18 @@ var (
 	localControl     = netip.MustParsePrefix("224.0.0.0/24")
 )
 
-// selfPorts are the UDP ports of the announcements a host sends to its whole link from its own address: mDNS (only with IP TTL
-// 255, which a packet keeps only when no router forwarded it), SSDP, NetBIOS name service and browse datagrams, LLMNR and
-// WS-Discovery. MNDP (5678) is read by handleMNDP, which also checks the MAC the announcement names.
+// selfPorts are the UDP ports of the announcements a host sends to its whole link from its own address: mDNS, SSDP, NetBIOS name
+// service and browse datagrams, LLMNR and WS-Discovery (selfSource decides whether the source is the sender's own address). MNDP
+// (5678) is read by handleMNDP, which also checks the MAC the announcement names.
 var selfPorts = map[uint16]bool{5353: true, 1900: true, 137: true, browsePort: true, 5355: true, 3702: true}
 
-// addAddress queues an address claim (observe.SelfIP, observe.StatedIP) of the device m: the address is the value, and the hint
-// has no address (a claim never finds a device by its address). An address that is not a unicast IPv4 host address is counted
-// and dropped, and one of the box's own is dropped (INV-6).
+// addAddress queues an address claim (observe.SelfIP, observe.StatedIP, observe.IntendedIP) of the device m: the address is the
+// value, and the hint has no address (a claim never finds a device by its address). An address a host cannot hold as its own
+// (observe.ClaimableAddr: a link-local 169.254 address, a multicast or reserved one; the inventory refuses the same) is counted and
+// dropped, and one of the box's own is dropped (INV-6).
 func (e *Engine) addAddress(now time.Time, m mac, field observe.Field, a netip.Addr, conf float64) {
 	a = a.Unmap()
-	if !a.Is4() || !UnicastIP(a) {
+	if !observe.ClaimableAddr(a) {
 		e.drop("non_unicast_ip")
 		return
 	}
@@ -538,9 +560,9 @@ func (e *Engine) handleARP(f frame, now time.Time) {
 	e.noteDevice(a.senderMAC, now)
 	e.add(now, a.senderMAC, a.senderIP, observe.MAC, a.senderMAC.String(), ConfMACBinding)
 	// An ARP probe (RFC 5227: sender address 0.0.0.0) asks whether the target address is free before the sender takes it: the
-	// address it is about to use, stated, not yet held.
+	// address it is about to use (intended), not yet held, and maybe held by another machine (a conflict).
 	if a.op == 1 && !a.senderIP.IsValid() && UnicastIP(a.targetIP) {
-		e.addAddress(now, a.senderMAC, observe.StatedIP, a.targetIP, ConfStatedIP)
+		e.addAddress(now, a.senderMAC, observe.IntendedIP, a.targetIP, ConfIntendedIP)
 	}
 }
 
@@ -709,7 +731,7 @@ func (e *Engine) handleIP(f frame, now time.Time) {
 }
 
 func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox bool) {
-	if selfPorts[u.dport] && (u.dport != 5353 || ip.ttl == 255) {
+	if selfPorts[u.dport] {
 		e.selfAnnounce(f, ip, now)
 	}
 	switch {
@@ -729,9 +751,9 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 }
 
 // selfAnnounce reads the address of a host that announces itself to its whole link (selfPorts) from its own address: the source
-// of a packet to a link-wide address (toLink) that is on the box's link (onLink) is the sender's own address (observe.SelfIP).
+// of such a packet (selfSource) is the sender's own address (observe.SelfIP).
 func (e *Engine) selfAnnounce(f frame, ip ipv4, now time.Time) {
-	if !f.src.usable() || !e.toLink(ip.dst) || !e.onLink(ip.src) {
+	if !f.src.usable() || !e.selfSource(ip) {
 		return
 	}
 	e.addAddress(now, f.src, observe.SelfIP, ip.src, ConfSelfIP)
@@ -767,9 +789,9 @@ func (e *Engine) handleDHCP(f frame, b []byte, now time.Time) {
 			e.add(now, m.clientMAC, m.clientIP, observe.OS, os, ConfDHCPOS)
 		}
 		// A REQUEST in the SELECTING state (RFC 2131 4.3.2: option 50 and option 54, no ciaddr) takes the address the server named
-		// in its offer: the address the client is about to hold, stated, not yet bound (the server's ACK binds it).
+		// in its offer: the address the client is about to hold (intended), not yet bound (the server's ACK binds it).
 		if m.msgType == 3 && m.requestedIP.IsValid() && m.serverID.IsValid() && !m.clientIP.IsValid() {
-			e.addAddress(now, m.clientMAC, observe.StatedIP, m.requestedIP, ConfStatedIP)
+			e.addAddress(now, m.clientMAC, observe.IntendedIP, m.requestedIP, ConfIntendedIP)
 		}
 	case 2: // a server answers: the ACK binds an address to a MAC, and goes to that MAC (or to everybody)
 		if m.clientMAC != f.dst && f.dst != (mac{0xff, 0xff, 0xff, 0xff, 0xff, 0xff}) {
@@ -792,13 +814,19 @@ func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time) {
 		return
 	}
 	hint := e.linkHint(ip.src) // a sender of another subnet on the same wire is known by its MAC only
+	// An A record of the sender's own address, in an answer to 224.0.0.251 (never forwarded): the sender is on the wire whatever its
+	// subnet, so the address is its own (selfSource); an answer sent elsewhere keeps the on-link rule.
+	aHint := hint
+	if neverForwarded(ip.dst) && e.selfSource(ip) {
+		aHint = ip.src.Unmap()
+	}
 	for _, r := range m.records {
 		switch r.rtype {
 		case dnsTypeA:
 			host, ok := strings.CutSuffix(strings.ToLower(r.name), ".local")
 			// only the sender's own address counts: a name pointing at someone else is not evidence about this MAC
 			if ok && len(r.data) == 4 && netip.AddrFrom4([4]byte(r.data)) == ip.src && hostnameOK(host) {
-				e.add(now, f.src, hint, observe.Hostname, host, ConfMDNSName)
+				e.add(now, f.src, aHint, observe.Hostname, host, ConfMDNSName)
 			}
 		case dnsTypePTR:
 			svc, ok := strings.CutSuffix(strings.ToLower(r.name), ".local")
@@ -860,7 +888,7 @@ func (e *Engine) handleMNDP(f frame, ip ipv4, b []byte, now time.Time) {
 	}
 	e.noteDevice(f.src, now)
 	e.add(now, f.src, netip.Addr{}, observe.MAC, f.src.String(), ConfMACBinding)
-	if e.toLink(ip.dst) && e.onLink(ip.src) {
+	if e.selfSource(ip) {
 		e.addAddress(now, f.src, observe.SelfIP, ip.src, ConfSelfIP)
 	}
 	if m.ipv4.IsValid() && m.ipv4 != ip.src {

@@ -81,6 +81,7 @@ func TestLANDiscoveryFixture(t *testing.T) {
 		printer + " hostname=hp-laser-3f @192.168.10.22 0.6",
 		printer + " kind=printer @192.168.10.22 0.5",
 		printer + " model=HP LaserJet Pro M404 @192.168.10.22 0.5",
+		printer + " self_ip=192.168.10.22 @ 0.9",           // its mDNS answer to 224.0.0.251, which no router forwards
 		router + " model=FRITZ!Box 7590 @192.168.10.1 0.5", // from a known SERVER layout, never the header itself
 		router + " kind=router @192.168.10.1 0.5",
 		router + " self_ip=192.168.10.1 @ 0.9", // its SSDP NOTIFY to the group, from its own on-link address

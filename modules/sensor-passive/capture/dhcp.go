@@ -15,6 +15,7 @@ type dhcpMessage struct {
 	clientIP    netip.Addr
 	yourIP      netip.Addr // yiaddr: the address a server hands out
 	requestedIP netip.Addr // option 50
+	serverID    netip.Addr // option 54: the server a client in the SELECTING state answers
 	hostname    string     // option 12, only when it is a valid host name
 	vendorClass string     // option 60, printable text
 	clientID    []byte     // option 61
@@ -69,6 +70,10 @@ func parseDHCP(b []byte) (dhcpMessage, error) {
 		case 50:
 			if n == 4 {
 				m.requestedIP = netip.AddrFrom4([4]byte(v))
+			}
+		case 54:
+			if n == 4 {
+				m.serverID = netip.AddrFrom4([4]byte(v))
 			}
 		case 53:
 			if n == 1 {

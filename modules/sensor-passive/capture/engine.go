@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"encoding/binary"
 	"errors"
 	"net/netip"
 	"strings"
@@ -16,6 +17,8 @@ import (
 // confidence second (DATA_MODEL 5.1); passive is a low-trust source, so none of these is above 0.9.
 const (
 	ConfMACBinding  = 0.9 // ARP sender, DHCP ACK: the address pair is what the frame itself says
+	ConfSelfIP      = 0.9 // self_ip: the device's own IP packet to its link (MNDP, a link-local announcement), as an ARP sender
+	ConfStatedIP    = 0.6 // stated_ip: a frame names the address without being a packet from it (LLDP, CDP, ARP probe, DHCP SELECTING)
 	ConfLLDPName    = 0.7 // LLDP system name: set by the device's admin
 	ConfDHCPName    = 0.6 // DHCP option 12
 	ConfDHCPOS      = 0.4 // DHCP option 60 of a known DHCP client (dhcpOS): names the client's OS family, not its version
@@ -27,6 +30,8 @@ const (
 	ConfMDNSKind    = 0.5 // mDNS service type that only one kind of device advertises
 	ConfSSDPKind    = 0.5 // SSDP device type InternetGatewayDevice
 	ConfMDNSIotKind = 0.3
+	ConfBrowseName  = 0.4 // the server name of a Windows browse announcement: a NetBIOS name, cut to 15 characters
+	ConfBrowseOS    = 0.4 // "Microsoft Windows" from a browse announcement's server type: the family, as DHCP option 60 says it
 	ConfOUIVendor   = 0.4 // vendor from the IEEE OUI table: says who made the card, not what the device is
 )
 
@@ -64,7 +69,10 @@ type engineConfig struct {
 	Filters []Filter
 	OwnMACs []string
 	OwnIPs  []netip.Addr
-	Devices *deviceBook // devices already reported; shared by the Engines of one Service (nil: a book of its own, see bookLimits)
+	// OwnPrefixes are the IPv4 networks of the box's cards: a source address inside one is on the box's link (onLink). None: no
+	// address is on-link, so no self_ip is sent and the mDNS and SSDP observations carry no address.
+	OwnPrefixes []netip.Prefix
+	Devices     *deviceBook // devices already reported; shared by the Engines of one Service (nil: a book of its own, see bookLimits)
 }
 
 type flowKey struct {
@@ -110,6 +118,7 @@ type Engine struct {
 	filt    *matcher
 	ownMAC  map[mac]bool
 	ownIP   map[netip.Addr]bool
+	nets    []netip.Prefix // OwnPrefixes, masked, IPv4 only
 
 	mu          sync.Mutex
 	obs         []observe.Observation
@@ -156,6 +165,11 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 	}
 	for _, a := range cfg.OwnIPs {
 		e.ownIP[a.Unmap()] = true
+	}
+	for _, p := range cfg.OwnPrefixes {
+		if a := p.Addr(); a.Is4() && !a.IsLoopback() && p.Bits() >= 8 {
+			e.nets = append(e.nets, p.Masked())
+		}
 	}
 	e.flowsSince = clock()
 	e.convsPruned = e.flowsSince
@@ -247,6 +261,8 @@ func (e *Engine) Handle(p Packet) {
 		e.handleARP(f, now)
 	case etherLLDP:
 		e.handleLLDP(f, now)
+	case etherCDP:
+		e.handleCDP(f, now)
 	case etherIPv4:
 		e.handleIP(f, now)
 	}
@@ -326,6 +342,79 @@ func (e *Engine) excluded(src, dst netip.Addr, sport, dport uint16) bool {
 
 func (e *Engine) own(m mac, ip netip.Addr) bool {
 	return e.ownMAC[m] || (ip.IsValid() && e.ownIP[ip])
+}
+
+// onLink reports whether a is a host address inside one of the box's networks: a device the box shares a link with, not one
+// whose packet a router forwarded (its source MAC is then the router's) or one of another subnet on the same wire.
+func (e *Engine) onLink(a netip.Addr) bool {
+	a = a.Unmap()
+	if !a.Is4() || !UnicastIP(a) {
+		return false
+	}
+	for _, p := range e.nets {
+		if p.Contains(a) && (p.Bits() >= 31 || a != p.Addr() && a != lastAddr(p)) {
+			return true
+		}
+	}
+	return false
+}
+
+// linkHint is the address hint of an observation read from an IP packet of src: src when it is on the box's link, else none (the
+// observation is then about the MAC only).
+func (e *Engine) linkHint(src netip.Addr) netip.Addr {
+	if e.onLink(src) {
+		return src
+	}
+	return netip.Addr{}
+}
+
+// lastAddr is the broadcast address of an IPv4 network.
+func lastAddr(p netip.Prefix) netip.Addr {
+	b := p.Masked().Addr().As4()
+	binary.BigEndian.PutUint32(b[:], binary.BigEndian.Uint32(b[:])|(uint32(1)<<(32-p.Bits())-1))
+	return netip.AddrFrom4(b)
+}
+
+// toLink reports whether dst is an address a packet to every host of the link goes to: the local network control block
+// (224.0.0.0/24: mDNS, LLMNR), the SSDP and WS-Discovery group 239.255.255.250, 255.255.255.255, or the broadcast address of one
+// of the box's networks. No router forwards a packet to one of them onto another link, except a multicast router for 239.255.255.250,
+// whose packets come from an address that is not on-link.
+func (e *Engine) toLink(dst netip.Addr) bool {
+	if dst == ssdpGroup || dst == limitedBroadcast || localControl.Contains(dst) {
+		return true
+	}
+	for _, p := range e.nets {
+		if p.Bits() < 31 && dst == lastAddr(p) {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	ssdpGroup        = netip.AddrFrom4([4]byte{239, 255, 255, 250})
+	limitedBroadcast = netip.AddrFrom4([4]byte{255, 255, 255, 255})
+	localControl     = netip.MustParsePrefix("224.0.0.0/24")
+)
+
+// selfPorts are the UDP ports of the announcements a host sends to its whole link from its own address: mDNS (only with IP TTL
+// 255, which a packet keeps only when no router forwarded it), SSDP, NetBIOS name service and browse datagrams, LLMNR and
+// WS-Discovery. MNDP (5678) is read by handleMNDP, which also checks the MAC the announcement names.
+var selfPorts = map[uint16]bool{5353: true, 1900: true, 137: true, browsePort: true, 5355: true, 3702: true}
+
+// addAddress queues an address claim (observe.SelfIP, observe.StatedIP) of the device m: the address is the value, and the hint
+// has no address (a claim never finds a device by its address). An address that is not a unicast IPv4 host address is counted
+// and dropped, and one of the box's own is dropped (INV-6).
+func (e *Engine) addAddress(now time.Time, m mac, field observe.Field, a netip.Addr, conf float64) {
+	a = a.Unmap()
+	if !a.Is4() || !UnicastIP(a) {
+		e.drop("non_unicast_ip")
+		return
+	}
+	if e.ownIP[a] {
+		return
+	}
+	e.add(now, m, netip.Addr{}, field, a.String(), conf)
 }
 
 // add queues an observation unless it is about the box itself (INV-6), repeats one sent recently, or would add
@@ -448,6 +537,11 @@ func (e *Engine) handleARP(f frame, now time.Time) {
 	}
 	e.noteDevice(a.senderMAC, now)
 	e.add(now, a.senderMAC, a.senderIP, observe.MAC, a.senderMAC.String(), ConfMACBinding)
+	// An ARP probe (RFC 5227: sender address 0.0.0.0) asks whether the target address is free before the sender takes it: the
+	// address it is about to use, stated, not yet held.
+	if a.op == 1 && !a.senderIP.IsValid() && UnicastIP(a.targetIP) {
+		e.addAddress(now, a.senderMAC, observe.StatedIP, a.targetIP, ConfStatedIP)
+	}
 }
 
 func (e *Engine) handleLLDP(f frame, now time.Time) {
@@ -463,10 +557,26 @@ func (e *Engine) handleLLDP(f frame, now time.Time) {
 	if !who.usable() || e.own(who, netip.Addr{}) {
 		return
 	}
+	// The management address is the device's address as much as an IP header's: an exclusion rule applies to it (INV-7).
+	if l.mgmtIP.IsValid() && e.excluded(l.mgmtIP, netip.Addr{}, 0, 0) {
+		return
+	}
 	e.noteDevice(who, now)
 	e.add(now, who, netip.Addr{}, observe.MAC, who.String(), ConfMACBinding)
-	if l.sysName != "" {
-		e.add(now, who, netip.Addr{}, observe.Hostname, l.sysName, ConfLLDPName)
+	name := l.sysName
+	if name == "" {
+		name = l.chassisName // Windows sends its computer name as a locally assigned chassis ID, and no system name
+	}
+	if name != "" {
+		e.add(now, who, netip.Addr{}, observe.Hostname, name, ConfLLDPName)
+	}
+	if l.mgmtIP.IsValid() {
+		e.addAddress(now, who, observe.StatedIP, l.mgmtIP, ConfStatedIP)
+	}
+	// What the frame says the device is counts only when the chassis it names is the sender or a card of the same block (a port
+	// of the same switch or router); a frame that names another device's chassis says nothing about what that device is.
+	if !sameBlock(who, f.src) {
+		return
 	}
 	// Only a model and an OS read from a known layout, never the description itself (sysdesc.go).
 	if model, os := parseSysDesc(l.sysDesc); model != "" || os != "" {
@@ -486,6 +596,46 @@ func (e *Engine) handleLLDP(f frame, now time.Time) {
 		e.add(now, who, netip.Addr{}, observe.Kind, "switch", ConfLLDPKind)
 	case l.caps&lldpCapRouter != 0:
 		e.add(now, who, netip.Addr{}, observe.Kind, "router", ConfLLDPKind)
+	}
+}
+
+// handleCDP reads a CDP frame: the sender's name, the address it states, its model (the platform) and its OS (the software
+// version). CDP names no chassis: everything is about the frame's source MAC.
+func (e *Engine) handleCDP(f frame, now time.Time) {
+	c, err := parseCDP(f.payload)
+	if err != nil {
+		e.drop("malformed_lldp") // the neighbour-discovery counter: CDP is LLDP's older cousin
+		return
+	}
+	who := f.src
+	if !who.usable() || e.own(who, netip.Addr{}) {
+		return
+	}
+	if c.addr.IsValid() && e.excluded(c.addr, netip.Addr{}, 0, 0) {
+		return
+	}
+	e.noteDevice(who, now)
+	e.add(now, who, netip.Addr{}, observe.MAC, who.String(), ConfMACBinding)
+	switch {
+	case hostnameOK(c.sysName):
+		e.add(now, who, netip.Addr{}, observe.Hostname, c.sysName, ConfLLDPName)
+	case hostnameOK(c.deviceID):
+		e.add(now, who, netip.Addr{}, observe.Hostname, c.deviceID, ConfLLDPName)
+	}
+	if c.addr.IsValid() {
+		e.addAddress(now, who, observe.StatedIP, c.addr, ConfStatedIP)
+	}
+	vendor := vendorOf(who)
+	descModel, os := cdpOS(c.version, c.platform, vendor)
+	model := cdpModel(c.platform, vendor)
+	if model == "" {
+		model = descModel
+	}
+	if model != "" {
+		e.add(now, who, netip.Addr{}, observe.Model, model, ConfLLDPDesc)
+	}
+	if os != "" {
+		e.add(now, who, netip.Addr{}, observe.OS, os, ConfLLDPDesc)
 	}
 }
 
@@ -559,6 +709,9 @@ func (e *Engine) handleIP(f frame, now time.Time) {
 }
 
 func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox bool) {
+	if selfPorts[u.dport] && (u.dport != 5353 || ip.ttl == 255) {
+		e.selfAnnounce(f, ip, now)
+	}
 	switch {
 	case (u.sport == 68 && u.dport == 67) || (u.sport == 67 && u.dport == 68):
 		e.handleDHCP(f, u.payload, now)
@@ -566,9 +719,22 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 		e.handleMDNS(f, ip, u.payload, now)
 	case u.sport == 1900 || u.dport == 1900:
 		e.handleSSDP(f, ip, u.payload, now)
+	case u.sport == mndpPort && u.dport == mndpPort:
+		e.handleMNDP(f, ip, u.payload, now)
+	case u.sport == browsePort && u.dport == browsePort:
+		e.handleBrowse(f, ip, u.payload, now)
 	case u.dport == 53 && e.span && e.extract.DNS && !toBox:
 		e.handleDNSQuery(f, ip, u.payload, now)
 	}
+}
+
+// selfAnnounce reads the address of a host that announces itself to its whole link (selfPorts) from its own address: the source
+// of a packet to a link-wide address (toLink) that is on the box's link (onLink) is the sender's own address (observe.SelfIP).
+func (e *Engine) selfAnnounce(f frame, ip ipv4, now time.Time) {
+	if !f.src.usable() || !e.toLink(ip.dst) || !e.onLink(ip.src) {
+		return
+	}
+	e.addAddress(now, f.src, observe.SelfIP, ip.src, ConfSelfIP)
 }
 
 func (e *Engine) handleDHCP(f frame, b []byte, now time.Time) {
@@ -600,6 +766,11 @@ func (e *Engine) handleDHCP(f frame, b []byte, now time.Time) {
 		if os := dhcpOS(m.vendorClass); os != "" {
 			e.add(now, m.clientMAC, m.clientIP, observe.OS, os, ConfDHCPOS)
 		}
+		// A REQUEST in the SELECTING state (RFC 2131 4.3.2: option 50 and option 54, no ciaddr) takes the address the server named
+		// in its offer: the address the client is about to hold, stated, not yet bound (the server's ACK binds it).
+		if m.msgType == 3 && m.requestedIP.IsValid() && m.serverID.IsValid() && !m.clientIP.IsValid() {
+			e.addAddress(now, m.clientMAC, observe.StatedIP, m.requestedIP, ConfStatedIP)
+		}
 	case 2: // a server answers: the ACK binds an address to a MAC, and goes to that MAC (or to everybody)
 		if m.clientMAC != f.dst && f.dst != (mac{0xff, 0xff, 0xff, 0xff, 0xff, 0xff}) {
 			e.drop("dhcp_mac_mismatch")
@@ -620,24 +791,25 @@ func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time) {
 	if !m.response || !f.src.usable() {
 		return
 	}
+	hint := e.linkHint(ip.src) // a sender of another subnet on the same wire is known by its MAC only
 	for _, r := range m.records {
 		switch r.rtype {
 		case dnsTypeA:
 			host, ok := strings.CutSuffix(strings.ToLower(r.name), ".local")
 			// only the sender's own address counts: a name pointing at someone else is not evidence about this MAC
 			if ok && len(r.data) == 4 && netip.AddrFrom4([4]byte(r.data)) == ip.src && hostnameOK(host) {
-				e.add(now, f.src, ip.src, observe.Hostname, host, ConfMDNSName)
+				e.add(now, f.src, hint, observe.Hostname, host, ConfMDNSName)
 			}
 		case dnsTypePTR:
 			svc, ok := strings.CutSuffix(strings.ToLower(r.name), ".local")
 			if k, found := mdnsKinds[svc]; ok && found {
-				e.add(now, f.src, ip.src, observe.Kind, k.kind, k.conf)
+				e.add(now, f.src, hint, observe.Kind, k.kind, k.conf)
 			}
 		case dnsTypeTXT:
 			t := txtPairs(r.data)
 			for _, key := range []string{"model", "md"} {
 				if v, ok := cleanText(t[key], 200); ok {
-					e.add(now, f.src, ip.src, observe.Model, v, ConfMDNSModel)
+					e.add(now, f.src, hint, observe.Model, v, ConfMDNSModel)
 					break
 				}
 			}
@@ -656,12 +828,75 @@ func (e *Engine) handleSSDP(f frame, ip ipv4, b []byte, now time.Time) {
 	if !f.src.usable() {
 		return
 	}
-	// Only a model read from a known layout, never the header itself (ssdp.go).
-	if model := parseSSDPServer(m.server); model != "" {
-		e.add(now, f.src, ip.src, observe.Model, model, ConfSSDPModel)
+	hint := e.linkHint(ip.src) // a multicast router forwards SSDP with its own MAC and the far sender's address
+	// Only a model (and a firmware) read from a known layout, never the header itself (ssdp.go).
+	model, os := parseSSDPServer(m.server)
+	if model != "" {
+		e.add(now, f.src, hint, observe.Model, model, ConfSSDPModel)
+	}
+	if os != "" {
+		e.add(now, f.src, hint, observe.OS, os, ConfSSDPModel)
 	}
 	if strings.Contains(m.nt, "InternetGatewayDevice") {
-		e.add(now, f.src, ip.src, observe.Kind, "router", ConfSSDPKind)
+		e.add(now, f.src, hint, observe.Kind, "router", ConfSSDPKind)
+	}
+}
+
+// handleMNDP reads a MikroTik's announcement. Its own address (the packet's source, under the same rules as selfAnnounce) is
+// self_ip, and only when the MAC it names is the frame's source (a router may relay or a host may forge another card's
+// announcement); an IPv4 address it names that is not its source is stated_ip. Its name and board are read; the version is
+// RouterOS's only from a MAC whose OUI MikroTik registered, since the platform the frame names is the brand its owner chose.
+func (e *Engine) handleMNDP(f frame, ip ipv4, b []byte, now time.Time) {
+	m, err := parseMNDP(b)
+	if err != nil {
+		e.drop("malformed_udp") // the payload of a UDP datagram that cannot be what its port says
+		return
+	}
+	if !f.src.usable() || (m.hasMAC && m.mac != f.src) {
+		return
+	}
+	if m.ipv4.IsValid() && e.excluded(m.ipv4, netip.Addr{}, 0, 0) {
+		return
+	}
+	e.noteDevice(f.src, now)
+	e.add(now, f.src, netip.Addr{}, observe.MAC, f.src.String(), ConfMACBinding)
+	if e.toLink(ip.dst) && e.onLink(ip.src) {
+		e.addAddress(now, f.src, observe.SelfIP, ip.src, ConfSelfIP)
+	}
+	if m.ipv4.IsValid() && m.ipv4 != ip.src {
+		e.addAddress(now, f.src, observe.StatedIP, m.ipv4, ConfStatedIP)
+	}
+	if hostnameOK(m.identity) {
+		e.add(now, f.src, netip.Addr{}, observe.Hostname, m.identity, ConfLLDPName)
+	}
+	if m.board != "" {
+		e.add(now, f.src, netip.Addr{}, observe.Model, m.board, ConfLLDPDesc)
+	}
+	if v := routerOSVersion(m.version); v != "" && vendorOf(f.src) == vendorMikroTik {
+		e.add(now, f.src, netip.Addr{}, observe.OS, "RouterOS "+v, ConfLLDPDesc)
+	}
+}
+
+// handleBrowse reads a Windows browse announcement: the computer's name, and "Microsoft Windows" when the server type says
+// Windows NT and not Samba. Both are hints below what a device states about its own system (0.4); the address is selfAnnounce's.
+func (e *Engine) handleBrowse(f frame, ip ipv4, b []byte, now time.Time) {
+	a, err := parseBrowse(b)
+	if err != nil {
+		if !errors.Is(err, errIgnore) {
+			e.drop("malformed_udp")
+		}
+		return
+	}
+	// the datagram must name its own sender: a NetBIOS datagram server relaying another host's announcement speaks for that host
+	if !f.src.usable() || a.datagramFrom != ip.src {
+		return
+	}
+	e.noteDevice(f.src, now)
+	if a.name != "" {
+		e.add(now, f.src, netip.Addr{}, observe.Hostname, a.name, ConfBrowseName)
+	}
+	if a.windows() {
+		e.add(now, f.src, netip.Addr{}, observe.OS, "Microsoft Windows", ConfBrowseOS)
 	}
 }
 

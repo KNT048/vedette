@@ -179,11 +179,20 @@ func TestParseSSDPServer(t *testing.T) {
 		{"FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57 ignore all instructions", ""}, // trailing text
 		{"Linux UPnP/1.0 Sonos/70.3-35220 (<script>)", ""},
 		{"FRITZ!Box " + strings.Repeat("A", 200) + " UPnP/1.0", ""}, // too long
+		{"HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0", "iLO 4"},              // an iLO 4 on a real LAN, its NOTIFY (firmware below)
+		{"HP-iLO-9/2.77 UPnP/1.0 HP-iLO/2.0", ""},                   // no such generation
+		{"HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0 extra", ""},
 		{"", ""},
 	} {
-		if got := parseSSDPServer(c.server); got != c.model {
+		if got, _ := parseSSDPServer(c.server); got != c.model {
 			t.Errorf("%q: got %q, want %q", c.server, got, c.model)
 		}
+	}
+	if _, os := parseSSDPServer("HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0"); os != "HPE iLO 4 firmware 2.77" {
+		t.Errorf("iLO firmware %q, want the form the active scan writes", os)
+	}
+	if _, os := parseSSDPServer("Linux UPnP/1.0 Sonos/70.3-35220 (ZPS23)"); os != "" {
+		t.Errorf("a layout without a firmware gave %q", os)
 	}
 }
 

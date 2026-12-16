@@ -330,6 +330,12 @@ func TestItemsAreCheckedAtTheEdge(t *testing.T) {
 		{"two days old", sensorlink.ObservationItem{MAC: macN(2), Field: "hostname", Value: "x", Confidence: 0.5, SeenAt: pktgen.T0.Add(-48 * time.Hour)}, "out_of_window"},
 		{"an hour ahead", sensorlink.ObservationItem{MAC: macN(2), Field: "hostname", Value: "x", Confidence: 0.5, SeenAt: pktgen.T0.Add(2 * time.Hour)}, "out_of_window"},
 		{"no time at all", sensorlink.ObservationItem{MAC: macN(2), Field: "hostname", Value: "x", Confidence: 0.5}, "out_of_window"},
+		// an address claim is about a MAC, its value an address, and it never carries a hint address
+		{"address claim with a hint address", sensorlink.ObservationItem{MAC: macN(2), IP: "192.168.10.8", Field: "self_ip", Value: "192.168.10.8", Confidence: 0.9, SeenAt: pktgen.T0}, "invalid_item"},
+		{"address claim without a MAC", sensorlink.ObservationItem{IP: "192.168.10.8", Field: "stated_ip", Value: "192.168.10.8", Confidence: 0.6, SeenAt: pktgen.T0}, "invalid_item"},
+		{"address claim of a name", item(macN(2), "stated_ip", "router.lan", 0.6), "invalid_item"},
+		{"address claim of a group address", item(macN(2), "self_ip", "224.0.0.251", 0.9), "invalid_item"},
+		{"address claim in another notation", item(macN(2), "self_ip", "192.168.010.008", 0.9), "invalid_item"},
 	}
 	items := make([]sensorlink.ObservationItem, len(cases))
 	for i, c := range cases {

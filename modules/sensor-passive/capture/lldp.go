@@ -2,6 +2,7 @@ package capture
 
 import (
 	"encoding/binary"
+	"net/netip"
 	"strings"
 )
 
@@ -16,11 +17,13 @@ const (
 )
 
 type lldpFrame struct {
-	chassisMAC mac // set when the chassis ID is a MAC address (subtype 4)
-	hasMAC     bool
-	sysName    string
-	sysDesc    string
-	caps       uint16 // enabled capabilities
+	chassisMAC  mac // set when the chassis ID is a MAC address (subtype 4)
+	hasMAC      bool
+	chassisName string // the chassis ID when it is locally assigned (subtype 7) and has the shape of a host name (Windows: the computer name)
+	sysName     string
+	sysDesc     string
+	caps        uint16     // enabled capabilities
+	mgmtIP      netip.Addr // the first management address (TLV 8) that is a unicast IPv4 address
 }
 
 // parseLLDP reads the TLVs of an LLDPDU. The first three must be chassis ID, port ID and TTL, as the
@@ -51,9 +54,12 @@ func parseLLDP(b []byte) (lldpFrame, error) {
 			}
 			return f, nil
 		case 1:
-			if l == 7 && v[0] == 4 {
+			switch {
+			case l == 7 && v[0] == 4:
 				copy(f.chassisMAC[:], v[1:7])
 				f.hasMAC = true
+			case l >= 2 && v[0] == 7 && hostnameOK(string(v[1:])):
+				f.chassisName = string(v[1:])
 			}
 		case 5:
 			if s, ok := cleanText(string(v), 255); ok {
@@ -68,6 +74,14 @@ func parseLLDP(b []byte) (lldpFrame, error) {
 		case 7:
 			if l == 4 {
 				f.caps = binary.BigEndian.Uint16(v[2:4])
+			}
+		case 8:
+			// address string length (1, = 1 + the address), address subtype (IANA address family: 1 IPv4), the address, then the
+			// interface numbering and an OID, which are not read. Only the first unicast IPv4 address counts.
+			if !f.mgmtIP.IsValid() && l >= 6 && v[0] == 5 && v[1] == 1 {
+				if a := netip.AddrFrom4([4]byte(v[2:6])); UnicastIP(a) {
+					f.mgmtIP = a
+				}
 			}
 		}
 	}

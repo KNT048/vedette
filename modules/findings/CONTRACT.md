@@ -1230,7 +1230,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   question whatever its kind, while it was given for the version the line runs (`answeredFor`): the CVE is not asked again under
   another kind nor in an `older_line` group; a CVE joining an answered `older_line` asks it again (`replaceQuestions`).
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
-  states as a line, no OS its agent, SNMP or LLDP states or a person set: `nothingToCheck`) has one `nothing_to_check` question. The
+  states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
+  set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS
+  "Android 17") is no such OS: it is matched against nothing. The
   queue shows it as a `device_unchecked` item (add its firmware, SNMP read access, or an agent) and the device badge counts it; it
   cannot be answered "not affected" and leaves once something says what runs there (`TestNothingToCheck_QueueBadgeAndAnswer`). Count
   test: `TestQueue_Count_ResidueByKindAndCause`.

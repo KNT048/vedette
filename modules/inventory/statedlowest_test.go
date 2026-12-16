@@ -120,6 +120,11 @@ func TestAnnouncedOS_OnlyOnTheConfirmedCardOfItsVendor(t *testing.T) {
 	if os, _, line, _ := announced(t, e, other, "Juniper Junos OS"); os != "" || line != "" {
 		t.Errorf("another maker's card: StatedOS %q, line %q", os, line)
 	}
+	pc := cardAt(e, netip.MustParseAddr("192.168.40.53"), "00:15:5d:12:34:56", e.now)
+	announceAt(e, "00:15:5d:12:34:56", "Microsoft Windows", e.now) // a DHCP family hint is no announcement of a network OS
+	if os, _, _, _ := announced(t, e, pc, ""); os != "" {
+		t.Errorf("a family hint: StatedOS %q", os)
+	}
 	mt := cardAt(e, netip.MustParseAddr("192.168.40.51"), routerboardMAC, e.now)
 	announceAt(e, routerboardMAC, "RouterOS 7.14rc1", e.now)
 	if os, _, _, _ := announced(t, e, mt, "MikroTik RouterOS"); os != "" {

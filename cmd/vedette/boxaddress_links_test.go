@@ -205,6 +205,10 @@ func (mgmtHost) NetNTP(context.Context, []string, string, string) (api.Run, erro
 	return api.Run{}, nil
 }
 
+func (mgmtHost) NetSpan(context.Context, *string, string, string) (api.Run, error) {
+	return api.Run{}, nil
+}
+
 func (mgmtHost) GetRun(context.Context, string) (api.Run, error) { return api.Run{}, nil }
 
 func (mgmtHost) Events(context.Context, string, uint64) *hostclient.Stream { return nil }

@@ -141,7 +141,7 @@ func (b *nwBox) interfaces() ([]ops.HostIface, error) {
 	out := []ops.HostIface{
 		{Name: "lo", Loopback: true, Addrs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
 		{Name: "eth0", MAC: "02:00:00:00:00:01", Addrs: addrs, Dynamic: dyn},
-		{Name: "eth1", MAC: "02:00:00:00:00:02", Addrs: span},
+		{Name: "eth1", Index: 3, MAC: "02:00:00:00:00:02", Addrs: span},
 		{Name: "eth2", MAC: "02:00:00:00:00:03", Addrs: []netip.Prefix{netip.MustParsePrefix("fe80::1/64")}},
 		{Name: "veth1234", MAC: "02:00:00:00:00:04", Addrs: []netip.Prefix{netip.MustParsePrefix("10.88.0.1/16")}},
 	}
@@ -847,12 +847,14 @@ func TestNetworkSpanNeedsTheManagementAddressSavedFirst(t *testing.T) {
 }
 
 // A box whose network the installer did not hand over (a fixed address typed at install time: the installer's own netplan file).
-// The page says so and names the file, every change of the network is refused before the host is asked, and the time servers
-// still save.
+// The page says so and names the file, a management change is refused before the host is asked, and the time servers and a SPAN
+// port (net.span) still save.
 func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	t.Parallel()
 	e := newNetEnv(t, netOpts{})
 	e.m.WriteRoot("etc/netplan/00-installer-config.yaml", "network: {version: 2}\n")
+	e.m.WriteRoot("proc/412/comm", "systemd-network\n")
+	e.m.WriteRoot("run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n") // no .network file matches eth1: networkd leaves it alone
 	r := e.admin.get("/core/network")
 	wantOK(t, r, 200)
 	if jstr(r, "unmanaged", "reason") != "foreign_netplan" || fmt.Sprint(jval(r, "unmanaged", "files")) != "[/etc/netplan/00-installer-config.yaml]" {
@@ -864,8 +866,6 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	}{
 		{"/core/network/management", nwBody(map[string]any{"confirm": true})},
 		{"/core/network/management", map[string]any{"mode": "dhcp", "confirm": true}},
-		{"/core/network/span", spanBody(nil)},
-		{"/core/network/interfaces", map[string]any{"roles": map[string]any{"eth0": "management", "eth1": "span", "eth2": "unused"}}},
 	} {
 		r := e.admin.put(c.p, c.b)
 		wantStatus(t, r, 409, "net_backend_unsupported")
@@ -885,6 +885,44 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 		t.Errorf("audit %v, netplan %v", got, e.m.Calls("netplan"))
 	}
 	wantOK(t, e.admin.put("/core/network/ntp", map[string]any{"mode": "default", "servers": []any{}}), 200)
+
+	// The SPAN port: the cards say which can be it, and choosing one writes the host's networkd file, never netplan.
+	r = e.admin.get("/core/network")
+	blocks := map[string]any{}
+	for _, c := range getArr(r, "interfaces") {
+		blocks[c.(map[string]any)["name"].(string)] = c.(map[string]any)["span_block"]
+	}
+	if blocks["eth0"] != "The box reaches its network through it." || blocks["eth1"] != nil || blocks["eth2"] == nil {
+		t.Fatalf("span_block = %v", blocks)
+	}
+	r = e.admin.put("/core/network/span", spanBody(nil))
+	wantOK(t, r, 200)
+	if jstr(r, "span", "interface") != "eth1" || !jval(r, "span", "enabled").(bool) {
+		t.Fatalf("span = %v", r.JSON["span"])
+	}
+	if f, err := e.m.ReadRoot("etc/systemd/network/05-vedette-span.network"); err != nil || !strings.Contains(f, "\nName=eth1\n") {
+		t.Fatalf("the networkd file: %q %v", f, err)
+	}
+	if calls := e.m.Calls("networkctl"); len(calls) != 2 || len(e.m.Calls("netplan")) != 0 {
+		t.Fatalf("networkctl %v, netplan %v", calls, e.m.Calls("netplan"))
+	}
+	if got := e.actions(); got[len(got)-1] != "network.span" {
+		t.Errorf("audit %v", got)
+	}
+	wantStatus(t, e.admin.put("/core/network/span", spanBody(map[string]any{"interface": "eth2"})), 409, "span_not_physical")
+	r = e.admin.put("/core/network/interfaces", map[string]any{"roles": map[string]any{"eth0": "management", "eth1": "unused", "eth2": "unused"}})
+	wantOK(t, r, 200)
+	if _, err := e.m.ReadRoot("etc/systemd/network/05-vedette-span.network"); err == nil {
+		t.Fatal("the networkd file stayed after the SPAN role was taken off")
+	}
+	// Without systemd-networkd (ifupdown) the host says how to bring the card up by hand.
+	e.m.RemoveRoot("proc/412/comm")
+	e.clock.Advance(7 * time.Second)
+	r = e.admin.put("/core/network/span", spanBody(nil))
+	wantStatus(t, r, 409, "span_backend_unsupported")
+	if !strings.Contains(jstr(r, "error", "message"), "iface eth1 inet manual") {
+		t.Errorf("message = %q", jstr(r, "error", "message"))
+	}
 
 	// A box without netplan at all (ifupdown): said in other words.
 	e.m.RemoveRoot("usr/sbin/netplan")

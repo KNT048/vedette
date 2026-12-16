@@ -31,6 +31,8 @@ const (
 const (
 	binNetplan = "netplan"
 	binChronyc = "chronyc"
+	// binNetworkctl is systemd-networkd's networkctl (net.span): exactly "reload" and "reconfigure <card>".
+	binNetworkctl = "networkctl"
 	// binIP is iproute2's ip (slice 3-5): the decoy links and, through "ip netns exec", the sysctl
 	// and nft of the honeypot namespace. sysctl and nft have no entries of their own.
 	binIP = "ip" // a reviewed exception of the network-literal guard in modules/host (FORBID-2): a binary name
@@ -50,6 +52,7 @@ var prodPaths = map[string]string{
 	binTimedatectl: "/usr/bin/timedatectl",
 	binNetplan:     "/usr/sbin/netplan",
 	binChronyc:     "/usr/bin/chronyc",
+	binNetworkctl:  "/usr/bin/networkctl",
 	binIP:          "/usr/sbin/ip",
 	binPodman:      "/usr/bin/podman",
 	binIptables:    "/usr/sbin/iptables", // Ubuntu 24.04 and 26.04, Debian 13: the alternatives link, nft or legacy flavour
@@ -215,6 +218,15 @@ func validateChronyc(args []string) error {
 	return errors.New("not one of the fixed chronyc command lines")
 }
 
+// validateNetworkctl accepts the two calls of net.span: "reload", and "reconfigure <card>" with a card name the host would put in
+// a file (validIfaceName: no option, glob, space or path).
+func validateNetworkctl(args []string) error {
+	if slices.Equal(args, []string{"reload"}) || (len(args) == 2 && args[0] == "reconfigure" && validIfaceName(args[1])) {
+		return nil
+	}
+	return errors.New("not one of the fixed networkctl command lines")
+}
+
 // validateNetplanGenerate accepts exactly "generate --root-dir <dir>"; CI tests only.
 func validateNetplanGenerate(args []string) error {
 	if len(args) != 3 || args[0] != "generate" || args[1] != "--root-dir" {
@@ -248,6 +260,7 @@ func hostBinaries(stateDir, coreUnit string, paths map[string]string, streamLimi
 		{Name: binTimedatectl, Path: p(binTimedatectl), Validate: validateTimedatectl, MaxOutput: 1 << 16},
 		{Name: binNetplan, Path: p(binNetplan), Validate: validateNetplan},
 		{Name: binChronyc, Path: p(binChronyc), Validate: validateChronyc},
+		{Name: binNetworkctl, Path: p(binNetworkctl), Validate: validateNetworkctl, MaxOutput: 1 << 16},
 		{Name: binIP, Path: p(binIP), Validate: validateIP, MaxOutput: 1 << 20},
 		{Name: binPodman, Path: p(binPodman), Validate: validatePodmanIn(stateDir), MaxOutput: maxInspectOutput},
 		{Name: binIptables, Path: p(binIptables), Validate: validateIptables, MaxOutput: 1 << 20},

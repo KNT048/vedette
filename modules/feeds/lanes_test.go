@@ -369,4 +369,19 @@ func TestLanes_AFeedTurnedOnOrGivenAKeyIsPulledAtOnce(t *testing.T) {
 	if _, asked := e.svc.requestFor(nvdFeedID); !asked || !slices.Equal(w.all(), []string{JobPull, JobPullHeavy}) {
 		t.Fatalf("turning NVD on: asked %v, woke %v", asked, w.all())
 	}
+	// a new key on a feed that is on already is pulled too (the old key may have been refused); removing the key asks for nothing
+	e.svc.clearRequest("vulncheck-kev", e.clock(), false)
+	if c, b := e.put("vulncheck-kev", `{"enabled":true,"api_key":"vulncheck_ZYXWVU9876543210fedcba7654"}`); c != 200 {
+		t.Fatalf("a new key: %d %v", c, b)
+	}
+	if _, asked := e.svc.requestFor("vulncheck-kev"); !asked || len(w.all()) != 3 {
+		t.Fatalf("a new key on a feed that is on: asked %v, woke %v", asked, w.all())
+	}
+	e.svc.clearRequest("vulncheck-kev", e.clock(), false)
+	if c, b := e.put("vulncheck-kev", `{"api_key":""}`); c != 200 || at(b, "enabled") != false {
+		t.Fatalf("key removed: %d %v", c, b)
+	}
+	if _, asked := e.svc.requestFor("vulncheck-kev"); asked || len(w.all()) != 3 {
+		t.Fatalf("removing the key asked for a pull (woke %v)", w.all())
+	}
 }

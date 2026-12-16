@@ -28,7 +28,8 @@ import { kindIcon } from '@/features/inventory/kinds'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, usePossibleCheck, usePublicReview, useRejectProposal, useReview } from './api'
 import { CheckWithAiButton } from './CheckWithAi'
-import { shortLine } from './parts'
+import { asAsset, shortLine } from './parts'
+import { NotAdded, NotAddedChip } from './NotAdded'
 import { MitigateDialog } from './Mitigate'
 import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
 import { ConfirmDialog, HowItDecided, ReviewFacts } from './ReviewTab'
@@ -306,8 +307,11 @@ function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onS
   return (
     <DeviceRow icon={kindIcon(d.device.kind)} name={d.device.name} to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} kind={kindLabel(d.device.kind)} address={d.device.ip}
       status={exploited ? 'exploited' : undefined} severity={severityOf(d.items)} count={d.items.length}
+      tags={<NotAddedChip asset={{ approved: d.device.added, ignored: d.device.ignored }} />}
       aside={<StateBar items={d.all} />}
       actions={<>
+        {/* a device nobody added yet: its Add device and Ignore, as By device and By fix offer them */}
+        {!d.device.added && !d.device.ignored && !d.device.public ? <NotAdded asset={asAsset(d.device)} findings={d.items.length} /> : null}
         <CheckWithAiButton device={d.device.id} count={checkable} />
         {/* an action applies to the rows it sits over: the answers are accepted where they are shown; under another state the button
             only leads to them, so nothing is accepted unseen */}

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { assetsStore, findingsStore } from '@/mocks/stores'
+import { NotAddedMark } from './NotAdded'
 
 const T = { timeout: 5000 }
 
@@ -30,7 +31,7 @@ describe('findings of a device that is not added', () => {
     const u = userEvent.setup()
     renderApp('/findings')
     // the fix rows of this device: each says Not added after the device, with no other row of the list saying it
-    const rows = (await screen.findAllByText('Not added', undefined, T)).map((c) => c.closest('button')).filter((b): b is HTMLButtonElement => !!b?.closest('.lt-fix, [aria-expanded]'))
+    const rows = (await screen.findAllByText('Not added', undefined, T)).map((c) => c.closest('button.lt-fix')).filter((b): b is HTMLButtonElement => !!b)
     expect(rows.length).toBeGreaterThan(0)
     await u.click(rows[0]!)
     const body = await screen.findByRole('group', { name: rows[0]!.querySelector('.lt-title')!.textContent! })
@@ -39,4 +40,14 @@ describe('findings of a device that is not added', () => {
     if (name) expect(within(body).getByRole('button', { name: new RegExp(`^Add device ${name}`) })).toBeInTheDocument()
   })
 
+
+  it('the mark of a fix says Not added when none of its devices is added, how many when some are, nothing when all are added or ignored', () => {
+    const d = (added: boolean, ignored = false) => ({ added, ignored, public: null })
+    const { rerender, container } = render(<NotAddedMark devices={[d(false)]} />)
+    expect(container).toHaveTextContent(/^Not added$/)
+    rerender(<NotAddedMark devices={[d(true), d(false), d(false)]} />)
+    expect(container).toHaveTextContent(/^2 not added$/)
+    rerender(<NotAddedMark devices={[d(true), d(false, true)]} />)
+    expect(container).toBeEmptyDOMElement()
+  })
 })

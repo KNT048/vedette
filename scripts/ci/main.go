@@ -103,7 +103,7 @@ func changes() error {
 	}
 	// A push to main does not run again the jobs the merge queue passed on this very commit and that keep no cache.
 	queued := pushReuse(event)
-	web := o.Web && !queued["web-verify"]
+	web := o.Web && (!queued["web-verify"] || !queued["web-test"]) // the queue ran vitest in its own shards (web-test)
 	release := o.Go && !queued["go-release"]
 	text := fmt.Sprintf("go=%t\ntests=%t\nweb=%t\nwebtests=%s\nrelease=%t\nvuln=%t\naudit=%t\n", o.Go, o.Tests, web, webtests, release, o.Vuln, o.Audit)
 	fmt.Fprintf(os.Stderr, "ci: event=%q changed=%d\n%s", event, len(paths), text)

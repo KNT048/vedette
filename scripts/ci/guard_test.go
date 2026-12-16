@@ -250,12 +250,14 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 	// Every actions/cache cache is a restore step and a save step, and only main saves (a pull request
 	// would fill the repository's 10 GB with copies nobody else may read, pushing out main's).
 	var restore, save []string
-	for _, s := range steps {
+	trimmed := map[string]bool{} // save step -> the step before it trims the cache under the same condition
+	for i, s := range steps {
 		switch {
 		case strings.Contains(s, "actions/cache/restore@"):
 			restore = append(restore, s)
 		case strings.Contains(s, "actions/cache/save@"):
 			save = append(save, s)
+			trimmed[s] = i > 0 && strings.Contains(field(steps[i-1], "run"), "scripts/ci/trim-go-cache.sh") && field(steps[i-1], "if") == field(s, "if")
 		case strings.Contains(s, "actions/cache@"):
 			t.Errorf("a restore-and-save actions/cache step saves on every run, pull requests included:\n%s", s)
 		}
@@ -263,9 +265,15 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 	saved := map[string]string{} // key -> path
 	for _, s := range save {
 		// "always() && " may lead: a step that failed still leaves a valid cache (lint's analysis cache), and saving it on main
-		// keeps the next run warm.
-		if got := strings.TrimPrefix(field(s, "if"), "always() && "); got != "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')" {
-			t.Errorf("a cache must be saved on main only (push or schedule), not when %q:\n%s", got, s)
+		// keeps the next run warm. A job whose daily run builds differently (go-test's -race) saves on a push only.
+		if got := strings.TrimPrefix(field(s, "if"), "always() && "); got != "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')" &&
+			got != "github.ref == 'refs/heads/main' && github.event_name == 'push'" {
+			t.Errorf("a cache must be saved on main only (push, or push or schedule), not when %q:\n%s", got, s)
+		}
+		// Each save keeps only what its run used: without the trim a rolling cache grows with every build, one push's caches
+		// fill the repository's 10 GB, and GitHub evicts the caches the next runs restore.
+		if !trimmed[s] {
+			t.Errorf("a cache save must follow a scripts/ci/trim-go-cache.sh step with the same if:\n%s", s)
 		}
 		k := field(s, "key")
 		if _, twice := saved[k]; twice || k == "" {

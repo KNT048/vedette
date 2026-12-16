@@ -14,8 +14,19 @@ import (
 
 // The jobs a push to main may take over from the merge queue: they keep no cache, so running them again on the commit the queue
 // already tested proves nothing new. go-static, go-lint and go-test run again all the same: they save main's Go caches, the only
-// ones pull requests and the merge queue can restore.
-var queueReusable = []string{"web-verify", "go-release"}
+// ones pull requests and the merge queue can restore. A matrix job ("web-test (1)" … "web-test (4)") counts as passed only when
+// every one of its jobs passed.
+var queueReusable = []string{"web-verify", "web-test", "go-release"}
+
+// reusableName is the queueReusable job a job of the run is: its own name, or a matrix job's name without " (N)"; "" for any other.
+func reusableName(job string) string {
+	for _, name := range queueReusable {
+		if job == name || strings.HasPrefix(job, name+" (") && strings.HasSuffix(job, ")") {
+			return name
+		}
+	}
+	return ""
+}
 
 // getJSON decodes the GitHub REST API answer for path (relative to the API root) into v.
 type getJSON func(ctx context.Context, path string, v any) error
@@ -49,13 +60,18 @@ func queueTested(ctx context.Context, get getJSON, workflowPath, sha string) (ma
 		if err := get(ctx, fmt.Sprintf("actions/runs/%d/jobs?filter=latest&per_page=100", r.ID), &jobs); err != nil {
 			return nil, "", err
 		}
-		done := map[string]bool{}
+		done, failed := map[string]bool{}, map[string]bool{}
 		for _, j := range jobs.Jobs {
-			for _, name := range queueReusable {
-				if j.Name == name && j.Conclusion == "success" {
+			if name := reusableName(j.Name); name != "" {
+				if j.Conclusion == "success" {
 					done[name] = true
+				} else {
+					failed[name] = true
 				}
 			}
+		}
+		for name := range failed {
+			delete(done, name)
 		}
 		if len(done) > 0 {
 			return done, r.HTMLURL, nil

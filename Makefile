@@ -135,6 +135,22 @@ verify-web: node-version-check
 	$(MAKE) web-release
 	$(MAKE) clean
 
+# CI outside pull requests runs verify-web in parallel jobs: verify-web-static (job web-verify) is everything but the unit tests,
+# test-web-shard (job web-test) one of SHARDS parts of them (vitest --shard), so the queue's web run takes about a quarter as long.
+verify-web-static: node-version-check
+	pnpm --dir web install --frozen-lockfile
+	pnpm --dir web exec tsc -b
+	pnpm --dir web lint
+	$(MAKE) openapi-check
+	pnpm --dir web build
+	$(MAKE) web-release
+	$(MAKE) clean
+
+test-web-shard: node-version-check
+	@case "$(SHARD)/$(SHARDS)" in [1-9]/[1-9]) ;; *) echo "test-web-shard: set SHARD and SHARDS (1-9), e.g. SHARD=1 SHARDS=4"; exit 2;; esac
+	pnpm --dir web install --frozen-lockfile
+	pnpm --dir web exec vitest run --shard=$(SHARD)/$(SHARDS)
+
 verify-go: verify-go-static
 	$(MAKE) lint-go test-go vuln
 	$(MAKE) clean
@@ -280,8 +296,11 @@ web-release:
 lint:
 	pnpm --dir web lint
 
+# Every package but the generated API server (core/api/oas, about a million lines of ogen output): golangci-lint reports nothing in
+# generated files, yet analysing it was half of a cold run on the CI runner (490 s with it, 223 s without, the same issues), and
+# every API change makes it cold. The packages that import it are linted as before.
 lint-go:
-	$(GO_TOOL) golangci-lint run
+	$(GO_TOOL) golangci-lint run $$(go list ./... | grep -v '/core/api/oas$$' | sed 's|^github.com/knt048/vedette|.|')
 
 vuln:
 	$(GO_TOOL) govulncheck ./...

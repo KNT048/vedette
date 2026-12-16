@@ -279,6 +279,23 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   and up to date. The CISA list's first load (one `feeds.sync.baseline`, INV-36) leaves nvd-kev and cve-org to the heavy lane; every
   later load still pulls them before its events (pull), waiting for a pull of them the heavy lane is running and then asking again. Spamhaus DROP is never asked before first-run setup is complete
   (`core_org.setup_complete`). `TestLanes_*`, `TestDueNow_RequestsAndHolds`, `TestFetchAll_AsksForWhatIsNotUpToDate`.
+- **INV-61** The first load of NVD's records reads NVD's copy on GitHub (`nvd_mirror.go`, `loadMirror`: fkie-cad/nvd-json-data-feeds
+  `CVE-all.json.xz` and `CVE-all.meta`) instead of NVD's API, in two places only: the start of a fill that has no data to go on from
+  (no cursor, another address, a gap past `recentMaxSpan`, or no CVE stored), and the pass over NVD's whole set that `catchUp` owes
+  for missing records (not a re-read of rows an older reader wrote: the copy never replaces a row). Only with NVD's own address
+  (`nvdDefaultURL`): another address never reads the copy. A box that has data goes on with NVD's API (the update from one day before
+  the copy's time T). The copy is used only when: its sha256 equals the meta file's (one new download of both after a mismatch, then
+  the API); the xz file is at most 512 MB, the dictionary 64 MB, the JSON at most the meta file's size plus 1% and 8 GB, every
+  element at most 4 MB (enforced while it is read), `cve_count` equals the elements read, at most `walkMaxTotal`; its T is at most 7
+  days old; and it agrees with NVD (at least 20 records compared: the exploited-list records the box holds from NVD's API, with
+  equal `lastModified`, and 20 random older CVEs asked by ID; at most 2% differ). Records go through `parseNVDRecord`, the one rule
+  of the API's records. Writing fills gaps only (`retention.gapsOnly`): a CVE with an NVD row keeps it. Any failure (GitHub, a bad
+  file, a mismatch) leaves the load to NVD's API, retried after 24 hours, and never makes the feed an error; its note says why. The
+  steps (download with Range, first read, questions to NVD, write from `next_index`) are split over pulls by the `mirror` row of
+  `feeds_nvd_cursor`, which never adds a mode to the `recent` row; the file is kept in `feeds-nvd-mirror/` while a pass over the
+  whole set may use it and deleted after.
+- **INV-62** While CVEs wait for their NVD change history, nvd-fix-history is due again at the next 5-minute check (not an hour later),
+  unless NVD answered 429 within the last 15 minutes (`historyOwed`).
 - **INV-45** `GET /feeds/readiness` is ready once every feed of the first load is settled: the CISA list, nvd-kev, cve-org (its
   records by ID), VulnCheck KEV when on, and the distribution feeds some device needs (or given up after `DistroGiveUpFailures`) by a good
   pull; every other vulnerability feed that is on by one finished pull, good or not. A distribution feed no device needs is not waited for. The first time is stored once

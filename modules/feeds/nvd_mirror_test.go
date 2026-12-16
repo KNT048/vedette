@@ -1,0 +1,688 @@
+package feeds
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ulikunitz/xz"
+)
+
+// A fake of NVD's copy on GitHub (CVE-all.json.xz and CVE-all.meta) and of NVD's API (one CVE by ID, windows of changes) for the
+// tests of the load of a new box from the copy.
+
+// mirrorRec is one record of the copy (the cve object itself, as the repository lists it).
+func mirrorRec(id string, pub, mod time.Time, endExcl string) string {
+	return fmt.Sprintf(`{"id":%q,"published":%q,"lastModified":%q,"vulnStatus":"Analyzed","descriptions":[{"lang":"en","value":"Record %s"}],`+
+		`"configurations":[{"nodes":[{"cpeMatch":[{"vulnerable":true,"criteria":"cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*","versionEndExcluding":%q}]}]}]}`,
+		id, pub.UTC().Format("2006-01-02T15:04:05.000"), mod.UTC().Format("2006-01-02T15:04:05.000"), id, endExcl)
+}
+
+// mirrorFixture is the files GitHub would serve.
+type mirrorFixture struct {
+	t        *testing.T
+	modified time.Time // T
+	items    []string
+	count    int // cve_count; -1: the number of items
+	jsonBody []byte
+	xzBody   []byte
+	meta     string
+
+	badSum  bool // the meta file carries another checksum
+	badSize int64
+}
+
+// newMirror makes n records CVE-2026-<i>, published a month before now (inside the window), unchanged for ten days before T.
+func newMirror(t *testing.T, now time.Time, n int) *mirrorFixture {
+	t.Helper()
+	f := &mirrorFixture{t: t, modified: now.Add(-5 * time.Hour), count: -1}
+	for i := range n {
+		f.items = append(f.items, mirrorRec(fmt.Sprintf("CVE-2026-%04d", 1000+i), now.AddDate(0, 0, -30), f.modified.AddDate(0, 0, -10), "2.0"))
+	}
+	return f
+}
+
+// build renders the files from the current items.
+func (f *mirrorFixture) build() *mirrorFixture {
+	f.t.Helper()
+	count := f.count
+	if count < 0 {
+		count = len(f.items)
+	}
+	f.jsonBody = []byte(fmt.Sprintf(`{"timestamp":"2026-12-16T00:24:04","cve_count":%d,"feed_name":"CVE-all","source":"x","cve_items":[%s]}`, count, strings.Join(f.items, ",")))
+	f.pack()
+	return f
+}
+
+// pack compresses jsonBody and writes the meta file.
+func (f *mirrorFixture) pack() {
+	f.t.Helper()
+	var b bytes.Buffer
+	w, err := xz.NewWriter(&b)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err := w.Write(f.jsonBody); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		f.t.Fatal(err)
+	}
+	f.xzBody = b.Bytes()
+	sum := sha256.Sum256(f.jsonBody)
+	hexSum := hex.EncodeToString(sum[:])
+	if f.badSum {
+		hexSum = strings.Repeat("0", 64)
+	}
+	size := int64(len(f.jsonBody))
+	if f.badSize > 0 {
+		size = f.badSize
+	}
+	f.meta = fmt.Sprintf("lastModifiedDate:%s\r\nsize:%d\r\nzsize:%d\r\ngzsize:0\r\nsha256:%s\r\n", f.modified.UTC().Format(time.RFC3339), size, len(f.xzBody), hexSum)
+}
+
+// github is the fake: it serves the fixture under /gh/ and counts the requests; code answers the xz file with an error status.
+type github struct {
+	mu       sync.Mutex
+	fix      *mirrorFixture
+	metaCode int
+	xzCode   int
+	cutAfter int // the first answer for the file stops after this many bytes (a broken connection); 0: never
+	ranges   []string
+}
+
+func (g *github) serve(o *origin) {
+	o.serve("/gh/CVE-all.meta", func(w http.ResponseWriter, r *http.Request) {
+		g.mu.Lock()
+		fix, code := g.fix, g.metaCode
+		g.mu.Unlock()
+		if code != 0 {
+			w.WriteHeader(code)
+			return
+		}
+		_, _ = w.Write([]byte(fix.meta))
+	})
+	o.serve("/gh/CVE-all.json.xz", func(w http.ResponseWriter, r *http.Request) {
+		g.mu.Lock()
+		fix, code, cut := g.fix, g.xzCode, g.cutAfter
+		g.ranges = append(g.ranges, r.Header.Get("Range"))
+		if r.Header.Get("Range") == "" {
+			g.cutAfter = 0
+		}
+		g.mu.Unlock()
+		if code != 0 {
+			w.WriteHeader(code)
+			return
+		}
+		if cut > 0 && r.Header.Get("Range") == "" {
+			w.Header().Set("Content-Length", fmt.Sprint(len(fix.xzBody)))
+			_, _ = w.Write(fix.xzBody[:cut])
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(fix.xzBody))
+	})
+}
+
+func (g *github) rangeHeaders() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.ranges)
+}
+
+// nvdAPI answers NVD's API for the mirror tests: one CVE by ID (the records map, API-shaped; ids it has not get an empty answer),
+// every other request an empty answer; it keeps what was asked.
+type nvdAPI struct {
+	mu      sync.Mutex
+	records map[string]string // id -> the cve object as the API would give it
+	asked   []string
+	code    int // answers every request of one CVE with this status
+}
+
+func (n *nvdAPI) serve(o *origin) {
+	o.serve("/nvd", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		switch {
+		case q.Get("cveId") != "":
+			n.asked = append(n.asked, "id "+q.Get("cveId"))
+			if n.code != 0 {
+				w.WriteHeader(n.code)
+				return
+			}
+			if rec, ok := n.records[q.Get("cveId")]; ok {
+				_, _ = fmt.Fprintf(w, `{"totalResults":1,"vulnerabilities":[{"cve":%s}]}`, rec)
+				return
+			}
+		case q.Get("pubStartDate") != "":
+			n.asked = append(n.asked, "pub "+q.Get("pubStartDate"))
+		case q.Get("lastModStartDate") != "":
+			n.asked = append(n.asked, "mod "+q.Get("lastModStartDate"))
+		default:
+			n.asked = append(n.asked, "walk "+q.Get("startIndex"))
+		}
+		_, _ = fmt.Fprint(w, `{"totalResults":0,"vulnerabilities":[]}`)
+	})
+}
+
+func (n *nvdAPI) requests() []string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return slices.Clone(n.asked)
+}
+
+func (n *nvdAPI) kinds(kind string) int {
+	c := 0
+	for _, a := range n.requests() {
+		if strings.HasPrefix(a, kind+" ") {
+			c++
+		}
+	}
+	return c
+}
+
+// mirrorEnv is a box whose nvd-recent is the only feed on, pointed at the fakes, with the copy's address as the default.
+func mirrorEnv(t *testing.T, fix *mirrorFixture) (*env, *origin, *github, *nvdAPI) {
+	t.Helper()
+	e, o := pullEnv(t)
+	e.only(recentFeedID)
+	e.mirror(recentFeedID, o.url("/nvd"))
+	e.svc.DataDir = t.TempDir()
+	e.svc.mirror = &mirrorSeam{feedURL: o.url("/nvd"), base: o.url("/gh/")}
+	g := &github{fix: fix}
+	g.serve(o)
+	n := &nvdAPI{records: map[string]string{}}
+	n.serve(o)
+	return e, o, g, n
+}
+
+// agree makes NVD's API answer for every record of the fixture as the copy has it.
+func (n *nvdAPI) agree(fix *mirrorFixture) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for _, it := range fix.items {
+		id := it[strings.Index(it, `"id":"`)+6:]
+		id = id[:strings.Index(id, `"`)]
+		n.records[id] = it
+	}
+}
+
+func nvdRowCount(t *testing.T, e *env) int {
+	return count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE nvd_at IS NOT NULL`)
+}
+
+// A new box reads the copy: its records are stored without one request of the window's fill, the cursor says the data is complete
+// from T on, the update asks only for what changed since T minus a day, and the feed says where the data came from.
+func TestMirror_NewBoxLoadsFromTheCopy(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 60).build()
+	e, o, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 60 || rowsOf(t, e.db, "feeds_cve_range") != 60 {
+		t.Fatalf("stored %d NVD rows, %d ranges", got, rowsOf(t, e.db, "feeds_cve_range"))
+	}
+	if n.kinds("pub") != 0 || n.kinds("walk") != 0 {
+		t.Fatalf("the window was filled from NVD's API: %v", n.requests())
+	}
+	wantFrom := fix.modified.Add(-24 * time.Hour).Format("2006-01-02T15:04:05.000Z")
+	if !slices.Contains(n.requests(), "mod "+wantFrom) {
+		t.Fatalf("the update did not start one day before the copy's time %s: %v", wantFrom, n.requests())
+	}
+	f := e.feed(recentFeedID)
+	if f.Status != "ok" || f.Error == nil || !strings.Contains(*f.Error, "Loaded from NVD's copy on GitHub (fkie-cad/nvd-json-data-feeds), as of 5 Nov 2026 07:00 UTC") {
+		t.Fatalf("feed %+v %v", f, f.Error)
+	}
+	if m, _, err := e.svc.st.mirrorCursor(t.Context(), e.feed(recentFeedID).URL); err != nil || m == nil || m.Mode != mirrorDone || m.NextIndex != 60 {
+		t.Fatalf("mirror cursor %+v %v", m, err)
+	}
+	if c, err := e.svc.st.recentCursor(t.Context()); err != nil || c == nil || c.Mode != modeDone {
+		t.Fatalf("recent cursor %+v %v", c, err)
+	}
+	if o.count("/gh/CVE-all.meta") != 1 || o.count("/gh/CVE-all.json.xz") != 1 {
+		t.Fatalf("GitHub was asked %d and %d times", o.count("/gh/CVE-all.meta"), o.count("/gh/CVE-all.json.xz"))
+	}
+}
+
+// A copy that cannot be trusted is not used, and the window is filled by NVD's API as before: nothing of the copy is stored, the feed
+// is not an error, and its note says why.
+func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {
+	t.Parallel()
+	huge := strings.Repeat("x", 5<<20)
+	cases := []struct {
+		name  string
+		build func(t *testing.T, f *mirrorFixture)
+		why   string
+	}{
+		{"checksum", func(t *testing.T, f *mirrorFixture) { f.badSum = true; f.build() }, "the checksum does not match (twice)"},
+		{"count", func(t *testing.T, f *mirrorFixture) { f.count = 59; f.build() }, "says it holds 59 records and lists 60"},
+		{"oversized record", func(t *testing.T, f *mirrorFixture) {
+			f.items[7] = strings.Replace(f.items[7], `"Record`, `"`+huge+` Record`, 1)
+			f.build()
+		}, "a record larger than 4 MB"},
+		{"truncated JSON", func(t *testing.T, f *mirrorFixture) {
+			f.build()
+			f.jsonBody = f.jsonBody[:len(f.jsonBody)/2]
+			f.pack()
+		}, "ends before its last record"},
+		{"more than the meta file says", func(t *testing.T, f *mirrorFixture) { f.build(); f.badSize = 1000; f.pack() }, "decompresses to more than its meta file says"},
+		{"not xz", func(t *testing.T, f *mirrorFixture) { f.build(); f.xzBody = []byte("not an xz file") }, "not a readable xz file"},
+		{"too few records to compare", func(t *testing.T, f *mirrorFixture) { f.items = f.items[:10]; f.build() }, "only 10 of its records could be compared"},
+		{"older than a week", func(t *testing.T, f *mirrorFixture) { f.modified = envStart.AddDate(0, 0, -8); f.build() }, "older than 7 days"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			fix := newMirror(t, envStart, 60)
+			c.build(t, fix)
+			e, _, _, n := mirrorEnv(t, fix)
+			n.agree(newMirror(t, envStart, 60))
+			if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+				t.Fatal(err)
+			}
+			if got := nvdRowCount(t, e); got != 0 {
+				t.Fatalf("%d records of the copy were stored", got)
+			}
+			if n.kinds("pub") == 0 {
+				t.Fatalf("NVD's API was not asked for the window: %v", n.requests())
+			}
+			f := e.feed(recentFeedID)
+			if f.Status != "ok" || f.Error == nil || !strings.Contains(*f.Error, c.why) || !strings.Contains(*f.Error, "Vedette read NVD's API instead") {
+				t.Fatalf("feed %q %v", f.Status, f.Error)
+			}
+			if m, _, err := e.svc.st.mirrorCursor(t.Context(), e.feed(recentFeedID).URL); err != nil || m == nil || m.Mode != mirrorFailed {
+				t.Fatalf("mirror cursor %+v %v", m, err)
+			}
+		})
+	}
+}
+
+// A checksum that does not match is tried once more (the file and its meta file are separate requests and "latest" may move), and a
+// copy that is right the second time is used.
+func TestMirror_ChecksumMismatchIsFetchedOnce(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	good := fix.meta
+	fix.badSum = true
+	fix.pack()
+	e, o, g, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	o.serve("/gh/CVE-all.meta", func(w http.ResponseWriter, r *http.Request) {
+		g.mu.Lock()
+		meta := fix.meta
+		fix.meta = good // the first answer is the wrong one, the next request finds the meta file that matches
+		g.mu.Unlock()
+		_, _ = w.Write([]byte(meta))
+	})
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 40 || n.kinds("pub") != 0 {
+		t.Fatalf("stored %d, requests %v", got, n.requests())
+	}
+	if o.count("/gh/CVE-all.meta") != 2 || o.count("/gh/CVE-all.json.xz") != 2 {
+		t.Fatalf("both files should be fetched twice: %d, %d", o.count("/gh/CVE-all.meta"), o.count("/gh/CVE-all.json.xz"))
+	}
+}
+
+// Another address than NVD's own (a customer's proxy) never reads the copy.
+func TestMirror_OtherAddressGetsNoCopy(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, o, _, n := mirrorEnv(t, fix)
+	e.svc.mirror = &mirrorSeam{feedURL: "https://services.nvd.nist.gov/rest/json/cves/2.0", base: o.url("/gh/")}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if o.count("/gh/CVE-all.meta") != 0 || o.count("/gh/CVE-all.json.xz") != 0 || n.kinds("pub") == 0 {
+		t.Fatalf("copy asked %d times, API %v", o.count("/gh/CVE-all.meta"), n.requests())
+	}
+}
+
+// A box that has data never reloads from the copy: its next pull is the update from NVD's API alone.
+func TestMirror_BoxWithDataNeverReloads(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, o, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 40 {
+		t.Fatalf("first load stored %d", got)
+	}
+	e.setNow(envStart.Add(30 * time.Hour))
+	for range 2 {
+		before := o.count("/gh/CVE-all.meta") + o.count("/gh/CVE-all.json.xz")
+		if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+			t.Fatal(err)
+		}
+		if after := o.count("/gh/CVE-all.meta") + o.count("/gh/CVE-all.json.xz"); after != before {
+			t.Fatalf("a box with data asked GitHub again")
+		}
+		e.setNow(e.clock().Add(30 * time.Hour))
+	}
+	// the same for a box whose cursor says done and whose catalogue holds data from NVD's API
+	e2, o2, _, n2 := mirrorEnv(t, fix)
+	n2.agree(fix)
+	err := writeDB(t.Context(), e2.svc.DB, func(tx *sql.Tx) error {
+		if _, err := writeNVDRecords(t.Context(), tx, []NVDRecord{{CVE: "CVE-2026-0001", Published: envStart.AddDate(0, 0, -3), LastModified: envStart.AddDate(0, 0, -2), Status: "Analyzed",
+			Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: "1.0"}}}}, retention{all: true}, envStart); err != nil {
+			return err
+		}
+		return saveNVDCursor(t.Context(), tx, selectorRecent, recentCursor{URL: o2.url("/nvd"), Mode: modeDone, From: envStart.Add(-time.Hour), To: envStart.Add(-time.Hour), Until: envStart.Add(-time.Hour)})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e2.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if o2.count("/gh/CVE-all.meta") != 0 || n2.kinds("mod") != 1 {
+		t.Fatalf("copy asked %d times, API %v", o2.count("/gh/CVE-all.meta"), n2.requests())
+	}
+}
+
+// The copy fills gaps only: a CVE that already has an NVD record keeps it, whatever the copy says.
+func TestMirror_NeverReplacesARecordOfNVD(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, _, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{{CVE: "CVE-2026-1003", Published: envStart.AddDate(0, 0, -30), LastModified: envStart.AddDate(0, 0, -40), Status: "Analyzed",
+			Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: "9.9"}}}}, retention{all: true}, envStart.Add(-time.Hour))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 40 {
+		t.Fatalf("stored %d", got)
+	}
+	if end := count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-1003' AND end_excl = '9.9'`); end != 1 ||
+		count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-1003' AND end_excl = '2.0'`) != 0 {
+		t.Fatal("the copy replaced a record NVD's API had given")
+	}
+	if count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-1004' AND end_excl = '2.0'`) != 1 {
+		t.Fatal("the copy did not fill a gap")
+	}
+}
+
+// The records of the exploited lists the box asked NVD's API for are compared with the copy's: a copy that disagrees is not used.
+func TestMirror_ExploitedListRecordsCrossCheck(t *testing.T) {
+	t.Parallel()
+	for _, disagree := range []bool{false, true} {
+		t.Run(fmt.Sprint("disagree=", disagree), func(t *testing.T) {
+			t.Parallel()
+			fix := newMirror(t, envStart, 60)
+			fix.items = fix.items[:30] // too few random samples to decide on their own
+			fix.build()
+			e, _, _, n := mirrorEnv(t, fix)
+			n.mu.Lock()
+			n.code = http.StatusNotFound // NVD answers no random sample: only the exploited list's records are compared
+			n.mu.Unlock()
+			end := "2.0"
+			if disagree {
+				end = "9.9"
+			}
+			err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+				var recs []NVDRecord
+				var ids []string
+				for i := range 25 {
+					id := fmt.Sprintf("CVE-2025-%04d", 5000+i)
+					ids = append(ids, id)
+					recs = append(recs, NVDRecord{CVE: id, Published: envStart.AddDate(0, 0, -300), LastModified: fix.modified.AddDate(0, 0, -10), Status: "Analyzed",
+						Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: end}}})
+					fix.items = append(fix.items, mirrorRec(id, envStart.AddDate(0, 0, -300), fix.modified.AddDate(0, 0, -10), "2.0"))
+				}
+				if _, err := writeNVDRecords(t.Context(), tx, recs, retention{all: true}, envStart.Add(-48*time.Hour)); err != nil {
+					return err
+				}
+				for _, id := range ids {
+					if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_kev (cve, list, source_id, vendor, product, name, date_added, updated_at)
+VALUES (?, 'cisa', 'cisa-kev', 'Acme', 'Box', 'x', '2026-11-01', '2026-11-01T00:00:00.000Z')`, id); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			fix.build()
+			if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+				t.Fatal(err)
+			}
+			used := nvdRowCount(t, e) > 25
+			if used == disagree {
+				t.Fatalf("copy used: %v (disagree %v); feed note %v", used, disagree, e.feed(recentFeedID).Error)
+			}
+			if disagree {
+				if note := e.feed(recentFeedID).Error; note == nil || !strings.Contains(*note, "25 of 25 of its records differ from NVD's") {
+					t.Fatalf("note %v", note)
+				}
+			}
+		})
+	}
+}
+
+// Random older CVEs are asked of NVD by ID, and a copy that differs from NVD on them is not used.
+func TestMirror_RandomSamplesDecide(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 60).build()
+	e, _, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	n.mu.Lock()
+	for id := range n.records { // NVD's own answer differs
+		n.records[id] = strings.Replace(n.records[id], `"versionEndExcluding":"2.0"`, `"versionEndExcluding":"3.0"`, 1)
+	}
+	n.mu.Unlock()
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 0 {
+		t.Fatalf("stored %d", got)
+	}
+	if asked := n.kinds("id"); asked != mirrorSamples {
+		t.Fatalf("NVD was asked for %d random CVEs: %v", asked, n.requests())
+	}
+	if note := e.feed(recentFeedID).Error; note == nil || !strings.Contains(*note, "of its records differ from NVD's") {
+		t.Fatalf("note %v", note)
+	}
+}
+
+// GitHub not answering is no failure of the feed: NVD's API loads the window, and the copy is tried again only after a day.
+func TestMirror_GitHubDownTriesAgainAfterADay(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, o, g, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	g.metaCode = http.StatusNotFound
+	rp := func() *recentPull { return &recentPull{src: e.feed(recentFeedID), run: &nvdRun{}} }
+	wait := func() bool { return true }
+	show := func(string) {}
+	r, err := e.svc.loadMirror(t.Context(), rp(), envStart, false, wait, show)
+	if err != nil || r.kind != mirrorFallback || o.count("/gh/CVE-all.meta") != 1 {
+		t.Fatalf("%+v %v, meta asked %d", r, err, o.count("/gh/CVE-all.meta"))
+	}
+	g.mu.Lock()
+	g.metaCode = 0
+	g.mu.Unlock()
+	r, err = e.svc.loadMirror(t.Context(), rp(), envStart.Add(23*time.Hour), false, wait, show)
+	if err != nil || r.kind != mirrorFallback || o.count("/gh/CVE-all.meta") != 1 {
+		t.Fatalf("within the day: %+v %v, meta asked %d", r, err, o.count("/gh/CVE-all.meta"))
+	}
+	e.setNow(envStart.Add(25 * time.Hour))
+	fix.modified = e.clock().Add(-2 * time.Hour)
+	fix.build()
+	r, err = e.svc.loadMirror(t.Context(), rp(), e.clock(), false, wait, show)
+	if err != nil || r.kind != mirrorApplied || o.count("/gh/CVE-all.meta") != 2 {
+		t.Fatalf("after the day: %+v %v, meta asked %d", r, err, o.count("/gh/CVE-all.meta"))
+	}
+}
+
+// A download that breaks goes on from the byte it reached at the next pull (Range), and the feed says where it stands meanwhile.
+func TestMirror_DownloadResumes(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 60).build()
+	e, _, g, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	g.cutAfter = len(fix.xzBody) / 2
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 0 || n.kinds("pub") != 0 {
+		t.Fatalf("the first pull stored %d and asked %v", got, n.requests())
+	}
+	if shown := e.shown(recentFeedID); shown.Error == nil || !strings.Contains(*shown.Error, "Loading NVD's records from its copy on GitHub (fkie-cad/nvd-json-data-feeds): downloading, ") {
+		t.Fatalf("progress %q", orEmpty(shown.Error))
+	}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 60 || n.kinds("pub") != 0 {
+		t.Fatalf("stored %d, asked %v", got, n.requests())
+	}
+	if rs := g.rangeHeaders(); len(rs) != 2 || rs[0] != "" || rs[1] != fmt.Sprintf("bytes=%d-", len(fix.xzBody)/2) {
+		t.Fatalf("the second request did not go on from the byte reached: %q", rs)
+	}
+}
+
+// Writing goes on from the record it reached: a pull that ends after a batch leaves the cursor there, the next one stores the rest
+// (every write is idempotent).
+func TestMirror_WriteResumes(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 2500).build()
+	e, _, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	e.svc.afterMirrorBatch = func(next int) {
+		if next == 1000 {
+			cancel()
+		}
+	}
+	rp := &recentPull{src: e.feed(recentFeedID), run: &nvdRun{}}
+	r, err := e.svc.loadMirror(ctx, rp, envStart, false, func() bool { return true }, func(string) {})
+	if err != nil || r.kind != mirrorLater {
+		t.Fatalf("%+v %v", r, err)
+	}
+	m, _, err := e.svc.st.mirrorCursor(t.Context(), e.feed(recentFeedID).URL)
+	if err != nil || m == nil || m.Mode != mirrorWrite || m.NextIndex != 1000 || m.Total != 2500 {
+		t.Fatalf("cursor %+v %v", m, err)
+	}
+	if got := nvdRowCount(t, e); got != 1000 {
+		t.Fatalf("stored %d", got)
+	}
+	e.svc.afterMirrorBatch = nil
+	rp = &recentPull{src: e.feed(recentFeedID), run: &nvdRun{}}
+	r, err = e.svc.loadMirror(t.Context(), rp, envStart, false, func() bool { return true }, func(string) {})
+	if err != nil || r.kind != mirrorApplied || r.count != 2500 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if got := nvdRowCount(t, e); got != 2500 {
+		t.Fatalf("stored %d", got)
+	}
+	if c, _ := e.svc.st.recentCursor(t.Context()); c == nil || c.Mode != modeDone || !c.Until.Equal(fix.modified) {
+		t.Fatalf("the window is complete up to the copy's time: %+v", c)
+	}
+}
+
+// The pass over NVD's whole set, owed because a signal source named hundreds of older CVEs, reads the copy that is still on the disk
+// (gaps only) instead of walking 200 pages of NVD's API, and ends like a walk that finished.
+func TestMirror_WalkReadsTheKeptCopy(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 20)
+	var old []string
+	for i := range 320 { // published long ago: outside the window, so the fill does not keep them
+		id := fmt.Sprintf("CVE-2019-%04d", 1000+i)
+		old = append(old, id)
+		fix.items = append(fix.items, mirrorRec(id, envStart.AddDate(-5, 0, 0), fix.modified.AddDate(0, 0, -400), "1.5"))
+	}
+	fix.build()
+	e, o, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 20 {
+		t.Fatalf("the fill kept %d", got)
+	}
+	err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+		for _, id := range old { // an exploited list now names them
+			if err := ensureCVE(t.Context(), tx, id, "2026-11-05T00:00:00.000Z"); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_kev (cve, list, source_id, vendor, product, name, date_added, updated_at)
+VALUES (?, 'cisa', 'cisa-kev', 'Acme', 'Box', 'x', '2026-11-05', '2026-11-05T00:00:00.000Z')`, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 340 {
+		t.Fatalf("the pass stored %d NVD records, want 340", got)
+	}
+	if n.kinds("walk") != 0 || o.count("/gh/CVE-all.json.xz") != 1 {
+		t.Fatalf("API %v, file asked %d times", n.requests(), o.count("/gh/CVE-all.json.xz"))
+	}
+	if w, err := e.svc.st.nvdCursor(t.Context(), selectorWalk); err != nil || w == nil || w.Mode != modeDone || w.Total != 340 {
+		t.Fatalf("walk cursor %+v %v", w, err)
+	}
+}
+
+// Fix history: while CVEs wait for their history the feed is pulled again at the next check, not an hour later, unless NVD said 429
+// within 15 minutes.
+func TestFixHistory_BacklogIsOwedAtTheNextCheck(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.only(fixHistoryFeedID)
+	ctx := t.Context()
+	if err := writeDB(ctx, e.svc.DB, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET status = 'ok', failures = 0, last_success = ?, last_fetch = ? WHERE id = ?`,
+			envStart.Format("2006-01-02T15:04:05.000Z"), envStart.Format("2006-01-02T15:04:05.000Z"), fixHistoryFeedID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now := envStart.Add(6 * time.Minute)
+	due := func() bool { return e.svc.dueNow(ctx, e.feed(fixHistoryFeedID), now, nil, nil).due }
+	if due() {
+		t.Fatal("due with no backlog")
+	}
+	e.svc.nvdMu.Lock()
+	e.svc.historyBacklog = true
+	e.svc.nvd429At = now.Add(-10 * time.Minute)
+	e.svc.nvdMu.Unlock()
+	if due() {
+		t.Fatal("due 10 minutes after NVD said 429")
+	}
+	e.svc.nvdMu.Lock()
+	e.svc.nvd429At = now.Add(-16 * time.Minute)
+	e.svc.nvdMu.Unlock()
+	if !due() {
+		t.Fatal("a backlog is not owed at the next check")
+	}
+}

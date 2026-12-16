@@ -148,6 +148,10 @@ type Service struct {
 	// recentAt is when a paused nvd-recent pull goes on: the retry time NVD's busy answer set (review r2 #6 of #802); zero when it goes
 	// on at the next check.
 	recentAt time.Time
+	// nvd429At is when NVD last answered 429 to a request of this box; historyBacklog says the last pull of nvd-fix-history left CVEs
+	// waiting (both under nvdMu).
+	nvd429At       time.Time
+	historyBacklog bool
 
 	held heldCache // what each feed of heldNotes holds, counted when its row is read
 
@@ -166,9 +170,11 @@ type Service struct {
 	nvdNext     time.Time // the earliest time the next NVD request of a feed may start (nvdSlot, review r1 #5)
 	nvdBookedAt time.Time // the clock reading the last slot was booked at: a later reading before it is a clock stepped back
 
-	wait      func(ctx context.Context, d time.Duration) error // tests: replaces the real waits of the NVD pull
-	free      func(dir string) (int64, bool)                   // tests: replaces the free disk space the CVE records download checks
-	claimSeed map[string][]claimDoc                            // tests: replaces the release's seed of exploitation claims (nil: the release's)
+	wait             func(ctx context.Context, d time.Duration) error // tests: replaces the real waits of the NVD pull
+	free             func(dir string) (int64, bool)                   // tests: replaces the free disk space the CVE records download checks
+	afterMirrorBatch func(next int)                                   // tests: runs after each batch of NVD's copy has committed
+	mirror           *mirrorSeam                                      // tests: the addresses of NVD's copy on GitHub (nil: the real ones)
+	claimSeed        map[string][]claimDoc                            // tests: replaces the release's seed of exploitation claims (nil: the release's)
 }
 
 // NewService checks the dependencies.

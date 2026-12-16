@@ -439,8 +439,10 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
   const { t } = useTranslation('findings')
   const title = useFixTitle()(block.fix, null)
   const sw = block.software
-  const installed = useInstalled()(sw?.version ? [twice ? shortLine(sw.name, sw.version) : sw.version] : [])
+  const words = useStepWords()
+  const installed = [useInstalled()(sw?.version ? [twice ? shortLine(sw.name, sw.version) : sw.version] : []), block.line_change ? t('byFix.otherLine') : ''].filter(Boolean).join(' · ')
   const items = useMemo(() => block.findings.map((row) => ({ row, device, block })), [block, device])
+  const notes = [block.line_change ? words.lineChange(block.fix, sw?.version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ')
   return (
     <FixRow title={title} tag={device.public ? <ExternalTag /> : undefined} note={twice && sw ? <span title={[sw.name, sw.version].filter(Boolean).join(' ')}>{installed}</span> : installed} status={block.status} severity={top(block)} count={block.findings.length} open={open} onToggle={onToggle}>
       <CveRows items={items} total={items.length} withDevice={false} activeId={activeId} onOpen={onOpen} />
@@ -449,6 +451,7 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
         <FixLink fix={block.fix} cve={block.cause} />
         <AiFoundCount count={block.ai_found} community={block.community_found} />
         {block.findings.length > 1 ? <span>{t('byDevice.cause', { cve: block.cause })}</span> : null}
+        {notes ? <span className="[overflow-wrap:anywhere]" data-testid="step-rest">{notes}</span> : null}
       </ListActions>
     </FixRow>
   )

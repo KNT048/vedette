@@ -437,17 +437,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   urgency reasons). `StatusOf` is the one status; `DeviceStatusOf` the one device badge. A list row (By device, the device's Findings
   tab, Home's Fix first) carries the same urgency reasons and verification as the finding's own view (`listViews`), so every screen
   draws one status the same way; `View.ReasonsLine` and `View.VerificationLine` are those lines as text for notices, mails and reports.
-  By device and By fix group the same open rows in SQL, so their totals always agree. The fixes of one product on one line combine
-  into one block (`combine`), read the same way by By device, By fix, Home, the report (`ListedFixes`) and the handling of a block:
-  an update block names the lowest release the CVEs' ranges name that clears every CVE it lists on that line, and splits when no
-  such release clears them all (`blocktarget.go`, `TestBlockTarget_Count_TargetsThatLeaveAListedCVEOpen`). A release in a vendor's
+  By device and By fix group the same open rows in SQL, so their totals always agree. The fixes of one family (a distribution's
+  package release: Debian's, Alpine's or RPM's order, one release with or without its zero epoch; or a release of the product: update,
+  OS update, feature update) of one product on one line combine into one block (`combine`), which says what fixes its findings: the
+  report (`ListedFixes`), a finding's page and the handling of a block read it. An update block names the lowest release the CVEs'
+  ranges name that clears every CVE it lists on that line, and splits when no such release clears them all (`blocktarget.go`,
+  `TestBlockTarget_Count_TargetsThatLeaveAListedCVEOpen`). Every (device, software line) is listed in exactly one step, its main block
+  (`assignSteps`: a versioned package fix, else a versioned release, else no fix; then the most findings with every status), in By
+  device, By fix and Home alike (`TestOneStep_Count_LinesInSeveralSteps`); the line's other blocks are the step's rest, said on its row
+  (`FixDevice.rest`, `FixBlock.rest`, `CveRow.rest_fix`) and never closed by the step's handle, which closes its own block only. A release in a vendor's
   notation (ESXi's "8.0 U3d (build 24585383)", DSM's "7.2.1-69057 Update 6") is ordered by the product's version scheme and judged
   with the vendor's rows, so one line names one release (`TestCumulativeTarget_Count_LinesWithSeveralUpdatesOfOneProduct`). A block is
   keyed by the catalogue's product, so one product read under two names (Oracle Java SE, Eclipse Temurin) is one By fix row
   (`TestBlockKey_Count_ByFixCardsWithARepeatedTitle`). A fix version no order reads stays its own block without keeping the line's
   other fixes from combining (`orderable`), and every release name a scheme writes reads back (`TestRelease_Count_WrittenNamesThatDoNotReadBack`),
-  so a line is in one By fix step whenever one release clears all its CVEs (`TestOneStep_Count_LinesSplitWhereOneReleaseCoversAll`); when
-  it is in several, each step's device row names the others (`FixDevice.others`). `ListedFix` is one finding's listed fix, for its own page. The Needs your input queue is computed from
+  so a step's release clears all of a line's CVEs whenever one release does. A step whose release is on another release line of the
+  product's scheme than the device runs says so (`line_change`). Inside one urgency layer By fix lists the worst severity first. `ListedFix` is one finding's listed fix, for its own page. The Needs your input queue is computed from
   rows, never stored, and searched like the other lists (`q`: the device's name or address, the software, the CVE id); a device not
   added yet is also found by the CVE ids and software names of its open findings, which its item does not show (read only when `q`
   is set); a question answered "not affected" is listed (`/findings/answered`) and can be asked again (`unanswer`).

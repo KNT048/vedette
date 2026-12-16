@@ -22,7 +22,7 @@ export function networkView() {
   const s = networkStore.get()
   const m = s.mgmt
   return {
-    interfaces: s.ifaces.map(({ hears: _h, ...i }) => ({ ...i, address: i.role === 'management' && m.address && m.prefix ? `${m.address}/${m.prefix}` : null })),
+    interfaces: s.ifaces.map(({ hears: _h, ...i }) => ({ ...i, address: i.role === 'management' && m.address && m.prefix ? `${m.address}/${m.prefix}` : null, span_block: i.role === 'management' ? 'The box reaches its network through it.' : null })),
     management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
     pending: s.pending ? { expires_at: s.pending.expires_at, previous_address: s.pending.previous.address, window_s: CONFIRM_SECONDS, reboot_at: s.pending.reboot_at ?? null } : null,
     unmanaged: s.unmanaged ?? null,
@@ -30,8 +30,8 @@ export function networkView() {
 }
 const ok = () => HttpResponse.json(networkView())
 const guardRead = () => { const d = guard('viewer'); if (d) return d; if (settlePending()) audit('network.management_reverted', 'management interface', 'not confirmed in time'); return null }
-/** A change of the management address or the SPAN port goes through the host's netplan; a box whose network is set outside Vedette refuses
- *  it, naming where it is set (NTP is chrony's and still saves). */
+/** A change of the management address goes through the host's netplan; a box whose network is set outside Vedette refuses it, naming where
+ *  it is set. NTP is chrony's and the SPAN port a networkd file of the host's (net.span): both still save. */
 function backendRefusal() {
   const u = networkStore.get().unmanaged
   if (!u) return null
@@ -59,7 +59,6 @@ export const networkHandlers = [
     const spans = s.ifaces.filter((i) => roles[i.name] === 'span')
     if (spans.length > 1) return fail(409, 'span_count', 'Only one interface can capture mirrored traffic. Set the others to unused.')
     const spanName = spans[0]?.name ?? null
-    if (spanName !== s.span.interface) { const refused = backendRefusal(); if (refused) return refused }
     const next: NetStore = { ...s, ifaces: s.ifaces.map((i) => ({ ...i, role: roles[i.name]! })), span: { ...s.span, interface: spanName, enabled: spanName ? s.span.enabled : false } }
     networkStore.set(next)
     audit('network.interfaces', 'interface roles', s.ifaces.map((i) => `${i.name}=${roles[i.name]}`).join(', '))
@@ -136,7 +135,6 @@ export const networkHandlers = [
     if (!Number.isInteger(cpu) || cpu! < 5 || cpu! > 50) return fail(400, 'bad_limit', 'The CPU cap must be a whole number from 5 to 50 percent.')
     if (!Number.isInteger(mem) || mem! < 128 || mem! > 2048) return fail(400, 'bad_limit', 'The memory cap must be a whole number from 128 to 2048 MB.')
     const name = iface?.name ?? null
-    if (name !== s.span.interface) { const refused = backendRefusal(); if (refused) return refused }
     networkStore.set({ ...s, ifaces: s.ifaces.map((i) => (i.role === 'management' ? i : { ...i, role: i.name === name ? 'span' : 'unused' })), span: { enabled: b.enabled, interface: name, extract: { dns: x.dns, tls_sni: x.tls_sni, http_host: x.http_host, flows: x.flows }, filters, cpu_percent: cpu!, memory_mb: mem! } })
     audit('network.span', 'SPAN capture', `${b.enabled ? `on, ${name}` : 'off'}, ${filters.length} filters`)
     return ok()

@@ -11961,6 +11961,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -11969,7 +11976,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -12321,7 +12329,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -12429,6 +12437,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -12437,7 +12452,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -12789,7 +12805,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -12894,6 +12910,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -12902,7 +12925,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -13254,7 +13278,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -13370,6 +13394,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -13378,7 +13409,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -13730,7 +13762,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -13860,6 +13892,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -13868,7 +13907,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -14220,7 +14260,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -14306,6 +14346,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -14314,7 +14361,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -14666,7 +14714,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -14752,6 +14800,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -14760,7 +14815,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -15112,7 +15168,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -15229,6 +15285,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -15237,7 +15300,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -15589,7 +15653,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [
@@ -15766,6 +15830,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -15774,7 +15845,8 @@
                           "link",
                           "speed",
                           "mac",
-                          "address"
+                          "address",
+                          "span_block"
                         ],
                         "additionalProperties": false
                       }
@@ -16126,7 +16198,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and the Box address still can. null when Vedette manages the network"
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
                     }
                   },
                   "required": [

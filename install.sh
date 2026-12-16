@@ -1626,6 +1626,16 @@ do_uninstall() {
 		systemctl daemon-reload >/dev/null 2>&1 || true
 	fi
 	rm -f /etc/chrony/sources.d/vedette.sources
+	# the SPAN card of a box whose network was not handed over (net.span): the card goes back to the box's own settings
+	if [ -f /etc/systemd/network/05-vedette-span.network ] && [ ! -L /etc/systemd/network/05-vedette-span.network ]; then
+		span_card=$(sed -n 's/^Name=\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\)$/\1/p' /etc/systemd/network/05-vedette-span.network | head -n 1)
+		rm -f /etc/systemd/network/05-vedette-span.network
+		if have networkctl; then
+			networkctl reload >/dev/null 2>&1 || true
+			if [ -n "$span_card" ]; then networkctl reconfigure "$span_card" >/dev/null 2>&1 || true; fi
+		fi
+		say "SPAN port setting removed (${span_card:-?} is back on the box's own network settings)"
+	fi
 	if [ -e "$STATE/netplan-handover" ]; then
 		restore_netplan
 		say "netplan file restored from $STATE/netplan-moved (applies at the next boot; nothing was applied now)"

@@ -395,7 +395,7 @@ func (o *Ops) Commands() []server.Command {
 	return []server.Command{
 		o.cmdOSCheck(), o.cmdOSInstall(), o.cmdAutoSecurity(), o.cmdTimezoneSet(), o.cmdReboot(), o.cmdRebootCancel(),
 		o.cmdBackupCreate(), o.cmdBackupRestore(), o.cmdBackupPurge(), o.cmdLogsExport(),
-		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(), o.cmdNetNTP(),
+		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(), o.cmdNetNTP(), o.cmdNetSpan(),
 		o.cmdDecoyAdd(), o.cmdDecoyRemove(), o.cmdDecoySetPorts(),
 		o.cmdContainerStart(), o.cmdContainerStop(), o.cmdContainerPull(), o.cmdContainerRollback(),
 		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapPrepare(),

@@ -55,9 +55,11 @@ function Interfaces({ d }: { d: NetworkState }) {
     // #824: the why is behind ⓘ (reachable by keyboard and touch), not a hover-only title.
     if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t(d.unmanaged ? 'network.unmanaged.mgmtTip' : 'network.interfaces.mgmtLocked')}</InfoTip></span>
     if (!SPAN_IN_UI && r !== 'span') return <Tag>{t('network.role.unused')}</Tag>
-    // A box whose network is set outside Vedette: no card can be made the SPAN port here (the page says why above the tabs).
+    // A card that cannot be the SPAN port (a default route goes through it, it has an address, the box's own settings give it one…)
+    // keeps its role but cannot be switched to SPAN: the reason is its title. The SPAN card itself can always be set back to unused.
+    const blocked = row.original.span_block && r !== 'span' ? row.original.span_block : null
     return (
-      <Select aria-label={t('network.interfaces.roleOf', { name: row.original.name })} value={r} disabled={gate.disabled || roles.isPending || !!d.unmanaged} title={d.unmanaged ? t('network.unmanaged.short') : gate.title} className="w-44" onChange={(e) => setRole(row.original.name, e.target.value as IfaceRole)}>
+      <Select aria-label={t('network.interfaces.roleOf', { name: row.original.name })} value={r} disabled={gate.disabled || roles.isPending || !!blocked} title={blocked ?? gate.title} className="w-44" onChange={(e) => setRole(row.original.name, e.target.value as IfaceRole)}>
         {/* With SPAN switched off in the GUI it is offered only as the role a card already has, so it can be set back to Unused. */}
         {(['span', 'unused'] as const).map((o) => <option key={o} value={o}>{t(`network.role.${o}`)}</option>)}
       </Select>
@@ -298,7 +300,7 @@ function BoxAddressForm({ d }: { d: NetworkState }) {
 }
 
 /** A box whose network is set outside Vedette (the installer did not hand it over): said once, above the tabs, with where it is set and
- *  what still works. The management address and the SPAN port are greyed out below it; Time and Box address work as ever. */
+ *  what still works. The management address is greyed out below it; Time, Box address and the SPAN port work as ever. */
 function NotManagedNote({ u }: { u: NetUnmanaged | null }) {
   const { t } = useTranslation('core')
   if (!u) return null
@@ -330,7 +332,7 @@ function Body({ d }: { d: NetworkState }) {
         { id: 'interfaces', label: t('network.tabs.interfaces'), panel: (
           <>
             <Interfaces d={d} />
-            {SPAN_IN_UI || spanSetUp(d) ? <SpanCard key={JSON.stringify(d.span)} d={d} readOnly={!SPAN_IN_UI} lockedBy={d.unmanaged ? t('network.unmanaged.short') : undefined} /> : null}
+            {SPAN_IN_UI || spanSetUp(d) ? <SpanCard key={JSON.stringify(d.span)} d={d} readOnly={!SPAN_IN_UI} /> : null}
             {SPAN_IN_UI ? <SpanGuides spanPort={d.span.interface ?? d.interfaces.find((i) => i.role === 'span')?.name ?? 'eth1'} /> : null}
             <Section id="decoys" title={t('network.decoys.title')} description={t('network.decoys.desc')} info={t('network.decoys.info')} stories={['S-CORE-8']}>
               {d.decoy_ips.length

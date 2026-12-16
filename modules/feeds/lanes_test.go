@@ -219,6 +219,30 @@ func TestDueNow_RequestsAndHolds(t *testing.T) {
 	if tr := turnOf(dropFeedID); tr.due || tr.wait != waitFloor {
 		t.Fatalf("asked within the floor: %+v", tr)
 	}
+	// within its floor after a good pull the feed is up to date, not waiting: OK, and when the source allows the next download
+	r, err := e.svc.st.source(ctx, dropFeedID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, next := e.svc.feedState(ctx, r, e.clock(), nil); st != StateOK || next == nil || !next.Equal(turnOf(dropFeedID).at) {
+		t.Fatalf("state within the floor after a good pull: %s %v", st, next)
+	}
+}
+
+// A source with a floor that never had a good pull waits (the setup gate, the floor after a failure): it is not shown as OK.
+func TestFeedState_AFloorWithoutAGoodPullIsWaiting(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only(dropFeedID)
+	e.mirror(dropFeedID, o.url("/drop_v4.json"))
+	ctx := t.Context()
+	r, err := e.svc.st.source(ctx, dropFeedID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := e.svc.feedState(ctx, r, e.clock(), nil); st != StateWaiting {
+		t.Fatalf("before setup: %s", st)
+	}
 }
 
 // A request made while a pull of the feed runs stays for the next pull; one made before it is answered by it.
@@ -313,5 +337,36 @@ func TestLanes_ALaterCISALoadWaitsForABusyDependency(t *testing.T) {
 	}
 	if n.count(0) <= before {
 		t.Fatalf("NVD asked %d times, %d before: the busy pull was taken as the answer", n.count(0), before)
+	}
+}
+
+// A feed with something new to fetch is pulled at its lane's next turn, not five minutes later: saving VulnCheck's key (which turns
+// it on) asks for it and wakes the light lane, turning a heavy feed on wakes the heavy lane, and a feed that was on already (its
+// schedule decides) asks for nothing.
+func TestLanes_AFeedTurnedOnOrGivenAKeyIsPulledAtOnce(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only(kevFeedID) // every other feed off
+	e.setURL("vulncheck-kev", o.url("/vc"))
+	w := &wakes{}
+	e.svc.Wake = w.wake
+
+	if c, b := e.put(kevFeedID, `{"enabled":true}`); c != 200 {
+		t.Fatalf("CISA, on already: %d %v", c, b)
+	}
+	if _, asked := e.svc.requestFor(kevFeedID); asked || len(w.all()) != 0 {
+		t.Fatalf("a feed that was on already was asked for (woke %v)", w.all())
+	}
+	if c, b := e.put("vulncheck-kev", `{"api_key":"vulncheck_ABCDEF0123456789abcdef3456"}`); c != 200 || at(b, "enabled") != true {
+		t.Fatalf("save key: %d %v", c, b)
+	}
+	if _, asked := e.svc.requestFor("vulncheck-kev"); !asked || !slices.Equal(w.all(), []string{JobPull}) {
+		t.Fatalf("saving the key: asked %v, woke %v", asked, w.all())
+	}
+	if c, b := e.put(nvdFeedID, `{"enabled":true}`); c != 200 {
+		t.Fatalf("NVD on: %d %v", c, b)
+	}
+	if _, asked := e.svc.requestFor(nvdFeedID); !asked || !slices.Equal(w.all(), []string{JobPull, JobPullHeavy}) {
+		t.Fatalf("turning NVD on: asked %v, woke %v", asked, w.all())
 	}
 }

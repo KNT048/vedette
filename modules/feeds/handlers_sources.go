@@ -115,6 +115,9 @@ func (h *FeedHandlers) FeedsPutFeedsSourcesID(ctx context.Context, req *oas.Feed
 		if after, err = h.s.applySwitch(ctx, tx, cur, enabled, url); err != nil {
 			return err
 		}
+		if key, ok := req.APIKey.Get(); ok && strings.TrimSpace(key) != "" && enabled {
+			after.pull = true // a new key: what the old one (or none) could not fetch
+		}
 		if err := h.s.Audit.Append(ctx, tx, audit.Entry{User: p.Email, Action: "feeds.update", Target: cur.Name, Detail: strings.Join(parts, ", ")}); err != nil {
 			return err
 		}

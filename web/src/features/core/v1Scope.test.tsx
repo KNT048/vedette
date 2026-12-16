@@ -123,7 +123,7 @@ describe('modules that are not part of this release', () => {
 })
 
 describe('setup bundles turn on v1 modules only', () => {
-  it('the bundle step lists only v1 modules; the custom list labels preview modules and offers no hidden one; Small business leaves every preview module off', async () => {
+  it('the bundles list only v1 modules; Custom, the default, ticks the preview modules (labelled) and offers no hidden one; Small business leaves every preview module off', async () => {
     const u = userEvent.setup()
     renderApp('/setup', { role: null, setupComplete: false })
     await u.click(await screen.findByRole('checkbox', { name: 'I have read, understood and agree to the terms of use' }))
@@ -144,13 +144,13 @@ describe('setup bundles turn on v1 modules only', () => {
     const mid = screen.getByRole('radio', { name: /Mid-size business/ }).closest('div')!
     for (const box of [small, mid]) for (const name of [/Traps/, /Reports/, /Safe checks/, /Logs/, /\bAI\b/]) expect(within(box).queryByText(name)).toBeNull()
     expect(within(mid).getByText(/External exposure/)).toBeInTheDocument()
-    await u.click(screen.getByRole('radio', { name: /Custom/ }))
-    expect(await screen.findByRole('checkbox', { name: /^Traps Preview/ })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: /Custom/ })).toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: /^Traps Preview/ })).toBeChecked()
     for (const hidden of [/AI response/, /MCP server/, /SSO sign-in/, /Credentialed scan/]) expect(screen.queryByRole('checkbox', { name: hidden })).toBeNull()
     await u.click(screen.getByRole('radio', { name: /Small business/ }))
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
-    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
+    await u.click(await screen.findByRole('button', { name: /^(Go to Vedette now|Start using Vedette)$/ })) // Load data: the first load goes on in the background
     await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     const on = new Set(modulesStore.get().filter((m) => m.enabled).map((m) => m.id))
     expect([...on].sort()).toEqual(['core', 'feeds', 'findings', 'inventory', 'mitigation', 'notify', 'sensor-passive'])

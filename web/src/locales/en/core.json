@@ -2040,7 +2040,7 @@
     "modules": {
       "title": "Choose a module bundle",
       "desc": "Pick the closest bundle; change it later in Settings, Modules.",
-      "descInfo": "Modules are separate pieces of work you switch on and off. A bundle turns on the core features; turn Preview modules (scans, internal traps, logs, AI, reports) on one by one later from their row in Settings, Modules, or pick them under Custom.",
+      "descInfo": "Modules are separate pieces of work you switch on and off. Custom starts with every module on, Preview modules (scans, internal traps, logs, AI, reports) included; the two bundles turn on the core features only. Turn any module on or off later from its row in Settings, Modules.",
       "smb": {
         "name": "Small business",
         "desc": "Your devices, the exploited vulnerabilities that match them, alerts and fixes.",
@@ -2053,10 +2053,10 @@
       },
       "custom": {
         "name": "Custom",
-        "desc": "Pick each module yourself. A module that needs another gets it picked too."
+        "desc": "Every module to start with; turn off what you do not need. A module that needs another keeps it."
       },
       "pick": "Modules to turn on",
-      "pickHint": "Core is always on.",
+      "pickHint": "Core is always on. Everything else starts on: untick what you do not need; each module can be changed later in Settings, Modules.",
       "pickInfo": "Picking a module that needs others picks them too; dropping a module also drops those that depend on it.",
       "needs": "Needs: {{list}}",
       "customEmpty": "Pick at least one module.",

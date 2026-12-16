@@ -17,7 +17,7 @@ import type { ModuleId } from '@/lib/modules'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { saveInventoryScope, useSetupModules, useSetupStatus, useSubmitSetup } from './api'
-import { BUNDLES, closure, without } from './bundles'
+import { BUNDLES, closure, without, type ModuleDef } from './bundles'
 import { notOffered, scopeOf } from '@/lib/v1'
 import { ScopeBadge } from '@/components/common/V1Scope'
 import { browserTimeZone, EMAIL_RE, isBareIp, isPrivateCidr, MIN_PASSWORD, normaliseCidr, timeZoneOptions, validTimeZone } from './util'
@@ -42,7 +42,8 @@ interface State {
   org: string; timezone: string; name: string; email: string; password: string; again: string; code: string
   lan: string[]; commitment: boolean; notes: { to: string; text: string }[]
   share: boolean // shared research (Privacy flow 17): ticked by default, with an example of what is sent
-  bundle: BundleId; picked: Set<ModuleId>
+  // picked: Custom's modules; null until the administrator changes one, which means every module (everyModule)
+  bundle: BundleId; picked: Set<ModuleId> | null
 }
 /** Server codes about the ranges (POST /core/setup): shown on the Network step. */
 const LAN_ERRORS = new Set(['invalid_lan', 'public_range', 'overlap_range'])
@@ -51,7 +52,7 @@ const noRepeat = (e: React.MouseEvent) => { if (e.detail > 1) e.preventDefault()
 const INIT: State = {
   // the box's one time zone: this browser's (under its current name), as the reader's own clock is the likeliest
   terms: false, org: '', timezone: browserTimeZone() ?? 'Asia/Ho_Chi_Minh', name: '', email: '', password: '', again: '', code: '', lan: [''], commitment: false, notes: [], share: true,
-  bundle: 'smb', picked: new Set<ModuleId>(['core']),
+  bundle: 'custom', picked: null,
 }
 
 export default function SetupPage() {
@@ -65,6 +66,7 @@ export default function SetupPage() {
   const [step, setStep] = useState<Step>('terms')
   const [s, setS] = useState<State>(INIT)
   const hasNetwork = s.lan.some((x) => x.trim())
+  const picked = s.picked ?? (setupModules ? everyModule(setupModules.modules) : null) // Custom's modules as shown
   useEffect(() => { if (boxLan) setS((x) => (x.lan.length === 1 && !x.lan[0]?.trim() ? { ...x, lan: [boxLan] } : x)) }, [boxLan])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -109,7 +111,7 @@ export default function SetupPage() {
         else seen.add(n.value)
       })
     }
-    if (which === 'modules' && s.bundle === 'custom' && s.picked.size < 2) e.modules = t('setup.modules.customEmpty')
+    if (which === 'modules' && s.bundle === 'custom' && (picked?.size ?? 0) < 2) e.modules = t('setup.modules.customEmpty')
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -139,7 +141,7 @@ export default function SetupPage() {
       lan: s.lan.map((x) => x.trim()).filter(Boolean),
       commitment: s.commitment,
       bundle: s.bundle,
-      modules: s.bundle === 'custom' ? [...s.picked] : undefined,
+      modules: s.bundle === 'custom' ? [...(picked ?? [])] : undefined,
       setup_code: s.code.trim(),
       accept_terms: s.terms,
       community_share: s.share,
@@ -355,8 +357,10 @@ function ModulesStep({ s, set, error }: { s: State; set: (p: Partial<State>) => 
   const here = (id: ModuleId) => all.find((m) => m.id === id)?.available !== false
   const bundle = (b: Exclude<BundleId, 'custom'>) => BUNDLES[b].filter(here)
   const notHere = all.filter((m) => !m.available).map((m) => m.id)
-  const choose = (b: BundleId) => set({ bundle: b, picked: b === 'custom' ? new Set(s.picked.size > 1 ? s.picked : bundle('smb')) : new Set(bundle(b)) })
-  const toggle = (id: ModuleId, on: boolean) => set({ picked: on ? closure(id, all, s.picked) : without(id, all, s.picked) })
+  // Custom keeps what the administrator ticked there; until they change something it is every module (everyModule)
+  const picked = s.picked ?? everyModule(q.data.modules)
+  const choose = (b: BundleId) => set({ bundle: b })
+  const toggle = (id: ModuleId, on: boolean) => set({ picked: on ? closure(id, all, picked) : without(id, all, picked) })
   return (
     <div className="mt-4 grid gap-4">
       <RadioGroup value={s.bundle} onValueChange={(v) => choose(v as BundleId)} aria-label={t('setup.modules.title')}>
@@ -379,7 +383,7 @@ function ModulesStep({ s, set, error }: { s: State; set: (p: Partial<State>) => 
           <p className="text-meta text-muted">{t('setup.modules.pickHint')}</p>
           {all.filter((m) => m.tier !== 'core').map((m) => (
             <div key={m.id} className="flex items-start gap-2.5">
-              <Checkbox id={`m-${m.id}`} checked={s.picked.has(m.id)} disabled={!m.available} onCheckedChange={(v) => toggle(m.id, v === true)} className="mt-0.5" />
+              <Checkbox id={`m-${m.id}`} checked={picked.has(m.id)} disabled={!m.available} onCheckedChange={(v) => toggle(m.id, v === true)} className="mt-0.5" />
               <label htmlFor={`m-${m.id}`} className="grid text-sm"><span className="flex items-center gap-1.5">{name(m.id)}{' '}<ScopeBadge scope={scopeOf(m.id, false)} className="h-5 px-1.5 text-caption" /></span>{m.available ? null : <span className="text-caption text-muted">{t('setup.modules.notHereOne')}</span>}{m.depends.filter((d) => d !== 'core').length ? <span className="text-caption text-muted">{t('setup.modules.needs', { list: m.depends.filter((d) => d !== 'core').map(name).join(', ') })}</span> : null}</label>
             </div>
           ))}
@@ -438,4 +442,13 @@ function StepBar({ idx }: { idx: number }) {
       </div>
     </div>
   )
+}
+
+/** Custom's starting choice at setup: every module this build offers and this install can run, preview modules included; a module
+ *  whose dependency is left out is left out too. The administrator turns off what they do not need, here or later in Settings. */
+function everyModule(all: (ModuleDef & { available?: boolean })[]): Set<ModuleId> {
+  let picked = new Set<ModuleId>(all.map((m) => m.id))
+  for (const m of all) if (notOffered(m.id) || m.available === false) picked = without(m.id, all, picked)
+  picked.add('core')
+  return picked
 }

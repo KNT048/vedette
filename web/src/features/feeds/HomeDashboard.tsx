@@ -75,7 +75,7 @@ function useWhy() {
 
 /** The headline: the one fix to do first, on which device, why now, and the way to it. */
 function NextAction({ item }: { item: FirstItem }) {
-  const { t } = useTranslation('feeds')
+  const { t } = useTranslation(['feeds', 'findings'])
   const title = useFixTitle()
   const why = useWhy()
   const { device, block } = item

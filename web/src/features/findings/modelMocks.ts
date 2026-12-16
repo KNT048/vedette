@@ -177,10 +177,10 @@ const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' &&
 
 /** The CVEs the sample exploited list says ransomware campaigns use (KevInfo.ransomware), as the backend marks a list's rows. */
 const RANSOMWARE = new Set((kev as { vulns: { cve: string; ransomware: boolean }[] }).vulns.filter((v) => v.ransomware).map((v) => v.cve))
-const cveRow = (r: FindingRecord, step?: string): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
+const cveRow = (r: FindingRecord, step?: FindingRecord['fix']): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
   verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r), community: communityFound(r),
-  other_hardware: otherHardwareOf(r), ransomware: RANSOMWARE.has(r.cve), rest_fix: step && r.fix.key !== step ? { channel: 'public' as const, ...r.fix } : null })
+  other_hardware: otherHardwareOf(r), ransomware: RANSOMWARE.has(r.cve), rest_fix: step && !sameFix(r.fix, step) ? { channel: 'public' as const, ...r.fix } : null })
 /** The held line of an open finding the data no longer detects (the backend's Evidence.Held). */
 const heldOf = (r: FindingRecord): Held | null => (r.state === 'open' && r.held ? { note: null, version: null, ...r.held } : null)
 /** The vendor lists the CVE only on other hardware than the device's model (the backend's Evidence.Hardware): open findings only. */
@@ -219,13 +219,17 @@ function stepOf(r: FindingRecord): FindingRecord['fix'] {
   if (!r.software) return r.fix
   const line = openRows(isIgnored(r.asset_id)).filter((x) => x.asset_id === r.asset_id && x.software?.id === r.software!.id)
   const rank = (f: FindingRecord['fix']) => (!f.version ? 2 : f.kind === 'distro_update' || f.kind === 'restart' ? 0 : f.kind === 'none_yet' || f.kind === 'unknown' ? 2 : 1)
-  const groups = [...groupBy(line, (x) => x.fix.key).values()]
+  // one release named two ways (two product names of one catalogue product) is one block, as the backend's
+  const groups = [...groupBy(line, (x) => `${x.fix.kind}|${x.fix.version ?? ''}|${x.fix.channel ?? 'public'}`).values()].map((g) => [...g].sort((a, b) => a.fix.key.localeCompare(b.fix.key)))
   groups.sort((a, b) => rank(a[0]!.fix) - rank(b[0]!.fix) || b.length - a.length || a[0]!.fix.key.localeCompare(b[0]!.fix.key))
   return groups[0]?.[0]?.fix ?? r.fix
 }
+/** A row's fix is the step's own release: the same kind, version and channel (the backend keys a block by the catalogue's product, so
+ *  two names of one product, "Java 21" and "Eclipse Temurin JDK 21", are one block). */
+const sameFix = (a: FindingRecord['fix'], b: FindingRecord['fix']) => a.kind === b.kind && a.version === b.version && (a.channel ?? 'public') === (b.channel ?? 'public')
 /** What a step's release is not known to fix among rows l (StepRest): their own fixes, the most findings first. */
-function restOf(l: FindingRecord[], step: string): StepRest[] {
-  return [...groupBy(l.filter((r) => r.fix.key !== step), (r) => r.fix.key).values()]
+function restOf(l: FindingRecord[], step: FindingRecord['fix']): StepRest[] {
+  return [...groupBy(l.filter((r) => !sameFix(r.fix, step)), (r) => r.fix.key).values()]
     .sort((a, b) => b.length - a.length || a[0]!.fix.key.localeCompare(b[0]!.fix.key))
     .map((x) => ({ fix: { channel: 'public' as const, ...x[0]!.fix }, findings: x.length }))
 }
@@ -233,8 +237,8 @@ function restOf(l: FindingRecord[], step: string): StepRest[] {
 function block(l: FindingRecord[]): FixBlock {
   const step = stepOf(l[0]!)
   const top = mostUrgent(l)
-  return { fix: { channel: 'public' as const, ...step }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map((r) => cveRow(r, step.key)), ai_found: aiCount(l), community_found: communityCount(l),
-    rest: restOf(l, step.key), line_change: false, cause_rest: top.fix.key !== step.key }
+  return { fix: { channel: 'public' as const, ...step }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map((r) => cveRow(r, step)), ai_found: aiCount(l), community_found: communityCount(l),
+    rest: restOf(l, step), line_change: false, cause_rest: !sameFix(top.fix, step) }
 }
 const groupBy = <T>(l: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) m.set(key(x), [...(m.get(key(x)) ?? []), x]); return m }
 /** Urgency first, then the most findings, then the name: the order of cards and blocks. */
@@ -390,9 +394,9 @@ export function fixCards(p: URLSearchParams): FixCards {
   const cards = [...groupBy(l, (r) => stepOf(r).key).values()].map((g): FixCard => {
     const step = stepOf(g[0]!)
     const top = mostUrgent(g)
-    const items = [...groupBy(g, (r) => `${r.asset_id}\n${r.software?.id ?? ''}`).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, rest: restOf(d, step.key), line_change: false }))
+    const items = [...groupBy(g, (r) => `${r.asset_id}\n${r.software?.id ?? ''}`).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, rest: restOf(d, step), line_change: false }))
       .sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.device.name }, { layer: layerOf(b.status), n: b.findings, name: b.device.name }))
-    return { fix: { channel: 'public' as const, ...step }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, cause_rest: top.fix.key !== step.key, devices: new Set(items.map((x) => x.device.id)).size, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), items }
+    return { fix: { channel: 'public' as const, ...step }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, cause_rest: !sameFix(top.fix, step), devices: new Set(items.map((x) => x.device.id)).size, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), items }
   }).sort((a, b) => layerOf(a.status) - layerOf(b.status) || worstRank(b.severity) - worstRank(a.severity) || b.findings - a.findings || a.fix.product.localeCompare(b.fix.product))
   return { items: slice(cards), total: cards.length, findings: l.length }
 }

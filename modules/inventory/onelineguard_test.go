@@ -48,14 +48,15 @@ var readingsDecls = map[string]bool{
 	"modules/inventory/installs.go:splitBefore":       true,
 	"modules/inventory/software.go:replaceSoftwareTx": true,
 	"modules/inventory/statedos.go:syncStatedOS":      true,
-	// which OS the "os" reading of a device's announcement holds, so the announcement that counts (announcedOS, for syncStatedOS and
-	// MatchInput) stays that OS while the device still announces it; no version is decided from it
-	"modules/inventory/statedlowest.go:heldOSGroup":     true,
-	"modules/inventory/entries.go:editEntryTx":          true,
-	"modules/inventory/entries.go:RemoveSoftware":       true,
-	"modules/inventory/join.go:foldSoftware":            true,
-	"modules/inventory/retention.go:pruneAgentSoftware": true, // drops readings of agents gone silent: a write job
-	"modules/inventory/manual.go:dropAgentData":         true, // the agent switch turned off: the agents' readings go
+	// while the sensor refused an OS value of the device lately, the version each "os" line of its announcements holds, so the
+	// announcement that counts (announcedOS, for syncStatedOS and MatchInput) keeps that version or goes down; no version is
+	// decided from it otherwise
+	"modules/inventory/statedlowest.go:heldAnnouncements": true,
+	"modules/inventory/entries.go:editEntryTx":            true,
+	"modules/inventory/entries.go:RemoveSoftware":         true,
+	"modules/inventory/join.go:foldSoftware":              true,
+	"modules/inventory/retention.go:pruneAgentSoftware":   true, // drops readings of agents gone silent: a write job
+	"modules/inventory/manual.go:dropAgentData":           true, // the agent switch turned off: the agents' readings go
 	// one device, many addresses: what a scan read at an address follows the address (merge, split, an address that goes)
 	"modules/inventory/join.go:moveAddresses":       true,
 	"modules/inventory/addresses.go:unbindAddress":  true,

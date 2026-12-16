@@ -117,7 +117,18 @@ func (s *Service) matchStamp(a Asset, in passInput, idx []int, rows deviceRows, 
 	for _, sw := range slices.Concat(a.Software, a.NotInstalled) {
 		writeBits(h, snmpFresh(sw.SeenAt, now))
 	}
-	writeBits(h, snmpFresh(a.SNMPOSAt, now), snmpFresh(a.StatedOSAt, now), snmpFresh(a.SNMPModelAt, now))
+	var stated []time.Time
+	for _, st := range a.StatedOS {
+		stated = append(stated, st.At)
+	}
+	first := time.Time{}
+	if len(stated) > 0 {
+		first, stated = stated[0], stated[1:]
+	}
+	writeBits(h, snmpFresh(a.SNMPOSAt, now), snmpFresh(first, now), snmpFresh(a.SNMPModelAt, now))
+	for _, at := range stated { // a device's second and later announced OS
+		writeBits(h, snmpFresh(at, now))
+	}
 	for _, f := range rows.findings {
 		if err := enc.Encode(f); err != nil {
 			return stamp, false

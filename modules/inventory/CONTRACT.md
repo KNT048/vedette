@@ -257,13 +257,19 @@ detail is in its doc comment.
   scan's guess: a person > agent > SNMP > announcement on the vendor's card > nmap's fingerprint > other passive hints. The card is
   the one confirmed at its address (INV-64), checked against the row's `card_ouis` of `content/catalog/network-os.json` by the one
   check findings reads too (`core/productid` `Statement.OnCard`). Which announcement counts for matching (`announcedOS`, the one
-  reading of `MatchInput.StatedOS` and of the "os" software line): a value a network-os row reads and orders, on that row's card;
-  the window is the values announced within 24 hours of the newest. The values fall into OSes (`Statement.Group`: the row, for Junos
-  its train); one counts only with a value in the window and not while the device announces, in the window, an OS the row must not
-  be taken for (`ruled_out_by`: Junos OS Evolved). Of those, the OS the "os" line already holds while still announced, else the one
-  first seen (earliest `first_seen` of any of its values in the series); of it, the lowest version in the window. A forged newer
-  version, or another OS of the same maker forged from any time on, closes no finding; a real upgrade counts once the older version
-  has not been announced for 24 hours; the window follows the device's own announcements, not the clock. SNMP is not part of `StatedOS` (its answer is `SNMPOS` and wins). `TestAnnouncedOS_*`.
+  reading of `MatchInput.StatedOS` and of the "os" software lines): an announcement can only add what is checked, never take away a
+  line, a version or a CVE another announcement supports, since a forged frame cannot be told from a real one. Only a value a
+  network-os row reads and orders, on that row's card, counts; the window is the values announced within 24 hours of the newest
+  (or of the newest refusal below). Every OS with a value in the window (`Statement.Group`: the row, for Junos its train) is an
+  entry and a line of its own (`syncStatedOS`; two on one line are two instances, `statedInstance`), at the lowest version of it in
+  the window: a forged other OS adds a line, a forged newer version closes nothing, a real upgrade counts once the older version has
+  not been announced for 24 hours, a forged older version opens findings. While the passive sensor refused an OS value of the device
+  in the window (`inv_asset.os_refused_at`, `observe.Refused`: its real value may be among those dropped), a line keeps its version
+  or goes down, never up, and is never removed (`heldAnnouncements`). `StatedOSDisputed` (more than one entry, a value in the window
+  a row must not be taken for, `ruled_out_by`: Junos OS Evolved, or a refusal in the window) keeps findings from letting an
+  announcement rule other systems out (findings `networkStated`, closed_platform). The window follows the device's own
+  announcements, not the clock. SNMP is not part of `StatedOS` (its answer is `SNMPOS` and wins). A refusal mark never makes a
+  device. `TestAnnouncedOS_*`.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
   the device.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is

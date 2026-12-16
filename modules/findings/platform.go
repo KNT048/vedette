@@ -158,10 +158,13 @@ var junosEvolved = regexp.MustCompile(`(?i)-evo\b|\bevolved\b`)
 // another OS for, stated either
 //   - in the device's answer to Vedette's own SNMP read of its address (Asset.SNMPOS), or
 //   - when there is no SNMP answer, in its own announcement (StatedOS, source passive: LLDP, CDP or MNDP) read by a closed_platform
-//     row, on a device whose card a sighting confirmed at its address is one that row's vendor made (cardSays). A frame alone can be
-//     forged with another device's MAC (review r1 #3 of #800); the forged claim then sits on a device whose network card that vendor
-//     did not make, and is not read. A device with a Juniper card is Juniper gear, which runs no container behind its management
-//     address (the EX4200 switch .47, stated over LLDP "JUNOS 15.1R7.9", MAC 3c:8a:b0:…).
+//     row, on a device whose card a sighting confirmed at its address is one that row's vendor made (cardSays), and only when it is
+//     the device's one announced OS and inventory finds nothing to dispute it (StatedOSDisputed: another OS announced, Junos OS
+//     Evolved announced, or an OS value the sensor refused, within the last day). A frame alone can be forged with another
+//     device's MAC (review r1 #3 of #800); the forged claim then sits on a device whose network card that vendor did not make, and
+//     is not read; a forged frame on the device's own card adds an OS and so disputes it. A device with a Juniper card that
+//     announces Junos alone is Juniper gear, which runs no container behind its management address (the EX4200 switch .47, stated
+//     over LLDP "JUNOS 15.1R7.9", MAC 3c:8a:b0:…).
 //
 // An SNMP answer naming another OS wins over any announcement. "" otherwise.
 func networkStated(a Asset) string {
@@ -177,9 +180,9 @@ func networkStated(a Asset) string {
 		if states(a.SNMPOS) {
 			return a.SNMPOS
 		}
-	case states(a.StatedOS):
-		if d, ok := statedRowOf(a.StatedOS); ok && d.ClosedPlatform && cardSays(a, d) {
-			return a.StatedOS
+	case len(a.StatedOS) == 1 && !a.StatedOSDisputed && states(a.StatedOS[0].OS):
+		if d, ok := statedRowOf(a.StatedOS[0].OS); ok && d.ClosedPlatform && cardSays(a, d) {
+			return a.StatedOS[0].OS
 		}
 	}
 	return ""

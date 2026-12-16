@@ -83,7 +83,7 @@ func ouiNames(t *testing.T) map[string]bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	z, err := gzip.NewReader(f)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func ouiNames(t *testing.T) map[string]bool {
 
 // snmpDevice is a device that states os in answer to Vedette's SNMP read of its address.
 func snmpDevice(id, os string) Asset {
-	return Asset{ID: id, Name: id, OS: os, StatedOS: os, SNMPOS: os}
+	return Asset{ID: id, Name: id, OS: os, StatedOS: said(os), SNMPOS: os}
 }
 
 // #910 phase 1, PR 3: each OS of network-os.json, read over SNMP, is compared with the real NVD rows of one exploited CVE.
@@ -181,7 +181,7 @@ func TestNetworkOS_910_WhoseStatementCounts(t *testing.T) {
 	t.Parallel()
 	vulns := loadGolden(t, "testdata/kev-nvd-snmp-os.json")
 	now := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
-	lldp := Asset{ID: "d", StatedOS: "FortiOS 7.0.1"}
+	lldp := Asset{ID: "d", StatedOS: said("FortiOS 7.0.1")}
 	if res := MatchAsset(lldp, vulns, nil, now); len(res.New) != 0 || len(deviceSoftware(lldp)) != 0 {
 		t.Errorf("LLDP only: %+v", res.New)
 	}
@@ -215,14 +215,14 @@ func TestNetworkOS_919_SNMPWinsOverLLDP(t *testing.T) {
 	vulns := loadGolden(t, "testdata/kev-nvd-snmp-os.json")
 	now := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
 	// A FortiGate read over SNMP, then a forged LLDP frame with its MAC as the chassis id: the newest stated OS is Junos.
-	fg := Asset{ID: "fg", SNMPOS: "FortiOS 7.0.1", StatedOS: "JUNOS 12.3R6", MAC: "00:09:0f:aa:bb:cc"}
+	fg := Asset{ID: "fg", SNMPOS: "FortiOS 7.0.1", StatedOS: said("JUNOS 12.3R6"), MAC: "00:09:0f:aa:bb:cc"}
 	if sws := deviceSoftware(fg); len(sws) != 1 || sws[0].Display != "Fortinet FortiOS" || sws[0].Version != "7.0.1" {
 		t.Fatalf("the SNMP answer decides: %+v", sws)
 	}
 	if res := MatchAsset(fg, vulns, nil, now); len(res.New) != 1 || res.New[0].CVE != "CVE-2022-42475" {
 		t.Errorf("FortiOS findings: %+v", res.New)
 	}
-	ios := Asset{ID: "ios", SNMPOS: "Cisco IOS 15.2(4)M3", StatedOS: "JUNOS 12.3R6"}
+	ios := Asset{ID: "ios", SNMPOS: "Cisco IOS 15.2(4)M3", StatedOS: said("JUNOS 12.3R6")}
 	if res := MatchAsset(ios, vulns, nil, now); len(deviceSoftware(ios)) != 0 || len(res.NotComparable) != 1 {
 		t.Errorf("classic IOS over SNMP, forged LLDP Junos: %+v", res)
 	}
@@ -236,9 +236,9 @@ func TestNetworkOS_919_SNMPWinsOverLLDP(t *testing.T) {
 		{"LLDP Junos, SNMP names another OS", "3c:8a:b0:9c:85:ff", "Linux sw 5.10.0", false},
 		{"SNMP Junos, any card", "00:09:0f:aa:bb:cc", "JUNOS 15.1R7.9", true},
 	} {
-		a := Asset{ID: "sw", StatedOS: "JUNOS 15.1R7.9", SNMPOS: tc.snmp, MAC: tc.mac}
+		a := Asset{ID: "sw", StatedOS: said("JUNOS 15.1R7.9"), SNMPOS: tc.snmp, MAC: tc.mac}
 		if tc.snmp != "" && tc.junos {
-			a.StatedOS = tc.snmp
+			a.StatedOS = said(tc.snmp)
 		}
 		sws := deviceSoftware(a)
 		if got := len(sws) == 1 && sws[0].Display == "Juniper Junos OS"; got != tc.junos {

@@ -224,7 +224,7 @@ func TestSNMPStatedOSAndApproval(t *testing.T) {
 	}
 	id := addrs[ip.String()]
 	d, ok, err := e.svc.MatchInput(e.ctx(), id)
-	if err != nil || !ok || d.StatedOS != "" || d.SNMPOS != "JUNOS 15.1R7.9" || d.AgentOS != "" || d.Model != "EX4200-48T" { // SNMPOS is the SNMP read only
+	if err != nil || !ok || len(d.StatedOS) != 0 || d.SNMPOS != "JUNOS 15.1R7.9" || d.AgentOS != "" || d.Model != "EX4200-48T" { // SNMPOS is the SNMP read only
 		t.Fatalf("MatchInput: %+v %v %v", d, ok, err)
 	}
 	refs, err := e.svc.DeviceRefs(e.ctx(), []string{id})
@@ -233,8 +233,8 @@ func TestSNMPStatedOSAndApproval(t *testing.T) {
 	}
 }
 
-// StatedOSAt and SNMPOSAt are when the device last stated its OS: a repeat of the same SNMP answer moves the time forward (SNMPOSAt
-// only); an LLDP announcement on the vendor's card confirmed at the device's address gives StatedOSAt only.
+// SNMPOSAt and an announced OS's At are when the device last stated its OS: a repeat of the same SNMP answer moves SNMPOSAt forward;
+// an LLDP announcement on the vendor's card confirmed at the device's address gives an announced OS with its time, and no SNMPOSAt.
 func TestMatchInputStatedOSTimes(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -256,12 +256,12 @@ func TestMatchInputStatedOSTimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, ok, err := e.svc.MatchInput(e.ctx(), addrs[snmp.String()])
-	if err != nil || !ok || d.SNMPOSAt != "2026-11-09T07:00:00.000Z" || d.StatedOSAt != "" {
-		t.Fatalf("SNMP device: StatedOSAt %q SNMPOSAt %q %v %v", d.StatedOSAt, d.SNMPOSAt, ok, err)
+	if err != nil || !ok || d.SNMPOSAt != "2026-11-09T07:00:00.000Z" || len(d.StatedOS) != 0 {
+		t.Fatalf("SNMP device: StatedOS %v SNMPOSAt %q %v %v", d.StatedOS, d.SNMPOSAt, ok, err)
 	}
 	d, ok, err = e.svc.MatchInput(e.ctx(), addrs[lldp.String()])
-	if err != nil || !ok || d.StatedOSAt != "2026-11-09T08:00:00.000Z" || d.SNMPOSAt != "" {
-		t.Fatalf("LLDP device: StatedOSAt %q SNMPOSAt %q %v %v", d.StatedOSAt, d.SNMPOSAt, ok, err)
+	if err != nil || !ok || len(d.StatedOS) != 1 || d.StatedOS[0].At != "2026-11-09T08:00:00.000Z" || d.SNMPOSAt != "" {
+		t.Fatalf("LLDP device: StatedOS %v SNMPOSAt %q %v %v", d.StatedOS, d.SNMPOSAt, ok, err)
 	}
 }
 
@@ -764,8 +764,8 @@ func TestMatchInputMACAtAnAddress(t *testing.T) {
 	for _, id := range ids {
 		if d, ok, err := e.svc.MatchInput(e.ctx(), id); err == nil && ok && d.ID != addrs[ip.String()] {
 			n++
-			if d.MAC != "" || d.StatedOS != "" {
-				t.Errorf("a device without an address: MAC %q, StatedOS %q", d.MAC, d.StatedOS)
+			if d.MAC != "" || len(d.StatedOS) != 0 {
+				t.Errorf("a device without an address: MAC %q, StatedOS %v", d.MAC, d.StatedOS)
 			}
 		}
 	}

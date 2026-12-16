@@ -59,7 +59,7 @@ func answerableFixture(t testing.TB) ([]Asset, []answerableCase) {
 			KevKeys: []string{"openbsd|openssh"}}
 	}
 	assets := []Asset{
-		{ID: "core-sw", Name: "core-sw.example.com", OS: "Juniper EX2200 switch (JUNOS 12)", StatedOS: "JUNOS 15.1R7.9", MAC: juniperCardID,
+		{ID: "core-sw", Name: "core-sw.example.com", OS: "Juniper EX2200 switch (JUNOS 12)", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID,
 			Software: []Software{
 				{ID: "core-sw-junos", Display: "Juniper Junos OS", Vendor: "Juniper", Product: "Junos OS", Version: "15.1R7.9", Source: "passive",
 					CPE: junos, KevKeys: []string{"juniper|junos os"}},
@@ -248,7 +248,7 @@ func TestLLDPStatedRelease_IsTheDevicesWord(t *testing.T) {
 		{"SNMP names another OS", "JUNOS 15.1R7.9", "Linux 6.1.0", "", juniperCardID, false},
 		{"an agent reports another OS", "JUNOS 15.1R7.9", "", "Alpine Linux v3.23", juniperCardID, false},
 	} {
-		a := Asset{ID: "sw", Name: "core-sw.example.com", StatedOS: tc.stated, SNMPOS: tc.snmp, AgentOS: tc.agent, MAC: tc.mac,
+		a := Asset{ID: "sw", Name: "core-sw.example.com", StatedOS: said(tc.stated), SNMPOS: tc.snmp, AgentOS: tc.agent, MAC: tc.mac,
 			Software: []Software{row}}
 		res := MatchAsset(a, []Vuln{v}, nil, uncNow)
 		if got := len(res.New) == 1; got != tc.own {
@@ -273,7 +273,7 @@ func TestLLDPStatedRelease_IsTheDevicesWord(t *testing.T) {
 	// The same row read by a scan is the device's word too when it is the very release the device states; a banner otherwise.
 	scan := row
 	scan.Source = "nmap"
-	a := Asset{ID: "sw", Name: "core-sw.example.com", StatedOS: "JUNOS 15.1R7.9", MAC: juniperCardID, Software: []Software{scan}}
+	a := Asset{ID: "sw", Name: "core-sw.example.com", StatedOS: said("JUNOS 15.1R7.9"), MAC: juniperCardID, Software: []Software{scan}}
 	if res := MatchAsset(a, []Vuln{v}, nil, uncNow); len(res.New) != 1 {
 		t.Errorf("a scan's row of the stated release: %+v", res)
 	}

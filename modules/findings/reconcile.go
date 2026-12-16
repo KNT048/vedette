@@ -543,7 +543,7 @@ func deviceQuestions(a Asset, m MatchResult) []Question {
 // fingerprint guess (Asset.OS alone) is matched against nothing. Such a device has no finding whatever it runs (a firewall whose SNMP
 // read fails and whose scan sees an SSH port only), so its empty list must not read as safe: the queue asks for what runs there.
 func nothingToCheck(a Asset) bool {
-	return len(deviceLines(a)) == 0 && a.StatedOS == "" && a.SNMPOS == "" && a.AgentOS == "" && a.ManualOS == ""
+	return len(deviceLines(a)) == 0 && len(a.StatedOS) == 0 && a.SNMPOS == "" && a.AgentOS == "" && a.ManualOS == ""
 }
 
 // questionsOfMatch is the device's questions as a match gives them: one version_needed per software line that has no version Vedette

@@ -164,7 +164,7 @@ func junosSwitch(t *testing.T) (s *stack, cves []string, lldp func()) {
 // junosByPerson sets the OS of the device the switch's LLDP frames made (chassis base, no address) to its release, as a person
 // would: the frames alone count for matching only on a card confirmed at an address, so a person's OS is what gives this row its
 // Junos findings.
-func junosByPerson(t *testing.T, s *stack) string {
+func junosByPerson(t *testing.T, s *stack) {
 	t.Helper()
 	ctx := t.Context()
 	list, err := s.d.Inventory.Devices(ctx)
@@ -183,7 +183,6 @@ func junosByPerson(t *testing.T, s *stack) string {
 	if err := s.d.Inventory.PatchDevice(ctx, "anna@acme.example", id, inventory.Patch{OS: ptrTo("JUNOS 15.1R7.9")}); err != nil {
 		t.Fatal(err)
 	}
-	return id
 }
 
 // The test switch. Its LLDP row holds the Junos findings (the OS a person set on it; one marked a false positive by a person);

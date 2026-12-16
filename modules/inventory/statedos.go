@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/knt048/vedette/core/productid"
@@ -21,7 +23,8 @@ import (
 // person's OS is not a network OS.
 
 // syncStatedOS makes the "os" readings of a device follow its observations, in the transaction that recorded them. changed says a
-// line moved.
+// line moved. Every OS the device announces that counts (announcedOS) is a reading of its own, so a forged frame of another OS adds a
+// line and never replaces the real one; two on one line (two Junos trains of one release) are two instances of it (statedInstance).
 func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now string) (bool, error) {
 	var mac sql.NullString
 	if err := tx.QueryRowContext(ctx, `SELECT ip_mac FROM inv_asset WHERE id = ?`, assetID).Scan(&mac); err != nil {
@@ -34,7 +37,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
-	announced, announcedAt, err := announcedOS(ctx, tx, assetID, mac.String)
+	announced, _, err := announcedOS(ctx, tx, assetID, mac.String)
 	if err != nil {
 		return false, err
 	}
@@ -46,35 +49,41 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
-	var want *listed
+	var wants []*listed
 	switch {
 	case corrected: // a person's OS (INV-41) is what the device runs in place of every statement it corrects
 		if st, ok := productid.ReadStatement(person); ok {
-			want = statedReading(st.Product, st.Version, sourceManual, setAt)
-			want.reading.SetBy, want.reading.Confidence = setBy, 1
+			w := statedReading(st.Product, st.Version, sourceManual, setAt)
+			w.reading.SetBy, w.reading.Confidence = setBy, 1
+			wants = append(wants, w)
 		}
 	default:
 		if st, ok := productid.ReadStatement(snmp); ok {
-			want = statedReading(st.Product, st.Version, "snmp", snmpAt)
-		} else if st, ok := productid.ReadStatement(announced); ok { // announcedOS read the card
-			want = statedReading(st.Product, st.Version, "passive", announcedAt)
+			wants = append(wants, statedReading(st.Product, st.Version, "snmp", snmpAt))
+		} else {
+			for _, a := range announced { // announcedOS read the card
+				if st, ok := productid.ReadStatement(a.OS); ok {
+					wants = append(wants, statedReading(st.Product, st.Version, "passive", a.At))
+				}
+			}
 		}
 	}
-	if want != nil && agent != "" && !corrected {
-		if st, ok := productid.ReadStatement(agent); !ok || st.Product.Key != want.id.productKey && !strings.EqualFold(st.Product.Product, want.id.product) {
-			want = nil // the device's own agent reads another OS
-		}
+	if agent != "" && !corrected {
+		st, ok := productid.ReadStatement(agent)
+		wants = slices.DeleteFunc(wants, func(w *listed) bool { // the device's own agent reads another OS
+			return !ok || st.Product.Key != w.id.productKey && !strings.EqualFold(st.Product.Product, w.id.product)
+		})
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.source, ifnull(r.version, '') FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
-		WHERE w.asset_id = ? AND r.instance = ? AND r.source IN ('snmp', 'passive', 'manual')`, assetID, instanceOS)
+	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.source, r.instance, ifnull(r.version, '') FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
+		WHERE w.asset_id = ? AND (r.instance = ?2 OR r.instance LIKE ?2 || ' %') AND r.source IN ('snmp', 'passive', 'manual')`, assetID, instanceOS)
 	if err != nil {
 		return false, fmt.Errorf("inventory: read the stated OS: %w", err)
 	}
-	type held struct{ line, source, version string }
+	type held struct{ line, source, instance, version string }
 	var have []held
 	for rows.Next() {
 		var h held
-		if err := rows.Scan(&h.line, &h.source, &h.version); err != nil {
+		if err := rows.Scan(&h.line, &h.source, &h.instance, &h.version); err != nil {
 			_ = rows.Close()
 			return false, fmt.Errorf("inventory: read the stated OS: %w", err)
 		}
@@ -84,17 +93,21 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 		return false, fmt.Errorf("inventory: read the stated OS: %w", err)
 	}
 	touched := map[string]bool{}
-	wantLine := ""
-	if want != nil {
+	kept := map[[3]string]bool{}  // line, source, instance of every wanted reading
+	names := map[string]*listed{} // line → a wanted reading of it (its names for settleLine)
+	for _, want := range wants {
 		id, err := s.lineOf(ctx, tx, assetID, want.id, want.reading, nil)
 		if err != nil {
 			return false, err
 		}
-		wantLine = id
-		same := false
-		for _, h := range have {
-			same = same || h.line == id && h.source == want.reading.Source && h.version == want.reading.Version
+		if kept[[3]string{id, want.reading.Source, want.reading.Instance}] { // another OS on the same line: an instance of its own
+			want.reading.Instance = instanceOS + " " + want.reading.Version
 		}
+		kept[[3]string{id, want.reading.Source, want.reading.Instance}] = true
+		names[id] = want
+		same := slices.ContainsFunc(have, func(h held) bool {
+			return h.line == id && h.source == want.reading.Source && h.instance == want.reading.Instance && h.version == want.reading.Version
+		})
 		if err := putReading(ctx, tx, id, want.reading, want.ev); err != nil { // the same statement again only moves its time
 			return false, err
 		}
@@ -103,27 +116,32 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 		}
 	}
 	for _, h := range have {
-		if h.line == wantLine && want != nil && h.source == want.reading.Source {
+		if kept[[3]string{h.line, h.source, h.instance}] {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_software_reading WHERE software_id = ? AND source = ? AND instance = ?`, h.line, h.source, instanceOS); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_software_reading WHERE software_id = ? AND source = ? AND instance = ?`, h.line, h.source, h.instance); err != nil {
 			return false, fmt.Errorf("inventory: remove the stated OS: %w", err)
 		}
 		touched[h.line] = true
 	}
 	changed := false
-	for id := range touched {
-		var names map[[2]string][2]string
-		if id == wantLine {
-			names = map[[2]string][2]string{{want.reading.Source, instanceOS}: {want.id.vendor, want.id.product}}
+	for _, id := range slices.Sorted(maps.Keys(touched)) {
+		var n map[[2]string][2]string
+		if w := names[id]; w != nil {
+			n = map[[2]string][2]string{{w.reading.Source, w.reading.Instance}: {w.id.vendor, w.id.product}}
 		}
-		st, err := s.settleLine(ctx, tx, id, now, names)
+		st, err := s.settleLine(ctx, tx, id, now, n)
 		if err != nil {
 			return false, err
 		}
 		changed = changed || st.changed
 	}
 	return changed || len(touched) > 0, nil
+}
+
+// statedInstance says whether a reading's instance is the OS a device states: "os", or "os <version>" for a second OS on one line.
+func statedInstance(instance string) bool {
+	return instance == instanceOS || strings.HasPrefix(instance, instanceOS+" ")
 }
 
 // statedReading is the reading of a stated OS: the catalogue's product, the version the statement gives, its NVD name.

@@ -1338,3 +1338,49 @@ func TestDefaultCardIsTheManagementCard(t *testing.T) {
 		}
 	}
 }
+
+// When core's budget drops a new value of a device (its MAC said more new values in the hour than the budget takes), core itself
+// records one refusal mark for that device and field in the hour, on the MAC alone, so the inventory knows the device's real value
+// may be among those dropped. A mark the sensor sends is taken like any item.
+func TestBudgetRefusalIsRecordedOnceAnHour(t *testing.T) {
+	t.Parallel()
+	backendOnly(t)
+	e := newEnv(t, nil, false)
+	ctx := t.Context()
+	var now time.Time
+	e.setClock(func() time.Time { return now })
+	now = pktgen.T0.Add(time.Minute)
+	oses := func(prefix string, n int) []sensorlink.ObservationItem {
+		items := make([]sensorlink.ObservationItem, n)
+		for i := range items {
+			items[i] = item(macN(8), "os", fmt.Sprintf("RouterOS 7.%s.%d", prefix, i), 0.5)
+		}
+		return items
+	}
+	if _, err := e.svc.Observations(ctx, request(epochA, 1, oses("1", 6)...)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Observations(ctx, request(epochA, 2, oses("2", 3)...)); err != nil {
+		t.Fatal(err)
+	}
+	marks := 0
+	e.sink.mu.Lock()
+	for _, o := range e.sink.got {
+		if o.Field == observe.Refused {
+			marks++
+			if o.Value != "os" || o.AssetHint.MAC != macN(8) || o.AssetHint.IP.IsValid() {
+				t.Errorf("mark %+v", o)
+			}
+		}
+	}
+	e.sink.mu.Unlock()
+	if marks != 1 {
+		t.Errorf("%d refusal marks, want 1", marks)
+	}
+	if rep, err := e.svc.Observations(ctx, request(epochA, 3, item(macN(9), "refused", "os", 0.5))); err != nil || len(rep.Rejected) != 0 {
+		t.Errorf("a sensor's mark: %+v %v", rep, err)
+	}
+	if rep, err := e.svc.Observations(ctx, request(epochA, 4, item(macN(9), "refused", "nonsense", 0.5))); err != nil || len(rep.Rejected) != 1 {
+		t.Errorf("a mark naming no attribute field: %+v %v", rep, err)
+	}
+}

@@ -67,8 +67,8 @@ func TestKnownVersion_M23_EverySource(t *testing.T) {
 	if k := knownVersion(ex, osRow); k == nil || *k != (KnownVersion{Software: "Juniper Junos OS", Version: "15.1R7.9", Source: VersionByStated}) {
 		t.Errorf("LLDP-stated Junos: %+v", k)
 	}
-	ex.SNMPOS = ex.StatedOS
-	if k := knownVersion(ex, osRow); k == nil || k.Source != VersionBySNMP {
+	ex.SNMPOS = ex.StatedOS[0].OS
+	if k := knownVersion(ex, deviceSoftware(ex)[0]); k == nil || k.Source != VersionBySNMP {
 		t.Errorf("SNMP-read Junos: %+v", k)
 	}
 	a := Asset{ID: "a"}
@@ -99,7 +99,7 @@ func TestFindingDetail_M23_KnownVersion(t *testing.T) {
 	t.Parallel()
 	e := newHTTPEnv(t)
 	ex := labEX4200()
-	ex.ID, ex.SNMPOS = "a-1", ex.StatedOS
+	ex.ID, ex.SNMPOS = "a-1", ex.StatedOS[0].OS
 	vulns := loadGolden(t, "testdata/kev-nvd-junos-n23.json")
 	i := slices.IndexFunc(vulns, func(v Vuln) bool { return v.CVE == "CVE-2023-36845" })
 	e.inv.mu.Lock()
@@ -208,7 +208,7 @@ func TestFindingDetail_StatedOSVersionHasTheTimeOfTheStatement(t *testing.T) {
 		{"lldp", "", "stated", "2026-11-15T08:00:00Z"},
 	} {
 		ex := labEX4200()
-		ex.ID, ex.SNMPOS, ex.StatedOSAt = "a-1", tc.snmp, lldpAt
+		ex.ID, ex.SNMPOS, ex.StatedOS[0].At = "a-1", tc.snmp, lldpAt
 		if tc.snmp != "" {
 			ex.SNMPOSAt = snmpAt
 		}

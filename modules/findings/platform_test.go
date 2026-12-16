@@ -340,7 +340,7 @@ func TestPlatform_OSIsEvidenceOnlyForTheDevicesOwnRows(t *testing.T) {
 		{"SNMP row, the device states its OS to Vedette's SNMP read", "snmp", "", "Ubuntu 22.04", "", "Ubuntu 22.04", true},
 		{"SNMP row, the OS only in an LLDP frame (review r2 of #800)", "snmp", "", "Ubuntu 22.04", "", "", false},
 	} {
-		a := Asset{ID: "d", Name: "docker1", OS: tc.os, StatedOS: tc.stated, AgentOS: tc.agent, SNMPOS: tc.snmp, Software: []Software{sshRow("10.2", "", tc.source)}}
+		a := Asset{ID: "d", Name: "docker1", OS: tc.os, StatedOS: said(tc.stated), AgentOS: tc.agent, SNMPOS: tc.snmp, Software: []Software{sshRow("10.2", "", tc.source)}}
 		res := MatchAsset(a, []Vuln{sshhole()}, nil, t0)
 		if len(res.New)+len(res.OtherPlatform) != 0 || len(res.Asked) != 1 {
 			t.Errorf("%s: new %+v, other %+v, asked %+v; want asked only", tc.name, res.New, res.OtherPlatform, res.Asked)

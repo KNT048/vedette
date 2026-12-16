@@ -224,6 +224,13 @@ func (s *Service) checkOne(i int, o observe.Observation) (cleanObs, error) {
 			return cleanObs{}, invalid("observation %d: value is not a unicast IPv4 address", i)
 		}
 		value = a.String()
+	case observe.Refused: // the passive sensor dropped a value of this attribute of the device (refusedAt)
+		if o.Source != observe.Passive || mac == "" || ip.IsValid() || agent != "" || device != "" || from.IsValid() {
+			return cleanObs{}, invalid("observation %d: %s comes from the passive sensor with a MAC-only hint", i, o.Field)
+		}
+		if !observe.AttributeField(observe.Field(value)) {
+			return cleanObs{}, invalid("observation %d: %s names an attribute field", i, o.Field)
+		}
 	case observe.MAC:
 		m, ok := normMAC(value)
 		if !ok {
@@ -334,6 +341,24 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 				if about { // only an agent describes the box; a sensor's view of its MAC or address is not the box
 					continue
 				}
+			}
+			if c.field == string(observe.Refused) { // a mark on the device the MAC already is, never a device of its own (refusedAt)
+				id, err := refusedAt(ctx, tx, c)
+				if err != nil {
+					return err
+				}
+				if id != "" && c.value == string(observe.OS) { // only a refused OS changes what matching reads
+					if !slices.Contains(touched, id) {
+						touched = append(touched, id)
+						if before[id], err = matchView(ctx, tx, id); err != nil {
+							return err
+						}
+					}
+					if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET os_refused_at = ? WHERE id = ?`, c.seenAt, id); err != nil {
+						return fmt.Errorf("inventory: record a refused OS: %w", err)
+					}
+				}
+				continue
 			}
 			var id string
 			var isNew bool

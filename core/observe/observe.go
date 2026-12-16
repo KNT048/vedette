@@ -70,6 +70,12 @@ const (
 	// server that offered it). The address is taken unconfirmed when it is free; the join rules never read it: a device probing an
 	// address another device holds (an address conflict) is another machine, not a card of it.
 	IntendedIP Field = "intended_ip"
+	// Refused: the passive sensor (or core's budget of the passive sensor's items) dropped a new value of one of the device's
+	// attribute fields (the value: "os", "model", …) because the device's MAC said more new values in an hour than the budget takes:
+	// a value the device really announces may then have been lost. MAC-only hint, passive source, at most once per hour per MAC and
+	// field. It is no attribute and no address: the inventory keeps when it last came for the OS (inv_asset.os_refused_at), and while
+	// one is recent an OS line the device's announcements hold may not rise or go (inventory announcedOS).
+	Refused Field = "refused"
 )
 
 // The agents that read a device's software list. Each replaces only its own list (an osquery node's list never removes what a
@@ -111,7 +117,16 @@ func ValidSource(s Source) bool {
 // ValidField reports whether f is one of the fields.
 func ValidField(f Field) bool {
 	switch f {
-	case Hostname, MAC, Vendor, Model, OS, Kind, SelfIP, StatedIP, IntendedIP:
+	case Hostname, MAC, Vendor, Model, OS, Kind, SelfIP, StatedIP, IntendedIP, Refused:
+		return true
+	}
+	return false
+}
+
+// AttributeField reports whether f is an attribute of a device (hostname, MAC, vendor, model, OS, kind): what Refused may name.
+func AttributeField(f Field) bool {
+	switch f {
+	case Hostname, MAC, Vendor, Model, OS, Kind:
 		return true
 	}
 	return false

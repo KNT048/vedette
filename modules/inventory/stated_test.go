@@ -86,8 +86,8 @@ func TestStatedOSOutranksTheScanGuess(t *testing.T) {
 				}
 			}
 			m, _, err := e.svc.MatchInput(e.ctx(), id)
-			if err != nil || m.OS != "JUNOS 15.1R7.9" || m.StatedOS != "JUNOS 15.1R7.9" {
-				t.Errorf("matcher OS %q, stated %q (%v); want the statement", m.OS, m.StatedOS, err)
+			if err != nil || m.OS != "JUNOS 15.1R7.9" || len(m.StatedOS) != 1 || m.StatedOS[0].OS != "JUNOS 15.1R7.9" {
+				t.Errorf("matcher OS %q, stated %v (%v); want the statement", m.OS, m.StatedOS, err)
 			}
 			det := e.detail(id)
 			if g := osObservation(t, det, "nmap"); g.Current || g.Basis != "guess" {

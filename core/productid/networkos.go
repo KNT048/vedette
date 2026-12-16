@@ -27,7 +27,8 @@ type netOS struct {
 	Statement string   `json:"statement"`
 	CardOUIs  []string `json:"card_ouis"`
 	// RuledOutBy is a pattern of another OS of the same maker that a device may announce and that this row's statement must not be
-	// taken for (Junos OS Evolved: "JUNOS 21.4R1.12-EVO"): while the device announces one, its announcements of this row do not count.
+	// taken for (Junos OS Evolved: "JUNOS 22.2R3-S1.3-EVO"): while the device announces one, no announcement of it rules other systems
+	// out (inventory StatedOSDisputed); it removes nothing.
 	RuledOutBy string   `json:"ruled_out_by"`
 	Scheme     string   `json:"scheme"`
 	KevKeys    []string `json:"kev_keys"`
@@ -129,14 +130,32 @@ func (s Statement) RuledOutBy(text string) bool {
 }
 
 // Group names the statements Compare orders against each other and that are one OS: the row, and for Junos its train ("r", "f",
-// "x49"), since two trains of one release do not order. A device's announcements of two groups are two OSes; which one counts is not
-// a question of order (inventory announcedOS).
+// "x49"), since two trains of one release do not order. A device's announcements of two groups are two OSes, each a line of its own
+// (inventory announcedOS).
 func (s Statement) Group() string {
 	g := strconv.Itoa(s.row)
 	if k, ok := s.order(); ok && k.junos {
 		g += "/" + k.train
 	}
 	return g
+}
+
+// StatementOf is the statement of product productKey ("juniper|junos os") at version as a stored software line keeps it, with a
+// text the row's statement reads ("Junos OS 15.1R7.9", "Cisco IOS XE 17.3.1"): the line's product name or display and its version.
+// false when no row is that product or no such text reads back as that version.
+func StatementOf(productKey, version string) (Statement, string, bool) {
+	for _, r := range netOSRows {
+		if r.key != productKey {
+			continue
+		}
+		for _, text := range []string{r.Display + " " + version, r.Product + " " + version} {
+			if st, ok := ReadStatement(text); ok && st.Product.Key == productKey && st.Version == version {
+				return st, text, true
+			}
+		}
+		return Statement{}, "", false
+	}
+	return Statement{}, "", false
 }
 
 // GroupOf is the Group of the statement of product productKey ("juniper|junos os") at version, as a stored software line keeps it;

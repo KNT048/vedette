@@ -34,6 +34,7 @@ const (
 	ConfBrowseName  = 0.4 // the server name of a Windows browse announcement: a NetBIOS name, cut to 15 characters
 	ConfBrowseOS    = 0.4 // "Microsoft Windows" from a browse announcement's server type: the family, as DHCP option 60 says it
 	ConfOUIVendor   = 0.4 // vendor from the IEEE OUI table: says who made the card, not what the device is
+	ConfRefused     = 0.5 // the sensor dropped a new value of the device (observe.Refused): a mark, no attribute
 )
 
 // Bounds on what one Engine holds between two drains (SYS-6: the network is untrusted, a flood must not
@@ -474,6 +475,9 @@ func (e *Engine) add(now time.Time, hintMAC mac, hintIP netip.Addr, field observ
 	}
 	if !e.book.allowValue(hintMAC, field, value, now) {
 		e.drop("values_dropped")
+		if e.book.refusal(hintMAC, field, now) { // once a window: the inventory learns a value of the device may have been lost
+			e.queue(now, hintMAC, netip.Addr{}, observe.Refused, string(field), ConfRefused)
+		}
 		return
 	}
 	if hintIP.IsValid() && !e.book.allowIP(hintMAC, hintIP.String(), now) {

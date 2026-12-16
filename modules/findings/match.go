@@ -137,15 +137,27 @@ func (s Software) builtBy() string {
 	return s.Source
 }
 
+// Announcement is one OS a device announces about itself (Asset.StatedOS): the text a network-os.json row reads, and when the device
+// last announced that version (zero when unknown).
+type Announcement struct {
+	OS string
+	At time.Time
+}
+
 // Asset is what the matcher needs to know about a device.
 type Asset struct {
 	ID    string
 	Name  string // hostname, or the IP when there is none
 	OS    string // current operating system as inventory folds it ("Ubuntu 26.04.1 LTS", LLDP "JUNOS 15.1R7.9"); "" when unknown
 	Model string // the model the device states ("EX4200-48T"); "" when unknown (Juniper series)
-	// StatedOS is the OS the device states itself (LLDP or SNMP system description, "JUNOS 15.1R7.9"), even when another
-	// source's value won OS; "" when none (deviceSoftware reads it, never nmap's guess).
-	StatedOS string
+	// StatedOS are the OSes the device announces about itself on the network (LLDP, CDP, MNDP: "JUNOS 15.1R7.9"), as inventory
+	// counts them (one per OS, the lowest version of the last day, on the vendor's card confirmed at its address), even when another
+	// source's value won OS; nil when none (deviceSoftware reads them, never nmap's guess). Each is the device's word as much as the
+	// others: a forged one adds what is checked, it never replaces another.
+	StatedOS []Announcement
+	// StatedOSDisputed: inventory says the announcements may not rule other systems out (more than one OS, Junos OS Evolved
+	// announced, or an OS value the sensor refused, within the last day): networkStated reads no announcement then.
+	StatedOSDisputed bool
 	// AgentOS is the OS the device's own agent reports (osquery, Wazuh, the box's own reading), even when another source's value
 	// won OS (a person's); "" when no agent reported one. Only it is evidence of the platform of an agent row (#790:
 	// the folded OS of a Wazuh-only device can be nmap's or DHCP's guess).
@@ -154,9 +166,9 @@ type Asset struct {
 	// LLDP frame, which any host on the wire can send with another device's MAC, it is the device answering at its own address
 	// (only it may make a Junos statement count for scan-seen rows).
 	SNMPOS string
-	// StatedOSAt and SNMPOSAt are when the device last stated StatedOS and SNMPOS (zero when unknown): the time of the version of its
-	// network OS row (deviceOS, known_version.seen_at).
-	StatedOSAt, SNMPOSAt time.Time
+	// SNMPOSAt is when the device last stated SNMPOS (zero when unknown): the time of the version of its network OS row (deviceOS,
+	// known_version.seen_at).
+	SNMPOSAt time.Time
 	// SNMPModel is the model the device states in answer to Vedette's own SNMP read of its address (source snmp), "" when none, and
 	// SNMPModelAt when it last stated it. Model may be a passive statement (an LLDP frame, an mDNS or SSDP answer), which any host can
 	// send; only SNMPModel read in the same answer as SNMPOS (trustedModel) lets a vendor's record of other hardware decide.

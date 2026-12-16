@@ -903,12 +903,19 @@ func minTime(a, b time.Time) time.Time {
 	return b
 }
 
-// freshFill says cur is a fill that starts now and the box holds no CVE of the window: the only place a new box may read NVD's copy on
-// GitHub. A box with data never does, whatever its cursor says: the copy only fills gaps, so it would leave the records NVD changed
-// while the box was off as they were, where the API's refill replaces them. An unfinished fill goes on with the API.
+// freshFill says cur is a fill that starts now on a box that never pulled this feed: the only place a box may read NVD's copy on
+// GitHub. A new box has no cursor of it yet, whatever the feeds that run before it stored in the window (nvd-kev's records of the
+// exploited lists, which the copy never writes over). A box that pulled the feed before reads the copy only when it holds no CVE of the
+// window: the copy only fills gaps, so it would leave the records NVD changed while the box was off as they were, where the API's
+// refill replaces them. An unfinished fill goes on with the API.
 func freshFill(saved *recentCursor, cur recentCursor, url string, have int, now time.Time) bool {
-	if !cur.fill() || have > 0 {
+	switch {
+	case !cur.fill():
+		return false
+	case saved == nil:
+		return true
+	case have > 0:
 		return false
 	}
-	return saved == nil || saved.URL != url || saved.Mode != modeFill || now.Sub(saved.Until) > recentMaxSpan
+	return saved.URL != url || saved.Mode != modeFill || now.Sub(saved.Until) > recentMaxSpan
 }

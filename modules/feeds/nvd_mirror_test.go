@@ -265,6 +265,38 @@ func TestMirror_NewBoxLoadsFromTheCopy(t *testing.T) {
 	}
 }
 
+// A new box has the exploited lists' NVD records inside the window before nvd-recent runs (nvd-kev comes first): it still loads the
+// window from the copy, and those records stay as NVD's API gave them.
+func TestMirror_NewBoxWithTheExploitedListsRecordsLoadsFromTheCopy(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, _, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{{CVE: "CVE-2026-1003", Published: envStart.AddDate(0, 0, -30), LastModified: fix.modified.AddDate(0, 0, -2), Status: "Analyzed", // inside the window
+			Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: "9.9"}}}}, retention{all: true}, envStart.Add(-time.Hour))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if have, _, err := e.svc.st.recentCount(t.Context(), e.clock()); err != nil || have == 0 {
+		t.Fatalf("the box should hold a CVE of the window before the pull: %d %v", have, err)
+	}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if n.kinds("pub") != 0 {
+		t.Fatalf("the window was filled from NVD's API: %v", n.requests())
+	}
+	if got := nvdRowCount(t, e); got != 40 {
+		t.Fatalf("stored %d", got)
+	}
+	if count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-1003' AND end_excl = '9.9'`) != 1 {
+		t.Fatal("the copy replaced a record NVD's API had given")
+	}
+}
+
 // A copy that cannot be trusted is not used, and the window is filled by NVD's API as before: nothing of the copy is stored, the feed
 // is not an error, and its note says why.
 func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {

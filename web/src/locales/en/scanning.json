@@ -41,7 +41,7 @@
   "engines": {
     "passive": {
       "name": "Passive listening",
-      "finds": "Devices that talk on your network, without sending anything to them.",
+      "finds": "Devices that talk on your network or answer its discovery question, without scanning them.",
       "where": "Sensor and its card: Devices, Sensor and agents, Sensor"
     },
     "nmap-discovery": {
@@ -230,7 +230,7 @@
     "exclHint": "For example 192.168.10.5 or 192.168.20.0/28.",
     "exclInfo": "The Vedette box needs no line here: it is never part of a sweep.",
     "fragileTitle": "Fragile device types",
-    "fragileDescription": "Scanned once, gently, when first seen; listened to only after that.",
+    "fragileDescription": "Scanned once, gently, when first seen; not scanned after that.",
     "fragileInfo": "Every type acting as one of these counts. \"Allow regular scans\" keeps that type in the regular scans.",
     "regular": "Allow regular scans",
     "regularFor": "Allow regular scans of {{kind}}",
@@ -644,7 +644,7 @@
       "nightsFix": "Change the speed or window",
       "fragile_one": "{{count}} device is treated as fragile",
       "fragile_other": "{{count}} devices are treated as fragile",
-      "fragileWhy": "Scanned once, gently, when first seen, then only listened to. Check that the list is right.",
+      "fragileWhy": "Scanned once, gently, when first seen, then not scanned again. Check that the list is right.",
       "fragileFix": "Review them",
       "noNetworkWhy": "Vedette scans only the devices you include or pick. Add a network to find new devices by itself."
     },

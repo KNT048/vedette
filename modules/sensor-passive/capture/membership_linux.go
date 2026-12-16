@@ -12,8 +12,8 @@ import (
 )
 
 // groupSocket holds the discovery membership: a plain UDP socket that is never bound (it receives nothing and opens no port) and
-// never sends; IP_ADD_MEMBERSHIP needs no capability. It is the one place in the module that opens an AF_INET socket (INV-1,
-// INV-2; TestContract_INV1_OnlyMembershipIsSent).
+// never sends; IP_ADD_MEMBERSHIP needs no capability. Beside the query socket (asker_linux.go) it is the only AF_INET socket of
+// the module (INV-1, INV-2; TestContract_INV1_OnlyMembershipAndQuestionsAreSent).
 type groupSocket struct {
 	fd   int
 	mreq unix.IPMreqn

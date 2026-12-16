@@ -1,11 +1,13 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -78,6 +80,9 @@ type engineConfig struct {
 	// Heard is told when the discovery card delivered a frame and when an IGMP general query was heard on it (the membership's
 	// renewal, membership.go); shared by the Engines of one Runner. nil: nobody asks.
 	Heard *heardClock
+	// AskPort is the port of the query socket the discovery questions are sent from (0: none), shared by the Engines of one Runner:
+	// an answer to the box at that port is a search answer whatever its source port (searchAnswer).
+	AskPort *atomic.Uint32
 }
 
 type flowKey struct {
@@ -143,6 +148,7 @@ type Engine struct {
 	seen       map[mac]time.Time
 	book       *deviceBook
 	heard      *heardClock
+	askPort    *atomic.Uint32
 }
 
 // newEngine compiles the filters and the own-address sets.
@@ -159,7 +165,7 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 		clock: clock, span: cfg.Span, extract: cfg.Extract, filt: m,
 		ownMAC: map[mac]bool{}, ownIP: map[netip.Addr]bool{},
 		flows: map[flowKey]*flowVal{}, convs: map[flowKey]*convVal{}, sent: map[obsKey]time.Time{}, counters: map[string]uint64{},
-		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard,
+		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard, askPort: cfg.AskPort,
 	}
 	if e.book == nil {
 		e.book = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour})
@@ -773,6 +779,8 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 		e.selfAnnounce(f, ip, now)
 	}
 	switch {
+	case e.searchAnswer(ip, u):
+		e.handleSSDP(f, ip, u.payload, now)
 	case (u.sport == 68 && u.dport == 67) || (u.sport == 67 && u.dport == 68):
 		e.handleDHCP(f, u.payload, now)
 	case u.sport == 5353 || u.dport == 5353:
@@ -787,6 +795,19 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 		e.handleDNSQuery(f, ip, u.payload, now)
 	}
 }
+
+// searchAnswer says whether a datagram answers the box's own SSDP search: sent to one of the box's addresses, at the port of the
+// query socket, starting "HTTP/1.1 200". It is told by where it goes, not by its source port: many UPnP stacks answer from a new,
+// unbound socket (an ephemeral port), not from 1900.
+func (e *Engine) searchAnswer(ip ipv4, u udpDatagram) bool {
+	if e.askPort == nil {
+		return false
+	}
+	p := e.askPort.Load()
+	return p != 0 && uint32(u.dport) == p && e.ownIP[ip.dst] && bytes.HasPrefix(u.payload, searchAnswerStart)
+}
+
+var searchAnswerStart = []byte("HTTP/1.1 200")
 
 // selfAnnounce reads the address of a host that announces itself to its whole link (selfPorts) from its own address: the source
 // of such a packet (selfSource) is the sender's own address (observe.SelfIP).

@@ -305,7 +305,7 @@ VulnCheck Community, AbuseIPDB, VirusTotal, GreyNoise, Shodan, AlienVault OTX, u
 
 ### Passive sensor (`modules/sensor-passive`)
 
-No third-party library: the pcap/pcapng readers and the ARP, DHCP, DNS/mDNS, SSDP, LLDP, TLS ClientHello and HTTP Host parsers are written in Go on the standard library (`syscall` for the Linux AF_PACKET socket, and a UDP socket for the multicast membership).
+No third-party library: the pcap/pcapng readers and the ARP, DHCP, DNS/mDNS, SSDP, LLDP, TLS ClientHello and HTTP Host parsers are written in Go on the standard library (`syscall` for the Linux AF_PACKET socket, and UDP sockets for the multicast membership and the SSDP search).
 
 | Data | License | How it is used |
 |---|---|---|

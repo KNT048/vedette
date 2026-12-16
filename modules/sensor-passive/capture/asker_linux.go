@@ -1,0 +1,77 @@
+//go:build linux
+
+package capture
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"net"
+	"net/netip"
+
+	"golang.org/x/sys/unix"
+)
+
+// searchTo is the one destination a question goes to: the SSDP group's port (INV-1; TestContract_INV1_OnlyMembershipAndQuestionsAreSent checks
+// that the send in this file names it and searchMessage, and nothing else).
+var searchTo = &unix.SockaddrInet4{Port: 1900, Addr: discoveryGroup}
+
+// querySocket is the Asker of the sensor binary: a UDP socket bound to the discovery card's address and a port the kernel picks,
+// sending on that card only (IP_MULTICAST_IF), one hop (TTL 1), never to itself (no loopback), with the smallest receive buffer:
+// it is never read, the answers are read by the capture. It needs no capability.
+type querySocket struct {
+	fd   int
+	port uint16
+}
+
+// OpenAsker opens the query socket on the named card's address.
+func OpenAsker(card string, addr netip.Addr) (Asker, error) {
+	ifc, err := net.InterfaceByName(card)
+	if err != nil {
+		return nil, fmt.Errorf("capture: interface %q: %w: %w", card, ErrNoInterface, err)
+	}
+	if ifc.Index < 1 || ifc.Index > math.MaxInt32 || !addr.Is4() {
+		return nil, fmt.Errorf("capture: query socket on %q (%v): bad index or address", card, addr)
+	}
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return nil, fmt.Errorf("capture: open the query socket: %w", err)
+	}
+	fail := func(what string, err error) (Asker, error) {
+		_ = unix.Close(fd)
+		return nil, fmt.Errorf("capture: query socket on %q: %s: %w", card, what, err)
+	}
+	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, 1); err != nil { // the kernel's minimum
+		return fail("receive buffer", err)
+	}
+	if err := unix.Bind(fd, &unix.SockaddrInet4{Addr: addr.As4()}); err != nil { // port 0: the kernel picks one
+		return fail("bind", err)
+	}
+	if err := unix.SetsockoptIPMreqn(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_IF, &unix.IPMreqn{Address: addr.As4(), Ifindex: int32(ifc.Index)}); err != nil {
+		return fail("multicast card", err)
+	}
+	if err := unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 1); err != nil {
+		return fail("multicast hops", err)
+	}
+	if err := unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0); err != nil {
+		return fail("multicast loopback", err)
+	}
+	sa, err := unix.Getsockname(fd)
+	if err != nil {
+		return fail("port", err)
+	}
+	in4, ok := sa.(*unix.SockaddrInet4)
+	if !ok || in4.Port < 1 || in4.Port > math.MaxUint16 {
+		return fail("port", errors.New("no IPv4 port"))
+	}
+	return &querySocket{fd: fd, port: uint16(in4.Port)}, nil
+}
+
+// Port implements Asker.
+func (q *querySocket) Port() uint16 { return q.port }
+
+// Ask implements Asker.
+func (q *querySocket) Ask() error { return unix.Sendto(q.fd, searchMessage, 0, searchTo) }
+
+// Close implements Asker.
+func (q *querySocket) Close() error { return unix.Close(q.fd) }

@@ -13,7 +13,7 @@ beforeEach(() => ensureBox())
 
 const T = { timeout: 5000 }
 const NOTE = /Off: added by hand/g
-const FRAGILE_INFO = 'Vedette scans a fragile device gently once when it first sees it, then only listens (unless regular scans are allowed below).'
+const FRAGILE_INFO = 'Vedette scans a fragile device gently once when it first sees it, then does not scan it again (unless regular scans are allowed below).'
 const IDENT = 'Device check: ports, services, software'
 const VULN = 'Safe check: does a known exploit work'
 

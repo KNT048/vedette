@@ -15,7 +15,8 @@ import (
 // multicast only to the ports that asked for it, so a device that announces itself only to 239.255.255.250 (SSDP NOTIFY,
 // WS-Discovery Hello/Bye; an HPE iLO is one) is never heard by a box that is not a member. The sensor joins that one group on
 // the discovery card, the box's own card on the LAN: the kernel then sends the IGMP report to the switch and the querier,
-// answers their queries, and sends the leave when the socket closes. Nothing is sent to a device and nothing on a SPAN card.
+// answers their queries, and sends the leave when the socket closes. Nothing is addressed to a device and nothing is sent on a
+// SPAN card; the questions to the group are asker.go's.
 
 // discoveryGroup is the one group the sensor joins: SSDP and WS-Discovery. 224.0.0.251 (mDNS) and the rest of 224.0.0.0/24
 // are flooded by snooping switches (RFC 4541 2.1.2) and need no membership; other groups have no parser here.
@@ -177,6 +178,11 @@ type discovery struct {
 	m               Membership // nil: not a member
 	joined, renewed time.Time
 	said            string // what the log last said about the discovery card, so that it says it once per change
+
+	asker      Asker      // the query socket (asker.go), nil while there is none
+	askerAddr  netip.Addr // the address and card it is bound to
+	askerCard  string
+	askerSince time.Time // when it was opened
 }
 
 // setWant records the settings Run follows now; the membership follows them.
@@ -227,6 +233,7 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 			}
 			r.disc.renewed = now
 		}
+		r.tendAskerLocked(ctx, cards)
 		return
 	}
 	r.leaveLocked()
@@ -240,6 +247,7 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 		return
 	}
 	r.disc.card, r.disc.index, r.disc.m, r.disc.joined, r.disc.renewed = card, index, m, now, now
+	r.tendAskerLocked(ctx, cards)
 	if r.disc.said != "on:"+card {
 		r.disc.said = "on:" + card
 		r.log.InfoContext(ctx, "sensor-passive: discovery on the box's own card", "card", card, "address", firstInternal(cards, card).String())
@@ -265,6 +273,7 @@ func (r *Runner) leaveDiscovery() {
 }
 
 func (r *Runner) leaveLocked() {
+	r.closeAskerLocked()
 	if r.disc.m != nil {
 		_ = r.disc.m.Close()
 	}

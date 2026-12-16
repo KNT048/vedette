@@ -1,10 +1,10 @@
 id: sensor-passive
 name: { en: "Passive discovery" }
-summary: { en: "Listens on the network (DHCP, mDNS, SSDP, ARP, LLDP and optional SPAN/TAP metadata) and feeds what it sees to the inventory without sending a packet." }
+summary: { en: "Listens on the network (DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP, MNDP, browse and optional SPAN/TAP metadata), joins the discovery multicast group on the box's own link so that switches deliver device announcements, and feeds what it hears to the inventory. It never sends on a SPAN port and never sends to a device." }
 tier: standard
 default: true
 depends: [core, inventory]
-permissions: [net_raw, pcap]    # CAP_NET_RAW only (ambient), User=<sensor_uid>, no UserNS; the SPAN card has no IP
+permissions: [net_raw, pcap, outbound:lan-multicast]    # CAP_NET_RAW only (ambient), User=<sensor_uid>, no UserNS; the SPAN card has no IP; outbound:lan-multicast = IGMP membership of the discovery group (239.255.255.250) on the box's own link, sent by the kernel, no capability
 ports: []                       # packet capture only, no listening port
 container: sensor               # the capture half in `sensor` (host network, the passive mTLS role); the core half (sp_*) in `core`
 tables_prefix: sp_              # note: MODULES.md says `inv_*`; see the open question

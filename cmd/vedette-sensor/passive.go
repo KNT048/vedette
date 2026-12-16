@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"flag"
 	"fmt"
@@ -8,6 +9,9 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/sensorlink"
@@ -65,7 +69,8 @@ func (r replayLink) Config(ctx context.Context, etag string, wait time.Duration)
 
 // runPassive is `vedette-sensor passive --core URL --creds FILE`: the capture of the sensor container. It captures on the card
 // core names in its configuration, with the filters core sends, reports what it heard, and says hello every 30 seconds with
-// the cards of this machine. It opens no port and sends no frame (INV-1, INV-2).
+// the cards of this machine. It opens no port, sends nothing to a device and nothing on a SPAN card; on the box's own LAN card it
+// is a member of the discovery multicast group, whose IGMP reports the kernel sends to the switch (INV-1, INV-2).
 func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *slog.Logger) error {
 	fs, f := newPassiveFlags(stdout)
 	coreURL, creds := f.core, f.creds
@@ -76,6 +81,9 @@ func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *sl
 		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
 	cfg := capture.Config{Interfaces: osInterfaces, Version: version, Log: logger}
+	if *f.replay == "" { // a recording has no LAN to be a member of
+		cfg.Join, cfg.OpenLAN = capture.JoinDiscoveryGroup, capture.OpenLAN
+	}
 	if rec := *f.replay; rec != "" { // fail at start, not in the capture's retry loop
 		src, err := capture.OpenFile(rec)
 		if err != nil {
@@ -109,20 +117,26 @@ func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *sl
 	return r.Run(ctx)
 }
 
-// osInterfaces lists the cards of this machine (the container shares the network of the host): name, MAC, link and IPv4 prefixes.
-// Loopback, virtual links (sensorlink.VirtualIfaceName, the rule of Box network) and cards without a 6-byte MAC
-// (tunnels) are not part of the LAN.
+// osInterfaces lists the cards of this machine (the container shares the network of the host): name, MAC, link, IPv4 prefixes
+// and IPv4 default route. Loopback, virtual links (sensorlink.VirtualIfaceName, the rule of Box network) and cards without a
+// 6-byte MAC (tunnels) are not part of the LAN.
 func osInterfaces(context.Context) ([]capture.Interface, error) {
 	all, err := net.Interfaces()
 	if err != nil {
 		return nil, err
+	}
+	routes := map[string]uint32{}
+	if f, err := os.Open(procNetRoute); err == nil { // no file (not Linux): no card has a default route
+		routes = defaultRoutes(f)
+		_ = f.Close()
 	}
 	var out []capture.Interface
 	for _, i := range all {
 		if i.Flags&net.FlagLoopback != 0 || len(i.HardwareAddr) != 6 || sensorlink.VirtualIfaceName(i.Name) {
 			continue
 		}
-		c := capture.Interface{Name: i.Name, MAC: i.HardwareAddr.String(), Link: i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0}
+		c := capture.Interface{Name: i.Name, MAC: i.HardwareAddr.String(), Link: i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0, Index: i.Index}
+		c.RouteMetric, c.DefaultRoute = routes[i.Name]
 		if addrs, err := i.Addrs(); err == nil {
 			for _, a := range addrs {
 				if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() {
@@ -133,4 +147,36 @@ func osInterfaces(context.Context) ([]capture.Interface, error) {
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// procNetRoute is the kernel's IPv4 routing table of this network namespace (the host's: the container runs on the host network).
+const procNetRoute = "/proc/net/route"
+
+// The route flags of /proc/net/route (linux/route.h).
+const (
+	rtfUp     = 0x0001
+	rtfReject = 0x0200
+)
+
+// defaultRoutes reads /proc/net/route and returns, per card, the lowest metric of its IPv4 default routes that are up and not
+// reject routes. The table is read up to 1 MiB and 4096 lines; a line that does not parse is skipped (it gives no default route).
+func defaultRoutes(r io.Reader) map[string]uint32 {
+	out := map[string]uint32{}
+	sc := bufio.NewScanner(io.LimitReader(r, 1<<20))
+	for n := 0; sc.Scan() && n < 4096; n++ {
+		f := strings.Fields(sc.Text())
+		if n == 0 || len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" || !sensorlink.ValidIfaceName(f[0]) {
+			continue // the header, a malformed line, or not a default route
+		}
+		flags, err1 := strconv.ParseUint(f[3], 16, 16)
+		metric, err2 := strconv.ParseUint(f[6], 10, 32)
+		if err1 != nil || err2 != nil || flags&rtfUp == 0 || flags&rtfReject != 0 {
+			continue
+		}
+		m32 := uint32(metric)
+		if m, ok := out[f[0]]; !ok || m32 < m {
+			out[f[0]] = m32
+		}
+	}
+	return out
 }

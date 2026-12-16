@@ -75,6 +75,9 @@ type engineConfig struct {
 	// address is on-link, so no self_ip is sent and the mDNS and SSDP observations carry no address.
 	OwnPrefixes []netip.Prefix
 	Devices     *deviceBook // devices already reported; shared by the Engines of one Service (nil: a book of its own, see bookLimits)
+	// Heard is told when the discovery card delivered a frame and when an IGMP general query was heard on it (the membership's
+	// renewal, membership.go); shared by the Engines of one Runner. nil: nobody asks.
+	Heard *heardClock
 }
 
 type flowKey struct {
@@ -139,6 +142,7 @@ type Engine struct {
 	others     map[mac]time.Time
 	seen       map[mac]time.Time
 	book       *deviceBook
+	heard      *heardClock
 }
 
 // newEngine compiles the filters and the own-address sets.
@@ -155,7 +159,7 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 		clock: clock, span: cfg.Span, extract: cfg.Extract, filt: m,
 		ownMAC: map[mac]bool{}, ownIP: map[netip.Addr]bool{},
 		flows: map[flowKey]*flowVal{}, convs: map[flowKey]*convVal{}, sent: map[obsKey]time.Time{}, counters: map[string]uint64{},
-		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices,
+		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard,
 	}
 	if e.book == nil {
 		e.book = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour})
@@ -215,8 +219,12 @@ func (e *Engine) setCounter(why string, total uint64) {
 	e.mu.Unlock()
 }
 
-// NoteKernelDrops records the running total of frames the system dropped before the sensor read them.
+// NoteKernelDrops records the running total of frames the system dropped before the sensor read them on the listened card.
 func (e *Engine) NoteKernelDrops(total uint64) { e.setCounter("kernel_dropped", total) }
+
+// NoteLANKernelDrops is NoteKernelDrops for the discovery card read beside a SPAN card: a number of its own, so that the SPAN
+// card's health (kernel_dropped, on the Sensors page) says only what happened on the SPAN card.
+func (e *Engine) NoteLANKernelDrops(total uint64) { e.setCounter("lan_kernel_dropped", total) }
 
 // Counters returns how many packets were dropped or ignored, by reason ("malformed_arp", "excluded", ...).
 func (e *Engine) Counters() map[string]uint64 {
@@ -237,7 +245,10 @@ func (e *Engine) CountDrop(why string) {
 }
 
 // Handle reads one frame. Order matters (INV-7): the exclusion filter runs on the headers before any
-// field is extracted from the payload, so excluded traffic leaves nothing behind.
+// field is extracted from the payload, so excluded traffic leaves nothing behind. Safe to call from the readers of two cards at
+// once: a frame heard on both is one observation (the 15-minute repeat filter, the book's two-frame rule and value budget).
+// A frame of the discovery card read beside a SPAN card (Packet.Lan) feeds discovery only: it is not part of the SPAN
+// statistics (POST-4) and gives no flow, DNS query, TLS or HTTP metadata.
 func (e *Engine) Handle(p Packet) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -245,7 +256,12 @@ func (e *Engine) Handle(p Packet) {
 	if now.IsZero() {
 		now = e.clock()
 	}
-	e.measure(now)
+	if !p.Lan {
+		e.measure(now)
+	}
+	if e.heard != nil && e.discoveryFrame(p.Lan) {
+		e.heard.noteFrame(now)
+	}
 	f, err := parseEthernet(p.Data)
 	if err != nil {
 		if !errors.Is(err, errIgnore) {
@@ -253,9 +269,10 @@ func (e *Engine) Handle(p Packet) {
 		}
 		return
 	}
+	f.lan = p.Lan
 	// "other MACs" counts unicast frames between two hosts that are not the box: broadcasts and the replies to the
 	// box arrive on a mirror of the box's own port too, and would hide that nothing else is mirrored (INV-9).
-	if f.src.usable() && !e.ownMAC[f.src] && !e.ownMAC[f.dst] && f.dst[0]&1 == 0 {
+	if !f.lan && f.src.usable() && !e.ownMAC[f.src] && !e.ownMAC[f.dst] && f.dst[0]&1 == 0 {
 		e.noteOther(f.src, now)
 	}
 	switch f.ethType {
@@ -267,6 +284,20 @@ func (e *Engine) Handle(p Packet) {
 		e.handleCDP(f, now)
 	case etherIPv4:
 		e.handleIP(f, now)
+	}
+}
+
+// discoveryFrame says whether a frame came from the discovery card: the listened card when it is not a SPAN port, else the
+// card read beside it.
+func (e *Engine) discoveryFrame(lan bool) bool { return !e.span || lan }
+
+// noteQuery records an IGMP general query (type 0x11 to 224.0.0.1) heard on the discovery card, before any exclusion rule: a
+// querier whose address the admin excluded still answers for the membership (membership.go renewDue). Only the type byte and
+// the destination are read.
+func (e *Engine) noteQuery(f frame, ip ipv4, now time.Time) {
+	if e.heard != nil && ip.proto == protoIGMP && ip.firstFrg && ip.dst == allHosts && len(ip.payload) >= 8 && ip.payload[0] == igmpQuery &&
+		e.discoveryFrame(f.lan) {
+		e.heard.noteQuery(now)
 	}
 }
 
@@ -414,7 +445,8 @@ func (e *Engine) toLink(dst netip.Addr) bool {
 }
 
 var (
-	ssdpGroup        = netip.AddrFrom4([4]byte{239, 255, 255, 250})
+	ssdpGroup        = netip.AddrFrom4(discoveryGroup)
+	allHosts         = netip.AddrFrom4([4]byte{224, 0, 0, 1})
 	limitedBroadcast = netip.AddrFrom4([4]byte{255, 255, 255, 255})
 	localControl     = netip.MustParsePrefix("224.0.0.0/24")
 )
@@ -682,6 +714,7 @@ func (e *Engine) handleIP(f frame, now time.Time) {
 		e.drop("malformed_ipv4")
 		return
 	}
+	e.noteQuery(f, ip, now)
 	var sport, dport uint16
 	var udp udpDatagram
 	var tcp tcpSegment
@@ -715,7 +748,8 @@ func (e *Engine) handleIP(f frame, now time.Time) {
 		e.noteDevice(f.src, now)
 	}
 	toBox := e.ownIP[ip.dst] || e.ownMAC[f.dst] // traffic to the box is the box's business, not a device's (INV-6)
-	if e.span && e.extract.Flows && !toBox {
+	spanned := e.span && !f.lan                 // SPAN metadata comes from the SPAN card only
+	if spanned && e.extract.Flows && !toBox {
 		var flags uint8
 		if ip.proto == protoTCP && ip.firstFrg {
 			flags = tcp.flags
@@ -728,7 +762,7 @@ func (e *Engine) handleIP(f frame, now time.Time) {
 			e.handleUDP(f, ip, udp, now, toBox)
 		}
 	case protoTCP:
-		if ip.firstFrg && e.span && !toBox {
+		if ip.firstFrg && spanned && !toBox {
 			e.handleTCP(f, ip, tcp, now)
 		}
 	}
@@ -749,7 +783,7 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 		e.handleMNDP(f, ip, u.payload, now)
 	case u.sport == browsePort && u.dport == browsePort:
 		e.handleBrowse(f, ip, u.payload, now)
-	case u.dport == 53 && e.span && e.extract.DNS && !toBox:
+	case u.dport == 53 && e.span && !f.lan && e.extract.DNS && !toBox:
 		e.handleDNSQuery(f, ip, u.payload, now)
 	}
 }

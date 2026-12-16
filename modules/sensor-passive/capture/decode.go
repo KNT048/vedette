@@ -29,8 +29,11 @@ const (
 	// that carries CDP in LLC/SNAP. A real EtherType is at least 0x0600, so the two never meet.
 	etherCDP = 0x0001
 
-	protoTCP = 6
-	protoUDP = 17
+	protoIGMP = 2
+	protoTCP  = 6
+	protoUDP  = 17
+
+	igmpQuery = 0x11 // IGMP membership query (v1, v2 and v3 alike)
 )
 
 type mac [6]byte
@@ -56,6 +59,7 @@ type frame struct {
 	src, dst mac
 	ethType  uint16
 	payload  []byte
+	lan      bool // Packet.Lan: read on the discovery card beside a SPAN card
 }
 
 // parseEthernet reads the Ethernet II header and up to two VLAN tags.

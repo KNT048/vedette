@@ -40,6 +40,12 @@ type Config struct {
 	Interfaces func(ctx context.Context) ([]Interface, error)
 	// Open opens a Source for an interface name; default OpenLive. Tests pass a replay of a fixture.
 	Open func(iface string) (Source, error)
+	// Join makes the process a member of the discovery group on a card (INV-1, membership.go); the sensor binary passes
+	// JoinDiscoveryGroup. nil: no membership (a replay, the tests that do not look at it).
+	Join func(card string) (Membership, error)
+	// OpenLAN opens the discovery card beside a SPAN card, for discovery only; the sensor binary passes OpenLAN. nil: with SPAN
+	// only the SPAN card is read.
+	OpenLAN func(card string) (Source, error)
 	// Meta receives SPAN metadata (the sensor binary: LinkMetadata). nil drops it.
 	Meta    MetadataSink
 	Clock   func() time.Time
@@ -59,6 +65,8 @@ type Runner struct {
 	link    Link
 	ifaces  func(context.Context) ([]Interface, error)
 	open    func(string) (Source, error)
+	openLAN func(string) (Source, error)
+	join    func(string) (Membership, error)
 	meta    MetadataSink
 	clock   func() time.Time
 	log     *slog.Logger
@@ -68,6 +76,10 @@ type Runner struct {
 	flushEvery, beatEvery, retryEvery, summaryEvery, configWait, offEvery, retryCap time.Duration
 
 	devices *deviceBook // devices already reported: outlives the Engines (INV-6, SYS-6)
+	heard   *heardClock // the discovery card's last frame and last IGMP query: outlives the Engines
+
+	dmu  sync.Mutex // the membership (disc); taken before mu, never while mu is held
+	disc discovery
 
 	mu     sync.Mutex
 	eng    *Engine          // the running capture, nil when idle
@@ -75,6 +87,7 @@ type Runner struct {
 	totals map[string]int64 // counters of finished Engines and of the Runner itself
 	seq    uint64           // last batch number handed out
 	off    bool             // core said module_off: nothing runs until a config call says the module is on
+	want   Settings         // what Run follows now (Interface "": nothing); the membership follows it
 	cancel context.CancelCauseFunc
 
 	// delivery state (the session goroutine only): a batch that failed poisonTries times in a row is split in half until the
@@ -93,10 +106,10 @@ func New(cfg Config) (*Runner, error) {
 	if cfg.Link == nil || cfg.Interfaces == nil {
 		return nil, errors.New("capture: New needs a Link and Interfaces")
 	}
-	r := &Runner{link: cfg.Link, ifaces: cfg.Interfaces, open: cfg.Open, meta: cfg.Meta, clock: cfg.Clock, log: cfg.Log, version: cfg.Version,
+	r := &Runner{link: cfg.Link, ifaces: cfg.Interfaces, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, meta: cfg.Meta, clock: cfg.Clock, log: cfg.Log, version: cfg.Version,
 		flushEvery: cfg.FlushEvery, beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery,
 		configWait: cfg.ConfigWait, offEvery: cfg.ModuleOffEvery, retryCap: cfg.RetryAfterCap,
-		devices: newDeviceBook(defaultLimits), totals: map[string]int64{}}
+		devices: newDeviceBook(defaultLimits), heard: &heardClock{}, totals: map[string]int64{}}
 	if r.meta == nil {
 		r.meta = NoMetadata{}
 	}
@@ -155,15 +168,21 @@ var ErrNoInterface = errors.New("capture: no such network card on this machine")
 //     every minute;
 //   - filters that cannot be read: no capture, counted as filters_invalid in the heartbeat.
 //
+// The discovery membership (membership.go) follows the same configuration, beside the capture: a SPAN card that fails, a filter
+// edit or SPAN turned on or off leaves it as it is while the discovery card stays the same; module_off and interface "" end it at
+// once.
+//
 // Run starts no goroutine that outlives it.
 func (r *Runner) Run(ctx context.Context) error {
 	r.setOn()
+	defer r.leaveDiscovery()
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	hctx, stopBeats := context.WithCancel(ctx)
 	defer stopBeats()
-	wg.Add(1)
+	wg.Add(2)
 	go func() { defer wg.Done(); r.heartbeats(hctx) }()
+	go func() { defer wg.Done(); r.discoveryLoop(hctx) }()
 
 	var (
 		etag    string
@@ -196,6 +215,7 @@ func (r *Runner) Run(ctx context.Context) error {
 			r.goOff()
 			stopSession(errModuleOff)
 			etag, cur = "", Settings{}
+			r.setWant(cur)
 			r.sleep(ctx, r.offEvery)
 			continue
 		case err != nil:
@@ -210,6 +230,7 @@ func (r *Runner) Run(ctx context.Context) error {
 		if r.isOff() { // module_off came from another call while this poll was open: the reply says nothing, ask again
 			stopSession(errModuleOff)
 			etag, cur = "", Settings{}
+			r.setWant(cur)
 			continue
 		}
 		if rep.NotModified {
@@ -228,6 +249,8 @@ func (r *Runner) Run(ctx context.Context) error {
 			stopSession(errChanged) // another card or other filters: the old capture says its last words
 		}
 		cur = want
+		r.setWant(want)
+		r.tendDiscovery(ctx)
 		if want.Interface == "" {
 			started = false
 			continue
@@ -266,7 +289,7 @@ func isModuleOff(err error) bool {
 func (r *Runner) isOff() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.off }
 func (r *Runner) setOn()      { r.mu.Lock(); r.off = false; r.mu.Unlock() }
 
-// goOff records that core said module_off and ends the running capture at once, without a last flush.
+// goOff records that core said module_off and ends the running capture and the membership at once, without a last flush.
 func (r *Runner) goOff() {
 	r.mu.Lock()
 	r.off = true
@@ -275,6 +298,7 @@ func (r *Runner) goOff() {
 	if cancel != nil {
 		cancel(errModuleOff)
 	}
+	r.leaveDiscovery()
 }
 
 func (r *Runner) sleep(ctx context.Context, d time.Duration) {
@@ -308,26 +332,31 @@ func backoff(base time.Duration, n int) time.Duration {
 	return min(d, maxBackoff)
 }
 
-// captureLoop captures on one interface until sctx ends, retrying with a growing pause when the card cannot be opened or the
-// capture fails. pctx is the process context: a session that ends because pctx did writes nothing more.
+// errCardsChanged ends a session whose own cards changed (an address, a MAC, the discovery card): the Engine's own addresses and
+// networks (INV-6, onLink) and the card read beside a SPAN card are fixed per session, so a new one starts at once.
+var errCardsChanged = errors.New("capture: the cards of the machine changed")
+
+// captureLoop captures on one interface until sctx ends, starting a new session when the cards change and retrying with a
+// growing pause when the cards cannot be listed. pctx is the process context: a session that ends because pctx did writes nothing
+// more.
 func (r *Runner) captureLoop(pctx, sctx context.Context, st Settings) {
 	defer r.setCaptureErr("") // the session is over: a new one (another card, other filters, none) says its own; Run waits for this before it starts one
 	failures := 0
 	for sctx.Err() == nil {
-		got, err := r.session(pctx, sctx, st)
+		err := r.session(pctx, sctx, st)
 		switch {
 		case err == nil: // the recording ended: nothing more until the settings change
 			<-sctx.Done()
 		case sctx.Err() != nil:
+		case errors.Is(err, errCardsChanged):
+			failures = 0
+			r.log.InfoContext(sctx, "sensor-passive: the cards of the machine changed, capturing again", "interface", st.Interface)
 		case errors.Is(err, errBadFilters):
 			r.setCaptureErr(sensorlink.CaptureFiltersInvalid)
 			r.count("filters_invalid")
 			r.log.ErrorContext(sctx, "sensor-passive: the filters from core cannot be read, not capturing", "error", err)
 			<-sctx.Done() // nothing to retry: only a new configuration helps
 		default:
-			if got { // a capture that worked for a while and then failed is a new failure, not the next of a series
-				failures = 0
-			}
 			failures++
 			r.setCaptureErr(captureReason(err))
 			r.count("capture_failed")
@@ -338,12 +367,14 @@ func (r *Runner) captureLoop(pctx, sctx context.Context, st Settings) {
 	}
 }
 
-// session captures on one interface until sctx ends, the source ends or fails. It reports whether any frame was received,
-// so that captureLoop starts the back-off over after a session that worked.
-func (r *Runner) session(pctx, sctx context.Context, st Settings) (received bool, err error) {
+// session is one Engine and its readers, until sctx ends, the recording ends or the machine's cards change. The listened card
+// has a reader; with SPAN the discovery card has one too (OpenLAN), each with its own open and retry: either may fail without
+// ending the other or the session. Both hand their frames to the one Engine, so a frame heard on both cards is one observation.
+// The session's own goroutine flushes; it closes nothing while a reader may still be in Next (each reader closes its source).
+func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	ifaces, err := r.ifaces(sctx)
 	if err != nil {
-		return false, fmt.Errorf("list interfaces: %w", err)
+		return fmt.Errorf("list interfaces: %w", err)
 	}
 	var macs []string
 	var ips []netip.Addr
@@ -356,37 +387,105 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) (received bool
 		}
 	}
 	eng, err := newEngine(engineConfig{Clock: r.clock, Span: st.Span, Extract: st.Extract, Filters: st.Filters, OwnMACs: macs, OwnIPs: ips,
-		OwnPrefixes: nets, Devices: r.devices})
+		OwnPrefixes: nets, Devices: r.devices, Heard: r.heard})
 	if err != nil {
-		return false, fmt.Errorf("%w: %w", errBadFilters, err)
+		return fmt.Errorf("%w: %w", errBadFilters, err)
 	}
-	src, err := r.open(st.Interface)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = src.Close() }()
-	r.setCaptureErr("") // the card is open: the capture runs
+	lan := r.lanCard(st, ifaces)
 	r.setEngine(eng)
 	defer func() {
 		r.setEngine(nil)
 		r.mergeCounters(eng)
 	}()
 
-	err = r.capture(sctx, src, eng)
-	_, _, last := eng.Stats(r.clock())
-	received = !last.IsZero()
+	rctx, stopReaders := context.WithCancel(sctx)
+	var wg sync.WaitGroup
+	ended := make(chan error, 1) // the listened card's reader: io.EOF when a recording is over
+	kick := make(chan struct{}, 1)
+	wg.Go(func() { ended <- r.read(rctx, st.Interface, r.open, eng, false, kick) })
+	if lan != "" {
+		wg.Go(func() { _ = r.read(rctx, lan, r.openLAN, eng, true, kick) })
+	}
+	err = r.flushLoop(sctx, eng, ended, kick, cardsKey(ifaces, lan), st)
+	stopReaders()
+	wg.Wait()
+
 	cause := context.Cause(sctx)
 	switch {
 	case pctx.Err() != nil || errors.Is(cause, errModuleOff) || errors.Is(cause, errStopped):
-		return received, pctx.Err() // module off, shutdown, or "do not capture": no final flush, nothing is written after that (SYS-5)
+		return pctx.Err() // module off, shutdown, or "do not capture": no final flush, nothing is written after that (SYS-5)
 	case errors.Is(cause, errChanged):
 		r.flush(pctx, eng, true)
-		return received, nil
+		return nil
 	case errors.Is(err, io.EOF):
 		r.flush(sctx, eng, true)
-		return received, nil
+		return nil
+	case errors.Is(err, errCardsChanged):
+		r.flush(sctx, eng, true)
 	}
-	return received, err
+	return err
+}
+
+// lanCard is the card read beside a SPAN card for discovery, "" when there is none (no SPAN, no OpenLAN, no discovery card).
+func (r *Runner) lanCard(st Settings, cards []Interface) string {
+	if !st.Span || r.openLAN == nil {
+		return ""
+	}
+	card, _ := discoveryCard(st, cards)
+	return card
+}
+
+// cardsKey is what a session depends on in the card list: every card's MAC and addresses (the box itself), and the card it reads
+// beside a SPAN card. The link state is not in it: a cable pulled and plugged again is the same session.
+func cardsKey(cards []Interface, lan string) string {
+	var b strings.Builder
+	for _, c := range cards {
+		b.WriteString(c.Name + "|" + strings.ToLower(c.MAC))
+		for _, p := range c.Addresses {
+			b.WriteString("|" + p.String())
+		}
+		b.WriteString(";")
+	}
+	return b.String() + "lan=" + lan
+}
+
+// flushLoop is the session's own goroutine: it flushes every FlushEvery and when a reader says the queue holds a full batch,
+// logs the drop summary, and ends the session when the listened card's recording ends or the machine's cards change (read
+// every beat). It returns nil when sctx ends.
+func (r *Runner) flushLoop(sctx context.Context, eng *Engine, ended <-chan error, kick <-chan struct{}, cards string, st Settings) error {
+	tick := time.NewTicker(min(r.flushEvery, flushTick))
+	defer tick.Stop()
+	now := r.clock()
+	lastFlush, lastSummary, lastCards := now, now, now
+	var logged map[string]uint64
+	for {
+		select {
+		case <-sctx.Done():
+			return nil
+		case err := <-ended:
+			return err
+		case <-kick:
+		case <-tick.C:
+		}
+		now = r.clock()
+		if eng.Pending() >= maxSubmitBatch || now.Sub(lastFlush) >= r.flushEvery {
+			r.flush(sctx, eng, false)
+			lastFlush = now
+		}
+		if now.Sub(lastSummary) >= r.summaryEvery {
+			lastSummary = now
+			if c := eng.Counters(); len(c) > 0 && !maps.Equal(c, logged) { // only when something changed
+				r.log.InfoContext(sctx, "sensor-passive: packets dropped or ignored since the capture started", "counters", c)
+				logged = c
+			}
+		}
+		if now.Sub(lastCards) >= r.beatEvery {
+			lastCards = now
+			if c, err := r.ifaces(sctx); err == nil && cardsKey(c, r.lanCard(st, c)) != cards {
+				return errCardsChanged
+			}
+		}
+	}
 }
 
 func (r *Runner) setEngine(e *Engine) {
@@ -449,53 +548,107 @@ func (r *Runner) nextSeq() uint64 {
 	return r.seq
 }
 
+// flushTick is how often the session looks whether a flush is due (FlushEvery, when shorter).
+const flushTick = 250 * time.Millisecond
+
 // degradedOnce makes the log line about a source that works below its best appear once per process, not once per capture session.
 var degradedOnce sync.Once
 
-func (r *Runner) capture(ctx context.Context, src Source, eng *Engine) error {
-	now := r.clock()
-	lastFlush, lastSummary := now, now
-	var logged map[string]uint64
+// read opens a card and hands every frame to the Engine until ctx ends, opening it again with a growing pause when it cannot
+// be opened or fails (5 s ... 10 min; a source that had delivered frames starts the pause over). It returns io.EOF when a
+// recording ends, else nil. lan marks the discovery card read beside a SPAN card: its frames are Packet.Lan, its failures count
+// lan_capture_failed and never touch capture_error, the SPAN card's health; its kernel drops are lan_kernel_dropped.
+func (r *Runner) read(ctx context.Context, card string, open func(string) (Source, error), eng *Engine, lan bool, kick chan<- struct{}) error {
+	failures := 0
+	var before uint64 // kernel drops of the sources this reader closed: the Engine lives across reopenings
+	for ctx.Err() == nil {
+		src, err := open(card)
+		if err == nil {
+			if !lan {
+				r.setCaptureErr("") // the card is open: the capture runs
+			}
+			var got bool
+			got, before, err = r.drain(ctx, src, eng, lan, before, kick)
+			_ = src.Close() // after Next returned, in this goroutine: no other call can be using the descriptor
+			switch {
+			case ctx.Err() != nil:
+				return nil
+			case errors.Is(err, io.EOF):
+				if lan {
+					return nil // a recording of the discovery card ended: the session goes on
+				}
+				return io.EOF
+			}
+			if got { // a capture that worked for a while and then failed is a new failure, not the next of a series
+				failures = 0
+			}
+		}
+		failures++
+		wait := backoff(r.retryEvery, failures)
+		if lan {
+			r.count("lan_capture_failed")
+			r.log.WarnContext(ctx, "sensor-passive: discovery capture beside the SPAN card stopped, will retry", "interface", card, "retry_in", wait.String(), "error", err)
+		} else {
+			r.setCaptureErr(captureReason(err))
+			r.count("capture_failed")
+			r.log.WarnContext(ctx, "sensor-passive: capture stopped, will retry", "interface", card, "retry_in", wait.String(), "error", err)
+		}
+		r.sleep(ctx, wait)
+	}
+	return nil
+}
+
+// drain hands the frames of one open source to the Engine until ctx ends or the source fails or ends. It reports whether any
+// frame came, and the kernel's drop total of this reader so far (before plus this source's).
+func (r *Runner) drain(ctx context.Context, src Source, eng *Engine, lan bool, before uint64, kick chan<- struct{}) (bool, uint64, error) {
 	kd, _ := src.(KernelDropper)
 	if dg, ok := src.(Degrader); ok {
 		if err := dg.Degraded(); err != nil {
 			degradedOnce.Do(func() { r.log.WarnContext(ctx, "sensor-passive: capture works without an optimisation", "error", err) })
 		}
 	}
+	total := before
 	noteKernel := func() {
-		if kd != nil {
-			eng.NoteKernelDrops(kd.KernelDrops())
+		if kd == nil {
+			return
+		}
+		total = before + kd.KernelDrops()
+		if lan {
+			eng.NoteLANKernelDrops(total)
+		} else {
+			eng.NoteKernelDrops(total)
 		}
 	}
-	defer noteKernel() // the total of this session reaches the counters kept after it ends
-	for ctx.Err() == nil {
+	got := false
+	lastNote := r.clock()
+	for {
 		p, err := src.Next(ctx)
 		switch {
 		case err == nil:
+			p.Lan = lan
 			eng.Handle(p)
+			got = true
+			if eng.Pending() >= maxSubmitBatch {
+				select {
+				case kick <- struct{}{}:
+				default:
+				}
+			}
 		case errors.Is(err, ErrIdle):
 		case errors.Is(err, ErrDropped):
 			eng.CountDrop("unusable_record")
 		case ctx.Err() != nil:
-			return nil
-		default:
-			return err // io.EOF ends a recording; anything else is a failure
-		}
-		now = r.clock()
-		if eng.Pending() >= maxSubmitBatch || now.Sub(lastFlush) >= r.flushEvery {
 			noteKernel()
-			r.flush(ctx, eng, false)
-			lastFlush = now
+			return got, total, nil
+		default:
+			noteKernel()
+			return got, total, err // io.EOF ends a recording; anything else is a failure
 		}
-		if now.Sub(lastSummary) >= r.summaryEvery {
-			lastSummary = now
-			if c := eng.Counters(); len(c) > 0 && !maps.Equal(c, logged) { // only when something changed
-				r.log.InfoContext(ctx, "sensor-passive: packets dropped or ignored since the capture started", "counters", c)
-				logged = c
-			}
+		if now := r.clock(); now.Sub(lastNote) >= r.flushEvery {
+			noteKernel()
+			lastNote = now
 		}
 	}
-	return nil
 }
 
 // maxSubmitBatch is the most items one batch of the protocol carries (sensor-protocol.md section 9).

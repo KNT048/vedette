@@ -3,7 +3,7 @@ name: { en: "Example" }
 summary: { en: "" }
 tier: optional         # core | standard | optional
 depends: [core]        # modules that must be on first
-permissions: []        # net_raw | net_bind_low | pcap | exec:nmap | docker | outbound:https
+permissions: []        # net_raw | net_bind_low | pcap | exec:nmap | docker | outbound:https | outbound:lan-multicast (IGMP membership on the box's own link)
 ports: []              # ports opened when the module is on, for example "udp/514"
 tables_prefix: ex_
 stories: [S-XXX-1]     # required, at least 1

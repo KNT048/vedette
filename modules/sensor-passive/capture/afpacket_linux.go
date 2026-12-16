@@ -19,10 +19,12 @@ var ErrNoLiveCapture = errors.New("capture: live capture needs Linux (AF_PACKET)
 
 // liveSource is a read-only AF_PACKET socket on one interface (INV-1, INV-2). Receiving needs only
 // CAP_NET_RAW. The type has no write method and no code path in this file calls send, sendto, sendmsg or
-// write on the descriptor; TestContract_INV1 checks both.
+// write on the descriptor; TestContract_INV1_OnlyMembershipIsSent checks both.
 //
 // Promiscuous mode is a receive filter of the card, not a transmission: a SPAN port delivers frames
-// addressed to other hosts and the card drops them unless it is promiscuous.
+// addressed to other hosts and the card drops them unless it is promiscuous. The discovery card opened beside a SPAN card
+// (OpenLAN) is all-multicast instead, with a kernel filter: it is the box's own card, and only its group frames and the few
+// unicast frames discovery reads are wanted.
 type liveSource struct {
 	fd    int
 	buf   []byte
@@ -33,7 +35,14 @@ type liveSource struct {
 
 // OpenLive opens a receive-only capture on the named interface (INV-1, INV-2). Verified by effect on the lab
 // VM only (deferred): unit tests cannot open a raw socket without privileges and must not touch a real card.
-func OpenLive(iface string) (Source, error) {
+func OpenLive(iface string) (Source, error) { return openPacket(iface, false) }
+
+// OpenLAN opens a receive-only capture of the discovery card while the listened card is a SPAN port: all-multicast, not
+// promiscuous (the box's own card: no promiscuous mode, no audit event for it), and the kernel keeps only what lanFilter keeps.
+// The filter is attached before the socket is bound, so no unfiltered frame is ever queued.
+func OpenLAN(iface string) (Source, error) { return openPacket(iface, true) }
+
+func openPacket(iface string, lan bool) (Source, error) {
 	ifc, err := net.InterfaceByName(iface)
 	if err != nil {
 		return nil, fmt.Errorf("capture: interface %q: %w: %w", iface, ErrNoInterface, err)
@@ -46,16 +55,28 @@ func OpenLive(iface string) (Source, error) {
 		_ = syscall.Close(fd)
 		return nil, fmt.Errorf("capture: %s on %q: %w", what, iface, err)
 	}
+	if ifc.Index < 1 || ifc.Index > math.MaxInt32 {
+		return fail("interface index", fmt.Errorf("index %d out of range", ifc.Index))
+	}
+	var mode uint16 = unix.PACKET_MR_PROMISC
+	if lan {
+		prog := make([]unix.SockFilter, len(lanFilter))
+		for i, in := range lanFilter {
+			prog[i] = unix.SockFilter{Code: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}
+		}
+		fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]} //nolint:gosec // lanFilter: a few dozen instructions
+		if err := unix.SetsockoptSockFprog(fd, unix.SOL_SOCKET, unix.SO_ATTACH_FILTER, &fprog); err != nil {
+			return fail("kernel filter", err)
+		}
+		mode = unix.PACKET_MR_ALLMULTI
+	}
 	// bind with ETH_P_ALL starts delivery from this interface only
 	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: htons(syscall.ETH_P_ALL), Ifindex: ifc.Index}); err != nil {
 		return fail("bind", err)
 	}
-	if ifc.Index < 1 || ifc.Index > math.MaxInt32 {
-		return fail("interface index", fmt.Errorf("index %d out of range", ifc.Index))
-	}
-	mreq := unix.PacketMreq{Ifindex: int32(ifc.Index), Type: unix.PACKET_MR_PROMISC}
+	mreq := unix.PacketMreq{Ifindex: int32(ifc.Index), Type: mode}
 	if err := unix.SetsockoptPacketMreq(fd, unix.SOL_PACKET, unix.PACKET_ADD_MEMBERSHIP, &mreq); err != nil {
-		return fail("promiscuous membership", err)
+		return fail("card membership", err)
 	}
 	// Frames the box itself sends are discarded by the engine anyway (its own address is never recorded), so the kernel need not
 	// copy them to user space: on a busy download that copy was most of the CPU the sensor used. The option needs Linux 4.20; an

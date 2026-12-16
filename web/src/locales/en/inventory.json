@@ -735,10 +735,10 @@
   "sensors": {
     "title": "Sensor on this box",
     "description": "The sensor listens to the network to learn devices without scanning.",
-    "descriptionInfo": "It hears DHCP, ARP, mDNS, SSDP and LLDP. The port it listens on and SPAN are set in Settings → Box network.",
-    "descriptionNoSpanInfo": "It hears DHCP, ARP, mDNS, SSDP and LLDP. It listens on the box's management port, set in Settings → Box network.",
-    "descriptionContainerNoSpanInfo": "It hears DHCP, ARP, mDNS, SSDP and LLDP. On this container-only install you choose the card it listens on here with Configure.",
-    "descriptionContainerInfo": "It hears DHCP, ARP, mDNS, SSDP and LLDP. On this container-only install you choose the card it listens on, and the SPAN card, here with Configure.",
+    "descriptionInfo": "It hears DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP and MNDP. The port it listens on and SPAN are set in Settings → Box network. With a SPAN port it also listens to the box's own network card for device announcements.",
+    "descriptionNoSpanInfo": "It hears DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP and MNDP. It listens on the box's management port, set in Settings → Box network.",
+    "descriptionContainerNoSpanInfo": "It hears DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP and MNDP. On this container-only install you choose the card it listens on here with Configure.",
+    "descriptionContainerInfo": "It hears DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP and MNDP. On this container-only install you choose the card it listens on, and the SPAN card, here with Configure. With a SPAN card it also listens to this machine's other card for device announcements.",
     "off": "The network listener is off, so Vedette doesn't discover new devices by itself. Devices you add manually still work.",
     "caption": "Sensors on this box",
     "col": {

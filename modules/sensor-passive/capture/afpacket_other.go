@@ -10,3 +10,6 @@ var ErrNoLiveCapture = errors.New("capture: live capture needs Linux (AF_PACKET)
 
 // OpenLive is not available on this system.
 func OpenLive(string) (Source, error) { return nil, ErrNoLiveCapture }
+
+// OpenLAN is not available on this system.
+func OpenLAN(string) (Source, error) { return nil, ErrNoLiveCapture }

@@ -150,6 +150,26 @@ func TestResolve_Rules(t *testing.T) {
 }
 
 // The resolver does not depend on the order its readings come in.
+// A person's entry without a version names the line after the person ("VMware ESXi") at the release a device check read, and the
+// resolution keeps the reading's own name, where the device states its build, for the matcher.
+func TestResolve_KeepsTheReadingsNameUnderThePersonsName(t *testing.T) {
+	t.Parallel()
+	const set, after = "2026-11-02T10:00:00.000Z", "2026-11-03T10:00:00.000Z"
+	entry := Reading{Source: sourceManual, Display: "VMware ESXi", SetBy: "op@example.com", Confidence: 1, FirstSeen: set, SeenAt: set}
+	read := Reading{Source: "nmap", Display: "VMware ESXi 8.0 Update 3 (build 24022510)", Version: "8.0.3", Confidence: 0.9, FirstSeen: after, SeenAt: after}
+	res := Resolve(LineState{State: statePresent}, []Reading{entry, read})
+	if res.Effective.Display != "VMware ESXi" || res.Effective.Version != "8.0.3" {
+		t.Fatalf("effective = %q %q, want the person's name at the read release", res.Effective.Display, res.Effective.Version)
+	}
+	if res.ReadName != read.Display {
+		t.Errorf("ReadName = %q, want the reading's own name %q", res.ReadName, read.Display)
+	}
+	alone := Resolve(LineState{State: statePresent}, []Reading{read})
+	if alone.ReadName != read.Display || alone.Effective.Display != read.Display {
+		t.Errorf("with no entry, ReadName = %q and Display = %q, want both the reading's name", alone.ReadName, alone.Effective.Display)
+	}
+}
+
 func TestResolve_OrderFree(t *testing.T) {
 	t.Parallel()
 	rs := []Reading{

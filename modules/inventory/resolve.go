@@ -111,6 +111,9 @@ type Resolution struct {
 	// State is the line's state after the readings; Unmarked says a "not installed" mark ended (rule 5).
 	State    string
 	Unmarked bool
+	// ReadName is the effective reading's own name: the same as Effective.Display, except when rule 3 shows the person's name for the
+	// line instead. Facts the device states in its name (an ESXi build) are read from it by the matcher.
+	ReadName string
 }
 
 // readingRank is the place of a reading in rule 3, highest first.
@@ -229,6 +232,7 @@ func Resolve(line LineState, readings []Reading) Resolution {
 			}
 		}
 		res.Effective = *best
+		res.ReadName = best.Display
 		if named != nil && named.Display != "" {
 			res.Effective.Display = named.Display // what the person called it ("FortiGate"), at the release a source read
 		}

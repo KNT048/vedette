@@ -48,7 +48,7 @@ import { reviewRows, useDeviceCards, useHandledList, usePossibleCounts } from '@
 import { useFixTitle } from '@/features/findings/parts'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { CheckWithAiButton } from '@/features/findings/CheckWithAi'
-import { DeleteDialog } from './DeleteDialog'
+import { DeleteDialog, seenAtOf } from './DeleteDialog'
 import { VersionDialog } from './VersionDialog'
 import { EnteredNote } from './EnteredNote'
 import { NotInstalledDialog } from './NotInstalledDialog'
@@ -563,7 +563,7 @@ function Approval({ d }: { d: DeviceDetail }) {
       {d.asset.state === 'seen' ? t('approval.quietBody') : t('approval.body')}
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.asset.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
         onConfirm={() => act.ignore.mutate(true, { onSuccess: (r) => { setIgn(false); words.toast(r.outcome, { said: t('pending.ignored', { name }), device: { id: d.asset.id, name }, here: true }, { description: t('pending.ignoredLater') }) } })} />
-      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} privateMac={d.asset.private_mac} keepsOut={d.removal_keeps} error={act.remove}
+      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} noMac={!d.asset.mac} seenAt={seenAtOf(d.asset)} onIgnore={() => { setDel(false); setIgn(true) }} error={act.remove}
         onConfirm={(agent) => act.remove.mutate(agent, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') } })} />
     </Notice>
   )
@@ -770,7 +770,7 @@ function Body() {
         <MergeFlow start={{ pickFor: { id: a.id, label: name, name: a.name, hostname: a.hostname, vendor: a.vendor, model: a.model, macs: (d.addresses ?? []).map((x) => x.mac).filter((x): x is string => !!x) },
           suggested: (d.possible_same ?? []).map((p) => ({ id: p.id, reason: p.reason, why: p.why })) }} onClose={() => setMerging(false)} onMerged={onMerged} />
       ) : null}
-      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} privateMac={a.private_mac} keepsOut={d.removal_keeps} error={act.remove}
+      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} noMac={!a.mac} seenAt={seenAtOf(a)} onIgnore={() => { setDel(false); setIgn(true) }} error={act.remove}
         onConfirm={(agent) => act.remove.mutate(agent, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') } })} />
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={a.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
         onConfirm={() => act.ignore.mutate(true, { onSuccess: (r) => { setIgn(false); words.toast(r.outcome, { said: t('pending.ignored', { name }), device: { id: a.id, name }, here: true }, { description: t('pending.ignoredLater') }) } })} />

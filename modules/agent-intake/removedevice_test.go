@@ -9,9 +9,9 @@ import (
 )
 
 // Removing a device whose osquery agent reports (INV-28, inventory INV-59). Stop: the device's node goes, so its next log or config
-// call gets node_invalid and no device comes back; a token made for that device alone goes too; a token other machines use stays, the
-// other machine keeps reporting, and this machine cannot enrol with that token again. Keep: the agent adds the device back on its next
-// report, and nothing is kept. The audit row of the delete names the choice.
+// call gets node_invalid and the agent adds no device back; a token made for that device alone goes too; a token other machines use
+// stays, the other machine keeps reporting, and this machine enrols again by itself with that token (nothing keeps it out). Keep: the
+// agent adds the device back on its next report. The audit row of the delete names the choice.
 func TestContract_RemovingADeviceWithAnAgent(t *testing.T) {
 	t.Parallel()
 	const peerB = "192.0.2.44"
@@ -60,7 +60,6 @@ func TestContract_RemovingADeviceWithAnAgent(t *testing.T) {
 		if r := w.post("/intake/osquery/config", peerA, map[string]any{"node_key": key}); !r.invalid() {
 			t.Fatalf("config with the old node key: %d %s", r.code, r.raw)
 		}
-		heard(t, w, cardA, peerA) // the passive sensor hears it again
 		if n := w.deviceCount(); n != 0 {
 			t.Fatalf("%d devices after the removal, want none", n)
 		}
@@ -90,9 +89,6 @@ func TestContract_RemovingADeviceWithAnAgent(t *testing.T) {
 		if r := w.post("/intake/osquery/log", peerA, report(keyA, cardA, peerA, "srv-1")); !r.invalid() {
 			t.Fatalf("log with the removed machine's node key: %d %s", r.code, r.raw)
 		}
-		if r := w.post("/intake/osquery/enroll", peerA, enrollBody(secret, "srv-1")); !r.invalid() {
-			t.Fatalf("the removed machine enrols again with the shared token: %d %s", r.code, r.raw)
-		}
 		if w.count(`SELECT count(*) FROM intake_agent_tokens WHERE id = ?`, tk) != 1 {
 			t.Fatal("a token other machines use was revoked")
 		}
@@ -102,17 +98,10 @@ func TestContract_RemovingADeviceWithAnAgent(t *testing.T) {
 		if _, ok := w.device(peerA); ok || w.deviceCount() != 1 {
 			t.Fatalf("%d devices; the removed one is back: %v", w.deviceCount(), ok)
 		}
-		removed, err := w.inv.RemovedDevices(t.Context())
-		if err != nil || len(removed) != 1 || removed[0].Agent != "stopped" {
-			t.Fatalf("removed = %+v, %v", removed, err)
-		}
 		if deleted(w, "its agent was stopped") != 1 || deleted(w, "revoked") != 0 {
 			t.Fatal("the audit row does not name the choice")
 		}
-		// Forgetting the removal lets the machine enrol again
-		if err := w.inv.ForgetRemoved(t.Context(), "admin@acme.example", removed[0].ID); err != nil {
-			t.Fatal(err)
-		}
+		// nothing keeps the machine out: osquery enrols again by itself with the shared token
 		w.enroll(secret, "srv-1", peerA)
 	})
 
@@ -125,9 +114,6 @@ func TestContract_RemovingADeviceWithAnAgent(t *testing.T) {
 		w.post("/intake/osquery/log", peerA, report(key, cardA, peerA, "srv-1"))
 		if err := w.inv.DeleteDevice(t.Context(), "operator@acme.example", d.ID, inventory.AgentKeep); err != nil {
 			t.Fatal(err)
-		}
-		if removed, err := w.inv.RemovedDevices(t.Context()); err != nil || len(removed) != 0 {
-			t.Fatalf("removed = %+v, %v: a removal with the agent left running keeps nothing", removed, err)
 		}
 		if r := w.post("/intake/osquery/log", peerA, report(key, cardA, peerA, "srv-1")); r.invalid() {
 			t.Fatal("the agent left running is refused")

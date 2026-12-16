@@ -26,8 +26,8 @@
 - **Re-enrolment** (`enrollTx`): the same token and host name still replace the node at once; this rule is for another token. Changing either one's key (`UNIQUE(token_id, host_identifier)`) changes what counts as the same machine.
 - **Columns** `run_since` (set in `touch` and `markResult` by `runSinceSQL`, and at enrolment) and `replaced_at` (the 7-day guard against two agents replacing each other in a loop): a new place that records a call must use `runSinceSQL`, or the node's run is not seen to break after a downtime and a slower live agent can be replaced.
 
-## Modifying: `DeviceDeleted` (core/lifecycle, INV-28), `EnrolKey`, `Config.Removed`
-- **inventory** `DeleteDevice` with `?agent=stop` calls it inside its write and keeps `AgentStop.Block` (`inv_removed_id` kind agent); `Enroll` asks the inventory's `RemovedAgent` with the same `EnrolKey`, so a change of the key's form lets a stopped machine enrol again (`TestContract_RemovingADeviceWithAnAgent`).
+## Modifying: `DeviceDeleted` (core/lifecycle, INV-28)
+- **inventory** `DeleteDevice` with `?agent=stop` calls it inside its write; nothing is kept with the removal, so `Enroll` never refuses a machine for a past delete (`TestContract_RemovingADeviceWithAnAgent`).
 - The delete dialog's text (`web/src/features/inventory/DeleteDialog.tsx`, `delete.agentStopBody`) says which token goes: keep it in step with the rule "made for this device and no other node".
 - **web/features/inventory/AgentsSection**: `CreateTokenResult` shows the secret once; changing the token format (`vdt_osquery_` + 32 characters) → the regex in `parse.go`, the install script and `/intake/osquery/status` break.
 - The error codes `bad_name`, `bad_expiry`, `too_many_tokens` (409, limit 500) belong to the GUI that creates tokens; `POST /inventory/agents/tokens/remove-unused` is the remove button in that same dialog.

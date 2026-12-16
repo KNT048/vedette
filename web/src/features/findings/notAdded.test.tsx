@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { assetsStore, findingsStore } from '@/mocks/stores'
 
@@ -21,6 +22,21 @@ describe('findings of a device that is not added', () => {
     expect(screen.getAllByText(/Nobody approved this device yet/)).toHaveLength(1)
     expect(screen.getByRole('button', { name: /^Add device/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Ignore/ })).toBeInTheDocument()
+  })
+
+  it('By fix, the default list, marks the fix "Not added" next to the device and offers Add device and Ignore inside it', async () => {
+    const f = unapprovedDevice()
+    const name = assetsStore.get().find((a) => a.id === f.asset_id)!.hostname ?? ''
+    const u = userEvent.setup()
+    renderApp('/findings')
+    // the fix rows of this device: each says Not added after the device, with no other row of the list saying it
+    const rows = (await screen.findAllByText('Not added', undefined, T)).map((c) => c.closest('button')).filter((b): b is HTMLButtonElement => !!b?.closest('.lt-fix, [aria-expanded]'))
+    expect(rows.length).toBeGreaterThan(0)
+    await u.click(rows[0]!)
+    const body = await screen.findByRole('group', { name: rows[0]!.querySelector('.lt-title')!.textContent! })
+    expect(await within(body).findByRole('button', { name: /^Add device/ }, T)).toBeInTheDocument()
+    expect(within(body).getByRole('button', { name: /^Ignore/ })).toBeInTheDocument()
+    if (name) expect(within(body).getByRole('button', { name: new RegExp(`^Add device ${name}`) })).toBeInTheDocument()
   })
 
 })

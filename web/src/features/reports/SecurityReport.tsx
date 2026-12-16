@@ -11,7 +11,7 @@ import { StaticRow, StaticTable } from '@/components/common/StaticTable'
 import { CveRow, FixRow, ListHead, ListTable } from '@/components/common/ListTable'
 import { HandledLine, SeverityBadge, StatusBadge, severityRank, useStatusLabel } from '@/components/common/status'
 import { Logo } from '@/components/brand/Logo'
-import { NotAddedChip } from '@/features/findings/NotAdded'
+import { NotAddedChip, NotAddedMark } from '@/features/findings/NotAdded'
 import { useFixTitle } from '@/features/findings/parts'
 import { fmtDate, fmtDateTime, fmtNumber, fmtPeriodEnd } from '@/lib/format'
 import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
@@ -162,7 +162,7 @@ function First({ items }: { items: ReportSummary['first'] }) {
           {items.map((f, i) => (
             <FixRow key={f.finding_id} rank={i + 1} title={fixTitle(f.fix)} note={<code className="font-mono">{f.cve}</code>} status={f.status} severity={f.severity}
               devices={f.devices.map((d) => d.name).concat(f.device_count > f.devices.length ? [t('sr.moreDevices', { count: f.device_count - f.devices.length })] : [])}
-              count={f.finding_count} countWord={t('sr.findingsWord', { count: f.finding_count })} onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)} />
+              deviceMark={<NotAddedMark devices={f.devices} />} count={f.finding_count} countWord={t('sr.findingsWord', { count: f.finding_count })} onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)} />
           ))}
         </ListTable>
       ) : <p className="text-muted">{t('sr.firstNone')}</p>}
@@ -259,18 +259,18 @@ function More({ to, children }: { to: string; children: ReactNode }) {
 
 /** The fixes of a list of findings, as Findings › By fix groups them: one per fix, its most urgent status and worst severity, the
  *  devices and the CVEs; the most urgent first, then the most severe, then the most findings. */
-type FixGroup = { key: string; first: ReportFinding; status: OpenStatus; severity: ReportFinding['severity']; devices: string[]; cves: string[]; items: ReportFinding[] }
+type FixGroup = { key: string; first: ReportFinding; status: OpenStatus; severity: ReportFinding['severity']; devices: string[]; refs: ReportFinding['device'][]; cves: string[]; items: ReportFinding[] }
 
 function byFix(items: ReportFinding[]): FixGroup[] {
   const out = new Map<string, FixGroup>()
   for (const f of items) {
     if (!(OPEN_FINDING_STATUSES as readonly string[]).includes(f.status)) continue
     const g = out.get(f.fix.key)
-    if (!g) { out.set(f.fix.key, { key: f.fix.key, first: f, status: f.status as OpenStatus, severity: f.severity, devices: [f.device.name], cves: [f.cve], items: [f] }); continue }
+    if (!g) { out.set(f.fix.key, { key: f.fix.key, first: f, status: f.status as OpenStatus, severity: f.severity, devices: [f.device.name], refs: [f.device], cves: [f.cve], items: [f] }); continue }
     g.items.push(f)
     if (OPEN_FINDING_STATUSES.indexOf(f.status as OpenStatus) < OPEN_FINDING_STATUSES.indexOf(g.status)) g.status = f.status as OpenStatus
     if (severityRank(f.severity) > severityRank(g.severity)) g.severity = f.severity
-    if (!g.devices.includes(f.device.name)) g.devices.push(f.device.name)
+    if (!g.devices.includes(f.device.name)) { g.devices.push(f.device.name); g.refs.push(f.device) }
     if (!g.cves.includes(f.cve)) g.cves.push(f.cve)
   }
   return [...out.values()].sort((a, b) => OPEN_FINDING_STATUSES.indexOf(a.status) - OPEN_FINDING_STATUSES.indexOf(b.status)
@@ -301,7 +301,7 @@ function FixList({ label, groups, rest, restFixes, since }: { label: string; gro
           ) : undefined
           return (
             <FixRow key={g.key} title={fixTitle(g.first.fix, g.first.version ? { id: '', name: g.first.product, version: g.first.version } : null)}
-              note={note} status={g.status} severity={g.severity} devices={g.devices} count={g.cves.length}
+              note={note} status={g.status} severity={g.severity} devices={g.devices} deviceMark={<NotAddedMark devices={g.refs} />} count={g.cves.length}
               open={open.has(g.key)} onToggle={() => toggle(g.key)}>
               {open.has(g.key) ? g.items.map((f) => (
                 <CveRow key={f.finding_id} cve={f.cve} status={f.status as OpenStatus} severity={f.severity} device={f.device.name}

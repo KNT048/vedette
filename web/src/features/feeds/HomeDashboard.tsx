@@ -25,6 +25,7 @@ import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useReviewTotal } from '@/features/findings/api'
 import { deviceLink, ExternalTag, RansomwareTag, useFixTitle } from '@/features/findings/parts'
+import { NotAddedMark } from '@/features/findings/NotAdded'
 import type { CveRow as Row, FirstItem, Overview, Reason } from '@/features/findings/types'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useChannels } from '@/features/notify/api'
@@ -197,7 +198,7 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
   }
   return (
     <FixRow title={title(block.fix)} tag={device.public ? <ExternalTag /> : undefined} note={version ? t('home.installed', { version }) : undefined} status={block.status} severity={worst(block.findings)}
-      devices={[device.name]} count={block.findings.length} open={open} onToggle={onToggle}>
+      devices={[device.name]} deviceMark={<NotAddedMark devices={[device]} />} count={block.findings.length} open={open} onToggle={onToggle}>
       {block.findings.map((f) => (
         <CveRow key={f.id} cve={f.cve} note={note(f)} status={f.status as OpenFindingStatus} severity={f.severity} onOpen={() => navigate(`/findings/${encodeURIComponent(f.id)}`)}>
           {f.ransomware ? <RansomwareTag /> : null}

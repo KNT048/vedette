@@ -54,13 +54,15 @@ export function ListSection({ status, aside }: { status: OpenFindingStatus; asid
   )
 }
 
-/** The devices of a row: the first name, cut if it must be, and a count that never is. The full list is the hover text. */
-export function DeviceNames({ names }: { names: string[] }) {
+/** The devices of a row: the first name, cut if it must be, and a count that never is. The full list is the hover text. `mark`: a
+ *  short label after them that is never cut either (a fix's "Not added" when a device of it is not added yet). */
+export function DeviceNames({ names, mark }: { names: string[]; mark?: ReactNode }) {
   if (!names.length) return null
   return (
     <span className="flex min-w-0 max-w-full items-baseline gap-1.5" title={names.join(', ')}>
       <span className="min-w-0 truncate">{names[0]}</span>
       {names.length > 1 ? <span className="shrink-0 rounded-xs bg-sunken px-1.5 text-caption font-semibold leading-4.5 text-muted tabular-nums">+{fmt(names.length - 1)}</span> : null}
+      {mark ? <span className="shrink-0">{mark}</span> : null}
     </span>
   )
 }
@@ -70,10 +72,11 @@ export function DeviceNames({ names }: { names: string[] }) {
  * ("Update OpenSSH to 10.6"), `note` the installed version (it yields first when the row is narrow), then the worst severity, the
  * devices and how many CVEs it clears. A row that leads to a page instead (`onOpen`, no `children`) has no chevron: its `rank` (the
  * order to act in) stands in the lead. `countWord` names what the count counts on a phone (default "CVEs"). `tag`: a short label
- * before the title (Home's "Public" on an issue of a public address); it keeps its words and the title yields instead.
+ * before the title (Home's "Public" on an issue of a public address); it keeps its words and the title yields instead. `deviceMark`: a
+ * short label after the devices (DeviceNames `mark`).
  */
-export function FixRow({ title, note, tag, status, severity, devices = [], count, open = false, onToggle, onOpen, rank, countWord, children }: {
-  title: string; note?: ReactNode; tag?: ReactNode; status: OpenFindingStatus; severity?: SeverityValue | Band | null; devices?: string[]; count: number
+export function FixRow({ title, note, tag, status, severity, devices = [], deviceMark, count, open = false, onToggle, onOpen, rank, countWord, children }: {
+  title: string; note?: ReactNode; tag?: ReactNode; status: OpenFindingStatus; severity?: SeverityValue | Band | null; devices?: string[]; deviceMark?: ReactNode; count: number
   open?: boolean; onToggle?: () => void; onOpen?: () => void; rank?: number; countWord?: string; children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -93,7 +96,7 @@ export function FixRow({ title, note, tag, status, severity, devices = [], count
           {note ? <span className="lt-note text-caption text-faint">{note}</span> : null}
         </span>
         <span className="lt-sev">{severity !== undefined ? <SeverityChip severity={severity} /> : null}</span>
-        <span className="lt-dev"><DeviceNames names={devices} /></span>
+        <span className="lt-dev"><DeviceNames names={devices} mark={deviceMark} /></span>
         <span className="lt-num">{fmt(count)}<span className="lt-only-narrow"> {countWord ?? t('list.cve', { count })}</span></span>
       </button>
       {leads ? null : <Collapse open={open} id={body} role="group" aria-label={title} className="border-t border-rule bg-subtle">{children}</Collapse>}

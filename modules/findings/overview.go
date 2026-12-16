@@ -612,8 +612,8 @@ func fixTotals(gs []lineGroup) OverviewFixes {
 		if g.All == 0 {
 			continue
 		}
-		if u, ok := urgency[g.Block]; !ok || g.Urgency < u {
-			urgency[g.Block] = g.Urgency
+		if u, ok := urgency[g.Step]; !ok || g.Urgency < u {
+			urgency[g.Step] = g.Urgency
 		}
 	}
 	out := OverviewFixes{Total: len(urgency)}
@@ -756,14 +756,16 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem,
 	}
 	byKey := map[bk]*agg{}
 	for _, g := range gs {
-		k := bk{g.Asset, g.Software, g.Block}
+		k := bk{g.Asset, g.Software, g.Step}
 		a := byKey[k]
 		if a == nil {
 			a = &agg{k: k, urgency: g.Urgency}
 			byKey[k] = a
 		}
-		a.n += g.All
-		a.urgency = min(a.urgency, g.Urgency)
+		a.urgency = min(a.urgency, g.Urgency) // as urgent as its most urgent finding, its rest's too (never buried)
+		if g.Block == g.Step {
+			a.n += g.All // what installing it clears
+		}
 	}
 	all := make([]*agg, 0, len(byKey))
 	for _, a := range byKey {

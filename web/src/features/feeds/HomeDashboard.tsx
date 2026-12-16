@@ -24,7 +24,8 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useReviewTotal } from '@/features/findings/api'
-import { deviceLink, ExternalTag, RansomwareTag, useFixTitle } from '@/features/findings/parts'
+import { deviceLink, ExternalTag, RansomwareTag, RestTag, useFixTitle } from '@/features/findings/parts'
+import { useStepWords } from '@/features/findings/rest'
 import { NotAddedMark } from '@/features/findings/NotAdded'
 import type { CveRow as Row, FirstItem, Overview, Reason } from '@/features/findings/types'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
@@ -74,12 +75,14 @@ function useWhy() {
 
 /** The headline: the one fix to do first, on which device, why now, and the way to it. */
 function NextAction({ item }: { item: FirstItem }) {
-  const { t } = useTranslation('feeds')
+  const { t } = useTranslation(['feeds', 'findings'])
   const title = useFixTitle()
   const why = useWhy()
   const { device, block } = item
   const { finding, reason } = causeOf(item)
-  const sev = worst(block.findings)
+  // what the step's release clears: its rest (rows it is not known to fix) is said on the row in Findings, not counted here
+  const cleared = block.findings.filter((f) => !f.rest_fix)
+  const sev = worst(cleared.length ? cleared : block.findings)
   const due = reason?.layer === 2 && reason.due ? reason.due : null
   const version = block.software?.version
   return (
@@ -92,7 +95,8 @@ function NextAction({ item }: { item: FirstItem }) {
       title={<Title>{title(block.fix)}{' '}<Link to={deviceLink(device)} className="font-medium text-faint underline-offset-4 hover:text-muted hover:underline">{t('home.on', { device: device.name })}</Link></Title>}
       summary={<>
         {t('home.doFirst')}{' '}
-        {block.findings.length > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="link">{t('home.clears', { count: block.findings.length })}</Link> : null}
+        {block.cause_rest ? `${t('findings:byFix.becauseRest', { cve: block.cause })}. ` : null}
+        {cleared.length > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="link">{t('home.clears', { count: cleared.length })}</Link> : null}
         {sev ? t('home.worst', { band: t(`common:severity.${sev.band}`).toLowerCase(), score: sev.score.toFixed(1) }) : '.'}
         {version ? ` ${t('home.installedNow', { version })}` : ''}
       </>}
@@ -192,6 +196,8 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
   const navigate = useNavigate()
   const { device, block } = item
   const version = block.software?.version
+  const words = useStepWords()
+  const notes = [block.line_change ? words.lineChange(block.fix, version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ')
   const note = (f: Row) => {
     const r = f.urgency.reasons.find((x) => x.layer === f.urgency.layer)
     return r ? `${r.name}, ${whenOf(r.date).text}` : undefined
@@ -202,9 +208,11 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
       {block.findings.map((f) => (
         <CveRow key={f.id} cve={f.cve} note={note(f)} status={f.status as OpenFindingStatus} severity={f.severity} onOpen={() => navigate(`/findings/${encodeURIComponent(f.id)}`)}>
           {f.ransomware ? <RansomwareTag /> : null}
+          {f.rest_fix ? <RestTag step={block.fix} fix={f.rest_fix} /> : null}
         </CveRow>
       ))}
       <ListActions>
+        {notes ? <span className="[overflow-wrap:anywhere]">{notes}</span> : null}
         <TextLink to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`}>{t('home.inFindings', { device: device.name })}</TextLink>
         <TextLink to={deviceLink(device)}>{t(device.public ? 'home.openTarget' : 'home.openDevice')}</TextLink>
       </ListActions>

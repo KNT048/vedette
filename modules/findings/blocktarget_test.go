@@ -219,7 +219,8 @@ func TestBlockTarget_LowestReleaseThatClearsEveryCVE(t *testing.T) {
 		names = append(names, fmt.Sprintf("%s:%d", *c.Fix.Version, c.Findings))
 	}
 	slices.Sort(names)
-	if w := []string{"1.26.3:2", "1.28.4:2", "1.30.7:1", "1.31.6:1", "1.31.9:15"}; !slices.Equal(names, w) {
+	// By fix lists each line once: web-02's two blocks are one step, 1.30.7, whose row names 1.31.6 for the CVE it does not clear
+	if w := []string{"1.26.3:2", "1.28.4:2", "1.30.7:2", "1.31.9:15"}; !slices.Equal(names, w) {
 		t.Errorf("By fix %v, want %v", names, w)
 	}
 	// handling a block from By device handles exactly its findings

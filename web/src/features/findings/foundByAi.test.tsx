@@ -35,7 +35,7 @@ function addCommunityFinding() {
 async function jdkRows(extra = '') {
   renderApp(`/devices/a-pc01?tab=findings&status=all${extra}`)
   const list = await screen.findByRole('region', { name: 'Open findings by device' }, T)
-  for (const b of await within(list).findAllByRole('button', { name: /Update Eclipse Temurin JDK 21/, expanded: false }, T)) await userEvent.click(b)
+  for (const b of await within(list).findAllByRole('button', { name: /Update Java 21 to 21\.0\.9/, expanded: false }, T)) await userEvent.click(b)
   const row = (cve: string) => within(list).getAllByRole('button').find((b) => b.textContent?.startsWith(cve))
   await waitFor(() => { if (!row(COMMUNITY_CVE) || !row('CVE-2026-250215')) throw new Error('rows') }, T)
   return { own: row('CVE-2026-250215')!, community: row(COMMUNITY_CVE)! }
@@ -67,12 +67,12 @@ describe('Community, in the lists', () => {
     addCommunityFinding()
     renderApp('/findings?status=all')
     const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
-    await userEvent.click(await within(table).findByRole('button', { name: /Update Eclipse Temurin JDK 21 to 21\.0\.9/ }, T))
-    const card = (await within(table).findByRole('group', { name: 'Update Eclipse Temurin JDK 21 to 21.0.9' }, T))
+    await userEvent.click(await within(table).findByRole('button', { name: /Update Java 21 to 21\.0\.9/ }, T))
+    const card = (await within(table).findByRole('group', { name: 'Update Java 21 to 21.0.9' }, T))
     // the fix's own counts, beside its advisory, before any CVE row is read
     const actions = card.querySelector('.lt-more:last-child') as HTMLElement
     expect(await within(actions).findByText('Community', {}, T)).toBeInTheDocument()
-    expect(within(actions).getByText('Found by AI')).toBeInTheDocument()
+    expect(within(actions).getByText(/^(Found by AI|\d+ found by AI)$/)).toBeInTheDocument() // the box's own: the no-fix AI finding is in this step too
   })
 })
 

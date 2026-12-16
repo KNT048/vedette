@@ -224,8 +224,22 @@ func TestModelAPI_OneBlockPerLineWithTheNewestRelease(t *testing.T) {
 		t.Errorf("rows %+v severity %+v", b.Findings, b.Severity)
 	}
 	fw := conform[oas.FindingsGetFindingsDevicesOK](t, e, "GET", "/findings/devices?device=a-fw", "viewer", "")
-	if c := fw.Items[0]; len(c.Blocks) != 4 || c.Findings != 4 || c.Cves != 3 {
+	if c := fw.Items[0]; len(c.Blocks) != 3 || c.Findings != 4 || c.Cves != 3 {
 		t.Errorf("fw01: %d blocks, %d findings, %d CVEs", len(c.Blocks), c.Findings, c.Cves)
+	}
+	// Java 21 is one step: its update to 21.0.8, and CVE-2026-2002 (no fix yet) as the step's rest, said on the block and on its row
+	for _, b := range fw.Items[0].Blocks {
+		if v, _ := b.Fix.Version.Get(); v != "21.0.8" {
+			continue
+		}
+		if len(b.Findings) != 2 || len(b.Rest) != 1 || string(b.Rest[0].Fix.Kind) != "none_yet" || b.Rest[0].Findings != 1 || b.LineChange {
+			t.Errorf("Java 21 step: %d rows, rest %+v, line change %v", len(b.Findings), b.Rest, b.LineChange)
+		}
+		for _, r := range b.Findings {
+			if rf, ok := r.RestFix.Get(); ok != (r.Cve == "CVE-2026-2002") || ok && string(rf.Kind) != "none_yet" {
+				t.Errorf("Java 21 row %s: rest fix %+v", r.Cve, r.RestFix)
+			}
+		}
 	}
 	fixes := conform[oas.FindingsGetFindingsFixesOK](t, e, "GET", "/findings/fixes?q=openssh", "viewer", "")
 	if len(fixes.Items) != 1 || fixes.Items[0].Devices != 2 || fixes.Items[0].Findings != 4 {
@@ -370,14 +384,16 @@ func TestModelAPI_HandleOneLineOfTwoSharingAFixKey(t *testing.T) {
 	cards := conform[oas.FindingsGetFindingsDevicesOK](t, e, "GET", "/findings/devices?device=a-fw", "viewer", "")
 	var key string
 	shared := 0
-	for _, b := range cards.Items[0].Blocks {
-		if string(b.Fix.Kind) == "none_yet" {
-			key = b.Fix.Key
-			shared++
+	for _, b := range cards.Items[0].Blocks { // each Java line's step names its no-fix-yet findings as its rest, under their own block
+		for _, r := range b.Rest {
+			if string(r.Fix.Kind) == "none_yet" {
+				key = r.Fix.Key
+				shared++
+			}
 		}
 	}
 	if shared != 2 {
-		t.Fatalf("%d none_yet blocks on fw01, want one per Java line", shared)
+		t.Fatalf("%d none_yet rests on fw01, want one per Java line", shared)
 	}
 	out := conform[oas.FindingsPostFindingsHandleOK](t, e, "POST", "/findings/handle", "operator",
 		fmt.Sprintf(`{"device":"a-fw","fix":%q,"software":"s-j21","resolution":"mitigated","note":"blocked at the edge"}`, key))

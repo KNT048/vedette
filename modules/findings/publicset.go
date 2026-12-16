@@ -435,6 +435,9 @@ func (ps *publicSet) lineGroups(f ListFilter) []lineGroup {
 			out = append(out, lineGroup{Asset: k[0], Software: k[1], Key: k[2], Fix: u.f.Fix, Product: productPart(u.f)})
 		}
 		out[i].All++
+		if out[i].UAll == 0 || u.f.Urgency < out[i].UAll {
+			out[i].UAll = u.f.Urgency
+		}
 		if ps.statusSelects(f, u) {
 			out[i].N++
 			if out[i].Urgency == 0 || u.f.Urgency < out[i].Urgency {

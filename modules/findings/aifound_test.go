@@ -10,7 +10,7 @@ func TestFixBlockCountsTheFindingsTheAIFound(t *testing.T) {
 		return View{Finding: Finding{ID: id, CVE: cve, AssetID: "a-1", SoftwareID: "s-1", FixKey: "acme|router_os|update|5.4.0", Urgency: 5, RangeOrigin: origin}}
 	}
 	b := block("acme|router_os|update|5.4.0", Fix{Kind: FixUpdate, Version: "5.4.0"},
-		[]View{v("f1", "CVE-2026-1", ""), v("f2", "CVE-2026-2", RangeAIRead), v("f3", "CVE-2026-3", RangeAIConfirmed)})
+		[]View{v("f1", "CVE-2026-1", ""), v("f2", "CVE-2026-2", RangeAIRead), v("f3", "CVE-2026-3", RangeAIConfirmed)}, blockOf{})
 	if b.AIFound != 1 {
 		t.Errorf("ai_found %d, want 1", b.AIFound)
 	}

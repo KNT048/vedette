@@ -242,7 +242,7 @@ describe('Findings the AI opened, in the lists', () => {
   async function deviceJdkRows() {
     renderApp('/devices/a-pc01?tab=findings&status=all')
     const list = await screen.findByRole('region', { name: 'Open findings by device' }, T)
-    for (const b of await within(list).findAllByRole('button', { name: /Update Eclipse Temurin JDK 21/, expanded: false }, T)) await userEvent.click(b)
+    for (const b of await within(list).findAllByRole('button', { name: /Update Java 21 to 21\.0\.9/, expanded: false }, T)) await userEvent.click(b)
     return { list, row: (cve: string) => within(list).queryAllByRole('button').find((b) => b.textContent?.startsWith(cve)) }
   }
 
@@ -258,15 +258,15 @@ describe('Findings the AI opened, in the lists', () => {
     await waitFor(() => { if (!row('CVE-2026-990010') || !row('CVE-2026-250215')) throw new Error('rows') }, T)
     expect(row('CVE-2026-250215')).toHaveTextContent('Found by AI')
     expect(row('CVE-2026-990010')).not.toHaveTextContent('Found by AI') // a mixed fix
-    const fix = within(list).getByRole('group', { name: 'Update Eclipse Temurin JDK 21 to 21.0.9' })
+    const fix = within(list).getByRole('group', { name: 'Update Java 21 to 21.0.9' })
     expect(within(fix).getAllByText(/^(Found by AI|\d+ found by AI)$/).length).toBeGreaterThanOrEqual(2) // the row's tag and the fix's count
     expect(views).toEqual([])
     server.events.removeListener('request:start', seen)
     cleanup()
     renderApp('/findings?status=all')
     const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
-    for (const b of await within(table).findAllByRole('button', { name: /Update Eclipse Temurin JDK 21/ }, T)) if (b.getAttribute('aria-expanded') === 'false') await userEvent.click(b)
-    const groups = await within(table).findAllByRole('group', { name: /Update Eclipse Temurin JDK 21/ }, T)
+    for (const b of await within(table).findAllByRole('button', { name: /Update Java 21 to 21\.0\.9/ }, T)) if (b.getAttribute('aria-expanded') === 'false') await userEvent.click(b)
+    const groups = await within(table).findAllByRole('group', { name: /Update Java 21 to 21\.0\.9/ }, T)
     // the fix's own count, under its rows, before any CVE's view is read
     await waitFor(() => expect(groups.some((g) => within(g).queryByText(/^(Found by AI|\d+ found by AI)$/, { selector: '.lt-more *' }))).toBe(true), T)
   })
@@ -294,11 +294,13 @@ describe('Findings the AI opened, in the lists', () => {
     expect(dlg.querySelector('a[href^="https://mikrotik.example.com"]')).not.toBeNull()
   })
 
-  it('By fix groups an AI finding under the fix its quote names, or "to a fixed release" when it names none', async () => {
+  it('By fix lists an AI finding under the fix its quote names; one that names none is in the same step, tagged as naming no fixed release', async () => {
     renderApp('/findings?status=all')
     const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
-    expect(await within(table).findByRole('button', { name: /Update Eclipse Temurin JDK 21 to 21\.0\.9/ }, T)).toBeInTheDocument()
-    expect(await within(table).findByRole('button', { name: /Update Eclipse Temurin JDK 21 to a fixed release/ }, T)).toBeInTheDocument()
+    await userEvent.click(await within(table).findByRole('button', { name: /Update Java 21 to 21\.0\.9/ }, T))
+    expect(within(table).queryByRole('button', { name: /to a fixed release/ })).toBeNull() // one software line, one step
+    const row = await within(table).findByRole('button', { name: /CVE-2026-250216/ }, T)
+    expect(row).toHaveTextContent('No fixed release named')
   })
 })
 

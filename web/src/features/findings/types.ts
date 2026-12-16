@@ -65,6 +65,7 @@ export type FixBlock = z.infer<typeof C.FixBlock>
 export type DeviceCard = z.infer<typeof C.DeviceCard>
 export type DeviceCards = z.infer<typeof C.DeviceCards>
 export type FixDevice = z.infer<typeof C.FixDevice>
+export type StepRest = z.infer<typeof C.StepRest>
 export type FixCard = z.infer<typeof C.FixCard>
 export type FixCards = z.infer<typeof C.FixCards>
 export type InputItem = z.infer<typeof C.InputItem>

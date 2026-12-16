@@ -141,7 +141,7 @@ func (b *nwBox) interfaces() ([]ops.HostIface, error) {
 	out := []ops.HostIface{
 		{Name: "lo", Loopback: true, Addrs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
 		{Name: "eth0", MAC: "02:00:00:00:00:01", Addrs: addrs, Dynamic: dyn},
-		{Name: "eth1", MAC: "02:00:00:00:00:02", Addrs: span},
+		{Name: "eth1", Index: 3, MAC: "02:00:00:00:00:02", Addrs: span},
 		{Name: "eth2", MAC: "02:00:00:00:00:03", Addrs: []netip.Prefix{netip.MustParsePrefix("fe80::1/64")}},
 		{Name: "veth1234", MAC: "02:00:00:00:00:04", Addrs: []netip.Prefix{netip.MustParsePrefix("10.88.0.1/16")}},
 	}
@@ -854,6 +854,7 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	e := newNetEnv(t, netOpts{})
 	e.m.WriteRoot("etc/netplan/00-installer-config.yaml", "network: {version: 2}\n")
 	e.m.WriteRoot("proc/412/comm", "systemd-network\n")
+	e.m.WriteRoot("run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n") // no .network file matches eth1: networkd leaves it alone
 	r := e.admin.get("/core/network")
 	wantOK(t, r, 200)
 	if jstr(r, "unmanaged", "reason") != "foreign_netplan" || fmt.Sprint(jval(r, "unmanaged", "files")) != "[/etc/netplan/00-installer-config.yaml]" {

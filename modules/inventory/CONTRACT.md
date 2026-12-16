@@ -117,8 +117,8 @@ detail is in its doc comment.
   with a MAC of the device: its MAC or one of its other addresses'; one without a MAC leaves it), and by a card of one of the
   device's other addresses seen at the main address when that card is of the device's own block (`anchored`). A new main address
   clears it (trigger), as does its card leaving the device. `MatchInput`'s `MAC`, `matchView` and `syncStatedOS` read it: empty, no
-  new announcement counts (`announcedOS`), for matching or as a software line; the lines that already counted stay until they age out
-  (INV-44). Selfcheck `inventory.ip_mac_is_the_devices_card`.
+  new announcement counts (`announcedOS`), for matching or as a software line; the OSes that already counted stay, frozen at their
+  floors (INV-44). Selfcheck `inventory.ip_mac_is_the_devices_card`.
   `TestClaims_TheCardCheckReadsTheConfirmedCard`, `TestClaims_ACardAtTheMainAddressConfirmsIt`.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
@@ -264,17 +264,19 @@ detail is in its doc comment.
   (or of the newest refusal below). Every OS with a value in the window (`Statement.Group`: the row, for Junos its train) is an
   entry and a line of its own (`syncStatedOS`; two on one line are two instances, `statedInstance`), at the lowest version of it in
   the window: a forged other OS adds a line, a forged newer version closes nothing, a real upgrade counts once the older version has
-  not been announced for 24 hours, a forged older version opens findings. A device whose confirmed card is gone (its address moved, or
-  another card answered there for a moment) keeps the lines its announcements held until they have not been announced for 24 hours
-  before its newest announcement: losing the card alone removes nothing. While the passive sensor refused an OS value of the device in
-  the window (`inv_asset.os_refused_at`, `observe.Refused`, only ever moved forward: its real value may be among those dropped), the
-  device is guarded: each OS keeps the lowest of its floor, its line and the window's lowest and does not go, and an OS first seen
-  while guarded makes no line (the device then asks what it runs, nothing to check). The floors (`inv_os_floor`, `keepFloors`) are
-  kept on the device and read before the card and a person's OS, so a person's OS set and cleared, a lost card or a join (which keeps
-  the later refusal and the lower floor of each OS, `joinFloors`) never lets a forged higher version in; they go when the guard lapses.
-  No announcement rules other systems out (findings `networkStated` reads SNMP and a person only). The window follows the device's
-  own announcements, not the clock. SNMP is not part of `StatedOS` (its answer is `SNMPOS` and wins). A refusal mark never makes a
-  device. `TestAnnouncedOS_*`.
+  not been announced for 24 hours, a forged older version opens findings. One invariant keeps this through every path: the floors
+  (`inv_os_floor`, `keepFloors`) are the device's last checked set of announced OSes, written at every sync from announcements only
+  (never from a line, and whatever wins the line: a person's OS, SNMP, an agent), and the entries and lines are their projection.
+  Unguarded, an OS whose card counts is its window's lowest and goes when it left the window. Guarded, while the passive sensor
+  refused an OS value of the device in the window (`inv_asset.os_refused_at`, `observe.Refused`, only moved forward: its real value
+  may be among those dropped), an OS with a floor is the lower of its floor and its window's lowest and never goes, and an OS with no
+  floor (first seen while guarded) makes no line (the device then asks what it runs, nothing to check). An OS whose card does not
+  count now (the confirmed card is gone, or it is the device's but not that OS vendor's) is its floor, frozen, not aged, until the card
+  counts again or the device goes. A join keeps the later refusal and the lower floor of each OS (`joinFloors`); a split copies the
+  refusal and the floors to the device split off (`copyFloors`); deleting the device deletes them; re-identifying the lines leaves
+  them alone. No announcement rules other systems out (findings `networkStated` reads SNMP and a person only). The window follows the
+  device's own announcements, not the clock. SNMP is not part of `StatedOS` (its answer is `SNMPOS` and wins). A refusal mark never
+  makes a device. `TestAnnouncedOS_*`.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
   the device.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is

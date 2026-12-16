@@ -1,6 +1,7 @@
 package inventory_test
 
 import (
+	"database/sql"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -329,8 +330,8 @@ func TestAnnouncedOS_ARefusalKeepsTheLineFromRisingOrGoing(t *testing.T) {
 		announceAt(e, ciscoMAC, "Cisco IOS XE 17.9.4", e.now)
 	}
 	d = matchOf(t, e, id)
-	if xe, _ := lineOf(d, "Cisco IOS XE"); xe != "17.9.4" || e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ?`, id) != 0 {
-		t.Fatalf("after the refusals: IOS XE line %q, want 17.9.4 and no floor left", xe)
+	if xe, _ := lineOf(d, "Cisco IOS XE"); xe != "17.9.4" || e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ? AND os = 'Cisco IOS XE 17.9.4'`, id) != 1 {
+		t.Fatalf("after the refusals: IOS XE line %q, want 17.9.4 and the floor following it", xe)
 	}
 }
 
@@ -442,9 +443,9 @@ func TestAnnouncedOS_FirstContactUnderRefusalsMakesNoLine(t *testing.T) {
 	}
 }
 
-// A device whose confirmed card is gone keeps the lines its announcements held, until they have not been announced for a day before
-// its newest announcement; and a mark that arrives late never moves the refusal back.
-func TestAnnouncedOS_ALostCardAgesOutAndALateMarkStays(t *testing.T) {
+// A device whose confirmed card is gone keeps the lines its announcements held, frozen: they do not age while the card does not count,
+// whatever the device or a forger announces meanwhile; and a mark that arrives late never moves the refusal back.
+func TestAnnouncedOS_ALostCardFreezesTheLinesAndALateMarkStays(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ip := netip.MustParseAddr("192.168.40.64")
@@ -452,20 +453,187 @@ func TestAnnouncedOS_ALostCardAgesOutAndALateMarkStays(t *testing.T) {
 	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
 	e.tick(time.Minute)
 	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: ip, MAC: "02:11:22:33:44:56"}, Field: observe.MAC, Value: "02:11:22:33:44:56", Source: observe.Passive, Confidence: 0.9, SeenAt: e.now})
-	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
-		t.Fatalf("card gone: IOS XE line %q, want 17.3.1 kept", xe)
-	}
-	for h := 1; h <= 25; h++ {
+	for h := 1; h <= 50; h++ {
 		e.tick(time.Hour)
-		announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now) // still announced, but no card confirmed at an address
+		announceAt(e, ciscoMAC, fmt.Sprintf("Cisco IOS XE 99.%d", h), e.now) // a forger's values: no card counts them
 	}
-	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "" {
-		t.Fatalf("a day with no card: IOS XE line %q, want it aged out", xe)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("two days with no card: IOS XE line %q, want 17.3.1 frozen", xe)
 	}
 	late := e.now
 	refusedAt(e, ciscoMAC, late)
 	refusedAt(e, ciscoMAC, late.Add(-10*time.Hour))
 	if n := e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND os_refused_at = ?`, id, late.UTC().Format("2006-01-02T15:04:05.000Z")); n != 1 {
 		t.Fatalf("a late mark moved the refusal back")
+	}
+}
+
+// A person's OS set before any refusal, a flood while it stands, then the person's OS cleared: the device's real OS, announced and
+// counted before, comes back (its floor was kept from its announcements all along, whatever won the line).
+func TestAnnouncedOS_APersonsOSBeforeTheGuardKeepsTheRealOS(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.90"), ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	if err := e.svc.PatchDevice(e.ctx(), "it@acme.example", id, inventory.Patch{OS: ptr("Cisco IOS XE 17.3.1")}); err != nil {
+		t.Fatal(err)
+	}
+	for h := 1; h <= 3; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 99.1", e.now)
+		refusedAt(e, ciscoMAC, e.now)
+	}
+	if err := e.svc.PatchDevice(e.ctx(), "it@acme.example", id, inventory.Patch{OS: ptr("")}); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Minute)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("after the person's OS cleared under refusals: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// An attacker keeps the switch's card lost for a day, then floods: the card comes back while guarded, and the real OS announced all
+// along still has its line (frozen while the card was lost, then its floor).
+func TestAnnouncedOS_ALostCardThenAFloodKeepsTheRealOS(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := netip.MustParseAddr("192.168.40.93")
+	id := cardAt(e, ip, ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	e.tick(time.Minute)
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: ip, MAC: "02:11:22:33:44:57"}, Field: observe.MAC, Value: "02:11:22:33:44:57", Source: observe.Passive, Confidence: 0.9, SeenAt: e.now})
+	for h := 1; h <= 25; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	}
+	for h := 1; h <= 2; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 99.1", e.now)
+		refusedAt(e, ciscoMAC, e.now)
+	}
+	e.tick(time.Minute)
+	cardAt(e, ip, ciscoMAC, e.now)
+	e.tick(time.Minute)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("card back under refusals: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// A guarded device merged into another and split back off keeps the guard: the device split off has the refusal and the floors, so
+// the forged version gets no line on it. The device it was split from may keep the OS line until its next unguarded sync (more
+// findings, the side Vedette errs on).
+func TestAnnouncedOS_ASplitKeepsTheGuard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ipA := netip.MustParseAddr("192.168.40.91")
+	id := guardedSwitch(t, e, ipA)
+	other := cardAt(e, netip.MustParseAddr("192.168.40.92"), "00:00:0c:aa:bb:cd", e.now)
+	if err := e.svc.Merge(e.ctx(), admin, other, id); err != nil {
+		t.Fatal(err)
+	}
+	newID, err := e.svc.Split(e.ctx(), admin, other, ciscoMAC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND os_refused_at IS NOT NULL`, newID) != 1 ||
+		e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ? AND os = 'Cisco IOS XE 17.3.1'`, newID) != 1 {
+		t.Fatal("the device split off lost the guard")
+	}
+	e.tick(time.Minute)
+	cardAt(e, ipA, ciscoMAC, e.now)
+	e.tick(time.Minute)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 99.40", e.now)
+	if xe, _ := lineOf(matchOf(t, e, e.idOf(ipA.String())), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("the device split off: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// SNMP or an agent winning the device's OS line changes no floor: the floors follow the announcements only, and the line comes back
+// from them when the announcement decides again.
+func TestAnnouncedOS_SNMPOrAnAgentWinningTheLineKeepsTheFloors(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := netip.MustParseAddr("192.168.40.94")
+	id := guardedSwitch(t, e, ip)
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: ip}, Field: observe.OS, Value: "Cisco IOS XE 17.9.4", Source: observe.SNMP, Confidence: 0.9, SeenAt: e.now})
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: ip}, Field: observe.OS, Value: "Ubuntu 24.04", Source: observe.Agent, Confidence: 0.9, SeenAt: e.now})
+	starve(e, 31, 32)
+	if n := e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ? AND os = 'Cisco IOS XE 17.3.1'`, id); n != 1 {
+		t.Fatalf("SNMP and an agent winning the line moved the floor (%d)", n)
+	}
+	if d := matchOf(t, e, id); !slices.Equal(statedOSes(d), []string{"Cisco IOS XE 17.3.1"}) {
+		t.Fatalf("StatedOS %v, want the floor", d.StatedOS)
+	}
+}
+
+// A confirmed card that is the device's but not the OS vendor's counts none of that OS's announcements: what it held stays frozen,
+// and a forged version of it is no line.
+func TestAnnouncedOS_AnotherVendorsCardFreezesTheOS(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := netip.MustParseAddr("192.168.40.95")
+	id := cardAt(e, ip, ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	e.tick(time.Minute)
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error { // the card at the address is now another card of the device, of another maker
+		_, err := tx.ExecContext(e.ctx(), `UPDATE inv_asset SET ip_mac = ? WHERE id = ?`, vmwareMAC, id)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for h := 1; h <= 30; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, fmt.Sprintf("Cisco IOS XE 99.%d", h), e.now)
+	}
+	d := matchOf(t, e, id)
+	if !slices.Equal(statedOSes(d), []string{"Cisco IOS XE 17.3.1"}) {
+		t.Fatalf("StatedOS %v on another maker's card, want 17.3.1 frozen", d.StatedOS)
+	}
+}
+
+// A catalogue revision identifies the stored lines again; the floors (statements, read again at every read) are untouched and the
+// guarded line keeps its version.
+func TestAnnouncedOS_ReidentifyingTheLinesKeepsTheGuard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := guardedSwitch(t, e, netip.MustParseAddr("192.168.40.96"))
+	if err := e.svc.ReidentifyLines(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_catalogue_pass`); n != 1 {
+		t.Fatalf("no catalogue pass stored (%d): the test proves nothing", n)
+	}
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.ctx(), `UPDATE inv_catalogue_pass SET revision = 'an-older-catalogue'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ReidentifyLines(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_catalogue_pass WHERE revision = 'an-older-catalogue'`); n != 0 {
+		t.Fatal("the pass did not run")
+	}
+	starve(e, 31, 32)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" || e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ?`, id) != 1 {
+		t.Fatalf("after identifying the lines again: IOS XE line %q", xe)
+	}
+}
+
+// Deleting a device deletes its floors.
+func TestAnnouncedOS_DeletingADeviceDeletesItsFloors(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := guardedSwitch(t, e, netip.MustParseAddr("192.168.40.97"))
+	if err := e.svc.DeleteDevice(e.ctx(), "it@acme.example", id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ?`, id); n != 0 {
+		t.Fatalf("%d floors left", n)
 	}
 }

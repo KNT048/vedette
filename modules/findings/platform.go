@@ -206,7 +206,9 @@ func platformsIn(text string) []string { return platformid.In(text) }
 //
 // A person's answers. The OS a person set on the device (Asset.ManualOS, inventory INV-41) is the OS of an agent or SNMP row (as
 // #950 already gives it). On a row a scan saw it only confirms a platform the CVE affects (platformCheck asks for the package release
-// then); it never rules the row out, since a Ubuntu host may forward the port to an Alpine container (review r1 M1 of #961). A row whose
+// then); it is no evidence of another system there, since a Ubuntu host may forward the port to an Alpine container (review r1 M1 of
+// #961), except a closed_platform OS (Junos) a person set, which counts for every row as networkStated does (such gear runs no
+// container behind its own address); even then the hand list only asks, and the person's own answer settles it (INV-16p). A row whose
 // package release a person gave (inventory's correction, a manual row with Software.PkgVersion) is an answer about that row: it takes
 // the device's OS (the person's, its agent's, its SNMP answer).
 func platformOS(s Software, a Asset) string {

@@ -1784,7 +1784,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestGateWindows_ReleasedAfterTheFixIsMicrosoftsReleaseData`.
 - **INV-16** `content/catalog/platform-limits.json` lists CVEs that affect a product only on some platforms. The list is kept by hand,
   so it proves nothing: a row whose evidence names no platform, or names only platforms the list says the CVE does not affect (the
-  device's own reading: agent OS, its SNMP answer; the software's version or banner; its package database), is a `platform` question
+  device's own reading: agent OS, its SNMP answer, a `closed_platform` OS stated over SNMP or set by a person for every row
+  (`networkStated`; never an LLDP, CDP or MNDP announcement); the software's version or banner; its package database), is a `platform` question
   (INV-16c, reason `platform_unknown`), never "not affected", never ruled out on the exposure page or the CVE page; its note says what
   the evidence names, and only a person's answer settles it (INV-16p). Once the platform is one the list names, the fixed versions per release
   come from the distribution's data, never copied by hand (INV-16d), and only they prove a release fixed (`shadowPlatformFixed`, a

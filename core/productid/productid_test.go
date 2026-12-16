@@ -370,27 +370,3 @@ func TestStatement_Group(t *testing.T) {
 		t.Error("a product of no row has no group")
 	}
 }
-
-// Every row reads its own product name or display with a version, so a stored line of it can be read back as a statement.
-func TestStatementOf_EveryRowReadsItsLineBack(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct{ text string }{
-		{"JUNOS 15.1R7.9"}, {"FortiOS 7.0.1"}, {"Cisco IOS XE 17.3.1"}, {"Cisco IOS XR 6.6.3"}, {"Cisco IOS 15.2(4)M3"},
-		{"RouterOS 7.25.2"}, {"Arista EOS 4.28.6.1M"},
-	} {
-		st, ok := ReadStatement(c.text)
-		if !ok {
-			t.Fatalf("%q does not read", c.text)
-		}
-		back, text, ok := StatementOf(st.Product.Key, st.Version)
-		if !ok || back.Group() != st.Group() || back.Version != st.Version {
-			t.Errorf("%q: back %q %+v %v", c.text, text, back, ok)
-		}
-	}
-	if len(netOSRows) != 7 {
-		t.Errorf("%d rows: add the new row's statement above", len(netOSRows))
-	}
-	if _, _, ok := StatementOf("fortinet|fortigate", "7.0.1"); ok {
-		t.Error("a product of no row")
-	}
-}

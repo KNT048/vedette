@@ -39,24 +39,20 @@ var readingsDecls = map[string]bool{
 	"modules/inventory/lines.go:productLine":          true, // where a reading lands: a line without a train that holds no release, no version read
 	// one line per installation: which installation each reading of a line is (the line choice), and the job and write step that give a
 	// second installation stored on a line its own line, its readings moved with what they keep
-	"modules/inventory/installs.go:installsOn":        true,
-	"modules/inventory/installs.go:devicesToSplit":    true,
-	"modules/inventory/installs.go:installLines":      true,
-	"modules/inventory/installs.go:moveInstall":       true,
-	"modules/inventory/installs.go:restoreInstances":  true,
-	"modules/inventory/installs.go:buildsOn":          true,
-	"modules/inventory/installs.go:splitBefore":       true,
-	"modules/inventory/software.go:replaceSoftwareTx": true,
-	"modules/inventory/statedos.go:syncStatedOS":      true,
-	// while the sensor refused an OS value of the device lately, the version each "os" line of its announcements holds, so the
-	// announcement that counts (announcedOS, for syncStatedOS and MatchInput) keeps that version or goes down; no version is
-	// decided from it otherwise
-	"modules/inventory/statedlowest.go:heldAnnouncements": true,
-	"modules/inventory/entries.go:editEntryTx":            true,
-	"modules/inventory/entries.go:RemoveSoftware":         true,
-	"modules/inventory/join.go:foldSoftware":              true,
-	"modules/inventory/retention.go:pruneAgentSoftware":   true, // drops readings of agents gone silent: a write job
-	"modules/inventory/manual.go:dropAgentData":           true, // the agent switch turned off: the agents' readings go
+	"modules/inventory/installs.go:installsOn":          true,
+	"modules/inventory/installs.go:devicesToSplit":      true,
+	"modules/inventory/installs.go:installLines":        true,
+	"modules/inventory/installs.go:moveInstall":         true,
+	"modules/inventory/installs.go:restoreInstances":    true,
+	"modules/inventory/installs.go:buildsOn":            true,
+	"modules/inventory/installs.go:splitBefore":         true,
+	"modules/inventory/software.go:replaceSoftwareTx":   true,
+	"modules/inventory/statedos.go:syncStatedOS":        true,
+	"modules/inventory/entries.go:editEntryTx":          true,
+	"modules/inventory/entries.go:RemoveSoftware":       true,
+	"modules/inventory/join.go:foldSoftware":            true,
+	"modules/inventory/retention.go:pruneAgentSoftware": true, // drops readings of agents gone silent: a write job
+	"modules/inventory/manual.go:dropAgentData":         true, // the agent switch turned off: the agents' readings go
 	// one device, many addresses: what a scan read at an address follows the address (merge, split, an address that goes)
 	"modules/inventory/join.go:moveAddresses":       true,
 	"modules/inventory/addresses.go:unbindAddress":  true,

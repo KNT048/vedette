@@ -1,7 +1,6 @@
 package inventory
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -41,62 +40,56 @@ type announced struct {
 	value, seenAt string
 }
 
-// announcedState is a device's announcements as they count (readAnnounced): its entries, and while it is guarded the floor of each OS.
+// announcedState is a device's announcements as they count (readAnnounced): its entries and, by OS group, the floors they make.
 type announcedState struct {
 	entries []AnnouncedOS
-	guarded bool
-	floors  map[string]announced // group → its floor (guarded only)
+	floors  map[string]announced
 }
 
-// readAnnounced reads what counts of a device's announcements. A frame can name any MAC and say anything, and a forged frame cannot be
-// told from a real one, so an announcement may only add what is checked, never take away a line, a version or a CVE another
-// announcement supports:
-//   - only a value that a row of content/catalog/network-os.json reads, whose version that row's scheme orders, and whose row names the
-//     maker of mac among its card_ouis (mac: the card a sighting confirmed at the device's address, inv_asset.ip_mac) counts;
-//   - the window: the values announced within statedSpan of the newest one that counts (or of the sensor's newest refusal, below). It
+// readAnnounced reads what counts of a device's announcements. One invariant: the floors (inv_os_floor) are the device's last checked
+// set of announced OSes, written at every sync from announcements only (keepFloors, never from a line, and never touched by a person's
+// OS, SNMP or an agent winning the line), and the entries (and so the "os" lines) are a projection of the floors and the window. A
+// frame can name any MAC and say anything, and a forged frame cannot be told from a real one, so an announcement may only add what is
+// checked, never take away a line, a version or a CVE another announcement supports:
+//   - a value counts when a row of content/catalog/network-os.json reads it, the row's scheme orders its version, and the row names
+//     the maker of mac among its card_ouis (mac: the card a sighting confirmed at the device's address, inv_asset.ip_mac);
+//   - the window: the values that count announced within statedSpan of the newest one (or of the sensor's newest refusal, below). It
 //     follows the device's own announcements, not the clock, so a sensor that stops does not make the device's OS disappear a day later;
-//   - every OS (productid Statement.Group: the product, and for Junos the train) with a value in the window is an entry, at the lowest
-//     version of it in the window. A forged other OS adds an entry (more findings), never replaces the real one; a forged newer
-//     version closes nothing while the device still announces its real one; a real upgrade counts once the older version has not been
-//     announced for statedSpan; a forged older version opens findings (the side Vedette errs on);
-//   - a device whose confirmed card is gone (mac "": its address moved, or another card answered there for a moment) keeps the lines
-//     its announcements hold until they have not been announced for statedSpan before its newest announcement: losing the card
-//     alone removes nothing;
-//   - guarded: while the sensor refused an OS value of the device in the window (inv_asset.os_refused_at: more new values than its
-//     budget, so the device's real one may be among those dropped), each OS of a floor or a line keeps the lowest of its floor, its
-//     line and the window's lowest, and does not go; an OS with neither (first seen while guarded) makes no line. The floors are kept
-//     on the device (inv_os_floor, keepFloors), read before the card, so a person's OS set and cleared, the address moving to another
-//     card for a moment, or a join (which keeps the lower floor) never lets a forged higher version in. The floors go when the guard
-//     lapses.
+//   - an OS (productid Statement.Group: the product, and for Junos the train) whose card counts is, unguarded, its lowest version in
+//     the window, and goes when it has left the window. A forged other OS adds an entry (more findings), never replaces the real one; a
+//     forged newer version closes nothing while the device still announces its real one; a real upgrade counts once the older version
+//     has not been announced for statedSpan; a forged older version opens findings (the side Vedette errs on);
+//   - guarded, while the sensor refused an OS value of the device in the window (inv_asset.os_refused_at: more new values than its
+//     budget, so the device's real one may be among those dropped): an OS with a floor is the lower of its floor and its window's
+//     lowest, and never goes; an OS with no floor (first seen while guarded) makes no entry, and the device asks what it runs;
+//   - an OS whose card does not count now (the confirmed card is gone, or it is the device's but not that OS vendor's) is its floor,
+//     frozen: no new announcement of it counts, and it does not age, until the card counts again or the device goes. A stale low
+//     version is the side Vedette errs on.
 func readAnnounced(ctx context.Context, q querier, id, mac string) (announcedState, error) {
 	var refused sql.NullString
 	if err := q.QueryRowContext(ctx, `SELECT os_refused_at FROM inv_asset WHERE id = ?`, id).Scan(&refused); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return announcedState{}, fmt.Errorf("inventory: read the announced OS: %w", err)
 	}
-	floors, err := osFloors(ctx, q, id)
+	stored, err := osFloors(ctx, q, id)
 	if err != nil {
 		return announcedState{}, err
 	}
-	held, err := heldAnnouncements(ctx, q, id)
-	if err != nil {
-		return announcedState{}, err
-	}
+	counts := func(st productid.Statement) bool { return mac != "" && st.OnCard(mac) }
 	rows, err := q.QueryContext(ctx, `SELECT value, seen_at FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source = 'passive'
 		ORDER BY ifnull(first_seen, seen_at), id`, id)
 	if err != nil {
 		return announcedState{}, fmt.Errorf("inventory: read the announced OS: %w", err)
 	}
 	var list []announced // the values that count
-	newest, newestAny := refused.String, refused.String
+	newest := refused.String
 	for rows.Next() {
 		var a announced
 		if err := rows.Scan(&a.value, &a.seenAt); err != nil {
 			_ = rows.Close()
 			return announcedState{}, fmt.Errorf("inventory: read the announced OS: %w", err)
 		}
-		newestAny = max(newestAny, a.seenAt)
 		st, ok := productid.ReadStatement(a.value)
-		if !ok || !st.Orderable() || mac == "" || !st.OnCard(mac) {
+		if !ok || !st.Orderable() || !counts(st) {
 			continue
 		}
 		a.st = st
@@ -106,15 +99,6 @@ func readAnnounced(ctx context.Context, q querier, id, mac string) (announcedSta
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return announcedState{}, fmt.Errorf("inventory: read the announced OS: %w", err)
 	}
-	lowest := map[string]announced{} // group → its lowest value in the window
-	lower := func(m map[string]announced, a announced) {
-		g := a.st.Group()
-		if b, ok := m[g]; !ok {
-			m[g] = a
-		} else if c, ok := a.st.Compare(b.st); ok && c < 0 {
-			m[g] = a
-		}
-	}
 	from := ""
 	if newest != "" {
 		t, err := time.Parse(time.RFC3339Nano, newest)
@@ -123,42 +107,47 @@ func readAnnounced(ctx context.Context, q querier, id, mac string) (announcedSta
 		}
 		from = store.FormatTS(t.Add(-statedSpan))
 	}
+	lowest, floors := map[string]announced{}, map[string]announced{}
 	for _, a := range list {
 		if a.seenAt >= from {
-			lower(lowest, a)
+			lowerOf(lowest, a)
 		}
 	}
-	if mac == "" { // the card is gone, not the OS: what the lines hold stays until it ages out of the device's announcements
-		keepFrom := ""
-		if t, err := time.Parse(time.RFC3339Nano, newestAny); err == nil {
-			keepFrom = store.FormatTS(t.Add(-statedSpan))
-		}
-		for _, h := range held {
-			if h.seenAt >= keepFrom {
-				lower(lowest, h)
-			}
+	for _, f := range stored {
+		lowerOf(floors, f)
+	}
+	guarded := refused.Valid && from != "" && refused.String >= from
+	out := map[string]announced{}
+	for g, f := range floors {
+		if !counts(f.st) || guarded { // frozen while its card does not count; kept while guarded
+			out[g] = f
 		}
 	}
-	st := announcedState{guarded: refused.Valid && from != "" && refused.String >= from}
-	if st.guarded {
-		st.floors = map[string]announced{}
-		for _, f := range floors {
-			lower(st.floors, f)
+	for g, a := range lowest {
+		f, floor := floors[g]
+		switch {
+		case !guarded:
+			out[g] = a
+		case floor: // guarded: the lower of the floor and the window, never higher
+			out[g] = f
+			lowerOf(out, a)
 		}
-		for _, h := range held {
-			lower(st.floors, h)
-		}
-		for g, a := range lowest {
-			if _, ok := st.floors[g]; ok { // an OS first seen while guarded makes no line
-				lower(st.floors, a)
-			}
-		}
-		lowest = st.floors
 	}
-	for _, g := range slices.Sorted(maps.Keys(lowest)) {
-		st.entries = append(st.entries, AnnouncedOS{OS: lowest[g].value, At: lowest[g].seenAt})
+	st := announcedState{floors: out}
+	for _, g := range slices.Sorted(maps.Keys(out)) {
+		st.entries = append(st.entries, AnnouncedOS{OS: out[g].value, At: out[g].seenAt})
 	}
 	return st, nil
+}
+
+// lowerOf puts a in m under its group when the group has none yet or a is lower than what it has.
+func lowerOf(m map[string]announced, a announced) {
+	g := a.st.Group()
+	if b, ok := m[g]; !ok {
+		m[g] = a
+	} else if c, ok := a.st.Compare(b.st); ok && c < 0 {
+		m[g] = a
+	}
 }
 
 // osFloors are the floors kept on the device (inv_os_floor), each as a statement.
@@ -185,17 +174,30 @@ func osFloors(ctx context.Context, q querier, id string) ([]announced, error) {
 	return out, nil
 }
 
-// keepFloors writes the floors of a guarded device's announcements (readAnnounced), or clears them when it is not guarded.
-func keepFloors(ctx context.Context, tx *sql.Tx, id string, st announcedState, now string) error {
+// keepFloors writes the device's floors as readAnnounced made them (the projection the entries are): at every sync, whatever wins
+// the device's "os" line.
+func keepFloors(ctx context.Context, tx *sql.Tx, id string, st announcedState) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_os_floor WHERE asset_id = ?`, id); err != nil {
 		return fmt.Errorf("inventory: keep the OS floors: %w", err)
 	}
-	if !st.guarded {
-		return nil
-	}
 	for _, g := range slices.Sorted(maps.Keys(st.floors)) {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_os_floor (asset_id, grp, os, set_at) VALUES (?, ?, ?, ?)`, id, g, st.floors[g].value, now); err != nil {
+		f := st.floors[g]
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_os_floor (asset_id, grp, os, set_at) VALUES (?, ?, ?, ?)`, id, g, f.value, f.seenAt); err != nil {
 			return fmt.Errorf("inventory: keep the OS floors: %w", err)
+		}
+	}
+	return nil
+}
+
+// copyFloors gives device to the refusal time and the floors of device from: a device split off from one whose announcements were
+// guarded stays guarded (the device split from keeps its own; an OS it never announced goes at its next unguarded sync).
+func copyFloors(ctx context.Context, tx *sql.Tx, from, to string) error {
+	for _, q := range []string{
+		`UPDATE inv_asset SET os_refused_at = (SELECT os_refused_at FROM inv_asset WHERE id = ?1) WHERE id = ?2`,
+		`INSERT OR IGNORE INTO inv_os_floor (asset_id, grp, os, set_at) SELECT ?2, grp, os, set_at FROM inv_os_floor WHERE asset_id = ?1`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, from, to); err != nil {
+			return fmt.Errorf("inventory: copy the OS floors: %w", err)
 		}
 	}
 	return nil
@@ -221,12 +223,7 @@ func joinFloors(ctx context.Context, tx *sql.Tx, from, into string) error {
 	}
 	floors := map[string]announced{}
 	for _, f := range slices.Concat(a, b) {
-		g := f.st.Group()
-		if c, ok := floors[g]; !ok {
-			floors[g] = f
-		} else if o, ok := f.st.Compare(c.st); ok && o < 0 {
-			floors[g] = f
-		}
+		lowerOf(floors, f)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_os_floor WHERE asset_id IN (?, ?)`, into, from); err != nil {
 		return fmt.Errorf("inventory: join the OS floors: %w", err)
@@ -237,32 +234,6 @@ func joinFloors(ctx context.Context, tx *sql.Tx, from, into string) error {
 		}
 	}
 	return nil
-}
-
-// heldAnnouncements are the OSes the device's "os" lines hold from its announcements (readings of source passive, instance os, written
-// by syncStatedOS), each with a text its row reads and when it was last read.
-func heldAnnouncements(ctx context.Context, q querier, id string) ([]announced, error) {
-	rows, err := q.QueryContext(ctx, `SELECT w.product_key, ifnull(r.version, ''), r.seen_at FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
-		WHERE w.asset_id = ? AND (r.instance = ?2 OR r.instance LIKE ?2 || ' %') AND r.source = 'passive'`, id, instanceOS)
-	if err != nil {
-		return nil, fmt.Errorf("inventory: read the announced OS lines: %w", err)
-	}
-	var out []announced
-	for rows.Next() {
-		var key, version, at string
-		if err := rows.Scan(&key, &version, &at); err != nil {
-			_ = rows.Close()
-			return nil, fmt.Errorf("inventory: read the announced OS lines: %w", err)
-		}
-		if st, text, ok := productid.StatementOf(key, version); ok && st.Orderable() {
-			out = append(out, announced{st: st, value: text, seenAt: at})
-		}
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, fmt.Errorf("inventory: read the announced OS lines: %w", err)
-	}
-	slices.SortFunc(out, func(a, b announced) int { return cmp.Compare(a.value, b.value) })
-	return out, nil
 }
 
 // announcedText is what the matcher's view of a device keeps of its announcements (matchView): a change of any entry matches the

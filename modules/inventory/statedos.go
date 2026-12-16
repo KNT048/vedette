@@ -41,7 +41,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
-	if err := keepFloors(ctx, tx, assetID, announced, now); err != nil { // whatever wins the line below (a person, SNMP, an agent)
+	if err := keepFloors(ctx, tx, assetID, announced); err != nil { // whatever wins the line below (a person, SNMP, an agent)
 		return false, err
 	}
 	agent, err := osFrom(ctx, tx, assetID, "agent")

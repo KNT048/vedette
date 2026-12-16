@@ -123,24 +123,6 @@ func (s Statement) Group() string {
 	return g
 }
 
-// StatementOf is the statement of product productKey ("juniper|junos os") at version as a stored software line keeps it, with a
-// text the row's statement reads ("Junos OS 15.1R7.9", "Cisco IOS XE 17.3.1"): the line's product name or display and its version.
-// false when no row is that product or no such text reads back as that version.
-func StatementOf(productKey, version string) (Statement, string, bool) {
-	for _, r := range netOSRows {
-		if r.key != productKey {
-			continue
-		}
-		for _, text := range []string{r.Display + " " + version, r.Product + " " + version} {
-			if st, ok := ReadStatement(text); ok && st.Product.Key == productKey && st.Version == version {
-				return st, text, true
-			}
-		}
-		return Statement{}, "", false
-	}
-	return Statement{}, "", false
-}
-
 // GroupOf is the Group of the statement of product productKey ("juniper|junos os") at version, as a stored software line keeps it;
 // false when no row is that product.
 func GroupOf(productKey, version string) (string, bool) {

@@ -45,6 +45,9 @@ type retention struct {
 	keep     map[string]bool
 	everyAge bool // every record NVD did not reject
 	all      bool // every record (tests that write NVD answers directly)
+	// gapsOnly: only a CVE that has no NVD record yet, is on no exploited list and is not rejected is written (the load from NVD's copy
+	// on GitHub never replaces a record the box asked NVD's API for).
+	gapsOnly bool
 }
 
 // retentionOf reads the window and the keep set inside tx (one read per page: a list entry or signal stored meanwhile counts from the
@@ -140,6 +143,19 @@ VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
 			}
 		}
 		rejected := strings.EqualFold(r.Status, "Rejected")
+		if ret.gapsOnly {
+			// the load from NVD's copy: never an exploited-list CVE (its record always comes from NVD's API), never a record that says
+			// "Rejected" (that status only comes from NVD's API), and never a CVE that already has an NVD record
+			if kev[r.CVE] || rejected {
+				continue
+			}
+			var has bool
+			if err := tx.QueryRowContext(ctx, `SELECT nvd_at IS NOT NULL FROM feeds_cve WHERE cve = ?`, r.CVE).Scan(&has); err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return out, fmt.Errorf("feeds: catalogue: %w", err)
+			} else if has {
+				continue
+			}
+		}
 		if !ret.keeps(r) {
 			if !rejected {
 				continue
@@ -285,7 +301,7 @@ func clipBytes(s string) string {
 func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }
 
 // sameNVDRanges reports whether the stored NVD ranges of r's CVE are exactly r's (a CVE NVD did not change is not news).
-func sameNVDRanges(ctx context.Context, tx *sql.Tx, r NVDRecord) (bool, error) {
+func sameNVDRanges(ctx context.Context, tx queryer, r NVDRecord) (bool, error) {
 	have, err := readRanges(ctx, tx, `WHERE r.cve = ? AND r.origin = 'nvd'`, r.CVE)
 	if err != nil {
 		return false, err

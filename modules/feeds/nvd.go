@@ -209,34 +209,37 @@ type nvdAnswer struct {
 	Vulnerabilities []json.RawMessage `json:"vulnerabilities"`
 }
 
+// nvdCVEJSON is the CVE object of an NVD record: the API wraps it in {"cve": …}, the copy on GitHub lists it as it is.
+type nvdCVEJSON struct {
+	ID           string `json:"id"`
+	Published    string `json:"published"`
+	LastModified string `json:"lastModified"`
+	VulnStatus   string `json:"vulnStatus"`
+	Descriptions []struct {
+		Lang  string `json:"lang"`
+		Value string `json:"value"`
+	} `json:"descriptions"`
+	Metrics        json.RawMessage `json:"metrics"`    // decoded on its own: metricsOf
+	Weaknesses     json.RawMessage `json:"weaknesses"` // decoded on its own: weaknessesOf
+	References     json.RawMessage `json:"references"` // decoded on its own: referencesOf
+	Configurations []struct {
+		Operator string `json:"operator"`
+		Nodes    []struct {
+			Negate   bool `json:"negate"`
+			CPEMatch []struct {
+				Vulnerable bool   `json:"vulnerable"`
+				Criteria   string `json:"criteria"`
+				StartIncl  string `json:"versionStartIncluding"`
+				StartExcl  string `json:"versionStartExcluding"`
+				EndIncl    string `json:"versionEndIncluding"`
+				EndExcl    string `json:"versionEndExcluding"`
+			} `json:"cpeMatch"`
+		} `json:"nodes"`
+	} `json:"configurations"`
+}
+
 type nvdRecordJSON struct {
-	CVE struct {
-		ID           string `json:"id"`
-		Published    string `json:"published"`
-		LastModified string `json:"lastModified"`
-		VulnStatus   string `json:"vulnStatus"`
-		Descriptions []struct {
-			Lang  string `json:"lang"`
-			Value string `json:"value"`
-		} `json:"descriptions"`
-		Metrics        json.RawMessage `json:"metrics"`    // decoded on its own: metricsOf
-		Weaknesses     json.RawMessage `json:"weaknesses"` // decoded on its own: weaknessesOf
-		References     json.RawMessage `json:"references"` // decoded on its own: referencesOf
-		Configurations []struct {
-			Operator string `json:"operator"`
-			Nodes    []struct {
-				Negate   bool `json:"negate"`
-				CPEMatch []struct {
-					Vulnerable bool   `json:"vulnerable"`
-					Criteria   string `json:"criteria"`
-					StartIncl  string `json:"versionStartIncluding"`
-					StartExcl  string `json:"versionStartExcluding"`
-					EndIncl    string `json:"versionEndIncluding"`
-					EndExcl    string `json:"versionEndExcluding"`
-				} `json:"cpeMatch"`
-			} `json:"nodes"`
-		} `json:"configurations"`
-	} `json:"cve"`
+	CVE nvdCVEJSON `json:"cve"`
 }
 
 // nvdTime reads NVD's timestamps ("2026-08-01T03:16:25.307", UTC, sometimes with a Z).
@@ -311,111 +314,119 @@ func ParseNVD(data []byte) (NVDPage, error) {
 	out := NVDPage{Total: *a.TotalResults, Returned: len(a.Vulnerabilities), Records: make([]NVDRecord, 0, len(a.Vulnerabilities))}
 	tl := newTally()
 	for i, raw := range a.Vulnerabilities {
-		row := i + 1
 		var v nvdRecordJSON
 		if err := json.Unmarshal(raw, &v); err != nil {
-			tl.reject(row, "the record is not an NVD CVE record")
+			tl.reject(i+1, "the record is not an NVD CVE record")
 			continue
 		}
-		id := strings.ToUpper(strings.TrimSpace(v.CVE.ID))
-		pub, okP := nvdTime(v.CVE.Published)
-		mod, okM := nvdTime(v.CVE.LastModified)
-		status := strings.TrimSpace(v.CVE.VulnStatus)
-		switch {
-		case !cveRE.MatchString(id) || len(id) > 32:
-			tl.reject(row, "id: %s is not a CVE ID", quoteVal(v.CVE.ID))
-			continue
-		case !okP || !okM || mod.IsZero(): // no last modification: nothing would date the ranges (FixBounds), nor keep an older copy out
-			tl.reject(row, "%s: the dates are not NVD timestamps", id)
-			continue
-		case status == "" || len(status) > nvdMaxStatus || !printableASCII(status):
-			tl.reject(row, "%s: vulnStatus %s is not usable", id, quoteVal(status))
-			continue
+		if rec, ok := parseNVDRecord(&v.CVE, i+1, tl); ok {
+			out.Records = append(out.Records, rec)
 		}
-		rec := NVDRecord{CVE: id, Published: pub, LastModified: mod, Status: status, Metrics: metricsOf(v.CVE.Metrics), Affected: []AffectedRow{},
-			CWE: weaknessesOf(v.CVE.Weaknesses), Refs: referencesOf(v.CVE.References)}
-		for _, d := range v.CVE.Descriptions {
-			if strings.EqualFold(strings.TrimSpace(d.Lang), "en") {
-				rec.Description = cleanDescription(d.Value)
-				break
-			}
-		}
-		bad := ""
-	entries:
-		for _, c := range v.CVE.Configurations {
-			var plats []string // the "running on" operating systems of an AND configuration
-			hw := []string{}   // and its hardware
-			more := false      // the condition holds more than plats and hw name (PlatformsMore)
-			if strings.EqualFold(c.Operator, "AND") {
-				for _, n := range c.Nodes {
-					var nodeOS, nodeHW bool // the node's entries name systems and hardware: "on Windows or on device H" is no list of systems
-					for _, m := range n.CPEMatch {
-						if n.Negate {
-							more = true // "not running on" (or not with): a condition the list of systems cannot state
-							continue
-						}
-						if m.Vulnerable {
-							continue
-						}
-						p, isOS := platformOf(m.Criteria)
-						nodeOS = nodeOS || isOS
-						nodeHW = nodeHW || hasPrefixFold(m.Criteria, hardwarePrefix)
-						switch {
-						case isOS && slices.Contains(plats, p):
-						case isOS && len(plats) < nvdMaxPlatforms:
-							plats = append(plats, p)
-						case isOS:
-							more = true
-						case !hasPrefixFold(m.Criteria, hardwarePrefix): // an application, or a system or name that does not read
-							more = true
-						}
-						switch h, ok := hardwareOf(m.Criteria); {
-						case slices.Equal(hw, []string{HardwareMany}):
-						case !ok && hasPrefixFold(m.Criteria, hardwarePrefix):
-							hw = []string{HardwareMany} // a hardware name that does not read (any vendor, too long, not plain text) may be any device
-						case !ok || slices.Contains(hw, h):
-						case len(hw) == nvdMaxHardware || strings.HasSuffix(h, ":*") || strings.HasSuffix(h, ":-"): // any hardware of the vendor
-							hw = []string{HardwareMany}
-						default:
-							hw = append(hw, h)
-						}
-					}
-					more = more || nodeOS && nodeHW
-				}
-			}
-			if more {
-				plats = append(plats, PlatformsMore)
-			}
-			for _, n := range c.Nodes {
-				if n.Negate {
-					continue
-				}
-				for _, m := range n.CPEMatch {
-					if !m.Vulnerable {
-						continue
-					}
-					r := AffectedRow{CPE: m.Criteria, StartIncl: m.StartIncl, StartExcl: m.StartExcl, EndIncl: m.EndIncl, EndExcl: m.EndExcl}
-					if bad = badAffected(r); bad != "" || len(rec.Affected) >= nvdMaxRowsPerCVE {
-						if bad == "" {
-							bad = "more than " + strconv.Itoa(nvdMaxRowsPerCVE) + " entries"
-						}
-						break entries
-					}
-					rec.Affected = append(rec.Affected, r)
-					rec.Platforms = append(rec.Platforms, plats)
-					rec.Hardware = append(rec.Hardware, hw)
-				}
-			}
-		}
-		if bad != "" {
-			tl.reject(row, "%s: %s", id, bad)
-			continue
-		}
-		tl.Accepted++
-		out.Records = append(out.Records, rec)
 	}
 	out.Stats = tl.stats()
 	return out, nil
+}
+
+// parseNVDRecord reads one CVE object: the one rule for every record, whether it came in an API answer or from the copy on GitHub
+// (the mirror reader). A record with a bad id, dates or status, or an unusable vulnerable entry, is rejected and counted in tl (row is
+// its place in the answer); ok is false then.
+func parseNVDRecord(v *nvdCVEJSON, row int, tl *tally) (rec NVDRecord, ok bool) {
+	id := strings.ToUpper(strings.TrimSpace(v.ID))
+	pub, okP := nvdTime(v.Published)
+	mod, okM := nvdTime(v.LastModified)
+	status := strings.TrimSpace(v.VulnStatus)
+	switch {
+	case !cveRE.MatchString(id) || len(id) > 32:
+		tl.reject(row, "id: %s is not a CVE ID", quoteVal(v.ID))
+		return NVDRecord{}, false
+	case !okP || !okM || mod.IsZero(): // no last modification: nothing would date the ranges (FixBounds), nor keep an older copy out
+		tl.reject(row, "%s: the dates are not NVD timestamps", id)
+		return NVDRecord{}, false
+	case status == "" || len(status) > nvdMaxStatus || !printableASCII(status):
+		tl.reject(row, "%s: vulnStatus %s is not usable", id, quoteVal(status))
+		return NVDRecord{}, false
+	}
+	rec = NVDRecord{CVE: id, Published: pub, LastModified: mod, Status: status, Metrics: metricsOf(v.Metrics), Affected: []AffectedRow{},
+		CWE: weaknessesOf(v.Weaknesses), Refs: referencesOf(v.References)}
+	for _, d := range v.Descriptions {
+		if strings.EqualFold(strings.TrimSpace(d.Lang), "en") {
+			rec.Description = cleanDescription(d.Value)
+			break
+		}
+	}
+	bad := ""
+entries:
+	for _, c := range v.Configurations {
+		var plats []string // the "running on" operating systems of an AND configuration
+		hw := []string{}   // and its hardware
+		more := false      // the condition holds more than plats and hw name (PlatformsMore)
+		if strings.EqualFold(c.Operator, "AND") {
+			for _, n := range c.Nodes {
+				var nodeOS, nodeHW bool // the node's entries name systems and hardware: "on Windows or on device H" is no list of systems
+				for _, m := range n.CPEMatch {
+					if n.Negate {
+						more = true // "not running on" (or not with): a condition the list of systems cannot state
+						continue
+					}
+					if m.Vulnerable {
+						continue
+					}
+					p, isOS := platformOf(m.Criteria)
+					nodeOS = nodeOS || isOS
+					nodeHW = nodeHW || hasPrefixFold(m.Criteria, hardwarePrefix)
+					switch {
+					case isOS && slices.Contains(plats, p):
+					case isOS && len(plats) < nvdMaxPlatforms:
+						plats = append(plats, p)
+					case isOS:
+						more = true
+					case !hasPrefixFold(m.Criteria, hardwarePrefix): // an application, or a system or name that does not read
+						more = true
+					}
+					switch h, ok := hardwareOf(m.Criteria); {
+					case slices.Equal(hw, []string{HardwareMany}):
+					case !ok && hasPrefixFold(m.Criteria, hardwarePrefix):
+						hw = []string{HardwareMany} // a hardware name that does not read (any vendor, too long, not plain text) may be any device
+					case !ok || slices.Contains(hw, h):
+					case len(hw) == nvdMaxHardware || strings.HasSuffix(h, ":*") || strings.HasSuffix(h, ":-"): // any hardware of the vendor
+						hw = []string{HardwareMany}
+					default:
+						hw = append(hw, h)
+					}
+				}
+				more = more || nodeOS && nodeHW
+			}
+		}
+		if more {
+			plats = append(plats, PlatformsMore)
+		}
+		for _, n := range c.Nodes {
+			if n.Negate {
+				continue
+			}
+			for _, m := range n.CPEMatch {
+				if !m.Vulnerable {
+					continue
+				}
+				r := AffectedRow{CPE: m.Criteria, StartIncl: m.StartIncl, StartExcl: m.StartExcl, EndIncl: m.EndIncl, EndExcl: m.EndExcl}
+				if bad = badAffected(r); bad != "" || len(rec.Affected) >= nvdMaxRowsPerCVE {
+					if bad == "" {
+						bad = "more than " + strconv.Itoa(nvdMaxRowsPerCVE) + " entries"
+					}
+					break entries
+				}
+				rec.Affected = append(rec.Affected, r)
+				rec.Platforms = append(rec.Platforms, plats)
+				rec.Hardware = append(rec.Hardware, hw)
+			}
+		}
+	}
+	if bad != "" {
+		tl.reject(row, "%s: %s", id, bad)
+		return NVDRecord{}, false
+	}
+	tl.Accepted++
+	return rec, true
 }
 
 // cleanDescription is a description as the catalogue keeps it: valid UTF-8, no control characters but line breaks, trimmed, at most

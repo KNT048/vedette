@@ -32,6 +32,17 @@ import (
 
 const fixHistoryFeedID = "nvd-fix-history"
 
+// historyAskAgain: while CVEs still wait for their history, the next 5-minute check pulls the feed again (as nvd-recent does for an
+// unfinished fill) instead of the next hourly one, unless NVD answered 429 within this long.
+const historyAskAgain = 15 * time.Minute
+
+// historyOwed says the last pull of nvd-fix-history left CVEs waiting and NVD has not answered 429 for historyAskAgain.
+func (s *Service) historyOwed(now time.Time) bool {
+	s.nvdMu.Lock()
+	defer s.nvdMu.Unlock()
+	return s.historyBacklog && now.Sub(s.nvd429At) >= historyAskAgain
+}
+
 const (
 	// historyPerPull is how many CVEs' histories one pull asks for: one request each (with nvdPause between NVD requests, about 6
 	// minutes of NVD's turns, inside pullBudget); the rest wait for the next pull.
@@ -292,7 +303,11 @@ func (s *Service) buildFixHistory(ctx context.Context, src sourceRow, p pullPlan
 	}
 	p.history, p.hasHistory = reads, true
 	p.out = outcome{OK: true, Bytes: bytes, Accepted: len(reads)}
-	if left := len(asks) - len(reads); left > 0 {
+	left := len(asks) - len(reads)
+	s.nvdMu.Lock()
+	s.historyBacklog = left > 0
+	s.nvdMu.Unlock()
+	if left > 0 {
 		p.out.Note = fmt.Sprintf("%s CVEs wait for their NVD change history; the next pulls ask for them.", grouped(left))
 	}
 	return p, nil

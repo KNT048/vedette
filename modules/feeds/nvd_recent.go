@@ -162,7 +162,11 @@ func (s *Store) recentOwed(ctx context.Context, url string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return !recentComplete(cur, url) || walkRunning(walk, url) || recentComplete(cur, url) && everyAgeOwed(w, walk, mark, url, now), nil
+	loading, err := s.mirrorOwed(ctx, url)
+	if err != nil {
+		return false, err
+	}
+	return !recentComplete(cur, url) || walkRunning(walk, url) || loading || recentComplete(cur, url) && everyAgeOwed(w, walk, mark, url, now), nil
 }
 
 // everyAgeOwed is true when an administrator switched on the CVEs of every age after the last pass over NVD's whole set began (or
@@ -214,6 +218,9 @@ func (s *Service) recentIdleText(ctx context.Context, url string, next bool) str
 	have, _, err := s.st.recentCount(ctx, now)
 	if err != nil {
 		return ""
+	}
+	if m, _, err := s.st.mirrorCursor(ctx, url); err == nil && mirrorWorking(m) {
+		return mirrorText(*m, 0, 0) + " Vedette goes on at the next check (every 5 minutes)."
 	}
 	if recentComplete(cur, url) {
 		walk, err := s.st.nvdCursor(ctx, selectorWalk)
@@ -313,10 +320,17 @@ type recentProgress struct {
 	stored int
 	paused bool
 	run    *nvdRun
+	mirror string // the load from NVD's copy on GitHub is at this step (mirrorText); "" when it is not running
 }
 
 // text is the progress line; called under nvdMu.
 func (p *recentProgress) text(now time.Time) string {
+	if p.mirror != "" {
+		if p.paused {
+			return p.mirror + " Vedette goes on at the next check (every 5 minutes)."
+		}
+		return p.mirror
+	}
 	if p.walk {
 		return walkText(p.cur, p.paused, p.run.busy, p.run.retryAt, now)
 	}
@@ -358,6 +372,11 @@ type recentPull struct {
 	kevChanged []string // exploited-list CVEs whose NVD ranges changed
 	kevFirst   bool     // no exploited-list CVE had NVD's answer before this pull
 	catalogue  bool     // a CVE on no exploited list was written
+	// the load from NVD's copy on GitHub (loadMirror): gapsOnly while it writes; mirrorWhy why it was not used (for the note);
+	// mirrorFrom the copy's time when it was.
+	gapsOnly   bool
+	mirrorWhy  string
+	mirrorFrom time.Time
 }
 
 // storeNVDPage writes the records of one page the retention rule keeps and the cursor after it, in one transaction. A feed edited or
@@ -380,6 +399,7 @@ func (s *Service) storeNVDPage(ctx context.Context, rp *recentPull, recs []NVDRe
 		if err != nil {
 			return err
 		}
+		ret.gapsOnly = rp.gapsOnly
 		w, err := writeNVDRecords(ctx, tx, recs, ret, now)
 		if err != nil {
 			return fmt.Errorf("feeds: store NVD records: %w", err)
@@ -418,8 +438,13 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	cur := recentStart(saved, src.URL, have, now)
 	stored := have
 	walking := false
+	mirrorLine := ""
 	progress := func(paused bool) *recentProgress {
-		return &recentProgress{cur: cur, walk: walking, stored: stored, paused: paused, run: rp.run}
+		return &recentProgress{cur: cur, walk: walking, stored: stored, paused: paused, run: rp.run, mirror: mirrorLine}
+	}
+	showMirror := func(text string) {
+		mirrorLine = text
+		s.setRecent(progress(false), time.Time{})
 	}
 	stop := func(why error) (pullPlan, error) {
 		if rp.pages == 0 && !errors.Is(why, errNVDPaused) { // a failure: the feed shows its error, not a progress line
@@ -447,6 +472,30 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 		return !paused || !s.now().Before(at)
 	}
 	if !recentComplete(saved, src.URL) || !rp.walkOrCatchUpOnly(ctx, s, now) {
+		loading, err := s.st.mirrorOwed(ctx, src.URL) // a load from the copy that a pull left unfinished goes on, though it has stored some CVEs
+		if err != nil {
+			return p, err
+		}
+		if loading && !recentComplete(saved, src.URL) || freshFill(saved, cur, src.URL, have, now) { // a new box: NVD's copy on GitHub, then NVD's API for what changed since
+			res, err := s.loadMirror(ctx, rp, now, false, waitTurn, showMirror)
+			if err != nil {
+				return p, err
+			}
+			switch res.kind {
+			case mirrorLater:
+				return stop(errNVDPaused)
+			case mirrorApplied:
+				mirrorLine = ""
+				if saved, err = s.st.recentCursor(ctx); err != nil {
+					return p, err
+				}
+				if have, _, err = s.st.recentCount(ctx, now); err != nil {
+					return p, err
+				}
+				stored = have
+				cur = recentStart(saved, src.URL, have, now) // the update from one day before the copy's time
+			}
+		}
 		for done := false; !done; {
 			if !waitTurn() {
 				return stop(errNVDPaused)
@@ -513,7 +562,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	}
 	// the window is complete: the older CVEs the retention rule keeps
 	walking = true
-	if err := s.catchUp(ctx, rp, now, waitTurn, func(c recentCursor) { cur = c; s.setRecent(progress(false), time.Time{}) }); err != nil {
+	if err := s.catchUp(ctx, rp, now, waitTurn, func(c recentCursor) { cur = c; s.setRecent(progress(false), time.Time{}) }, showMirror); err != nil {
 		return stop(err)
 	}
 	s.setRecent(nil, time.Time{})
@@ -542,6 +591,12 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 		}
 		line += fmt.Sprintf(" The catalogue keeps %s older CVEs: %s.", grouped(total-all), why)
 	}
+	if !rp.mirrorFrom.IsZero() {
+		line += " " + mirrorNote(rp.mirrorFrom, orgtime.At(ctx, s.Zone))
+	} else if rp.mirrorWhy != "" {
+		line += " NVD's copy on GitHub was not used (" + rp.mirrorWhy + "); Vedette read NVD's API instead."
+	}
+	s.mirrorTidy(ctx, now)
 	p.out.Note = strings.TrimSpace(line + " " + p.out.Note)
 	p.kevRanges, p.kevRangesFirst, p.catalogueRanges = rp.kevChanged, rp.kevFirst, rp.catalogue
 	return p, nil
@@ -551,7 +606,8 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 // unfinished walk, or CVEs to ask for by id).
 func (rp *recentPull) walkOrCatchUpOnly(ctx context.Context, s *Service, now time.Time) bool {
 	walk, err := s.st.nvdCursor(ctx, selectorWalk)
-	return err == nil && walkRunning(walk, rp.src.URL) && rp.src.LastSuccess != nil && now.Sub(*rp.src.LastSuccess) < time.Duration(rp.src.IntervalHours)*time.Hour
+	loading, lerr := s.st.mirrorOwed(ctx, rp.src.URL)
+	return err == nil && lerr == nil && (walkRunning(walk, rp.src.URL) || loading) && rp.src.LastSuccess != nil && now.Sub(*rp.src.LastSuccess) < time.Duration(rp.src.IntervalHours)*time.Hour
 }
 
 func (rp *recentPull) add(d NVDPage, body int) {
@@ -581,7 +637,7 @@ func (s *Service) nvdParsedPage(ctx context.Context, run *nvdRun, u string, star
 // older CVEs), one walk over the whole NVD set, page by page (walkPageSize records, its own cursor, going on at the next check when
 // the pull's budget ends); otherwise the few that have none are asked for by id (missing). Only CVEs a public list names are asked
 // for by id: never one only a custom feed or the customer's own findings name.
-func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, waitTurn func() bool, show func(recentCursor)) error {
+func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, waitTurn func() bool, show func(recentCursor), showMirror func(string)) error {
 	url := rp.src.URL
 	walk, err := s.st.nvdCursor(ctx, selectorWalk)
 	if err != nil {
@@ -608,6 +664,28 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 		}
 		if !everyAge && !reader && (n < walkMissing || walk != nil && walk.URL == url && now.Sub(walk.Until) < walkAgain) {
 			return s.askMissing(ctx, rp, now, waitTurn, missingPerPull, false)
+		}
+		if !reader { // a walk that only fills gaps: NVD's copy on GitHub does it in minutes (a re-read of rows written before needs the API)
+			res, err := s.loadMirror(ctx, rp, now, true, waitTurn, showMirror)
+			if err != nil {
+				return err
+			}
+			switch res.kind {
+			case mirrorLater:
+				return errNVDPaused
+			case mirrorApplied:
+				showMirror("")
+				end := recentCursor{URL: url, Mode: modeDone, From: now, To: now, Until: now, NextIndex: res.count, Total: res.count}
+				return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
+					if err := saveNVDCursor(ctx, tx, selectorWalk, end); err != nil {
+						return err
+					}
+					if everyAge {
+						return saveNVDCursor(ctx, tx, selectorWalkEveryAge, recentCursor{URL: url, Mode: modeDone, From: now, To: now, Until: now})
+					}
+					return nil
+				})
+			}
 		}
 		walk = &recentCursor{URL: url, Mode: modeWalk, From: now, To: now, Until: now}
 		if reader { // the current reader starts the walk it owes: its end marks the whole set read by it
@@ -823,4 +901,21 @@ func minTime(a, b time.Time) time.Time {
 		return a
 	}
 	return b
+}
+
+// freshFill says cur is a fill that starts now on a box that never pulled this feed: the only place a box may read NVD's copy on
+// GitHub. A new box has no cursor of it yet, whatever the feeds that run before it stored in the window (nvd-kev's records of the
+// exploited lists, which the copy never writes over). A box that pulled the feed before reads the copy only when it holds no CVE of the
+// window: the copy only fills gaps, so it would leave the records NVD changed while the box was off as they were, where the API's
+// refill replaces them. An unfinished fill goes on with the API.
+func freshFill(saved *recentCursor, cur recentCursor, url string, have int, now time.Time) bool {
+	switch {
+	case !cur.fill():
+		return false
+	case saved == nil:
+		return true
+	case have > 0:
+		return false
+	}
+	return saved.URL != url || saved.Mode != modeFill || now.Sub(saved.Until) > recentMaxSpan
 }

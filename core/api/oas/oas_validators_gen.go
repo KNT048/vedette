@@ -93180,6 +93180,8 @@ func (s InventoryGetInventoryDevicesIDOKPossibleSameItemReason) Validate() error
 		return nil
 	case "same_os":
 		return nil
+	case "same_name_hand":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -95903,6 +95905,8 @@ func (s InventoryGetInventoryPossibleSameOKItemsItemReason) Validate() error {
 	case "mac_at_added_device":
 		return nil
 	case "same_os":
+		return nil
+	case "same_name_hand":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

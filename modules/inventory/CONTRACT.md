@@ -64,6 +64,14 @@ detail is in its doc comment.
   the same OS or firmware at the same version or build are offered as such a pair (`same_os`): nothing on the wire ties them. It
   is offered only when that found device is the only one running that release (devices a person kept separate from it left out):
   a fleet of hosts at one build is normal, and the reason says what matched (the same OS, version and build).
+  A host name suggests too, never joins: a device added by hand (no MAC, no agent) and each found device whose host name an agent,
+  SNMP or the passive sensor read as the same machine name are offered (`same_name_hand`; a scan's reverse-DNS name never counts, and
+  the reason says who read the name: "its agent says so", "it says so over SNMP", "it announced that name on the network"). The
+  machine name for a suggestion also accepts the names Windows makes at install (`DESKTOP-`, `LAPTOP-`, `WIN-` and 7 to 11 random
+  characters); the join rules keep the strict name. A burned-in row and a private-address row of one such name that were never online
+  together are offered (`rotating_name`). Two rows that state a different kind of device (a person's, an agent's or SNMP's; a scan's
+  guess never counts; computers, servers and storage are one group, as are network, security and wireless gear) are never offered by
+  name, model, OS or added address, and never joined by the same-name rule; a card, an agent or a chassis join ignores kinds.
 - **INV-57** A device has one main address (`inv_asset.ip`/`mac`) and any number of other addresses (`inv_asset_address`). An IP or
   a MAC has one home (selfcheck `inventory.address_has_one_home`). The main address is the one the Devices list and the device
   page show, and the one runs and SNMP reads go to. A burned-in main card seen at another address within 10 minutes of answering at its
@@ -73,7 +81,8 @@ detail is in its doc comment.
   the old one stays listed. A card seen at a new address later than that moved (DHCP), and the main address follows it; an agent,
   a device an agent is bound to and a private MAC follow their reports as before. Another MAC seen at an address of the main card
   is another machine. A person can merge devices (preview first) and split an
-  address off into its own device. A person's merge keeps what each merged device brought (`inv_merged_from`,
+  address off into its own device. A person's merge of a device added by hand whose address no sensor ever confirmed takes the merged
+  device's confirmed address as the main one and keeps the typed address as another address. A person's merge keeps what each merged device brought (`inv_merged_from`,
   `inv_merged_reading`): splitting off that device's interface gives it back with its id, its origin (a device added by hand
   stays added by hand), its name in Vedette, its maker, model, host name, type and OS (at least the strongest observation of each
   series when there are more than the record holds), and its software readings (a line it brought whole goes back whole, with its

@@ -169441,9 +169441,11 @@ type InventoryGetInventoryDevicesIDOKPossibleSameItem struct {
 	// Same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a
 	// maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on
 	// two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated
-	// model and a private Wi-Fi address, never online at once; mac_at_added_device: a MAC seen at the
-	// address of a device added by hand; same_os: a device added by hand without any address runs the
-	// operating system or firmware a found device runs, at the same version or build.
+	// model and a private Wi-Fi address (rotating_name also a burned-in card and a private-address row of
+	// one name), never online at once; mac_at_added_device: a MAC seen at the address of a device added by
+	// hand; same_os: a device added by hand without any address runs the operating system or firmware a
+	// found device runs, at the same version or build; same_name_hand: a device added by hand and a found
+	// device of the same machine name that its agent, SNMP or the network announced.
 	Reason InventoryGetInventoryDevicesIDOKPossibleSameItemReason `json:"reason"`
 	// What the two share, in plain words to show as is, e.g. Same name "iPhone", never online at the same
 	// time, and a private Wi-Fi address (phones and laptops change it).
@@ -169533,9 +169535,11 @@ func (s *InventoryGetInventoryDevicesIDOKPossibleSameItem) SetWhy(val string) {
 // Same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a
 // maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on
 // two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated
-// model and a private Wi-Fi address, never online at once; mac_at_added_device: a MAC seen at the
-// address of a device added by hand; same_os: a device added by hand without any address runs the
-// operating system or firmware a found device runs, at the same version or build.
+// model and a private Wi-Fi address (rotating_name also a burned-in card and a private-address row of
+// one name), never online at once; mac_at_added_device: a MAC seen at the address of a device added by
+// hand; same_os: a device added by hand without any address runs the operating system or firmware a
+// found device runs, at the same version or build; same_name_hand: a device added by hand and a found
+// device of the same machine name that its agent, SNMP or the network announced.
 type InventoryGetInventoryDevicesIDOKPossibleSameItemReason string
 
 const (
@@ -169546,6 +169550,7 @@ const (
 	InventoryGetInventoryDevicesIDOKPossibleSameItemReasonRotatingModel    InventoryGetInventoryDevicesIDOKPossibleSameItemReason = "rotating_model"
 	InventoryGetInventoryDevicesIDOKPossibleSameItemReasonMACAtAddedDevice InventoryGetInventoryDevicesIDOKPossibleSameItemReason = "mac_at_added_device"
 	InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameOs           InventoryGetInventoryDevicesIDOKPossibleSameItemReason = "same_os"
+	InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameNameHand     InventoryGetInventoryDevicesIDOKPossibleSameItemReason = "same_name_hand"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKPossibleSameItemReason values.
@@ -169558,6 +169563,7 @@ func (InventoryGetInventoryDevicesIDOKPossibleSameItemReason) AllValues() []Inve
 		InventoryGetInventoryDevicesIDOKPossibleSameItemReasonRotatingModel,
 		InventoryGetInventoryDevicesIDOKPossibleSameItemReasonMACAtAddedDevice,
 		InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameOs,
+		InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameNameHand,
 	}
 }
 
@@ -169577,6 +169583,8 @@ func (s InventoryGetInventoryDevicesIDOKPossibleSameItemReason) MarshalText() ([
 	case InventoryGetInventoryDevicesIDOKPossibleSameItemReasonMACAtAddedDevice:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameOs:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameNameHand:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -169606,6 +169614,9 @@ func (s *InventoryGetInventoryDevicesIDOKPossibleSameItemReason) UnmarshalText(d
 		return nil
 	case InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameOs:
 		*s = InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameOs
+		return nil
+	case InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameNameHand:
+		*s = InventoryGetInventoryDevicesIDOKPossibleSameItemReasonSameNameHand
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -175542,9 +175553,11 @@ type InventoryGetInventoryPossibleSameOKItemsItem struct {
 	// Same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a
 	// maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on
 	// two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated
-	// model and a private Wi-Fi address, never online at once; mac_at_added_device: a MAC seen at the
-	// address of a device added by hand; same_os: a device added by hand without any address runs the
-	// operating system or firmware a found device runs, at the same version or build.
+	// model and a private Wi-Fi address (rotating_name also a burned-in card and a private-address row of
+	// one name), never online at once; mac_at_added_device: a MAC seen at the address of a device added by
+	// hand; same_os: a device added by hand without any address runs the operating system or firmware a
+	// found device runs, at the same version or build; same_name_hand: a device added by hand and a found
+	// device of the same machine name that its agent, SNMP or the network announced.
 	Reason InventoryGetInventoryPossibleSameOKItemsItemReason `json:"reason"`
 	// What the two share, in plain words to show as is, e.g. Same name "iPhone", never online at the same
 	// time, and a private Wi-Fi address (phones and laptops change it).
@@ -175717,9 +175730,11 @@ func (s *InventoryGetInventoryPossibleSameOKItemsItemB) SetNeverSeen(val bool) {
 // Same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a
 // maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on
 // two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated
-// model and a private Wi-Fi address, never online at once; mac_at_added_device: a MAC seen at the
-// address of a device added by hand; same_os: a device added by hand without any address runs the
-// operating system or firmware a found device runs, at the same version or build.
+// model and a private Wi-Fi address (rotating_name also a burned-in card and a private-address row of
+// one name), never online at once; mac_at_added_device: a MAC seen at the address of a device added by
+// hand; same_os: a device added by hand without any address runs the operating system or firmware a
+// found device runs, at the same version or build; same_name_hand: a device added by hand and a found
+// device of the same machine name that its agent, SNMP or the network announced.
 type InventoryGetInventoryPossibleSameOKItemsItemReason string
 
 const (
@@ -175730,6 +175745,7 @@ const (
 	InventoryGetInventoryPossibleSameOKItemsItemReasonRotatingModel    InventoryGetInventoryPossibleSameOKItemsItemReason = "rotating_model"
 	InventoryGetInventoryPossibleSameOKItemsItemReasonMACAtAddedDevice InventoryGetInventoryPossibleSameOKItemsItemReason = "mac_at_added_device"
 	InventoryGetInventoryPossibleSameOKItemsItemReasonSameOs           InventoryGetInventoryPossibleSameOKItemsItemReason = "same_os"
+	InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand     InventoryGetInventoryPossibleSameOKItemsItemReason = "same_name_hand"
 )
 
 // AllValues returns all InventoryGetInventoryPossibleSameOKItemsItemReason values.
@@ -175742,6 +175758,7 @@ func (InventoryGetInventoryPossibleSameOKItemsItemReason) AllValues() []Inventor
 		InventoryGetInventoryPossibleSameOKItemsItemReasonRotatingModel,
 		InventoryGetInventoryPossibleSameOKItemsItemReasonMACAtAddedDevice,
 		InventoryGetInventoryPossibleSameOKItemsItemReasonSameOs,
+		InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand,
 	}
 }
 
@@ -175761,6 +175778,8 @@ func (s InventoryGetInventoryPossibleSameOKItemsItemReason) MarshalText() ([]byt
 	case InventoryGetInventoryPossibleSameOKItemsItemReasonMACAtAddedDevice:
 		return []byte(s), nil
 	case InventoryGetInventoryPossibleSameOKItemsItemReasonSameOs:
+		return []byte(s), nil
+	case InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -175790,6 +175809,9 @@ func (s *InventoryGetInventoryPossibleSameOKItemsItemReason) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryPossibleSameOKItemsItemReasonSameOs:
 		*s = InventoryGetInventoryPossibleSameOKItemsItemReasonSameOs
+		return nil
+	case InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand:
+		*s = InventoryGetInventoryPossibleSameOKItemsItemReasonSameNameHand
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

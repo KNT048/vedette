@@ -235,8 +235,9 @@ func TestContract_MergeRefusesTwoMachines(t *testing.T) {
 	})
 }
 
-// What is not offered: a private address next to a row with burned-in MACs only (an intruder naming itself after a server,
-// #831), two machines of one name online at the same time, two rows that state another OS.
+// What is not offered: two machines of one name online at the same time, two rows that state another OS. A private address next to
+// a row with burned-in MACs only (an intruder naming itself after a server, #831) is never joined by a rule; it is only offered, in
+// words that say what the two rows are, for a person to decide.
 func TestContract_WhatIsNotOffered(t *testing.T) {
 	t.Parallel()
 	t.Run("burned-in only", func(t *testing.T) {
@@ -245,8 +246,12 @@ func TestContract_WhatIsNotOffered(t *testing.T) {
 		e.record(dhcp(burnt1, "10.142.0.10", "nas01")...)
 		e.tick(time.Hour)
 		e.record(dhcp(privMac1, "10.142.0.11", "nas01")...)
-		if got := e.sameAs(e.idOf("10.142.0.11")); len(got) != 0 {
+		got := e.sameAs(e.idOf("10.142.0.11"))
+		if len(got) != 1 || got[0].Reason != inventory.ReasonRotatingName || !strings.Contains(got[0].Why, "one has a hardware MAC address, the other a private Wi-Fi address") {
 			t.Errorf("offered: %+v", got)
+		}
+		if e.devices() != 2 {
+			t.Errorf("%d devices: the join rules never take a private address into a burned-in row", e.devices())
 		}
 	})
 	t.Run("online together", func(t *testing.T) {

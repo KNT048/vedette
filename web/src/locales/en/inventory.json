@@ -1543,7 +1543,8 @@
       "rotating_name": "Same name, changing Wi-Fi address",
       "rotating_model": "Same model, changing Wi-Fi address",
       "mac_at_added_device": "Seen at a device added by hand",
-      "same_os": "Same operating system and release"
+      "same_os": "Same operating system and release",
+      "same_name_hand": "Same name as a device added by hand"
     }
   },
   "addresses": {

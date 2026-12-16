@@ -74389,9 +74389,10 @@
                               "rotating_name",
                               "rotating_model",
                               "mac_at_added_device",
-                              "same_os"
+                              "same_os",
+                              "same_name_hand"
                             ],
-                            "description": "same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated model and a private Wi-Fi address, never online at once; mac_at_added_device: a MAC seen at the address of a device added by hand; same_os: a device added by hand without any address runs the operating system or firmware a found device runs, at the same version or build"
+                            "description": "same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated model and a private Wi-Fi address (rotating_name also a burned-in card and a private-address row of one name), never online at once; mac_at_added_device: a MAC seen at the address of a device added by hand; same_os: a device added by hand without any address runs the operating system or firmware a found device runs, at the same version or build; same_name_hand: a device added by hand and a found device of the same machine name that its agent, SNMP or the network announced"
                           },
                           "approved": {
                             "type": "boolean"
@@ -77262,9 +77263,10 @@
                               "rotating_name",
                               "rotating_model",
                               "mac_at_added_device",
-                              "same_os"
+                              "same_os",
+                              "same_name_hand"
                             ],
-                            "description": "same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated model and a private Wi-Fi address, never online at once; mac_at_added_device: a MAC seen at the address of a device added by hand; same_os: a device added by hand without any address runs the operating system or firmware a found device runs, at the same version or build"
+                            "description": "same_mac: seen with one MAC, never online at once; mac_block: burned-in MACs from one block of a maker on network gear (the interfaces of one router or firewall); same_name_cards: one host name on two cards with burned-in MACs (Wi-Fi and cable); rotating_name / rotating_model: one name or stated model and a private Wi-Fi address (rotating_name also a burned-in card and a private-address row of one name), never online at once; mac_at_added_device: a MAC seen at the address of a device added by hand; same_os: a device added by hand without any address runs the operating system or firmware a found device runs, at the same version or build; same_name_hand: a device added by hand and a found device of the same machine name that its agent, SNMP or the network announced"
                           }
                         },
                         "required": [

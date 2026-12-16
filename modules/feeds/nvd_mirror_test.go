@@ -304,36 +304,36 @@ func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {
 	huge := strings.Repeat("x", 5<<20)
 	cases := []struct {
 		name  string
-		build func(t *testing.T, f *mirrorFixture)
+		build func(f *mirrorFixture)
 		why   string
 	}{
-		{"checksum", func(_ *testing.T, f *mirrorFixture) { f.badSum = true; f.build() }, "the checksum does not match (twice)"},
-		{"count", func(_ *testing.T, f *mirrorFixture) { f.count = 59; f.build() }, "says it holds 59 records and lists 60"},
-		{"oversized record", func(_ *testing.T, f *mirrorFixture) {
+		{"checksum", func(f *mirrorFixture) { f.badSum = true; f.build() }, "the checksum does not match (twice)"},
+		{"count", func(f *mirrorFixture) { f.count = 59; f.build() }, "says it holds 59 records and lists 60"},
+		{"oversized record", func(f *mirrorFixture) {
 			f.items[7] = strings.Replace(f.items[7], `"Record`, `"`+huge+` Record`, 1)
 			f.build()
 		}, "a record larger than 4 MB"},
-		{"truncated JSON", func(t *testing.T, f *mirrorFixture) {
+		{"truncated JSON", func(f *mirrorFixture) {
 			f.build()
 			f.jsonBody = f.jsonBody[:len(f.jsonBody)/2]
 			f.pack()
 		}, "ends before its last record"},
-		{"more than the meta file says", func(t *testing.T, f *mirrorFixture) { f.build(); f.badSize = 1000; f.pack() }, "decompresses to more than its meta file says"},
-		{"not xz", func(t *testing.T, f *mirrorFixture) { f.build(); f.xzBody = []byte("not an xz file") }, "not a readable xz file"},
-		{"too few records to compare", func(t *testing.T, f *mirrorFixture) { f.items = f.items[:10]; f.build() }, "only 10 of its records could be compared"},
-		{"timestamp far from the meta file's time", func(t *testing.T, f *mirrorFixture) {
+		{"more than the meta file says", func(f *mirrorFixture) { f.build(); f.badSize = 1000; f.pack() }, "decompresses to more than its meta file says"},
+		{"not xz", func(f *mirrorFixture) { f.build(); f.xzBody = []byte("not an xz file") }, "not a readable xz file"},
+		{"too few records to compare", func(f *mirrorFixture) { f.items = f.items[:10]; f.build() }, "only 10 of its records could be compared"},
+		{"timestamp far from the meta file's time", func(f *mirrorFixture) {
 			f.stamp = f.modified.AddDate(0, 0, -2).Format("2006-01-02T15:04:05")
 			f.build()
 		}, "are far apart"},
-		{"no timestamp", func(t *testing.T, f *mirrorFixture) { f.stamp = "none"; f.build() }, "no readable timestamp"},
-		{"timestamp not a time", func(t *testing.T, f *mirrorFixture) { f.stamp = "yesterday"; f.build() }, "no readable timestamp"},
-		{"older than a week", func(t *testing.T, f *mirrorFixture) { f.modified = envStart.AddDate(0, 0, -8); f.build() }, "older than 7 days"},
+		{"no timestamp", func(f *mirrorFixture) { f.stamp = "none"; f.build() }, "no readable timestamp"},
+		{"timestamp not a time", func(f *mirrorFixture) { f.stamp = "yesterday"; f.build() }, "no readable timestamp"},
+		{"older than a week", func(f *mirrorFixture) { f.modified = envStart.AddDate(0, 0, -8); f.build() }, "older than 7 days"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			fix := newMirror(t, envStart, 60)
-			c.build(t, fix)
+			c.build(fix)
 			e, _, _, n := mirrorEnv(t, fix)
 			n.agree(newMirror(t, envStart, 60))
 			if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"net/netip"
 	"strings"
+	"time"
 
 	"github.com/knt048/vedette/host/api"
+	"github.com/knt048/vedette/host/server"
 )
 
 // NTP. Vedette owns chrony's sources: the host writes only vedette.sources in the
@@ -121,6 +123,29 @@ func (o *Ops) readNTP() []string {
 func (o *Ops) ntpUnchanged(servers []string) bool {
 	b, st := o.readNoFollowIn(chronyDir, chronySourcesName, maxSourcesFile)
 	return st == fileOK && bytes.Equal(b, renderSources(servers))
+}
+
+// cmdNetNTP is net.ntp: the NTP servers alone, on any box. A box whose network the installer did not hand over still keeps its
+// time through chrony, so this needs neither netplan nor a management configuration of the host's. Like the NTP part of
+// net.apply it applies at once, puts the previous sources back when chrony does not list the new ones, and waits for no
+// confirmation; while a network change waits for one, the framework refuses it (409 pending_confirm).
+func (o *Ops) cmdNetNTP() server.Command {
+	return server.Define(server.Spec[api.NetNTPArgs]{
+		Name: api.CmdNetNTP, Write: true, Timeout: 60 * time.Second,
+		Validate: func(a *api.NetNTPArgs) error { return invalidFromField(checkNTPList(a.NTP)) },
+		Run:      o.runNetNTP,
+	})
+}
+
+func (o *Ops) runNetNTP(ctx context.Context, rc *server.RunContext, a api.NetNTPArgs) (any, error) {
+	if o.ntpUnchanged(a.NTP) {
+		rc.Log("The box already has these NTP servers; nothing to change.")
+		return api.NetApplyResult{}, nil
+	}
+	if err := o.applyNTPStep(ctx, rc, a.NTP); err != nil {
+		return nil, err
+	}
+	return api.NetApplyResult{Changed: true}, nil
 }
 
 var errNTPNotApplied = errors.New("chrony does not list the sources")

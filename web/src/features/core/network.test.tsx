@@ -476,16 +476,55 @@ describe('box network: what the host can refuse', () => {
     expect((await get()).management.address).toBe('192.168.10.250')
   })
 
-  it('a box the installer did not set up refuses every change with one sentence', async () => {
+  it('a box whose network is set outside Vedette refuses a management or SPAN port change, naming the file; NTP still saves', async () => {
     asAdmin()
-    networkStore.update((s) => ({ ...s, unsupported: true }))
-    const sentence = "This box's network files were not set up by the Vedette installer, so Vedette cannot change them. Reinstall with the installer or change the network on the box itself."
-    for (const [path, body] of [['/management', { ...goodStatic, confirm: true }], ['/management', { ...goodStatic, address: '192.168.10.250', dns: ['9.9.9.9'] }], ['/ntp', { mode: 'custom', servers: ['ntp.example.com'] }], ['/span', { ...(await spanBody()), interface: 'eth2' }], ['/interfaces', { roles: { eth0: 'management', eth1: 'unused', eth2: 'unused' } }]] as const) {
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'foreign_netplan', files: ['/etc/netplan/00-installer-config.yaml'] } }))
+    expect((await get()).unmanaged).toEqual({ reason: 'foreign_netplan', files: ['/etc/netplan/00-installer-config.yaml'] })
+    const sentence = "This box's network is set in /etc/netplan/00-installer-config.yaml, not by Vedette, so Vedette shows it and does not change it. Change it there."
+    for (const [path, body] of [['/management', { ...goodStatic, confirm: true }], ['/management', { ...goodStatic, address: '192.168.10.250', dns: ['9.9.9.9'] }], ['/span', { ...(await spanBody()), interface: 'eth2' }], ['/interfaces', { roles: { eth0: 'management', eth1: 'unused', eth2: 'span' } }]] as const) {
       const r = await call('PUT', path, body)
       expect(r.status, path).toBe(409)
       expect(r.json!.error, path).toMatchObject({ code: 'net_backend_unsupported', message: sentence })
     }
     expect((await get()).management.address).toBe('192.168.10.250')
+    const r = await call('PUT', '/ntp', { mode: 'custom', servers: ['ntp.example.com'] })
+    expect(r.status).toBe(200)
+    expect(r.json!.ntp).toEqual({ mode: 'custom', servers: ['ntp.example.com'] })
+  })
+
+  it('persona: "I installed with a fixed address": the page says where the address is set, greys out what Vedette cannot change, and Time still saves', async () => {
+    const u = user()
+    asAdmin()
+    networkStore.update((s) => ({
+      ...s, unmanaged: { reason: 'foreign_netplan', files: ['/etc/netplan/00-installer-config.yaml'] },
+      ifaces: s.ifaces.map((i) => (i.role === 'span' ? { ...i, role: 'unused' as const } : i)), span: { ...s.span, enabled: false, interface: null },
+    }))
+    await open()
+    const note = screen.getByTestId('network-unmanaged')
+    expect(note).toHaveTextContent("Vedette does not change this box's network")
+    expect(note).toHaveTextContent("The server's own settings give it its address: /etc/netplan/00-installer-config.yaml.")
+    expect(note).toHaveTextContent('The time servers and the Box address are still set here.')
+    expect(screen.getAllByTestId('network-unmanaged')).toHaveLength(1)
+    // Interfaces: no card can become the SPAN port, and the SPAN settings are greyed out with no Save.
+    for (const n of ['eth1', 'eth2']) expect(screen.getByRole('combobox', { name: `Role of ${n}` })).toBeDisabled()
+    const sec = within(spanSection())
+    expect(sec.getByLabelText('Capture port')).toBeDisabled()
+    expect(sec.getByRole('switch', { name: 'Capture mirrored traffic' })).toBeDisabled()
+    expect(sec.queryByRole('button', { name: 'Save SPAN settings' })).toBeNull()
+    await expectNoA11yViolations()
+    // Management address: what is set is shown, nothing can be edited or saved.
+    await u.click(screen.getByRole('tab', { name: 'Management address' }))
+    expect(screen.getByLabelText('IP address')).toHaveValue('192.168.10.250')
+    for (const l of ['How the box gets its address', 'IP address', 'Prefix length', 'Gateway', 'DNS servers']) expect(screen.getByLabelText(l), l).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save management settings' })).toBeDisabled()
+    expect(screen.queryByText(/comes back on the old address/)).toBeNull()
+    // Time works.
+    await u.click(screen.getByRole('tab', { name: 'Time' }))
+    const ntp = within(document.getElementById('ntp')!)
+    await u.selectOptions(ntp.getByLabelText('Time source'), 'custom')
+    await u.type(ntp.getByLabelText('NTP servers'), 'ntp.company.lan')
+    await u.click(ntp.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await get()).ntp).toEqual({ mode: 'custom', servers: ['ntp.company.lan'] }), T)
   })
 
   it('DHCP does not know the new address: the question has new_ip null and says where to look', async () => {

@@ -656,14 +656,14 @@ handover() {
 	elif ! systemctl is-active --quiet systemd-networkd 2>/dev/null; then
 		reason="systemd-networkd is not running"
 	elif ! ip -4 -o addr show dev "$iface" | grep -q dynamic; then
-		reason="the address of $iface is not from DHCP (set it in Box network after the install instead)"
+		reason="the address of $iface is fixed on this server, not from DHCP"
 	fi
 	if [ -n "$reason" ]; then
-		say "Box network is not available on this box ($reason). The network was not touched."
+		say "network: left as it is ($reason). Box network shows it and does not change it; the time servers and the Box address are set there."
 		return 0
 	fi
 	if [ -z "$HANDOVER" ]; then
-		say "network: left as it is. The Box network screen stays read-only until you run install.sh --network-handover (wired DHCP port: $iface)."
+		say "network: left as it is. Box network shows it and does not change it; the time servers and the Box address are set there. To let Vedette change it, run install.sh --network-handover (wired DHCP port: $iface)."
 		return 0
 	fi
 	if [ -e "$STATE/netplan-handover" ]; then
@@ -671,7 +671,7 @@ handover() {
 		return 0
 	fi
 	if ! netplan_dhcp_only "$iface"; then
-		say "Box network is not available on this box (netplan holds more than one DHCP card, for example a rename, another card, a VLAN, a lease identifier, name servers or routes; moving it would lose that). The network was not touched."
+		say "network: left as it is (netplan holds more than one DHCP card, for example a rename, another card, a VLAN, a lease identifier, name servers or routes; moving it would lose that). Box network shows it and does not change it; the time servers and the Box address are set there."
 		return 0
 	fi
 	say "network hand-over on $iface (DHCP): vedette-host gets netplan to itself"

@@ -34,6 +34,7 @@ type NetHost interface {
 	NetApply(ctx context.Context, args api.NetApplyArgs, requestID, actor string) (api.Run, error)
 	NetConfirm(ctx context.Context, runID, requestID, actor string) (api.Run, error)
 	NetRevert(ctx context.Context, runID, requestID, actor string) (api.Run, error)
+	NetNTP(ctx context.Context, servers []string, requestID, actor string) (api.Run, error)
 	GetRun(ctx context.Context, runID string) (api.Run, error)
 	Events(ctx context.Context, runID string, after uint64) *client.Stream
 }
@@ -492,16 +493,23 @@ type netBoxAddrView struct {
 	SelfSigned bool     `json:"self_signed"`
 }
 
+// netUnmanagedView is why Vedette leaves the box's network alone: the host's state/net.unmanaged.
+type netUnmanagedView struct {
+	Reason string   `json:"reason"`
+	Files  []string `json:"files"`
+}
+
 type netView struct {
-	Interfaces []netIfaceView  `json:"interfaces"`
-	Management netMgmtView     `json:"management"`
-	BoxAddress netBoxAddrView  `json:"box_address"`
-	Span       netSpanView     `json:"span"`
-	SpanStatus spanStatusView  `json:"span_status"`
-	NTP        netNTPView      `json:"ntp"`
-	DefaultNTP string          `json:"default_ntp"`
-	DecoyIPs   []string        `json:"decoy_ips"`
-	Pending    *netPendingView `json:"pending"`
+	Interfaces []netIfaceView    `json:"interfaces"`
+	Management netMgmtView       `json:"management"`
+	BoxAddress netBoxAddrView    `json:"box_address"`
+	Span       netSpanView       `json:"span"`
+	SpanStatus spanStatusView    `json:"span_status"`
+	NTP        netNTPView        `json:"ntp"`
+	DefaultNTP string            `json:"default_ntp"`
+	DecoyIPs   []string          `json:"decoy_ips"`
+	Pending    *netPendingView   `json:"pending"`
+	Unmanaged  *netUnmanagedView `json:"unmanaged"`
 }
 
 const defaultNTPPool = "pool.ntp.org"
@@ -607,6 +615,9 @@ func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp Spa
 	}
 	for _, d := range st.Decoys {
 		v.DecoyIPs = append(v.DecoyIPs, d.IP)
+	}
+	if u := st.Unmanaged; u != nil {
+		v.Unmanaged = &netUnmanagedView{Reason: u.Reason, Files: append([]string{}, u.Files...)}
 	}
 	if p := st.Pending; p != nil {
 		pv := &netPendingView{ExpiresAt: store.FormatTS(p.RevertAt.UTC()), WindowS: confirmWindow}
@@ -849,6 +860,19 @@ func errManagementUnknown() *apierr.Error {
 	return apierr.New(409, CodeManagementNotSet, "Vedette cannot tell which network card is the management card: several cards have an address and the box has no default route. Give the box a default route (or reinstall with the installer), then try again.")
 }
 
+// errNotManaged is the early answer to a change the host would refuse with net_backend_unsupported: the box's network is set
+// outside Vedette (the installer did not hand it over). It says where, in the words of the screen, before anything is sent.
+func errNotManaged(u *api.NetUnmanaged) *apierr.Error {
+	where := "outside Vedette"
+	switch {
+	case u.Reason == api.NetUnmanagedForeignNetplan && len(u.Files) > 0:
+		where = "in " + strings.Join(u.Files, ", ")
+	case u.Reason == api.NetUnmanagedNoNetplan:
+		where = "by the server's own network tools (it has no netplan)"
+	}
+	return apierr.New(409, CodeNetBackendUnsupported, "This box's network is set "+where+", not by Vedette, so Vedette shows it and does not change it. Change it there.")
+}
+
 func errManagementNotSet() *apierr.Error {
 	return apierr.New(409, CodeManagementNotSet, "Vedette has not set up this box's network yet. Save the management address first, then change the other settings.")
 }
@@ -918,6 +942,16 @@ func (h *NetworkHandlers) apply(ctx context.Context, requestID, actor string, d 
 	return nil
 }
 
+// applyNTP sets the NTP servers alone (net.ntp) and waits until the host is done.
+func (h *NetworkHandlers) applyNTP(ctx context.Context, requestID, actor string, servers []string) error {
+	run, err := h.host.NetNTP(ctx, nonNil(servers), requestID, actor)
+	if err != nil {
+		return h.netErr(ctx, err)
+	}
+	_, err = waitRunTo(ctx, h.log, h.host, run, netApplyLimit, false)
+	return err
+}
+
 // watchWindow looks at the box again 5 seconds after the change would revert by itself, whether or not anybody
 // has the page open: the addresses the other parts of the box know (conn, the sweep's protected list, the honeypot's
 // box address) must not stay on the new ones, and the revert is settled and audited.
@@ -958,6 +992,9 @@ func (h *NetworkHandlers) CorePutCoreNetworkManagement(ctx context.Context, req 
 	st, err := h.state(ctx, true)
 	if err != nil {
 		return nil, err
+	}
+	if st.Unmanaged != nil {
+		return nil, errNotManaged(st.Unmanaged)
 	}
 	if st.Pending != nil {
 		return nil, errChangePending()
@@ -1344,6 +1381,9 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	}
 	cur := spanIface(st)
 	d, ok := currentDesired(st)
+	if iface != cur && st.Unmanaged != nil {
+		return errNotManaged(st.Unmanaged)
+	}
 	if iface != cur && !ok {
 		return errManagementNotSet()
 	}
@@ -1439,16 +1479,18 @@ func (h *NetworkHandlers) CorePutCoreNetworkNtp(ctx context.Context, req *oas.Co
 		return nil, err
 	}
 	if !slices.Equal(st.Config.NTP, servers) && (len(st.Config.NTP) > 0 || len(servers) > 0) {
-		d, ok := currentDesired(st)
-		if !ok {
-			return nil, errManagementNotSet()
-		}
 		if st.Pending != nil {
 			return nil, errChangePending()
 		}
-		d.ntp = servers
+		// The time servers are chrony's, not netplan's: a box whose network Vedette manages sends them with the whole state as
+		// ever, any other box (a fixed address set at install, the server's own netplan file) sets them alone.
+		d, ok := currentDesired(st)
 		err = h.act(ctx, c, "network.ntp", "NTP servers", detail, func(ctx context.Context, id, actor string) error {
-			return h.apply(ctx, id, actor, d, nil)
+			if ok && st.Unmanaged == nil {
+				d.ntp = servers
+				return h.apply(ctx, id, actor, d, nil)
+			}
+			return h.applyNTP(ctx, id, actor, servers)
 		})
 		if err != nil {
 			return nil, err

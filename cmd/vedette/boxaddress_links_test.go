@@ -201,6 +201,10 @@ func (mgmtHost) NetRevert(context.Context, string, string, string) (api.Run, err
 	return api.Run{}, nil
 }
 
+func (mgmtHost) NetNTP(context.Context, []string, string, string) (api.Run, error) {
+	return api.Run{}, nil
+}
+
 func (mgmtHost) GetRun(context.Context, string) (api.Run, error) { return api.Run{}, nil }
 
 func (mgmtHost) Events(context.Context, string, uint64) *hostclient.Stream { return nil }

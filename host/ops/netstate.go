@@ -346,6 +346,7 @@ func (o *Ops) readNet(context.Context) (any, error) {
 	}
 	o.gatewayMACs(ifaces, withGateway...)
 	st := api.NetState{Interfaces: []api.NetInterface{}, DefaultRoute: route, DefaultRoutes6: routes6, Decoys: o.readDecoyState(), Resolvers: o.resolvers()}
+	st.Unmanaged, _ = o.netBackend()
 	st.Config.NTP = o.readNTP()
 	if p, ps := o.loadPending(); ps == pendOK && (o.netPending() || p.RebootAt != nil) {
 		st.Pending = &api.NetPending{RunID: p.RunID, RevertAt: p.RevertAt, RebootAt: p.RebootAt}

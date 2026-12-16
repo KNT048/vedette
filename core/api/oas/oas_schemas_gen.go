@@ -16076,6 +16076,10 @@ type CoreGetCoreNetworkOK struct {
 	Pending    NilCoreGetCoreNetworkOKPending `json:"pending"`
 	Span       CoreGetCoreNetworkOKSpan       `json:"span"`
 	SpanStatus CoreGetCoreNetworkOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCoreGetCoreNetworkOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -16123,6 +16127,11 @@ func (s *CoreGetCoreNetworkOK) GetSpanStatus() CoreGetCoreNetworkOKSpanStatus {
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CoreGetCoreNetworkOK) GetUnmanaged() NilCoreGetCoreNetworkOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CoreGetCoreNetworkOK) SetBoxAddress(val CoreGetCoreNetworkOKBoxAddress) {
 	s.BoxAddress = val
@@ -16166,6 +16175,11 @@ func (s *CoreGetCoreNetworkOK) SetSpan(val CoreGetCoreNetworkOKSpan) {
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CoreGetCoreNetworkOK) SetSpanStatus(val CoreGetCoreNetworkOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CoreGetCoreNetworkOK) SetUnmanaged(val NilCoreGetCoreNetworkOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -16889,6 +16903,86 @@ func (s *CoreGetCoreNetworkOKSpanStatusVerdict) UnmarshalText(data []byte) error
 		return nil
 	case CoreGetCoreNetworkOKSpanStatusVerdictSensorUnreachable:
 		*s = CoreGetCoreNetworkOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreNetworkOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CoreGetCoreNetworkOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CoreGetCoreNetworkOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CoreGetCoreNetworkOKUnmanaged) GetReason() CoreGetCoreNetworkOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CoreGetCoreNetworkOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CoreGetCoreNetworkOKUnmanaged) SetReason(val CoreGetCoreNetworkOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CoreGetCoreNetworkOKUnmanagedReason string
+
+const (
+	CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan CoreGetCoreNetworkOKUnmanagedReason = "foreign_netplan"
+	CoreGetCoreNetworkOKUnmanagedReasonNoNetplan      CoreGetCoreNetworkOKUnmanagedReason = "no_netplan"
+	CoreGetCoreNetworkOKUnmanagedReasonUnreadable     CoreGetCoreNetworkOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CoreGetCoreNetworkOKUnmanagedReason values.
+func (CoreGetCoreNetworkOKUnmanagedReason) AllValues() []CoreGetCoreNetworkOKUnmanagedReason {
+	return []CoreGetCoreNetworkOKUnmanagedReason{
+		CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan,
+		CoreGetCoreNetworkOKUnmanagedReasonNoNetplan,
+		CoreGetCoreNetworkOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreNetworkOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreNetworkOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CoreGetCoreNetworkOKUnmanagedReason(data) {
+	case CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNoNetplan:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonNoNetplan
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonUnreadable
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -29561,6 +29655,10 @@ type CorePostCoreNetworkBoxAddressForgetOK struct {
 	Pending    NilCorePostCoreNetworkBoxAddressForgetOKPending `json:"pending"`
 	Span       CorePostCoreNetworkBoxAddressForgetOKSpan       `json:"span"`
 	SpanStatus CorePostCoreNetworkBoxAddressForgetOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -29608,6 +29706,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) GetSpanStatus() CorePostCoreNetw
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) GetUnmanaged() NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) SetBoxAddress(val CorePostCoreNetworkBoxAddressForgetOKBoxAddress) {
 	s.BoxAddress = val
@@ -29651,6 +29754,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) SetSpan(val CorePostCoreNetworkB
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) SetSpanStatus(val CorePostCoreNetworkBoxAddressForgetOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) SetUnmanaged(val NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -30380,6 +30488,86 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanStatusVerdict) UnmarshalText(d
 	}
 }
 
+type CorePostCoreNetworkBoxAddressForgetOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) GetReason() CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetReason(val CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan      CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable     CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason values.
+func (CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) AllValues() []CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason {
+	return []CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason{
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason(data) {
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CorePostCoreNetworkBoxAddressForgetReq struct {
 	Address string `json:"address"`
 }
@@ -30408,6 +30596,10 @@ type CorePostCoreNetworkManagementConfirmOK struct {
 	Pending    NilCorePostCoreNetworkManagementConfirmOKPending `json:"pending"`
 	Span       CorePostCoreNetworkManagementConfirmOKSpan       `json:"span"`
 	SpanStatus CorePostCoreNetworkManagementConfirmOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkManagementConfirmOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -30455,6 +30647,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) GetSpanStatus() CorePostCoreNet
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkManagementConfirmOK) GetUnmanaged() NilCorePostCoreNetworkManagementConfirmOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePostCoreNetworkManagementConfirmOK) SetBoxAddress(val CorePostCoreNetworkManagementConfirmOKBoxAddress) {
 	s.BoxAddress = val
@@ -30498,6 +30695,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) SetSpan(val CorePostCoreNetwork
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePostCoreNetworkManagementConfirmOK) SetSpanStatus(val CorePostCoreNetworkManagementConfirmOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkManagementConfirmOK) SetUnmanaged(val NilCorePostCoreNetworkManagementConfirmOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -31227,6 +31429,86 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanStatusVerdict) UnmarshalText(
 	}
 }
 
+type CorePostCoreNetworkManagementConfirmOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePostCoreNetworkManagementConfirmOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) GetReason() CorePostCoreNetworkManagementConfirmOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) SetReason(val CorePostCoreNetworkManagementConfirmOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePostCoreNetworkManagementConfirmOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePostCoreNetworkManagementConfirmOKUnmanagedReason values.
+func (CorePostCoreNetworkManagementConfirmOKUnmanagedReason) AllValues() []CorePostCoreNetworkManagementConfirmOKUnmanagedReason {
+	return []CorePostCoreNetworkManagementConfirmOKUnmanagedReason{
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkManagementConfirmOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkManagementConfirmOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkManagementConfirmOKUnmanagedReason(data) {
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CorePostCoreNetworkManagementRevertOK struct {
 	// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
 	// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
@@ -31241,6 +31523,10 @@ type CorePostCoreNetworkManagementRevertOK struct {
 	Pending    NilCorePostCoreNetworkManagementRevertOKPending `json:"pending"`
 	Span       CorePostCoreNetworkManagementRevertOKSpan       `json:"span"`
 	SpanStatus CorePostCoreNetworkManagementRevertOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkManagementRevertOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -31288,6 +31574,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) GetSpanStatus() CorePostCoreNetw
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkManagementRevertOK) GetUnmanaged() NilCorePostCoreNetworkManagementRevertOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePostCoreNetworkManagementRevertOK) SetBoxAddress(val CorePostCoreNetworkManagementRevertOKBoxAddress) {
 	s.BoxAddress = val
@@ -31331,6 +31622,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) SetSpan(val CorePostCoreNetworkM
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePostCoreNetworkManagementRevertOK) SetSpanStatus(val CorePostCoreNetworkManagementRevertOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkManagementRevertOK) SetUnmanaged(val NilCorePostCoreNetworkManagementRevertOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -32054,6 +32350,86 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanStatusVerdict) UnmarshalText(d
 		return nil
 	case CorePostCoreNetworkManagementRevertOKSpanStatusVerdictSensorUnreachable:
 		*s = CorePostCoreNetworkManagementRevertOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkManagementRevertOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePostCoreNetworkManagementRevertOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) GetReason() CorePostCoreNetworkManagementRevertOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) SetReason(val CorePostCoreNetworkManagementRevertOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePostCoreNetworkManagementRevertOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementRevertOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementRevertOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementRevertOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePostCoreNetworkManagementRevertOKUnmanagedReason values.
+func (CorePostCoreNetworkManagementRevertOKUnmanagedReason) AllValues() []CorePostCoreNetworkManagementRevertOKUnmanagedReason {
+	return []CorePostCoreNetworkManagementRevertOKUnmanagedReason{
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkManagementRevertOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkManagementRevertOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkManagementRevertOKUnmanagedReason(data) {
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -42407,6 +42783,10 @@ type CorePutCoreNetworkBoxAddressOK struct {
 	Pending    NilCorePutCoreNetworkBoxAddressOKPending `json:"pending"`
 	Span       CorePutCoreNetworkBoxAddressOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkBoxAddressOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePutCoreNetworkBoxAddressOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -42454,6 +42834,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) GetSpanStatus() CorePutCoreNetworkBoxAd
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePutCoreNetworkBoxAddressOK) GetUnmanaged() NilCorePutCoreNetworkBoxAddressOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePutCoreNetworkBoxAddressOK) SetBoxAddress(val CorePutCoreNetworkBoxAddressOKBoxAddress) {
 	s.BoxAddress = val
@@ -42497,6 +42882,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) SetSpan(val CorePutCoreNetworkBoxAddres
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePutCoreNetworkBoxAddressOK) SetSpanStatus(val CorePutCoreNetworkBoxAddressOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePutCoreNetworkBoxAddressOK) SetUnmanaged(val NilCorePutCoreNetworkBoxAddressOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -43226,6 +43616,86 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanStatusVerdict) UnmarshalText(data []b
 	}
 }
 
+type CorePutCoreNetworkBoxAddressOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePutCoreNetworkBoxAddressOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) GetReason() CorePutCoreNetworkBoxAddressOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) SetReason(val CorePutCoreNetworkBoxAddressOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePutCoreNetworkBoxAddressOKUnmanagedReason string
+
+const (
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan CorePutCoreNetworkBoxAddressOKUnmanagedReason = "foreign_netplan"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan      CorePutCoreNetworkBoxAddressOKUnmanagedReason = "no_netplan"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable     CorePutCoreNetworkBoxAddressOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePutCoreNetworkBoxAddressOKUnmanagedReason values.
+func (CorePutCoreNetworkBoxAddressOKUnmanagedReason) AllValues() []CorePutCoreNetworkBoxAddressOKUnmanagedReason {
+	return []CorePutCoreNetworkBoxAddressOKUnmanagedReason{
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkBoxAddressOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkBoxAddressOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkBoxAddressOKUnmanagedReason(data) {
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CorePutCoreNetworkBoxAddressReq struct {
 	// A host name (vedette.office.lan) or an IPv4 address; no scheme, port or path. Empty = go back to the
 	// default.
@@ -43256,6 +43726,10 @@ type CorePutCoreNetworkInterfacesOK struct {
 	Pending    NilCorePutCoreNetworkInterfacesOKPending `json:"pending"`
 	Span       CorePutCoreNetworkInterfacesOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkInterfacesOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePutCoreNetworkInterfacesOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -43303,6 +43777,11 @@ func (s *CorePutCoreNetworkInterfacesOK) GetSpanStatus() CorePutCoreNetworkInter
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePutCoreNetworkInterfacesOK) GetUnmanaged() NilCorePutCoreNetworkInterfacesOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePutCoreNetworkInterfacesOK) SetBoxAddress(val CorePutCoreNetworkInterfacesOKBoxAddress) {
 	s.BoxAddress = val
@@ -43346,6 +43825,11 @@ func (s *CorePutCoreNetworkInterfacesOK) SetSpan(val CorePutCoreNetworkInterface
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePutCoreNetworkInterfacesOK) SetSpanStatus(val CorePutCoreNetworkInterfacesOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePutCoreNetworkInterfacesOK) SetUnmanaged(val NilCorePutCoreNetworkInterfacesOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -44075,6 +44559,86 @@ func (s *CorePutCoreNetworkInterfacesOKSpanStatusVerdict) UnmarshalText(data []b
 	}
 }
 
+type CorePutCoreNetworkInterfacesOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePutCoreNetworkInterfacesOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePutCoreNetworkInterfacesOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkInterfacesOKUnmanaged) GetReason() CorePutCoreNetworkInterfacesOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePutCoreNetworkInterfacesOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkInterfacesOKUnmanaged) SetReason(val CorePutCoreNetworkInterfacesOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePutCoreNetworkInterfacesOKUnmanagedReason string
+
+const (
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan CorePutCoreNetworkInterfacesOKUnmanagedReason = "foreign_netplan"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan      CorePutCoreNetworkInterfacesOKUnmanagedReason = "no_netplan"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable     CorePutCoreNetworkInterfacesOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePutCoreNetworkInterfacesOKUnmanagedReason values.
+func (CorePutCoreNetworkInterfacesOKUnmanagedReason) AllValues() []CorePutCoreNetworkInterfacesOKUnmanagedReason {
+	return []CorePutCoreNetworkInterfacesOKUnmanagedReason{
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkInterfacesOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkInterfacesOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkInterfacesOKUnmanagedReason(data) {
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CorePutCoreNetworkInterfacesReq struct {
 	Roles CorePutCoreNetworkInterfacesReqRoles `json:"roles"`
 }
@@ -44162,6 +44726,10 @@ type CorePutCoreNetworkManagementOK struct {
 	Pending    NilCorePutCoreNetworkManagementOKPending `json:"pending"`
 	Span       CorePutCoreNetworkManagementOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkManagementOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePutCoreNetworkManagementOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -44209,6 +44777,11 @@ func (s *CorePutCoreNetworkManagementOK) GetSpanStatus() CorePutCoreNetworkManag
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePutCoreNetworkManagementOK) GetUnmanaged() NilCorePutCoreNetworkManagementOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePutCoreNetworkManagementOK) SetBoxAddress(val CorePutCoreNetworkManagementOKBoxAddress) {
 	s.BoxAddress = val
@@ -44252,6 +44825,11 @@ func (s *CorePutCoreNetworkManagementOK) SetSpan(val CorePutCoreNetworkManagemen
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePutCoreNetworkManagementOK) SetSpanStatus(val CorePutCoreNetworkManagementOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePutCoreNetworkManagementOK) SetUnmanaged(val NilCorePutCoreNetworkManagementOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -44981,6 +45559,86 @@ func (s *CorePutCoreNetworkManagementOKSpanStatusVerdict) UnmarshalText(data []b
 	}
 }
 
+type CorePutCoreNetworkManagementOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePutCoreNetworkManagementOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePutCoreNetworkManagementOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkManagementOKUnmanaged) GetReason() CorePutCoreNetworkManagementOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePutCoreNetworkManagementOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkManagementOKUnmanaged) SetReason(val CorePutCoreNetworkManagementOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePutCoreNetworkManagementOKUnmanagedReason string
+
+const (
+	CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan CorePutCoreNetworkManagementOKUnmanagedReason = "foreign_netplan"
+	CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan      CorePutCoreNetworkManagementOKUnmanagedReason = "no_netplan"
+	CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable     CorePutCoreNetworkManagementOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePutCoreNetworkManagementOKUnmanagedReason values.
+func (CorePutCoreNetworkManagementOKUnmanagedReason) AllValues() []CorePutCoreNetworkManagementOKUnmanagedReason {
+	return []CorePutCoreNetworkManagementOKUnmanagedReason{
+		CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan,
+		CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan,
+		CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkManagementOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkManagementOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkManagementOKUnmanagedReason(data) {
+	case CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CorePutCoreNetworkManagementReq struct {
 	Address OptString `json:"address"`
 	// Required when the address, prefix, gateway or mode changes: 409 confirm_required (with new_ip; null
@@ -45108,6 +45766,10 @@ type CorePutCoreNetworkNtpOK struct {
 	Pending    NilCorePutCoreNetworkNtpOKPending `json:"pending"`
 	Span       CorePutCoreNetworkNtpOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkNtpOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePutCoreNetworkNtpOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -45155,6 +45817,11 @@ func (s *CorePutCoreNetworkNtpOK) GetSpanStatus() CorePutCoreNetworkNtpOKSpanSta
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePutCoreNetworkNtpOK) GetUnmanaged() NilCorePutCoreNetworkNtpOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePutCoreNetworkNtpOK) SetBoxAddress(val CorePutCoreNetworkNtpOKBoxAddress) {
 	s.BoxAddress = val
@@ -45198,6 +45865,11 @@ func (s *CorePutCoreNetworkNtpOK) SetSpan(val CorePutCoreNetworkNtpOKSpan) {
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePutCoreNetworkNtpOK) SetSpanStatus(val CorePutCoreNetworkNtpOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePutCoreNetworkNtpOK) SetUnmanaged(val NilCorePutCoreNetworkNtpOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -45927,6 +46599,86 @@ func (s *CorePutCoreNetworkNtpOKSpanStatusVerdict) UnmarshalText(data []byte) er
 	}
 }
 
+type CorePutCoreNetworkNtpOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePutCoreNetworkNtpOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePutCoreNetworkNtpOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkNtpOKUnmanaged) GetReason() CorePutCoreNetworkNtpOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePutCoreNetworkNtpOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkNtpOKUnmanaged) SetReason(val CorePutCoreNetworkNtpOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePutCoreNetworkNtpOKUnmanagedReason string
+
+const (
+	CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan CorePutCoreNetworkNtpOKUnmanagedReason = "foreign_netplan"
+	CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan      CorePutCoreNetworkNtpOKUnmanagedReason = "no_netplan"
+	CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable     CorePutCoreNetworkNtpOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePutCoreNetworkNtpOKUnmanagedReason values.
+func (CorePutCoreNetworkNtpOKUnmanagedReason) AllValues() []CorePutCoreNetworkNtpOKUnmanagedReason {
+	return []CorePutCoreNetworkNtpOKUnmanagedReason{
+		CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan,
+		CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan,
+		CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkNtpOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkNtpOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkNtpOKUnmanagedReason(data) {
+	case CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CorePutCoreNetworkNtpReq struct {
 	Mode CorePutCoreNetworkNtpReqMode `json:"mode"`
 	// Only for mode custom; empty for the default pool.
@@ -46008,6 +46760,10 @@ type CorePutCoreNetworkSpanOK struct {
 	Pending    NilCorePutCoreNetworkSpanOKPending `json:"pending"`
 	Span       CorePutCoreNetworkSpanOKSpan       `json:"span"`
 	SpanStatus CorePutCoreNetworkSpanOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address and the SPAN port cannot be changed here (409 net_backend_unsupported); NTP and
+	// the Box address still can. null when Vedette manages the network.
+	Unmanaged NilCorePutCoreNetworkSpanOKUnmanaged `json:"unmanaged"`
 }
 
 // GetBoxAddress returns the value of BoxAddress.
@@ -46055,6 +46811,11 @@ func (s *CorePutCoreNetworkSpanOK) GetSpanStatus() CorePutCoreNetworkSpanOKSpanS
 	return s.SpanStatus
 }
 
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePutCoreNetworkSpanOK) GetUnmanaged() NilCorePutCoreNetworkSpanOKUnmanaged {
+	return s.Unmanaged
+}
+
 // SetBoxAddress sets the value of BoxAddress.
 func (s *CorePutCoreNetworkSpanOK) SetBoxAddress(val CorePutCoreNetworkSpanOKBoxAddress) {
 	s.BoxAddress = val
@@ -46098,6 +46859,11 @@ func (s *CorePutCoreNetworkSpanOK) SetSpan(val CorePutCoreNetworkSpanOKSpan) {
 // SetSpanStatus sets the value of SpanStatus.
 func (s *CorePutCoreNetworkSpanOK) SetSpanStatus(val CorePutCoreNetworkSpanOKSpanStatus) {
 	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePutCoreNetworkSpanOK) SetUnmanaged(val NilCorePutCoreNetworkSpanOKUnmanaged) {
+	s.Unmanaged = val
 }
 
 // The address every link the box makes carries (alert messages, approval links, sign-in mail, block
@@ -46821,6 +47587,86 @@ func (s *CorePutCoreNetworkSpanOKSpanStatusVerdict) UnmarshalText(data []byte) e
 		return nil
 	case CorePutCoreNetworkSpanOKSpanStatusVerdictSensorUnreachable:
 		*s = CorePutCoreNetworkSpanOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePutCoreNetworkSpanOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePutCoreNetworkSpanOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePutCoreNetworkSpanOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkSpanOKUnmanaged) GetReason() CorePutCoreNetworkSpanOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePutCoreNetworkSpanOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkSpanOKUnmanaged) SetReason(val CorePutCoreNetworkSpanOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePutCoreNetworkSpanOKUnmanagedReason string
+
+const (
+	CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan CorePutCoreNetworkSpanOKUnmanagedReason = "foreign_netplan"
+	CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan      CorePutCoreNetworkSpanOKUnmanagedReason = "no_netplan"
+	CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable     CorePutCoreNetworkSpanOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePutCoreNetworkSpanOKUnmanagedReason values.
+func (CorePutCoreNetworkSpanOKUnmanagedReason) AllValues() []CorePutCoreNetworkSpanOKUnmanagedReason {
+	return []CorePutCoreNetworkSpanOKUnmanagedReason{
+		CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan,
+		CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan,
+		CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkSpanOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkSpanOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkSpanOKUnmanagedReason(data) {
+	case CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -193505,6 +194351,51 @@ func (o NilCoreGetCoreNetworkOKPending) Or(d CoreGetCoreNetworkOKPending) CoreGe
 	return d
 }
 
+// NewNilCoreGetCoreNetworkOKUnmanaged returns new NilCoreGetCoreNetworkOKUnmanaged with value set to v.
+func NewNilCoreGetCoreNetworkOKUnmanaged(v CoreGetCoreNetworkOKUnmanaged) NilCoreGetCoreNetworkOKUnmanaged {
+	return NilCoreGetCoreNetworkOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreNetworkOKUnmanaged is nullable CoreGetCoreNetworkOKUnmanaged.
+type NilCoreGetCoreNetworkOKUnmanaged struct {
+	Value CoreGetCoreNetworkOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreNetworkOKUnmanaged) SetTo(v CoreGetCoreNetworkOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreNetworkOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreNetworkOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreNetworkOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreNetworkOKUnmanaged) Get() (v CoreGetCoreNetworkOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreNetworkOKUnmanaged) Or(d CoreGetCoreNetworkOKUnmanaged) CoreGetCoreNetworkOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCoreGetCoreOidcOKDefaultRole returns new NilCoreGetCoreOidcOKDefaultRole with value set to v.
 func NewNilCoreGetCoreOidcOKDefaultRole(v CoreGetCoreOidcOKDefaultRole) NilCoreGetCoreOidcOKDefaultRole {
 	return NilCoreGetCoreOidcOKDefaultRole{
@@ -194810,6 +195701,51 @@ func (o NilCorePostCoreNetworkBoxAddressForgetOKPending) Or(d CorePostCoreNetwor
 	return d
 }
 
+// NewNilCorePostCoreNetworkBoxAddressForgetOKUnmanaged returns new NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkBoxAddressForgetOKUnmanaged(v CorePostCoreNetworkBoxAddressForgetOKUnmanaged) NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged {
+	return NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged is nullable CorePostCoreNetworkBoxAddressForgetOKUnmanaged.
+type NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged struct {
+	Value CorePostCoreNetworkBoxAddressForgetOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetTo(v CorePostCoreNetworkBoxAddressForgetOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkBoxAddressForgetOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged) Get() (v CorePostCoreNetworkBoxAddressForgetOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged) Or(d CorePostCoreNetworkBoxAddressForgetOKUnmanaged) CorePostCoreNetworkBoxAddressForgetOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePostCoreNetworkManagementConfirmOKPending returns new NilCorePostCoreNetworkManagementConfirmOKPending with value set to v.
 func NewNilCorePostCoreNetworkManagementConfirmOKPending(v CorePostCoreNetworkManagementConfirmOKPending) NilCorePostCoreNetworkManagementConfirmOKPending {
 	return NilCorePostCoreNetworkManagementConfirmOKPending{
@@ -194855,6 +195791,51 @@ func (o NilCorePostCoreNetworkManagementConfirmOKPending) Or(d CorePostCoreNetwo
 	return d
 }
 
+// NewNilCorePostCoreNetworkManagementConfirmOKUnmanaged returns new NilCorePostCoreNetworkManagementConfirmOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkManagementConfirmOKUnmanaged(v CorePostCoreNetworkManagementConfirmOKUnmanaged) NilCorePostCoreNetworkManagementConfirmOKUnmanaged {
+	return NilCorePostCoreNetworkManagementConfirmOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkManagementConfirmOKUnmanaged is nullable CorePostCoreNetworkManagementConfirmOKUnmanaged.
+type NilCorePostCoreNetworkManagementConfirmOKUnmanaged struct {
+	Value CorePostCoreNetworkManagementConfirmOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkManagementConfirmOKUnmanaged) SetTo(v CorePostCoreNetworkManagementConfirmOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkManagementConfirmOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkManagementConfirmOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkManagementConfirmOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkManagementConfirmOKUnmanaged) Get() (v CorePostCoreNetworkManagementConfirmOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkManagementConfirmOKUnmanaged) Or(d CorePostCoreNetworkManagementConfirmOKUnmanaged) CorePostCoreNetworkManagementConfirmOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePostCoreNetworkManagementRevertOKPending returns new NilCorePostCoreNetworkManagementRevertOKPending with value set to v.
 func NewNilCorePostCoreNetworkManagementRevertOKPending(v CorePostCoreNetworkManagementRevertOKPending) NilCorePostCoreNetworkManagementRevertOKPending {
 	return NilCorePostCoreNetworkManagementRevertOKPending{
@@ -194894,6 +195875,51 @@ func (o NilCorePostCoreNetworkManagementRevertOKPending) Get() (v CorePostCoreNe
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePostCoreNetworkManagementRevertOKPending) Or(d CorePostCoreNetworkManagementRevertOKPending) CorePostCoreNetworkManagementRevertOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkManagementRevertOKUnmanaged returns new NilCorePostCoreNetworkManagementRevertOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkManagementRevertOKUnmanaged(v CorePostCoreNetworkManagementRevertOKUnmanaged) NilCorePostCoreNetworkManagementRevertOKUnmanaged {
+	return NilCorePostCoreNetworkManagementRevertOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkManagementRevertOKUnmanaged is nullable CorePostCoreNetworkManagementRevertOKUnmanaged.
+type NilCorePostCoreNetworkManagementRevertOKUnmanaged struct {
+	Value CorePostCoreNetworkManagementRevertOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkManagementRevertOKUnmanaged) SetTo(v CorePostCoreNetworkManagementRevertOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkManagementRevertOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkManagementRevertOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkManagementRevertOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkManagementRevertOKUnmanaged) Get() (v CorePostCoreNetworkManagementRevertOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkManagementRevertOKUnmanaged) Or(d CorePostCoreNetworkManagementRevertOKUnmanaged) CorePostCoreNetworkManagementRevertOKUnmanaged {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -196160,6 +197186,51 @@ func (o NilCorePutCoreNetworkBoxAddressOKPending) Or(d CorePutCoreNetworkBoxAddr
 	return d
 }
 
+// NewNilCorePutCoreNetworkBoxAddressOKUnmanaged returns new NilCorePutCoreNetworkBoxAddressOKUnmanaged with value set to v.
+func NewNilCorePutCoreNetworkBoxAddressOKUnmanaged(v CorePutCoreNetworkBoxAddressOKUnmanaged) NilCorePutCoreNetworkBoxAddressOKUnmanaged {
+	return NilCorePutCoreNetworkBoxAddressOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkBoxAddressOKUnmanaged is nullable CorePutCoreNetworkBoxAddressOKUnmanaged.
+type NilCorePutCoreNetworkBoxAddressOKUnmanaged struct {
+	Value CorePutCoreNetworkBoxAddressOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkBoxAddressOKUnmanaged) SetTo(v CorePutCoreNetworkBoxAddressOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkBoxAddressOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkBoxAddressOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkBoxAddressOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkBoxAddressOKUnmanaged) Get() (v CorePutCoreNetworkBoxAddressOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkBoxAddressOKUnmanaged) Or(d CorePutCoreNetworkBoxAddressOKUnmanaged) CorePutCoreNetworkBoxAddressOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePutCoreNetworkInterfacesOKPending returns new NilCorePutCoreNetworkInterfacesOKPending with value set to v.
 func NewNilCorePutCoreNetworkInterfacesOKPending(v CorePutCoreNetworkInterfacesOKPending) NilCorePutCoreNetworkInterfacesOKPending {
 	return NilCorePutCoreNetworkInterfacesOKPending{
@@ -196199,6 +197270,51 @@ func (o NilCorePutCoreNetworkInterfacesOKPending) Get() (v CorePutCoreNetworkInt
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePutCoreNetworkInterfacesOKPending) Or(d CorePutCoreNetworkInterfacesOKPending) CorePutCoreNetworkInterfacesOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkInterfacesOKUnmanaged returns new NilCorePutCoreNetworkInterfacesOKUnmanaged with value set to v.
+func NewNilCorePutCoreNetworkInterfacesOKUnmanaged(v CorePutCoreNetworkInterfacesOKUnmanaged) NilCorePutCoreNetworkInterfacesOKUnmanaged {
+	return NilCorePutCoreNetworkInterfacesOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkInterfacesOKUnmanaged is nullable CorePutCoreNetworkInterfacesOKUnmanaged.
+type NilCorePutCoreNetworkInterfacesOKUnmanaged struct {
+	Value CorePutCoreNetworkInterfacesOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkInterfacesOKUnmanaged) SetTo(v CorePutCoreNetworkInterfacesOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkInterfacesOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkInterfacesOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkInterfacesOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkInterfacesOKUnmanaged) Get() (v CorePutCoreNetworkInterfacesOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkInterfacesOKUnmanaged) Or(d CorePutCoreNetworkInterfacesOKUnmanaged) CorePutCoreNetworkInterfacesOKUnmanaged {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -196250,6 +197366,51 @@ func (o NilCorePutCoreNetworkManagementOKPending) Or(d CorePutCoreNetworkManagem
 	return d
 }
 
+// NewNilCorePutCoreNetworkManagementOKUnmanaged returns new NilCorePutCoreNetworkManagementOKUnmanaged with value set to v.
+func NewNilCorePutCoreNetworkManagementOKUnmanaged(v CorePutCoreNetworkManagementOKUnmanaged) NilCorePutCoreNetworkManagementOKUnmanaged {
+	return NilCorePutCoreNetworkManagementOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkManagementOKUnmanaged is nullable CorePutCoreNetworkManagementOKUnmanaged.
+type NilCorePutCoreNetworkManagementOKUnmanaged struct {
+	Value CorePutCoreNetworkManagementOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkManagementOKUnmanaged) SetTo(v CorePutCoreNetworkManagementOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkManagementOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkManagementOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkManagementOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkManagementOKUnmanaged) Get() (v CorePutCoreNetworkManagementOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkManagementOKUnmanaged) Or(d CorePutCoreNetworkManagementOKUnmanaged) CorePutCoreNetworkManagementOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePutCoreNetworkNtpOKPending returns new NilCorePutCoreNetworkNtpOKPending with value set to v.
 func NewNilCorePutCoreNetworkNtpOKPending(v CorePutCoreNetworkNtpOKPending) NilCorePutCoreNetworkNtpOKPending {
 	return NilCorePutCoreNetworkNtpOKPending{
@@ -196295,6 +197456,51 @@ func (o NilCorePutCoreNetworkNtpOKPending) Or(d CorePutCoreNetworkNtpOKPending) 
 	return d
 }
 
+// NewNilCorePutCoreNetworkNtpOKUnmanaged returns new NilCorePutCoreNetworkNtpOKUnmanaged with value set to v.
+func NewNilCorePutCoreNetworkNtpOKUnmanaged(v CorePutCoreNetworkNtpOKUnmanaged) NilCorePutCoreNetworkNtpOKUnmanaged {
+	return NilCorePutCoreNetworkNtpOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkNtpOKUnmanaged is nullable CorePutCoreNetworkNtpOKUnmanaged.
+type NilCorePutCoreNetworkNtpOKUnmanaged struct {
+	Value CorePutCoreNetworkNtpOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkNtpOKUnmanaged) SetTo(v CorePutCoreNetworkNtpOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkNtpOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkNtpOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkNtpOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkNtpOKUnmanaged) Get() (v CorePutCoreNetworkNtpOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkNtpOKUnmanaged) Or(d CorePutCoreNetworkNtpOKUnmanaged) CorePutCoreNetworkNtpOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePutCoreNetworkSpanOKPending returns new NilCorePutCoreNetworkSpanOKPending with value set to v.
 func NewNilCorePutCoreNetworkSpanOKPending(v CorePutCoreNetworkSpanOKPending) NilCorePutCoreNetworkSpanOKPending {
 	return NilCorePutCoreNetworkSpanOKPending{
@@ -196334,6 +197540,51 @@ func (o NilCorePutCoreNetworkSpanOKPending) Get() (v CorePutCoreNetworkSpanOKPen
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePutCoreNetworkSpanOKPending) Or(d CorePutCoreNetworkSpanOKPending) CorePutCoreNetworkSpanOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkSpanOKUnmanaged returns new NilCorePutCoreNetworkSpanOKUnmanaged with value set to v.
+func NewNilCorePutCoreNetworkSpanOKUnmanaged(v CorePutCoreNetworkSpanOKUnmanaged) NilCorePutCoreNetworkSpanOKUnmanaged {
+	return NilCorePutCoreNetworkSpanOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkSpanOKUnmanaged is nullable CorePutCoreNetworkSpanOKUnmanaged.
+type NilCorePutCoreNetworkSpanOKUnmanaged struct {
+	Value CorePutCoreNetworkSpanOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkSpanOKUnmanaged) SetTo(v CorePutCoreNetworkSpanOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkSpanOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkSpanOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkSpanOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkSpanOKUnmanaged) Get() (v CorePutCoreNetworkSpanOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkSpanOKUnmanaged) Or(d CorePutCoreNetworkSpanOKUnmanaged) CorePutCoreNetworkSpanOKUnmanaged {
 	if v, ok := o.Get(); ok {
 		return v
 	}

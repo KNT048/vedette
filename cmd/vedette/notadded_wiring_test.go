@@ -1,8 +1,11 @@
 package main
 
 import (
+	"net/netip"
 	"testing"
+	"time"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/modules/findings"
 )
 
@@ -12,6 +15,12 @@ func TestWiringFindingsOfADeviceNotAddedYet(t *testing.T) {
 	t.Parallel()
 	s, cves, lldp := junosSwitch(t)
 	ctx := t.Context()
+	// The switch answers ARP at its address: the card confirmed there is its own Juniper card, so its LLDP announcement counts.
+	const base = "3c:8a:b0:9c:85:80"
+	if err := s.d.Inventory.Record(ctx, []observe.Observation{{AssetHint: observe.AssetHint{IP: netip.MustParseAddr("192.0.2.48"), MAC: base},
+		Field: observe.MAC, Value: base, Source: observe.Passive, Confidence: 0.9, SeenAt: time.Now().UTC()}}); err != nil {
+		t.Fatal(err)
+	}
 	lldp()
 	if n := s.nf("", ""); n != len(cves) {
 		t.Fatalf("%d findings for an unapproved device, want %d", n, len(cves))

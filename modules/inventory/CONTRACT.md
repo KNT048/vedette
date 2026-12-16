@@ -53,9 +53,16 @@ detail is in its doc comment.
 
 **Identity: one machine, one device**
 - **INV-29** A switch, router, access point or firewall seen only by MAC joins exactly one device with an address that does not
-  state otherwise (`sameDevice`). A card seen at an address of its own whose MAC is the chassis MAC such a join left on a device with
-  an address is that device's card (`chassisCard`): its address and MAC become one of the device's other addresses, and the
-  device's main address stays.
+  state otherwise (`sameDevice`): by the same host name, by the chassis MAC that is the base of the device's MAC block, or (rule (a))
+  by the management address it states (an LLDP or CDP address, INV-63) when that is the main address of a device whose card a sighting
+  confirmed there (`ip_mac`, INV-64) and that card has the IEEE maker of its own MAC. A card seen at an address of its own whose MAC is
+  the chassis MAC such a join left on a device with an address is that device's card (`chassisCard`): its address and MAC become one
+  of the device's other addresses, and the device's main address stays. A device without an address that claims an address a device
+  holds (a router's port announcing the router's address, the source of a CDP frame) is that device's card (`claimCard`) only when its
+  MAC is of that device's own block: the first five bytes of the card confirmed at its address, of its MAC or of a chassis mark;
+  any other MAC is recorded only. An address a device is about to take (an intended claim: an ARP probe, a DHCP request in the
+  selecting state) never joins: a new device of the same batch set to an address another device holds is an address conflict
+  between two machines, and both stay listed. `TestClaims_TheRouterIsOneDeviceInEveryOrder`, `TestClaims_AManagementAddressJoinsTheDeviceThatAnswersThere`.
 - **INV-31** Two rows with private (locally administered) MACs and the same specific host name are one machine (`sameMachine`).
 - **INV-35** An address is an attribute, never the identity: a device added by hand binds a sensor's MAC at its address only when
   that is a burned-in MAC, the address was confirmed by a person within 72 hours, and it is the first and only MAC seen there.
@@ -80,7 +87,8 @@ detail is in its doc comment.
   other). Where the card stays at the other address and the main address stops answering, the other becomes the main one once and
   the old one stays listed. A card seen at a new address later than that moved (DHCP), and the main address follows it; an agent,
   a device an agent is bound to and a private MAC follow their reports as before. Another MAC seen at an address of the main card
-  is another machine. A person can merge devices (preview first) and split an
+  is another machine. An address a device only states (INV-63) never moves an address and acts only on a device without one; a card
+  of one of the device's other addresses seen at its main address confirms it when the card is of the device's own block (INV-64). A person can merge devices (preview first) and split an
   address off into its own device. A person's merge of a device added by hand whose address no sensor ever confirmed takes the merged
   device's confirmed address as the main one and keeps the typed address as another address. A person's merge keeps what each merged device brought (`inv_merged_from`,
   `inv_merged_reading`): splitting off that device's interface gives it back with its id, its origin (a device added by hand
@@ -89,6 +97,28 @@ detail is in its doc comment.
   id and history), so its findings follow its software again; the kept device gets back its own name, and the type and OS a person
   set on it, when the merge changed them and nobody changed them since. The preview lists
   the type and OS rows also when only one device states them (the other's type as the rules guess it, or none).
+- **INV-63** (S-INV-3) **An address a device states about itself never moves an address.** The passive sensor sends three kinds by
+  MAC alone (`observe.SelfIP`: the device's own IP packet says it is at the address; `observe.StatedIP`: a frame states it, as an
+  LLDP or CDP management address does; `observe.IntendedIP`: the address the device is about to take, an ARP probe's target or a
+  DHCP request in the selecting state); any other source, a hint with an address, an agent or a device, or a value that is not an
+  address a host can hold (`observe.ClaimableAddr`: no link-local, multicast or reserved address) is refused at the boundary, and a claim of an address the box answers on is dropped (INV-17). A claim finds
+  the device by its MAC as a MAC observation does (a new device when none) and is stored in `inv_address_claim` (at most 16 per
+  device), never as an observation or a field. It acts only on a device without a main address: that device takes a free local
+  address it claims (self: confirmed, its MAC the card at the address; stated or intended: unconfirmed, no card), and a later binding at the
+  address (ARP, DHCP, a scan, an agent) takes it as from any device. On a device with an address, or an address another device holds
+  (main or other), or one outside the local networks, it is evidence only: the join rules read a self or stated one (INV-29) and the To review row of a
+  device without an address says why (`no_address`: the address it states and the device that holds it, one outside the local
+  networks, or only its card seen); such a device stays listed. A device that loses an address to a binding runs the join rules on
+  its self and stated claims in the same write (`withClaimants`). A main address only claimed is judged by the sweeps since the claim
+  (`sweptAwayAt`). `TestClaims_NeverMoveAnAddress`, `TestClaims_AFreeAddress`, `TestClaims_TheBoundary`, `TestClaims_ToReviewSaysWhy`,
+  `TestClaims_AProbeOfAHeldAddressKeepsTwoDevices`.
+- **INV-64** **The vendor-card checks read the card a sighting confirmed at the address, never a statement.** `inv_asset.ip_mac` is
+  the MAC whose sighting last confirmed the main address: set only by `confirmIP` and the confirming move of `claimIP` (a sighting
+  with a MAC of the device: its MAC or one of its other addresses'; one without a MAC leaves it), and by a card of one of the
+  device's other addresses seen at the main address when that card is of the device's own block (`anchored`). A new main address
+  clears it (trigger), as does its card leaving the device. `MatchInput`'s `MAC`, `matchView` and `syncStatedOS` read it: empty, no
+  LLDP statement is a software line (`lldpStated`). Selfcheck `inventory.ip_mac_is_the_devices_card`.
+  `TestClaims_TheCardCheckReadsTheConfirmedCard`, `TestClaims_ACardAtTheMainAddressConfirmsIt`.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
   rows change with the device or none do. A merge folds colliding rows instead of dropping them. A split names every software line of
@@ -223,7 +253,8 @@ detail is in its doc comment.
   `inventory.entry_cleaned` per entry, the device matched again. `TestEdit_ClaimsAreCheckedAgainstTheLine`,
   `TestCleanStoredClaims_DropsStrayPackageReleasesAndNamesLostAuthors`, `cmd/vedette/versionentry_matrix_test.go`.
 - **INV-42** nmap's OS guess is stored and shown but never matched, and is used only when nothing better names the OS.
-- **INV-44** What a device states about itself (LLDP on its own vendor's card, SNMP) ranks above a scan's guess.
+- **INV-44** What a device states about itself (LLDP on its own vendor's card, SNMP) ranks above a scan's guess. The card is the
+  one confirmed at its address (INV-64).
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
   the device.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,8 @@ import (
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
 
-var own = engineConfig{OwnMACs: []string{pktgen.Box.String()}, OwnIPs: []netip.Addr{pktgen.BoxIP}}
+// own is the box of the fixtures: its card holds 192.168.10.2/24, so the fixture hosts are on its link.
+var own = engineConfig{OwnMACs: []string{pktgen.Box.String()}, OwnIPs: []netip.Addr{pktgen.BoxIP}, OwnPrefixes: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}}
 
 // replay feeds a fixture through a fresh engine, the way the capture loop does.
 func replay(t testing.TB, name string, cfg engineConfig) *Engine {
@@ -79,8 +81,10 @@ func TestLANDiscoveryFixture(t *testing.T) {
 		printer + " hostname=hp-laser-3f @192.168.10.22 0.6",
 		printer + " kind=printer @192.168.10.22 0.5",
 		printer + " model=HP LaserJet Pro M404 @192.168.10.22 0.5",
+		printer + " self_ip=192.168.10.22 @ 0.9",           // its mDNS answer to 224.0.0.251, which no router forwards
 		router + " model=FRITZ!Box 7590 @192.168.10.1 0.5", // from a known SERVER layout, never the header itself
 		router + " kind=router @192.168.10.1 0.5",
+		router + " self_ip=192.168.10.1 @ 0.9", // its SSDP NOTIFY to the group, from its own on-link address
 		sw + " mac=" + sw + " @ 0.9",
 		sw + " hostname=SW-CORE-01 @ 0.7",
 		sw + " model=EX2300-24T @ 0.5", // the description itself never becomes a value
@@ -307,6 +311,8 @@ func TestMalformedFixtureIsCountedNeverFatal(t *testing.T) {
 	if len(metaOf(meta, MetaDNS))+len(metaOf(meta, MetaSNI))+len(metaOf(meta, MetaHTTP)) != 0 {
 		t.Errorf("broken packets produced names: %+v", meta) // their headers are fine, so flows are counted; nothing else
 	}
+	// the router's SSDP NOTIFY has a broken body but its IP header is fine: its address is self_ip, as its flow is counted
+	obs = slices.DeleteFunc(obs, func(o observe.Observation) bool { return o.Field == observe.SelfIP })
 	if len(obs) != 1 || obs[0].AssetHint.MAC != pktgen.PC.String() { // the valid ARP at the end
 		t.Errorf("the good packet after the bad ones: %+v", obs)
 	}

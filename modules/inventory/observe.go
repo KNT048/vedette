@@ -215,6 +215,15 @@ func (s *Service) checkOne(i int, o observe.Observation) (cleanObs, error) {
 	}
 	value := o.Value
 	switch o.Field {
+	case observe.SelfIP, observe.StatedIP, observe.IntendedIP: // an address a device states about itself (claimAddress): the passive sensor's, by MAC only
+		if o.Source != observe.Passive || mac == "" || ip.IsValid() || agent != "" || device != "" || from.IsValid() {
+			return cleanObs{}, invalid("observation %d: %s comes from the passive sensor with a MAC-only hint", i, o.Field)
+		}
+		a, ok := claimedAddr(value)
+		if !ok {
+			return cleanObs{}, invalid("observation %d: value is not a unicast IPv4 address", i)
+		}
+		value = a.String()
 	case observe.MAC:
 		m, ok := normMAC(value)
 		if !ok {
@@ -246,7 +255,8 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 	// foreign MAC says another machine took the address (ownedFilter).
 	if isBox := s.ownedFilter(ctx); isBox != nil {
 		clean = slices.DeleteFunc(clean, func(c cleanObs) bool {
-			if isBox(c.ip, c.mac) {
+			// a device's claim of an address the box answers on is dropped whoever claims it (INV-17): no claim names a decoy
+			if isBox(c.ip, c.mac) || c.claim() && isBox(netip.MustParseAddr(c.value), "") {
 				s.ownedHit.Add(1)
 				return true
 			}
@@ -362,7 +372,11 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 					return err
 				}
 			}
-			if err := insertPruned(ctx, tx, id, c.field, c.value, c.source, c.conf, c.seenAt); err != nil {
+			if c.claim() { // an address the device states is no attribute of it (claimAddress), never an observation
+				if err := s.claimAddress(ctx, tx, id, c); err != nil {
+					return err
+				}
+			} else if err := insertPruned(ctx, tx, id, c.field, c.value, c.source, c.conf, c.seenAt); err != nil {
 				return err
 			}
 			if c.mac != "" && c.field != "mac" { // the MAC that found the device is itself an observation
@@ -383,7 +397,13 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 			}
 		}
 		// A read of a device's own read address (AssetHint.Device) says nothing about which row is which machine: it never joins.
-		gone, joined, err := s.joinSame(ctx, tx, o, slices.DeleteFunc(slices.Clone(touched), func(id string) bool { return !evidence[id] }), created, before)
+		joinable := slices.DeleteFunc(slices.Clone(touched), func(id string) bool { return !evidence[id] })
+		// A device without an address that claims the address a device of the batch holds now runs the join rules too (rule (a),
+		// claimCard): the binding that put the holder there may come after the claim, and the claim may not be heard again soon.
+		if joinable, err = withClaimants(ctx, tx, joinable, touched); err != nil {
+			return err
+		}
+		gone, joined, err := s.joinSame(ctx, tx, o, joinable, created, before)
 		if err != nil {
 			return err
 		}
@@ -646,9 +666,9 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 				if err != nil {
 					return "", false, err
 				}
-				return hand, false, confirmIP(ctx, tx, hand, c.ip, c.source, c.seenAt)
+				return hand, false, confirmIP(ctx, tx, hand, c.ip, c.mac, c.source, c.seenAt)
 			}
-			return id, false, s.claimIP(ctx, tx, o, id, c.ip, c.source, c.seenAt)
+			return id, false, s.claimIP(ctx, tx, o, id, c.ip, c.mac, c.source, c.seenAt)
 		case !errors.Is(err, sql.ErrNoRows):
 			return "", false, fmt.Errorf("inventory: find device by MAC: %w", err)
 		}
@@ -705,7 +725,7 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 					s.staleLog(ctx, id, c, "", staleHandList)
 					return "", false, nil
 				}
-				return id, false, confirmIP(ctx, tx, id, c.ip, c.source, c.seenAt)
+				return id, false, confirmIP(ctx, tx, id, c.ip, c.mac, c.source, c.seenAt)
 			case fresh:
 				return id, false, nil
 			}
@@ -733,7 +753,7 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 					return "", false, err
 				}
 			}
-			return id, false, confirmIP(ctx, tx, id, c.ip, c.source, c.seenAt)
+			return id, false, confirmIP(ctx, tx, id, c.ip, c.mac, c.source, c.seenAt)
 		}
 	}
 	if c.list && c.agent == "" && c.mac == "" && c.card == "" && len(c.claims) == 0 {
@@ -748,7 +768,7 @@ func (s *Service) resolve(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, mac, kind, origin, approved, fragile, first_seen, last_seen) VALUES (?, ?, 'unknown', 'discovered', 0, 0, ?, ?)`, id, nullStr(c.mac), now, now); err != nil {
 		return "", false, fmt.Errorf("inventory: create device: %w", err)
 	}
-	return id, true, s.claimIP(ctx, tx, o, id, c.ip, c.source, c.seenAt)
+	return id, true, s.claimIP(ctx, tx, o, id, c.ip, c.mac, c.source, c.seenAt)
 }
 
 // handSeen records that a sighting put c's MAC at the address of a device added by hand and known by that address only (no MAC, no
@@ -942,9 +962,23 @@ func sweptAway(ctx context.Context, tx *sql.Tx, id, cutoff string) (bool, error)
 
 // sweptAwayAt is sweptAway for one of the device's other addresses at (INV-57): the same rules, with that address in place of the
 // device's main one. The zero at is the main address.
+//
+// A main address the device only claimed (claimAddress: stated, never confirmed) is judged by the sweeps since the device first
+// claimed it: a sweep before then could not have seen it there.
 func sweptAwayAt(ctx context.Context, tx *sql.Tx, id string, at netip.Addr, cutoff string) (bool, error) {
+	since := cutoff
+	if !at.IsValid() {
+		var claimed sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT min(c.first_seen) FROM inv_address_claim c JOIN inv_asset a ON a.id = c.asset_id AND a.ip = c.ip
+			WHERE a.id = ? AND a.ip_confirmed_at IS NULL`, id).Scan(&claimed); err != nil {
+			return false, fmt.Errorf("inventory: read the claimed address: %w", err)
+		}
+		if claimed.Valid && claimed.String > since {
+			since = claimed.String
+		}
+	}
 	var ran bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM inv_observation WHERE field = 'mac' AND source = 'nmap' AND seen_at >= ?)`, cutoff).Scan(&ran); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM inv_observation WHERE field = 'mac' AND source = 'nmap' AND seen_at >= ?)`, since).Scan(&ran); err != nil {
 		return false, fmt.Errorf("inventory: check the discovery sweep: %w", err)
 	}
 	if !ran {
@@ -1044,7 +1078,7 @@ func (s *Service) keyHit(ctx context.Context, tx *sql.Tx, o *outbox, c cleanObs)
 			return "", nil
 		}
 	}
-	if err := s.claimIP(ctx, tx, o, id, c.ip, string(observe.Agent), c.seenAt); err != nil {
+	if err := s.claimIP(ctx, tx, o, id, c.ip, c.mac, string(observe.Agent), c.seenAt); err != nil {
 		return "", err
 	}
 	return id, setAgentIP(ctx, tx, id, c.ip)
@@ -1160,7 +1194,7 @@ func (s *Service) AgentDevice(ctx context.Context, id string) (observe.AgentDevi
 // anything but an agent; a hand-added device bound to a MAC moves with that MAC (#829).
 // The device that lost the address, and id when it had another one, are recorded in o (readdress): the write announces them, so a
 // job holding the old address stops (#874).
-func (s *Service) claimIP(ctx context.Context, tx *sql.Tx, o *outbox, id string, ip netip.Addr, source, seenAt string) error {
+func (s *Service) claimIP(ctx context.Context, tx *sql.Tx, o *outbox, id string, ip netip.Addr, mac, source, seenAt string) error {
 	if !ip.IsValid() {
 		return nil
 	}
@@ -1173,7 +1207,7 @@ func (s *Service) claimIP(ctx context.Context, tx *sql.Tx, o *outbox, id string,
 		return nil
 	}
 	if cur.Valid && cur.String == ip.String() {
-		return confirmIP(ctx, tx, id, ip, source, seenAt)
+		return confirmIP(ctx, tx, id, ip, mac, source, seenAt)
 	}
 	x, ok, err := extraByIP(ctx, tx, ip.String())
 	if err != nil {
@@ -1236,7 +1270,13 @@ func (s *Service) claimIP(ctx context.Context, tx *sql.Tx, o *outbox, id string,
 	if err != nil {
 		return fmt.Errorf("inventory: set IP: %w", err)
 	}
-	if n, _ := res.RowsAffected(); n > 0 && cur.Valid { // it left its old address
+	n, _ := res.RowsAffected()
+	if n > 0 { // the sighting that moved the address confirmed it: its card is the one at the address now
+		if err := setIPMAC(ctx, tx, id, ip, mac); err != nil {
+			return err
+		}
+	}
+	if n > 0 && cur.Valid { // it left its old address
 		o.readdress(id)
 		if demoted != "" {
 			if old, err := netip.ParseAddr(cur.String); err == nil {
@@ -1284,11 +1324,28 @@ func secondAddress(ctx context.Context, tx *sql.Tx, id string, cur sql.NullStrin
 }
 
 // confirmIP records that a sighting by source tied the device to its address ip at seenAt (ipTrust); nothing when the device is
-// elsewhere. A source other than the device's agent also confirms an address the agent alone had reported (ip_agent_at).
-func confirmIP(ctx context.Context, tx *sql.Tx, id string, ip netip.Addr, source, seenAt string) error {
+// elsewhere. A source other than the device's agent also confirms an address the agent alone had reported (ip_agent_at). A sighting
+// with a MAC of the device (mac: its own, or one of its other addresses') makes that MAC the card at the address (setIPMAC); one
+// without a MAC leaves the card as it was.
+func confirmIP(ctx context.Context, tx *sql.Tx, id string, ip netip.Addr, mac, source, seenAt string) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip_confirmed_at = max(coalesce(ip_confirmed_at, ''), ?1),
 		ip_agent_at = CASE WHEN ?4 = 'agent' THEN ip_agent_at END WHERE id = ?2 AND ip = ?3`, seenAt, id, ip.String(), source); err != nil {
 		return fmt.Errorf("inventory: confirm the address: %w", err)
+	}
+	return setIPMAC(ctx, tx, id, ip, mac)
+}
+
+// setIPMAC records mac as the card a sighting saw device id answer with at its main address ip (inv_asset.ip_mac, which the
+// vendor-card checks of matching read): only a MAC of the device itself (its MAC or the MAC of one of its other addresses), never a
+// MAC only a frame stated. It runs after the write that set the address (the trigger inv_asset_ip_mac_follows_ip clears the card of
+// a new address). Nothing when mac is "" or the device is elsewhere.
+func setIPMAC(ctx context.Context, tx *sql.Tx, id string, ip netip.Addr, mac string) error {
+	if mac == "" || !ip.IsValid() {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip_mac = ?1 WHERE id = ?2 AND ip = ?3 AND ip_mac IS NOT ?1
+		AND (mac = ?1 OR EXISTS (SELECT 1 FROM inv_asset_address WHERE asset_id = ?2 AND mac = ?1))`, mac, id, ip.String()); err != nil {
+		return fmt.Errorf("inventory: record the card at the address: %w", err)
 	}
 	return nil
 }

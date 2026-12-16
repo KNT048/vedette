@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
 
@@ -97,14 +98,88 @@ func FuzzParseSSDP(f *testing.F) {
 }
 
 func FuzzParseLLDP(f *testing.F) {
-	seeds(f, l3(pktgen.LLDP(pktgen.Switch, pktgen.LLDPInfo{Chassis: pktgen.Switch, Port: "Gi1", SysName: "SW1", SysDesc: "OS", Caps: 20})))
+	seeds(f, l3(pktgen.LLDP(pktgen.Switch, pktgen.LLDPInfo{Chassis: pktgen.Switch, Port: "Gi1", SysName: "SW1", SysDesc: "OS", Caps: 20})),
+		l3(pktgen.LLDP(pktgen.Switch, pktgen.LLDPInfo{ChassisName: "WS-01", Port: "x", MgmtIPs: []netip.Addr{netip.MustParseAddr("fe80::1"), pktgen.RouterIP}})))
+	for _, b := range realFrames(f) {
+		if fr, err := parseEthernet(b); err == nil && fr.ethType == etherLLDP {
+			f.Add(fr.payload)
+		}
+	}
 	f.Fuzz(func(t *testing.T, b []byte) {
 		l, err := parseLLDP(b)
 		if err == nil && (len(l.sysName) > 255 || len(l.sysDesc) > 255 || !printable(l.sysName) || !printable(l.sysDesc)) {
 			t.Fatalf("out of bounds: %+v", l)
 		}
+		if err == nil && (l.chassisName != "" && !hostnameOK(l.chassisName) || l.mgmtIP.IsValid() && (!l.mgmtIP.Is4() || !UnicastIP(l.mgmtIP))) {
+			t.Fatalf("chassis name or management address out of shape: %+v", l)
+		}
 		if model, os := parseSysDesc(l.sysDesc); len(model) > maxBareDesc || len(os) > 64 || !printable(model) || !printable(os) {
 			t.Fatalf("description gave %q, %q", model, os)
+		}
+	})
+}
+
+func FuzzParseCDP(f *testing.F) {
+	seeds(f, cdpFrameOf(pktgen.Router, cdpTLV(cdpDeviceID, []byte("sw1")), cdpTLV(cdpAddresses, cdpAddrs(pktgen.RouterIP)))[14+len(cdpSNAP):])
+	for _, b := range realFrames(f) {
+		if fr, err := parseEthernet(b); err == nil && fr.ethType == etherCDP {
+			f.Add(fr.payload)
+		}
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		c, err := parseCDP(b)
+		if err != nil {
+			return
+		}
+		for _, s := range []string{c.deviceID, c.sysName, c.version, c.platform} {
+			if len(s) > 255 || !printable(s) {
+				t.Fatalf("text out of bounds: %+v", c)
+			}
+		}
+		if c.addr.IsValid() && (!c.addr.Is4() || !UnicastIP(c.addr)) {
+			t.Fatalf("address %v", c.addr)
+		}
+		for _, vendor := range []string{"", vendorMikroTik, vendorGrandstream + ", Inc."} {
+			model := cdpModel(c.platform, vendor)
+			dm, os := cdpOS(c.version, c.platform, vendor)
+			for _, v := range []string{model, dm, os} {
+				if len(v) > 80 || !printable(v) {
+					t.Fatalf("model %q / %q, os %q", model, dm, os)
+				}
+			}
+		}
+	})
+}
+
+func FuzzParseMNDP(f *testing.F) {
+	seeds(f, mndpOf(mndpTLV(mndpMAC, pktgen.Router[:]), mndpTLV(mndpIdentity, []byte("r1")), mndpTLV(mndpIPv4, pktgen.RouterIP.AsSlice())))
+	f.Add(realUDP(f, realRouterPort, mndpPort))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		m, err := parseMNDP(b)
+		if err != nil {
+			return
+		}
+		if len(m.identity) > 255 || len(m.version) > 255 || !printable(m.identity) || !printable(m.version) || (m.board != "" && !boardRE.MatchString(m.board)) {
+			t.Fatalf("text out of bounds: %+v", m)
+		}
+		if m.ipv4.IsValid() && !UnicastIP(m.ipv4) {
+			t.Fatalf("address %v", m.ipv4)
+		}
+		if v := routerOSVersion(m.version); len(v) > 20 {
+			t.Fatalf("version %q", v)
+		}
+	})
+}
+
+func FuzzParseBrowse(f *testing.F) {
+	seeds(f)
+	for _, src := range []string{realPC, realPCOther} {
+		f.Add(realUDP(f, src, browsePort))
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		a, err := parseBrowse(b)
+		if err == nil && a.name != "" && (!hostnameOK(a.name) || len(a.name) > 16) {
+			t.Fatalf("name %q", a.name)
 		}
 	})
 }
@@ -165,6 +240,9 @@ func FuzzEngineHandle(f *testing.F) {
 			f.Add(p.Data)
 		}
 	}
+	for _, b := range realFrames(f) {
+		f.Add(b)
+	}
 	f.Add([]byte{})
 	f.Fuzz(func(t *testing.T, b []byte) {
 		cfg := spanCfg(Filter{"port", "9"})
@@ -178,6 +256,9 @@ func FuzzEngineHandle(f *testing.F) {
 		for _, o := range obs {
 			if _, ok := parseMAC(o.AssetHint.MAC); !ok || len(o.Value) > maxValue || !printable(o.Value) || o.Confidence <= 0 || o.Confidence > 1 {
 				t.Fatalf("bad observation %+v", o)
+			}
+			if !UsefulValue(o.Field, o.Value) || observe.AddressField(o.Field) && o.AssetHint.IP.IsValid() {
+				t.Fatalf("an observation the backend would refuse: %+v", o)
 			}
 		}
 		for _, m := range meta {

@@ -347,13 +347,16 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) (received bool
 	}
 	var macs []string
 	var ips []netip.Addr
+	var nets []netip.Prefix
 	for _, i := range ifaces { // every card of the machine is "the box itself" (INV-6)
 		macs = append(macs, i.MAC)
 		for _, p := range i.Addresses {
 			ips = append(ips, p.Addr())
+			nets = append(nets, p) // and its networks are the box's link (Engine.onLink): a SPAN card has none, its sibling card has
 		}
 	}
-	eng, err := newEngine(engineConfig{Clock: r.clock, Span: st.Span, Extract: st.Extract, Filters: st.Filters, OwnMACs: macs, OwnIPs: ips, Devices: r.devices})
+	eng, err := newEngine(engineConfig{Clock: r.clock, Span: st.Span, Extract: st.Extract, Filters: st.Filters, OwnMACs: macs, OwnIPs: ips,
+		OwnPrefixes: nets, Devices: r.devices})
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", errBadFilters, err)
 	}

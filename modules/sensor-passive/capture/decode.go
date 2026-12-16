@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"net/netip"
@@ -24,6 +25,9 @@ const (
 	etherVLAN = 0x8100
 	etherQinQ = 0x88a8
 	etherLLDP = 0x88cc
+	// etherCDP is not an EtherType: parseEthernet gives it to an IEEE 802.3 frame (a length, not a type, after the addresses)
+	// that carries CDP in LLC/SNAP. A real EtherType is at least 0x0600, so the two never meet.
+	etherCDP = 0x0001
 
 	protoTCP = 6
 	protoUDP = 17
@@ -74,10 +78,33 @@ func parseEthernet(b []byte) (frame, error) {
 		et = binary.BigEndian.Uint16(b[off+2 : off+4])
 		off += 4
 	}
-	if et <= 1500 { // 802.3 length field: LLC frames carry nothing we read
-		return frame{}, errIgnore
+	if et <= 1500 { // 802.3 length field: of the LLC frames only CDP is read
+		return parseLLC(f, b[off:], int(et))
 	}
 	f.ethType, f.payload = et, b[off:]
+	return f, nil
+}
+
+// cdpDst is the multicast address CDP is sent to; cdpSNAP is the LLC/SNAP header of a CDP frame (DSAP AA, SSAP AA, UI, OUI
+// 00:00:0c, protocol 0x2000).
+var (
+	cdpDst  = mac{0x01, 0x00, 0x0c, 0xcc, 0xcc, 0xcc}
+	cdpSNAP = []byte{0xaa, 0xaa, 0x03, 0x00, 0x00, 0x0c, 0x20, 0x00}
+)
+
+// parseLLC reads an IEEE 802.3 frame whose length field says n bytes follow: a CDP frame gives the CDP PDU (etherCDP), anything
+// else is ignored. The frame may be padded past n (the minimum Ethernet size) or cut short by the capture; only n bytes are read.
+func parseLLC(f frame, b []byte, n int) (frame, error) {
+	if f.dst != cdpDst || len(b) < len(cdpSNAP) || !bytes.Equal(b[:len(cdpSNAP)], cdpSNAP) {
+		return frame{}, errIgnore
+	}
+	if n < len(cdpSNAP) {
+		return frame{}, malformed("llc: length shorter than its header")
+	}
+	if n < len(b) {
+		b = b[:n]
+	}
+	f.ethType, f.payload = etherCDP, b[len(cdpSNAP):]
 	return f, nil
 }
 

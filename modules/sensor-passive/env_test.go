@@ -281,6 +281,20 @@ func (c *countingSink) Record(ctx context.Context, obs []observe.Observation) er
 
 func (c *countingSink) count() int { c.mu.Lock(); defer c.mu.Unlock(); return len(c.got) }
 
+// attributes counts the observations about a device's attributes: the address claims a frame's IP header gives (self_ip,
+// stated_ip) are left out.
+func (c *countingSink) attributes() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, o := range c.got {
+		if !observe.AddressField(o.Field) {
+			n++
+		}
+	}
+	return n
+}
+
 type option func(*sp.Config, *env)
 
 // withClock starts the test clock at base; it then runs with real time, so the loop's flush and heartbeat

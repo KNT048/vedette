@@ -19,7 +19,7 @@ const (
 // device. So, as for the LLDP description (sysdesc.go), only a known layout that names the device gives a model, a short
 // token; any other header gives nothing.
 //
-// ponytail: three layouts (AVM FRITZ!, Sonos, Philips Hue bridge); a new one is one more row here with a test.
+// ponytail: four layouts (AVM FRITZ!, Sonos, Philips Hue bridge, HP iLO); a new one is one more row here with a test.
 var (
 	// "FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57", "FRITZ!Box Fon WLAN 7390 UPnP/1.0 AVM FRITZ!Box Fon WLAN 7390 84.06.85":
 	// the name is said twice, and only the same name twice counts.
@@ -28,14 +28,19 @@ var (
 	serverSonos = regexp.MustCompile(`^Linux UPnP/1\.0 Sonos/[0-9]{1,3}(?:\.[0-9]{1,3}){1,2}-[0-9]{1,8} \(([A-Z]{1,4}[0-9]{1,4}[A-Z]?)\)$`)
 	// "Hue/1.0 UPnP/1.0 IpBridge/1.48.0" (square bridge), "FreeRTOS/7.4.2 UPnP/1.0 IpBridge/1.15.0" (round bridge)
 	serverHue = regexp.MustCompile(`^(?:Hue/1\.0|FreeRTOS/[0-9]{1,2}(?:\.[0-9]{1,3}){1,2}) UPnP/1\.0 IpBridge/[0-9]{1,2}(?:\.[0-9]{1,3}){1,2}$`)
+	// "HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0": an HP server's management processor, its generation and its firmware.
+	serverILO = regexp.MustCompile(`^HP-iLO-([2-7])/([0-9]{1,2}\.[0-9]{2,3}) UPnP/1\.[01](?: HP-iLO/[0-9]{1,2}\.[0-9]{1,3})?$`)
 )
 
-// parseSSDPServer returns the model a known layout of an SSDP SERVER header states; "" for any other header.
-func parseSSDPServer(server string) string {
+// parseSSDPServer returns the model, and the firmware as an OS value, that a known layout of an SSDP SERVER header states; "" for
+// any other header. An iLO's firmware is written as the active scan writes the one its page states ("HPE iLO 4 firmware 2.77").
+func parseSSDPServer(server string) (model, os string) {
 	if len(server) > maxSSDPServer {
-		return ""
+		return "", ""
 	}
-	model := ""
+	if m := serverILO.FindStringSubmatch(server); m != nil {
+		return "iLO " + m[1], "HPE iLO " + m[1] + " firmware " + m[2]
+	}
 	if m := serverAVM.FindStringSubmatch(server); m != nil && m[1] == m[2] {
 		model = m[1]
 	} else if m := serverSonos.FindStringSubmatch(server); m != nil {
@@ -44,9 +49,9 @@ func parseSSDPServer(server string) string {
 		model = "Philips Hue Bridge"
 	}
 	if len(model) > maxSSDPModel {
-		return ""
+		return "", ""
 	}
-	return model
+	return model, ""
 }
 
 // ssdpMessage holds the headers read from an SSDP NOTIFY or search response. LOCATION is parsed for display

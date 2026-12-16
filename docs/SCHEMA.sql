@@ -863,7 +863,7 @@ CREATE TABLE "inv_asset" (
     first_seen     TEXT    NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen      TEXT    NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     approved_at    TEXT    CHECK (approved_at IS NULL OR approved_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
-, agent_key TEXT CHECK (agent_key IS NULL OR length(agent_key) BETWEEN 3 AND 81), agent_ip TEXT CHECK (agent_ip IS NULL OR length(agent_ip) BETWEEN 7 AND 15), ip_confirmed_at TEXT, user_name TEXT CHECK (user_name IS NULL OR length(user_name) BETWEEN 1 AND 64), scan_source TEXT CHECK (scan_source IN ('on', 'off')), snmp_source TEXT CHECK (snmp_source IN ('on', 'off')), agent_source TEXT CHECK (agent_source IN ('on', 'off')), ignored_at TEXT, review_earned_at TEXT, ip_agent_at TEXT);
+, agent_key TEXT CHECK (agent_key IS NULL OR length(agent_key) BETWEEN 3 AND 81), agent_ip TEXT CHECK (agent_ip IS NULL OR length(agent_ip) BETWEEN 7 AND 15), ip_confirmed_at TEXT, user_name TEXT CHECK (user_name IS NULL OR length(user_name) BETWEEN 1 AND 64), scan_source TEXT CHECK (scan_source IN ('on', 'off')), snmp_source TEXT CHECK (snmp_source IN ('on', 'off')), agent_source TEXT CHECK (agent_source IN ('on', 'off')), ignored_at TEXT, review_earned_at TEXT, ip_agent_at TEXT, ip_mac TEXT);
 
 CREATE TABLE inv_asset_address (
     id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
@@ -1006,6 +1006,45 @@ CREATE TABLE inv_merged_reading (
 ) WITHOUT ROWID;
 
 CREATE UNIQUE INDEX inv_software_install_uq ON inv_software (asset_id, product_key, line, install);
+
+CREATE TABLE inv_address_claim (
+    asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    ip         TEXT NOT NULL CHECK (length(ip) BETWEEN 7 AND 15),
+    kind       TEXT NOT NULL CHECK (kind IN ('self', 'stated', 'intended')),
+    source     TEXT NOT NULL CHECK (source IN ('passive')),
+    first_seen TEXT NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    last_seen  TEXT NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (asset_id, ip, kind)
+) WITHOUT ROWID;
+
+CREATE INDEX inv_address_claim_ip_ix ON inv_address_claim (ip);
+
+CREATE TRIGGER inv_asset_ip_mac_follows_ip AFTER UPDATE OF ip ON inv_asset
+WHEN NEW.ip IS NOT OLD.ip AND NEW.ip_mac IS NOT NULL
+BEGIN
+    UPDATE inv_asset SET ip_mac = NULL WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER inv_asset_ip_mac_follows_mac AFTER UPDATE OF mac ON inv_asset
+WHEN NEW.ip_mac IS NOT NULL AND NEW.ip_mac IS NOT NEW.mac
+  AND NOT EXISTS (SELECT 1 FROM inv_asset_address WHERE asset_id = NEW.id AND mac = NEW.ip_mac)
+BEGIN
+    UPDATE inv_asset SET ip_mac = NULL WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER inv_asset_ip_mac_row_gone AFTER DELETE ON inv_asset_address
+WHEN OLD.mac IS NOT NULL
+BEGIN
+    UPDATE inv_asset SET ip_mac = NULL WHERE id = OLD.asset_id AND ip_mac = OLD.mac AND mac IS NOT OLD.mac
+        AND NOT EXISTS (SELECT 1 FROM inv_asset_address WHERE asset_id = OLD.asset_id AND mac = OLD.mac);
+END;
+
+CREATE TRIGGER inv_asset_ip_mac_row_moved AFTER UPDATE OF mac, asset_id ON inv_asset_address
+WHEN OLD.mac IS NOT NULL AND (NEW.mac IS NOT OLD.mac OR NEW.asset_id IS NOT OLD.asset_id)
+BEGIN
+    UPDATE inv_asset SET ip_mac = NULL WHERE id = OLD.asset_id AND ip_mac = OLD.mac AND mac IS NOT OLD.mac
+        AND NOT EXISTS (SELECT 1 FROM inv_asset_address WHERE asset_id = OLD.asset_id AND mac = OLD.mac);
+END;
 
 -- module agent-intake
 

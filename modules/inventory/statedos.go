@@ -14,7 +14,8 @@ import (
 // description on Juniper's own card) is a software line of the device like any other (core/productid StatedOS): it has an id, a
 // history, findings and a fix, and no reader needs a made-up software row for it. Its reading has the instance "os" and the source
 // of the statement (snmp, or passive for LLDP). Vedette's own SNMP read of the device's address always counts; an LLDP statement
-// only when no SNMP answer reads one and the device's MAC is that OS vendor's card (lldpStated). When the device's own agent reports
+// only when no SNMP answer reads one and the card a sighting confirmed at the device's address (ip_mac, INV-64; never a MAC a frame
+// only stated) is that OS vendor's (lldpStated). When the device's own agent reports
 // another OS, the agent's reading wins and the statement is no line. While a person's OS stands (INV-41), it replaces the statement:
 // the line is the person's product and version (a reading of source manual, instance "os": the line's entry), or no line when the
 // person's OS is not a network OS.
@@ -23,7 +24,7 @@ import (
 // line moved.
 func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now string) (bool, error) {
 	var mac sql.NullString
-	if err := tx.QueryRowContext(ctx, `SELECT CASE WHEN ip IS NOT NULL THEN mac END FROM inv_asset WHERE id = ?`, assetID).Scan(&mac); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT ip_mac FROM inv_asset WHERE id = ?`, assetID).Scan(&mac); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
 		}

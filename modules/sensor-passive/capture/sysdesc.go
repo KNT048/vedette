@@ -11,8 +11,9 @@ import (
 // vendor's layout gives a model and an OS, each a short token; any other description gives nothing, except a
 // description that is one short token with a digit (a bare model name like "GS308T"), which is the model.
 //
-// ponytail: six layouts (Juniper, Cisco IOS/IOS XE, HP/Aruba ProCurve, MikroTik RouterOS, lldpd on Linux, and net-snmp's
-// uname layout on Linux); a new vendor is one more row here with a test.
+// ponytail: the layouts of Juniper, Cisco IOS/IOS XE, NX-OS, IOS XR and ASA, HP/Aruba ProCurve, MikroTik RouterOS (LLDP and SNMP),
+// SonicWall, Arista, NetScaler, lldpd on Linux and net-snmp's uname layout on Linux; a new vendor is one more row here with a
+// test that quotes a real description and where it was published.
 
 // maxBareDesc is the longest description taken as the model itself (one token, at least one digit).
 const maxBareDesc = 40
@@ -25,8 +26,27 @@ var (
 	descCisco = regexp.MustCompile(`^Cisco IOS Software( \[[A-Za-z0-9 .-]{1,30}\])?, ([A-Za-z0-9][A-Za-z0-9 /-]{0,39}?) Software \(([A-Za-z0-9_-]{1,40})\), Version ([0-9][A-Za-z0-9().]{0,30})`)
 	// "HP J9772A 2530-48G-PoE+ Switch, revision YA.16.04.0008, ROM …", "ProCurve J8692A Switch 3500yl-24G, revision K.15.18.0008, ROM …", "Aruba JL261A 2930F-24G-PoE+-4SFP Switch, revision WC.16.10.0011, …"
 	descAruba = regexp.MustCompile(`^(?:HP|HPE|Aruba|ProCurve) [A-Z]{1,2}[0-9]{3,5}[A-Z]? (?:Switch )?([A-Za-z0-9][A-Za-z0-9+-]{1,39})(?: Switch)?, revision ([A-Z]{1,3}\.[0-9][0-9.]{1,20})`)
-	// "MikroTik RouterOS 6.49.10 (long-term) CRS326-24G-2S+"
-	descMikroTik = regexp.MustCompile(`^MikroTik RouterOS ([0-9][0-9.]{0,15}(?:beta[0-9]{1,3}|rc[0-9]{1,3})?) \([a-z -]{1,20}\) ([A-Za-z0-9][A-Za-z0-9+-]{1,39})$`)
+	// RouterOS over LLDP: "<platform> RouterOS <version>[ (<channel>)][ <date> <time>] <board>". The platform is "MikroTik" unless
+	// the owner branded it: "MikroTik RouterOS 6.49.10 (long-term) CRS326-24G-2S+", "ISP RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS".
+	descRouterOS = regexp.MustCompile(`^[^ ]{1,32} RouterOS (` + routerOSVer + `)(?: \([a-z -]{1,20}\))?(?: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})? ([A-Za-z0-9][A-Za-z0-9+-]{1,39})$`)
+	// RouterOS over SNMP: "RouterOS <board>", newer releases add "<version> (<channel>)": "RouterOS CCR2004-1G-12S+2XS 7.24.2 (stable)".
+	descRouterOSSNMP = regexp.MustCompile(`^RouterOS ([A-Za-z0-9][A-Za-z0-9+-]{1,39})(?: (` + routerOSVer + `) \([a-z -]{1,20}\))?$`)
+	// "Cisco NX-OS(tm) Nexus9000 C9336C-FX2, Software (NXOS 64-bit), Version 10.2(3), RELEASE SOFTWARE …"; the first part is a model
+	// only in the "Nexus9000 <model>" form (else a family, "n5000", or an image name).
+	descNXOS      = regexp.MustCompile(`^Cisco NX-OS(?:\(tm\))? ([^,]{1,40}), Software \([^)]{1,40}\), Version ([0-9][A-Za-z0-9().]{0,30}),`)
+	descNexusName = regexp.MustCompile(`^Nexus[0-9]{4} ([A-Z0-9][A-Z0-9-]{1,30})$`)
+	// "Cisco IOS XR Software (Cisco ASR9K Series),  Version 6.6.3[Default] Copyright …"; the platform is a family, not a model.
+	descIOSXR = regexp.MustCompile(`^Cisco IOS XR Software \([^)]{1,40}\), {1,2}Version ([0-9]{1,2}(?:\.[0-9]{1,3}){1,3})(?:\[[A-Za-z0-9_-]{1,30}\])?(?:\s|$)`)
+	// "Cisco Adaptive Security Appliance Version 9.12(2)": no model.
+	descASA = regexp.MustCompile(`^Cisco Adaptive Security Appliance Version ([0-9]{1,2}\.[0-9]{1,2}\([0-9]{1,3}\)[0-9]{0,4})(?:\s|$)`)
+	// "SonicWALL TZ 570 (SonicOS 7.0.1-R1456)", "SonicWALL TZ 300 wireless-AC (SonicOS Enhanced 6.2.4.2-20n)", "SonicWALL NSv 270
+	// (SonicOSX 7.1.3-7015-R6965)".
+	descSonicWall = regexp.MustCompile(`^SonicW(?:ALL|all) ([A-Za-z0-9][A-Za-z0-9 -]{0,39}?) \(SonicOSX? (?:Enhanced )?([0-9]{1,2}(?:\.[0-9]{1,4}){2,4}(?:-[0-9A-Za-z]{1,12}){0,3})\)$`)
+	// "Arista Networks EOS version 4.28.6.1M running on an Arista Networks DCS-7050QX-32S"
+	descArista = regexp.MustCompile(`^Arista Networks EOS version ([0-9]{1,2}(?:\.[0-9]{1,3}){1,3}[A-Z]{0,2}) running on an Arista (?:Networks )?([A-Za-z0-9][A-Za-z0-9-]{1,39})$`)
+	// "NetScaler NS11.1: Build 51.26.nc, Date: Jan 31 2017, 00:12:01": release 11.1, build 51.26, written as Citrix names a
+	// release ("13.1-49.15").
+	descNetScaler = regexp.MustCompile(`^NetScaler NS([0-9]{1,2}\.[0-9]{1,2}): Build ([0-9]{1,3}\.[0-9]{1,3})(?:\.[a-z]{1,4})?,`)
 	// lldpd: "Ubuntu 22.04.3 LTS Linux 5.15.0-91-generic #101-Ubuntu SMP …"
 	descLinux = regexp.MustCompile(`^((?:Ubuntu|Debian GNU/Linux|Debian|Fedora Linux|Fedora|Rocky Linux|AlmaLinux|Red Hat Enterprise Linux|CentOS Stream|CentOS Linux|Alpine Linux|openSUSE Leap|Arch Linux|Raspbian GNU/Linux|OpenWrt) [0-9][A-Za-z0-9 .()-]{0,30}?) Linux [0-9][A-Za-z0-9._+-]{0,60} #`)
 	// net-snmp on Linux answers sysDescr with uname -a: "Linux gw-lab01 6.18.63-0-lts #1-Alpine SMP PREEMPT_DYNAMIC 2026-11-11 01:31:28
@@ -44,32 +64,82 @@ func ParseSysDesc(desc string) (model, os string) { return parseSysDesc(desc) }
 // parseSysDesc returns the model and OS that a known layout of an LLDP system description states; empty strings when
 // the description says neither in a form the box recognises.
 func parseSysDesc(desc string) (model, os string) {
-	if m := descJuniper.FindStringSubmatch(desc); m != nil {
-		return strings.ToUpper(m[1]), m[2]
-	}
-	if m := descCisco.FindStringSubmatch(desc); m != nil {
-		// IOS XE names its train in brackets ("[Denali]") and its image CAT9K_IOSXE or similar; classic IOS does neither.
-		if m[1] != "" || strings.Contains(strings.ToUpper(m[3]), "IOSXE") {
-			return "", "Cisco IOS XE " + m[4] // "Catalyst L3 Switch" is a family, not a model
-		}
-		return strings.TrimSpace(m[2]), "Cisco IOS " + m[4]
-	}
-	if m := descAruba.FindStringSubmatch(desc); m != nil {
-		return m[1], "ArubaOS-Switch " + m[2]
-	}
-	if m := descMikroTik.FindStringSubmatch(desc); m != nil {
-		return m[2], "RouterOS " + m[1]
-	}
-	if m := descLinux.FindStringSubmatch(desc); m != nil {
-		return "", strings.TrimSpace(m[1])
-	}
-	if m := descUname.FindStringSubmatch(desc); m != nil {
-		return "", unameOS(m[1], m[2])
+	if model, os, ok := sysDescLayout(desc); ok {
+		return model, os
 	}
 	if len(desc) <= maxBareDesc && descBare.MatchString(desc) && descDigit.MatchString(desc) {
 		return desc, ""
 	}
 	return "", ""
+}
+
+// sysDescLayout is parseSysDesc without the bare model: the model and OS a known vendor layout states, ok when one matched. A CDP
+// software version reads through it (a phone's load name is one token with digits, not a model).
+func sysDescLayout(desc string) (model, os string, ok bool) {
+	model, os, ok = sysDescVendor(desc)
+	if !ok {
+		model, os, ok = sysDescMore(desc)
+	}
+	return model, os, ok
+}
+
+func sysDescVendor(desc string) (model, os string, ok bool) {
+	if m := descJuniper.FindStringSubmatch(desc); m != nil {
+		return strings.ToUpper(m[1]), m[2], true
+	}
+	if m := descCisco.FindStringSubmatch(desc); m != nil {
+		// IOS XE names its train in brackets ("[Denali]") and its image CAT9K_IOSXE or similar; classic IOS does neither.
+		if m[1] != "" || strings.Contains(strings.ToUpper(m[3]), "IOSXE") {
+			return "", "Cisco IOS XE " + m[4], true // "Catalyst L3 Switch" is a family, not a model
+		}
+		return strings.TrimSpace(m[2]), "Cisco IOS " + m[4], true
+	}
+	if m := descAruba.FindStringSubmatch(desc); m != nil {
+		return m[1], "ArubaOS-Switch " + m[2], true
+	}
+	if m := descRouterOS.FindStringSubmatch(desc); m != nil {
+		return m[2], "RouterOS " + m[1], true
+	}
+	if m := descRouterOSSNMP.FindStringSubmatch(desc); m != nil {
+		if m[2] != "" {
+			return m[1], "RouterOS " + m[2], true
+		}
+		return m[1], "", true
+	}
+	if m := descLinux.FindStringSubmatch(desc); m != nil {
+		return "", strings.TrimSpace(m[1]), true
+	}
+	if m := descUname.FindStringSubmatch(desc); m != nil {
+		return "", unameOS(m[1], m[2]), true
+	}
+	return "", "", false
+}
+
+// sysDescMore holds the layouts of the vendors whose description names a release KEV lists products of (Cisco NX-OS, IOS XR and
+// ASA, SonicWall, Arista, NetScaler). Each string in the tests is a real device's description as published (the source is in the test).
+func sysDescMore(desc string) (model, os string, ok bool) {
+	if m := descNXOS.FindStringSubmatch(desc); m != nil {
+		if n := descNexusName.FindStringSubmatch(m[1]); n != nil {
+			model = n[1]
+		}
+		return model, "Cisco NX-OS " + m[2], true
+	}
+	if m := descIOSXR.FindStringSubmatch(desc); m != nil {
+		return "", "Cisco IOS XR " + m[1], true
+	}
+	if m := descASA.FindStringSubmatch(desc); m != nil {
+		return "", "Cisco ASA " + m[1], true
+	}
+	if m := descSonicWall.FindStringSubmatch(desc); m != nil {
+		return m[1], "SonicOS " + m[2], true
+	}
+	if m := descArista.FindStringSubmatch(desc); m != nil {
+		return m[2], "Arista EOS " + m[1], true
+	}
+	if m := descNetScaler.FindStringSubmatch(desc); m != nil {
+		return "", "NetScaler " + m[1] + "-" + m[2], true
+	}
+	return "", "", false
 }
 
 // unameDistros are the marks a distribution's kernel build leaves in uname's release and version, in order: the first that matches

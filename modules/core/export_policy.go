@@ -139,7 +139,7 @@ var exportPolicy = map[string]tablePolicy{
 	"ids_alert":              {export: "id source sid signature category priority src_ip dst_ip dst_port proto src_asset_id dst_asset_id first_ts last_ts count dedupe_key"},
 	"ids_alert_cve":          {export: "alert_id cve"},
 	"hp_trap_ips":            {export: "id name ip preset vendor enabled mac created_at enabled_at", json: "services"},
-	"inv_asset":              {export: "id ip mac hostname kind vendor model os vendor_obs_id model_obs_id os_obs_id kind_obs_id hostname_obs_id mac_obs_id origin approved approved_at fragile fragile_manual regular_scan first_scan_at suspicious is_box notes first_seen last_seen agent_key agent_ip ip_confirmed_at user_name scan_source snmp_source agent_source ignored_at review_earned_at ip_agent_at"},
+	"inv_asset":              {export: "id ip mac hostname kind vendor model os vendor_obs_id model_obs_id os_obs_id kind_obs_id hostname_obs_id mac_obs_id origin approved approved_at fragile fragile_manual regular_scan first_scan_at suspicious is_box notes first_seen last_seen agent_key agent_ip ip_confirmed_at user_name scan_source snmp_source agent_source ignored_at review_earned_at ip_agent_at ip_mac"},
 	"inv_observation":        {export: "id asset_id field value source confidence seen_at evidence first_seen"},
 	"inv_service":            {export: "id asset_id port proto name product version detail source confidence seen_at read_at addr_id"},
 	"inv_setting":            {export: "key updated_at updated_by", json: "value"},
@@ -152,6 +152,7 @@ var exportPolicy = map[string]tablePolicy{
 	"inv_separate":           {export: "a b decided_by decided_at"},                                  // pairs a person kept separate
 	"inv_hand_seen":          {export: "asset_id mac first_seen last_seen"},                          // #829: MACs seen at a hand-added device's address
 	"inv_asset_address":      {export: "id asset_id ip mac source first_seen last_seen main_card"},   // a device's addresses besides its main one
+	"inv_address_claim":      {export: "asset_id ip kind source first_seen last_seen"},               // addresses a device states about itself
 	"inv_merged_from":        {export: "asset_id from_id ip mac user_name merged_at", json: "facts"}, // what a person's merge took in, for Split off
 	"inv_merged_reading":     {export: "asset_id from_id software_id product_key line source instance shared"},
 	"mit_ai_output":          {export: "finding_id skill model profile created_at activity_id", json: "payload"},

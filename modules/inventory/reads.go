@@ -713,6 +713,13 @@ func (s *Service) DevicesPage(ctx context.Context, f DeviceFilter) (DeviceList, 
 		cores[i] = &l.Items[i].AssetCore
 	}
 	s.addGuesses(ctx, cores)
+	why, err := noAddresses(ctx, s.db.Reader(), l.Items)
+	if err != nil {
+		return l, err
+	}
+	for i := range l.Items {
+		l.Items[i].noAddress = why[l.Items[i].ID]
+	}
 	return l, nil
 }
 

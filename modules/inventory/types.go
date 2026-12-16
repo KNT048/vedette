@@ -330,6 +330,8 @@ type Device struct {
 	// observedHW is the maker and model the observations give, before a declared OS row fills them (fillDeclaredHardware): the naming rule
 	// reads these, as Names does, so a device is named alike on every page. nil on a Device not read by loadDevices.
 	observedHW *[2]string
+	// noAddress says why a device a sensor found has no address (noAddresses); set by DevicesPage only, nil otherwise.
+	noAddress *NoAddress
 }
 
 // DetailAsset is the asset of a device detail.

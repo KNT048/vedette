@@ -62,11 +62,11 @@ func TestIdentifySNMP(t *testing.T) {
 		},
 		"mikrotik: sysDescr names the board, MIKROTIK-MIB mtxrLicVersion the RouterOS version (review r1 M3 of #919)": {
 			sensorlink.SNMPValues{SysDescr: "RouterOS RB4011iGS+", SysObjectID: ".1.3.6.1.4.1.14988.1", SysName: "gw1", OSVersion: "6.49.10"},
-			SNMPFacts{Vendor: "MikroTik", OS: "RouterOS 6.49.10", Hostname: "gw1"},
+			SNMPFacts{Vendor: "MikroTik", Model: "RB4011iGS+", OS: "RouterOS 6.49.10", Hostname: "gw1"},
 		},
 		"mikrotik: a release candidate with its channel": {
 			sensorlink.SNMPValues{SysDescr: "RouterOS CRS326-24G-2S+", SysObjectID: ".1.3.6.1.4.1.14988.1", OSVersion: "7.14rc1 (testing)"},
-			SNMPFacts{Vendor: "MikroTik", OS: "RouterOS 7.14rc1"},
+			SNMPFacts{Vendor: "MikroTik", Model: "CRS326-24G-2S+", OS: "RouterOS 7.14rc1"},
 		},
 		"mikrotik: a version object that is not a version": {
 			sensorlink.SNMPValues{SysObjectID: ".1.3.6.1.4.1.14988.1", OSVersion: "6.49.10; FortiOS 7.0.1"},

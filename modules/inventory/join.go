@@ -31,10 +31,14 @@ var netGear = []string{"switch", "router", "ap", "firewall"}
 // sameDevice finds the device a device seen without an address is part of: a switch heard by LLDP under its chassis
 // MAC is the device that answers ARP and scans on its management address under another MAC of the same chassis. From strongest:
 // (b) the same host name (LLDP system name), not a default name, on a device whose MAC shares the first four bytes; (c) the chassis
-// MAC is the base of a block that holds the other device's MAC: same first five bytes, within chassisBlock above. Rule (a), the LLDP
-// management address, waits for the sensor protocol to carry it. Only a discovered device with a MAC, no IP and a network
-// kind joins; only into a device with an IP that is not the box, whose name, model and OS (as stated, not guessed by a scan) do not
-// differ from its own, and that holds no chassis mark of another MAC; and only when exactly one device fits. "" when none fits.
+// MAC is the base of a block that holds the other device's MAC: same first five bytes, within chassisBlock above; (a) the management
+// address the device states (an LLDP management address, a CDP address: a stated claim, claimAddress) is the main address of a device
+// whose card a sighting confirmed there (ip_mac), and that card has the same IEEE maker as this device's MAC (a frame can state any
+// address, so a chassis mark is only ever the maker's of the device's own card). Only a discovered device with a MAC, no IP and a
+// network kind joins; only into a device with an IP that is not the box, whose name, model and OS (as stated, not guessed by a scan) do
+// not differ from its own, and that holds no chassis mark of another MAC (rule (a): of another MAC outside this one's block of five
+// bytes, so a router heard under a port MAC first and its chassis MAC later is still one device); and only when exactly one device
+// fits. "" when none fits.
 func sameDevice(ctx context.Context, tx *sql.Tx, id string) (into, why string, err error) {
 	var ip, mac sql.NullString
 	var origin string
@@ -55,10 +59,15 @@ func sameDevice(ctx context.Context, tx *sql.Tx, id string) (into, why string, e
 	if !slices.Contains(netGear, devicetypes.ActsAs(own["kind"])) {
 		return "", "", nil
 	}
-	// fits keeps the candidates that state nothing against this device and carry no other chassis.
-	fits := func(q string, args ...any) ([]string, error) {
+	// fits keeps the candidates that state nothing against this device and carry no other chassis (block: none outside this MAC's
+	// block of five bytes).
+	fits := func(block bool, q string, args ...any) ([]string, error) {
+		other := `o.value <> ?`
+		if block {
+			other = `substr(o.value, 1, 14) <> substr(?, 1, 14)`
+		}
 		ids, err := candidates(ctx, tx, q+` AND ip IS NOT NULL AND is_box = 0 AND NOT EXISTS (SELECT 1 FROM inv_observation o
-			WHERE o.asset_id = inv_asset.id AND o.field = 'mac' AND o.evidence = ? AND o.value <> ?)`, append(args, chassisEvidence, mac.String)...)
+			WHERE o.asset_id = inv_asset.id AND o.field = 'mac' AND o.evidence = ? AND `+other+`)`, append(args, chassisEvidence, mac.String)...)
 		if err != nil {
 			return nil, err
 		}
@@ -72,7 +81,7 @@ func sameDevice(ctx context.Context, tx *sql.Tx, id string) (into, why string, e
 		return ids, err
 	}
 	if h := own["hostname"]; h != "" && !slices.Contains(defaultNames, strings.ToLower(h)) {
-		ids, err := fits(`SELECT id FROM inv_asset WHERE lower(hostname) = lower(?) AND substr(mac, 1, 11) = ?`, h, mac.String[:11])
+		ids, err := fits(false, `SELECT id FROM inv_asset WHERE lower(hostname) = lower(?) AND substr(mac, 1, 11) = ?`, h, mac.String[:11])
 		if err != nil {
 			return "", "", err
 		}
@@ -80,7 +89,7 @@ func sameDevice(ctx context.Context, tx *sql.Tx, id string) (into, why string, e
 			return ids[0], "the same name " + h, nil
 		}
 	}
-	ids, err := fits(`SELECT id FROM inv_asset WHERE substr(mac, 1, 14) = ? AND mac <> ?`, mac.String[:14], mac.String)
+	ids, err := fits(false, `SELECT id FROM inv_asset WHERE substr(mac, 1, 14) = ? AND mac <> ?`, mac.String[:14], mac.String)
 	if err != nil {
 		return "", "", err
 	}
@@ -95,6 +104,24 @@ func sameDevice(ctx context.Context, tx *sql.Tx, id string) (into, why string, e
 	})
 	if len(ids) == 1 {
 		return ids[0], "its chassis MAC " + mac.String + " is the base of the MAC block", nil
+	}
+	if ids, err = fits(true, `SELECT id FROM inv_asset WHERE ip_mac IS NOT NULL AND id <> ? AND ip IN (SELECT ip FROM inv_address_claim WHERE asset_id = ? AND kind = ?)`,
+		id, id, claimStated); err != nil {
+		return "", "", err
+	}
+	ids = slices.DeleteFunc(ids, func(other string) bool {
+		var card string
+		if tx.QueryRowContext(ctx, `SELECT ip_mac FROM inv_asset WHERE id = ?`, other).Scan(&card) != nil {
+			return true
+		}
+		return !sameMaker(card, mac.String)
+	})
+	if len(ids) == 1 {
+		var at string
+		if err := tx.QueryRowContext(ctx, `SELECT ip FROM inv_asset WHERE id = ?`, ids[0]).Scan(&at); err != nil {
+			return "", "", fmt.Errorf("inventory: read device: %w", err)
+		}
+		return ids[0], "it states its management address " + at + ", where this device answers", nil
 	}
 	return "", "", nil
 }
@@ -313,6 +340,8 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 		`UPDATE inv_software SET asset_id = ?1 WHERE asset_id = ?2`,       // the rows both held are folded already
 		`UPDATE inv_software_event SET asset_id = ?1 WHERE asset_id = ?2`, // the software history follows the device
 		`UPDATE inv_service SET asset_id = ?1 WHERE asset_id = ?2`,
+		// the addresses it states are the kept device's (one row each: into's own stays, the rest go with from)
+		`UPDATE OR IGNORE inv_address_claim SET asset_id = ?1 WHERE asset_id = ?2`,
 		// a notice a person dismissed stays dismissed (INV-47); one both dismissed is the same decision, into's row stays
 		`UPDATE OR IGNORE inv_detected_keep SET asset_id = ?1 WHERE asset_id = ?2`,
 		`UPDATE inv_asset SET
@@ -616,6 +645,14 @@ func sameAs(ctx context.Context, tx *sql.Tx, id string, now time.Time) (from, in
 		}
 	}
 	if into, why, err = chassisCard(ctx, tx, id); err != nil {
+		return "", "", "", 0, err
+	}
+	if into != "" {
+		if apart, err := keptApart(ctx, tx, id, into); err != nil || !apart {
+			return id, into, why, joinCard, err
+		}
+	}
+	if into, why, err = claimCard(ctx, tx, id); err != nil {
 		return "", "", "", 0, err
 	}
 	if into != "" {

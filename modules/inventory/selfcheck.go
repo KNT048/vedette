@@ -42,6 +42,13 @@ func init() {
 				AND NOT EXISTS (SELECT 1 FROM inv_asset_address x WHERE x.id = r.addr_id AND x.asset_id = w.asset_id))
 			+ (SELECT count(*) FROM inv_service s WHERE s.addr_id <> '' AND NOT EXISTS (SELECT 1 FROM inv_asset_address x WHERE x.id = s.addr_id AND x.asset_id = s.asset_id))`,
 	})
+	// The card confirmed at a device's address (ip_mac, INV-64) is one of the device's own cards, its MAC or the MAC of one of its other
+	// addresses, and only while the device has an address: the vendor-card checks of matching never read another device's card.
+	selfcheck.Register(selfcheck.Invariant{
+		Name: "inventory.ip_mac_is_the_devices_card",
+		Query: `SELECT count(*) FROM inv_asset a WHERE a.ip_mac IS NOT NULL AND (a.ip IS NULL OR (a.ip_mac IS NOT a.mac
+			AND NOT EXISTS (SELECT 1 FROM inv_asset_address x WHERE x.asset_id = a.id AND x.mac = a.ip_mac)))`,
+	})
 	// A present line has a reading (a source's or a person's entry).
 	selfcheck.Register(selfcheck.Invariant{
 		Name:  "inventory.present_line_has_a_reading",

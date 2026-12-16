@@ -133,6 +133,14 @@ export const DeviceRisk = z.object({
   code: z.enum(DEVICE_STATUSES),
   count: z.number().int().min(1).describe('An open status: open findings of the device at that status ("2 exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device'),
 }).describe('The device\'s badge (findings\' device status): null when it has none, for the Vedette box itself, and while the findings module is off')
+/** Why a device a sensor found has no address yet, from the addresses it states about itself on the wire (an LLDP or CDP management
+ * address, a MikroTik announcement). A stated address never moves an address another device holds: the row says so instead. */
+export const NoAddress = z.object({
+  reason: z.enum(['none', 'held', 'not_local']).describe('none: it states no address, only its network card was seen; held: it states an address another device holds (ip, holder_id, holder_name); not_local: it states an address outside the local networks (ip)'),
+  ip: z.string().optional().describe('The address it states; absent for none'),
+  holder_id: z.string().optional().describe('held: the device that holds the address'),
+  holder_name: z.string().optional().describe('held: that device\'s name, as every page names it'),
+})
 /** A software name of the Devices search's software: suggestions, with the number of devices that run it. */
 export const SoftwareName = z.object({ name: z.string(), count: z.number().int().min(1).describe('Devices with a software line of this name') })
 export const DeviceRow = Asset.omit({ software: true, services: true }).extend(ScanInfo.shape).extend({
@@ -145,6 +153,7 @@ export const DeviceRow = Asset.omit({ software: true, services: true }).extend(S
   findings_count: z.number().int().describe('Number of findings attached to the device; deleting the device also deletes these findings'),
   risk: DeviceRisk.nullable(),
   summary: z.object({ source: ObsSource, confidence }).nullable().describe('Source of the most trusted value; confidence is that of the weakest value'),
+  no_address: NoAddress.optional().describe('Why a device a sensor found has no address; absent for a device with one, one added by hand, and the box'),
 })
 /** #849: the filters of the Devices search; all optional, ANDed; each list ORs its values. counts stay over the whole inventory. */
 export const DevicesQuery = z.object({

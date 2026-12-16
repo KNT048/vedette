@@ -73297,6 +73297,37 @@
                               }
                             ],
                             "description": "Source of the most trusted value; confidence is that of the weakest value"
+                          },
+                          "no_address": {
+                            "description": "Why a device a sensor found has no address; absent for a device with one, one added by hand, and the box",
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "none",
+                                  "held",
+                                  "not_local"
+                                ],
+                                "description": "none: it states no address, only its network card was seen; held: it states an address another device holds (ip, holder_id, holder_name); not_local: it states an address outside the local networks (ip)"
+                              },
+                              "ip": {
+                                "description": "The address it states; absent for none",
+                                "type": "string"
+                              },
+                              "holder_id": {
+                                "description": "held: the device that holds the address",
+                                "type": "string"
+                              },
+                              "holder_name": {
+                                "description": "held: that device's name, as every page names it",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reason"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [

@@ -172930,10 +172930,13 @@ type InventoryGetInventoryDevicesOKItemsItem struct {
 	Model           NilInventoryGetInventoryDevicesOKItemsItemModel              `json:"model"`
 	// The name a person gave the device in Vedette (PATCH name): it wins over every other name on every
 	// page; null = the default name (the naming rule).
-	Name   NilString                                     `json:"name"`
-	Notes  OptString                                     `json:"notes"`
-	Origin InventoryGetInventoryDevicesOKItemsItemOrigin `json:"origin"`
-	Os     NilInventoryGetInventoryDevicesOKItemsItemOs  `json:"os"`
+	Name NilString `json:"name"`
+	// Why a device a sensor found has no address; absent for a device with one, one added by hand, and the
+	// box.
+	NoAddress OptInventoryGetInventoryDevicesOKItemsItemNoAddress `json:"no_address"`
+	Notes     OptString                                           `json:"notes"`
+	Origin    InventoryGetInventoryDevicesOKItemsItemOrigin       `json:"origin"`
+	Os        NilInventoryGetInventoryDevicesOKItemsItemOs        `json:"os"`
 	// The MAC is a private (randomised) address the device picks for itself and changes (locally
 	// administered, not a stable virtual prefix such as QEMU/KVM, Docker or VirtualBox).
 	PrivateMAC bool `json:"private_mac"`
@@ -173071,6 +173074,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) GetModel() NilInventoryGetInve
 // GetName returns the value of Name.
 func (s *InventoryGetInventoryDevicesOKItemsItem) GetName() NilString {
 	return s.Name
+}
+
+// GetNoAddress returns the value of NoAddress.
+func (s *InventoryGetInventoryDevicesOKItemsItem) GetNoAddress() OptInventoryGetInventoryDevicesOKItemsItemNoAddress {
+	return s.NoAddress
 }
 
 // GetNotes returns the value of Notes.
@@ -173256,6 +173264,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) SetModel(val NilInventoryGetIn
 // SetName sets the value of Name.
 func (s *InventoryGetInventoryDevicesOKItemsItem) SetName(val NilString) {
 	s.Name = val
+}
+
+// SetNoAddress sets the value of NoAddress.
+func (s *InventoryGetInventoryDevicesOKItemsItem) SetNoAddress(val OptInventoryGetInventoryDevicesOKItemsItemNoAddress) {
+	s.NoAddress = val
 }
 
 // SetNotes sets the value of Notes.
@@ -175897,6 +175910,112 @@ func (s *InventoryGetInventoryDevicesOKItemsItemModelSource) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemModelSourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemModelSourceScan
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Why a device a sensor found has no address; absent for a device with one, one added by hand, and the
+// box.
+type InventoryGetInventoryDevicesOKItemsItemNoAddress struct {
+	// Held: the device that holds the address.
+	HolderID OptString `json:"holder_id"`
+	// Held: that device's name, as every page names it.
+	HolderName OptString `json:"holder_name"`
+	// The address it states; absent for none.
+	IP OptString `json:"ip"`
+	// None: it states no address, only its network card was seen; held: it states an address another
+	// device holds (ip, holder_id, holder_name); not_local: it states an address outside the local
+	// networks (ip).
+	Reason InventoryGetInventoryDevicesOKItemsItemNoAddressReason `json:"reason"`
+}
+
+// GetHolderID returns the value of HolderID.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) GetHolderID() OptString {
+	return s.HolderID
+}
+
+// GetHolderName returns the value of HolderName.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) GetHolderName() OptString {
+	return s.HolderName
+}
+
+// GetIP returns the value of IP.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) GetIP() OptString {
+	return s.IP
+}
+
+// GetReason returns the value of Reason.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) GetReason() InventoryGetInventoryDevicesOKItemsItemNoAddressReason {
+	return s.Reason
+}
+
+// SetHolderID sets the value of HolderID.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) SetHolderID(val OptString) {
+	s.HolderID = val
+}
+
+// SetHolderName sets the value of HolderName.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) SetHolderName(val OptString) {
+	s.HolderName = val
+}
+
+// SetIP sets the value of IP.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) SetIP(val OptString) {
+	s.IP = val
+}
+
+// SetReason sets the value of Reason.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) SetReason(val InventoryGetInventoryDevicesOKItemsItemNoAddressReason) {
+	s.Reason = val
+}
+
+// None: it states no address, only its network card was seen; held: it states an address another
+// device holds (ip, holder_id, holder_name); not_local: it states an address outside the local
+// networks (ip).
+type InventoryGetInventoryDevicesOKItemsItemNoAddressReason string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNone     InventoryGetInventoryDevicesOKItemsItemNoAddressReason = "none"
+	InventoryGetInventoryDevicesOKItemsItemNoAddressReasonHeld     InventoryGetInventoryDevicesOKItemsItemNoAddressReason = "held"
+	InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNotLocal InventoryGetInventoryDevicesOKItemsItemNoAddressReason = "not_local"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemNoAddressReason values.
+func (InventoryGetInventoryDevicesOKItemsItemNoAddressReason) AllValues() []InventoryGetInventoryDevicesOKItemsItemNoAddressReason {
+	return []InventoryGetInventoryDevicesOKItemsItemNoAddressReason{
+		InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNone,
+		InventoryGetInventoryDevicesOKItemsItemNoAddressReasonHeld,
+		InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNotLocal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemNoAddressReason) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNone:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemNoAddressReasonHeld:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNotLocal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddressReason) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemNoAddressReason(data) {
+	case InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNone:
+		*s = InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNone
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemNoAddressReasonHeld:
+		*s = InventoryGetInventoryDevicesOKItemsItemNoAddressReasonHeld
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNotLocal:
+		*s = InventoryGetInventoryDevicesOKItemsItemNoAddressReasonNotLocal
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -239041,6 +239160,52 @@ func (o OptInventoryGetInventoryDevicesOKItemsItemModelBasis) Get() (v Inventory
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryGetInventoryDevicesOKItemsItemModelBasis) Or(d InventoryGetInventoryDevicesOKItemsItemModelBasis) InventoryGetInventoryDevicesOKItemsItemModelBasis {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemNoAddress returns new OptInventoryGetInventoryDevicesOKItemsItemNoAddress with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemNoAddress(v InventoryGetInventoryDevicesOKItemsItemNoAddress) OptInventoryGetInventoryDevicesOKItemsItemNoAddress {
+	return OptInventoryGetInventoryDevicesOKItemsItemNoAddress{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemNoAddress is optional InventoryGetInventoryDevicesOKItemsItemNoAddress.
+type OptInventoryGetInventoryDevicesOKItemsItemNoAddress struct {
+	Value InventoryGetInventoryDevicesOKItemsItemNoAddress
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemNoAddress was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemNoAddress) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemNoAddress) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemNoAddress
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemNoAddress) SetTo(v InventoryGetInventoryDevicesOKItemsItemNoAddress) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemNoAddress) Get() (v InventoryGetInventoryDevicesOKItemsItemNoAddress, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemNoAddress) Or(d InventoryGetInventoryDevicesOKItemsItemNoAddress) InventoryGetInventoryDevicesOKItemsItemNoAddress {
 	if v, ok := o.Get(); ok {
 		return v
 	}

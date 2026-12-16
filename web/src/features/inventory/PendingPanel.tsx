@@ -25,6 +25,20 @@ import { TextAction } from '@/components/common/TextLink'
 import { RiskMarker } from './RiskMarker'
 import { errorText } from '@/lib/errorText'
 
+/** Why a device a sensor found has no address yet (contract NoAddress, inventory INV-63): the address it states that another device
+ *  holds, one outside the local networks, or only its network card seen. The row has no address to show, so this is said once. */
+export function NoAddressLine({ n }: { n: NonNullable<DeviceRow['no_address']> }) {
+  const { t } = useTranslation('inventory')
+  switch (n.reason) {
+    case 'held':
+      return <span data-testid="no-address">{t('pending.noAddressHeld', { ip: n.ip, name: n.holder_name })}</span>
+    case 'not_local':
+      return <span data-testid="no-address">{t('pending.noAddressNotLocal', { ip: n.ip })}</span>
+    default:
+      return <span data-testid="no-address">{t('pending.noAddressNone')}</span>
+  }
+}
+
 function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
   const { t } = useTranslation('inventory')
   const can = useCan('operator')
@@ -42,7 +56,7 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
       badges={<><RiskMarker id={d.id} risk={d.risk} />{d.suspicious ? <Chip tone="warn">{t('chip.suspicious')}</Chip> : null}</>}
       meta={[
         `${[d.ip, d.mac, kindLabel(d.kind)].filter((x) => x && x !== '—').join(', ')}. ${t('pending.firstSeen', { when: fmtRelative(d.first_seen) })}`,
-        <SameHint key="same" id={d.id} others={sameAs} />,
+        d.no_address || sameAs.length ? <span key="why" className="contents">{d.no_address ? <NoAddressLine n={d.no_address} /> : null}<SameHint id={d.id} others={sameAs} /></span> : null,
       ]}
       // mutateAsync: the row leaves this list when the list reloads, which would drop a mutate() callback and its toast (the toast links the device).
       actions={<>

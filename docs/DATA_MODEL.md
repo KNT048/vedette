@@ -35,6 +35,7 @@ erDiagram
   feeds_cve ||--o{ feeds_cve_ref : "references"
   feeds_cve ||--o{ feeds_kev : "exploited-list entry"
   inv_asset ||--o{ inv_asset_address : "other addresses"
+  inv_asset ||--o{ inv_address_claim : "addresses it states"
   inv_asset ||--o{ inv_observation : "what sources said"
   inv_asset ||--o{ inv_service : "open ports"
   inv_asset ||--o{ inv_software : "software lines"
@@ -114,6 +115,7 @@ The read model of one CVE is `feeds.Brief`.
 |---|---|
 | `inv_asset` | One row per device: its main address, the current value of each identity field (resolved from observations, section 5.1), flags a person sets (added, fragile, regular scan) and the per-device source switches (`scan_source`, `snmp_source`, `agent_source`). |
 | `inv_asset_address` | The other addresses a device answers on (interfaces, Wi-Fi and Ethernet). An address belongs to one device. |
+| `inv_address_claim` | The addresses a device states about itself on the wire (its own announcement, `self`; an LLDP or CDP management address, `stated`). A claim never moves an address: a device without one takes a free local address it claims, and the rest is evidence for the join rules and the To review row. `inv_asset.ip_mac` is the card a sighting confirmed at the main address, which the vendor-card checks of matching read. |
 | `inv_observation` | What each source said about a device field. Append-only except that an exact repeat moves `seen_at`. |
 | `inv_service` | Open ports and what answered on them, per source and address. Kept 90 days after no source reports them. |
 | `inv_software` | One row per installed software line of a device: one product (`core/productid` key), or one release train of a product whose trains install side by side (`line`), and one installation of it (`install`: the distribution's own build, a vendor repository's, a copy outside any package, a package by its source package when the agent does not say who built it; '' when not known). Holds the effective reading and the line's state (`present`, `not_installed`, `removed`). |

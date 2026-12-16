@@ -187,8 +187,10 @@ type MatchDevice struct {
 	// states (source passive), it is the device answering at its own address. Findings closes a finding on other hardware than the
 	// vendor lists only on it, read in the same answer as SNMPOS.
 	SNMPModel, SNMPModelAt string
-	// MAC is the device's MAC when it has an IP (the MAC it answers with at that address), "" otherwise: findings reads its OUI before an
-	// LLDP statement of Junos counts for the device's scan-seen rows.
+	// MAC is the card a sighting confirmed at the device's main address (inv_asset.ip_mac: an ARP, DHCP, scan or agent sighting, or the
+	// device's own IP announcement; INV-64), "" when no sighting with a MAC confirmed the address (none, an address a frame only stated,
+	// one a person typed or a join moved): findings reads its OUI before an LLDP statement counts for the device. Never a MAC a frame
+	// only stated.
 	MAC string
 	// ManualOS is the OS a person set on the device (INV-41), "" when none: findings reads it as the platform of every row.
 	ManualOS string
@@ -222,7 +224,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	}
 	d = MatchDevice{ID: id, Name: deviceName(ctx, q, id), Software: []MatchSoftware{}}
 	var osName, model, mac sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT os, model, CASE WHEN ip IS NOT NULL THEN mac END FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return MatchDevice{}, false, fmt.Errorf("inventory: read device OS: %w", err)
 	}
 	d.OS, d.Model, d.MAC = osName.String, model.String, mac.String
@@ -400,7 +402,7 @@ func observedAt(ctx context.Context, q querier, id, field, source string) (v, at
 }
 
 // deviceView is what the findings matcher reads of a device besides its software (MatchDevice): the folded OS, model, stated OS, the
-// agent's and SNMP's OS, the OS a person set, and the MAC at its address. A write that changes any of it matches the device again
+// agent's and SNMP's OS, the OS a person set, and the card confirmed at its address (ip_mac). A write that changes any of it matches the device again
 // (TestDeviceViewCoversTheMatchInput keeps it in step with MatchDevice).
 type deviceView struct {
 	os, model, stated, agent, snmp, snmpModel, manual, mac string
@@ -409,7 +411,7 @@ type deviceView struct {
 // matchView reads the device's deviceView; the zero view when the device does not exist.
 func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 	var osName, model, mac sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT os, model, CASE WHEN ip IS NOT NULL THEN mac END FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return deviceView{}, fmt.Errorf("inventory: read device OS: %w", err)
 	}
 	stated, err := statedOS(ctx, q, id)

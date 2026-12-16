@@ -214,7 +214,10 @@
     "openModules": "Open module settings",
     "ignore": "Ignore",
     "ignored": "Ignored {{name}}.",
-    "ignoredLater": "Find it later under Devices → Ignored."
+    "ignoredLater": "Find it later under Devices → Ignored.",
+    "noAddressNone": "No address yet: only its network card was seen.",
+    "noAddressHeld": "No address: it states {{ip}}, which {{name}} holds.",
+    "noAddressNotLocal": "No address: it states {{ip}}, outside the local networks."
   },
   "delete": {
     "title": "Remove {{name}} from the list?",

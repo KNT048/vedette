@@ -321,10 +321,25 @@ func (s *Service) claimRowIP(ctx context.Context, tx *sql.Tx, o *outbox, x extra
 }
 
 // atExtraMAC is resolve for a hint whose MAC is one of a device's other addresses: that device, the row touched, its address moved to
-// the hint's when the interface was seen elsewhere (claimRowIP).
+// the hint's when the interface was seen elsewhere (claimRowIP). The interface seen at the device's main address (a router answering
+// ARP there with its bridge card while its main MAC is another card) confirms that address, and its MAC becomes the card at the address
+// (ip_mac), when the MAC is of the device's own block (anchored): a card a join put on the device with any other MAC confirms nothing.
 func (s *Service) atExtraMAC(ctx context.Context, tx *sql.Tx, o *outbox, x extraAddr, c cleanObs) (string, error) {
 	if err := touchExtra(ctx, tx, x.id, c.source, c.seenAt); err != nil {
 		return "", err
+	}
+	if c.ip.IsValid() && x.mac.Valid {
+		var main bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM inv_asset WHERE id = ? AND ip = ?)`, x.assetID, c.ip.String()).Scan(&main); err != nil {
+			return "", fmt.Errorf("inventory: read device: %w", err)
+		}
+		if main {
+			ok, err := anchored(ctx, tx, x.assetID, x.mac.String)
+			if err != nil || !ok {
+				return x.assetID, err
+			}
+			return x.assetID, confirmIP(ctx, tx, x.assetID, c.ip, x.mac.String, c.source, c.seenAt)
+		}
 	}
 	return x.assetID, s.claimRowIP(ctx, tx, o, x, c.ip)
 }

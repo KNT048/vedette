@@ -94553,6 +94553,24 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.NoAddress.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "no_address",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Origin.Validate(); err != nil {
 			return err
 		}
@@ -95637,6 +95655,42 @@ func (s InventoryGetInventoryDevicesOKItemsItemModelSource) Validate() error {
 	case "passive":
 		return nil
 	case "scan":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *InventoryGetInventoryDevicesOKItemsItemNoAddress) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InventoryGetInventoryDevicesOKItemsItemNoAddressReason) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "held":
+		return nil
+	case "not_local":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,10 +27,6 @@ const chassisBlock = 0x7f
 // netGear are the kinds an LLDP frame gives a network device that has a base MAC (capabilities Bridge, Router, WLAN AP), and a
 // firewall a person or a better source named.
 var netGear = []string{"switch", "router", "ap", "firewall"}
-
-// defaultNames are host names a device has out of the box (Junos "Amnesiac", MikroTik's own name): two devices sharing one are
-// not the same device (review M1 of #722).
-var defaultNames = []string{"switch", "router", "ap", "gateway", "localhost", "mikrotik", "amnesiac"}
 
 // sameDevice finds the device a device seen without an address is part of: a switch heard by LLDP under its chassis
 // MAC is the device that answers ARP and scans on its management address under another MAC of the same chassis. From strongest:
@@ -413,16 +408,24 @@ func (s *Service) moveAddresses(ctx context.Context, tx *sql.Tx, from, into stri
 		first, last        string
 	}
 	var f, i side
-	var newer, movable bool
+	var newer, movable, unconfirmed bool
 	if err := tx.QueryRowContext(ctx, `SELECT f.ip, f.mac, f.ip_confirmed_at, f.first_seen, coalesce(f.ip_confirmed_at, f.last_seen),
 		i.ip, i.mac, i.ip_confirmed_at, i.first_seen, coalesce(i.ip_confirmed_at, i.last_seen),
-		f.last_seen >= i.last_seen, i.is_box = 0 AND (i.origin = 'discovered' OR i.mac IS NOT NULL OR i.agent_key IS NOT NULL) FROM inv_asset f, inv_asset i WHERE f.id = ? AND i.id = ?`,
-		from, into).Scan(&f.ip, &f.mac, &f.confirmed, &f.first, &f.last, &i.ip, &i.mac, &i.confirmed, &i.first, &i.last, &newer, &movable); err != nil {
+		f.last_seen >= i.last_seen, i.is_box = 0 AND (i.origin = 'discovered' OR i.mac IS NOT NULL OR i.agent_key IS NOT NULL),
+		i.origin = 'manual' AND i.mac IS NULL AND i.agent_key IS NULL AND i.is_box = 0 AND coalesce(i.ip_confirmed_at, '') <= i.first_seen
+			AND f.ip IS NOT NULL AND f.ip_confirmed_at IS NOT NULL AND (f.origin = 'discovered' OR f.mac IS NOT NULL OR f.agent_key IS NOT NULL)
+		FROM inv_asset f, inv_asset i WHERE f.id = ? AND i.id = ?`,
+		from, into).Scan(&f.ip, &f.mac, &f.confirmed, &f.first, &f.last, &i.ip, &i.mac, &i.confirmed, &i.first, &i.last, &newer, &movable, &unconfirmed); err != nil {
 		return false, fmt.Errorf("inventory: read devices: %w", err)
 	}
 	// an address has one home: from's main address leaves from before it is anyone else's
 	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = NULL, ip_confirmed_at = NULL, mac = NULL WHERE id = ?`, from); err != nil {
 		return false, fmt.Errorf("inventory: move the addresses: %w", err)
+	}
+	// A hand-added row whose address no sensor confirmed gives its main address to the one a sensor did: the typed address stays as one
+	// of its other addresses (nothing is lost), the found one is where the machine answers now.
+	if unconfirmed {
+		newer, movable = true, true
 	}
 	// row is the interface that becomes one of into's other addresses; main the one that is into's main address
 	row, main, rowOf := f, i, from
@@ -651,32 +654,6 @@ func sameAs(ctx context.Context, tx *sql.Tx, id string, now time.Time) (from, in
 	return from, into, why, joinMachine, err
 }
 
-// genericNames are host names many machines carry out of the box, with or without a number a name service added
-// ("MacBook-Pro-2", Bonjour's answer to a clash): two devices that share one are not the same device.
-var genericNames = regexp.MustCompile(`^(iphone|ipad|ipod|imac|mac|macbook|macbook-air|macbook-pro|mac-mini|mac-studio|mac-pro|android|galaxy|pixel|` +
-	`pc|desktop|laptop|notebook|windows|ubuntu|debian|fedora|raspberrypi|host|client|device|unknown|none|localhost|esp32|esp8266|espressif|tasmota|` +
-	`switch|router|ap|gateway|mikrotik|amnesiac|k8s-worker|k8s-master|node|worker|vm)(-\d+)?$`)
-
-// defaultPrefixes are names a system makes from its model or a random suffix (Samsung "Galaxy-A52", Google "Pixel-7", Windows
-// "DESKTOP-4D5E6F7", "LAPTOP-…", "WIN-…", Android "android-<hex>"): the model is shared by many devices, the suffix is not chosen
-// by a person, so such a name says nothing about one machine.
-var defaultPrefixes = regexp.MustCompile(`^(galaxy|pixel|redmi|oneplus|xiaomi|huawei|oppo|vivo|desktop|laptop|win|android)-`)
-
-// ipLikeName is a name made from an address ("dhcp-192-168-1-20"): it names the lease, not the machine.
-var ipLikeName = regexp.MustCompile(`\d{1,3}[-._]\d{1,3}[-._]\d{1,3}[-._]\d{1,3}`)
-
-// machineName is the part of a host name that identifies a machine: its first label, lower case ("Annas-MacBook-Air.local" ->
-// "annas-macbook-air"); "" for a name too short, generic or made by the system (genericNames, defaultPrefixes), made of an address,
-// or only an identifier (uuidName).
-func machineName(h string) string {
-	l, _, _ := strings.Cut(strings.TrimSpace(h), ".")
-	l = strings.ToLower(l)
-	if len(l) < 3 || genericNames.MatchString(l) || defaultPrefixes.MatchString(l) || uuidName.MatchString(l) || ipLikeName.MatchString(l) {
-		return ""
-	}
-	return l
-}
-
 // universalMAC is the SQL test of a normalised MAC that a maker burned in: the locally administered bit (0x02 of the first byte, the
 // second hex digit 2, 3, 6, 7, a, b, e or f) is clear.
 const universalMAC = `substr(%s, 2, 1) IN ('0', '1', '4', '5', '8', '9', 'c', 'd')`
@@ -729,6 +706,10 @@ func sameMachine(ctx context.Context, tx *sql.Tx, id string, now time.Time) (fro
 	if burned, private, err := macKinds(ctx, tx, id); burned || !private || err != nil {
 		return "", "", "", err
 	}
+	ownKind, err := statedKindOf(ctx, tx, id)
+	if err != nil {
+		return "", "", "", err
+	}
 	ids, err := candidates(ctx, tx, `SELECT id FROM inv_asset WHERE id <> ? AND is_box = 0 AND (lower(hostname) = ? OR (lower(hostname) >= ? AND lower(hostname) < ?))`,
 		id, name, name+".", name+"/")
 	if err != nil {
@@ -741,6 +722,11 @@ func sameMachine(ctx context.Context, tx *sql.Tx, id string, now time.Time) (fro
 			return "", "", "", err
 		}
 		if machineName(theirs["hostname"]) != name || differ(own, theirs) {
+			continue
+		}
+		if kind, err := statedKindOf(ctx, tx, other); err != nil {
+			return "", "", "", err
+		} else if kindsClash(ownKind, kind) {
 			continue
 		}
 		b, p, err := macKinds(ctx, tx, other)

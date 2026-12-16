@@ -2,6 +2,7 @@ package inventory_test
 
 import (
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -107,7 +108,7 @@ func TestSameNameHand_TwoFoundDevicesAreEachOfferedAndMergeInOneStep(t *testing.
 			t.Errorf("offer: %+v", p)
 		}
 	}
-	if cards := e.sameAs(f1); !slices_contains(reasons(cards), inventory.ReasonSameNameCards) {
+	if cards := e.sameAs(f1); !slices.Contains(reasons(cards), inventory.ReasonSameNameCards) {
 		t.Errorf("the two cards are not offered as one machine: %+v", cards)
 	}
 	if err := e.svc.MergeMany(e.ctx(), admin, hand, []string{f1, f2}, inventory.MergeChoice{}); err != nil {
@@ -116,15 +117,6 @@ func TestSameNameHand_TwoFoundDevicesAreEachOfferedAndMergeInOneStep(t *testing.
 	if e.devices() != 1 {
 		t.Errorf("%d devices after one merge", e.devices())
 	}
-}
-
-func slices_contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func TestSameNameHand_NotOffered(t *testing.T) {
@@ -339,11 +331,8 @@ func TestMerge_HandAddedRowTakesTheConfirmedAddress(t *testing.T) {
 				main, other = other, main
 			}
 			d := e.device(hand)
-			var addrs []string
-			for _, a := range e.addresses(hand) {
-				addrs = append(addrs, a)
-			}
-			if d.IP != main || !slices_contains(ipsOf(addrs), other) || len(addrs) != 2 {
+			addrs := e.addresses(hand)
+			if d.IP != main || !slices.Contains(ipsOf(addrs), other) || len(addrs) != 2 {
 				t.Errorf("main %s, addresses %v; want main %s and %s kept", d.IP, addrs, main, other)
 			}
 		})

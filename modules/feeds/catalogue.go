@@ -45,8 +45,8 @@ type retention struct {
 	keep     map[string]bool
 	everyAge bool // every record NVD did not reject
 	all      bool // every record (tests that write NVD answers directly)
-	// gapsOnly: only a CVE that has no NVD record yet is written (the load from NVD's copy on GitHub never replaces a record the box
-	// asked NVD's API for).
+	// gapsOnly: only a CVE that has no NVD record yet, is on no exploited list and is not rejected is written (the load from NVD's copy
+	// on GitHub never replaces a record the box asked NVD's API for).
 	gapsOnly bool
 }
 
@@ -144,6 +144,11 @@ VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
 		}
 		rejected := strings.EqualFold(r.Status, "Rejected")
 		if ret.gapsOnly {
+			// the load from NVD's copy: never an exploited-list CVE (its record always comes from NVD's API), never a record that says
+			// "Rejected" (that status only comes from NVD's API), and never a CVE that already has an NVD record
+			if kev[r.CVE] || rejected {
+				continue
+			}
 			var has bool
 			if err := tx.QueryRowContext(ctx, `SELECT nvd_at IS NOT NULL FROM feeds_cve WHERE cve = ?`, r.CVE).Scan(&has); err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return out, fmt.Errorf("feeds: catalogue: %w", err)

@@ -16,6 +16,13 @@ const flows = (core as { privacy: { flow: Record<string, Texts & { container?: T
 const plain = (s: string) => s.replaceAll('**', '')
 
 describe('Settings → Privacy flows match PRIVACY.md', () => {
+  it("flow 1 names NVD's copy on GitHub (fkie-cad) and its file host, in PRIVACY.md and on the screen", () => {
+    for (const to of [plain(rows.get(1)![2]!).replaceAll('`', ''), flows['1']!.to]) {
+      expect(to).toContain('github.com/fkie-cad/nvd-json-data-feeds')
+      expect(to).toContain('CVE-all.json.xz')
+      expect(to).toContain('release-assets.githubusercontent.com')
+    }
+  })
   it('flow 6 is word for word', () => {
     const r = rows.get(6)!
     expect(flows['6']!.what).toBe(plain(r[2]!))

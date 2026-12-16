@@ -39,6 +39,7 @@ type mirrorFixture struct {
 
 	badSum  bool // the meta file carries another checksum
 	badSize int64
+	stamp   string // the file's own "timestamp": "" is T, "none" leaves it out
 }
 
 // newMirror makes n records CVE-2026-<i>, published a month before now (inside the window), unchanged for ten days before T.
@@ -58,7 +59,15 @@ func (f *mirrorFixture) build() *mirrorFixture {
 	if count < 0 {
 		count = len(f.items)
 	}
-	f.jsonBody = []byte(fmt.Sprintf(`{"timestamp":"2026-12-16T00:24:04","cve_count":%d,"feed_name":"CVE-all","source":"x","cve_items":[%s]}`, count, strings.Join(f.items, ",")))
+	stamp := fmt.Sprintf(`"timestamp":%q,`, f.modified.UTC().Format("2006-01-02T15:04:05"))
+	switch f.stamp {
+	case "":
+	case "none":
+		stamp = ""
+	default:
+		stamp = fmt.Sprintf(`"timestamp":%q,`, f.stamp)
+	}
+	f.jsonBody = []byte(fmt.Sprintf(`{%s"cve_count":%d,"feed_name":"CVE-all","source":"x","cve_items":[%s]}`, stamp, count, strings.Join(f.items, ",")))
 	f.pack()
 	return f
 }
@@ -280,6 +289,12 @@ func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {
 		{"more than the meta file says", func(t *testing.T, f *mirrorFixture) { f.build(); f.badSize = 1000; f.pack() }, "decompresses to more than its meta file says"},
 		{"not xz", func(t *testing.T, f *mirrorFixture) { f.build(); f.xzBody = []byte("not an xz file") }, "not a readable xz file"},
 		{"too few records to compare", func(t *testing.T, f *mirrorFixture) { f.items = f.items[:10]; f.build() }, "only 10 of its records could be compared"},
+		{"timestamp far from the meta file's time", func(t *testing.T, f *mirrorFixture) {
+			f.stamp = f.modified.AddDate(0, 0, -2).Format("2006-01-02T15:04:05")
+			f.build()
+		}, "are far apart"},
+		{"no timestamp", func(t *testing.T, f *mirrorFixture) { f.stamp = "none"; f.build() }, "no readable timestamp"},
+		{"timestamp not a time", func(t *testing.T, f *mirrorFixture) { f.stamp = "yesterday"; f.build() }, "no readable timestamp"},
 		{"older than a week", func(t *testing.T, f *mirrorFixture) { f.modified = envStart.AddDate(0, 0, -8); f.build() }, "older than 7 days"},
 	}
 	for _, c := range cases {
@@ -402,13 +417,14 @@ func TestMirror_NeverReplacesARecordOfNVD(t *testing.T) {
 	e, _, _, n := mirrorEnv(t, fix)
 	n.agree(fix)
 	err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
-		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{{CVE: "CVE-2026-1003", Published: envStart.AddDate(0, 0, -30), LastModified: envStart.AddDate(0, 0, -40), Status: "Analyzed",
+		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{{CVE: "CVE-2026-1003", Published: envStart.AddDate(0, 0, -500), LastModified: envStart.AddDate(0, 0, -40), Status: "Analyzed", // outside the window: the box has no data in it
 			Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: "9.9"}}}}, retention{all: true}, envStart.Add(-time.Hour))
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.svc.Pins = func(context.Context) ([]string, error) { return []string{"CVE-2026-1003"}, nil } // a finding holds it: it stays
 	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
 		t.Fatal(err)
 	}
@@ -447,9 +463,9 @@ func TestMirror_ExploitedListRecordsCrossCheck(t *testing.T) {
 				for i := range 25 {
 					id := fmt.Sprintf("CVE-2025-%04d", 5000+i)
 					ids = append(ids, id)
-					recs = append(recs, NVDRecord{CVE: id, Published: envStart.AddDate(0, 0, -300), LastModified: fix.modified.AddDate(0, 0, -10), Status: "Analyzed",
+					recs = append(recs, NVDRecord{CVE: id, Published: envStart.AddDate(0, 0, -500), LastModified: fix.modified.AddDate(0, 0, -10), Status: "Analyzed",
 						Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: end}}})
-					fix.items = append(fix.items, mirrorRec(id, envStart.AddDate(0, 0, -300), fix.modified.AddDate(0, 0, -10), "2.0"))
+					fix.items = append(fix.items, mirrorRec(id, envStart.AddDate(0, 0, -500), fix.modified.AddDate(0, 0, -10), "2.0"))
 				}
 				if _, err := writeNVDRecords(t.Context(), tx, recs, retention{all: true}, envStart.Add(-48*time.Hour)); err != nil {
 					return err
@@ -625,12 +641,12 @@ func TestMirror_WalkReadsTheKeptCopy(t *testing.T) {
 		t.Fatalf("the fill kept %d", got)
 	}
 	err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
-		for _, id := range old { // an exploited list now names them
+		for _, id := range old { // a public signal now says they are exploited
 			if err := ensureCVE(t.Context(), tx, id, "2026-11-05T00:00:00.000Z"); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_kev (cve, list, source_id, vendor, product, name, date_added, updated_at)
-VALUES (?, 'cisa', 'cisa-kev', 'Acme', 'Box', 'x', '2026-11-05', '2026-11-05T00:00:00.000Z')`, id); err != nil {
+			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies)
+VALUES (?, 'exploited', ?, '2026-11-05T00:00:00.000Z', '2026-11-05T00:00:00.000Z', '2026-11-05T00:00:00.000Z', 1)`, id, nucleiFeedID); err != nil {
 				return err
 			}
 		}
@@ -684,5 +700,102 @@ func TestFixHistory_BacklogIsOwedAtTheNextCheck(t *testing.T) {
 	e.svc.nvdMu.Unlock()
 	if !due() {
 		t.Fatal("a backlog is not owed at the next check")
+	}
+}
+
+// A copy whose meta file says a time after now (a box clock that is behind, or a file that claims what is not so yet) counts as of now:
+// the update then asks from one day before now, and the window is complete up to no later than now.
+func TestMirror_FutureTimeIsClamped(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40)
+	fix.modified = envStart.Add(3 * time.Hour)
+	fix.build()
+	e, _, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	rp := &recentPull{src: e.feed(recentFeedID), run: &nvdRun{}}
+	r, err := e.svc.loadMirror(t.Context(), rp, envStart, false, func() bool { return true }, func(string) {})
+	if err != nil || r.kind != mirrorApplied || !r.modified.Equal(envStart) {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if c, _ := e.svc.st.recentCursor(t.Context()); c == nil || c.Mode != modeDone || !c.Until.Equal(envStart) {
+		t.Fatalf("the window is complete up to now, not later: %+v", c)
+	}
+}
+
+// The exploited lists' records always come from NVD's API: the copy writes none of their CVEs, and a record that says "Rejected" is
+// never written from the copy, so a copy cannot turn an exploited CVE into a rejected one.
+func TestMirror_ExploitedAndRejectedRecordsAreNotWritten(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 60)
+	fix.items[5] = strings.Replace(fix.items[5], `"vulnStatus":"Analyzed"`, `"vulnStatus":"Rejected"`, 1)           // CVE-2026-1005: rejected
+	fix.items[9] = strings.Replace(fix.items[9], `"vulnStatus":"Analyzed"`, `"vulnStatus":"Rejected"`, 1)           // CVE-2026-1009: on the CISA list too
+	fix.items[11] = strings.Replace(fix.items[11], `"versionEndExcluding":"2.0"`, `"versionEndExcluding":"7.7"`, 1) // CVE-2026-1011: on the VulnCheck list
+	fix.build()
+	e, _, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	for _, id := range []string{"CVE-2026-1009", "CVE-2026-1011", "CVE-2026-1012"} { // NVD's own records of them say 8.8
+		n.mu.Lock()
+		n.records[id] = mirrorRec(id, envStart.AddDate(0, 0, -30), fix.modified.AddDate(0, 0, -10), "8.8")
+		n.mu.Unlock()
+	}
+	err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+		for id, src := range map[string]string{"CVE-2026-1009": "cisa-kev", "CVE-2026-1011": "vulncheck-kev", "CVE-2026-1012": "cisa-kev"} {
+			if err := ensureCVE(t.Context(), tx, id, "2026-11-05T00:00:00.000Z"); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_kev (cve, list, source_id, vendor, product, name, date_added, updated_at)
+VALUES (?, ?, ?, 'Acme', 'Box', 'x', '2026-11-01', '2026-11-01T00:00:00.000Z')`, id, strings.TrimSuffix(src, "-kev"), src); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 59 { // 60 less the rejected one; the three on the lists came from NVD's API
+		t.Fatalf("stored %d NVD records", got)
+	}
+	for _, id := range []string{"CVE-2026-1009", "CVE-2026-1011", "CVE-2026-1012"} {
+		if count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = ? AND end_excl = '8.8'`, id) != 1 ||
+			count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = ? AND end_excl <> '8.8'`, id) != 0 ||
+			count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = ? AND nvd_status = 'Analyzed'`, id) != 1 {
+			t.Fatalf("%s: its record is not the one NVD's API gave", id)
+		}
+	}
+	if count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = 'CVE-2026-1005'`) != 0 {
+		t.Fatal("a rejected record was written from the copy")
+	}
+}
+
+// A box with data that was off for more than 60 days refills the window from NVD's API, which replaces what NVD changed meanwhile;
+// the copy only fills gaps and would leave those rows as they were.
+func TestMirror_BoxWithDataOffForMonthsRefillsFromTheAPI(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, o, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+		if _, err := writeNVDRecords(t.Context(), tx, []NVDRecord{{CVE: "CVE-2026-0001", Published: envStart.AddDate(0, 0, -100), LastModified: envStart.AddDate(0, 0, -95), Status: "Analyzed",
+			Affected: []AffectedRow{{CPE: "cpe:2.3:a:acme:box:*:*:*:*:*:*:*:*", EndExcl: "1.0"}}}}, retention{all: true}, envStart.AddDate(0, 0, -90)); err != nil {
+			return err
+		}
+		old := envStart.AddDate(0, 0, -90)
+		return saveNVDCursor(t.Context(), tx, selectorRecent, recentCursor{URL: o.url("/nvd"), Mode: modeDone, From: old, To: old, Until: old})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if o.count("/gh/CVE-all.meta") != 0 || o.count("/gh/CVE-all.json.xz") != 0 {
+		t.Fatal("a box with data read the copy")
+	}
+	if n.kinds("pub") == 0 {
+		t.Fatalf("the window was not refilled from NVD's API: %v", n.requests())
 	}
 }

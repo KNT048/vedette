@@ -472,7 +472,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 		return !paused || !s.now().Before(at)
 	}
 	if !recentComplete(saved, src.URL) || !rp.walkOrCatchUpOnly(ctx, s, now) {
-		if freshFill(saved, cur, src.URL, now) { // a new box: NVD's copy on GitHub, then NVD's API for what changed since
+		if freshFill(saved, cur, src.URL, have, now) { // a new box: NVD's copy on GitHub, then NVD's API for what changed since
 			res, err := s.loadMirror(ctx, rp, now, false, waitTurn, showMirror)
 			if err != nil {
 				return p, err
@@ -899,10 +899,11 @@ func minTime(a, b time.Time) time.Time {
 	return b
 }
 
-// freshFill says cur is a fill that starts now (nothing of an earlier fill or update to go on with): the only place a new box may read
-// NVD's copy on GitHub. A box with data (a finished or unfinished pull of nvd-recent at this address) never does.
-func freshFill(saved *recentCursor, cur recentCursor, url string, now time.Time) bool {
-	if !cur.fill() {
+// freshFill says cur is a fill that starts now and the box holds no CVE of the window: the only place a new box may read NVD's copy on
+// GitHub. A box with data never does, whatever its cursor says: the copy only fills gaps, so it would leave the records NVD changed
+// while the box was off as they were, where the API's refill replaces them. An unfinished fill goes on with the API.
+func freshFill(saved *recentCursor, cur recentCursor, url string, have int, now time.Time) bool {
+	if !cur.fill() || have > 0 {
 		return false
 	}
 	return saved == nil || saved.URL != url || saved.Mode != modeFill || now.Sub(saved.Until) > recentMaxSpan

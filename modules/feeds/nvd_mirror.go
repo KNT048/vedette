@@ -61,7 +61,18 @@ const (
 	// what a pull keeps after the last batch it writes.
 	mirrorFirstReadBudget = 5 * time.Minute
 	mirrorWriteReserve    = 20 * time.Second
+	// mirrorStampSkew is the most the file's own timestamp may differ from the meta file's time: the two are separate files of the same release.
+	mirrorStampSkew = 6 * time.Hour
 )
+
+// mirrorStamp reads the "timestamp" of the copy (NVD's layout, or RFC 3339); a time with no zone is UTC.
+func mirrorStamp(v string) (time.Time, bool) {
+	v = strings.TrimSpace(v)
+	if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+		return t.UTC(), true
+	}
+	return nvdTime(v)
+}
 
 // The modes of the selectorMirror row: where the load stands. mirrorDone and mirrorFailed (From: when) hold nothing back.
 const (
@@ -457,13 +468,14 @@ func (s *Service) mirrorDownload(ctx context.Context, rp *recentPull, cur *recen
 		if meta, err = parseMirrorMeta(resp.Body); err != nil {
 			return false, err
 		}
-		switch {
-		case now.Sub(meta.Modified) > mirrorMaxAge:
+		if now.Sub(meta.Modified) > mirrorMaxAge {
 			return false, fail(ErrBadSample, "its copy is older than %d days (%s)", int(mirrorMaxAge/(24*time.Hour)), orgtime.CalendarDay(meta.Modified))
-		case meta.Modified.After(now.Add(time.Hour)):
-			return false, fail(ErrBadSample, "its copy is dated in the future")
 		}
-		if err := os.WriteFile(metaPath, resp.Body, 0o600); err != nil {
+		// the copy's time is never after now (a clock that is behind, or a meta file that says what is not so yet); what is kept on the disk
+		// is the meta file as Vedette reads it, so every later step sees the same T
+		meta.Modified = minTime(meta.Modified, now)
+		canon := fmt.Sprintf("lastModifiedDate:%s\nsize:%d\nsha256:%s\n", meta.Modified.Format(time.RFC3339), meta.Size, meta.SHA256)
+		if err := os.WriteFile(metaPath, []byte(canon), 0o600); err != nil {
 			return false, diskError(err)
 		}
 		cur.Until = meta.Modified
@@ -529,6 +541,10 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 	if err != nil {
 		return mirrorState{}, err
 	}
+	named, err := stringSet(ctx, s.st.db.Reader(), missingKEVSQL) // the exploited lists' CVEs come from NVD's API: never a random sample
+	if err != nil {
+		return mirrorState{}, err
+	}
 	stream, err := openMirror(xzPath, meta, true)
 	if err != nil {
 		return mirrorState{}, err
@@ -541,7 +557,8 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 		stable = meta.Modified.Add(-mirrorStable)
 		tl     = newTally()
 	)
-	count, n, err := scanMirror(&ctxReader{ctx: ctx, r: stream.r}, func(i int, raw []byte) error {
+	var stamp string
+	count, n, err := scanMirror(&ctxReader{ctx: ctx, r: stream.r}, &stamp, func(i int, raw []byte) error {
 		var l struct {
 			ID           string `json:"id"`
 			LastModified string `json:"lastModified"`
@@ -560,7 +577,7 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 					copies[id] = rec
 				}
 			}
-		case okMod && !mod.After(stable) && cveRE.MatchString(id) && len(id) <= 32:
+		case okMod && !named[id] && !mod.After(stable) && cveRE.MatchString(id) && len(id) <= 32:
 			seen++
 			slot := len(res)
 			if slot >= mirrorSamplesMax {
@@ -596,6 +613,11 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 	}
 	if count != n || n == 0 {
 		return mirrorState{}, fail(ErrBadSample, "its file says it holds %s records and lists %s", grouped(count), grouped(n))
+	}
+	if t, ok := mirrorStamp(stamp); !ok {
+		return mirrorState{}, fail(ErrBadSample, "its file has no readable timestamp")
+	} else if d := t.Sub(meta.Modified); d > mirrorStampSkew || -d > mirrorStampSkew {
+		return mirrorState{}, fail(ErrBadSample, "its file's timestamp (%s) and its meta file's time (%s) are far apart", orgtime.CalendarDay(t), orgtime.CalendarDay(meta.Modified))
 	}
 	st.Verified, st.Count, st.Started, st.Samples = true, n, now, res
 	for id, stored := range kev { // the records Vedette asked NVD's API for

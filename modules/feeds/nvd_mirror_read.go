@@ -180,8 +180,8 @@ func openMirror(path string, meta mirrorMeta, summed bool) (*mirrorStream, error
 // scanMirror reads the JSON of the copy from src: every element of cve_items goes to each (its position and its bytes, valid only
 // during the call); it returns cve_count as the file says it and the number of elements read. Nothing but one object with one
 // cve_items array is accepted, an element or any other value above mirrorMaxElement is refused while it is read, and more than
-// walkMaxTotal elements are refused.
-func scanMirror(src io.Reader, each func(i int, raw []byte) error) (count, n int, err error) {
+// walkMaxTotal elements are refused. stamp, when not nil, receives the object's "timestamp" ("" when it has none).
+func scanMirror(src io.Reader, stamp *string, each func(i int, raw []byte) error) (count, n int, err error) {
 	cr := &elementCap{r: src}
 	dec := json.NewDecoder(cr)
 	consumed := func() { cr.base = dec.InputOffset() }
@@ -233,7 +233,16 @@ func scanMirror(src io.Reader, each func(i int, raw []byte) error) (count, n int
 			if t, err := tok(); err != nil || t != json.Delim(']') {
 				return 0, n, readErr(err, bad("cve_items does not end"))
 			}
-		default: // timestamp, feed_name, source: read and dropped
+		case "timestamp":
+			var v string
+			if err := dec.Decode(&v); err != nil {
+				return 0, n, readErr(err, bad("its timestamp is not text"))
+			}
+			consumed()
+			if stamp != nil {
+				*stamp = v
+			}
+		default: // feed_name, source: read and dropped
 			var skip json.RawMessage
 			if err := dec.Decode(&skip); err != nil {
 				return 0, n, readErr(err, bad("it is not readable JSON"))
@@ -301,7 +310,7 @@ func readNVDMirror(src io.Reader, from int, batch func(recs []NVDRecord, next in
 		recs, bytes, held = nil, 0, 0
 		return batch(out, next)
 	}
-	count, n, err := scanMirror(src, func(i int, raw []byte) error {
+	count, n, err := scanMirror(src, nil, func(i int, raw []byte) error {
 		if i < from {
 			return nil
 		}

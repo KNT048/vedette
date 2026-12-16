@@ -271,7 +271,8 @@ func TestContract_INV4_ParsersAreFuzzedAndFailClosed(t *testing.T) {
 	e := newEnv(t, map[string][]pktgen.Frame{"eth1": pktgen.Malformed()}, false)
 	e.setInterface("eth1", true)
 	stop := e.run()
-	waitFor(t, "the good packet after the bad ones", func() bool { return e.sink.count() == 1 })
+	// a broken SSDP body keeps a sound IP header: its source's address claim (self_ip) is kept, as its flow is counted
+	waitFor(t, "the good packet after the bad ones", func() bool { return e.sink.attributes() == 1 })
 	stop()
 }
 

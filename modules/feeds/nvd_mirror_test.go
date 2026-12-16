@@ -799,3 +799,102 @@ func TestMirror_BoxWithDataOffForMonthsRefillsFromTheAPI(t *testing.T) {
 		t.Fatalf("the window was not refilled from NVD's API: %v", n.requests())
 	}
 }
+
+// A load from the copy that a pull left half written goes on at the next pull, from where it stopped, though the box now holds CVEs
+// of the window (through the whole pull: no fall back to NVD's API, no second download).
+func TestMirror_InterruptedLoadGoesOnThroughThePull(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 2500).build()
+	e, o, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	e.svc.afterMirrorBatch = func(next int) {
+		if next == 1000 {
+			cancel()
+		}
+	}
+	_ = e.svc.Fetch(ctx, recentFeedID)
+	if got := nvdRowCount(t, e); got != 1000 {
+		t.Fatalf("the first pull stored %d", got)
+	}
+	e.svc.afterMirrorBatch = nil
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 2500 {
+		t.Fatalf("stored %d after the second pull", got)
+	}
+	if n.kinds("pub") != 0 || o.count("/gh/CVE-all.json.xz") != 1 {
+		t.Fatalf("API %v, file asked %d times", n.requests(), o.count("/gh/CVE-all.json.xz"))
+	}
+	if m, _, err := e.svc.st.mirrorCursor(t.Context(), e.feed(recentFeedID).URL); err != nil || m == nil || m.Mode != mirrorDone || m.NextIndex != 2500 {
+		t.Fatalf("mirror cursor %+v %v", m, err)
+	}
+	if c, _ := e.svc.st.recentCursor(t.Context()); c == nil || c.Mode != modeDone {
+		t.Fatalf("recent cursor %+v", c)
+	}
+}
+
+// The copy is not read before the CISA exploited list is on the box (it leaves that list's CVEs to NVD's API): the pull waits for the
+// next check, with nothing asked of GitHub or NVD; a list whose pulls fail ends in NVD's API; a box with the list off does not wait.
+func TestMirror_WaitsForTheExploitedList(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, o, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	e.only(recentFeedID, kevFeedID)
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if o.count("/gh/CVE-all.meta") != 0 || len(n.requests()) != 0 || nvdRowCount(t, e) != 0 {
+		t.Fatalf("a pull went on before the list loaded: %v", n.requests())
+	}
+	if shown := e.shown(recentFeedID); shown.Error == nil || !strings.Contains(*shown.Error, "waiting for the CISA exploited list") {
+		t.Fatalf("progress %q", orEmpty(shown.Error))
+	}
+	if f := e.feed(recentFeedID); f.Status == "error" {
+		t.Fatalf("waiting is no error: %+v", f)
+	}
+	setKEV := func(set string) {
+		if err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET `+set+` WHERE id = 'cisa-kev'`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setKEV(`status = 'error', failures = 3`) // its pulls fail: NVD's API fills the window
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if o.count("/gh/CVE-all.meta") != 0 || n.kinds("pub") == 0 {
+		t.Fatalf("failing list: copy asked %d, API %v", o.count("/gh/CVE-all.meta"), n.requests())
+	}
+}
+
+func TestMirror_LoadsOnceTheExploitedListHasLoaded(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 40).build()
+	e, o, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	e.only(recentFeedID, kevFeedID)
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if o.count("/gh/CVE-all.meta") != 0 {
+		t.Fatal("read the copy before the list loaded")
+	}
+	if err := writeDB(t.Context(), e.svc.DB, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET status = 'ok', last_success = ?, failures = 0 WHERE id = 'cisa-kev'`, envStart.Format("2006-01-02T15:04:05.000Z"))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 40 || n.kinds("pub") != 0 {
+		t.Fatalf("stored %d, API %v", got, n.requests())
+	}
+}

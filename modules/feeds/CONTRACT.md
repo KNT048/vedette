@@ -281,7 +281,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`core_org.setup_complete`). `TestLanes_*`, `TestDueNow_RequestsAndHolds`, `TestFetchAll_AsksForWhatIsNotUpToDate`.
 - **INV-61** The first load of NVD's records reads NVD's copy on GitHub (`nvd_mirror.go`, `loadMirror`: fkie-cad/nvd-json-data-feeds
   `CVE-all.json.xz` and `CVE-all.meta`) instead of NVD's API, in two places only: the start of a fill on a box that holds **no CVE of
-  the window** (`freshFill`: a box with data, however old its cursor, refills from the API, which replaces the rows NVD changed), and
+  the window** (`freshFill`: a box with data, however old its cursor, refills from the API, which replaces the rows NVD changed; a load from the copy that a pull left unfinished goes on, though it has stored some CVEs), and
   the pass over NVD's whole set that `catchUp` owes for missing records (not a re-read of rows an older reader wrote: the copy never
   replaces a row). Only with NVD's own address (`nvdDefaultURL`): another address never reads the copy. A box that has data goes on
   with NVD's API (the update from one day before the copy's time T). The copy is used only when: its sha256 equals the meta file's
@@ -292,7 +292,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   random older CVEs of no exploited list asked by ID; at most 2% differ). That comparison is a statistical consistency check, not
   authentication: the copy is a third party's file. What it can write is therefore limited: it fills gaps only (`retention.gapsOnly`: a
   CVE with an NVD row keeps it), it never writes a CVE an exploited list names (`missingKEVSQL`: the CISA list and VulnCheck KEV) nor a
-  record whose status is "Rejected", so those records always come through NVD's API (nvd-kev, by ID). Records go through
+  record whose status is "Rejected", so those records always come through NVD's API (nvd-kev, by ID). The load does not start until the CISA list has had a good pull (a fill waits for the next check; a list whose pulls fail, or a walk that finds it not loaded, leaves the load to NVD's API); a feed switched off is not waited for. Records go through
   `parseNVDRecord`, the one rule of the API's records. Any failure (GitHub, a bad file, a mismatch) leaves the load to NVD's API,
   retried after 24 hours, and never makes the feed an error; its note says why. The steps (download with Range, first read, questions
   to NVD, write from `next_index`) are split over pulls by the `mirror` row of `feeds_nvd_cursor`, which never adds a mode to the

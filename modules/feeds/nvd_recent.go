@@ -472,7 +472,11 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 		return !paused || !s.now().Before(at)
 	}
 	if !recentComplete(saved, src.URL) || !rp.walkOrCatchUpOnly(ctx, s, now) {
-		if freshFill(saved, cur, src.URL, have, now) { // a new box: NVD's copy on GitHub, then NVD's API for what changed since
+		loading, err := s.st.mirrorOwed(ctx, src.URL) // a load from the copy that a pull left unfinished goes on, though it has stored some CVEs
+		if err != nil {
+			return p, err
+		}
+		if loading && !recentComplete(saved, src.URL) || freshFill(saved, cur, src.URL, have, now) { // a new box: NVD's copy on GitHub, then NVD's API for what changed since
 			res, err := s.loadMirror(ctx, rp, now, false, waitTurn, showMirror)
 			if err != nil {
 				return p, err

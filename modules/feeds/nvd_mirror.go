@@ -293,6 +293,17 @@ func (s *Service) loadMirror(ctx context.Context, rp *recentPull, now time.Time,
 	case m != nil && m.Mode == mirrorFailed && now.Sub(m.From) < mirrorRetry:
 		return mirrorResult{kind: mirrorFallback}, nil
 	default:
+		// the copy never writes a CVE an exploited list names: the CISA list has to be on the box before it is read
+		switch ready, err := s.st.kevListReady(ctx); {
+		case err != nil:
+			return mirrorResult{}, err
+		case ready == kevListWaiting && !walk:
+			show("Loading NVD's records from its copy on GitHub (fkie-cad/nvd-json-data-feeds): waiting for the CISA exploited list to load first.")
+			return mirrorResult{kind: mirrorLater}, nil
+		case ready != kevListLoaded:
+			rp.mirrorWhy = "the CISA exploited list has not loaded"
+			return mirrorResult{kind: mirrorFallback}, nil
+		}
 		second = false
 		c := recentCursor{URL: feedURL, Mode: mirrorDownload, From: now}
 		if st, ok := s.mirrorReusable(ctx, now); walk && ok {
@@ -851,4 +862,30 @@ func mirrorText(c recentCursor, asked, of int) string {
 func mirrorNote(modified time.Time) string {
 	return fmt.Sprintf("Loaded from NVD's copy on GitHub (fkie-cad/nvd-json-data-feeds), as of %s; NVD's API was asked only for what changed since.",
 		modified.UTC().Format("2 Jan 2006 15:04")+" UTC")
+}
+
+// What kevListReady found of the CISA exploited list.
+const (
+	kevListLoaded  = iota // it has had a good pull (or its feed is off: nothing to wait for)
+	kevListWaiting        // its feed is on and has not been tried yet: the next check again
+	kevListFailing        // its feed is on and its pulls fail: the copy is not read
+)
+
+// kevListReady says whether the CISA exploited list is on the box, so the load from the copy can leave its CVEs to NVD's API.
+func (s *Store) kevListReady(ctx context.Context) (int, error) {
+	r, err := s.source(ctx, kevFeedID)
+	if err != nil {
+		return 0, err
+	}
+	var have bool
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds_kev WHERE source_id = ?)`, kevFeedID).Scan(&have); err != nil {
+		return 0, fmt.Errorf("feeds: exploited list: %w", err)
+	}
+	switch {
+	case !r.Enabled || r.LastSuccess != nil || have:
+		return kevListLoaded, nil
+	case r.Failures == 0:
+		return kevListWaiting, nil
+	}
+	return kevListFailing, nil
 }

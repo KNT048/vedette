@@ -114,10 +114,10 @@ func TestByFix_WorstSeverityFirstInsideALayer(t *testing.T) {
 	}
 }
 
-// A step is as urgent as what its release fixes: an exploited CVE of its rest (no fix yet) never makes the update read "Exploited,
-// because of" that CVE, nor count among Home's fixes for exploited vulnerabilities. The Exploited tab, which selects only that CVE, still
-// lists the step, then from its rest.
-func TestByFix_TheRestNeverGivesTheStepItsStatus(t *testing.T) {
+// An exploited CVE of a step's rest (no fix yet) keeps the step as urgent as before it joined the step, so it is never buried under a
+// lesser update; the step says that CVE is not one its release fixes (cause_rest), and Home's count of fixes for exploited
+// vulnerabilities agrees with By fix.
+func TestByFix_AnExploitedCVEOfTheRestKeepsTheStepUrgentAndSaysSo(t *testing.T) {
 	e := modelEnv(t)
 	ctx := t.Context()
 	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
@@ -126,32 +126,26 @@ func TestByFix_TheRestNeverGivesTheStepItsStatus(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	java21 := func(f ListFilter) *FixCardJS {
-		fx, err := e.svc.ByFix(ctx, f, Page{Limit: PageMax})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i, c := range fx.Items {
-			if ptrOr(c.Fix.Version) == "21.0.8" {
-				return &fx.Items[i]
-			}
-		}
-		return nil
-	}
-	c := java21(ListFilter{})
-	if c == nil || c.Status == CodeExploited || c.Cause != "CVE-2026-2001" || c.Findings != 2 {
-		t.Fatalf("Java 21 step: %+v, want the status and cause of CVE-2026-2001 (what 21.0.8 fixes), 2 findings", c)
-	}
-	if c = java21(ListFilter{Layers: []int{UrgencyExploited}}); c == nil || c.Status != CodeExploited || c.Cause != "CVE-2026-2002" {
-		t.Errorf("Exploited tab: %+v, want the step listed with its exploited rest", c)
-	}
-	gs, err := e.svc.lineGroups(ctx, ListFilter{})
+	fx, err := e.svc.ByFix(ctx, ListFilter{}, Page{Limit: PageMax})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, g := range gs {
-		if g.Software == "s-j21" && g.Step != g.Block && g.StepFix.Version != "21.0.8" {
-			t.Errorf("Java 21's rest is under %q", g.Step)
+	var c *FixCardJS
+	for i := range fx.Items {
+		if ptrOr(fx.Items[i].Fix.Version) == "21.0.8" {
+			c = &fx.Items[i]
+		}
+	}
+	if c == nil || c.Status != CodeExploited || c.Cause != "CVE-2026-2002" || !c.CauseRest || c.Findings != 2 {
+		t.Fatalf("Java 21 step: %+v, want exploited because of CVE-2026-2002, said to be its rest, 2 findings", c)
+	}
+	cards, err := e.svc.ByDevice(ctx, ListFilter{Device: "a-fw"}, Page{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range cards.Items[0].Blocks {
+		if ptrOr(b.Fix.Version) == "21.0.8" && (b.Status != CodeExploited || !b.CauseRest) {
+			t.Errorf("By device Java 21 block: status %s, cause rest %v", b.Status, b.CauseRest)
 		}
 	}
 }

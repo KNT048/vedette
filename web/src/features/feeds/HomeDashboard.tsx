@@ -95,6 +95,7 @@ function NextAction({ item }: { item: FirstItem }) {
       title={<Title>{title(block.fix)}{' '}<Link to={deviceLink(device)} className="font-medium text-faint underline-offset-4 hover:text-muted hover:underline">{t('home.on', { device: device.name })}</Link></Title>}
       summary={<>
         {t('home.doFirst')}{' '}
+        {block.cause_rest ? `${t('findings:byFix.becauseRest', { cve: block.cause })}. ` : null}
         {cleared.length > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="link">{t('home.clears', { count: cleared.length })}</Link> : null}
         {sev ? t('home.worst', { band: t(`common:severity.${sev.band}`).toLowerCase(), score: sev.score.toFixed(1) }) : '.'}
         {version ? ` ${t('home.installedNow', { version })}` : ''}

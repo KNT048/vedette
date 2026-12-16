@@ -668,6 +668,7 @@ type FixBlockJS struct {
 	// Rest is the part of the step its release is not known to fix (StepRest), LineChange that the release is on another release line.
 	Rest       []restJS `json:"rest"`
 	LineChange bool     `json:"line_change"`
+	CauseRest  bool     `json:"cause_rest"` // Cause is part of Rest: the release does not fix the CVE that makes the block this urgent
 	urgency    int
 }
 
@@ -710,31 +711,12 @@ func stepParts(vs []View, step string, blocks blockOf) (rest []restJS, own map[s
 	return rest, own
 }
 
-// claimed are the views of vs the step keyed step fixes (their own block is the step), or all of vs when it fixes none of them: a
-// step's status and cause come from what its release fixes, so a row never says "Exploited, because of CVE-X" for a CVE of its rest.
-func claimed(vs []View, step string, blocks blockOf) []View {
-	var out []View
-	for _, v := range vs {
-		if k, _ := blocks.of(v.Finding); k == step {
-			out = append(out, v)
-		}
-	}
-	if len(out) == 0 {
-		return vs
-	}
-	return out
-}
-
-// ownSelected says, per step, whether one of its own groups (its release fixes them) has rows the list selects (by n): the step's
-// urgency is then read from those groups only, so a CVE of its rest never ranks or counts the step as more urgent than what it fixes.
-func ownSelected(gs []lineGroup, n func(lineGroup) int) map[string]bool {
-	out := map[string]bool{}
-	for _, g := range gs {
-		if n(g) > 0 && g.Block == g.Step {
-			out[g.Step] = true
-		}
-	}
-	return out
+// causeRest says whether c, the finding that gives a step its status, is part of the step's rest: the step is listed as urgent as its most
+// urgent finding (an exploited CVE with no fix yet is never buried under a lesser update), and its row then says that this CVE is not
+// one its release fixes.
+func causeRest(c View, step string, blocks blockOf) bool {
+	k, _ := blocks.of(c.Finding)
+	return k != step
 }
 
 // lineChange reports whether fx, the step's release, is on another release line than the version line runs, for a product with a
@@ -756,10 +738,10 @@ func lineChange(f Finding, line *Line, fx Fix) bool {
 // block builds one fix block from its findings (one device, one line, its step), with the step's rest (blocks: each finding's own block).
 func block(key string, fx Fix, vs []View, blocks blockOf) FixBlockJS {
 	slices.SortFunc(vs, rowOrder)
-	c := causeOf(claimed(vs, key, blocks))
+	c := causeOf(vs)
 	rest, own := stepParts(vs, key, blocks)
 	b := FixBlockJS{Fix: fixOf(key, fx, productName(c.Finding, c.Line)), Software: softwareRef(c), Status: LayerCode(c.Finding.Urgency),
-		Cause: c.Finding.CVE, Findings: make([]cveRowJS, 0, len(vs)), urgency: c.Finding.Urgency, Rest: rest, LineChange: lineChange(c.Finding, c.Line, fx)}
+		Cause: c.Finding.CVE, Findings: make([]cveRowJS, 0, len(vs)), urgency: c.Finding.Urgency, Rest: rest, LineChange: lineChange(c.Finding, c.Line, fx), CauseRest: causeRest(c, key, blocks)}
 	if b.Software != nil && c.Line != nil {
 		if v := c.Line.Version; v != "" { // the block names the version the line runs now, each CVE row its own
 			b.Software.Version = &v
@@ -1043,13 +1025,14 @@ type FixDeviceJS struct {
 
 // FixCardJS is contract.ts FixCard.
 type FixCardJS struct {
-	Fix      fixJS          `json:"fix"`
-	Status   string         `json:"status"`
-	Cause    string         `json:"cause"`
-	Devices  int            `json:"devices"`
-	Findings int            `json:"findings"`
-	Severity SeverityCounts `json:"severity"`
-	AIFound  int            `json:"ai_found"`
+	Fix       fixJS          `json:"fix"`
+	Status    string         `json:"status"`
+	Cause     string         `json:"cause"`
+	CauseRest bool           `json:"cause_rest"` // Cause is part of a device's rest: the release does not fix the CVE that makes the card this urgent
+	Devices   int            `json:"devices"`
+	Findings  int            `json:"findings"`
+	Severity  SeverityCounts `json:"severity"`
+	AIFound   int            `json:"ai_found"`
 	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
 	CommunityFound int           `json:"community_found"`
 	Items          []FixDeviceJS `json:"items"`
@@ -1087,22 +1070,18 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	}
 	byKey := map[string]*agg{}
 	out := FixCards{Items: []FixCardJS{}}
-	own := ownSelected(gs, func(g lineGroup) int { return g.N })
 	for _, g := range gs {
 		if g.N == 0 {
 			continue
 		}
 		a := byKey[g.Step]
 		if a == nil {
-			a = &agg{key: g.Step, urgency: 1 << 30, assets: map[string]bool{}}
+			a = &agg{key: g.Step, urgency: g.Urgency, assets: map[string]bool{}}
 			byKey[g.Step] = a
 		}
 		a.n += g.N
 		a.assets[g.Asset] = true
 		out.Findings += g.N
-		if own[g.Step] && g.Block != g.Step { // the step's rest: listed and counted, not what ranks it
-			continue
-		}
 		if g.Urgency < a.urgency {
 			a.internet = false
 		}
@@ -1166,9 +1145,9 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		if len(vs) == 0 {
 			continue
 		}
-		c := causeOf(claimed(vs, a.key, blocks))
+		c := causeOf(vs)
 		card := FixCardJS{Fix: fixOf(a.key, fixes[a.key], productName(c.Finding, c.Line)), Status: LayerCode(c.Finding.Urgency),
-			Cause: c.Finding.CVE, Devices: len(a.assets), Findings: len(vs)}
+			Cause: c.Finding.CVE, CauseRest: causeRest(c, a.key, blocks), Devices: len(a.assets), Findings: len(vs)}
 		for _, v := range vs {
 			card.Severity.add(v)
 			if foundByAI(v.Finding) {
@@ -1179,7 +1158,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			}
 		}
 		for _, dvs := range per[a.key] {
-			dc := causeOf(claimed(dvs, a.key, blocks))
+			dc := causeOf(dvs)
 			rest, _ := stepParts(dvs, a.key, blocks)
 			d := FixDeviceJS{Device: deviceRef(dc.Device), Software: softwareRef(dc), Status: LayerCode(dc.Finding.Urgency), Findings: len(dvs), urgency: dc.Finding.Urgency,
 				Rest: rest, LineChange: lineChange(dc.Finding, dc.Line, fixes[a.key])}

@@ -608,9 +608,8 @@ func (s *Service) openBySeverity(ctx context.Context) (SeverityCounts, error) {
 // most urgent finding is under attack or exploited (the card's status, byFix).
 func fixTotals(gs []lineGroup) OverviewFixes {
 	urgency := map[string]int{}
-	own := ownSelected(gs, func(g lineGroup) int { return g.All })
 	for _, g := range gs {
-		if g.All == 0 || own[g.Step] && g.Block != g.Step { // a step is as urgent as what its release fixes
+		if g.All == 0 {
 			continue
 		}
 		if u, ok := urgency[g.Step]; !ok || g.Urgency < u {
@@ -756,19 +755,17 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem,
 		n, urgency int
 	}
 	byKey := map[bk]*agg{}
-	own := ownSelected(gs, func(g lineGroup) int { return g.All })
 	for _, g := range gs {
 		k := bk{g.Asset, g.Software, g.Step}
 		a := byKey[k]
 		if a == nil {
-			a = &agg{k: k, urgency: 1 << 30}
+			a = &agg{k: k, urgency: g.Urgency}
 			byKey[k] = a
 		}
-		if own[g.Step] && g.Block != g.Step { // the step's rest: not what ranks it, nor what it clears
-			continue
+		a.urgency = min(a.urgency, g.Urgency) // as urgent as its most urgent finding, its rest's too (never buried)
+		if g.Block == g.Step {
+			a.n += g.All // what installing it clears
 		}
-		a.n += g.All
-		a.urgency = min(a.urgency, g.Urgency)
 	}
 	all := make([]*agg, 0, len(byKey))
 	for _, a := range byKey {

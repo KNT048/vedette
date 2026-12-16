@@ -223,7 +223,8 @@ function FixCardRow({ card, state, open, onToggle, activeId, onOpen, onHandle, p
   const { t } = useTranslation('findings')
   const title = useFixTitle()(card.fix, null)
   // the release is on another release line than a device runs: said on the row itself, the details when it opens
-  const installed = [useInstalled()(card.items.map((d) => d.software?.version ?? '')), card.items.some((d) => d.line_change) ? t('byFix.otherLine') : ''].filter(Boolean).join(' · ')
+  const installed = [useInstalled()(card.items.map((d) => d.software?.version ?? '')), card.items.some((d) => d.line_change) ? t('byFix.otherLine') : '',
+    card.cause_rest ? t('byFix.causeRest') : ''].filter(Boolean).join(' · ')
   const devices = [...new Map(card.items.map((d) => [d.device.id, d.device])).values()]
   return (
     <FixRow title={title} note={installed} tag={card.items.some((d) => d.device.public) ? <ExternalTag /> : undefined} status={card.status} severity={worst(card.severity)} devices={devices.map((d) => d.name)}
@@ -271,7 +272,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         <OtherHardwareLine groups={blocks.map(({ device, block }) => ({ device, rows: block.findings }))} onHandle={onHandle} partial={rows.hasNextPage} />
         <FixLink fix={card.fix} cve={card.cause} />
         <AiFoundCount count={card.ai_found} community={card.community_found} />
-        {card.findings > 1 ? <span>{t('byDevice.cause', { cve: card.cause })}</span> : null}
+        {card.findings > 1 || card.cause_rest ? <span>{t(card.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: card.cause })}</span> : null}
         {/* the undecided CVEs of these devices' software that this update already covers: part of the fix, listed under Maybe affected */}
         {covered ? <Link to={NOT_DECIDED} className="link" data-testid="fix-covered">{t('possible.covered.more', { count: covered })}</Link> : null}
         {/* what the step's release does not fix on each device, and a release on another line than the device runs: said once, here */}
@@ -440,7 +441,8 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
   const title = useFixTitle()(block.fix, null)
   const sw = block.software
   const words = useStepWords()
-  const installed = [useInstalled()(sw?.version ? [twice ? shortLine(sw.name, sw.version) : sw.version] : []), block.line_change ? t('byFix.otherLine') : ''].filter(Boolean).join(' · ')
+  const installed = [useInstalled()(sw?.version ? [twice ? shortLine(sw.name, sw.version) : sw.version] : []), block.line_change ? t('byFix.otherLine') : '',
+    block.cause_rest ? t('byFix.causeRest') : ''].filter(Boolean).join(' · ')
   const items = useMemo(() => block.findings.map((row) => ({ row, device, block })), [block, device])
   const notes = [block.line_change ? words.lineChange(block.fix, sw?.version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ')
   return (
@@ -450,7 +452,7 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
         <HandleFix title={title} blocks={[{ device, block }]} state={state} onHandle={onHandle} />
         <FixLink fix={block.fix} cve={block.cause} />
         <AiFoundCount count={block.ai_found} community={block.community_found} />
-        {block.findings.length > 1 ? <span>{t('byDevice.cause', { cve: block.cause })}</span> : null}
+        {block.findings.length > 1 || block.cause_rest ? <span>{t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause })}</span> : null}
         {notes ? <span className="[overflow-wrap:anywhere]" data-testid="step-rest">{notes}</span> : null}
       </ListActions>
     </FixRow>

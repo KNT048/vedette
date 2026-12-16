@@ -230,14 +230,11 @@ function restOf(l: FindingRecord[], step: string): StepRest[] {
     .map((x) => ({ fix: { channel: 'public' as const, ...x[0]!.fix }, findings: x.length }))
 }
 
-/** The rows of a step its release fixes, or all of them when it fixes none: a step's status and cause come from these (the backend's claimed). */
-const claimed = (l: FindingRecord[], step: string) => { const own = l.filter((r) => r.fix.key === step); return own.length ? own : l }
-
 function block(l: FindingRecord[]): FixBlock {
   const step = stepOf(l[0]!)
-  const top = mostUrgent(claimed(l, step.key))
+  const top = mostUrgent(l)
   return { fix: { channel: 'public' as const, ...step }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map((r) => cveRow(r, step.key)), ai_found: aiCount(l), community_found: communityCount(l),
-    rest: restOf(l, step.key), line_change: false }
+    rest: restOf(l, step.key), line_change: false, cause_rest: top.fix.key !== step.key }
 }
 const groupBy = <T>(l: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) m.set(key(x), [...(m.get(key(x)) ?? []), x]); return m }
 /** Urgency first, then the most findings, then the name: the order of cards and blocks. */
@@ -392,10 +389,10 @@ export function fixCards(p: URLSearchParams): FixCards {
   const l = filtered(p)
   const cards = [...groupBy(l, (r) => stepOf(r).key).values()].map((g): FixCard => {
     const step = stepOf(g[0]!)
-    const top = mostUrgent(claimed(g, step.key))
-    const items = [...groupBy(g, (r) => `${r.asset_id}\n${r.software?.id ?? ''}`).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(claimed(d, step.key)).layer - 1]!, severity: severityCounts(d), findings: d.length, rest: restOf(d, step.key), line_change: false }))
+    const top = mostUrgent(g)
+    const items = [...groupBy(g, (r) => `${r.asset_id}\n${r.software?.id ?? ''}`).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, rest: restOf(d, step.key), line_change: false }))
       .sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.device.name }, { layer: layerOf(b.status), n: b.findings, name: b.device.name }))
-    return { fix: { channel: 'public' as const, ...step }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, devices: new Set(items.map((x) => x.device.id)).size, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), items }
+    return { fix: { channel: 'public' as const, ...step }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, cause_rest: top.fix.key !== step.key, devices: new Set(items.map((x) => x.device.id)).size, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), items }
   }).sort((a, b) => layerOf(a.status) - layerOf(b.status) || worstRank(b.severity) - worstRank(a.severity) || b.findings - a.findings || a.fix.product.localeCompare(b.fix.product))
   return { items: slice(cards), total: cards.length, findings: l.length }
 }
@@ -468,7 +465,7 @@ export function overview(): Overview {
   const fixes = [...groupBy(open, (r) => stepOf(r).key).values()] // one By fix card per step
   return {
     open: { findings: open.length, by_status: statusCounts(open), by_severity: severityCounts(open) },
-    fixes: { total: fixes.length, exploited: fixes.filter((g) => mostUrgent(claimed(g, stepOf(g[0]!).key)).layer <= 2).length },
+    fixes: { total: fixes.length, exploited: fixes.filter((g) => mostUrgent(g).layer <= 2).length },
     exploited: exploitedEvidence(open),
     // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count
     devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },

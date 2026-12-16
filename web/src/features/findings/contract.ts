@@ -377,6 +377,7 @@ export const FixBlock = z.object({
   community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says "N found by your AI" for the rest and "From the community" for these'),
   rest: z.array(StepRest).describe('What the block\'s release is not known to fix among its findings, the most findings first (their rows carry rest_fix). Empty when it fixes all'),
   line_change: z.boolean().describe('The block\'s release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it'),
+  cause_rest: z.boolean().describe('cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no fix yet is never buried), and its release does not fix that CVE, which the row says'),
 }).describe('The one step of one software line on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when fix.kind is none_yet')
 export const DeviceCard = z.object({
   device: DeviceRef,
@@ -405,6 +406,7 @@ export const FixCard = z.object({
   fix: Fix,
   status: OpenStatus.describe('The most urgent status inside the card'),
   cause: cve,
+  cause_rest: z.boolean().describe('cause is part of a device\'s rest: the card\'s release does not fix the CVE that makes it this urgent, which the row says'),
   devices: z.number().int().min(1),
   findings: z.number().int().min(1),
   severity: SeverityCounts,

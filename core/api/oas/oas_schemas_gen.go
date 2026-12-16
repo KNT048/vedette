@@ -91234,6 +91234,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
+	// Cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no
+	// fix yet is never buried), and its release does not fix that CVE, which the row says.
+	CauseRest bool `json:"cause_rest"`
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
 	// "N found by your AI" for the rest and "From the community" for these.
 	CommunityFound int `json:"community_found"`
@@ -91264,6 +91267,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetAiFound() int {
 // GetCause returns the value of Cause.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetCause() string {
 	return s.Cause
+}
+
+// GetCauseRest returns the value of CauseRest.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetCauseRest() bool {
+	return s.CauseRest
 }
 
 // GetCommunityFound returns the value of CommunityFound.
@@ -91314,6 +91322,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetAiFound(val int) {
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetCause(val string) {
 	s.Cause = val
+}
+
+// SetCauseRest sets the value of CauseRest.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetCauseRest(val bool) {
+	s.CauseRest = val
 }
 
 // SetCommunityFound sets the value of CommunityFound.
@@ -94609,6 +94622,9 @@ type FindingsGetFindingsFixesOKItemsItem struct {
 	// How many of its findings the AI found (CveRow.ai), on every device.
 	AiFound int    `json:"ai_found"`
 	Cause   string `json:"cause"`
+	// Cause is part of a device's rest: the card's release does not fix the CVE that makes it this urgent,
+	// which the row says.
+	CauseRest bool `json:"cause_rest"`
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device.
 	CommunityFound int                                    `json:"community_found"`
 	Devices        int                                    `json:"devices"`
@@ -94631,6 +94647,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) GetAiFound() int {
 // GetCause returns the value of Cause.
 func (s *FindingsGetFindingsFixesOKItemsItem) GetCause() string {
 	return s.Cause
+}
+
+// GetCauseRest returns the value of CauseRest.
+func (s *FindingsGetFindingsFixesOKItemsItem) GetCauseRest() bool {
+	return s.CauseRest
 }
 
 // GetCommunityFound returns the value of CommunityFound.
@@ -94676,6 +94697,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) SetAiFound(val int) {
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsFixesOKItemsItem) SetCause(val string) {
 	s.Cause = val
+}
+
+// SetCauseRest sets the value of CauseRest.
+func (s *FindingsGetFindingsFixesOKItemsItem) SetCauseRest(val bool) {
+	s.CauseRest = val
 }
 
 // SetCommunityFound sets the value of CommunityFound.
@@ -111554,6 +111580,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
+	// Cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no
+	// fix yet is never buried), and its release does not fix that CVE, which the row says.
+	CauseRest bool `json:"cause_rest"`
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
 	// "N found by your AI" for the rest and "From the community" for these.
 	CommunityFound int `json:"community_found"`
@@ -111584,6 +111613,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetAiFound() int {
 // GetCause returns the value of Cause.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetCause() string {
 	return s.Cause
+}
+
+// GetCauseRest returns the value of CauseRest.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetCauseRest() bool {
+	return s.CauseRest
 }
 
 // GetCommunityFound returns the value of CommunityFound.
@@ -111634,6 +111668,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetAiFound(val int) {
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetCause(val string) {
 	s.Cause = val
+}
+
+// SetCauseRest sets the value of CauseRest.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetCauseRest(val bool) {
+	s.CauseRest = val
 }
 
 // SetCommunityFound sets the value of CommunityFound.

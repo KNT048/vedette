@@ -58359,6 +58359,10 @@
                                 "line_change": {
                                   "type": "boolean",
                                   "description": "The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it"
+                                },
+                                "cause_rest": {
+                                  "type": "boolean",
+                                  "description": "cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no fix yet is never buried), and its release does not fix that CVE, which the row says"
                                 }
                               },
                               "required": [
@@ -58371,7 +58375,8 @@
                                 "ai_found",
                                 "community_found",
                                 "rest",
-                                "line_change"
+                                "line_change",
+                                "cause_rest"
                               ],
                               "additionalProperties": false,
                               "description": "The one step of one software line on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
@@ -58584,6 +58589,10 @@
                           "cause": {
                             "type": "string",
                             "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                          },
+                          "cause_rest": {
+                            "type": "boolean",
+                            "description": "cause is part of a device's rest: the card's release does not fix the CVE that makes it this urgent, which the row says"
                           },
                           "devices": {
                             "type": "integer",
@@ -59040,6 +59049,7 @@
                           "fix",
                           "status",
                           "cause",
+                          "cause_rest",
                           "devices",
                           "findings",
                           "severity",
@@ -61878,6 +61888,10 @@
                               "line_change": {
                                 "type": "boolean",
                                 "description": "The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it"
+                              },
+                              "cause_rest": {
+                                "type": "boolean",
+                                "description": "cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no fix yet is never buried), and its release does not fix that CVE, which the row says"
                               }
                             },
                             "required": [
@@ -61890,7 +61904,8 @@
                               "ai_found",
                               "community_found",
                               "rest",
-                              "line_change"
+                              "line_change",
+                              "cause_rest"
                             ],
                             "additionalProperties": false,
                             "description": "The one step of one software line on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"

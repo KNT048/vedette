@@ -153,6 +153,9 @@ func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched 
 			due = st.Due(now, r.IntervalHours, nil)
 		}
 	}
+	if r.ID == fixHistoryFeedID && r.Failures == 0 && s.historyOwed(now) { // a backlog of CVEs goes on at the next check, not an hour later
+		due = true
+	}
 	if r.ID == cveOrgFeedID && r.Failures == 0 { // The whole list is loading: it goes on at the next check
 		if owed, err := s.st.recordsOwed(ctx, r.URL); err != nil {
 			s.Log.Log(ctx, failLevel(ctx), "reading where the CVE records stand failed", "error", err)

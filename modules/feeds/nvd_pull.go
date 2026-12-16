@@ -319,6 +319,9 @@ func (s *Service) nvdPage(ctx context.Context, run *nvdRun, u string, start int,
 		}
 		s.nvdMu.Lock()
 		run.busy, run.retryAt = nvdBusy(err), s.now().Add(wait)
+		if se != nil && se.Code == http.StatusTooManyRequests {
+			s.nvd429At = s.now()
+		}
 		s.nvdMu.Unlock()
 		if try >= len(nvdRetryWaits) {
 			return nil, err

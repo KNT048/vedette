@@ -50,6 +50,7 @@ MIRROR_FILE=/etc/containers/registries.conf.d/vedette-test-mirror.conf
 REGISTRY_UNIT=vedette-testregistry
 REGISTRY_ADDR=127.0.0.1:5077
 CLOUD_FILE=/etc/cloud/cloud.cfg.d/99-vedette-network.cfg
+SPAN_FILE=/etc/systemd/network/05-vedette-span.network
 # the ZAP image vedette-host pulls when a box first runs a passive web scan (zap.baseline): ZAP_IMAGE of deploy/containers/pins.env
 # without its tag (TestZapPinsAgree); --uninstall removes it by this digest and nothing else of ghcr.io/zaproxy
 ZAP_IMAGE=ghcr.io/zaproxy/zaproxy@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
@@ -688,7 +689,23 @@ handover() {
 		die "netplan generate refused the new configuration; the old netplan file is back"
 	fi
 	if [ -d /etc/cloud/cloud.cfg.d ]; then printf 'network: {config: disabled}\n' >"$CLOUD_FILE"; fi
+	# the SPAN card chosen while the network was set outside Vedette: from now on netplan holds the SPAN card, and this file
+	# would still win over netplan for its card in systemd-networkd. Like netplan, it takes effect at the next boot or apply.
+	drop_span
+	if [ -n "$span_dropped" ]; then say "SPAN port setting of ${span_card:-?} removed: choose the SPAN port again in Box network"; fi
 	say "netplan now holds only /etc/netplan/90-vedette.yaml (the old file: $STATE/netplan-moved). It applies at the next boot or when you confirm a change in Box network; nothing was applied now."
+}
+
+# drop_span removes the SPAN file vedette-host writes on a box whose network was not handed over (net.span); a symlink there is
+# not the host's and stays. span_dropped says whether it went, span_card is the card it named.
+drop_span() {
+	span_dropped=
+	span_card=
+	if [ -f "$SPAN_FILE" ] && [ ! -L "$SPAN_FILE" ]; then
+		span_card=$(sed -n 's/^Name=\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\)$/\1/p' "$SPAN_FILE" | head -n 1)
+		rm -f "$SPAN_FILE"
+		span_dropped=1
+	fi
 }
 
 restore_netplan() {
@@ -1626,6 +1643,15 @@ do_uninstall() {
 		systemctl daemon-reload >/dev/null 2>&1 || true
 	fi
 	rm -f /etc/chrony/sources.d/vedette.sources
+	# the SPAN card of a box whose network was not handed over (net.span): the card goes back to the box's own settings
+	drop_span
+	if [ -n "$span_dropped" ]; then
+		if have networkctl; then
+			networkctl reload >/dev/null 2>&1 || true
+			if [ -n "$span_card" ]; then networkctl reconfigure "$span_card" >/dev/null 2>&1 || true; fi
+		fi
+		say "SPAN port setting removed (${span_card:-?} is back on the box's own network settings)"
+	fi
 	if [ -e "$STATE/netplan-handover" ]; then
 		restore_netplan
 		say "netplan file restored from $STATE/netplan-moved (applies at the next boot; nothing was applied now)"

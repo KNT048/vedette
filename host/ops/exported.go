@@ -47,6 +47,9 @@ func ParseSnapshotMeta(b []byte) (created time.Time, schema string, includesKey 
 // ValidateNetplan is the validator of the netplan binary (production: "apply" only).
 func ValidateNetplan(args []string) error { return validateNetplan(args) }
 
+// ValidateNetworkctl is the validator of the networkctl binary.
+var ValidateNetworkctl = validateNetworkctl
+
 // ValidateChronyc is the validator of the chronyc binary.
 func ValidateChronyc(args []string) error { return validateChronyc(args) }
 

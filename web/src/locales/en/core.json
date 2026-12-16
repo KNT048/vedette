@@ -2200,10 +2200,10 @@
     },
     "unmanaged": {
       "title": "Vedette does not change this box's network",
-      "foreign_netplan": "The server's own settings give it its address: <code>{{files}}</code>. Vedette shows the address and leaves it as it is; to change it, edit that file on the box. The time servers and the Box address are still set here.",
-      "no_netplan": "The server sets its network with its own tools (it has no netplan). Vedette shows the address and leaves it as it is; to change it, use those tools on the box. The time servers and the Box address are still set here.",
-      "unreadable": "Vedette cannot read the server's network settings as plain files, so it leaves the network as it is. The time servers and the Box address are still set here.",
-      "info": "Vedette changes a box's network only when the installer handed it over: a box with one wired card on DHCP, installed with --network-handover. On this box the mirror (SPAN) port cannot be chosen here either.",
+      "foreign_netplan": "The server's own settings give it its address: <code>{{files}}</code>. Vedette shows the address and leaves it as it is; to change it, edit that file on the box. The time servers, the Box address and the mirror (SPAN) port are still set here.",
+      "no_netplan": "The server sets its network with its own tools (it has no netplan). Vedette shows the address and leaves it as it is; to change it, use those tools on the box. The time servers, the Box address and the mirror (SPAN) port are still set here.",
+      "unreadable": "Vedette cannot read the server's network settings as plain files, so it leaves the network as it is. The time servers, the Box address and the mirror (SPAN) port are still set here.",
+      "info": "Vedette changes a box's address only when the installer handed its network over: a box with one wired card on DHCP, installed with --network-handover. A mirror (SPAN) port is chosen here on any box: Vedette brings that one card up with no address and leaves the others as they are.",
       "short": "Set outside Vedette, in the server's own network settings",
       "mgmtTip": "This is the port you reach this page through. Its address is set outside Vedette, in the server's own network settings."
     },

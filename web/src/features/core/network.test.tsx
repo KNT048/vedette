@@ -476,12 +476,12 @@ describe('box network: what the host can refuse', () => {
     expect((await get()).management.address).toBe('192.168.10.250')
   })
 
-  it('a box whose network is set outside Vedette refuses a management or SPAN port change, naming the file; NTP still saves', async () => {
+  it('a box whose network is set outside Vedette refuses a management change, naming the file; NTP and the SPAN port still save', async () => {
     asAdmin()
     networkStore.update((s) => ({ ...s, unmanaged: { reason: 'foreign_netplan', files: ['/etc/netplan/00-installer-config.yaml'] } }))
     expect((await get()).unmanaged).toEqual({ reason: 'foreign_netplan', files: ['/etc/netplan/00-installer-config.yaml'] })
     const sentence = "This box's network is set in /etc/netplan/00-installer-config.yaml, not by Vedette, so Vedette shows it and does not change it. Change it there."
-    for (const [path, body] of [['/management', { ...goodStatic, confirm: true }], ['/management', { ...goodStatic, address: '192.168.10.250', dns: ['9.9.9.9'] }], ['/span', { ...(await spanBody()), interface: 'eth2' }], ['/interfaces', { roles: { eth0: 'management', eth1: 'unused', eth2: 'span' } }]] as const) {
+    for (const [path, body] of [['/management', { ...goodStatic, confirm: true }], ['/management', { ...goodStatic, address: '192.168.10.250', dns: ['9.9.9.9'] }]] as const) {
       const r = await call('PUT', path, body)
       expect(r.status, path).toBe(409)
       expect(r.json!.error, path).toMatchObject({ code: 'net_backend_unsupported', message: sentence })
@@ -490,9 +490,12 @@ describe('box network: what the host can refuse', () => {
     const r = await call('PUT', '/ntp', { mode: 'custom', servers: ['ntp.example.com'] })
     expect(r.status).toBe(200)
     expect(r.json!.ntp).toEqual({ mode: 'custom', servers: ['ntp.example.com'] })
+    const sp = await call('PUT', '/span', { ...(await spanBody()), interface: 'eth2' })
+    expect(sp.status).toBe(200)
+    expect(sp.json!.span.interface).toBe('eth2')
   })
 
-  it('persona: "I installed with a fixed address": the page says where the address is set, greys out what Vedette cannot change, and Time still saves', async () => {
+  it('persona: "I installed with a fixed address": the page says where the address is set, greys out the management address, and Time and the SPAN port still save', async () => {
     const u = user()
     asAdmin()
     networkStore.update((s) => ({
@@ -503,15 +506,16 @@ describe('box network: what the host can refuse', () => {
     const note = screen.getByTestId('network-unmanaged')
     expect(note).toHaveTextContent("Vedette does not change this box's network")
     expect(note).toHaveTextContent("The server's own settings give it its address: /etc/netplan/00-installer-config.yaml.")
-    expect(note).toHaveTextContent('The time servers and the Box address are still set here.')
+    expect(note).toHaveTextContent('The time servers, the Box address and the mirror (SPAN) port are still set here.')
     expect(screen.getAllByTestId('network-unmanaged')).toHaveLength(1)
-    // Interfaces: no card can become the SPAN port, and the SPAN settings are greyed out with no Save.
-    for (const n of ['eth1', 'eth2']) expect(screen.getByRole('combobox', { name: `Role of ${n}` })).toBeDisabled()
+    // Interfaces: a spare card can still become the SPAN port; the management card is offered disabled with the reason.
+    for (const n of ['eth1', 'eth2']) expect(screen.getByRole('combobox', { name: `Role of ${n}` })).toBeEnabled()
     const sec = within(spanSection())
-    expect(sec.getByLabelText('Capture port')).toBeDisabled()
-    expect(sec.getByRole('switch', { name: 'Capture mirrored traffic' })).toBeDisabled()
-    expect(sec.queryByRole('button', { name: 'Save SPAN settings' })).toBeNull()
+    expect(sec.getByRole('option', { name: /eth0/ })).toBeDisabled()
+    expect(sec.getByRole('button', { name: 'Save SPAN settings' })).toBeInTheDocument()
     await expectNoA11yViolations()
+    await u.selectOptions(screen.getByRole('combobox', { name: 'Role of eth2' }), 'span')
+    await waitFor(async () => expect((await get()).span.interface).toBe('eth2'), T)
     // Management address: what is set is shown, nothing can be edited or saved.
     await u.click(screen.getByRole('tab', { name: 'Management address' }))
     expect(screen.getByLabelText('IP address')).toHaveValue('192.168.10.250')

@@ -33641,18 +33641,23 @@ func (s *CoreGetCoreNetworkOKInterfacesItem) encodeFields(e *jx.Encoder) {
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreNetworkOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCoreGetCoreNetworkOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CoreGetCoreNetworkOKInterfacesItem from json.
@@ -33720,8 +33725,18 @@ func (s *CoreGetCoreNetworkOKInterfacesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -33740,7 +33755,7 @@ func (s *CoreGetCoreNetworkOKInterfacesItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -59930,18 +59945,23 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) encodeFields(e *jx
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePostCoreNetworkBoxAddressForgetOKInterfacesItem from json.
@@ -60009,8 +60029,18 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) Decode(d *jx.Decod
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -60029,7 +60059,7 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) Decode(d *jx.Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -62043,18 +62073,23 @@ func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) encodeFields(e *j
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePostCoreNetworkManagementConfirmOKInterfacesItem from json.
@@ -62122,8 +62157,18 @@ func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) Decode(d *jx.Deco
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -62142,7 +62187,7 @@ func (s *CorePostCoreNetworkManagementConfirmOKInterfacesItem) Decode(d *jx.Deco
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -64060,18 +64105,23 @@ func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) encodeFields(e *jx
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePostCoreNetworkManagementRevertOKInterfacesItem from json.
@@ -64139,8 +64189,18 @@ func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) Decode(d *jx.Decod
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -64159,7 +64219,7 @@ func (s *CorePostCoreNetworkManagementRevertOKInterfacesItem) Decode(d *jx.Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -85230,18 +85290,23 @@ func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) encodeFields(e *jx.Encode
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePutCoreNetworkBoxAddressOKInterfacesItem from json.
@@ -85309,8 +85374,18 @@ func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -85329,7 +85404,7 @@ func (s *CorePutCoreNetworkBoxAddressOKInterfacesItem) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -87343,18 +87418,23 @@ func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) encodeFields(e *jx.Encode
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkInterfacesOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkInterfacesOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePutCoreNetworkInterfacesOKInterfacesItem from json.
@@ -87422,8 +87502,18 @@ func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -87442,7 +87532,7 @@ func (s *CorePutCoreNetworkInterfacesOKInterfacesItem) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -89550,18 +89640,23 @@ func (s *CorePutCoreNetworkManagementOKInterfacesItem) encodeFields(e *jx.Encode
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkManagementOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkManagementOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePutCoreNetworkManagementOKInterfacesItem from json.
@@ -89629,8 +89724,18 @@ func (s *CorePutCoreNetworkManagementOKInterfacesItem) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -89649,7 +89754,7 @@ func (s *CorePutCoreNetworkManagementOKInterfacesItem) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -91799,18 +91904,23 @@ func (s *CorePutCoreNetworkNtpOKInterfacesItem) encodeFields(e *jx.Encoder) {
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkNtpOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkNtpOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePutCoreNetworkNtpOKInterfacesItem from json.
@@ -91878,8 +91988,18 @@ func (s *CorePutCoreNetworkNtpOKInterfacesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -91898,7 +92018,7 @@ func (s *CorePutCoreNetworkNtpOKInterfacesItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -93979,18 +94099,23 @@ func (s *CorePutCoreNetworkSpanOKInterfacesItem) encodeFields(e *jx.Encoder) {
 		s.Role.Encode(e)
 	}
 	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
 		e.FieldStart("speed")
 		s.Speed.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkSpanOKInterfacesItem = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkSpanOKInterfacesItem = [7]string{
 	0: "address",
 	1: "link",
 	2: "mac",
 	3: "name",
 	4: "role",
-	5: "speed",
+	5: "span_block",
+	6: "speed",
 }
 
 // Decode decodes CorePutCoreNetworkSpanOKInterfacesItem from json.
@@ -94058,8 +94183,18 @@ func (s *CorePutCoreNetworkSpanOKInterfacesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
-		case "speed":
+		case "span_block":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Speed.Decode(d); err != nil {
 					return err
@@ -94078,7 +94213,7 @@ func (s *CorePutCoreNetworkSpanOKInterfacesItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

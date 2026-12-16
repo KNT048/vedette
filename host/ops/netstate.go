@@ -136,6 +136,33 @@ func (s *sysfs) physical(iface string) bool {
 	return err == nil
 }
 
+// exists reports whether class/net/<iface>/<rel> is there (a file, a directory or the kernel's link), without following it.
+func (s *sysfs) exists(iface, rel string) bool {
+	if s.root == nil {
+		return false
+	}
+	_, err := s.root.Lstat("class/net/" + iface + "/" + rel)
+	return err == nil
+}
+
+// hasUpper reports whether a device is built on iface: the kernel links class/net/<iface>/upper_<dev> for a VLAN, bond,
+// bridge or macvlan on top of it.
+func (s *sysfs) hasUpper(iface string) bool {
+	if s.root == nil {
+		return false
+	}
+	f, err := s.root.Open("class/net/" + iface)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	names, err := f.Readdirnames(4096)
+	if err != nil && len(names) == 0 {
+		return false
+	}
+	return slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, "upper_") })
+}
+
 func (s *sysfs) counters(iface string) api.NetCounters {
 	g := func(n string) uint64 { return s.uint(iface, "statistics/"+n) }
 	return api.NetCounters{
@@ -347,6 +374,10 @@ func (o *Ops) readNet(context.Context) (any, error) {
 	o.gatewayMACs(ifaces, withGateway...)
 	st := api.NetState{Interfaces: []api.NetInterface{}, DefaultRoute: route, DefaultRoutes6: routes6, Decoys: o.readDecoyState(), Resolvers: o.resolvers()}
 	st.Unmanaged, _ = o.netBackend()
+	backend := ""
+	if st.Unmanaged != nil {
+		backend = o.spanBackend()
+	}
 	st.Config.NTP = o.readNTP()
 	if p, ps := o.loadPending(); ps == pendOK && (o.netPending() || p.RebootAt != nil) {
 		st.Pending = &api.NetPending{RunID: p.RunID, RevertAt: p.RevertAt, RebootAt: p.RebootAt}
@@ -371,6 +402,14 @@ func (o *Ops) readNet(context.Context) (any, error) {
 	} else if route != nil {
 		mgmtName = route.Iface // the card the box reaches its network by, before the host has configured anything
 	}
+	if st.Unmanaged != nil {
+		// A box whose network is not the host's: its SPAN card is the one the host's own networkd file names (net.span).
+		if card, fst := o.readSpanNetwork(); fst == fileOK {
+			spanName = card
+			st.Config.SPAN = &spanName
+		}
+	}
+	routes := o.defaultRouteIfaces()
 
 	sys := openSysfs(o.d.Root)
 	defer sys.close()
@@ -429,6 +468,7 @@ func (o *Ops) readNet(context.Context) (any, error) {
 		case spanName:
 			ni.Role = api.NetRoleSPAN
 		}
+		ni.SpanBlock = o.spanBlock(sys, h, routes, backend, st.Unmanaged != nil)
 		st.Interfaces = append(st.Interfaces, ni)
 	}
 	return st, nil

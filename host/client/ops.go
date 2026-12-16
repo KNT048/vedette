@@ -84,6 +84,11 @@ func (c *Client) NetApply(ctx context.Context, args api.NetApplyArgs, requestID,
 	return c.Run(ctx, api.CmdNetApply, args, requestID, actor)
 }
 
+// NetSpan runs net.span: the SPAN card of a box whose network the installer did not hand over (nil for none).
+func (c *Client) NetSpan(ctx context.Context, iface *string, requestID, actor string) (api.Run, error) {
+	return c.Run(ctx, api.CmdNetSpan, api.NetSpanArgs{Iface: iface}, requestID, actor)
+}
+
 // NetNTP runs net.ntp: the NTP servers alone.
 func (c *Client) NetNTP(ctx context.Context, servers []string, requestID, actor string) (api.Run, error) {
 	return c.Run(ctx, api.CmdNetNTP, api.NetNTPArgs{NTP: servers}, requestID, actor)

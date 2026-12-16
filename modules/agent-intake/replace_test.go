@@ -36,11 +36,11 @@ func (w *world) replacedAudit() int {
 
 func (w *world) nodeCount() int { return w.count(`SELECT count(*) FROM intake_osquery_nodes`) }
 
-// firstAgent enrols the first agent of the machine BN340, reports, and returns its token id, its key and the device.
-func (w *world) firstAgent(name, platform, mac string) (tok, key, device string) {
+// firstAgent enrols the first agent of the machine BN340 (alpine), reports, and returns its token id, its key and the device.
+func (w *world) firstAgent(name, mac string) (tok, key, device string) {
 	w.t.Helper()
 	tok, secret := w.token(name, 30)
-	key = w.enrolAs(secret, "BN340", platform, peerA)
+	key = w.enrolAs(secret, "BN340", "alpine", peerA)
 	w.report(key, peerA, mac)
 	d, ok := w.device(peerA)
 	if !ok {
@@ -64,7 +64,7 @@ const peerB = "192.0.2.77"
 // node is replaced only after it has called without a break for the silence window.
 func TestContract_ADeadAgentOfTheSameMachineIsReplacedByTheLiveOne(t *testing.T) {
 	w := newWorld(t)
-	oldTok, _, dev := w.firstAgent("old", "alpine", macCard)
+	oldTok, _, dev := w.firstAgent("old", macCard)
 	oldNode := w.nodeOf(oldTok)
 	if got := w.agentKey(dev); got != "osquery:"+oldNode {
 		t.Fatalf("binding %q, want the first node", got)
@@ -103,7 +103,7 @@ func TestContract_ADeadAgentOfTheSameMachineIsReplacedByTheLiveOne(t *testing.T)
 
 func TestContract_AnAgentSilentForHoursIsNotReplaced(t *testing.T) {
 	w := newWorld(t)
-	oldTok, _, dev := w.firstAgent("old", "alpine", macCard)
+	oldTok, _, dev := w.firstAgent("old", macCard)
 	w.clock.Advance(2 * time.Hour)
 	_, secret := w.token("new", 30)
 	w.report(w.enrolAs(secret, "BN340", "alpine", peerA), peerA, macCard)
@@ -115,7 +115,7 @@ func TestContract_AnAgentSilentForHoursIsNotReplaced(t *testing.T) {
 // Two agents of one machine that both call (a clone, two tokens) are two live agents: neither is replaced, however long they run.
 func TestContract_TwoLiveAgentsOfOneMachineReplaceNothing(t *testing.T) {
 	w := newWorld(t)
-	oldTok, oldKey, dev := w.firstAgent("old", "alpine", macCard)
+	oldTok, oldKey, dev := w.firstAgent("old", macCard)
 	_, secret := w.token("clone", 30)
 	cloneKey := w.enrolAs(secret, "BN340", "alpine", peerA)
 	for range 80 { // more than three days, both calling every hour
@@ -132,7 +132,7 @@ func TestContract_TwoLiveAgentsOfOneMachineReplaceNothing(t *testing.T) {
 // now and then. The slower one is never taken for dead, however many reports the faster one makes.
 func TestContract_ABoxBackAfterADowntimeReplacesNothing(t *testing.T) {
 	w := newWorld(t)
-	_, slowKey, dev := w.firstAgent("slow", "alpine", macCard)
+	_, slowKey, dev := w.firstAgent("slow", macCard)
 	w.clock.Advance(time.Minute)
 	_, secret := w.token("fast", 30)
 	fastKey := w.enrolAs(secret, "BN340", "alpine", peerA)
@@ -153,7 +153,7 @@ func TestContract_ABoxBackAfterADowntimeReplacesNothing(t *testing.T) {
 // Prune adds a downtime to last_seen; the node is judged on its last call.
 func TestContract_AShiftedLastSeenDoesNotKeepADeadAgent(t *testing.T) {
 	w := newWorld(t)
-	oldTok, _, dev := w.firstAgent("old", "alpine", macCard)
+	oldTok, _, dev := w.firstAgent("old", macCard)
 	w.clock.Advance(6 * 24 * time.Hour)
 	w.exec(fmt.Sprintf(`UPDATE intake_osquery_nodes SET last_seen = '%s'`, w.clock.Now().Add(-time.Minute).UTC().Format("2006-01-02T15:04:05.000Z")))
 	newTok, secret := w.token("new", 30)
@@ -178,7 +178,7 @@ func TestContract_AgentsWithoutOneMachineAreNotReplaced(t *testing.T) {
 			if strings.HasPrefix(c.mac, "da:") {
 				first = c.mac
 			}
-			_, _, dev := w.firstAgent("old", "alpine", first)
+			_, _, dev := w.firstAgent("old", first)
 			before := w.agentKey(dev)
 			w.clock.Advance(6 * 24 * time.Hour)
 			_, secret := w.token("new", 30)
@@ -196,7 +196,7 @@ func TestContract_AgentsWithoutOneMachineAreNotReplaced(t *testing.T) {
 // address replaces nothing and takes no device.
 func TestContract_ACardClaimedFromAnotherAddressTakesNoDevice(t *testing.T) {
 	w := newWorld(t)
-	oldTok, _, dev := w.firstAgent("victim", "alpine", macCard)
+	oldTok, _, dev := w.firstAgent("victim", macCard)
 	w.clock.Advance(6 * 24 * time.Hour)
 	_, secret := w.token("holder", 30)
 	key := w.enrolAs(secret, "BN340", "alpine", peerB)
@@ -211,7 +211,7 @@ func TestContract_ACardClaimedFromAnotherAddressTakesNoDevice(t *testing.T) {
 // in a loop.
 func TestContract_AReplacementIsNotRepeatedWithinAWeek(t *testing.T) {
 	w := newWorld(t)
-	_, _, dev := w.firstAgent("old", "alpine", macCard)
+	_, _, dev := w.firstAgent("old", macCard)
 	w.clock.Advance(6 * 24 * time.Hour)
 	_, secret := w.token("new", 30)
 	key := w.enrolAs(secret, "BN340", "alpine", peerA)
@@ -253,7 +253,7 @@ func TestContract_ANodeThatCallsBeforeItsDeletionKeepsItsDevice(t *testing.T) {
 		spy = &spyInventory{Service: c.Approver.(*inventory.Service)}
 		c.Approver = spy
 	})
-	oldTok, _, dev := w.firstAgent("old", "alpine", macCard)
+	oldTok, _, dev := w.firstAgent("old", macCard)
 	oldNode := w.nodeOf(oldTok)
 	w.clock.Advance(6 * 24 * time.Hour)
 	_, secret := w.token("new", 30)

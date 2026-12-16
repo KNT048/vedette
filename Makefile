@@ -85,9 +85,11 @@ dev:
 # The public demo (web/src/demo): the interface on its sample data as static files with no backend, read-only, for GitHub Pages
 # (.github/workflows/demo.yml). DEMO_BASE is the path it is served below: /<repository>/ on Pages.
 DEMO_BASE ?= /vedette/
+# The release the demo shows as running: the newest release tag the built commit carries (the workflow fetches the tags).
+DEMO_VERSION ?= $(shell git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
 demo-build:
 	pnpm --dir web install --frozen-lockfile
-	VITE_DEMO=on VITE_API_MOCK=on pnpm --dir web exec vite build --base '$(DEMO_BASE)' --outDir dist-demo --emptyOutDir
+	VITE_DEMO=on VITE_API_MOCK=on VITE_DEMO_VERSION='$(DEMO_VERSION)' pnpm --dir web exec vite build --base '$(DEMO_BASE)' --outDir dist-demo --emptyOutDir
 
 demo-preview: demo-build
 	pnpm --dir web exec vite preview --base '$(DEMO_BASE)' --outDir dist-demo --strictPort

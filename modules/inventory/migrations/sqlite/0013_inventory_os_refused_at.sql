@@ -11,8 +11,8 @@ ALTER TABLE inv_asset ADD COLUMN os_refused_at TEXT;
 -- the device is guarded the row is the lowest version the OS held since the refusals began and never goes; an OS whose card does not
 -- count (the card is gone or another maker's) keeps its row as it is. grp is the OS (core/productid Statement.Group: the product key,
 -- and for Junos its train), os the statement as a network-os.json row reads it ("Cisco IOS XE 17.3.1"). A join keeps the lower row of
--- each OS, a split copies the rows to the device split off; deleting the device deletes them. Add-only: a build from before it never
--- names the table.
+-- each OS, a split gives the device split off the rows its card vouches for; deleting the device deletes them. Add-only: a build
+-- from before it never names the table.
 CREATE TABLE inv_os_floor (
     asset_id TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
     grp      TEXT NOT NULL CHECK (length(grp) BETWEEN 1 AND 420),

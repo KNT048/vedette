@@ -677,7 +677,7 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 			VALUES (?, ?, ?, ?, 'unknown', ?, ?, ?, 0, ?, ?)`, newID, moved.ip, moved.mac, confirmed, gone.origin(), approved, at, first, max(first, last)); err != nil {
 			return fmt.Errorf("inventory: split an address: %w", err)
 		}
-		if err := copyFloors(ctx, tx, id, newID); err != nil { // the guard of announced OS lines goes with the device split off
+		if err := copyFloors(ctx, tx, id, newID, moved.mac.String); err != nil { // the guard of the OSes its card vouches for goes with it
 			return err
 		}
 		lines := map[string]string{} // id's lines whose readings went to a line of newID

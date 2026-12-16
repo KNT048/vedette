@@ -552,6 +552,99 @@ func TestAnnouncedOS_ASplitKeepsTheGuard(t *testing.T) {
 	}
 }
 
+// A device split off takes only the floors of the OSes its own card vouches for: a PC wrongly joined to a Cisco switch and split off
+// again keeps no Cisco IOS XE line (its card, another maker's, would freeze it there for good) and no refusal time.
+func TestAnnouncedOS_ASplitOffDeviceTakesOnlyTheOSesOfItsCard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	sw := cardAt(e, netip.MustParseAddr("192.168.40.120"), ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	refusedAt(e, ciscoMAC, e.now)
+	pcIP := netip.MustParseAddr("192.168.40.121")
+	pc := cardAt(e, pcIP, vmwareMAC, e.now)
+	if err := e.svc.Merge(e.ctx(), admin, sw, pc); err != nil {
+		t.Fatal(err)
+	}
+	newID, err := e.svc.Split(e.ctx(), admin, sw, vmwareMAC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_os_floor WHERE asset_id = ?`, newID); n != 0 {
+		t.Fatalf("the PC split off took %d floors of the switch's OS", n)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND os_refused_at IS NOT NULL`, newID); n != 0 {
+		t.Fatal("the PC split off took the switch's refusal time")
+	}
+	for day := 1; day <= 3; day++ {
+		e.tick(24 * time.Hour)
+		cardAt(e, pcIP, vmwareMAC, e.now)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	}
+	if xe, src := lineOf(matchOf(t, e, newID), "Cisco IOS XE"); xe != "" {
+		t.Fatalf("the PC split off keeps the switch's OS line %q (%s) three days on", xe, src)
+	}
+	if xe, _ := lineOf(matchOf(t, e, sw), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("the switch: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// A device silent for a few hours (maintenance) while a forger sends four new higher values an hour (within the sensor's budget:
+// no refusal) loses the row of its real value to pruning (the newest 32 of each device), never its floor: the floor counts until
+// its own announcement leaves the window, so the real version stays the line, and stays it under the refusals when the device
+// comes back and the forger starves it.
+func TestAnnouncedOS_AFloodThatPrunesTheRealValueKeepsItsFloor(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.90"), ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	n := 0
+	for h := 1; h <= 8; h++ {
+		e.tick(time.Hour)
+		for k := range 4 {
+			n++
+			announceAt(e, ciscoMAC, fmt.Sprintf("Cisco IOS XE 99.%d", n), e.now.Add(time.Duration(k)*time.Second))
+		}
+	}
+	if c := e.count(`SELECT count(*) FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source = 'passive' AND value = 'Cisco IOS XE 17.3.1'`, id); c != 0 {
+		t.Fatalf("the flood left the real value's row (%d): the test no longer prunes it", c)
+	}
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("after the flood: IOS XE line %q, want 17.3.1", xe)
+	}
+	e.tick(time.Hour)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 99.33", e.now)
+	refusedAt(e, ciscoMAC, e.now)
+	for h := 34; h <= 40; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, fmt.Sprintf("Cisco IOS XE 99.%d", h), e.now)
+		refusedAt(e, ciscoMAC, e.now)
+	}
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("starved under the refusals: IOS XE line %q, want 17.3.1", xe)
+	}
+}
+
+// Unguarded, a floor whose row was pruned still ages by its own time: once a day has passed since its last announcement the
+// window's lowest is the line again, as a real upgrade does.
+func TestAnnouncedOS_APrunedFloorAgesByItsOwnTime(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.93"), ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	for k := 1; k <= 33; k++ {
+		e.tick(time.Minute)
+		announceAt(e, ciscoMAC, fmt.Sprintf("Cisco IOS XE 17.9.%d", k), e.now)
+	}
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.3.1" {
+		t.Fatalf("within the day: IOS XE line %q, want 17.3.1", xe)
+	}
+	e.tick(25 * time.Hour)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.9.4", e.now)
+	if xe, _ := lineOf(matchOf(t, e, id), "Cisco IOS XE"); xe != "17.9.4" {
+		t.Fatalf("a day on: IOS XE line %q, want 17.9.4", xe)
+	}
+}
+
 // SNMP or an agent winning the device's OS line changes no floor: the floors follow the announcements only, and the line comes back
 // from them when the announcement decides again.
 func TestAnnouncedOS_SNMPOrAnAgentWinningTheLineKeepsTheFloors(t *testing.T) {

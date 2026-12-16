@@ -37,7 +37,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
-	announced, err := readAnnounced(ctx, tx, assetID, mac.String) // before any line is rewritten: the floors read the lines as they are
+	announced, err := readAnnounced(ctx, tx, assetID, mac.String) // the announcements and the stored floors only, never a line
 	if err != nil {
 		return false, err
 	}

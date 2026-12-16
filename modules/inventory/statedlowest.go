@@ -56,7 +56,8 @@ type announcedState struct {
 //   - the window: the values that count announced within statedSpan of the newest one (or of the sensor's newest refusal, below). It
 //     follows the device's own announcements, not the clock, so a sensor that stops does not make the device's OS disappear a day later;
 //   - an OS (productid Statement.Group: the product, and for Junos the train) whose card counts is, unguarded, its lowest version in
-//     the window, and goes when it has left the window. A forged other OS adds an entry (more findings), never replaces the real one; a
+//     the window, its floor included while the floor's own time is in the window (a flood of new values prunes the row a floor came
+//     from, never the floor), and goes when it has left the window. A forged other OS adds an entry (more findings), never replaces the real one; a
 //     forged newer version closes nothing while the device still announces its real one; a real upgrade counts once the older version
 //     has not been announced for statedSpan; a forged older version opens findings (the side Vedette errs on);
 //   - guarded, while the sensor refused an OS value of the device in the window (inv_asset.os_refused_at: more new values than its
@@ -119,15 +120,21 @@ func readAnnounced(ctx context.Context, q querier, id, mac string) (announcedSta
 	guarded := refused.Valid && from != "" && refused.String >= from
 	out := map[string]announced{}
 	for g, f := range floors {
-		if !counts(f.st) || guarded { // frozen while its card does not count; kept while guarded
+		// frozen while its card does not count; kept while guarded; unguarded, until its own last announcement leaves the window (the
+		// row it came from may be pruned already: the newest 32 of each value per device)
+		if !counts(f.st) || guarded || from != "" && f.seenAt >= from {
 			out[g] = f
 		}
 	}
 	for g, a := range lowest {
 		f, floor := floors[g]
 		switch {
-		case !guarded:
+		case !guarded: // the window's lowest, or the floor when it is lower (window first: a tie keeps the window's newer time)
+			kept, ok := out[g]
 			out[g] = a
+			if ok {
+				lowerOf(out, kept)
+			}
 		case floor: // guarded: the lower of the floor and the window, never higher
 			out[g] = f
 			lowerOf(out, a)
@@ -189,16 +196,30 @@ func keepFloors(ctx context.Context, tx *sql.Tx, id string, st announcedState) e
 	return nil
 }
 
-// copyFloors gives device to the refusal time and the floors of device from: a device split off from one whose announcements were
-// guarded stays guarded (the device split from keeps its own; an OS it never announced goes at its next unguarded sync).
-func copyFloors(ctx context.Context, tx *sql.Tx, from, to string) error {
-	for _, q := range []string{
-		`UPDATE inv_asset SET os_refused_at = (SELECT os_refused_at FROM inv_asset WHERE id = ?1) WHERE id = ?2`,
-		`INSERT OR IGNORE INTO inv_os_floor (asset_id, grp, os, set_at) SELECT ?2, grp, os, set_at FROM inv_os_floor WHERE asset_id = ?1`,
-	} {
-		if _, err := tx.ExecContext(ctx, q, from, to); err != nil {
+// copyFloors gives device to the floors of device from whose OS the card split off (mac) vouches for, and from's refusal time when
+// it got one: a device split off from one whose announcements were guarded stays guarded, and never takes an OS its card's maker
+// does not make (frozen there for good: its card never counts for it). The device split from keeps its own; an OS it no longer
+// announces goes at its next unguarded sync.
+func copyFloors(ctx context.Context, tx *sql.Tx, from, to, mac string) error {
+	floors, err := osFloors(ctx, tx, from)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, f := range floors {
+		if mac == "" || !f.st.OnCard(mac) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_os_floor (asset_id, grp, os, set_at) VALUES (?, ?, ?, ?)`, to, f.st.Group(), f.value, f.seenAt); err != nil {
 			return fmt.Errorf("inventory: copy the OS floors: %w", err)
 		}
+		n++
+	}
+	if n == 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET os_refused_at = (SELECT os_refused_at FROM inv_asset WHERE id = ?1) WHERE id = ?2`, from, to); err != nil {
+		return fmt.Errorf("inventory: copy the OS floors: %w", err)
 	}
 	return nil
 }

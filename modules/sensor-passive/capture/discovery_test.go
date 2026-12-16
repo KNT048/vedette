@@ -467,8 +467,8 @@ func TestMNDPFromTheWire(t *testing.T) {
 
 func TestBrowseFromTheWire(t *testing.T) {
 	t.Parallel()
-	real := realUDP(t, realPC, browsePort)
-	relayed := append([]byte{}, real...)
+	recorded := realUDP(t, realPC, browsePort)
+	relayed := append([]byte{}, recorded...)
 	copy(relayed[4:8], []byte{192, 168, 10, 99}) // the datagram names another source
 	e, _ := newEngine(own)
 	e.Handle(udpTTL(pktgen.PC, pktgen.PCIP, subnetBC, 138, 138, 128, relayed))
@@ -478,7 +478,7 @@ func TestBrowseFromTheWire(t *testing.T) {
 			t.Errorf("a relayed announcement spoke for its sender: %+v", o)
 		}
 	}
-	mine := append([]byte{}, real...)
+	mine := append([]byte{}, recorded...)
 	copy(mine[4:8], pktgen.PCIP.AsSlice())
 	e.Handle(udpTTL(pktgen.PC, pktgen.PCIP, subnetBC, 138, 138, 128, mine))
 	obs, _ = e.Drain(pktgen.T0, true)

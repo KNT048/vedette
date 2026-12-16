@@ -307,14 +307,14 @@ func TestParseBrowseRealFrames(t *testing.T) {
 
 func TestParseBrowse(t *testing.T) {
 	t.Parallel()
-	real := realUDP(t, realPC, browsePort)
+	recorded := realUDP(t, realPC, browsePort)
 	smbAt := 14 + 34 + 34 // the datagram header and the two encoded names of the real frame
 	set := func(off int, v ...byte) []byte {
-		b := append([]byte{}, real...)
+		b := append([]byte{}, recorded...)
 		copy(b[off:], v)
 		return b
 	}
-	dataAt := smbAt + int(binary.LittleEndian.Uint16(real[smbAt+33+24:]))
+	dataAt := smbAt + int(binary.LittleEndian.Uint16(recorded[smbAt+33+24:]))
 	samba := set(dataAt+24, 0x03, 0x18, 0, 0) // server type with the Unix server bit
 	if a, err := parseBrowse(samba); err != nil || a.windows() {
 		t.Errorf("Samba is not Windows: %+v %v", a, err)
@@ -337,11 +337,11 @@ func TestParseBrowse(t *testing.T) {
 		}
 	}
 	for name, in := range map[string][]byte{
-		"short":            real[:10],
-		"name cut":         real[:20],
+		"short":            recorded[:10],
+		"name cut":         recorded[:20],
 		"name too long":    set(14, 64),
 		"data offset out":  set(smbAt+33+24, 0xff, 0xff),
-		"announcement cut": real[:dataAt+20],
+		"announcement cut": recorded[:dataAt+20],
 		"word count low":   set(smbAt+32, 3),
 		"too long":         make([]byte, maxBrowse+1),
 	} {
@@ -397,9 +397,9 @@ func TestParseSysDescVendorLayouts(t *testing.T) {
 		{"MikroTik RouterOS 7.24rc1 (testing) 2026-07-01 13:53:30 L009UiGS", "L009UiGS", "RouterOS 7.24rc1"},                       // MikroTik manual
 		{"MikroTik RouterOS 7.15beta9 (development) 2024-03-27 19:55:08 CRS326-24G-2S+", "CRS326-24G-2S+", "RouterOS 7.15beta9"},   // forum
 		{"MikroTik RouterOS 6.49.10 (long-term) CRS326-24G-2S+", "CRS326-24G-2S+", "RouterOS 6.49.10"},
-		{"RouterOS RB760iGS", "RB760iGS", ""},                                                    // LibreNMS routeros_rb760igs
-		{"RouterOS RB5009UPr+S+", "RB5009UPr+S+", ""},                                            // LibreNMS routeros_rb5009upr+s+
-		{"RouterOS CCR2004-1G-12S+2XS 7.24.2 (stable)", "CCR2004-1G-12S+2XS", "RouterOS 7.24.2"}, // LibreNMS routeros_ccr2004-7.24
+		{"RouterOS RB760iGS", "RB760iGS", ""},                                                    // LibreNMS test data, RB760iGS
+		{"RouterOS RB5009UPr+S+", "RB5009UPr+S+", ""},                                            // LibreNMS test data, RB5009UPr+S+
+		{"RouterOS CCR2004-1G-12S+2XS 7.24.2 (stable)", "CCR2004-1G-12S+2XS", "RouterOS 7.24.2"}, // LibreNMS test data, CCR2004 on 7.24
 		{"Cisco NX-OS(tm) Nexus9000 C9336C-FX2, Software (NXOS 64-bit), Version 10.2(3), RELEASE SOFTWARE Copyright (c) 2002-2022 by Cisco Systems, Inc. Compiled 4/24/2022 3:00:00", "C9336C-FX2", "Cisco NX-OS 10.2(3)"},                    // LibreNMS nxos
 		{"Cisco NX-OS(tm) n5000, Software (n5000-uk9), Version 7.0(8)N1(1), RELEASE SOFTWARE Copyright (c) 2002-2012 by Cisco Systems, Inc. Device Manager Version 6.0(2)N1(1),  Compiled 2/20/2016 21:00:00", "", "Cisco NX-OS 7.0(8)N1(1)"}, // LibreNMS nxos
 		{"Cisco NX-OS(tm) nxos.7.0.3.I7.8.bin, Software (nxos), Version 7.0(3)I7(8), RELEASE SOFTWARE", "", "Cisco NX-OS 7.0(3)I7(8)"},                                                                                                        // LibreNMS nxos

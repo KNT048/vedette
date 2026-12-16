@@ -377,7 +377,7 @@ detail is in its doc comment.
   list), and the Devices search's `scan=included|off` (filtered before the list is capped). A person's merge clears the doubt; keeping
   two devices separate does not. `TestContract_ScanScopeEqualsThePolicies`, `TestContract_AddressDoubtPausesAnIncludedAddressOnlyDevice`,
   `TestContract_AnAddressOnlyTheAgentReportedIsPaused`.
-- **INV-8** A fragile or unclassified device is scanned lightly once when first seen, afterwards only passively.
+- **INV-8** A fragile or unclassified device is scanned lightly once when first seen, afterwards not scanned again (it still hears the passive sensor's multicast discovery question like any device on the LAN, sensor-passive INV-1).
 - **INV-32** `active` is the one store of the safety settings every LAN engine shares (window, exclusions, rates).
 
 **Lists and readers**

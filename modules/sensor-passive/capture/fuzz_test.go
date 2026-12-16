@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/netip"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -245,10 +246,14 @@ func FuzzEngineHandle(f *testing.F) {
 	}
 	f.Add([]byte{})
 	f.Add(generalQuery(pktgen.RouterIP))
+	f.Add(searchReply(49152, 50123, pktgen.T0).Data)
 	f.Fuzz(func(t *testing.T, b []byte) {
 		cfg := spanCfg(Filter{"port", "9"})
 		cfg.Clock = func() time.Time { return pktgen.T0 }
 		cfg.Heard = &heardClock{} // the IGMP query read runs too
+		var port atomic.Uint32
+		port.Store(50123) // and the search answer to the query port
+		cfg.AskPort = &port
 		e, err := newEngine(cfg)
 		if err != nil {
 			t.Fatal(err)

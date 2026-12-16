@@ -31,7 +31,7 @@ func (l localLink) PassiveHeartbeat(ctx context.Context, hb *sensorlink.PassiveH
 func (s *Service) Run(ctx context.Context) error {
 	s.runnerMu.Lock()
 	if s.runner == nil {
-		r, err := capture.New(capture.Config{Link: localLink{s}, Interfaces: s.host.Interfaces, Open: s.open, OpenLAN: s.openLAN, Join: s.join, Meta: s.meta, Clock: s.clock, Log: s.log,
+		r, err := capture.New(capture.Config{Link: localLink{s}, Interfaces: s.host.Interfaces, Open: s.open, OpenLAN: s.openLAN, Join: s.join, OpenAsker: s.asker, Meta: s.meta, Clock: s.clock, Log: s.log,
 			Version: s.version, FlushEvery: s.flushEvery, HeartbeatEvery: s.beatEvery, RetryEvery: s.retryEvery, SummaryEvery: s.summaryEvery,
 			RetryAfterCap: s.retryAfterCap})
 		if err != nil {

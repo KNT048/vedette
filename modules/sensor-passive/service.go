@@ -79,8 +79,9 @@ type Config struct {
 	// Open opens a Source for an interface name; default capture.OpenLive.
 	Open func(iface string) (capture.Source, error)
 	// Join and OpenLAN are capture.Config's (the discovery membership and the discovery card beside a SPAN card); nil: none.
-	Join    func(card string) (capture.Membership, error)
-	OpenLAN func(card string) (capture.Source, error)
+	Join      func(card string) (capture.Membership, error)
+	OpenLAN   func(card string) (capture.Source, error)
+	OpenAsker func(card string, addr netip.Addr) (capture.Asker, error)
 	// FlushEvery, HeartbeatEvery and RetryEvery set the loop's pace; zero means 5 s, 30 s and 5 s. SummaryEvery is how often a
 	// changed drop summary is logged, 5 min. RetryAfterCap caps what a Retry-After from the core half may ask (60 s).
 	FlushEvery, HeartbeatEvery, RetryEvery, SummaryEvery, RetryAfterCap time.Duration
@@ -103,6 +104,7 @@ type Service struct {
 	open     func(string) (capture.Source, error)
 	openLAN  func(string) (capture.Source, error)
 	join     func(string) (capture.Membership, error)
+	asker    func(string, netip.Addr) (capture.Asker, error)
 	instance string // the nonce of this process, in every heartbeat reply
 
 	enabled                                                        func() bool
@@ -149,7 +151,7 @@ func New(cfg Config) (*Service, error) {
 		return nil, errors.New("sensorpassive: New needs DB, Audit, Sink and Host")
 	}
 	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
-		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
+		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, asker: cfg.OpenAsker, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
 		beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery, retryAfterCap: cfg.RetryAfterCap,
 		enabled: cfg.Enabled, knownMACs: cfg.KnownMACs, starting: cfg.Starting, budget: capture.NewFloodBudget(), repeats: newRepeatFilter(), unknown: map[string]bool{}, seqMem: map[string]uint64{}, wake: make(chan struct{})}
 	if s.clock == nil {

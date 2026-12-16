@@ -70,7 +70,7 @@ Registry: `ghcr.io/knt048/vedette-<service>`, a constant in `vedette-host` (ques
 
 | Item | Value |
 |---|---|
-| Contents | `vedette-sensor passive`: the `capture` half of `sensor-passive` (DHCP/ARP/mDNS/SSDP/WS-Discovery/LLDP/CDP/MNDP/browse, SPAN metadata analyzer; membership of the discovery multicast group on the box's own card, a plain UDP socket that needs no capability); receives `config` by long-poll, sends observations and heartbeats (`specs/sensor-protocol.md`). No nmap, no syslog (later, `logs` is not built), no DB (the binary does not link `database/sql`/SQLite) |
+| Contents | `vedette-sensor passive`: the `capture` half of `sensor-passive` (DHCP/ARP/mDNS/SSDP/WS-Discovery/LLDP/CDP/MNDP/browse, SPAN metadata analyzer; membership of the discovery multicast group on the box's own card and the SSDP search sent to it twice about every 30 minutes, plain UDP sockets that need no capability); receives `config` by long-poll, sends observations and heartbeats (`specs/sensor-protocol.md`). No nmap, no syslog (later, `logs` is not built), no DB (the binary does not link `database/sql`/SQLite) |
 | Image | `deploy/containers/sensor/Containerfile`: multi-stage, a static `vedette-sensor` (`CGO_ENABLED=0`: pure-Go AF_PACKET, no libpcap) on a digest-pinned `distroless/static` (no shell, no apt), at `/vedette-sensor` exactly the `HealthCmd=` path, an exec-form `ENTRYPOINT`, default `USER 65532:65532` (the unit overrides it with `User=`), `-X main.version=<SemVer without v>`. All pins are in `deploy/containers/pins.env`; `make sensor-image`, effect check `make images-check` |
 | User | `User=<sensor_uid>:<sensor_gid>` from `host.conf`, **no `UserNS`** (a child user namespace's capabilities do not cover the host's network namespace); `NoNewPrivileges`; read-only rootfs + tmpfs `/tmp` |
 | Network | **host** (it needs to see the real LAN and the SPAN card) |
@@ -559,6 +559,7 @@ There is no `vedette-host` in compose: dev/CI use a **fake host** (`vedette-host
 | 514 UDP/TCP | LAN | `core` | receive syslog (`logs` module) | published `514:5514/udp` and `/tcp` in the `core` unit, no capability |
 | 6514 TCP | LAN | `core` | receive syslog over TLS (`logs` module) | published `6514:5515/tcp` in the `core` unit, no capability |
 | 22, 80, 445, 1433, 3389 | LAN | `honeypot` on the **secondary/decoy IPs** (namespace `vedette-hp`) | traps | `honeypot` on |
+| an ephemeral UDP port (chosen by the kernel at each start) | LAN, on the box's LAN address only | `sensor` | the query socket of the discovery question (sensor-passive INV-1): it only takes the answers to the sensor's SSDP search, unicast; nothing reads it (the capture reads the answers), so it serves nothing; not in "This box"'s open services (host INV-9b) | `sensor-passive` on, a discovery card exists, no capability |
 | — | Internet | — | **no inbound port** | — |
 
 ### 7.2 Out of the box
@@ -578,6 +579,7 @@ There is no `vedette-host` in compose: dev/CI use a **fake host** (`vedette-host
 | 123/udp | NTP: `pool.ntp.org` by default or a server the admin enters (chrony) | clock | flow 10 |
 | 25/465/587 | the customer's SMTP | alert email, login codes | flow 5 |
 | LAN outbound | devices | SNMP 161/udp, SSH/HTTPS to device APIs (harness/response connections), Wazuh API, nmap within scope, SIEM forwarding | as configured |
+| 1900/udp to 239.255.255.250, TTL 1 | the LAN (the SSDP group), from the LAN card only | the sensor's discovery question (two SSDP M-SEARCH about every 30 minutes, and once shortly after the sensor starts or its card changes) and the IGMP membership of that group | — (stays on the LAN) |
 
 ### 7.3 Container networking
 
@@ -586,7 +588,7 @@ There is no `vedette-host` in compose: dev/CI use a **fake host** (`vedette-host
 - `sensor`, `scan`: host network, reach `core` through `127.0.0.1:8444` (`core`'s published port; netavark forwarding to `127.0.0.1` for a process in the host's namespace may need `route_localnet`: check in the lab).
 - `honeypot`: only the `vedette-hp` namespace held by the host: each secondary IP/decoy (outside the DHCP range) gets its own macvlan link and MAC; no `vedette-int` leg; nft in the namespace blocks new outbound connections. Macvlan traffic does not pass the host's netfilter, so the rules sit in the namespace itself.
 - SPAN card: no IP, promisc, turned on by `vedette-host`; the sensor reads it with AF_PACKET; checked by effect: packets/second > 0 and ≥1 MAC other than the box's own is seen.
-- Checked by effect after installation: `ss -ltnup` on the host shows no listening port outside the §7.1 table; from a lab machine (not the real network) ports outside the table are not open.
+- Checked by effect after installation: `ss -ltnup` on the host shows no listening port outside the §7.1 table (the sensor's query socket is the §7.1 row with an ephemeral UDP port on the LAN address, owned by the `vedette-sensor` container); from a lab machine (not the real network) ports outside the table are not open.
 
 ## 8. First boot
 

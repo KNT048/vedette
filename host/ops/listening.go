@@ -14,6 +14,9 @@ import (
 	"github.com/knt048/vedette/host/api"
 )
 
+// sensorUnit is the name portOwner gives a socket of the passive sensor's container.
+const sensorUnit = "vedette-sensor"
+
 // heldByInit is whether pid 1 is the only process that holds the sockets of a port: a socket unit whose service has not started yet
 // (or starts one process per connection, Accept=yes).
 func (o *Ops) heldByInit(inodes []uint64, owners map[uint64][]sockOwner) bool {
@@ -194,6 +197,9 @@ func validUnitName(name string) bool {
 // address (0.0.0.0, ::) or to an address of one of the box's network cards (a device with a hardware parent, or the management
 // interface). One bound to loopback, to a container bridge (Podman's aardvark-dns on 10.89.0.1:53, docker0) or to any other virtual
 // link is not listed: only the box itself reaches it.
+// The passive sensor's query socket is not a service either: a UDP socket of the vedette-sensor unit bound to one card address (not
+// to every address), on a port the kernel picks at each start, that only takes the answers to the sensor's SSDP search (and is never
+// read: the capture reads them). Listing it would give "This box" a new open port at every restart of the sensor.
 // A table that exists but cannot be read to its end, or no IPv4 TCP table, fails the read (core keeps what it has); the other tables
 // say nothing when absent.
 func (o *Ops) readPorts(ctx context.Context) (any, error) {
@@ -202,6 +208,7 @@ func (o *Ops) readPorts(ctx context.Context) (any, error) {
 		return nil, err
 	}
 	inodes := map[socketKey][]uint64{}
+	everyAddr := map[socketKey]bool{} // some socket of the port is bound to every address
 	want := map[uint64]bool{}
 	lan := o.cardAddrs()
 	for _, s := range socks {
@@ -210,6 +217,7 @@ func (o *Ops) readPorts(ctx context.Context) (any, error) {
 		}
 		k := socketKey{s.port, s.udp}
 		inodes[k] = append(inodes[k], s.inode)
+		everyAddr[k] = everyAddr[k] || s.addr.IsUnspecified()
 		want[s.inode] = true
 	}
 	owners := o.socketOwners(want, "")
@@ -221,6 +229,9 @@ func (o *Ops) readPorts(ctx context.Context) (any, error) {
 			p.Proto = api.ProtoUDP
 		}
 		p.Process = o.portOwner(list, owners)
+		if k.udp && p.Process == sensorUnit && !everyAddr[k] {
+			continue // the sensor's query socket (see above)
+		}
 		if p.Process == "systemd" && o.heldByInit(list, owners) {
 			if units == nil {
 				units = o.socketUnits()

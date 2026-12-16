@@ -69,8 +69,9 @@ func (r replayLink) Config(ctx context.Context, etag string, wait time.Duration)
 
 // runPassive is `vedette-sensor passive --core URL --creds FILE`: the capture of the sensor container. It captures on the card
 // core names in its configuration, with the filters core sends, reports what it heard, and says hello every 30 seconds with
-// the cards of this machine. It opens no port, sends nothing to a device and nothing on a SPAN card; on the box's own LAN card it
-// is a member of the discovery multicast group, whose IGMP reports the kernel sends to the switch (INV-1, INV-2).
+// the cards of this machine. It serves no port, sends nothing to a device by unicast and nothing on a SPAN card; on the
+// box's own LAN card it is a member of the discovery multicast group (the kernel sends the IGMP reports to the switch) and asks
+// that group who is there twice about every 30 minutes (SSDP M-SEARCH, INV-1, INV-2).
 func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *slog.Logger) error {
 	fs, f := newPassiveFlags(stdout)
 	coreURL, creds := f.core, f.creds
@@ -82,7 +83,7 @@ func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *sl
 	}
 	cfg := capture.Config{Interfaces: osInterfaces, Version: version, Log: logger}
 	if *f.replay == "" { // a recording has no LAN to be a member of
-		cfg.Join, cfg.OpenLAN = capture.JoinDiscoveryGroup, capture.OpenLAN
+		cfg.Join, cfg.OpenLAN, cfg.OpenAsker = capture.JoinDiscoveryGroup, capture.OpenLAN, capture.OpenAsker
 	}
 	if rec := *f.replay; rec != "" { // fail at start, not in the capture's retry loop
 		src, err := capture.OpenFile(rec)

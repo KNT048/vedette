@@ -76,6 +76,36 @@ func TestReadPortsNamesAContainerByItsUnit(t *testing.T) {
 	}
 }
 
+// The passive sensor's query socket (a UDP socket of vedette-sensor bound to the LAN card's address, a port the kernel picks at each
+// start) is no service of the box; a UDP socket of the sensor bound to every address would be one, and is listed.
+func TestReadPortsSkipsTheSensorsQuerySocket(t *testing.T) {
+	t.Parallel()
+	littleEndianOnly(t)
+	p := newFakeProc(t)
+	p.table("tcp", "")
+	p.table("udp", procRow("0A008E0A:C350", "07", "30")+ // 10.142.0.10:50000: the sensor's query socket
+		procRow("00000000:1F40", "07", "31")+ // 0.0.0.0:8000 of the sensor: would be a service
+		procRow("0A008E0A:C351", "07", "32")) // 10.142.0.10:50001 of another program: listed
+	cgSensor := "0::/system.slice/vedette-sensor.service/libpod-payload-0123abcd\n"
+	p.process("950", "vedette-sensor", cgSensor, "30", "31")
+	p.process("960", "python3", cgUser, "32")
+	o := p.ops(t)
+	if err := os.MkdirAll(filepath.Join(p.root, "sys", "class", "net", "eth0", "device"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	o.d.Interfaces = func() ([]HostIface, error) {
+		return []HostIface{{Name: "eth0", Addrs: []netip.Prefix{netip.MustParsePrefix("10.142.0.10/24")}}}, nil
+	}
+	got, err := o.readPorts(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []api.ListenPort{{Port: 8000, Proto: "udp", Process: "vedette-sensor"}, {Port: 50001, Proto: "udp", Process: "python3"}}
+	if ps := got.(api.PortsState).Ports; !slices.Equal(ps, want) {
+		t.Fatalf("ports %+v, want %+v", ps, want)
+	}
+}
+
 // No IPv4 socket table: the read fails, so core keeps the list it has rather than emptying the box's.
 func TestReadPortsFailsWithoutTheSocketTable(t *testing.T) {
 	t.Parallel()

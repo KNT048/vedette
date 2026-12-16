@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/knt048/vedette/core/observe"
@@ -46,6 +47,9 @@ type Config struct {
 	// OpenLAN opens the discovery card beside a SPAN card, for discovery only; the sensor binary passes OpenLAN. nil: with SPAN
 	// only the SPAN card is read.
 	OpenLAN func(card string) (Source, error)
+	// OpenAsker opens the query socket of the discovery questions on a card's address (asker.go); the sensor binary passes
+	// OpenAsker. nil: no question is asked.
+	OpenAsker func(card string, addr netip.Addr) (Asker, error)
 	// Meta receives SPAN metadata (the sensor binary: LinkMetadata). nil drops it.
 	Meta    MetadataSink
 	Clock   func() time.Time
@@ -67,11 +71,16 @@ type Runner struct {
 	open    func(string) (Source, error)
 	openLAN func(string) (Source, error)
 	join    func(string) (Membership, error)
-	meta    MetadataSink
-	clock   func() time.Time
-	log     *slog.Logger
-	version string
-	epoch   string
+	// the discovery questions (asker.go)
+	openAsker func(string, netip.Addr) (Asker, error)
+	askPort   atomic.Uint32 // the query socket's port, read by the Engines (0: none)
+	askKick   chan struct{} // the query socket changed
+	lastAsk   time.Time     // when the last round began (dmu)
+	meta      MetadataSink
+	clock     func() time.Time
+	log       *slog.Logger
+	version   string
+	epoch     string
 
 	flushEvery, beatEvery, retryEvery, summaryEvery, configWait, offEvery, retryCap time.Duration
 
@@ -106,7 +115,7 @@ func New(cfg Config) (*Runner, error) {
 	if cfg.Link == nil || cfg.Interfaces == nil {
 		return nil, errors.New("capture: New needs a Link and Interfaces")
 	}
-	r := &Runner{link: cfg.Link, ifaces: cfg.Interfaces, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, meta: cfg.Meta, clock: cfg.Clock, log: cfg.Log, version: cfg.Version,
+	r := &Runner{link: cfg.Link, ifaces: cfg.Interfaces, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, openAsker: cfg.OpenAsker, askKick: make(chan struct{}, 1), meta: cfg.Meta, clock: cfg.Clock, log: cfg.Log, version: cfg.Version,
 		flushEvery: cfg.FlushEvery, beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery,
 		configWait: cfg.ConfigWait, offEvery: cfg.ModuleOffEvery, retryCap: cfg.RetryAfterCap,
 		devices: newDeviceBook(defaultLimits), heard: &heardClock{}, totals: map[string]int64{}}
@@ -180,9 +189,10 @@ func (r *Runner) Run(ctx context.Context) error {
 	defer wg.Wait()
 	hctx, stopBeats := context.WithCancel(ctx)
 	defer stopBeats()
-	wg.Add(2)
+	wg.Add(3)
 	go func() { defer wg.Done(); r.heartbeats(hctx) }()
 	go func() { defer wg.Done(); r.discoveryLoop(hctx) }()
+	go func() { defer wg.Done(); r.askLoop(hctx) }()
 
 	var (
 		etag    string
@@ -387,7 +397,7 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 		}
 	}
 	eng, err := newEngine(engineConfig{Clock: r.clock, Span: st.Span, Extract: st.Extract, Filters: st.Filters, OwnMACs: macs, OwnIPs: ips,
-		OwnPrefixes: nets, Devices: r.devices, Heard: r.heard})
+		OwnPrefixes: nets, Devices: r.devices, Heard: r.heard, AskPort: &r.askPort})
 	if err != nil {
 		return fmt.Errorf("%w: %w", errBadFilters, err)
 	}

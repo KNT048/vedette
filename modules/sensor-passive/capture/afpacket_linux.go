@@ -19,7 +19,7 @@ var ErrNoLiveCapture = errors.New("capture: live capture needs Linux (AF_PACKET)
 
 // liveSource is a read-only AF_PACKET socket on one interface (INV-1, INV-2). Receiving needs only
 // CAP_NET_RAW. The type has no write method and no code path in this file calls send, sendto, sendmsg or
-// write on the descriptor; TestContract_INV1_OnlyMembershipIsSent checks both.
+// write on the descriptor; TestContract_INV1_OnlyMembershipAndQuestionsAreSent checks both.
 //
 // Promiscuous mode is a receive filter of the card, not a transmission: a SPAN port delivers frames
 // addressed to other hosts and the card drops them unless it is promiscuous. The discovery card opened beside a SPAN card

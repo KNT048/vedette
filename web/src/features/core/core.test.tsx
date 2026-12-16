@@ -186,7 +186,7 @@ describe('core: initial setup', () => {
     await u.click(await screen.findByRole('button', { name: 'Remove range 1' }))
     expect(screen.queryByLabelText('Range 1')).toBeNull()
     expect(screen.getByTestId('setup-no-network')).toHaveTextContent('No network: Vedette sweeps nothing and scans only the devices you include or pick.')
-    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Not ticked: Vedette only listens passively')
+    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Not ticked: Vedette does not scan yet.')
     await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
     expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Ticked, with no network: Vedette scans only the devices you include or pick.')
     await u.click(screen.getByRole('button', { name: 'Continue' }))

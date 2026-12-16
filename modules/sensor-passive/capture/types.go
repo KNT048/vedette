@@ -1,8 +1,8 @@
 // Package capture is the capture half of the passive discovery module: the part that runs in the sensor container
 // (vedette-sensor passive). It reads frames from a receive-only Source, turns them into observations with fail-closed parsers,
 // and reports them to core over the sensor link (Link). It never sends a frame to a device and never sends on a SPAN card (INV-1):
-// its only effect on the LAN is the membership of the discovery group on the box's own card, whose IGMP reports the kernel sends
-// to the switch. It holds no database: core decides what is kept.
+// its only effects on the LAN are the membership of the discovery group on the box's own card, whose IGMP reports the kernel sends
+// to the switch, and the SSDP search it sends to that group twice about every 30 minutes (asker.go). It holds no database: core decides what is kept.
 package capture
 
 import (
@@ -30,7 +30,7 @@ var ErrIdle = errors.New("capture: no packet yet")
 var ErrDropped = errors.New("capture: unusable record")
 
 // Source is where frames come from. It has no way to write to the network and must never get one (INV-1,
-// FORBID-1): there is no Write, Send or Inject method on any implementation, and TestContract_INV1_OnlyMembershipIsSent fails
+// FORBID-1): there is no Write, Send or Inject method on any implementation, and TestContract_INV1_OnlyMembershipAndQuestionsAreSent fails
 // if one appears. Next returns io.EOF at the end of a recording; a live source never ends.
 type Source interface {
 	Next(ctx context.Context) (Packet, error)

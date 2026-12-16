@@ -258,9 +258,12 @@ detail is in its doc comment.
   the one confirmed at its address (INV-64), checked against the row's `card_ouis` of `content/catalog/network-os.json` by the one
   check findings reads too (`core/productid` `Statement.OnCard`). Which announcement counts for matching (`announcedOS`, the one
   reading of `MatchInput.StatedOS` and of the "os" software line): a value a network-os row reads and orders, on that row's card;
-  of those announced within 24 hours of the newest, the lowest version, of the OS announced longest. A forged newer version closes
-  no finding; a real upgrade counts once the older version has not been announced for 24 hours; the window follows the device's own
-  announcements, not the clock. SNMP is not part of `StatedOS` (its answer is `SNMPOS` and wins). `TestAnnouncedOS_*`.
+  the window is the values announced within 24 hours of the newest. The values fall into OSes (`Statement.Group`: the row, for Junos
+  its train); one counts only with a value in the window and not while the device announces, in the window, an OS the row must not
+  be taken for (`ruled_out_by`: Junos OS Evolved). Of those, the OS the "os" line already holds while still announced, else the one
+  first seen (earliest `first_seen` of any of its values in the series); of it, the lowest version in the window. A forged newer
+  version, or another OS of the same maker forged from any time on, closes no finding; a real upgrade counts once the older version
+  has not been announced for 24 hours; the window follows the device's own announcements, not the clock. SNMP is not part of `StatedOS` (its answer is `SNMPOS` and wins). `TestAnnouncedOS_*`.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
   the device.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is

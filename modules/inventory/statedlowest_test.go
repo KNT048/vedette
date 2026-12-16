@@ -1,6 +1,7 @@
 package inventory_test
 
 import (
+	"fmt"
 	"net/netip"
 	"testing"
 	"time"
@@ -151,5 +152,90 @@ func TestAnnouncedOS_TheOSAnnouncedLongestStays(t *testing.T) {
 	}
 	if _, _, line, _ := announced(t, e, id, "Cisco IOS XR"); line != "" {
 		t.Fatalf("an IOS XR line %q", line)
+	}
+}
+
+// A frame of another OS of the same maker, forged from before a real upgrade (a Cisco IOS XR frame from an IOS XE switch's MAC, every
+// hour), does not take over once the older real version leaves the window: the OS the device has announced all along still counts,
+// at its new version, and the IOS XE findings stay.
+func TestAnnouncedOS_AnotherOSForgedBeforeAnUpgradeDoesNotTakeOver(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.54"), ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	for h := 1; h <= 30; h++ {
+		e.tick(time.Hour)
+		announceAt(e, ciscoMAC, "Cisco IOS XR 7.3.2", e.now)
+		if h >= 2 {
+			announceAt(e, ciscoMAC, "Cisco IOS XE 17.9.4", e.now) // upgraded
+		}
+	}
+	if os, _, line, _ := announced(t, e, id, "Cisco IOS XE"); os != "Cisco IOS XE 17.9.4" || line != "17.9.4" {
+		t.Fatalf("StatedOS %q, IOS XE line %q; want the upgraded IOS XE", os, line)
+	}
+	if _, _, line, _ := announced(t, e, id, "Cisco IOS XR"); line != "" {
+		t.Fatalf("an IOS XR line %q", line)
+	}
+}
+
+// The OS the device's line holds is kept while the device still announces it, even when its first value was pushed out of the series
+// (a device keeps 32 OS values per source): a forger re-sends one IOS XR value from before the upgrade, so its first_seen stays the
+// earliest, and adds a new one every time until the switch's old 17.3.1 is pruned.
+func TestAnnouncedOS_TheHeldOSOutlastsAPrunedSeries(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.55"), ciscoMAC, e.now)
+	announceAt(e, ciscoMAC, "Cisco IOS XE 17.3.1", e.now)
+	e.tick(time.Minute)
+	announceAt(e, ciscoMAC, "Cisco IOS XR 7.3.1", e.now) // forged before the upgrade
+	for i := 2; i <= 40; i++ {
+		e.tick(10 * time.Minute)
+		announceAt(e, ciscoMAC, "Cisco IOS XR 7.3.1", e.now)
+		announceAt(e, ciscoMAC, fmt.Sprintf("Cisco IOS XR 7.4.%d", i), e.now)
+		announceAt(e, ciscoMAC, "Cisco IOS XE 17.9.4", e.now)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_observation WHERE asset_id = ? AND value = 'Cisco IOS XE 17.3.1'`, id); n != 0 {
+		t.Fatalf("the first IOS XE value is still in the series (%d): the test proves nothing", n)
+	}
+	if os, _, line, _ := announced(t, e, id, "Cisco IOS XE"); os != "Cisco IOS XE 17.9.4" || line != "17.9.4" {
+		t.Fatalf("StatedOS %q, IOS XE line %q; want the IOS XE the line held", os, line)
+	}
+}
+
+// Two Junos trains of one release do not order against each other: a forged "15.1X49-D200" frame sent from before a real upgrade
+// from 12.3R12.4 to 15.1R7.9 does not take over once 12.3R12.4 leaves the window.
+func TestAnnouncedOS_AForgedJunosTrainDoesNotTakeOver(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.56"), juniperMAC, e.now)
+	announceAt(e, juniperMAC, "JUNOS 12.3R12.4", e.now)
+	for h := 1; h <= 30; h++ {
+		e.tick(time.Hour)
+		announceAt(e, juniperMAC, "JUNOS 15.1X49-D200", e.now)
+		if h >= 2 {
+			announceAt(e, juniperMAC, "JUNOS 15.1R7.9", e.now)
+		}
+	}
+	if os, _, line, _ := announced(t, e, id, "Juniper Junos OS"); os != "JUNOS 15.1R7.9" || line != "15.1R7.9" {
+		t.Fatalf("StatedOS %q, line %q; want the R train it moved along", os, line)
+	}
+}
+
+// A Junos OS Evolved switch announces "JUNOS 21.4R1.12-EVO", which no row reads. A frame forged from its MAC with the plain Junos
+// release does not make it a Junos OS device (whose statement would rule other systems out): while the switch announces Evolved,
+// no plain Junos announcement counts.
+func TestAnnouncedOS_AForgedPlainJunosOnAnEvolvedSwitchCountsNot(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := cardAt(e, netip.MustParseAddr("192.168.40.57"), juniperMAC, e.now)
+	announceAt(e, juniperMAC, "JUNOS 21.4R1.12-EVO", e.now)
+	e.tick(time.Minute)
+	announceAt(e, juniperMAC, "JUNOS 21.4R1.12", e.now) // forged, once
+	for h := 1; h <= 50; h++ {
+		e.tick(time.Hour)
+		announceAt(e, juniperMAC, "JUNOS 21.4R1.12-EVO", e.now)
+		if os, _, line, _ := announced(t, e, id, "Juniper Junos OS"); os != "" || line != "" {
+			t.Fatalf("after %d h: StatedOS %q, line %q; want none", h, os, line)
+		}
 	}
 }

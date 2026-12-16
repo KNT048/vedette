@@ -167,9 +167,18 @@ func junosSwitch(t *testing.T) (s *stack, cves []string, lldp func()) {
 func junosByPerson(t *testing.T, s *stack) string {
 	t.Helper()
 	ctx := t.Context()
-	var id string
-	if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT asset_id FROM inv_observation WHERE field = 'mac' AND value = '3c:8a:b0:9c:85:80'`).Scan(&id); err != nil {
+	list, err := s.d.Inventory.Devices(ctx)
+	if err != nil {
 		t.Fatal(err)
+	}
+	id := ""
+	for _, d := range list.Items {
+		if d.MAC != nil && *d.MAC == "3c:8a:b0:9c:85:80" {
+			id = d.ID
+		}
+	}
+	if id == "" {
+		t.Fatalf("no device of the LLDP frames in %+v", list.Items)
 	}
 	if err := s.d.Inventory.PatchDevice(ctx, "anna@acme.example", id, inventory.Patch{OS: ptrTo("JUNOS 15.1R7.9")}); err != nil {
 		t.Fatal(err)

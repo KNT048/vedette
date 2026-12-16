@@ -1168,8 +1168,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4c** Network device operating systems become software lines through one table, `content/catalog/network-os.json`. The
   device page shows the OS the matcher decides on (`DeclaredOSRow`). Which statement a row reads (`statedText`): the device's answer
   to Vedette's own SNMP read of its address (`Asset.SNMPOS`) always, and it wins; else, for a row with `card_ouis`, the device's own
-  announcement (`Asset.StatedOS`: LLDP, CDP or MNDP, as inventory gives it: the lowest orderable version announced within 24 hours of
-  the newest announcement, inventory INV-44) only when the card a sighting confirmed at its address (`Asset.MAC`, inventory `ip_mac`)
+  announcement (`Asset.StatedOS`: LLDP, CDP or MNDP, as inventory gives it: of the OS the device has announced all along, the lowest
+  orderable version announced within 24 hours of the newest announcement; never a Junos OS statement while the device announces
+  Junos OS Evolved; inventory INV-44) only when the card a sighting confirmed at its address (`Asset.MAC`, inventory `ip_mac`)
   is one that row's vendor made (`cardSays` → `productid.CardVouches`, the one card check inventory reads too). No confirmed card (no
   address, or one a frame only stated) never counts. A row's `closed_platform` (Junos only) is a separate rule: only such an OS's
   statement also rules other systems out for every row of the device (`networkStated`, INV-16); matching an announcement does not.

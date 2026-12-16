@@ -26,10 +26,14 @@ type netOS struct {
 	CPE       string   `json:"cpe"`
 	Statement string   `json:"statement"`
 	CardOUIs  []string `json:"card_ouis"`
-	Scheme    string   `json:"scheme"`
-	KevKeys   []string `json:"kev_keys"`
-	re        *regexp.Regexp
-	key       string
+	// RuledOutBy is a pattern of another OS of the same maker that a device may announce and that this row's statement must not be
+	// taken for (Junos OS Evolved: "JUNOS 21.4R1.12-EVO"): while the device announces one, its announcements of this row do not count.
+	RuledOutBy string   `json:"ruled_out_by"`
+	Scheme     string   `json:"scheme"`
+	KevKeys    []string `json:"kev_keys"`
+	re         *regexp.Regexp
+	ruledOut   *regexp.Regexp
+	key        string
 }
 
 var netOSRows = mustNetOS(catalogdata.NetworkOS)
@@ -61,6 +65,11 @@ func loadNetOS(c *catalogue, data []byte) ([]netOS, error) {
 			return nil, fmt.Errorf("%q: display, vendor, product, cpe and kev_keys are required", r.Display)
 		}
 		r.re, r.key = re, Key(r.Vendor, r.Product)
+		if r.RuledOutBy != "" {
+			if r.ruledOut, err = regexp.Compile(r.RuledOutBy); err != nil {
+				return nil, fmt.Errorf("%q: ruled_out_by: %w", r.Display, err)
+			}
+		}
 		f3 := strings.SplitN(r.CPE, ":", 3)
 		e, ok := c.byKey[r.key]
 		if !ok {
@@ -110,6 +119,35 @@ func ReadStatement(text string) (s Statement, ok bool) {
 		return Statement{Product: p, Version: m[1], CardOUIs: r.CardOUIs, row: i, scheme: r.Scheme}, true
 	}
 	return Statement{}, false
+}
+
+// RuledOutBy says whether text, another announcement of the same device, names an OS this statement must not be taken for (the
+// row's ruled_out_by: Junos OS Evolved for Junos OS).
+func (s Statement) RuledOutBy(text string) bool {
+	re := netOSRows[s.row].ruledOut
+	return re != nil && re.MatchString(text)
+}
+
+// Group names the statements Compare orders against each other and that are one OS: the row, and for Junos its train ("r", "f",
+// "x49"), since two trains of one release do not order. A device's announcements of two groups are two OSes; which one counts is not
+// a question of order (inventory announcedOS).
+func (s Statement) Group() string {
+	g := strconv.Itoa(s.row)
+	if k, ok := s.order(); ok && k.junos {
+		g += "/" + k.train
+	}
+	return g
+}
+
+// GroupOf is the Group of the statement of product productKey ("juniper|junos os") at version, as a stored software line keeps it;
+// false when no row is that product.
+func GroupOf(productKey, version string) (string, bool) {
+	for i, r := range netOSRows {
+		if r.key == productKey {
+			return Statement{Version: version, row: i, scheme: r.Scheme}.Group(), true
+		}
+	}
+	return "", false
 }
 
 // OnCard says whether the device's own announcement of this OS counts on the device whose address a sighting confirmed with card

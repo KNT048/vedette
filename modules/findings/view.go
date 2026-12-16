@@ -532,6 +532,8 @@ type cveRowJS struct {
 	OtherHardware *otherHardwareJS `json:"other_hardware"`
 	// Ransomware: the exploited list says ransomware campaigns use the CVE (KevInfo.Ransomware), set by markRansomware
 	Ransomware bool `json:"ransomware"`
+	// RestFix is the CVE's own fix when the step it is listed under names a release not known to fix it (the step's rest); nil otherwise
+	RestFix *fixJS `json:"rest_fix"`
 }
 
 // otherHardwareJS is contract.ts OtherHardware.

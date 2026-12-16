@@ -92,18 +92,21 @@ describe('By fix: most urgent first, the versions installed, one machine counted
     expect(await within(table).findByRole('link', { name: 'FW-HQ and BN340 may be the same machine' }, T)).toHaveAttribute('href', '/devices/a-fw01#possible-same')
   })
 
-  it('a device whose line no single release fixes names its other steps under each fix', async () => {
+  it('a device whose line no single release fixes is one step whose row says what its release does not fix', async () => {
     const sev = { critical: 0, high: 1, medium: 0, low: 0, none: 0, unscored: 0 }
     const device = { id: 'a-sw1', name: 'core-switch', ip: '192.0.2.10', kind: 'switch', added: true, ignored: false }
     const software = { id: 's-junos', name: 'Juniper Junos OS', version: '15.1R7.9' }
-    const fix = (version: string) => ({ key: `juniper|junos os|update|${version}`, kind: 'update', product: 'Juniper Junos OS', version, ref: null, url: null })
-    const step = (version: string, other: string, cve: string, findings: number) => ({ fix: fix(version), status: 'critical_edge', cause: cve, devices: 1, findings, ai_found: 0, community_found: 0,
-      severity: { ...sev, high: findings }, items: [{ device, software, status: 'critical_edge', severity: { ...sev, high: findings }, findings, others: [fix(other)] }] })
-    server.use(http.get('*/api/v1/findings/fixes', () => HttpResponse.json({ items: [step('23.2R2-S7.7', '19.1R3-S9', 'CVE-2026-94002', 3), step('19.1R3-S9', '23.2R2-S7.7', 'CVE-2026-94001', 1)], total: 2, findings: 4 })))
+    const fix = (version: string | null, kind = 'update') => ({ key: `juniper|junos os|${kind}|${version ?? ''}`, kind, product: 'Juniper Junos OS', version, ref: null, url: null })
+    const rest = [{ fix: fix(null, 'unknown'), findings: 9 }, { fix: fix('15.1R7-S7'), findings: 1 }]
+    const step = { fix: fix('23.2R2-S7.7'), status: 'critical_edge', cause: 'CVE-2026-94002', cause_rest: false, devices: 1, findings: 13, ai_found: 0, community_found: 0,
+      severity: { ...sev, high: 13 }, items: [{ device, software, status: 'critical_edge', severity: { ...sev, high: 13 }, findings: 13, rest, line_change: true }] }
+    server.use(http.get('*/api/v1/findings/fixes', () => HttpResponse.json({ items: [step], total: 1, findings: 13 })))
     renderApp('/findings')
     const table = await list('fix')
+    await waitFor(() => expect(fixRows(table)).toHaveLength(1), T)
+    expect(fixRows(table)[0]).toHaveTextContent('15.1R7.9 installed · another release line')
     await open(table, /Update Juniper Junos OS to 23\.2R2-S7\.7/)
-    expect(await within(table).findByText('Juniper Junos OS on this device is also in another fix (19.1R3-S9): no single release is known to fix all of its findings.', {}, T)).toBeInTheDocument()
+    expect(await within(table).findByText('23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it. If it cannot, protect it another way or plan to replace it. Not fixed by this update: 9 CVEs name no fixed release (see the vendor advisory) · 1 CVE needs 15.1R7-S7.', {}, T)).toBeInTheDocument()
   })
 })
 

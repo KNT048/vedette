@@ -86,7 +86,7 @@ func TestOverview_SeverityFixesAndExploitedEvidence(t *testing.T) {
 		sev.Critical, sev.High, sev.Medium = sev.Critical+c.Severity.Critical, sev.High+c.Severity.High, sev.Medium+c.Severity.Medium
 		sev.Low, sev.None, sev.Unscored = sev.Low+c.Severity.Low, sev.None+c.Severity.None, sev.Unscored+c.Severity.Unscored
 	}
-	if o.Fixes != want || want.Total != 5 || want.Exploited != 2 {
+	if o.Fixes != want || want.Total != 4 || want.Exploited != 2 { // fw01's Java 21 is one step: its update, no fix yet as its rest
 		t.Errorf("fixes %+v, By fix %+v", o.Fixes, want)
 	}
 	if sev != o.Open.BySeverity {

@@ -173,7 +173,11 @@ func TestFixCount_ListAndPageReadTheStoredFix(t *testing.T) {
 					if page.Key != v.Finding.FixKey || page.Kind != string(stored.Kind) || ptrOr(page.Version) != stored.Version {
 						pageVsRow++
 					}
-					if bv := ptrOr(b.Fix.Version); b.Fix.Key != v.Finding.FixKey {
+					bf := b.Fix // a row of the step's rest is measured against its own block, which its row names
+					if r.RestFix != nil {
+						bf = *r.RestFix
+					}
+					if bv := ptrOr(bf.Version); bf.Key != v.Finding.FixKey {
 						if c, ok := compareFix(stored.Kind, productPart(v.Finding), stored.Version, bv); !ok || c > 0 {
 							blockShort++
 							t.Logf("block %q does not reach %s's own fix %q", bv, r.CVE, stored.Version)

@@ -47,7 +47,7 @@ func (j *releaseJudge) ends(g lineGroup) []string {
 // each CVE judged by its ranges.
 func (j *releaseJudge) clears(g lineGroup, x string) bool {
 	if x != g.Fix.Version {
-		if c, ok := compareFix(g.Fix.Kind, g.Product, x, g.Fix.Version); !ok || c < 0 {
+		if c, ok := compareFix(familyKind(fixFamily(g.Fix.Kind)), g.Product, x, g.Fix.Version); !ok || c < 0 {
 			return false
 		}
 	}
@@ -69,7 +69,7 @@ func (j *releaseJudge) clears(g lineGroup, x string) bool {
 // groups left are tried for the release that clears them all (no lower one can), stopping at the first group one leaves open, and
 // each (group, release) is judged once.
 func planReleases(gs []lineGroup, is []int, product string, j *releaseJudge) {
-	kind := gs[is[0]].Fix.Kind
+	kind := FixUpdate // the release kinds (update, OS update, feature update) are one order
 	stored, cands := map[string]bool{}, map[string]bool{}
 	for _, i := range is {
 		stored[gs[i].Fix.Version] = true
@@ -140,9 +140,11 @@ func planReleases(gs []lineGroup, is []int, product string, j *releaseJudge) {
 		}
 		fx := Fix{Kind: kind, Version: best}
 		for _, i := range is {
-			if gs[i].Fix.Version == best {
-				fx = gs[i].Fix
-				break
+			if gs[i].Fix.Version == best && (fx.Kind != FixOSUpdate || gs[i].Fix.Kind == FixOSUpdate) {
+				fx = gs[i].Fix // the stored fix of that release (an OS update keeps its KB)
+				if fx.Kind == FixOSUpdate {
+					break
+				}
 			}
 		}
 		key := blockKey(product, fx)
@@ -161,7 +163,7 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 	type bucket struct{ asset, software, product string }
 	versions := map[bucket]map[string]bool{}
 	for _, g := range gs {
-		if g.Fix.Kind != FixUpdate || g.Fix.Version == "" {
+		if fixFamily(g.Fix.Kind) != "release" || g.Fix.Version == "" {
 			continue
 		}
 		b := bucket{g.Asset, g.Software, g.Product}

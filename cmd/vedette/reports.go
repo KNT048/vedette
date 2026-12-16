@@ -173,10 +173,15 @@ func (a reportsViews) Views(ctx context.Context) ([]reports.FindingView, error) 
 	return out, nil
 }
 
-// listedFix is the fix the Findings lists name for an open finding (its block's combined release), keeping the kind, product and
-// advisory of the finding's own fix (a block combines only fixes of one kind).
+// listedFix is the fix the Findings lists name for an open finding (its block's combined release and kind: a block combines the fixes
+// of one family, so an update to a build and the cumulative update to a later build are one OS update), keeping the product and
+// advisory of the finding's own fix.
 func listedFix(own reports.Fix, l findings.ListedFix) reports.Fix {
-	return reports.Fix{Key: l.Key, Kind: own.Kind, Product: own.Product, Version: optionalText(l.Fix.Version), Ref: optionalText(l.Fix.Ref), URL: own.URL,
+	kind := own.Kind
+	if l.Fix.Kind != "" {
+		kind = string(l.Fix.Kind)
+	}
+	return reports.Fix{Key: l.Key, Kind: kind, Product: own.Product, Version: optionalText(l.Fix.Version), Ref: optionalText(l.Fix.Ref), URL: own.URL,
 		Channel: string(l.Fix.Chan())}
 }
 

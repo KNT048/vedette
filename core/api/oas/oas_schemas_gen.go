@@ -91226,14 +91226,17 @@ func (s *FindingsGetFindingsDevicesOKItemsItem) SetStatus(val NilFindingsGetFind
 	s.Status = val
 }
 
-// One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when
-// fix.kind is none_yet.
+// The one step of one software line on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs";
+// "No fix known yet" when fix.kind is none_yet.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	// How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening
 	// it.
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
+	// Cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no
+	// fix yet is never buried), and its release does not fix that CVE, which the row says.
+	CauseRest bool `json:"cause_rest"`
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
 	// "N found by your AI" for the rest and "From the community" for these.
 	CommunityFound int `json:"community_found"`
@@ -91241,6 +91244,12 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	// the CVE id.
 	Findings []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem `json:"findings"`
 	Fix      FindingsGetFindingsDevicesOKItemsItemBlocksItemFix            `json:"fix"`
+	// The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the
+	// row says to check the device can run it, else protect it another way or plan to replace it.
+	LineChange bool `json:"line_change"`
+	// What the block's release is not known to fix among its findings, the most findings first (their rows
+	// carry rest_fix). Empty when it fixes all.
+	Rest []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem `json:"rest"`
 	// Findings by severity band: "2 Critical · 18 High · 5 Medium".
 	Severity FindingsGetFindingsDevicesOKItemsItemBlocksItemSeverity `json:"severity"`
 	// The software line the fix is for; null only for a safe-check finding on a device with no row for
@@ -91260,6 +91269,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetCause() string {
 	return s.Cause
 }
 
+// GetCauseRest returns the value of CauseRest.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetCauseRest() bool {
+	return s.CauseRest
+}
+
 // GetCommunityFound returns the value of CommunityFound.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetCommunityFound() int {
 	return s.CommunityFound
@@ -91273,6 +91287,16 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetFindings() []Findin
 // GetFix returns the value of Fix.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetFix() FindingsGetFindingsDevicesOKItemsItemBlocksItemFix {
 	return s.Fix
+}
+
+// GetLineChange returns the value of LineChange.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetLineChange() bool {
+	return s.LineChange
+}
+
+// GetRest returns the value of Rest.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetRest() []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem {
+	return s.Rest
 }
 
 // GetSeverity returns the value of Severity.
@@ -91300,6 +91324,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetCause(val string) {
 	s.Cause = val
 }
 
+// SetCauseRest sets the value of CauseRest.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetCauseRest(val bool) {
+	s.CauseRest = val
+}
+
 // SetCommunityFound sets the value of CommunityFound.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetCommunityFound(val int) {
 	s.CommunityFound = val
@@ -91313,6 +91342,16 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetFindings(val []Find
 // SetFix sets the value of Fix.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetFix(val FindingsGetFindingsDevicesOKItemsItemBlocksItemFix) {
 	s.Fix = val
+}
+
+// SetLineChange sets the value of LineChange.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetLineChange(val bool) {
+	s.LineChange = val
+}
+
+// SetRest sets the value of Rest.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetRest(val []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem) {
+	s.Rest = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -91352,6 +91391,10 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the
 	// Ransomware tag, on a device or a public target alike.
 	Ransomware bool `json:"ransomware"`
+	// The CVE's own fix when the step it is listed under names a release not known to fix it (part of the
+	// step's rest): the row says what it needs instead ("needs 15.1R7-S7", "no fixed release named"). null
+	// when the step's release fixes it.
+	RestFix NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix `json:"rest_fix"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
 	// confirm it, rule it out, or see whether a fix holds.
 	SafeCheck bool                                                                   `json:"safe_check"`
@@ -91404,6 +91447,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetOtherHa
 // GetRansomware returns the value of Ransomware.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetRansomware() bool {
 	return s.Ransomware
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetRestFix() NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix {
+	return s.RestFix
 }
 
 // GetSafeCheck returns the value of SafeCheck.
@@ -91469,6 +91517,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetOtherHa
 // SetRansomware sets the value of Ransomware.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetRansomware(val bool) {
 	s.Ransomware = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetRestFix(val NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSafeCheck sets the value of SafeCheck.
@@ -91959,6 +92012,236 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwar
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdUnread:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdUnread
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix struct {
+	// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+	// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+	// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+	// another channel is its own "By fix" group.
+	Channel FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel `json:"channel"`
+	// The "By fix" group (the same key on every device the same fix applies to); opaque.
+	Key string `json:"key"`
+	// Update = install `version` of the software or later; distro_update = install the distribution's
+	// package release `version` or later; os_update = install the operating system update `ref` (a KB
+	// number) or build `version`; feature_update = no update of this release fixes it, move to release
+	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+	// advisory); unknown = no fix data.
+	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it ("OpenSSH").
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known; restart: the installed kernel's package release the device runs after the restart.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) GetChannel() FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) GetKind() FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetChannel(val FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetKind(val FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+// another channel is its own "By fix" group.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel string
+
+const (
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelPublic    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel = "public"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelUbuntuPro FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel = "ubuntu_pro"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelEsu       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel = "esu"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel values.
+func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel) AllValues() []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel {
+	return []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel{
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelPublic,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelUbuntuPro,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelPublic:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannel(data) {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelPublic:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelPublic
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelUbuntuPro:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelUbuntuPro
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelEsu:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Update = install `version` of the software or later; distro_update = install the distribution's
+// package release `version` or later; os_update = install the operating system update `ref` (a KB
+// number) or build `version`; feature_update = no update of this release fixes it, move to release
+// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+// advisory); unknown = no fix data.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind string
+
+const (
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUpdate        FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindDistroUpdate  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "distro_update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindOsUpdate      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "os_update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "feature_update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "restart"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind values.
+func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) AllValues() []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind {
+	return []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind{
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindDistroUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindOsUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind(data) {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindDistroUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindDistroUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindOsUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindOsUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -92855,6 +93138,268 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) UnmarshalText(d
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Findings of a step whose release is not known to fix them. Every software line of a device is in one
+// step; what that step's release does not fix is said on its row, never as another step.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem struct {
+	// How many of the step's findings the list shows need it.
+	Findings int `json:"findings"`
+	// Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream
+	// release of a distribution's package, or a package only a subscription carries.
+	Fix FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix `json:"fix"`
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem) GetFix() FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix {
+	return s.Fix
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem) SetFix(val FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) {
+	s.Fix = val
+}
+
+// Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream
+// release of a distribution's package, or a package only a subscription carries.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix struct {
+	// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+	// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+	// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+	// another channel is its own "By fix" group.
+	Channel FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel `json:"channel"`
+	// The "By fix" group (the same key on every device the same fix applies to); opaque.
+	Key string `json:"key"`
+	// Update = install `version` of the software or later; distro_update = install the distribution's
+	// package release `version` or later; os_update = install the operating system update `ref` (a KB
+	// number) or build `version`; feature_update = no update of this release fixes it, move to release
+	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+	// advisory); unknown = no fix data.
+	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it ("OpenSSH").
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known; restart: the installed kernel's package release the device runs after the restart.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) GetChannel() FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) GetKind() FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) SetChannel(val FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) SetKind(val FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+// another channel is its own "By fix" group.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel string
+
+const (
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelPublic    FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel = "public"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelUbuntuPro FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel = "ubuntu_pro"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelEsu       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel = "esu"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel values.
+func (FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel) AllValues() []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel {
+	return []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel{
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelPublic,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelUbuntuPro,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelPublic:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel(data) {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelPublic:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelPublic
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelUbuntuPro:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelUbuntuPro
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelEsu:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Update = install `version` of the software or later; distro_update = install the distribution's
+// package release `version` or later; os_update = install the operating system update `ref` (a KB
+// number) or build `version`; feature_update = no update of this release fixes it, move to release
+// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+// advisory); unknown = no fix data.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind string
+
+const (
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUpdate        FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindDistroUpdate  FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "distro_update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindOsUpdate      FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "os_update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "feature_update"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "restart"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind values.
+func (FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) AllValues() []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind {
+	return []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind{
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindDistroUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindOsUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindOsUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind(data) {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindDistroUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindDistroUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindOsUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindOsUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -94077,6 +94622,9 @@ type FindingsGetFindingsFixesOKItemsItem struct {
 	// How many of its findings the AI found (CveRow.ai), on every device.
 	AiFound int    `json:"ai_found"`
 	Cause   string `json:"cause"`
+	// Cause is part of a device's rest: the card's release does not fix the CVE that makes it this urgent,
+	// which the row says.
+	CauseRest bool `json:"cause_rest"`
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device.
 	CommunityFound int                                    `json:"community_found"`
 	Devices        int                                    `json:"devices"`
@@ -94099,6 +94647,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) GetAiFound() int {
 // GetCause returns the value of Cause.
 func (s *FindingsGetFindingsFixesOKItemsItem) GetCause() string {
 	return s.Cause
+}
+
+// GetCauseRest returns the value of CauseRest.
+func (s *FindingsGetFindingsFixesOKItemsItem) GetCauseRest() bool {
+	return s.CauseRest
 }
 
 // GetCommunityFound returns the value of CommunityFound.
@@ -94144,6 +94697,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) SetAiFound(val int) {
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsFixesOKItemsItem) SetCause(val string) {
 	s.Cause = val
+}
+
+// SetCauseRest sets the value of CauseRest.
+func (s *FindingsGetFindingsFixesOKItemsItem) SetCauseRest(val bool) {
+	s.CauseRest = val
 }
 
 // SetCommunityFound sets the value of CommunityFound.
@@ -94414,10 +94972,11 @@ func (s *FindingsGetFindingsFixesOKItemsItemFixKind) UnmarshalText(data []byte) 
 type FindingsGetFindingsFixesOKItemsItemItemsItem struct {
 	Device   FindingsGetFindingsFixesOKItemsItemItemsItemDevice `json:"device"`
 	Findings int                                                `json:"findings"`
-	// The fixes of the other steps for the same software line on this device, the most findings first: a
-	// line is in several steps only when no single release is known to fix all of its CVEs (or some name
-	// no release). Empty when this step is the line's only one.
-	Others []FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem `json:"others"`
+	// The card's release is on another release line than this device runs.
+	LineChange bool `json:"line_change"`
+	// What the card's release is not known to fix among this device's findings of the card, the most
+	// findings first. Empty when it fixes all.
+	Rest []FindingsGetFindingsFixesOKItemsItemItemsItemRestItem `json:"rest"`
 	// Findings by severity band: "2 Critical · 18 High · 5 Medium".
 	Severity FindingsGetFindingsFixesOKItemsItemItemsItemSeverity    `json:"severity"`
 	Software NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware `json:"software"`
@@ -94435,9 +94994,14 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) GetFindings() int {
 	return s.Findings
 }
 
-// GetOthers returns the value of Others.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) GetOthers() []FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem {
-	return s.Others
+// GetLineChange returns the value of LineChange.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) GetLineChange() bool {
+	return s.LineChange
+}
+
+// GetRest returns the value of Rest.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) GetRest() []FindingsGetFindingsFixesOKItemsItemItemsItemRestItem {
+	return s.Rest
 }
 
 // GetSeverity returns the value of Severity.
@@ -94465,9 +95029,14 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) SetFindings(val int) {
 	s.Findings = val
 }
 
-// SetOthers sets the value of Others.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) SetOthers(val []FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) {
-	s.Others = val
+// SetLineChange sets the value of LineChange.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) SetLineChange(val bool) {
+	s.LineChange = val
+}
+
+// SetRest sets the value of Rest.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItem) SetRest(val []FindingsGetFindingsFixesOKItemsItemItemsItemRestItem) {
+	s.Rest = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -95303,12 +95872,44 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemDevicePublicKind) Unmarshal
 	}
 }
 
-type FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem struct {
+// Findings of a step whose release is not known to fix them. Every software line of a device is in one
+// step; what that step's release does not fix is said on its row, never as another step.
+type FindingsGetFindingsFixesOKItemsItemItemsItemRestItem struct {
+	// How many of the step's findings the list shows need it.
+	Findings int `json:"findings"`
+	// Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream
+	// release of a distribution's package, or a package only a subscription carries.
+	Fix FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix `json:"fix"`
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItem) GetFix() FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix {
+	return s.Fix
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItem) SetFix(val FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) {
+	s.Fix = val
+}
+
+// Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream
+// release of a distribution's package, or a package only a subscription carries.
+type FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix struct {
 	// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
 	// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
 	// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
 	// another channel is its own "By fix" group.
-	Channel FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel `json:"channel"`
+	Channel FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel `json:"channel"`
 	// The "By fix" group (the same key on every device the same fix applies to); opaque.
 	Key string `json:"key"`
 	// Update = install `version` of the software or later; distro_update = install the distribution's
@@ -95317,7 +95918,7 @@ type FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem struct {
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
 	// advisory); unknown = no fix data.
-	Kind FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind `json:"kind"`
+	Kind FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
 	// Os_update: the KB number; none_yet: the advisory id when known.
@@ -95330,72 +95931,72 @@ type FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem struct {
 }
 
 // GetChannel returns the value of Channel.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) GetChannel() FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) GetChannel() FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel {
 	return s.Channel
 }
 
 // GetKey returns the value of Key.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) GetKey() string {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) GetKey() string {
 	return s.Key
 }
 
 // GetKind returns the value of Kind.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) GetKind() FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) GetKind() FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind {
 	return s.Kind
 }
 
 // GetProduct returns the value of Product.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) GetProduct() string {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) GetProduct() string {
 	return s.Product
 }
 
 // GetRef returns the value of Ref.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) GetRef() NilString {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) GetRef() NilString {
 	return s.Ref
 }
 
 // GetURL returns the value of URL.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) GetURL() NilURI {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) GetURL() NilURI {
 	return s.URL
 }
 
 // GetVersion returns the value of Version.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) GetVersion() NilString {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) GetVersion() NilString {
 	return s.Version
 }
 
 // SetChannel sets the value of Channel.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetChannel(val FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) SetChannel(val FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel) {
 	s.Channel = val
 }
 
 // SetKey sets the value of Key.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetKey(val string) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) SetKey(val string) {
 	s.Key = val
 }
 
 // SetKind sets the value of Kind.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetKind(val FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) SetKind(val FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) {
 	s.Kind = val
 }
 
 // SetProduct sets the value of Product.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetProduct(val string) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) SetProduct(val string) {
 	s.Product = val
 }
 
 // SetRef sets the value of Ref.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetRef(val NilString) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) SetRef(val NilString) {
 	s.Ref = val
 }
 
 // SetURL sets the value of URL.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetURL(val NilURI) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) SetURL(val NilURI) {
 	s.URL = val
 }
 
 // SetVersion sets the value of Version.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetVersion(val NilString) {
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix) SetVersion(val NilString) {
 	s.Version = val
 }
 
@@ -95403,31 +96004,31 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItem) SetVersion(val 
 // = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
 // machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
 // another channel is its own "By fix" group.
-type FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel string
+type FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel string
 
 const (
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelPublic    FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel = "public"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelUbuntuPro FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel = "ubuntu_pro"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelEsu       FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel = "esu"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelPublic    FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel = "public"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelUbuntuPro FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel = "ubuntu_pro"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelEsu       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel = "esu"
 )
 
-// AllValues returns all FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel values.
-func (FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel) AllValues() []FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel {
-	return []FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel{
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelPublic,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelUbuntuPro,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelEsu,
+// AllValues returns all FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel values.
+func (FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel) AllValues() []FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel {
+	return []FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel{
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelPublic,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelUbuntuPro,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelEsu,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel) MarshalText() ([]byte, error) {
+func (s FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelPublic:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelPublic:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelUbuntuPro:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelUbuntuPro:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelEsu:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelEsu:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -95435,16 +96036,16 @@ func (s FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel) MarshalTe
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel(data) {
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelPublic:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelPublic
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel(data) {
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelPublic:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelPublic
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelUbuntuPro:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelUbuntuPro
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelUbuntuPro:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelUbuntuPro
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelEsu:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannelEsu
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelEsu:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannelEsu
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -95457,47 +96058,47 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemChannel) Unmarsha
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
 // advisory); unknown = no fix data.
-type FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind string
+type FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind string
 
 const (
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUpdate        FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind = "update"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindDistroUpdate  FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind = "distro_update"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindOsUpdate      FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind = "os_update"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindFeatureUpdate FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind = "feature_update"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindRestart       FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind = "restart"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindNoneYet       FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind = "none_yet"
-	FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUnknown       FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind = "unknown"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUpdate        FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "update"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindDistroUpdate  FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "distro_update"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindOsUpdate      FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "os_update"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "feature_update"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "restart"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "none_yet"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "unknown"
 )
 
-// AllValues returns all FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind values.
-func (FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind) AllValues() []FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind {
-	return []FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind{
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUpdate,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindDistroUpdate,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindOsUpdate,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindFeatureUpdate,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindRestart,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindNoneYet,
-		FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUnknown,
+// AllValues returns all FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind values.
+func (FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) AllValues() []FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind {
+	return []FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind{
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUpdate,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindDistroUpdate,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindOsUpdate,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind) MarshalText() ([]byte, error) {
+func (s FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUpdate:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUpdate:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindDistroUpdate:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindDistroUpdate:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindOsUpdate:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindOsUpdate:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindFeatureUpdate:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindRestart:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindNoneYet:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
 		return []byte(s), nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUnknown:
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -95505,28 +96106,28 @@ func (s FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind) MarshalText(
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKind(data) {
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUpdate:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUpdate
+func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind(data) {
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUpdate:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUpdate
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindDistroUpdate:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindDistroUpdate
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindDistroUpdate:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindDistroUpdate
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindOsUpdate:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindOsUpdate
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindOsUpdate:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindOsUpdate
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindFeatureUpdate:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindFeatureUpdate
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindRestart:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindRestart
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindNoneYet:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindNoneYet
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet
 		return nil
-	case FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUnknown:
-		*s = FindingsGetFindingsFixesOKItemsItemItemsItemOthersItemKindUnknown
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -110945,8 +111546,8 @@ func (s *FindingsGetFindingsOverviewOKExploitedNewestDevicePublicKind) Unmarshal
 }
 
 type FindingsGetFindingsOverviewOKFirstItem struct {
-	// One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when
-	// fix.kind is none_yet.
+	// The one step of one software line on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs";
+	// "No fix known yet" when fix.kind is none_yet.
 	Block  FindingsGetFindingsOverviewOKFirstItemBlock  `json:"block"`
 	Device FindingsGetFindingsOverviewOKFirstItemDevice `json:"device"`
 }
@@ -110971,14 +111572,17 @@ func (s *FindingsGetFindingsOverviewOKFirstItem) SetDevice(val FindingsGetFindin
 	s.Device = val
 }
 
-// One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when
-// fix.kind is none_yet.
+// The one step of one software line on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs";
+// "No fix known yet" when fix.kind is none_yet.
 type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	// How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening
 	// it.
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
+	// Cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no
+	// fix yet is never buried), and its release does not fix that CVE, which the row says.
+	CauseRest bool `json:"cause_rest"`
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
 	// "N found by your AI" for the rest and "From the community" for these.
 	CommunityFound int `json:"community_found"`
@@ -110986,6 +111590,12 @@ type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	// the CVE id.
 	Findings []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem `json:"findings"`
 	Fix      FindingsGetFindingsOverviewOKFirstItemBlockFix            `json:"fix"`
+	// The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the
+	// row says to check the device can run it, else protect it another way or plan to replace it.
+	LineChange bool `json:"line_change"`
+	// What the block's release is not known to fix among its findings, the most findings first (their rows
+	// carry rest_fix). Empty when it fixes all.
+	Rest []FindingsGetFindingsOverviewOKFirstItemBlockRestItem `json:"rest"`
 	// Findings by severity band: "2 Critical · 18 High · 5 Medium".
 	Severity FindingsGetFindingsOverviewOKFirstItemBlockSeverity `json:"severity"`
 	// The software line the fix is for; null only for a safe-check finding on a device with no row for
@@ -111005,6 +111615,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetCause() string {
 	return s.Cause
 }
 
+// GetCauseRest returns the value of CauseRest.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetCauseRest() bool {
+	return s.CauseRest
+}
+
 // GetCommunityFound returns the value of CommunityFound.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetCommunityFound() int {
 	return s.CommunityFound
@@ -111018,6 +111633,16 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetFindings() []FindingsGe
 // GetFix returns the value of Fix.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetFix() FindingsGetFindingsOverviewOKFirstItemBlockFix {
 	return s.Fix
+}
+
+// GetLineChange returns the value of LineChange.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetLineChange() bool {
+	return s.LineChange
+}
+
+// GetRest returns the value of Rest.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetRest() []FindingsGetFindingsOverviewOKFirstItemBlockRestItem {
+	return s.Rest
 }
 
 // GetSeverity returns the value of Severity.
@@ -111045,6 +111670,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetCause(val string) {
 	s.Cause = val
 }
 
+// SetCauseRest sets the value of CauseRest.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetCauseRest(val bool) {
+	s.CauseRest = val
+}
+
 // SetCommunityFound sets the value of CommunityFound.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetCommunityFound(val int) {
 	s.CommunityFound = val
@@ -111058,6 +111688,16 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetFindings(val []Findings
 // SetFix sets the value of Fix.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetFix(val FindingsGetFindingsOverviewOKFirstItemBlockFix) {
 	s.Fix = val
+}
+
+// SetLineChange sets the value of LineChange.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetLineChange(val bool) {
+	s.LineChange = val
+}
+
+// SetRest sets the value of Rest.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetRest(val []FindingsGetFindingsOverviewOKFirstItemBlockRestItem) {
+	s.Rest = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -111097,6 +111737,10 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the
 	// Ransomware tag, on a device or a public target alike.
 	Ransomware bool `json:"ransomware"`
+	// The CVE's own fix when the step it is listed under names a release not known to fix it (part of the
+	// step's rest): the row says what it needs instead ("needs 15.1R7-S7", "no fixed release named"). null
+	// when the step's release fixes it.
+	RestFix NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix `json:"rest_fix"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
 	// confirm it, rule it out, or see whether a fix holds.
 	SafeCheck bool                                                               `json:"safe_check"`
@@ -111149,6 +111793,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetOtherHardwa
 // GetRansomware returns the value of Ransomware.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetRansomware() bool {
 	return s.Ransomware
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetRestFix() NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix {
+	return s.RestFix
 }
 
 // GetSafeCheck returns the value of SafeCheck.
@@ -111214,6 +111863,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetOtherHardwa
 // SetRansomware sets the value of Ransomware.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetRansomware(val bool) {
 	s.Ransomware = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetRestFix(val NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSafeCheck sets the value of SafeCheck.
@@ -111704,6 +112358,236 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKep
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdUnread:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdUnread
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix struct {
+	// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+	// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+	// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+	// another channel is its own "By fix" group.
+	Channel FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel `json:"channel"`
+	// The "By fix" group (the same key on every device the same fix applies to); opaque.
+	Key string `json:"key"`
+	// Update = install `version` of the software or later; distro_update = install the distribution's
+	// package release `version` or later; os_update = install the operating system update `ref` (a KB
+	// number) or build `version`; feature_update = no update of this release fixes it, move to release
+	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+	// advisory); unknown = no fix data.
+	Kind FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it ("OpenSSH").
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known; restart: the installed kernel's package release the device runs after the restart.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) GetChannel() FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) GetKind() FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetChannel(val FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetKind(val FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+// another channel is its own "By fix" group.
+type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel string
+
+const (
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelPublic    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel = "public"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelUbuntuPro FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel = "ubuntu_pro"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelEsu       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel = "esu"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel values.
+func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel) AllValues() []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel {
+	return []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel{
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelPublic,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelUbuntuPro,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelPublic:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel(data) {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelPublic:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelPublic
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelUbuntuPro:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelUbuntuPro
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelEsu:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Update = install `version` of the software or later; distro_update = install the distribution's
+// package release `version` or later; os_update = install the operating system update `ref` (a KB
+// number) or build `version`; feature_update = no update of this release fixes it, move to release
+// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+// advisory); unknown = no fix data.
+type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind string
+
+const (
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUpdate        FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "update"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindDistroUpdate  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "distro_update"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindOsUpdate      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "os_update"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "feature_update"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "restart"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind values.
+func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) AllValues() []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind {
+	return []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind{
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindDistroUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindOsUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind(data) {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindDistroUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindDistroUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindOsUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindOsUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -112600,6 +113484,268 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFixKind) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Findings of a step whose release is not known to fix them. Every software line of a device is in one
+// step; what that step's release does not fix is said on its row, never as another step.
+type FindingsGetFindingsOverviewOKFirstItemBlockRestItem struct {
+	// How many of the step's findings the list shows need it.
+	Findings int `json:"findings"`
+	// Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream
+	// release of a distribution's package, or a package only a subscription carries.
+	Fix FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix `json:"fix"`
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItem) GetFix() FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix {
+	return s.Fix
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItem) SetFix(val FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) {
+	s.Fix = val
+}
+
+// Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream
+// release of a distribution's package, or a package only a subscription carries.
+type FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix struct {
+	// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+	// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+	// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+	// another channel is its own "By fix" group.
+	Channel FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel `json:"channel"`
+	// The "By fix" group (the same key on every device the same fix applies to); opaque.
+	Key string `json:"key"`
+	// Update = install `version` of the software or later; distro_update = install the distribution's
+	// package release `version` or later; os_update = install the operating system update `ref` (a KB
+	// number) or build `version`; feature_update = no update of this release fixes it, move to release
+	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+	// advisory); unknown = no fix data.
+	Kind FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it ("OpenSSH").
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known; restart: the installed kernel's package release the device runs after the restart.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) GetChannel() FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) GetKind() FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) SetChannel(val FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) SetKind(val FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: public = the vendor's or the distribution's ordinary updates; ubuntu_pro
+// = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few
+// machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of
+// another channel is its own "By fix" group.
+type FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel string
+
+const (
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelPublic    FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel = "public"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelUbuntuPro FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel = "ubuntu_pro"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelEsu       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel = "esu"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel values.
+func (FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel) AllValues() []FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel {
+	return []FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel{
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelPublic,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelUbuntuPro,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelPublic:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel(data) {
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelPublic:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelPublic
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelUbuntuPro:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelUbuntuPro
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelEsu:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Update = install `version` of the software or later; distro_update = install the distribution's
+// package release `version` or later; os_update = install the operating system update `ref` (a KB
+// number) or build `version`; feature_update = no update of this release fixes it, move to release
+// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
+// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
+// advisory); unknown = no fix data.
+type FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind string
+
+const (
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUpdate        FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "update"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindDistroUpdate  FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "distro_update"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindOsUpdate      FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "os_update"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "feature_update"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "restart"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind values.
+func (FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) AllValues() []FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind {
+	return []FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind{
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindDistroUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindOsUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindOsUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind(data) {
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindDistroUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindDistroUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindOsUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindOsUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -206777,6 +207923,53 @@ func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardw
 	return d
 }
 
+// NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix returns new NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix with value set to v.
+func NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix {
+	return NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix is nullable FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix.
+type NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix struct {
+	Value FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetTo(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) Get() (v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) Or(d FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix) FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity returns new NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity with value set to v.
 func NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity) NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity {
 	return NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity{
@@ -208980,6 +210173,53 @@ func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware)
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) Or(d FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix returns new NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix with value set to v.
+func NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix {
+	return NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix is nullable FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix.
+type NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix struct {
+	Value FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetTo(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) Get() (v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) Or(d FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix) FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix {
 	if v, ok := o.Get(); ok {
 		return v
 	}

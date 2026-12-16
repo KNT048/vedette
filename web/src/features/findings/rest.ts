@@ -1,0 +1,30 @@
+import { useTranslation } from 'react-i18next'
+import type { Fix, StepRest } from './types'
+
+/** How a part of a step's rest reads (StepRest): another release, an upstream release of a distribution's package, a fixed release not
+ *  named, no fix yet, no fixed package yet. */
+type RestKind = 'release' | 'upstream' | 'unknown' | 'noneYet' | 'noPackage'
+
+const PACKAGE = new Set(['distro_update', 'restart'])
+
+function restKind(step: Fix, fix: Fix): RestKind {
+  if (fix.kind === 'none_yet') return 'noneYet'
+  if (!fix.version) return fix.kind === 'distro_update' ? 'noPackage' : 'unknown'
+  return PACKAGE.has(step.kind) && !PACKAGE.has(fix.kind) ? 'upstream' : 'release'
+}
+
+/** The words for a step's rest: the line under its row ("Not fixed by this update: 1 CVE needs 15.1R7-S7 · 9 CVEs name no fixed
+ *  release"), the tag on each of its CVE rows ("Needs 15.1R7-S7"), and the notice when the step's release is on another release line. */
+export function useStepWords() {
+  const { t } = useTranslation('findings')
+  const version = (fix: Fix) => (fix.channel === 'ubuntu_pro' ? t('byFix.rest.pro', { version: fix.version }) : fix.channel === 'esu' ? t('byFix.rest.esu', { version: fix.version }) : fix.version ?? '')
+  return {
+    line: (step: Fix, rest: StepRest[]) => {
+      if (!rest.length) return ''
+      const parts = rest.map((r) => t(`byFix.rest.${restKind(step, r.fix)}`, { count: r.findings, version: version(r.fix) }))
+      return t(step.version ? 'byFix.rest.lead' : 'byFix.rest.leadAlso', { parts: parts.join(' · ') })
+    },
+    tag: (step: Fix, fix: Fix) => t(`byFix.restTag.${restKind(step, fix)}`, { version: version(fix) }),
+    lineChange: (step: Fix, from: string | null | undefined) => t('byFix.lineChange', { to: step.version ?? '', from: from ?? '' }),
+  }
+}

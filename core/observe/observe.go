@@ -55,6 +55,16 @@ const (
 	Model    Field = "model"
 	OS       Field = "os"
 	Kind     Field = "kind"
+	// SelfIP and StatedIP carry an IPv4 address (the value) for the device the hint's MAC names, and act only on a device that has
+	// no main address yet; on a device with one they are evidence only. Neither is an attribute of the device, neither ever takes an
+	// address another device holds, and neither finds a device by address. Passive sources only.
+	//
+	// SelfIP: the device's own IP packet says it is at the address (a MikroTik MNDP announcement, a link-local multicast or broadcast
+	// announcement from an on-link source). It confirms the address, as an ARP reply does.
+	SelfIP Field = "self_ip"
+	// StatedIP: a frame states the address without being an IP packet from it (an LLDP management address, a CDP address, the
+	// target of an ARP probe, the address a DHCP client requests from the server that offered it). The address is taken unconfirmed.
+	StatedIP Field = "stated_ip"
 )
 
 // The agents that read a device's software list. Each replaces only its own list (an osquery node's list never removes what a
@@ -96,11 +106,14 @@ func ValidSource(s Source) bool {
 // ValidField reports whether f is one of the fields.
 func ValidField(f Field) bool {
 	switch f {
-	case Hostname, MAC, Vendor, Model, OS, Kind:
+	case Hostname, MAC, Vendor, Model, OS, Kind, SelfIP, StatedIP:
 		return true
 	}
 	return false
 }
+
+// AddressField reports whether f carries an address claim (SelfIP, StatedIP) rather than an attribute of the device.
+func AddressField(f Field) bool { return f == SelfIP || f == StatedIP }
 
 // AssetHint identifies the device an observation is about: the agent first, then the MAC, then the IP. A MAC, an IP or an
 // Agent must be set, or a Device alone. A hint that matches no device creates one (unapproved, DATA_MODEL 5.1), except a hint with only an Agent:

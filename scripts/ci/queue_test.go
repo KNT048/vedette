@@ -34,6 +34,12 @@ func TestQueueTestedListsOnlyTheJobsTheQueuePassedOnThisCommit(t *testing.T) {
 	}{
 		{"both passed", `{"jobs":[{"name":"web-verify","conclusion":"success"},{"name":"go-release","conclusion":"success"},{"name":"go-test (1)","conclusion":"success"}]}`,
 			map[string]bool{"web-verify": true, "go-release": true}},
+		{"every web shard passed", `{"jobs":[{"name":"web-verify","conclusion":"success"},{"name":"web-test (1)","conclusion":"success"},{"name":"web-test (2)","conclusion":"success"}]}`,
+			map[string]bool{"web-verify": true, "web-test": true}},
+		{"one web shard failed", `{"jobs":[{"name":"web-verify","conclusion":"success"},{"name":"web-test (1)","conclusion":"success"},{"name":"web-test (2)","conclusion":"failure"}]}`,
+			map[string]bool{"web-verify": true}},
+		{"a job named like a shard of another", `{"jobs":[{"name":"web-tests (1)","conclusion":"success"},{"name":"web-test (1) extra","conclusion":"success"}]}`,
+			map[string]bool{}},
 		{"web failed", `{"jobs":[{"name":"web-verify","conclusion":"failure"},{"name":"go-release","conclusion":"success"}]}`,
 			map[string]bool{"go-release": true}},
 		{"web skipped", `{"jobs":[{"name":"web-verify","conclusion":"skipped"},{"name":"go-release","conclusion":"success"}]}`,

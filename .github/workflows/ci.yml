@@ -7,13 +7,15 @@
 #
 # Shape: `changes` decides what a run needs (scripts/ci, no third-party action);
 # go-static, go-lint, go-test (4 shards, 8 in the daily run, weighted by scripts/ci/testtime.tsv) and go-release run in parallel; web-verify runs the web
-# suite. go-static and go-lint each keep a rolling Go cache that only main saves.
+# suite, its unit tests in web-test's 4 shards outside pull requests. go-static and go-lint each keep a rolling Go cache that only main
+# saves; before a save each job deletes the cache entries its run did not use (scripts/ci/trim-go-cache.sh), so one push's caches
+# stay well under the repository's 10 GB and none is evicted before the next run restores it.
 # A pull request tests only what it reaches: go-test the packages holding a changed file, their direct importers and the
 # guard packages whose tests read other packages' source (CHANGED_BASE, scripts/ci Affected, guardPackages), web-verify the vitest tests of the changed files (make verify-web-pr, no build). A
 # green PR enters GitHub's merge queue (auto-merge): the queue runs the full suite, Go and web, on the tree the PR makes with
 # main and the PRs queued before it, and merges only when that run is green, so no branch has to be brought up to date by
 # hand. The queue pushes to main the very commit it tested: the push runs go-static, go-lint and go-test again to save main's Go
-# caches, and skips web-verify and go-release (they keep no cache) when the queue's run of that commit passed them.
+# caches, and skips web-verify, web-test and go-release (they keep no cache) when the queue's run of that commit passed them.
 # go-test runs -race in the daily run only: pull requests and pushes to main run without it,
 # and skip the slow and quarantined tests of scripts/ci/skip-tests.txt, which only the daily run runs.
 # The daily schedule runs everything twice, uncached and shuffled (-count=2 -shuffle=on), and its failed tests, and every package
@@ -124,12 +126,18 @@ jobs:
             ~/go/pkg/mod
           key: go-static-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: go-static-${{ runner.os }}-
+      - name: Mark the run's start for the cache trim
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+        run: touch -d '-70 minutes' "$RUNNER_TEMP/go-cache-since" # scripts/ci/trim-go-cache.sh: an hour before now, ten minutes to spare
       - name: Build, vet, generated code, shard coverage, notices
         if: needs.changes.outputs.go == 'true'
         run: make verify-go-static
       - name: govulncheck (Go changes and the daily schedule)
         if: needs.changes.outputs.vuln == 'true'
         run: make vuln
+      - name: Trim the Go cache to what this run used
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+        run: scripts/ci/trim-go-cache.sh "$RUNNER_TEMP/go-cache-since" ~/.cache/go-build
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
         with:
@@ -162,9 +170,15 @@ jobs:
             ~/.cache/golangci-lint
           key: go-lint-${{ runner.os }}-${{ hashFiles('tools/go.sum', '.golangci.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: go-lint-${{ runner.os }}-${{ hashFiles('tools/go.sum', '.golangci.yml') }}-
+      - name: Mark the run's start for the cache trim
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+        run: touch -d '-70 minutes' "$RUNNER_TEMP/go-cache-since" # scripts/ci/trim-go-cache.sh: an hour before now, ten minutes to spare
       - name: golangci-lint
         run: make lint-go
       # Saved even when lint reports issues: the analysis cache is valid either way, and a cold cache is what makes lint slow.
+      - name: Trim the Go and analysis caches to what this run used
+        if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+        run: scripts/ci/trim-go-cache.sh "$RUNNER_TEMP/go-cache-since" ~/.cache/go-build ~/.cache/golangci-lint
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
         with:
@@ -206,6 +220,9 @@ jobs:
             ~/go/pkg/mod
           key: go-test-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: go-test-${{ runner.os }}-${{ matrix.shard }}-
+      - name: Mark the run's start for the cache trim
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: touch -d '-70 minutes' "$RUNNER_TEMP/go-cache-since" # scripts/ci/trim-go-cache.sh: an hour before now, ten minutes to spare
       - name: go test (-race daily only), shard ${{ matrix.shard }} of ${{ strategy.job-total }}
         env:
           SHARDS: ${{ strategy.job-total }}
@@ -221,8 +238,12 @@ jobs:
           # A pull request tests the packages it changed and their direct importers; main and the daily run test all.
           CHANGED_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: make test-go-shard SHARD=${{ matrix.shard }} SHARDS="$SHARDS" RACE="$RACE" SKIPTESTS="$SKIPTESTS" CHANGED_BASE="$CHANGED_BASE"
+      # Only a push saves: the daily run builds with -race, which no other run uses, so its cache would leave the next push cold.
+      - name: Trim the Go cache to what this run used
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: scripts/ci/trim-go-cache.sh "$RUNNER_TEMP/go-cache-since" ~/.cache/go-build
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         with:
           path: |
             ~/.cache/go-build
@@ -320,22 +341,45 @@ jobs:
         with:
           package_json_file: web/package.json
       # A pull request runs typecheck, lint, the tests of its changed files and contract drift, no build; every test when a
-      # file outside web/ that the web tests read changed (webtests=all). The merge queue and the daily run run verify-web in full; a
-      # push to main skips it when the queue's run of the same commit passed it (web=false).
+      # file outside web/ that the web tests read changed (webtests=all). The merge queue and the daily run run verify-web in full,
+      # its unit tests in job web-test's shards; a push to main skips both when the queue's run of the same commit passed them
+      # (web=false).
       - name: Typecheck, lint, unit tests of the change, contract drift (pull request)
         if: needs.changes.outputs.web == 'true' && github.event_name == 'pull_request'
         env:
           VITEST_BASE: ${{ needs.changes.outputs.webtests == 'changed' && 'HEAD^1' || '' }}
         run: make verify-web-pr VITEST_BASE="$VITEST_BASE"
-      - name: Typecheck, lint, unit, contract drift, build
+      - name: Typecheck, lint, contract drift, build (the unit tests run in web-test)
         if: needs.changes.outputs.web == 'true' && github.event_name != 'pull_request'
-        run: make verify-web
+        run: make verify-web-static
       - name: Daily vulnerability scan (web)
         if: needs.changes.outputs.audit == 'true'
         run: pnpm --dir web install --frozen-lockfile && pnpm --dir web audit --prod
 
+  # The web unit tests outside pull requests (the merge queue, the daily run, a push the queue did not test), in 4 parallel shards:
+  # one runner ran all 227 files in about 6 minutes, more than the rest of the queue's run. A pull request runs the tests of its
+  # changed files in web-verify.
+  web-test:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - name: Unit tests, shard ${{ matrix.shard }} of ${{ strategy.job-total }}
+        run: make test-web-shard SHARD=${{ matrix.shard }} SHARDS=${{ strategy.job-total }}
+
   web:
-    needs: [changes, revert-guard, web-verify]
+    needs: [changes, revert-guard, web-verify, web-test]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -345,6 +389,8 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           WANTED: ${{ needs.changes.outputs.web == 'true' || needs.changes.outputs.audit == 'true' }}
           VERIFY: ${{ needs.web-verify.result }}
+          TEST_WANTED: ${{ needs.changes.outputs.web == 'true' && github.event_name != 'pull_request' }}
+          TEST: ${{ needs.web-test.result }}
           GUARD_WANTED: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
           GUARD: ${{ needs.revert-guard.result }}
         run: |
@@ -354,3 +400,5 @@ jobs:
           else [ "$GUARD" = skipped ] || { echo "revert-guard: $GUARD, expected skipped"; exit 1; }; fi
           if [ "$WANTED" = true ]; then [ "$VERIFY" = success ] || { echo "web-verify: $VERIFY, expected success"; exit 1; }
           else [ "$VERIFY" = skipped ] || { echo "web-verify: $VERIFY, expected skipped"; exit 1; }; fi
+          if [ "$TEST_WANTED" = true ]; then [ "$TEST" = success ] || { echo "web-test: $TEST, expected success"; exit 1; }
+          else [ "$TEST" = skipped ] || { echo "web-test: $TEST, expected skipped"; exit 1; }; fi

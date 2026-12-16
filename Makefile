@@ -135,6 +135,22 @@ verify-web: node-version-check
 	$(MAKE) web-release
 	$(MAKE) clean
 
+# CI outside pull requests runs verify-web in parallel jobs: verify-web-static (job web-verify) is everything but the unit tests,
+# test-web-shard (job web-test) one of SHARDS parts of them (vitest --shard), so the queue's web run takes about a quarter as long.
+verify-web-static: node-version-check
+	pnpm --dir web install --frozen-lockfile
+	pnpm --dir web exec tsc -b
+	pnpm --dir web lint
+	$(MAKE) openapi-check
+	pnpm --dir web build
+	$(MAKE) web-release
+	$(MAKE) clean
+
+test-web-shard: node-version-check
+	@case "$(SHARD)/$(SHARDS)" in [1-9]/[1-9]) ;; *) echo "test-web-shard: set SHARD and SHARDS (1-9), e.g. SHARD=1 SHARDS=4"; exit 2;; esac
+	pnpm --dir web install --frozen-lockfile
+	pnpm --dir web exec vitest run --shard=$(SHARD)/$(SHARDS)
+
 verify-go: verify-go-static
 	$(MAKE) lint-go test-go vuln
 	$(MAKE) clean

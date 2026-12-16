@@ -194,6 +194,7 @@ type lineGroup struct {
 	Asset, Software, Product, Key string
 	Fix                           Fix
 	All, N, Urgency               int
+	UAll                          int    // the most urgent layer of all its findings, whatever the list selects
 	Block                         string // the combined fix key of the group: what fixes its findings (ListedFix, a handle)
 	BlockFix                      Fix
 	// Step is the key of the line's one step, the block the line is listed under (By fix, By device, Home): the line's main block.
@@ -213,7 +214,7 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 		sel = "(" + status + ")"
 	}
 	q := `SELECT asset_id, ifnull(software_id, ''), fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''), fix_channel, fix_key, count(*),
-		sum(CASE WHEN ` + sel + ` THEN 1 ELSE 0 END), ifnull(min(CASE WHEN ` + sel + ` THEN urgency END), 0)
+		sum(CASE WHEN ` + sel + ` THEN 1 ELSE 0 END), ifnull(min(CASE WHEN ` + sel + ` THEN urgency END), 0), min(urgency)
 		FROM fnd_finding WHERE ` + rows + ` GROUP BY asset_id, ifnull(software_id, ''), fix_key ORDER BY asset_id, 2, fix_key`
 	all := append(append(append([]any{}, sargs...), sargs...), args...)
 	r, err := s.rd(ctx).QueryContext(ctx, q, all...)
@@ -224,7 +225,7 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 	for r.Next() {
 		var g lineGroup
 		var kind, channel string
-		if err := r.Scan(&g.Asset, &g.Software, &kind, &g.Fix.Version, &g.Fix.Ref, &channel, &g.Key, &g.All, &g.N, &g.Urgency); err != nil {
+		if err := r.Scan(&g.Asset, &g.Software, &kind, &g.Fix.Version, &g.Fix.Ref, &channel, &g.Key, &g.All, &g.N, &g.Urgency, &g.UAll); err != nil {
 			_ = r.Close()
 			return nil, fmt.Errorf("findings: grouping open findings: %w", err)
 		}
@@ -314,12 +315,12 @@ func assignSteps(gs []lineGroup) {
 					rank = 1
 				}
 			}
-			c = &cand{key: g.Block, fx: g.BlockFix, rank: rank, u: g.Urgency}
+			c = &cand{key: g.Block, fx: g.BlockFix, rank: rank, u: g.UAll}
 			lines[k][g.Block] = c
 		}
 		c.all += g.All
-		if g.Urgency != 0 && (c.u == 0 || g.Urgency < c.u) {
-			c.u = g.Urgency
+		if g.UAll != 0 && (c.u == 0 || g.UAll < c.u) {
+			c.u = g.UAll
 		}
 	}
 	main := make(map[[2]string]*cand, len(lines))
@@ -709,6 +710,33 @@ func stepParts(vs []View, step string, blocks blockOf) (rest []restJS, own map[s
 	return rest, own
 }
 
+// claimed are the views of vs the step keyed step fixes (their own block is the step), or all of vs when it fixes none of them: a
+// step's status and cause come from what its release fixes, so a row never says "Exploited, because of CVE-X" for a CVE of its rest.
+func claimed(vs []View, step string, blocks blockOf) []View {
+	var out []View
+	for _, v := range vs {
+		if k, _ := blocks.of(v.Finding); k == step {
+			out = append(out, v)
+		}
+	}
+	if len(out) == 0 {
+		return vs
+	}
+	return out
+}
+
+// ownSelected says, per step, whether one of its own groups (its release fixes them) has rows the list selects (by n): the step's
+// urgency is then read from those groups only, so a CVE of its rest never ranks or counts the step as more urgent than what it fixes.
+func ownSelected(gs []lineGroup, n func(lineGroup) int) map[string]bool {
+	out := map[string]bool{}
+	for _, g := range gs {
+		if n(g) > 0 && g.Block == g.Step {
+			out[g.Step] = true
+		}
+	}
+	return out
+}
+
 // lineChange reports whether fx, the step's release, is on another release line than the version line runs, for a product with a
 // version scheme (the scheme's line or variant differ: Junos OS 15.1R7.9 → 23.2R2-S7.7, ESXi 7.0 → 8.0). The device may not run that
 // line (old hardware stays on the last line it supports), which the row says.
@@ -728,7 +756,7 @@ func lineChange(f Finding, line *Line, fx Fix) bool {
 // block builds one fix block from its findings (one device, one line, its step), with the step's rest (blocks: each finding's own block).
 func block(key string, fx Fix, vs []View, blocks blockOf) FixBlockJS {
 	slices.SortFunc(vs, rowOrder)
-	c := causeOf(vs)
+	c := causeOf(claimed(vs, key, blocks))
 	rest, own := stepParts(vs, key, blocks)
 	b := FixBlockJS{Fix: fixOf(key, fx, productName(c.Finding, c.Line)), Software: softwareRef(c), Status: LayerCode(c.Finding.Urgency),
 		Cause: c.Finding.CVE, Findings: make([]cveRowJS, 0, len(vs)), urgency: c.Finding.Urgency, Rest: rest, LineChange: lineChange(c.Finding, c.Line, fx)}
@@ -1059,14 +1087,21 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	}
 	byKey := map[string]*agg{}
 	out := FixCards{Items: []FixCardJS{}}
+	own := ownSelected(gs, func(g lineGroup) int { return g.N })
 	for _, g := range gs {
 		if g.N == 0 {
 			continue
 		}
 		a := byKey[g.Step]
 		if a == nil {
-			a = &agg{key: g.Step, urgency: g.Urgency, assets: map[string]bool{}}
+			a = &agg{key: g.Step, urgency: 1 << 30, assets: map[string]bool{}}
 			byKey[g.Step] = a
+		}
+		a.n += g.N
+		a.assets[g.Asset] = true
+		out.Findings += g.N
+		if own[g.Step] && g.Block != g.Step { // the step's rest: listed and counted, not what ranks it
+			continue
 		}
 		if g.Urgency < a.urgency {
 			a.internet = false
@@ -1074,10 +1109,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		if g.Urgency <= a.urgency && reachable(g.Asset) {
 			a.internet = true
 		}
-		a.n += g.N
 		a.urgency = min(a.urgency, g.Urgency)
-		a.assets[g.Asset] = true
-		out.Findings += g.N
 	}
 	aggs := make([]*agg, 0, len(byKey))
 	for _, a := range byKey {
@@ -1134,7 +1166,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		if len(vs) == 0 {
 			continue
 		}
-		c := causeOf(vs)
+		c := causeOf(claimed(vs, a.key, blocks))
 		card := FixCardJS{Fix: fixOf(a.key, fixes[a.key], productName(c.Finding, c.Line)), Status: LayerCode(c.Finding.Urgency),
 			Cause: c.Finding.CVE, Devices: len(a.assets), Findings: len(vs)}
 		for _, v := range vs {
@@ -1147,7 +1179,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			}
 		}
 		for _, dvs := range per[a.key] {
-			dc := causeOf(dvs)
+			dc := causeOf(claimed(dvs, a.key, blocks))
 			rest, _ := stepParts(dvs, a.key, blocks)
 			d := FixDeviceJS{Device: deviceRef(dc.Device), Software: softwareRef(dc), Status: LayerCode(dc.Finding.Urgency), Findings: len(dvs), urgency: dc.Finding.Urgency,
 				Rest: rest, LineChange: lineChange(dc.Finding, dc.Line, fixes[a.key])}

@@ -1,6 +1,9 @@
 package findings
 
-import "testing"
+import (
+	"database/sql"
+	"testing"
+)
 
 // A distribution's package release compares in its own distribution's order: Red Hat's ("2.34-290.el9_9.2" is no Debian version), and
 // one release written with and without its zero epoch is one release, so a RHEL line's fixes combine into one step.
@@ -108,5 +111,66 @@ func TestByFix_WorstSeverityFirstInsideALayer(t *testing.T) {
 	}
 	if compared == 0 {
 		t.Log("no two steps share a layer in the fixture")
+	}
+}
+
+// A step is as urgent as what its release fixes: an exploited CVE of its rest (no fix yet) never makes the update read "Exploited,
+// because of" that CVE, nor count among Home's fixes for exploited vulnerabilities. The Exploited tab, which selects only that CVE, still
+// lists the step, then from its rest.
+func TestByFix_TheRestNeverGivesTheStepItsStatus(t *testing.T) {
+	e := modelEnv(t)
+	ctx := t.Context()
+	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE fnd_finding SET urgency = 2 WHERE id = 'f-f4'`) // Java 21's no-fix-yet CVE, exploited
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	java21 := func(f ListFilter) *FixCardJS {
+		fx, err := e.svc.ByFix(ctx, f, Page{Limit: PageMax})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, c := range fx.Items {
+			if ptrOr(c.Fix.Version) == "21.0.8" {
+				return &fx.Items[i]
+			}
+		}
+		return nil
+	}
+	c := java21(ListFilter{})
+	if c == nil || c.Status == CodeExploited || c.Cause != "CVE-2026-2001" || c.Findings != 2 {
+		t.Fatalf("Java 21 step: %+v, want the status and cause of CVE-2026-2001 (what 21.0.8 fixes), 2 findings", c)
+	}
+	if c = java21(ListFilter{Layers: []int{UrgencyExploited}}); c == nil || c.Status != CodeExploited || c.Cause != "CVE-2026-2002" {
+		t.Errorf("Exploited tab: %+v, want the step listed with its exploited rest", c)
+	}
+	gs, err := e.svc.lineGroups(ctx, ListFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range gs {
+		if g.Software == "s-j21" && g.Step != g.Block && g.StepFix.Version != "21.0.8" {
+			t.Errorf("Java 21's rest is under %q", g.Step)
+		}
+	}
+}
+
+// The step a line is listed under does not change with the tab: groups tied on findings are told apart by the urgency of all their
+// findings, not by what the list selects.
+func TestAssignSteps_TheSameStepOnEveryTab(t *testing.T) {
+	t.Parallel()
+	for _, selected := range [][2]int{{0, 3}, {5, 0}, {5, 3}} {
+		pub, pro := groupOf("s", FixDistroUpdate, "1.2-1", 2), groupOf("s", FixDistroUpdate, "1.2-2", 2)
+		pro.Fix.Channel = ChannelUbuntuPro
+		pro.Key = FixKey("acme|thing", pro.Fix)
+		pub.UAll, pro.UAll = 5, 3
+		pub.Urgency, pro.Urgency = selected[0], selected[1]
+		gs := []lineGroup{pub, pro}
+		combine(gs, nil)
+		assignSteps(gs)
+		if gs[0].Step != gs[1].Block {
+			t.Errorf("selected urgencies %v: step %q, want the Ubuntu Pro block (more urgent findings)", selected, gs[0].Step)
+		}
 	}
 }

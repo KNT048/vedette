@@ -48,11 +48,15 @@ type schemeRead struct {
 // buildRE reads the build a device states beside its version ("VMware ESXi 8.0 Update 3 (build 24022510)").
 var buildRE = regexp.MustCompile(`\(build ([0-9]{5,9})\)`)
 
+// readName is the name the line's source read (Software.ReadName), or Display when the row carries none: what facts stated in a name
+// are parsed from, so a person's name for the line never hides the build its device states.
+func (s Software) readName() string { return cmpOr(s.ReadName, s.Display) }
+
 // statedBuild is the build the line's own reading states ("VMware ESXi 8.0 Update 3 (build 24022510)": the device's statement keeps it
 // in the line's name), "" when none. Only the line is read, never the device's OS line, so every reader of a row (the matcher, the fix,
 // Reachability, which has no device) places it the same way.
 func statedBuild(s Software) string {
-	if m := buildRE.FindStringSubmatch(s.Display); m != nil {
+	if m := buildRE.FindStringSubmatch(s.readName()); m != nil {
 		return m[1]
 	}
 	return ""
@@ -645,7 +649,7 @@ func releaseName(v versionscheme.Version) string {
 // selfStated says the row is a device's own statement of its firmware through its management interface (an ESXi host's API, an
 // iLO's page): the device's word with its exact build, not a version guessed from a banner (core/observe.SelfStatedBasis).
 func selfStated(s Software) bool {
-	return s.Source == "nmap" && !s.Guess && observe.SelfStatedBasis(strings.TrimSpace(s.Display)) != ""
+	return s.Source == "nmap" && !s.Guess && observe.SelfStatedBasis(strings.TrimSpace(s.readName())) != ""
 }
 
 // schemeAffectedNote is the evidence of a finding the vendor's rows decide: the release the device runs and the vendor's fixed release

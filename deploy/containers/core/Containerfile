@@ -30,6 +30,7 @@ RUN set -eu; \
     GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly \
     go build -tags webui -trimpath -ldflags "-s -w -X main.version=${VERSION} -X github.com/knt048/vedette/internal/release.MinSequenceText=${MIN_SEQUENCE}" -o /out/vedette ./cmd/vedette; \
     install -D -m 0644 internal/webui/licenses/web-third-party-licenses.txt /out/licenses/web-third-party-licenses.txt; \
+    install -D -m 0644 content/recog/LICENSE.recog /out/licenses/data/recog-LICENSE; install -D -m 0644 content/recog/LICENSE.iana-pen /out/licenses/data/iana-enterprise-numbers-LICENSE; install -D -m 0644 content/oui/LICENSE.mac-tracker /out/licenses/data/mac-tracker-LICENSE; \
     CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly go run ./scripts/hostlicenses -goos "${TARGETOS}" -goarch "${TARGETARCH}" -pkg ./cmd/vedette -name vedette-core -tags webui -out /out/licenses/third-party-licenses
 # /var/lib/vedette-creds stays 0755: it only holds the two mount points, and on the appliance core runs as core_uid (not 65532,
 # host/ops/quadlet.go), which must traverse it to reach the creds volumes mounted below it.

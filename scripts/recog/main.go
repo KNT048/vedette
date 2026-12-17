@@ -8,6 +8,11 @@
 // constants to review); it writes nothing. The same input always gives the same bytes. recog.source records the commit
 // and the hashes. Network, for a maintainer only: raw.githubusercontent.com (and api.github.com for `-ref main`), 60 s
 // limit each.
+//
+// The same run builds pen.tsv.gz, the maker of each SNMP enterprise number (1.3.6.1.4.1.<number>), from IANA's Private Enterprise
+// Numbers registry (CC0: https://www.iana.org/help/licensing-terms). The registry has no versioned address, so it is pinned by the
+// SHA-256 of the file: when IANA has moved on the build is refused and `-ref main` prints the new hash and what changed, to be reviewed
+// and set below. Only the number and the organisation name are kept, never the contact name or e-mail address.
 package main
 
 import (
@@ -26,8 +31,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -40,6 +48,12 @@ const (
 	allowHost = "raw.githubusercontent.com"
 	apiHost   = "api.github.com"
 	maxBody   = 8 << 20
+
+	penURL    = "https://www.iana.org/assignments/enterprise-numbers/enterprise-numbers"
+	penHost   = "www.iana.org"
+	penSHA256 = "f3b8b4904633420db6a22c291e17990ba7ee8f4997562da2c6d21d76d4d1caa7" // the registry as last updated 2026-12-16
+	penOut    = "pen.tsv.gz"
+	penMax    = 16 << 20
 )
 
 // file is one source file: its path in the repository, the SHA-256 recorded for the pinned commit and where it goes.
@@ -98,6 +112,21 @@ func run(ref, dir string) error {
 		}
 		fmt.Fprintf(&note, "%s: sha256 %s\n", f.src, f.sha256)
 	}
+	raw, err := get(penURL, penHost, penMax)
+	if err != nil {
+		return err
+	}
+	if got := hex.EncodeToString(sum(raw)); got != penSHA256 {
+		return fmt.Errorf("IANA's enterprise numbers hash to %s, the recorded value is %s: run -ref main, review, and set penSHA256", got, penSHA256)
+	}
+	table, n, err := buildPEN(raw)
+	if err != nil {
+		return err
+	}
+	if err := writeIfChanged(filepath.Join(dir, penOut), table); err != nil {
+		return err
+	}
+	fmt.Fprintf(&note, "source: %s\nenterprise-numbers: sha256 %s, %d organisations (number and name only)\n", penURL, penSHA256, n)
 	if err := writeIfChanged(filepath.Join(dir, "recog.source"), []byte(note.String())); err != nil {
 		return err
 	}
@@ -158,6 +187,13 @@ func showNewest() error {
 		}
 		fmt.Printf("  %-32s %s\n", f.src, state)
 	}
+	if raw, err := get(penURL, penHost, penMax); err == nil {
+		state := "unchanged"
+		if got := hex.EncodeToString(sum(raw)); got != penSHA256 {
+			state = "CHANGED, new SHA-256 " + got
+		}
+		fmt.Printf("  %-32s %s\n", "IANA enterprise numbers", state)
+	}
 	fmt.Println("To build from it set pinnedCommit and the changed hashes in scripts/recog/main.go, run `make recog`, then review the diff and `go test ./core/recog/...`.")
 	return nil
 }
@@ -193,4 +229,41 @@ func get(raw, host string, limit int) ([]byte, error) {
 		return nil, errors.New("download: file larger than the limit")
 	}
 	return body, nil
+}
+
+var (
+	penNumber = regexp.MustCompile(`^[0-9]{1,10}$`)
+	penAside  = regexp.MustCompile(`\s*\((?:https?://[^)]*|formerly [^)]*)\)`)
+	penBare   = regexp.MustCompile(`(?i)^(reserved|unassigned|none|private|n/a|\.|-)$`)
+)
+
+// buildPEN reads the registry's text (a number on a line, then the organisation indented by two, the contact by four, the address
+// by six) into "number<TAB>organisation" lines, sorted by number, gzipped without a time. Reserved and unassigned numbers, names with a
+// control character and names over 80 characters are left out; "(formerly ...)" and address notes after a name are cut.
+func buildPEN(raw []byte) ([]byte, int, error) {
+	lines := strings.Split(string(raw), "\n")
+	var out strings.Builder
+	n, last := 0, -1
+	for i := 0; i+1 < len(lines); i++ {
+		if !penNumber.MatchString(lines[i]) || !strings.HasPrefix(lines[i+1], "  ") || strings.HasPrefix(lines[i+1], "   ") {
+			continue
+		}
+		num, _ := strconv.Atoi(lines[i])
+		name := strings.TrimSpace(penAside.ReplaceAllString(strings.TrimSpace(lines[i+1]), ""))
+		name = strings.Join(strings.Fields(name), " ")
+		if penBare.MatchString(name) || name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, func(r rune) bool { return unicode.IsControl(r) || r == '\t' }) || !utf8.ValidString(name) {
+			continue
+		}
+		if num <= last {
+			return nil, 0, fmt.Errorf("enterprise numbers out of order at %d", num)
+		}
+		last = num
+		fmt.Fprintf(&out, "%d\t%s\n", num, name)
+		n++
+	}
+	if n < 50000 {
+		return nil, 0, fmt.Errorf("only %d organisations: the source looks broken, refusing to replace the table", n)
+	}
+	gz, err := gzipBytes([]byte(out.String()))
+	return gz, n, err
 }

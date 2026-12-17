@@ -23,12 +23,13 @@ import (
 )
 
 // rulesVersion is bumped when the way a result is rendered or checked changes, so the box re-reads what it kept (Revision).
-const rulesVersion = "1"
+const rulesVersion = "2"
 
 // Set is the loaded data: every file's fingerprints in reading order (our overlay, then upstream), and the deny list.
 type Set struct {
 	prints   map[File][]Fingerprint
 	deny     map[string]bool
+	pen      map[int]string
 	revision string
 	panics   atomic.Int64
 }
@@ -38,7 +39,7 @@ func Load() (*Set, error) { return LoadFS(recogdata.Files) }
 
 // LoadFS is Load over another file system with the same layout (tests).
 func LoadFS(fsys fs.FS) (*Set, error) {
-	s := &Set{prints: map[File][]Fingerprint{}, deny: map[string]bool{}}
+	s := &Set{prints: map[File][]Fingerprint{}, deny: map[string]bool{}, pen: map[int]string{}}
 	h := sha256.New()
 	fmt.Fprintf(h, "rules %s\n", rulesVersion)
 	overlay := map[File][]xmlPrint{}
@@ -80,6 +81,12 @@ func LoadFS(fsys fs.FS) (*Set, error) {
 			fps = append(fps, fp)
 		}
 		s.prints[f] = fps
+	}
+	if gz, err := fs.ReadFile(fsys, "pen.tsv.gz"); err == nil {
+		h.Write(gz)
+		if s.pen, err = loadPEN(gz); err != nil {
+			return nil, fmt.Errorf("pen.tsv.gz: %w", err)
+		}
 	}
 	if raw, err := fs.ReadFile(fsys, "deny.txt"); err == nil {
 		h.Write(raw)

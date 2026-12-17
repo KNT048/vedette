@@ -551,6 +551,13 @@ func TestEveryImageShipsItsThirdPartyLicenses(t *testing.T) {
 			t.Errorf("%s/Containerfile: the final stage does not copy the license file to /usr/share/doc/vedette/", f)
 		}
 	}
+	// the notices of the data the core binary embeds (Recog, IANA's enterprise numbers, the IEEE OUI table's source) travel with it
+	core := read(t, "core/Containerfile")
+	for _, n := range []string{"content/recog/LICENSE.recog /out/licenses/data/recog-LICENSE", "content/recog/LICENSE.iana-pen /out/licenses/data/iana-enterprise-numbers-LICENSE", "content/oui/LICENSE.mac-tracker /out/licenses/data/mac-tracker-LICENSE"} {
+		if !strings.Contains(core, "install -D -m 0644 "+n) {
+			t.Errorf("core/Containerfile does not ship %s", n)
+		}
+	}
 	// scan-base also lists the modules linked into nuclei: the same generator, inside the nuclei source tree, offline from the
 	// modules of its go.sum, shipped next to nuclei-LICENSE.md in both licence folders.
 	scan := read(t, "scan-base/Containerfile")

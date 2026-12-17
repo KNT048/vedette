@@ -6,7 +6,7 @@ package recogdata
 
 import "embed"
 
-// Files holds *.xml.gz (upstream files, gzipped), overlay.xml, deny.txt, LICENSE.recog and recog.source.
+// Files holds *.xml.gz (upstream files, gzipped), pen.tsv.gz (the maker of each SNMP enterprise number), overlay.xml, deny.txt, the licence texts and recog.source.
 //
-//go:embed *.xml.gz overlay.xml deny.txt LICENSE.recog recog.source
+//go:embed *.xml.gz pen.tsv.gz overlay.xml deny.txt LICENSE.recog LICENSE.iana-pen recog.source
 var Files embed.FS

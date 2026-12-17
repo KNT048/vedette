@@ -8,7 +8,7 @@ import (
 // The parameters that are kept, and the shape each value must have. Everything else Recog names (serial numbers, host names,
 // MAC addresses, times, CPE strings, build numbers) is dropped here, so no value of the data can reach a screen unchecked.
 var (
-	vendorRE  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 .,&+'()/_-]{0,59}$`)
+	vendorRE  = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} .,&+'()/_|-]{0,79}$`)
 	nameRE    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 .,&+'()/_:-]{0,79}$`)
 	modelRE   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._/+()-]{0,63}$`)
 	versionRE = regexp.MustCompile(`^[0-9][0-9A-Za-z._+()-]{0,39}$`)
@@ -82,29 +82,29 @@ func Render(m Match) Result {
 	if strings.EqualFold(r.Model, r.Vendor) {
 		r.Model = ""
 	}
-	// An OS is named only when the data gives its version: without one the page has nothing a person could confirm that the maker and
-	// model do not say (a family such as "Mac OS X" says nothing of a Mac's system), and a product that is a model number ("JD149") is
-	// not an operating system.
+	// The OS: with its version when the data gives one. Without one it is the system's family ("Linux", "Windows"), which is true and
+	// still named, but is told apart (Confirmable) because a family typed as a person's OS would stand for what the device itself states
+	// later. A product that is a model number ("JD149", "NC-8300h") is no system: it is the model.
 	prod, fam := v["os.product"], v["os.family"]
-	if name := first(prod, fam); name != "" && v["os.version"] != "" {
-		osv := v["os.vendor"]
-		if osv != "" && !strings.Contains(strings.ToLower(name), strings.ToLower(osv)) {
+	name, ver := first(prod, fam), v["os.version"]
+	switch {
+	case name == "":
+	case ver != "" || (fam != "" && strings.Contains(strings.ToLower(prod+" "), strings.ToLower(fam))) || (prod == "" && fam != ""):
+		if osv := v["os.vendor"]; osv != "" && !strings.Contains(strings.ToLower(name), strings.ToLower(osv)) {
 			name = osv + " " + name
 		}
-		// a plain "Linux" with a version is a kernel release ("5.4.0-100-generic"), not the version of a system: Confirm would
-		// type it as one, so it is left out.
-		if ver := v["os.version"]; !strings.Contains(name, ver) && !strings.EqualFold(name, "Linux") {
+		// a plain "Linux" with a version is a kernel release ("5.4.0-100-generic"), not the version of a system
+		if ver != "" && !strings.Contains(name, ver) && !strings.EqualFold(name, "Linux") {
 			name += " " + ver
 		}
-		if !strings.EqualFold(name, "Linux") {
-			r.OS = name
-		}
+		r.OS = name
+	case r.Model == "":
+		r.Model = prod
 	}
-	for _, k := range []string{"hw.device", "os.device", "service.device"} {
-		if id, ok := deviceTypes[strings.ToLower(v[k])]; ok {
-			r.Hint = id
-			break
-		}
+	// The type comes from what the fingerprint says of the hardware only. The device word of an operating system's fingerprint names what
+	// that system usually runs on ("Router" for every Cisco IOS), which is wrong on a Catalyst switch: such a word is no hint.
+	if id, ok := deviceTypes[strings.ToLower(v["hw.device"])]; ok {
+		r.Hint = id
 	}
 	return r
 }
@@ -128,6 +128,9 @@ func (s *Set) ReadSNMP(oid, descr string) (Result, bool) {
 		out, got = Render(m), true
 	}
 	text := strings.TrimSpace(oid + " " + descr)
+	if n, ok := PENOf(oid); ok && agentPENs[n] {
+		text = "" // the object id of an SNMP agent's own MIB names the agent software, which runs on every maker's machines
+	}
 	if m, ok := s.Read(SNMPSysObjectID, text); ok {
 		r := Render(m)
 		if !got {

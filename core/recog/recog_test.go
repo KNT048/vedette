@@ -128,7 +128,6 @@ func TestSNMPKnownStrings(t *testing.T) {
 		oid, descr, vendor, osHas string
 	}{
 		{"", "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)", "Cisco", "Cisco IOS 15.0(2)SE11"},
-		{"", "HP ETHERNET MULTI-ENVIRONMENT,ROM none,JETDIRECT,JD149,EEPROM JSI25001,CIDATE 05/31/2018", "HP", ""},
 	}
 	for _, c := range cases {
 		r, ok := s.ReadSNMP(c.oid, c.descr)
@@ -145,12 +144,97 @@ func TestSNMPKnownStrings(t *testing.T) {
 	}
 }
 
-// A kernel release is not the version of a system: plain Linux gives no OS to confirm.
-func TestPlainLinuxGivesNoOS(t *testing.T) {
+// A kernel release is not the version of a system: plain Linux gives the family and nothing a person could mistake for a release.
+func TestPlainLinuxGivesTheFamilyOnly(t *testing.T) {
 	s := loaded(t)
-	if r, ok := s.ReadSNMP("", "Linux myhost 5.4.0-100-generic #113-Ubuntu SMP Thu Feb 3 18:43:29 UTC 2022 x86_64"); ok && r.OS != "" {
-		t.Errorf("os %q offered for a kernel release", r.OS)
+	if r, ok := s.ReadSNMP("", "Linux myhost 5.4.0-100-generic #113-Ubuntu SMP Thu Feb 3 18:43:29 UTC 2022 x86_64"); ok && strings.ContainsAny(r.OS, "0123456789") {
+		t.Errorf("os %q carries a kernel release", r.OS)
 	}
+}
+
+// A product that is a model number is the model, not an operating system.
+// Cisco's operating-system fingerprints say "Router" of every IOS device: no type is taken from them, so a right OS on a Catalyst
+// switch never drags a wrong type along.
+func TestNoTypeFromAnOperatingSystemsDeviceWord(t *testing.T) {
+	s := loaded(t)
+	for _, text := range []string{
+		"Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4a, RELEASE SOFTWARE (fc3)",
+		"Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)",
+		"Cisco IOS Software, C3750E Software (C3750E-UNIVERSALK9-M), Version 12.2(55)SE5, RELEASE SOFTWARE (fc1)",
+	} {
+		r, ok := s.ReadSNMP("", text)
+		if !ok || r.Hint == "router" || r.OS == "" {
+			t.Errorf("%.50s: %+v %v", text, r, ok)
+		}
+	}
+	// and a printer's own hardware word still is one
+	if r, ok := s.ReadFile(DHCPVendorClass, "Mfg=Xerox;Typ=MFP;Mod=VersaLink C405;Ser=ABC123456"); !ok || r.Hint != "printer" {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestModelTokenIsAModelNotAnOS(t *testing.T) {
+	s := loaded(t)
+	r, ok := s.ReadSNMP("", "HP ETHERNET MULTI-ENVIRONMENT,ROM none,JETDIRECT,JD149,EEPROM JSI25001,CIDATE 05/31/2018")
+	if !ok || r.OS != "" || r.Model != "JD149" || r.Vendor != "HP" {
+		t.Errorf("%+v", r)
+	}
+}
+
+// The maker of an SNMP device from the enterprise number of its object id.
+func TestMakerOfOID(t *testing.T) {
+	s := loaded(t)
+	if n := s.Makers(); n < 60000 {
+		t.Fatalf("only %d makers", n)
+	}
+	for oid, want := range map[string]string{
+		"1.3.6.1.4.1.12356.101.1.1": "Fortinet, Inc.", ".1.3.6.1.4.1.2636.1.1.1.2.31": "Juniper Networks, Inc.", "1.3.6.1.4.1.311.1.1.3.1.2": "Microsoft",
+	} {
+		if r, ok := s.MakerOfOID(oid); !ok || r.Vendor != want || r.Certainty != 0.9 || !strings.HasPrefix(r.ID, "pen:") {
+			t.Errorf("%s: %+v %v, want %s", oid, r, ok, want)
+		}
+	}
+	// SNMP agent software runs on every maker's machines: no maker is read from its number
+	for _, oid := range []string{"1.3.6.1.4.1.8072.3.2.10", "1.3.6.1.4.1.2021.250.10", "1.3.6.1.2.1.1", "1.3.6.1.4.1.", "1.3.6.1.4.1.0.1", "1.3.6.1.4.1.012356", "1.3.6.1.4.1.99999999999", "", "junk", "1.3.6.1.4.1.-5"} {
+		if r, ok := s.MakerOfOID(oid); ok {
+			t.Errorf("%q gave %+v", oid, r)
+		}
+	}
+}
+
+func TestPENDenyIsHonouredAndChangesTheRevision(t *testing.T) {
+	m := miniFS(t, upstreamOne, "<overlay></overlay>", "pen:12356\n")
+	m["pen.tsv.gz"] = &fstest.MapFile{Data: gz(t, "12356\tFortinet, Inc.\n9\tciscoSystems\n2021\tU.C. Davis\n")}
+	d, err := LoadFS(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := d.MakerOfOID("1.3.6.1.4.1.12356.1"); ok {
+		t.Error("a denied number was read")
+	}
+	if r, ok := d.MakerOfOID("1.3.6.1.4.1.9.1.1"); !ok || r.Vendor != "ciscoSystems" {
+		t.Errorf("%+v %v", r, ok)
+	}
+	m["deny.txt"] = &fstest.MapFile{Data: nil}
+	n, err := LoadFS(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Revision() == d.Revision() {
+		t.Error("the deny list does not move the revision")
+	}
+}
+
+func FuzzMakerOfOID(f *testing.F) {
+	for _, s := range []string{"", "1.3.6.1.4.1.9.1", ".1.3.6.1.4.1.12356", "1.3.6.1.4.1.", "1.3.6.1.4.1.99999999999999999999"} {
+		f.Add(s)
+	}
+	s := loaded(f)
+	f.Fuzz(func(t *testing.T, oid string) {
+		if r, ok := s.MakerOfOID(oid); ok {
+			checkResult(t, r, oid)
+		}
+	})
 }
 
 func TestReadRefusesHostileInput(t *testing.T) {

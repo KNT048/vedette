@@ -87,7 +87,7 @@ func TestQuestionSchedule(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		g, f := &fakeGroup{}, &fakeAskers{}
-		r, err := New(Config{Link: newFakeLink(), Join: g.join, OpenAsker: f.openAsker,
+		r, err := New(Config{Link: newFakeLink(), Join: g.join, Links: &fakeLinks{}, OpenAsker: f.openAsker,
 			Interfaces: func(context.Context) ([]Interface, error) { return []Interface{card("eth0", "192.168.10.2/24")}, nil }})
 		if err != nil {
 			t.Fatal(err)
@@ -154,7 +154,7 @@ func TestQuestionsNeverOnTheSpanCard(t *testing.T) {
 	var mu sync.Mutex
 	cards := []Interface{card("eth0", "192.168.10.2/24"), card("eth1", "")}
 	g, f := &fakeGroup{}, &fakeAskers{}
-	r, err := New(Config{Link: newFakeLink(), Join: g.join, OpenAsker: f.openAsker,
+	r, err := New(Config{Link: newFakeLink(), Join: g.join, Links: &fakeLinks{}, OpenAsker: f.openAsker,
 		Interfaces: func(context.Context) ([]Interface, error) {
 			mu.Lock()
 			defer mu.Unlock()

@@ -38,22 +38,11 @@ type aiNet struct {
 	gateways []aiGateway // the IPv4 default route first
 }
 
-// aiVirtualIface names the cards that are not the customer's network: container bridges, virtual links and tunnels. An address range
-// of theirs can overlap a real network of the customer (172.17.0.0/16), and a device there is not on the box's subnet.
-func aiVirtualIface(name string) bool {
-	for _, p := range []string{"docker", "br-", "veth", "podman", "cni", "virbr", "lxc", "lxd", "flannel", "cali", "vxlan", "wg", "tun", "tap", "tailscale", "zt"} {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return false
-}
-
 // aiNetOf reads the subnets and default gateways out of a state/net answer.
 func aiNetOf(st api.NetState) aiNet {
 	n := aiNet{known: true}
 	for _, i := range st.Interfaces {
-		if i.Role != "management" && aiVirtualIface(i.Name) {
+		if !st.IsCard(i) { // container bridges, veth, tunnels: their ranges can overlap a real network of the customer (172.17.0.0/16)
 			continue
 		}
 		for _, s := range i.Addresses {

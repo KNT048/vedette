@@ -12,8 +12,11 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
+	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-passive/capture"
 )
@@ -81,9 +84,10 @@ func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *sl
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
-	cfg := capture.Config{Interfaces: osInterfaces, Version: version, Log: logger}
+	cfg := capture.Config{Interfaces: osInterfaces(logger), Version: version, Log: logger}
 	if *f.replay == "" { // a recording has no LAN to be a member of
-		cfg.Join, cfg.OpenLAN, cfg.OpenAsker = capture.JoinDiscoveryGroup, capture.OpenLAN, capture.OpenAsker
+		cfg.Join, cfg.OpenLAN, cfg.OpenLLDP, cfg.OpenAsker = capture.JoinDiscoveryGroup, capture.OpenLAN, capture.OpenLLDP, capture.OpenAsker
+		cfg.Links = sysLinks
 	}
 	if rec := *f.replay; rec != "" { // fail at start, not in the capture's retry loop
 		src, err := capture.OpenFile(rec)
@@ -118,10 +122,29 @@ func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *sl
 	return r.Run(ctx)
 }
 
-// osInterfaces lists the cards of this machine (the container shares the network of the host): name, MAC, link, IPv4 prefixes
-// and IPv4 default route. Loopback, virtual links (sensorlink.VirtualIfaceName, the rule of Box network) and cards without a
-// 6-byte MAC (tunnels) are not part of the LAN.
-func osInterfaces(context.Context) ([]capture.Interface, error) {
+// sysLinks decides which links of this machine are cards, by what the kernel says about them (core/linkclass: sysfs and one
+// netlink dump, the container sees the host's /sys and shares its network). It also reads the lower chain for the SPAN guard.
+var sysLinks = linkclass.New(linkclass.Config{Netlink: linkclass.SystemNetlink})
+
+// osLink is what this machine says about one link before it is classified.
+type osLink struct {
+	name     string
+	index    int
+	mac      net.HardwareAddr
+	up       bool
+	loopback bool
+	addrs    []netip.Prefix // IPv4 only
+}
+
+// osInterfaces lists the links of this machine (the container shares the network of the host): name, MAC, link, IPv4 prefixes,
+// IPv4 default route and, from the kernel, what each one is (Interface.Kind: "" is a link that is not a card). Every link with a
+// 6-byte MAC is listed, because every one of them is "the box itself" (INV-6); the capture decides what goes into the heartbeat
+// and which card holds the discovery membership.
+func osInterfaces(log *slog.Logger) func(context.Context) ([]capture.Interface, error) {
+	return func(context.Context) ([]capture.Interface, error) { return listInterfaces(log) }
+}
+
+func listInterfaces(log *slog.Logger) ([]capture.Interface, error) {
 	all, err := net.Interfaces()
 	if err != nil {
 		return nil, err
@@ -131,20 +154,65 @@ func osInterfaces(context.Context) ([]capture.Interface, error) {
 		routes = defaultRoutes(f)
 		_ = f.Close()
 	}
-	var out []capture.Interface
+	links := make([]osLink, 0, len(all))
 	for _, i := range all {
-		if i.Flags&net.FlagLoopback != 0 || len(i.HardwareAddr) != 6 || sensorlink.VirtualIfaceName(i.Name) {
-			continue
-		}
-		c := capture.Interface{Name: i.Name, MAC: i.HardwareAddr.String(), Link: i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0, Index: i.Index}
-		c.RouteMetric, c.DefaultRoute = routes[i.Name]
+		l := osLink{name: i.Name, index: i.Index, mac: i.HardwareAddr, up: i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0, loopback: i.Flags&net.FlagLoopback != 0}
 		if addrs, err := i.Addrs(); err == nil {
 			for _, a := range addrs {
 				if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() {
-					c.Addresses = append(c.Addresses, p)
+					l.addrs = append(l.addrs, p)
 				}
 			}
 		}
+		links = append(links, l)
+	}
+	return interfacesOf(sysLinks, links, routes, log)
+}
+
+var classifyOnce, truncatedOnce, netlinkOnce sync.Once
+
+// interfacesOf classifies the links and builds the list the capture works from.
+func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]uint32, log *slog.Logger) ([]capture.Interface, error) {
+	in := make(map[string]linkclass.AddrInfo, len(links))
+	for _, l := range links {
+		a := linkclass.AddrInfo{}
+		for _, p := range l.addrs {
+			if !p.Addr().IsLoopback() {
+				a.AnyIPv4 = true
+			}
+			if localnet.Addr(p.Addr()) {
+				a.InternalIPv4 = true
+			}
+		}
+		_, a.DefaultRoute = routes[l.name]
+		in[l.name] = a
+	}
+	res, err := cl.Classify(in)
+	if err != nil { // no sysfs (not Linux, a development host): nothing is a card, the heartbeat still goes out
+		classifyOnce.Do(func() {
+			log.Warn("vedette-sensor: the kernel's link facts cannot be read, no link is treated as a card", "error", err)
+		})
+		res = &linkclass.Result{}
+	}
+	if res.Truncated {
+		truncatedOnce.Do(func() {
+			log.Warn("vedette-sensor: more links need classifying than one pass reads, the rest are not treated as cards", "limit", linkclass.MaxClassified)
+		})
+	}
+	if res.NetlinkErr != nil {
+		netlinkOnce.Do(func() {
+			log.Warn("vedette-sensor: the kernel's link list cannot be read, team, Open vSwitch and container links are not recognised as cards", "error", res.NetlinkErr)
+		})
+	}
+	var out []capture.Interface
+	for _, l := range links {
+		if l.loopback || len(l.mac) != 6 {
+			continue
+		}
+		cls := res.Links[l.name]
+		c := capture.Interface{Name: l.name, MAC: l.mac.String(), Link: l.up, Index: l.index, Addresses: l.addrs,
+			Kind: cls.Kind, Master: cls.Master, Upper: cls.Upper, ContainerSide: cls.ContainerSide}
+		c.RouteMetric, c.DefaultRoute = routes[l.name]
 		out = append(out, c)
 	}
 	return out, nil

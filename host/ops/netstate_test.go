@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -22,6 +23,10 @@ func card(t *testing.T, root, name string, files map[string]string, physical boo
 	dev := filepath.Join(root, "sys/devices/pci0000:00/0000:00:03.0/net", name)
 	if err := os.MkdirAll(filepath.Join(dev, "statistics"), 0o750); err != nil {
 		t.Fatal(err)
+	}
+	if _, ok := files["type"]; !ok { // the kernel always has it: 1 is Ethernet
+		files = maps.Clone(files)
+		files["type"] = "1"
 	}
 	for k, v := range files {
 		if err := os.WriteFile(filepath.Join(dev, k), []byte(v+"\n"), 0o600); err != nil {

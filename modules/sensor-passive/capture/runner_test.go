@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
+
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
@@ -172,9 +174,9 @@ func newRunEnv(t *testing.T, first sensorlink.Config, opts ...runOpt) *runEnv {
 	t.Helper()
 	e := &runEnv{link: newFakeLink(), cfg: newConfigServer(first), src: &recSource{frames: lanFrames()}}
 	e.link.config = e.cfg.poll
-	cfg := Config{Link: e.link, Open: e.src.open, Version: "1.0.0",
+	cfg := Config{Link: e.link, Open: e.src.open, Version: "1.0.0", Links: &fakeLinks{},
 		Interfaces: func(context.Context) ([]Interface, error) {
-			return []Interface{{Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}}, {Name: "eth1", MAC: "02:00:00:00:00:02", Link: true}}, nil
+			return []Interface{{Kind: linkclass.Ethernet, Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}}, {Kind: linkclass.Ethernet, Name: "eth1", MAC: "02:00:00:00:00:02", Link: true}}, nil
 		},
 		Clock:      elapsedFrom(pktgen.T0.Add(time.Minute)),
 		FlushEvery: 10 * time.Millisecond, HeartbeatEvery: 10 * time.Millisecond, RetryEvery: 20 * time.Millisecond, ConfigWait: time.Second,
@@ -468,9 +470,9 @@ func TestHeartbeatCarriesOnlyWhatTheProtocolCan(t *testing.T) {
 	t.Parallel()
 	var cards []Interface
 	for i := range 40 {
-		cards = append(cards, Interface{Name: "eth" + strconv.Itoa(i), MAC: "02:00:00:00:00:" + hex2(i), Link: true})
+		cards = append(cards, Interface{Kind: linkclass.Ethernet, Name: "eth" + strconv.Itoa(i), MAC: "02:00:00:00:00:" + hex2(i), Link: true})
 	}
-	cards = append(cards, Interface{Name: "bad name!", MAC: "02:00:00:00:99:99"}, Interface{Name: "nomac", MAC: "zz"})
+	cards = append(cards, Interface{Kind: linkclass.Ethernet, Name: "bad name!", MAC: "02:00:00:00:99:99"}, Interface{Kind: linkclass.Ethernet, Name: "nomac", MAC: "zz"})
 	cards[0].Addresses = nil
 	for i := range 12 {
 		cards[1].Addresses = append(cards[1].Addresses, netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 0, byte(i), 1}), 24))

@@ -37,15 +37,9 @@ func TestExposureLivenessConnectsAndSendsNothing(t *testing.T) {
 		}
 	}()
 	open := ln.Addr().(*net.TCPAddr).Port
-	closed := func() int { // a port nothing listens on
-		l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp4", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		p := l.Addr().(*net.TCPAddr).Port
-		_ = l.Close()
-		return p
-	}()
+	// a closed port answers with the error a TCP reset gives net.Dialer, never a real freed port: one freed here can be taken at once
+	// by another parallel test's server, which then accepts and the closed port reads as up
+	const closed = 1 // below the ephemeral range, so never the open listener's port
 	var mu sync.Mutex
 	var dialled []string
 	box := netip.MustParseAddr("8.8.8.8") // stands for the box's own public IP; the dial goes to the local listener
@@ -54,6 +48,9 @@ func TestExposureLivenessConnectsAndSendsNothing(t *testing.T) {
 		dialled = append(dialled, network+" "+address)
 		mu.Unlock()
 		_, port, _ := net.SplitHostPort(address)
+		if port == strconv.Itoa(closed) {
+			return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
+		}
 		return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port))
 	}}
 	up, err := l.Alive(t.Context(), box, []int{open, closed})

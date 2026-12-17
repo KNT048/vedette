@@ -102,6 +102,10 @@ type Interface struct {
 	// address-less card that has an upper. Neither is in the heartbeat.
 	Master string
 	Upper  bool
+	// ContainerSide: a container's or a guest's side of the machine (a veth, a bridge without an uplink port): when the link is no card
+	// its address is not the box's own on the LAN (INV-6). A link that is no card and not container-side (a macvlan shim, a dummy or
+	// vrf service address) holds the box's own address. Not in the heartbeat.
+	ContainerSide bool
 	// Index is the kernel's index of the card (0: not known). A card unplugged and plugged again (a USB card, a driver reload)
 	// comes back under its name with a new index, and a group membership made on the old one is gone; not in the heartbeat.
 	Index int

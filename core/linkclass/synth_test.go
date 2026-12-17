@@ -73,7 +73,7 @@ func TestClassifyTable(t *testing.T) {
 		{"macvlan that is the host's only LAN address", nics().NIC("eno1").Kind("mv0", "macvlan", lanAddr).Route("mv0"), map[string]linkclass.Kind{"eno1": linkclass.Ethernet, "mv0": linkclass.Endpoint}},
 		{"docker macvlan shim on a host is not a card", nics().NIC("eno1", lanAddr).Route("eno1").Kind("shim", "macvlan", "10.0.0.200/32"), map[string]linkclass.Kind{"eno1": linkclass.Ethernet}},
 		{"an enslaved veth is not an endpoint", nics().Bridge("docker0", "172.17.0.1/16").Kind("veth1", "veth", lanAddr).Enslave("docker0", "veth1"), map[string]linkclass.Kind{}},
-		// critique cases: a recognised container link never becomes the only card
+		// a recognised container link never becomes the only card, in any condition
 		{"docker0 and a LAN NIC without an internal address (DHCP pending)", nics().NIC("eno1").Bridge("docker0", "172.17.0.1/16"), map[string]linkclass.Kind{"eno1": linkclass.Ethernet}},
 		{"the same with the cable out", nics().NIC("eno1").Bridge("docker0", "172.17.0.1/16").Kind("veth9", "veth").Enslave("docker0", "veth9"), map[string]linkclass.Kind{"eno1": linkclass.Ethernet}},
 		{"a LAN on public addresses", nics().NIC("eno1", pub).Route("eno1").Bridge("docker0", "172.17.0.1/16"), map[string]linkclass.Kind{"eno1": linkclass.Ethernet}},

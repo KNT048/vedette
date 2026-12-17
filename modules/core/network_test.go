@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/knt048/vedette/core/linkclass"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -288,7 +289,7 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 	for _, c := range []struct {
 		n string
 		p bool
-	}{{"eth0", true}, {"eth1", true}, {"eth2", false}} {
+	}{{"eth0", true}, {"eth1", true}, {"eth2", false}, {"veth1234", false}} {
 		nwCard(t, e.m.Root, c.n, c.p)
 	}
 	// eth2 is no NIC but a bond (a link that reaches the wire without a hardware parent) with one slave that the host does not list
@@ -306,6 +307,10 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		d.AfterFunc = e.timers.after
 		d.FreeBytes = func(string) (uint64, error) { return 100 << 30, nil }
 		d.Interfaces, d.Probe = e.box.interfaces, e.probe
+		d.LinkKinds = func() ([]linkclass.NetlinkLink, error) { // the kernel's link list: veth1234 is a container's side
+			return []linkclass.NetlinkLink{{Index: 2, Name: "eth0", Type: 1}, {Index: 3, Name: "eth1", Type: 1}, {Index: 4, Name: "eth2", Type: 1}, {Index: 5, Name: "eth3", Type: 1},
+				{Index: 6, Name: "veth1234", Type: 1, Kind: "veth"}, {Index: 7, Name: "wlan0", Type: 1}}, nil
+		}
 		d.NetPoll, d.NetWait, d.NetRetryGap = time.Millisecond, 30*time.Millisecond, time.Millisecond
 	})
 	e.hh = servertest.Start(t, e.o.Commands(), func(op *hostserver.Options) {

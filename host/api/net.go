@@ -43,6 +43,10 @@ type NetInterface struct {
 	// "ovs", "vlan" or "endpoint". Absent: a link that is listed because the box must know its address (a container bridge, a
 	// tunnel, an address on a veth) but is no card. An older host sends no kind on any link (see KindsKnown).
 	Kind string `json:"kind,omitempty"`
+	// ContainerSide marks a link that is no card and is a container's or a guest's side of the box (a veth, a bridge without an uplink
+	// port): its addresses are not the box's own on the LAN. A link with neither a kind nor this flag (a macvlan shim, a dummy or vrf
+	// service address) is the box itself, and core counts its addresses as the box's (INV-6). Absent from an older host.
+	ContainerSide bool `json:"container_side,omitempty"`
 	// Role is "management" for the management card, "span" for the SPAN card, "" for any other.
 	Role string `json:"role"`
 	// Promisc is the kernel's IFF_PROMISC flag. On the SPAN card it is on while the sensor listens

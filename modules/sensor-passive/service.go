@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/knt048/vedette/core/linkclass"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -420,7 +421,7 @@ func (s *Service) SetInterface(ctx context.Context, actor, id, iface string, spa
 	}
 	var card *capture.Interface
 	for i := range cards {
-		if cards[i].Name == iface {
+		if cards[i].Kind != linkclass.None && cards[i].Name == iface { // a link that only holds an address of the box is no card to choose
 			card = &cards[i]
 		}
 	}
@@ -520,7 +521,7 @@ func globalIPv4(p string) bool {
 func cardsOfHeartbeat(in []sensorlink.HeartbeatIface) []capture.Interface {
 	out := make([]capture.Interface, 0, len(in))
 	for _, c := range in {
-		h := capture.Interface{Name: c.Name, MAC: c.MAC, Link: c.Link}
+		h := capture.Interface{Kind: linkclass.Ethernet, Name: c.Name, MAC: c.MAC, Link: c.Link} // the sensor lists cards only; the exact kind is not on the wire
 		for _, p := range c.IPv4 {
 			if pf, err := netip.ParsePrefix(p); err == nil {
 				h.Addresses = append(h.Addresses, pf)

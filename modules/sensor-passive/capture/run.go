@@ -404,7 +404,7 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	var nets []netip.Prefix
 	for _, i := range ifaces { // every link of the machine is "the box itself" (INV-6): ports, parents, VLANs and bridges too
 		macs = append(macs, i.MAC)
-		if i.Kind == linkclass.None {
+		if i.Kind == linkclass.None && i.ContainerSide {
 			continue // a container bridge's address is not the box's address on the LAN: a router may hold 172.17.0.1
 		}
 		for _, p := range i.Addresses {
@@ -417,7 +417,6 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errBadFilters, err)
 	}
-	readers := r.sideReaders(st, ifaces)
 	r.setEngine(eng)
 	defer func() {
 		r.setEngine(nil)
@@ -429,16 +428,8 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	ended := make(chan error, 1) // the listened card's reader: io.EOF when a recording is over
 	kick := make(chan struct{}, 1)
 	wg.Go(func() { ended <- r.read(rctx, st.Interface, r.open, eng, sideReader{}, kick) })
-	drops := newSideDrops(len(readers), eng)
-	for i, rd := range readers {
-		open := r.openLAN
-		if rd.lldp {
-			open = r.openLLDP
-		}
-		mark := st.Span // beside a SPAN card these frames feed discovery only; without one every frame is discovery already
-		wg.Go(func() { _ = r.read(rctx, rd.card, open, eng, sideReader{mark: mark, note: drops.note(i)}, kick) })
-	}
-	err = r.flushLoop(sctx, eng, ended, kick, cardsKey(ifaces, readers), st)
+	wg.Go(func() { r.tendSide(rctx, st, eng, kick) })
+	err = r.flushLoop(sctx, eng, ended, kick, cardsKey(ifaces), st)
 	stopReaders()
 	wg.Wait()
 
@@ -477,21 +468,84 @@ type sideReader struct {
 type sideDrops struct {
 	eng *Engine
 	mu  sync.Mutex
-	per []uint64
+	per map[string]uint64
 }
 
-func newSideDrops(n int, eng *Engine) *sideDrops { return &sideDrops{eng: eng, per: make([]uint64, n)} }
-
-func (d *sideDrops) note(i int) func(uint64) {
+func (d *sideDrops) note(key string) func(uint64) {
 	return func(total uint64) {
 		d.mu.Lock()
 		defer d.mu.Unlock()
-		d.per[i] = total
+		d.per[key] = total
 		var sum uint64
 		for _, v := range d.per {
 			sum += v
 		}
 		d.eng.NoteLANKernelDrops(sum)
+	}
+}
+
+// tendSide keeps the readers beside the listened card in step with what sideReaders wants, from inside the session: one that is no
+// longer wanted is closed, a new one is opened, each with its own open and retry. A look that fails (the kernel's lower links
+// cannot be read for a moment) wants none: the readers close and open again at the next beat, and the capture session, with
+// the listened card's reader, is never restarted for it. Whether anything is sent is the guard's own answer, asked where the
+// sending is.
+func (r *Runner) tendSide(ctx context.Context, st Settings, eng *Engine, kick chan<- struct{}) {
+	type run struct {
+		cancel context.CancelFunc
+		done   chan struct{}
+	}
+	running := map[lanReader]run{}
+	drops := &sideDrops{eng: eng, per: map[string]uint64{}}
+	stop := func(rd lanReader) {
+		x := running[rd]
+		x.cancel()
+		<-x.done
+		delete(running, rd)
+	}
+	defer func() {
+		for rd := range running {
+			stop(rd)
+		}
+	}()
+	step := func() {
+		cards, err := r.ifaces(ctx)
+		if err != nil {
+			return // the readers stay as they are until the list can be read
+		}
+		want := r.sideReaders(st, cards)
+		for rd := range running {
+			if !slices.Contains(want, rd) {
+				stop(rd)
+			}
+		}
+		for _, rd := range want {
+			if _, ok := running[rd]; ok {
+				continue
+			}
+			open := r.openLAN
+			if rd.lldp {
+				open = r.openLLDP
+			}
+			rc, cancel := context.WithCancel(ctx)
+			done := make(chan struct{})
+			running[rd] = run{cancel, done}
+			side := sideReader{mark: st.Span, note: drops.note(rd.card)} // beside a SPAN card these frames feed discovery only
+			go func() {
+				defer close(done)
+				_ = r.read(rc, rd.card, open, eng, side, kick)
+			}()
+		}
+	}
+	step()
+	t := time.NewTicker(r.beatEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			step()
+		}
 	}
 }
 
@@ -536,11 +590,11 @@ func (r *Runner) sideReaders(st Settings, cards []Interface) []lanReader {
 	return out
 }
 
-// cardsKey is what a session depends on in the card list: every card's MAC, addresses and master (the box itself), and the readers
-// it has beside the listened card, which carry the SPAN guard's verdict and the bridge ports. The link state is not in it: a cable
-// pulled and plugged again is the same session. A link that is not a card (a container bridge, a veth) is not in it: containers
-// coming and going do not restart the capture.
-func cardsKey(cards []Interface, readers []lanReader) string {
+// cardsKey is what a session depends on in the card list: every card's MAC, addresses and master (the box itself). The link state
+// is not in it: a cable pulled and plugged again is the same session. A link that is not a card (a container bridge, a veth) is not
+// in it: containers coming and going do not restart the capture. Neither is the SPAN guard's verdict or the readers beside the
+// listened card: they follow the kernel inside the session (tendSide), so a failed read never restarts the listened card's reader.
+func cardsKey(cards []Interface) string {
 	var b strings.Builder
 	for _, c := range cards {
 		if c.Kind == linkclass.None {
@@ -549,13 +603,6 @@ func cardsKey(cards []Interface, readers []lanReader) string {
 		b.WriteString(c.Name + "|" + strings.ToLower(c.MAC) + "|" + c.Master)
 		for _, p := range c.Addresses {
 			b.WriteString("|" + p.String())
-		}
-		b.WriteString(";")
-	}
-	for _, rd := range readers {
-		b.WriteString("side=" + rd.card)
-		if rd.lldp {
-			b.WriteString(",lldp")
 		}
 		b.WriteString(";")
 	}
@@ -594,7 +641,7 @@ func (r *Runner) flushLoop(sctx context.Context, eng *Engine, ended <-chan error
 		}
 		if now.Sub(lastCards) >= r.beatEvery {
 			lastCards = now
-			if c, err := r.ifaces(sctx); err == nil && cardsKey(c, r.sideReaders(st, c)) != cards {
+			if c, err := r.ifaces(sctx); err == nil && cardsKey(c) != cards {
 				return errCardsChanged
 			}
 		}

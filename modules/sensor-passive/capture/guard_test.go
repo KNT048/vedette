@@ -393,6 +393,7 @@ func TestOwnAddressesIncludeTheAddressLink(t *testing.T) {
 		kinded(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true),
 		kinded(card("docker0", "172.17.0.1/16"), linkclass.None, "", true),
 	}
+	cards[2].ContainerSide = true
 	cards[0].MAC = "02:aa:00:00:00:01"
 	cards[1].MAC = "02:aa:00:00:00:02"
 	cards[2].MAC = "02:aa:00:00:00:03"
@@ -420,18 +421,15 @@ func TestCardsKeyIgnoresAContainerBridge(t *testing.T) {
 	t.Parallel()
 	base := []Interface{routed(card("eno1", "192.168.1.10/24"), 100)}
 	with := append(slices.Clone(base), kinded(card("docker0", "172.17.0.1/16"), linkclass.None, "", true), kinded(card("veth9", ""), linkclass.None, "docker0", true))
-	if a, b := cardsKey(base, nil), cardsKey(with, nil); a != b {
+	if a, b := cardsKey(base), cardsKey(with); a != b {
 		t.Errorf("the key changed when only container links appeared:\n%s\n%s", a, b)
 	}
 	moved := slices.Clone(with)
 	moved[1].Addresses = []netip.Prefix{netip.MustParsePrefix("172.18.0.1/16")}
-	if a, b := cardsKey(with, nil), cardsKey(moved, nil); a != b {
+	if a, b := cardsKey(with), cardsKey(moved); a != b {
 		t.Error("the key changed when a container bridge's address changed")
 	}
-	if cardsKey(base, nil) == cardsKey(base, []lanReader{{"eno1", true}}) {
-		t.Error("the key does not carry the readers")
-	}
-	if !strings.Contains(cardsKey(base, nil), "eno1|") {
+	if !strings.Contains(cardsKey(base), "eno1|") {
 		t.Error("a card is not in the key")
 	}
 }
@@ -474,6 +472,91 @@ func TestBridgeBoxReplay(t *testing.T) {
 	for k := range plain {
 		if _, ok := bridge[k]; !ok {
 			t.Errorf("%q is missing on the bridge box", k)
+		}
+	}
+}
+
+// One look at the kernel's lower links that fails does not end the capture session (the listened card is not closed and opened
+// again), on a plain bridge box (the LLDP readers) and beside a SPAN card (the guard), and while it fails nothing is sent.
+func TestATransientChainErrorDoesNotEndTheSession(t *testing.T) {
+	t.Parallel()
+	t.Run("a bridge box", func(t *testing.T) {
+		t.Parallel()
+		cards := []Interface{routed(kinded(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true), 100)}
+		links := &fakeLinks{chains: map[string][]string{"br0": {"eno1"}}, bridge: map[string][]string{"br0": {"eno1"}}}
+		g, lldp := &fakeGroup{}, lanOpener()
+		e := newRunEnv(t, sensorlink.Config{Interface: "br0", Filters: []sensorlink.Filter{}}, func(c *Config) {
+			c.Join, c.Links, c.OpenLLDP = g.join, links, lldp.open
+			c.Interfaces = func(context.Context) ([]Interface, error) { return cards, nil }
+		})
+		e.start(t)
+		eventually(t, "the LLDP reader", func() bool { return len(lldp.opens()) == 1 })
+		links.set(func(l *fakeLinks) { l.err = errors.New("input/output error") })
+		calls := func() int { links.mu.Lock(); defer links.mu.Unlock(); return links.calls }
+		n := calls()
+		eventually(t, "a few looks that fail", func() bool { return calls() >= n+3 })
+		links.set(func(l *fakeLinks) { l.err = nil })
+		eventually(t, "the LLDP reader again", func() bool { return len(lldp.opens()) >= 2 })
+		if got := e.src.opens(); !slices.Equal(got, []string{"br0"}) {
+			t.Errorf("the listened card was opened %v: a failed look restarted the session", got)
+		}
+	})
+	t.Run("beside a SPAN card", func(t *testing.T) {
+		t.Parallel()
+		cards := []Interface{card("eth1", ""), routed(kinded(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true), 100)}
+		links := &fakeLinks{}
+		g, lan := &fakeGroup{}, lanOpener()
+		e := newRunEnv(t, sensorlink.Config{Interface: "eth1", Span: true, Filters: []sensorlink.Filter{}}, func(c *Config) {
+			c.Join, c.Links, c.OpenLAN = g.join, links, lan.open
+			c.Interfaces = func(context.Context) ([]Interface, error) { return cards, nil }
+		})
+		e.start(t)
+		eventually(t, "the membership and the reader on br0", func() bool { return g.members() == 1 && len(lan.opens()) == 1 })
+		links.set(func(l *fakeLinks) { l.err = errors.New("input/output error") })
+		eventually(t, "the membership ended while the chain cannot be read", func() bool { return g.members() == 0 })
+		links.set(func(l *fakeLinks) { l.err = nil })
+		eventually(t, "the membership and the reader again", func() bool { return g.members() == 1 && len(lan.opens()) >= 2 })
+		if got := e.src.opens(); !slices.Equal(got, []string{"eth1"}) {
+			t.Errorf("the SPAN card was opened %v: a failed look restarted the session", got)
+		}
+	})
+}
+
+// A link that is no card but holds a real LAN address of the box (a macvlan shim of a Docker macvlan network, a dummy or vrf service
+// address) is the box itself: its frames are not a device. A container bridge's address is not (a router may hold 172.17.0.1).
+func TestOwnAddressesKeepANonCardLinkThatHoldsALanAddress(t *testing.T) {
+	t.Parallel()
+	cards := []Interface{
+		kinded(card("eno1", "192.168.1.10/24"), linkclass.Ethernet, "", false),
+		card("shim0", "192.168.1.200/24"),
+		card("dummy0", "192.168.1.201/32"),
+		card("docker0", "172.17.0.1/16"),
+		card("veth9", "10.88.0.1/16"),
+	}
+	cards[1].Kind, cards[2].Kind, cards[3].Kind, cards[4].Kind = "", "", "", ""
+	cards[3].ContainerSide, cards[4].ContainerSide = true, true
+	e := newRunEnv(t, sensorlink.Config{Interface: "eno1", Filters: []sensorlink.Filter{}}, func(c *Config) {
+		c.Interfaces = func(context.Context) ([]Interface, error) { return cards, nil }
+	})
+	e.start(t)
+	var eng *Engine
+	eventually(t, "a session", func() bool { eng = engineOf(e.r); return eng != nil })
+	for ip, want := range map[string]bool{"192.168.1.10": true, "192.168.1.200": true, "192.168.1.201": true, "172.17.0.1": false, "10.88.0.1": false} {
+		if got := eng.ownIP[netip.MustParseAddr(ip)]; got != want {
+			t.Errorf("own address %s = %v, want %v", ip, got, want)
+		}
+	}
+	// the shim's ARP and mDNS announcements make no device
+	shimMAC := cards[1].MAC
+	hw, _ := net.ParseMAC(shimMAC)
+	var src pktgen.MAC
+	copy(src[:], hw)
+	eng.Handle(Packet{At: pktgen.T0, Data: pktgen.ARP(pktgen.Bcast, 1, src, netip.MustParseAddr("192.168.1.200"), pktgen.MAC{}, netip.MustParseAddr("192.168.1.1"))})
+	eng.Handle(Packet{At: pktgen.T0, Data: pktgen.UDPFrame(pktgen.Mcast4, src, netip.MustParseAddr("192.168.1.200"), netip.MustParseAddr("224.0.0.251"), 5353, 5353, []byte{0, 0, 0x84, 0})})
+	obs, _ := eng.Drain(pktgen.T0.Add(time.Hour), true)
+	for _, o := range obs {
+		if o.AssetHint.MAC == shimMAC || (o.AssetHint.IP.IsValid() && o.AssetHint.IP.String() == "192.168.1.200") {
+			t.Errorf("the shim made an observation: %+v", o)
 		}
 	}
 }

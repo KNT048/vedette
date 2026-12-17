@@ -58,6 +58,13 @@ func TestNetStateKind(t *testing.T) {
 			t.Errorf("%s: kind %q (listed %v), want %q", n, g, ok, k)
 		}
 	}
+	side := map[string]bool{}
+	for _, i := range st.Interfaces {
+		side[i.Name] = i.ContainerSide
+	}
+	if side["docker0"] != true || side["wg0"] != false || side["br0"] != false {
+		t.Errorf("container_side: %v", side)
+	}
 	if _, listed := got["veth1"]; listed {
 		t.Error("an address-less veth is listed")
 	}

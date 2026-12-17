@@ -165,7 +165,7 @@ func osInterfaces(context.Context) ([]capture.Interface, error) {
 	return interfacesOf(sysLinks, links, routes)
 }
 
-var classifyOnce sync.Once
+var classifyOnce, truncatedOnce, netlinkOnce sync.Once
 
 // interfacesOf classifies the links and builds the list the capture works from.
 func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]uint32) ([]capture.Interface, error) {
@@ -190,6 +190,16 @@ func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]ui
 		})
 		res = &linkclass.Result{}
 	}
+	if res.Truncated {
+		truncatedOnce.Do(func() {
+			slog.Warn("vedette-sensor: more links need classifying than one pass reads, the rest are not treated as cards", "limit", linkclass.MaxClassified)
+		})
+	}
+	if res.NetlinkErr != nil {
+		netlinkOnce.Do(func() {
+			slog.Warn("vedette-sensor: the kernel's link list cannot be read, team, Open vSwitch and container links are not recognised as cards", "error", res.NetlinkErr)
+		})
+	}
 	var out []capture.Interface
 	for _, l := range links {
 		if l.loopback || len(l.mac) != 6 {
@@ -197,7 +207,7 @@ func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]ui
 		}
 		cls := res.Links[l.name]
 		c := capture.Interface{Name: l.name, MAC: l.mac.String(), Link: l.up, Index: l.index, Addresses: l.addrs,
-			Kind: cls.Kind, Master: cls.Master, Upper: cls.Upper}
+			Kind: cls.Kind, Master: cls.Master, Upper: cls.Upper, ContainerSide: cls.ContainerSide}
 		c.RouteMetric, c.DefaultRoute = routes[l.name]
 		out = append(out, c)
 	}

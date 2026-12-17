@@ -166,3 +166,24 @@ func TestProxmoxHostCards(t *testing.T) {
 		t.Errorf("a stored choice of the port: discovery card %q (%s)", card, why)
 	}
 }
+
+// A link that is no card is a container's side (a veth, a bridge without an uplink) or the box itself (a macvlan shim, a dummy or vrf
+// service address): only the first kind keeps its addresses out of the box's own list.
+func TestContainerSideLinks(t *testing.T) {
+	t.Parallel()
+	m := linkclasstest.New().NIC("eno1", "192.168.1.10/24").Route("eno1").
+		Kind("shim0", "macvlan", "192.168.1.200/32").Kind("dummy0", "dummy", "192.168.1.201/32").
+		Bridge("docker0", "172.17.0.1/16").Kind("veth1", "veth", "10.88.0.2/16").Enslave("docker0", "veth1")
+	got := map[string]capture.Interface{}
+	for _, c := range interfacesOfMachine(t, m) {
+		got[c.Name] = c
+	}
+	for n, side := range map[string]bool{"eno1": false, "shim0": false, "dummy0": false, "docker0": true, "veth1": true} {
+		if got[n].ContainerSide != side {
+			t.Errorf("%s: container side %v, want %v (%+v)", n, got[n].ContainerSide, side, got[n])
+		}
+	}
+	if got["shim0"].Kind != linkclass.None || got["dummy0"].Kind != linkclass.None {
+		t.Error("a shim or a dummy is no card")
+	}
+}

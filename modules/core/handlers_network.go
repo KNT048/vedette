@@ -1713,6 +1713,11 @@ type Card struct {
 	MAC       string
 	Link      bool
 	Addresses []netip.Addr
+	// Kind is the host's kind of the link; "" for a card an older host did not name a kind for. Extra: the link is no card but holds
+	// an address of the box (a macvlan shim, a dummy or vrf service address): it is the box itself (INV-6) and is never offered or
+	// chosen as a card.
+	Kind  string
+	Extra bool
 }
 
 // HasHost reports whether core was started with a vedette-host socket (an appliance). False is a container-only install
@@ -1828,14 +1833,27 @@ func (h *NetworkHandlers) Cards(ctx context.Context) (cards []Card, ok bool, err
 		}
 		return last, last != nil, nil
 	}
-	for _, i := range cardsOf(st) {
-		c := Card{Name: i.Name, MAC: i.MAC, Link: i.State == "up"}
+	for _, i := range st.Interfaces {
+		isCard := st.IsCard(i)
+		// A link that is no card and not a container's side (a macvlan shim, a dummy or vrf service address) is the box's own
+		// address (INV-6). Only a host that names kinds can say which is which; an older host's answer gives the cards alone.
+		extra := !isCard && st.KindsKnown() && !i.ContainerSide && i.MAC != ""
+		if !isCard && !extra {
+			continue
+		}
+		c := Card{Name: i.Name, MAC: i.MAC, Link: i.State == "up", Kind: i.Kind, Extra: extra}
 		for _, s := range i.Addresses {
 			if p, perr := netip.ParsePrefix(s); perr == nil && !p.Addr().IsLinkLocalUnicast() {
 				c.Addresses = append(c.Addresses, p.Addr())
 			}
 		}
+		if extra && len(c.Addresses) == 0 {
+			continue
+		}
 		cards = append(cards, c)
+	}
+	if len(cards) > netIfaceListMax {
+		cards = cards[:netIfaceListMax]
 	}
 	h.cardsMu.Lock()
 	h.lastCards = cards

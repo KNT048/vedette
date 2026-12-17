@@ -35,7 +35,7 @@ func SystemNetlink() ([]NetlinkLink, error) {
 			continue
 		}
 		for _, a := range attrs {
-			switch a.Attr.Type {
+			switch a.Attr.Type & 0x3fff { // the nested and byte-order flags are in the top bits
 			case syscall.IFLA_IFNAME:
 				l.Name = cstring(a.Value)
 			case syscall.IFLA_MASTER:

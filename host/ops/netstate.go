@@ -415,7 +415,7 @@ func (o *Ops) readNet(context.Context) (any, error) {
 
 	sys := openSysfs(o.d.Root)
 	defer sys.close()
-	kinds := o.linkKinds(ifaces, routes)
+	classes := o.linkClasses(ifaces, routes)
 	type cand struct {
 		h        HostIface
 		group    int // 0 management, 1 a card, 2 anything else that holds an address
@@ -426,7 +426,7 @@ func (o *Ops) readNet(context.Context) (any, error) {
 		if h.Loopback || !validIfaceName(h.Name) {
 			continue
 		}
-		phys := kinds[h.Name] != linkclass.None
+		phys := classes[h.Name].Kind != linkclass.None
 		named := h.Name == mgmtName || h.Name == spanName
 		// Every address of the box must reach core (it decides what "the box" is): a WireGuard link or container
 		// bridge that holds an address is listed as well as the cards (they carry no kind).
@@ -455,7 +455,7 @@ func (o *Ops) readNet(context.Context) (any, error) {
 		h := c.h
 		ni := api.NetInterface{
 			Name: h.Name, State: sys.state(h.Name), SpeedMbps: sys.speed(h.Name), Promisc: sys.promisc(h.Name),
-			Addresses: prefixStrings(h.Addrs), Counters: sys.counters(h.Name), Dynamic: []string{}, Kind: string(kinds[h.Name]),
+			Addresses: prefixStrings(h.Addrs), Counters: sys.counters(h.Name), Dynamic: []string{}, Kind: string(classes[h.Name].Kind), ContainerSide: classes[h.Name].Kind == linkclass.None && classes[h.Name].ContainerSide,
 		}
 		for _, a := range ni.Addresses {
 			if p, err := netip.ParsePrefix(a); err == nil && slices.Contains(h.Dynamic, p) {
@@ -480,7 +480,7 @@ func (o *Ops) readNet(context.Context) (any, error) {
 // linkKinds says, by the kernel's facts (core/linkclass), which of the interfaces are cards and of what kind. Addresses and default
 // routes come from what the caller already read. A failure to read sysfs gives no card at all (the answer then lists the links that
 // hold an address, as before).
-func (o *Ops) linkKinds(ifaces []HostIface, routes map[string]bool) map[string]linkclass.Kind {
+func (o *Ops) linkClasses(ifaces []HostIface, routes map[string]bool) map[string]linkclass.Class {
 	in := make(map[string]linkclass.AddrInfo, len(ifaces))
 	for _, h := range ifaces {
 		a := linkclass.AddrInfo{DefaultRoute: routes[h.Name]}
@@ -494,12 +494,17 @@ func (o *Ops) linkKinds(ifaces []HostIface, routes map[string]bool) map[string]l
 		}
 		in[h.Name] = a
 	}
-	out := map[string]linkclass.Kind{}
 	res, err := o.classifier().Classify(in)
 	if err != nil {
-		return out
+		return map[string]linkclass.Class{}
 	}
-	for n, c := range res.Links {
+	return res.Links
+}
+
+// linkKinds is linkClasses reduced to the kind.
+func (o *Ops) linkKinds(ifaces []HostIface, routes map[string]bool) map[string]linkclass.Kind {
+	out := map[string]linkclass.Kind{}
+	for n, c := range o.linkClasses(ifaces, routes) {
 		out[n] = c.Kind
 	}
 	return out

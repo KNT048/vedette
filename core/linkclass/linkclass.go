@@ -80,6 +80,10 @@ type Class struct {
 	Kind   Kind
 	Master string // the link it is enslaved to ("" none)
 	Upper  bool   // something is built on it: enslaved, or a bridge, bond, VLAN on top (a port, a VLAN parent)
+	// ContainerSide: the link is a container's or a guest's side of the machine (a veth, a macvtap, a bridge without an uplink port):
+	// its addresses are not the box's own on the LAN. Any other link that holds an address (a macvlan shim, a dummy or vrf service
+	// address) is the box itself, card or not.
+	ContainerSide bool
 }
 
 // Result is the verdict on every link of the namespace.
@@ -133,9 +137,9 @@ type raw struct {
 	typ     int
 	devtype string
 
-	device, wireless, phy80211, bridge, brif, bonding, tun, upper, enslaved bool
-	lowers                                                                  []string
-	err                                                                     error // a read failed (not "does not exist")
+	device, wireless, phy80211, bridge, brif, bonding, tun, upper, enslaved, side bool
+	lowers                                                                        []string
+	err                                                                           error // a read failed (not "does not exist")
 }
 
 // Classify decides, for every link under <root>/sys/class/net, whether it is a card. in has the addresses and routes of the
@@ -189,7 +193,7 @@ func (c *Classifier) Classify(in map[string]AddrInfo) (*Result, error) {
 	for _, name := range names {
 		l, have := byName[name]
 		if have && settledByKind(l, in[name]) {
-			d.memo[name] = &decided{kind: None, class: Class{Master: d.masterName(l, "")}, fast: true}
+			d.memo[name] = &decided{kind: None, class: Class{Master: d.masterName(l, ""), ContainerSide: l.Kind == "veth" || l.Kind == "macvtap"}, fast: true}
 			if l.Master != 0 {
 				d.memo[name].class.Upper = true
 			}
@@ -375,6 +379,7 @@ func (d *decider) decide(name string, depth int) *decided {
 		return m
 	}
 	m.kind, m.err = d.kindOf(r, depth)
+	m.class.ContainerSide = r.side || r.nl.Kind == "veth" || r.nl.Kind == "macvtap"
 	return m
 }
 
@@ -391,6 +396,7 @@ func (d *decider) kindOf(r *raw, depth int) (Kind, error) {
 		if ok {
 			return Bridge, nil
 		}
+		r.side = err == nil // a bridge without an uplink port is a container's or a guest's
 		return None, err
 	case r.bonding || r.devtype == "bond" || nk == "bond":
 		if len(r.lowers) >= 1 {

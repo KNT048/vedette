@@ -1224,7 +1224,8 @@ func (s *Service) snmpBatch(ctx context.Context, jobID string, targets []snmpTar
 		}
 	}
 	rate := max(1, min(st.Rate, 1000))
-	probeID, err := s.insertSNMPProbe(rctx, jobID, rate, targets)
+	vendor := s.snmpVendorObjects()
+	probeID, err := s.insertSNMPProbe(rctx, jobID, rate, targets, vendor)
 	if err != nil {
 		if rctx.Err() != nil { // stopped before the row was written: nothing was sent
 			return nil, ErrStopped
@@ -1236,6 +1237,7 @@ func (s *Service) snmpBatch(ctx context.Context, jobID string, targets []snmpTar
 		return nil, ErrStopped
 	}
 	job, err := s.snmpJob(rctx, rate, targets)
+	job.VendorObjects = vendor
 	switch {
 	case errors.Is(err, ErrStopped):
 		s.finishProbe(ctx, probeID, "stopped: the SNMP settings of a device changed or were removed")
@@ -1390,7 +1392,7 @@ func (s *Service) snmpJob(ctx context.Context, rate int, targets []snmpTarget) (
 
 // insertSNMPProbe writes the probe row of a batch before anything is sent (INV-9): shape snmp, the pace, the read addresses, and in
 // flags what was asked and how (versions and ports, never a secret).
-func (s *Service) insertSNMPProbe(ctx context.Context, jobID string, rate int, targets []snmpTarget) (int64, error) {
+func (s *Service) insertSNMPProbe(ctx context.Context, jobID string, rate int, targets []snmpTarget, vendor bool) (int64, error) {
 	addrs := make([]netip.Addr, len(targets))
 	ways := map[string]int{}
 	for i, t := range targets {
@@ -1403,7 +1405,11 @@ func (s *Service) insertSNMPProbe(ctx context.Context, jobID string, rate int, t
 		how = append(how, fmt.Sprintf("%s ×%d", w, n))
 	}
 	slices.Sort(how)
-	flags := clip("GET sysDescr sysObjectID sysName entPhysical.1 class model softwareRev serialNum mtxrLicVersion.0; timeout 2s retries 1; each device's own settings at its read address: "+strings.Join(how, ", "), 300)
+	asked := "GET sysDescr sysObjectID sysName entPhysical.1 class model softwareRev serialNum mtxrLicVersion.0; timeout 2s retries 1"
+	if vendor {
+		asked += "; then, for a maker with objects listed in the fixed table, one more GET of up to 3 of its version or model objects, timeout 1s no retry"
+	}
+	flags := clip(asked+"; each device's own settings at its read address: "+strings.Join(how, ", "), 450)
 	var id int64
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO sa_probe (time, run_id, shape, rate, hosts, flags, targets, result) VALUES (?, ?, 'snmp', ?, ?, ?, ?, 'started')`,
@@ -1483,7 +1489,22 @@ func (s *Service) recordSNMP(ctx context.Context, targets []snmpTarget, answers 
 func cleanValues(v sensorlink.SNMPValues) sensorlink.SNMPValues {
 	return sensorlink.SNMPValues{SysDescr: cleanSNMP(v.SysDescr), SysObjectID: cleanSNMP(v.SysObjectID), SysName: cleanSNMP(v.SysName),
 		EntClass: cleanSNMP(v.EntClass), EntModel: cleanSNMP(v.EntModel), EntSoftware: cleanSNMP(v.EntSoftware), EntSerial: cleanSNMP(v.EntSerial),
-		OSVersion: cleanSNMP(v.OSVersion)}
+		OSVersion: cleanSNMP(v.OSVersion), Vendor: cleanVendor(v)}
+}
+
+// cleanVendor keeps the vendor objects of an answer that the fixed table gives for its sysObjectID, each value cleaned; core refused
+// any other key when the result came in, so this is the second check where the answer is stored.
+func cleanVendor(v sensorlink.SNMPValues) map[string]string {
+	var out map[string]string
+	for k, val := range v.Vendor {
+		if c := cleanSNMP(val); c != "" && sensorlink.VendorKeyAllowed(cleanSNMP(v.SysObjectID), k) {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[k] = c
+		}
+	}
+	return out
 }
 
 // snmpObservations are what an answer says, as observations of device asset.

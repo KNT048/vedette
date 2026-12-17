@@ -2,6 +2,7 @@ package worker_test
 
 import (
 	"net/netip"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -99,7 +100,7 @@ func TestSNMPSendsEachTargetItsOwnCredentialOnly(t *testing.T) {
 		!strings.HasPrefix(f.Values.EntSoftware, "FortiGate-1500D v6.4.8") || f.Values.EntSerial == "" {
 		t.Errorf("the firewall: %+v", f)
 	}
-	if n := got.res.SNMP[2]; n.Status != sensorlink.SNMPStatusNoAnswer || n.Values != (sensorlink.SNMPValues{}) {
+	if n := got.res.SNMP[2]; n.Status != sensorlink.SNMPStatusNoAnswer || !reflect.DeepEqual(n.Values, sensorlink.SNMPValues{}) {
 		t.Errorf("the wrong community: %+v", n)
 	}
 	if sw.Requests() != 1 || fw.Requests() != 1 || other.Requests() != 2 { // one each, the unanswered one sent twice (the retry)

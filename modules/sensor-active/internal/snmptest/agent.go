@@ -42,7 +42,12 @@ type Agent struct {
 	// ErrorStatus, when set, answers every request that names more than the three system objects with this error status (an agent
 	// that refuses the whole PDU for one unknown object).
 	ErrorStatus gosnmp.SNMPError
+	// Drop, when set, is asked with the objects of each request and answers nothing for one it returns true for (an agent that drops
+	// a PDU it does not like). Fail, when set, answers a request with the error status it returns (not NoError) and no values.
+	Drop func(asked []string) bool
+	Fail func(asked []string) gosnmp.SNMPError
 
+	asked    [][]string
 	requests atomic.Int64
 	mu       sync.Mutex
 	lastErr  error // why the latest message got no answer, for a failing test to print
@@ -61,6 +66,13 @@ func (a *Agent) Start(t testing.TB) uint16 {
 	t.Cleanup(func() { _ = c.Close() })
 	go a.serve(c)                                    // the connection is the goroutine's own: an Agent started again (a test's second target) races on no field
 	return uint16(c.LocalAddr().(*net.UDPAddr).Port) //nolint:gosec // a port number
+}
+
+// Asked is the objects of each request the agent answered or dropped, in order (the discovery of a v3 read names none).
+func (a *Agent) Asked() [][]string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([][]string(nil), a.asked...)
 }
 
 // Requests is how many messages the agent has received.
@@ -93,6 +105,9 @@ func (a *Agent) answer(msg []byte) []byte {
 	if err != nil || req.Community != a.Community || req.PDUType != gosnmp.GetRequest {
 		return nil // a wrong community is dropped, never answered
 	}
+	if a.note(req.Variables) {
+		return nil
+	}
 	resp := &gosnmp.SnmpPacket{Version: gosnmp.Version2c, Community: a.Community, PDUType: gosnmp.GetResponse, RequestID: req.RequestID}
 	a.fill(resp, req.Variables)
 	out, err := resp.MarshalMsg()
@@ -102,8 +117,32 @@ func (a *Agent) answer(msg []byte) []byte {
 	return out
 }
 
+// note records a request's objects and says whether the agent drops it (Drop). The caller holds mu.
+func (a *Agent) note(asked []gosnmp.SnmpPDU) bool {
+	names := make([]string, len(asked))
+	for i, v := range asked {
+		names[i] = v.Name
+	}
+	a.asked = append(a.asked, names)
+	return a.Drop != nil && a.Drop(names)
+}
+
 // fill sets the variables (or the error status) of an answer to the objects asked.
 func (a *Agent) fill(resp *gosnmp.SnmpPacket, asked []gosnmp.SnmpPDU) {
+	if a.Fail != nil {
+		names := make([]string, len(asked))
+		for i, v := range asked {
+			names[i] = v.Name
+		}
+		if st := a.Fail(names); st != gosnmp.NoError {
+			resp.Error, resp.ErrorIndex = st, 1
+			resp.Variables = asked
+			for i := range resp.Variables {
+				resp.Variables[i].Type, resp.Variables[i].Value = gosnmp.Null, nil
+			}
+			return
+		}
+	}
 	if a.ErrorStatus != gosnmp.NoError && len(asked) > 3 {
 		resp.Error, resp.ErrorIndex = a.ErrorStatus, 4
 		resp.Variables = asked
@@ -161,6 +200,9 @@ func (a *Agent) answerV3(msg []byte) []byte {
 	}
 	if req.MsgFlags&gosnmp.AuthPriv != a.flags()&gosnmp.AuthPriv {
 		return a.report(head, wrongDigests)
+	}
+	if a.note(req.Variables) {
+		return nil
 	}
 	resp := &gosnmp.SnmpPacket{Version: gosnmp.Version3, MsgFlags: a.flags(), SecurityModel: gosnmp.UserSecurityModel, SecurityParameters: a.params(),
 		MsgID: req.MsgID, MsgMaxSize: 65507, ContextEngineID: engineID, PDUType: gosnmp.GetResponse, RequestID: req.RequestID}

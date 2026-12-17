@@ -108,6 +108,13 @@ func (r *Runner) askOnce(ctx context.Context, first Asker) Asker {
 		}
 		r.lastAsk = r.clock()
 	}
+	r.mu.Lock()
+	st := r.want
+	r.mu.Unlock()
+	if g := r.guard(st, r.disc.card); g != "" { // right before the datagram: the SPAN card may have been enslaved since the last beat
+		r.refuseLocked(ctx, g)
+		return nil
+	}
 	if err := a.Ask(); err != nil {
 		r.count("discovery_failed")
 		r.log.WarnContext(ctx, "sensor-passive: the discovery question was not sent", "card", r.disc.card, "error", err)

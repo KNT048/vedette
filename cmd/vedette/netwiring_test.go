@@ -70,9 +70,9 @@ func startFakeHost(t *testing.T, st api.NetState) *fakeHost {
 
 func boxState() api.NetState {
 	return api.NetState{Interfaces: []api.NetInterface{
-		{Name: "eth0", MAC: "02:00:00:00:00:01", State: "up", Role: api.NetRoleManagement, Addresses: []string{"192.168.10.250/24", "fe80::1/64", "fd00::5/64"}},
-		{Name: "eth1", MAC: "02:00:00:00:00:02", State: "up", Role: api.NetRoleSPAN, Addresses: []string{"fe80::2/64"}},
-		{Name: "veth9", MAC: "02:00:00:00:00:09", State: "up", Addresses: []string{"10.88.0.1/16"}},
+		{Name: "eth0", Kind: "ethernet", MAC: "02:00:00:00:00:01", State: "up", Role: api.NetRoleManagement, Addresses: []string{"192.168.10.250/24", "fe80::1/64", "fd00::5/64"}},
+		{Name: "eth1", Kind: "ethernet", MAC: "02:00:00:00:00:02", State: "up", Role: api.NetRoleSPAN, Addresses: []string{"fe80::2/64"}},
+		{Name: "veth9", MAC: "02:00:00:00:00:09", State: "up", ContainerSide: true, Addresses: []string{"10.88.0.1/16"}},
 	}}
 }
 
@@ -107,9 +107,9 @@ func TestWiringSensorCardsComeFromTheHost(t *testing.T) {
 func TestWiringSensorDefaultCardIsTheDefaultRouteCard(t *testing.T) {
 	t.Parallel()
 	fresh := api.NetState{Interfaces: []api.NetInterface{
-		{Name: "enp2s0", MAC: "02:00:00:00:00:01", State: "up", Addresses: []string{"10.142.0.141/24"}},
+		{Name: "enp2s0", Kind: "ethernet", MAC: "02:00:00:00:00:01", State: "up", Addresses: []string{"10.142.0.141/24"}},
 		{Name: "vedette0", MAC: "02:00:00:00:00:02", State: "up", Addresses: []string{"172.30.7.1/24"}},
-		{Name: "wlp3s0", MAC: "02:00:00:00:00:03", State: "up", Addresses: []string{"10.142.0.142/24"}},
+		{Name: "wlp3s0", Kind: "wireless", MAC: "02:00:00:00:00:03", State: "up", Addresses: []string{"10.142.0.142/24"}},
 	}, DefaultRoute: &api.NetRoute{Iface: "enp2s0", Gateway: "10.142.0.1"}}
 	f := startFakeHost(t, fresh)
 	var skew atomic.Int64
@@ -378,5 +378,36 @@ func TestWiringAddressesChangedReachesTheHostNetCache(t *testing.T) {
 	}
 	if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT count(*) FROM core_audit WHERE action = 'network.management_reverted'`).Scan(&rows); err != nil || rows != 1 {
 		t.Errorf("settled twice: %d rows, %v", rows, err)
+	}
+}
+
+// A link that is no card but holds an address of the box (a macvlan shim of a Docker macvlan network) is in the list of the box's own
+// links, as a link that is not a card; a container's side (a veth, a bridge without an uplink) is not.
+func TestWiringOwnLinksKeepAShimThatHoldsALanAddress(t *testing.T) {
+	t.Parallel()
+	st := boxState()
+	st.Interfaces = append(st.Interfaces,
+		api.NetInterface{Name: "shim0", MAC: "02:00:00:00:00:07", State: "up", Addresses: []string{"192.168.10.200/24"}},
+	)
+	f := startFakeHost(t, st)
+	s := newStackWith(t, func(d *deps) {
+		d.HostSocket, d.DataDir, d.KeyPath = f.sock, t.TempDir(), filepath.Join(t.TempDir(), "vedette.key")
+	})
+	got, err := (netHost{box: s.d.Network}).Interfaces(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range got {
+		names = append(names, c.Name)
+		if c.Name == "shim0" && (c.Kind != "" || len(c.Addresses) != 1) {
+			t.Errorf("shim0 = %+v", c)
+		}
+		if c.Name == "eth0" && c.Kind == "" {
+			t.Errorf("eth0 lost its kind: %+v", c)
+		}
+	}
+	if want := []string{"eth0", "eth1", "shim0"}; !slices.Equal(names, want) {
+		t.Errorf("own links %v, want %v", names, want)
 	}
 }

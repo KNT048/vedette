@@ -153,6 +153,19 @@ cmd_setup() {
 		dpkg --compare-versions "$v" ge "$floor" || die "$pkg $v is below the floor $floor"
 		say "ok $pkg $v (floor $floor)"
 	done
+	# `sg` is in package login on Ubuntu 24.04 and Debian, in util-linux-extra on Ubuntu 26.04: install whichever provides it here.
+	if ! command -v sg >/dev/null; then
+		local sgpkg
+		for sgpkg in util-linux-extra login; do
+			apt-cache show "$sgpkg" >/dev/null 2>&1 || continue
+			say "installing $sgpkg (it provides sg)"
+			DEBIAN_FRONTEND=noninteractive timeout "$T_APT" apt-get -q -y install --no-install-recommends "$sgpkg" || true
+			if command -v sg >/dev/null; then
+				changed="${changed:+$changed; }installed $sgpkg (it provides sg)"
+				break
+			fi
+		done
+	fi
 	# Effects, not exit codes: the binaries this script runs exist.
 	for p in qemu-system-x86_64 qemu-img cloud-localds passt nc ssh ssh-keygen curl gpgv sg; do
 		command -v "$p" >/dev/null || die "$p is still missing after the install"

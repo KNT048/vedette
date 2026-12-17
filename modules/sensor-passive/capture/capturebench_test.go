@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
+
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
@@ -83,8 +85,8 @@ func benchCapture(b *testing.B, opt func(*Config, int)) {
 	}
 	cfg := Config{Link: link, Version: "1.0.0",
 		Interfaces: func(context.Context) ([]Interface, error) {
-			return []Interface{{Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}},
-				{Name: "eth1", MAC: "02:00:00:00:00:02", Link: true}}, nil
+			return []Interface{{Kind: linkclass.Ethernet, Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}},
+				{Kind: linkclass.Ethernet, Name: "eth1", MAC: "02:00:00:00:00:02", Link: true}}, nil
 		},
 		Open: func(string) (Source, error) {
 			return &endingSource{frames: frames, done: done, once: &sync.Once{}}, nil

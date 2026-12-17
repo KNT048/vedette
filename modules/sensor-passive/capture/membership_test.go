@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
+
 	"golang.org/x/net/bpf"
 
 	"github.com/knt048/vedette/core/observe"
@@ -22,7 +24,7 @@ import (
 )
 
 func card(name, addr string) Interface {
-	c := Interface{Name: name, MAC: "02:00:00:00:00:" + fmt.Sprintf("%02x", len(name)), Link: true}
+	c := Interface{Kind: linkclass.Ethernet, Name: name, MAC: "02:00:00:00:00:" + fmt.Sprintf("%02x", len(name)), Link: true}
 	if addr != "" {
 		c.Addresses = []netip.Prefix{netip.MustParsePrefix(addr)}
 	}
@@ -41,6 +43,11 @@ func TestDiscoveryCardRule(t *testing.T) {
 	lan := card("enp4s0", "192.168.1.10/24")
 	span := card("enp1s0", "")
 	wifi := card("wlp2s0", "192.168.1.30/24")
+	wifi.Kind = linkclass.Wireless
+	kindOf := func(c Interface, k linkclass.Kind, master string, upper bool) Interface {
+		c.Kind, c.Master, c.Upper = k, master, upper
+		return c
+	}
 	for _, c := range []struct {
 		name  string
 		st    Settings
@@ -64,8 +71,14 @@ func TestDiscoveryCardRule(t *testing.T) {
 		{"SPAN: the default route on a public card only", Settings{Interface: "enp1s0", Span: true}, []Interface{span, routed(card("enp5s0", "203.0.113.10/24"), 0), lan}, "enp4s0"},
 		{"SPAN: the SPAN card claims the default route", Settings{Interface: "enp1s0", Span: true}, []Interface{routed(card("enp1s0", "192.168.1.9/24"), 0), lan}, "enp4s0"},
 		{"SPAN: only the SPAN card", Settings{Interface: "enp1s0", Span: true}, []Interface{span}, ""},
-		{"SPAN: addresses on a bridge only", Settings{Interface: "enp1s0", Span: true}, []Interface{span, card("enp4s0", ""), routed(card("br0", "192.168.1.10/24"), 0)}, ""},
-		{"SPAN: addresses on a VLAN link only", Settings{Interface: "enp1s0", Span: true}, []Interface{span, routed(card("enp4s0.10", "192.168.1.10/24"), 0)}, ""},
+		{"SPAN: addresses on a bridge only", Settings{Interface: "enp1s0", Span: true}, []Interface{span, kindOf(card("enp4s0", ""), linkclass.Ethernet, "br0", true), routed(kindOf(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true), 0)}, "br0"},
+		{"no SPAN: the listened port of a bridge: the address link is the bridge", Settings{Interface: "enp4s0"}, []Interface{kindOf(card("enp4s0", ""), linkclass.Ethernet, "br0", true), kindOf(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true)}, "br0"},
+		{"no SPAN: a port of a bond under a bridge: two hops", Settings{Interface: "eno1"}, []Interface{kindOf(card("eno1", ""), linkclass.Ethernet, "bond0", true), kindOf(card("bond0", ""), linkclass.Bond, "br0", true), kindOf(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true)}, "br0"},
+		{"no SPAN: the card is the bridge itself", Settings{Interface: "br0"}, []Interface{kindOf(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true)}, "br0"},
+		{"no SPAN: the parent of a VLAN holds no address: no one link", Settings{Interface: "eno1"}, []Interface{kindOf(card("eno1", ""), linkclass.Ethernet, "", true), kindOf(card("eno1.10", "192.168.1.10/24"), linkclass.VLAN, "", false)}, ""},
+		{"no SPAN: five masters up is too far", Settings{Interface: "a"}, []Interface{kindOf(card("a", ""), linkclass.Ethernet, "b", true), kindOf(card("b", ""), linkclass.Bond, "c", true), kindOf(card("c", ""), linkclass.Bridge, "d", true), kindOf(card("d", ""), linkclass.Bridge, "e", true), kindOf(card("e", ""), linkclass.Bridge, "f", true), kindOf(card("f", "192.168.1.10/24"), linkclass.Bridge, "", true)}, ""},
+		{"a link that is not a card is never the discovery card", Settings{Interface: "docker0"}, []Interface{kindOf(card("docker0", "172.17.0.1/16"), linkclass.None, "", true)}, ""},
+		{"SPAN: addresses on a VLAN link only", Settings{Interface: "enp1s0", Span: true}, []Interface{span, routed(kindOf(card("enp4s0.10", "192.168.1.10/24"), linkclass.VLAN, "", false), 0)}, "enp4s0.10"},
 	} {
 		got, why := discoveryCard(c.st, c.cards)
 		if got != c.want {
@@ -101,12 +114,14 @@ func TestNeverJoinsOnTheSpanCard(t *testing.T) {
 			continue
 		}
 		st := Settings{Interface: cards[rng.IntN(len(cards))].Name, Span: true}
-		r := &Runner{join: g.join, openLAN: func(string) (Source, error) { return nil, ErrNoLiveCapture }, ifaces: func(context.Context) ([]Interface, error) { return cards, nil },
+		r := &Runner{links: &fakeLinks{}, join: g.join, openLAN: func(string) (Source, error) { return nil, ErrNoLiveCapture }, ifaces: func(context.Context) ([]Interface, error) { return cards, nil },
 			clock: time.Now, heard: &heardClock{}, totals: map[string]int64{}, log: slog.New(slog.DiscardHandler)}
 		r.setWant(st)
 		r.tendDiscovery(t.Context())
-		if got := r.lanCard(st, cards); got == st.Interface {
-			t.Fatalf("the reader beside the SPAN card %s is the SPAN card (cards %+v)", st.Interface, cards)
+		for _, rd := range r.sideReaders(st, cards) {
+			if rd.card == st.Interface {
+				t.Fatalf("the reader beside the SPAN card %s is the SPAN card (cards %+v)", st.Interface, cards)
+			}
 		}
 		for _, j := range g.joined() {
 			if j == st.Interface {
@@ -148,7 +163,7 @@ func TestRenewalOnlyWithoutAQuerierAndWithALiveReader(t *testing.T) {
 	clock := func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
 	advance := func(d time.Duration) { mu.Lock(); now = now.Add(d); mu.Unlock() }
 	g := &fakeGroup{}
-	r, err := New(Config{Link: newFakeLink(), Join: g.join, Clock: clock,
+	r, err := New(Config{Link: newFakeLink(), Join: g.join, Links: &fakeLinks{}, Clock: clock,
 		Interfaces: func(context.Context) ([]Interface, error) { return []Interface{card("eth0", "192.168.10.2/24")}, nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -445,7 +460,7 @@ func TestMembershipFollowsTheCardIndex(t *testing.T) {
 	eth0 := card("eth0", "192.168.10.2/24")
 	eth0.Index = 3
 	g := &fakeGroup{}
-	r, err := New(Config{Link: newFakeLink(), Join: g.join,
+	r, err := New(Config{Link: newFakeLink(), Join: g.join, Links: &fakeLinks{},
 		Interfaces: func(context.Context) ([]Interface, error) {
 			mu.Lock()
 			defer mu.Unlock()

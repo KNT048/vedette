@@ -1,0 +1,82 @@
+{
+ "distro": "ubuntu2404",
+ "kernel": "6.8.0-155-generic",
+ "case": "np-ovs",
+ "links": [
+  {
+   "name": "enp0s2",
+   "index": 2,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "device"
+   ],
+   "kind": "",
+   "master": "",
+   "addrs": [
+    "10.0.2.15/24"
+   ],
+   "default_metric": 300
+  },
+  {
+   "name": "enp0s4",
+   "index": 3,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "device",
+    "master",
+    "upper_ovs-system"
+   ],
+   "kind": "",
+   "master": "ovs-system",
+   "addrs": []
+  },
+  {
+   "name": "lo",
+   "index": 1,
+   "type": 772,
+   "devtype": "",
+   "tun": false,
+   "entries": [],
+   "kind": "",
+   "master": "",
+   "addrs": []
+  },
+  {
+   "name": "ovs-system",
+   "index": 13,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "lower_enp0s4"
+   ],
+   "kind": "openvswitch",
+   "master": "",
+   "addrs": []
+  },
+  {
+   "name": "ovsbr0",
+   "index": 14,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [],
+   "kind": "openvswitch",
+   "master": "",
+   "addrs": [
+    "10.77.77.2/24"
+   ]
+  }
+ ],
+ "expect": {
+  "enp0s2": "ethernet",
+  "enp0s4": "ethernet",
+  "lo": "",
+  "ovs-system": "",
+  "ovsbr0": "ovs"
+ }
+}

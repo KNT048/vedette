@@ -207,7 +207,8 @@ func TestBinaryDependencies(t *testing.T) {
 		"cmd/vedette-sensor",
 		"content/oui",
 		"core/exec",
-		"core/localnet", // the local networks of nmapargv and nucleiargv; net/netip and slices only, its own leaf test
+		"core/linkclass", // which links are cards, from the kernel's own facts; the standard library and syscall only, its own leaf test
+		"core/localnet",  // the local networks of nmapargv and nucleiargv; net/netip and slices only, its own leaf test
 		"core/observe",
 		"core/sensorlink",
 		"internal/jsonstrict",
@@ -281,20 +282,6 @@ func TestUsageAndUnknownCommand(t *testing.T) {
 	var out bytes.Buffer
 	if err := run(t.Context(), []string{"--version"}, &out, log); err != nil || strings.TrimSpace(out.String()) != version {
 		t.Errorf("--version = %q, %v", out.String(), err)
-	}
-}
-
-// The sensor does not offer virtual links (bridges, veths, bonds, VLANs) as cards, by the same rule as the Box network page.
-func TestVirtualLinksAreNotCards(t *testing.T) {
-	t.Parallel()
-	for name, virtual := range map[string]bool{
-		"eth0": false, "enp2s0": false, "eno1": false, "wlan0": false, "ens18": false,
-		"veth1a2b": true, "br0": true, "virbr0": true, "docker0": true, "podman1": true, "bond0": true, "tun0": true, "wg0": true,
-		"eth0.20": true, "enp2s0@if3": true, "lo": true, "vnet3": true, "dummy0": true, "vedette0": true, // #471: the box's own bridge
-	} {
-		if got := sensorlink.VirtualIfaceName(name); got != virtual {
-			t.Errorf("%s: virtual = %v, want %v", name, got, virtual)
-		}
 	}
 }
 

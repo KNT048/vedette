@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
+
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/sensorlink"
@@ -38,8 +40,8 @@ type fakeHost struct {
 
 func newHost() *fakeHost {
 	return &fakeHost{ifaces: []capture.Interface{
-		{Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}},
-		{Name: "eth1", MAC: "02:00:00:00:00:02", Link: true},
+		{Kind: linkclass.Ethernet, Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}},
+		{Kind: linkclass.Ethernet, Name: "eth1", MAC: "02:00:00:00:00:02", Link: true},
 	}}
 }
 
@@ -341,7 +343,7 @@ func newEnv(t *testing.T, files map[string][]pktgen.Frame, hold bool, opts ...op
 	e.sink = &countingSink{inner: inv}
 	name := "vedette-test"
 	e.name.Store(&name)
-	cfg := sp.Config{DB: db, Audit: aud, Sink: e.sink, Meta: e.meta, Host: e.host, Log: slog.New(slog.DiscardHandler), Version: "1.0.0", Name: func(context.Context) string { return *e.name.Load() },
+	cfg := sp.Config{Links: noLowerLinks{}, DB: db, Audit: aud, Sink: e.sink, Meta: e.meta, Host: e.host, Log: slog.New(slog.DiscardHandler), Version: "1.0.0", Name: func(context.Context) string { return *e.name.Load() },
 		Enabled: func() bool { return !e.off.Load() },
 		KnownMACs: func(ctx context.Context) ([]string, error) {
 			l, err := inv.Devices(ctx)
@@ -508,3 +510,11 @@ func pause(t *testing.T, d time.Duration) {
 	case <-t.Context().Done():
 	}
 }
+
+// noLowerLinks is the kernel's answer on a machine whose links have nothing under them.
+type noLowerLinks struct{}
+
+func (noLowerLinks) Chain(name string) (linkclass.Chain, error) {
+	return linkclass.Chain{Self: name}, nil
+}
+func (noLowerLinks) HasUpper(string) (bool, error) { return false, nil }

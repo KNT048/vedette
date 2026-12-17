@@ -1284,6 +1284,8 @@ func TestContract_NTP_ALinkAtTheSourcesNameIsNeverFollowed(t *testing.T) {
 
 // physicalCards gives eth0 and eth1 a hardware parent in the fake /sys, as a real card has.
 func physicalCards(m interface{ WriteRoot(string, string) }) {
-	m.WriteRoot("sys/class/net/eth0/device", "")
-	m.WriteRoot("sys/class/net/eth1/device", "")
+	for _, n := range []string{"eth0", "eth1"} {
+		m.WriteRoot("sys/class/net/"+n+"/device", "")
+		m.WriteRoot("sys/class/net/"+n+"/type", "1\n") // the kernel always says what a link is
+	}
 }

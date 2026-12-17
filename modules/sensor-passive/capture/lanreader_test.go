@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
+
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
@@ -219,15 +221,15 @@ func TestReaderStopsBeforeClose(t *testing.T) {
 	}
 }
 
-// A change of the machine's cards (an address, the discovery card) moves the membership and starts a new session, whose Engine
-// knows the new addresses; a cable pulled is not such a change.
+// A change of the machine's cards: the discovery card moves the membership and the reader beside the SPAN card, an address starts a
+// new session, whose Engine knows the new addresses; a cable pulled is not such a change.
 func TestCardChangeRestartsTheSession(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	cards := []Interface{
-		{Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}, DefaultRoute: true, RouteMetric: 100},
-		{Name: "eth1", MAC: "02:00:00:00:00:02", Link: true},
-		{Name: "eth2", MAC: "02:00:00:00:00:03", Link: true, Addresses: []netip.Prefix{netip.MustParsePrefix("10.0.0.2/24")}},
+		{Kind: linkclass.Ethernet, Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}, DefaultRoute: true, RouteMetric: 100},
+		{Kind: linkclass.Ethernet, Name: "eth1", MAC: "02:00:00:00:00:02", Link: true},
+		{Kind: linkclass.Ethernet, Name: "eth2", MAC: "02:00:00:00:00:03", Link: true, Addresses: []netip.Prefix{netip.MustParsePrefix("10.0.0.2/24")}},
 	}
 	set := func(f func()) { mu.Lock(); f(); mu.Unlock() }
 	g := &fakeGroup{}
@@ -250,9 +252,11 @@ func TestCardChangeRestartsTheSession(t *testing.T) {
 	}
 	set(func() { cards[0].DefaultRoute, cards[2].DefaultRoute, cards[2].RouteMetric = false, true, 50 })
 	eventually(t, "the membership moved", func() bool { return slices.Equal(g.joined(), []string{"eth0", "eth2"}) && g.members() == 1 })
-	eventually(t, "a new session on the new card", func() bool {
-		return slices.Equal(lan.opens(), []string{"eth0", "eth2"}) && len(e.src.opens()) == 2
-	})
+	// the reader beside the SPAN card follows the discovery card inside the session: the listened card's reader is not reopened
+	eventually(t, "the discovery reader on the new card", func() bool { return slices.Equal(lan.opens(), []string{"eth0", "eth2"}) })
+	if len(e.src.opens()) != 1 {
+		t.Fatalf("the listened card was reopened for a move of the discovery card: %v", e.src.opens())
+	}
 	n := len(e.src.opens())
 	set(func() { cards[0].Addresses = []netip.Prefix{netip.MustParsePrefix("192.168.10.9/24")} })
 	eventually(t, "a new session for a new address", func() bool { return len(e.src.opens()) == n+1 })

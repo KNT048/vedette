@@ -680,6 +680,9 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 		if err := copyFloors(ctx, tx, id, newID, moved.mac.String); err != nil { // the guard of the OSes its card vouches for goes with it
 			return err
 		}
+		if err := s.splitSays(ctx, tx, id, newID, moved.mac.String); err != nil { // the texts its card said go with it, both devices read theirs again
+			return err
+		}
 		lines := map[string]string{} // id's lines whose readings went to a line of newID
 		if err := s.giveBackSoftware(ctx, tx, id, newID, moved.id, gone, lines); err != nil {
 			return err

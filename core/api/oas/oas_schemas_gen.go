@@ -165175,7 +165175,11 @@ type InventoryGetInventoryDevicesIDOK struct {
 	Risk         NilInventoryGetInventoryDevicesIDOKRisk            `json:"risk"`
 	// The badge could not be read (the findings module failed).
 	RiskUnavailable bool `json:"risk_unavailable"`
-	Suspicious      bool `json:"suspicious"`
+	// INV-65: what the texts the device said read as, one per kind of text, each field only where no
+	// person and no source holds a value (and the person did not dismiss it). The page offers Confirm
+	// (PATCH the OS or the type), Not this and Edit first; empty when none or when suggestions are off.
+	Suggestions []InventoryGetInventoryDevicesIDOKSuggestionsItem `json:"suggestions"`
+	Suspicious  bool                                              `json:"suspicious"`
 }
 
 // GetAddresses returns the value of Addresses.
@@ -165231,6 +165235,11 @@ func (s *InventoryGetInventoryDevicesIDOK) GetRisk() NilInventoryGetInventoryDev
 // GetRiskUnavailable returns the value of RiskUnavailable.
 func (s *InventoryGetInventoryDevicesIDOK) GetRiskUnavailable() bool {
 	return s.RiskUnavailable
+}
+
+// GetSuggestions returns the value of Suggestions.
+func (s *InventoryGetInventoryDevicesIDOK) GetSuggestions() []InventoryGetInventoryDevicesIDOKSuggestionsItem {
+	return s.Suggestions
 }
 
 // GetSuspicious returns the value of Suspicious.
@@ -165291,6 +165300,11 @@ func (s *InventoryGetInventoryDevicesIDOK) SetRisk(val NilInventoryGetInventoryD
 // SetRiskUnavailable sets the value of RiskUnavailable.
 func (s *InventoryGetInventoryDevicesIDOK) SetRiskUnavailable(val bool) {
 	s.RiskUnavailable = val
+}
+
+// SetSuggestions sets the value of Suggestions.
+func (s *InventoryGetInventoryDevicesIDOK) SetSuggestions(val []InventoryGetInventoryDevicesIDOKSuggestionsItem) {
+	s.Suggestions = val
 }
 
 // SetSuspicious sets the value of Suspicious.
@@ -171830,6 +171844,251 @@ func (s *InventoryGetInventoryDevicesIDOKRiskCode) UnmarshalText(data []byte) er
 	}
 }
 
+// What the texts the device said read as, for a person to confirm (INV-65). Nothing about the device
+// has changed.
+type InventoryGetInventoryDevicesIDOKSuggestionsItem struct {
+	// How sure the fingerprint is; the page says "Possibly" under 0.9.
+	Certainty float64 `json:"certainty"`
+	// When the text was heard; never older than 30 days.
+	HeardAt time.Time `json:"heard_at"`
+	// The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from.
+	ID InventoryGetInventoryDevicesIDOKSuggestionsItemID `json:"id"`
+	// Shown for context; a person cannot set it, so it has no Confirm.
+	Model OptString `json:"model"`
+	// The system the text names, with its version when it gives one. Confirm sends it as PATCH os, exactly
+	// as the OS editor does (INV-41); only present where no person and no source states the OS.
+	Os OptString `json:"os"`
+	// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it
+	// announced), dhcp60 (its DHCP vendor class). The page says it in words.
+	SourceKind InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind `json:"source_kind"`
+	// A device type id ("printer"): shown as "looks like a printer"; Confirm sends it as PATCH kind, as
+	// the type editor does; only present while the device has no type.
+	Type OptString `json:"type"`
+	// Shown for context; a person cannot set it, so it has no Confirm.
+	Vendor OptString `json:"vendor"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetID returns the value of ID.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetID() InventoryGetInventoryDevicesIDOKSuggestionsItemID {
+	return s.ID
+}
+
+// GetModel returns the value of Model.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetModel() OptString {
+	return s.Model
+}
+
+// GetOs returns the value of Os.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetOs() OptString {
+	return s.Os
+}
+
+// GetSourceKind returns the value of SourceKind.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetSourceKind() InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind {
+	return s.SourceKind
+}
+
+// GetType returns the value of Type.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetType() OptString {
+	return s.Type
+}
+
+// GetVendor returns the value of Vendor.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetVendor() OptString {
+	return s.Vendor
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetID sets the value of ID.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetID(val InventoryGetInventoryDevicesIDOKSuggestionsItemID) {
+	s.ID = val
+}
+
+// SetModel sets the value of Model.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetModel(val OptString) {
+	s.Model = val
+}
+
+// SetOs sets the value of Os.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetOs(val OptString) {
+	s.Os = val
+}
+
+// SetSourceKind sets the value of SourceKind.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetSourceKind(val InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) {
+	s.SourceKind = val
+}
+
+// SetType sets the value of Type.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetType(val OptString) {
+	s.Type = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetVendor(val OptString) {
+	s.Vendor = val
+}
+
+// The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from.
+type InventoryGetInventoryDevicesIDOKSuggestionsItemID string
+
+const (
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysdescr InventoryGetInventoryDevicesIDOKSuggestionsItemID = "sysdescr"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysobjid InventoryGetInventoryDevicesIDOKSuggestionsItemID = "sysobjid"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDMdns     InventoryGetInventoryDevicesIDOKSuggestionsItemID = "mdns"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp     InventoryGetInventoryDevicesIDOKSuggestionsItemID = "lldp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp      InventoryGetInventoryDevicesIDOKSuggestionsItemID = "cdp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60   InventoryGetInventoryDevicesIDOKSuggestionsItemID = "dhcp60"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemID values.
+func (InventoryGetInventoryDevicesIDOKSuggestionsItemID) AllValues() []InventoryGetInventoryDevicesIDOKSuggestionsItemID {
+	return []InventoryGetInventoryDevicesIDOKSuggestionsItemID{
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysdescr,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysobjid,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDMdns,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKSuggestionsItemID(data) {
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysdescr:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysdescr
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysobjid:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysobjid
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDMdns:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDMdns
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it
+// announced), dhcp60 (its DHCP vendor class). The page says it in words.
+type InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind string
+
+const (
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysdescr InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "sysdescr"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysobjid InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "sysobjid"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindMdns     InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "mdns"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp     InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "lldp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp      InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "cdp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60   InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "dhcp60"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind values.
+func (InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) AllValues() []InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind {
+	return []InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind{
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysdescr,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysobjid,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindMdns,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind(data) {
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysdescr:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysobjid:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindMdns:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindMdns
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type InventoryGetInventoryDevicesIDSourcesOK struct {
 	// When a person last entered or changed something on the device (as DeviceDetail.manual_at).
 	ManualAt NilDateTime `json:"manual_at"`
@@ -178044,6 +178303,21 @@ func (s *InventoryGetInventoryPossibleSameOKItemsItemReason) UnmarshalText(data 
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type InventoryGetInventoryRecogOK struct {
+	// Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once.
+	Enabled bool `json:"enabled"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *InventoryGetInventoryRecogOK) GetEnabled() bool {
+	return s.Enabled
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *InventoryGetInventoryRecogOK) SetEnabled(val bool) {
+	s.Enabled = val
 }
 
 type InventoryGetInventorySensorsOK struct {
@@ -184994,6 +185268,89 @@ func (s *InventoryPostInventoryDevicesIDSplitReq) SetAddress(val string) {
 	s.Address = val
 }
 
+type InventoryPostInventoryDevicesIDSuggestionsKindDismissKind string
+
+const (
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysdescr InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "sysdescr"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysobjid InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "sysobjid"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindMdns     InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "mdns"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp     InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "lldp"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp      InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "cdp"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60   InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "dhcp60"
+)
+
+// AllValues returns all InventoryPostInventoryDevicesIDSuggestionsKindDismissKind values.
+func (InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) AllValues() []InventoryPostInventoryDevicesIDSuggestionsKindDismissKind {
+	return []InventoryPostInventoryDevicesIDSuggestionsKindDismissKind{
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysdescr,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysobjid,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindMdns,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysdescr:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysobjid:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindMdns:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryDevicesIDSuggestionsKindDismissKind(data) {
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysdescr:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysdescr
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysobjid:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysobjid
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindMdns:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindMdns
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryPostInventoryDevicesIDSuggestionsKindDismissOK struct {
+	Ok bool `json:"ok"`
+}
+
+// GetOk returns the value of Ok.
+func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) GetOk() bool {
+	return s.Ok
+}
+
+// SetOk sets the value of Ok.
+func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) SetOk(val bool) {
+	s.Ok = val
+}
+
 type InventoryPostInventoryDevicesIDSuspiciousOK struct {
 	Ok bool `json:"ok"`
 }
@@ -187161,6 +187518,36 @@ func (s *InventoryPutInventoryNotifyNewReq) GetEnabled() bool {
 
 // SetEnabled sets the value of Enabled.
 func (s *InventoryPutInventoryNotifyNewReq) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+type InventoryPutInventoryRecogOK struct {
+	// Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once.
+	Enabled bool `json:"enabled"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *InventoryPutInventoryRecogOK) GetEnabled() bool {
+	return s.Enabled
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *InventoryPutInventoryRecogOK) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+type InventoryPutInventoryRecogReq struct {
+	// Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once.
+	Enabled bool `json:"enabled"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *InventoryPutInventoryRecogReq) GetEnabled() bool {
+	return s.Enabled
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *InventoryPutInventoryRecogReq) SetEnabled(val bool) {
 	s.Enabled = val
 }
 

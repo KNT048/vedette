@@ -10,8 +10,8 @@ inventory service; everything else reads devices and software lines through inve
 | Route | Minimum role |
 |---|---|
 | `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/removed` | viewer |
-| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
-| `GET`/`PUT /inventory/settings`, `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
+| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/suggestions/{kind}/dismiss`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
+| `GET`/`PUT /inventory/settings`, `PUT /inventory/recog` (`GET` is viewer), `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
 
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
 (sensor-active), `/inventory/sensors/*` (sensor-passive). Shapes: `web/src/features/inventory/contract.ts`.
@@ -120,6 +120,27 @@ detail is in its doc comment.
   new announcement counts (`announcedOS`), for matching or as a software line; the OSes that already counted stay, frozen at their
   floors (INV-44). Selfcheck `inventory.ip_mac_is_the_devices_card`.
   `TestClaims_TheCardCheckReadsTheConfirmedCard`, `TestClaims_ACardAtTheMainAddressConfirmsIt`.
+- **INV-65** What a device says about itself in a short text (its SNMP description and object id, an LLDP or CDP description, an mDNS
+  record, a DHCP vendor class) is read against Recog's fingerprints (`core/recog`, data `content/recog`) into a **suggestion** for
+  a person; it is never a fact. The texts live in `inv_says` (kind bound to the role that sends it, `observe.SaysAllowed`; at most
+  2 rows per device and kind, 8 for mDNS; shorter than 200 bytes, a text at the cap or marked cut is neither kept nor read; serial
+  numbers, locations and the host names a fingerprint names are taken out before it is kept; a DHCP vendor class is read and never
+  kept; deleted 30 days after last heard, `PruneSays`: the housekeeping job `says-prune`, audit `inventory.says_pruned`), what was read in `inv_recog` (one row per field:
+  vendor, model, os, hint; replaced when its text changes, removed with it by every path that moves or drops a text: merge `joinSays`,
+  split `splitSays`, delete by cascade), "Not this" in `inv_recog_dismissed` (keyed by field and value: a changed value is a new
+  suggestion; survives a new revision), the switch and the revision of the last pass in `inv_recog_state`. **No code that matches
+  findings, chooses scan policy, decides a kind, builds exposure, mitigation or an AI context reads any of it or imports
+  `core/recog`**: `TestRecogIsReadByNoMatchingCode` (AST over the repository, reviewed lists) and `TestRecogOnOffReplayIsByteIdentical`
+  (`cmd/vedette`: the same inputs through the real wiring with the switch off and on give the same match input, rows, findings and
+  questions). The page (`Detail.Suggestions`) shows a field only where no person and no source holds a value (nmap's guess and a
+  passive hint are not statements), not dismissed, not older than 30 days, not of a denied fingerprint (`content/recog/deny.txt`,
+  checked at read time), while `inv_recog_state` `enabled` is not `false` (`PUT /inventory/recog`, admin, audit
+  `inventory.suggestions_switch`: effective at once). **Confirm is no route of its own**: the page sends `PATCH /inventory/devices/{id}`
+  with the OS and/or type the suggestion offers, the request the OS and type editors send, so what it leaves is what typing leaves
+  (INV-41; `TestConfirmEqualsTyping`); a maker and a model have no editor and so no Confirm. `RecordSays` (`observe.SaysSink`) derives
+  before it takes the writer; `RecogPass` (job `recog-pass`) reads the kept texts again when the revision of the data, overlay, deny
+  list and rules changed; the stored SNMP answers are handed over by sensor-active (`RecogPassNeeded`/`RecogPassDone`, source `snmp`).
+  `inv_says` and `inv_recog` are `skipAll` in the export policy, in no CSV, support export or AI context; `inv_recog_dismissed` is exported.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
   rows change with the device or none do. A merge folds colliding rows instead of dropping them. A split names every software line of

@@ -470,7 +470,12 @@ func (s *Service) Detail(ctx context.Context, id string) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
+	suggestions, err := s.suggestionsOf(ctx, db, d.AssetCore, osc)
+	if err != nil {
+		return Detail{}, err
+	}
 	return Detail{
+		Suggestions:     suggestions,
 		Agent:           agent && s.agentsOn(),
 		Addresses:       addrs,
 		DetectedDiffers: differs,

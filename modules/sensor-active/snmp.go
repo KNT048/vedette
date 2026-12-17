@@ -1432,6 +1432,9 @@ func (s *Service) recordSNMP(ctx context.Context, targets []snmpTarget, answers 
 		if a.Status != sensorlink.SNMPStatusOK || i < 0 {
 			continue
 		}
+		if err := s.saySNMP(ctx, targets[i].asset, a.Values, s.now(), descrCut(a.Values)); err != nil { // the texts it said, for a suggestion: never an observation
+			errs = append(errs, err)
+		}
 		obs := snmpObservations(targets[i].asset, identifySNMP(a.Values))
 		for len(obs) > 0 {
 			err := s.obs.Record(ctx, obs)
@@ -1456,7 +1459,8 @@ func (s *Service) recordSNMP(ctx context.Context, targets []snmpTarget, answers 
 			// The values stay with the device (cleaned), to show what answered and to read the next unknown layout on the box.
 			var answer any
 			if a.Status == sensorlink.SNMPStatusOK {
-				b, err := json.Marshal(cleanValues(a.Values))
+				cut := descrCut(a.Values)
+				b, err := json.Marshal(storedAnswer{SNMPValues: cleanValues(a.Values), Cut: &cut})
 				if err != nil {
 					return err
 				}

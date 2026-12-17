@@ -1,0 +1,126 @@
+package sensoractive
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+	"unicode/utf8"
+
+	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/sensorlink"
+)
+
+// The texts a device said in its SNMP answer (its description and its object id) go to the inventory as says rows, read there against
+// the Recog fingerprints to offer a person a suggestion (inventory INV-65). Never an observation: what a person sees as "Likely: ..."
+// has changed nothing about the device. Only an answer from the read address of a device (recordSNMP) is handed over.
+
+// storedAnswer is the JSON kept of an answer (sa_snmp_device.answer): the cleaned values, and whether the description was cut at the
+// cap when it was cleaned (an answer stored before the flag existed has none: a description of 199 characters or more counts as cut,
+// the cleaning trims a space off a cut text).
+type storedAnswer struct {
+	sensorlink.SNMPValues
+	Cut *bool `json:"cut,omitempty"`
+}
+
+func (a storedAnswer) cut() bool {
+	if a.Cut != nil {
+		return *a.Cut
+	}
+	return utf8.RuneCountInString(a.SysDescr) >= maxSNMPText-1
+}
+
+// descrCut says the description of an answer was cut when it was cleaned.
+func descrCut(v sensorlink.SNMPValues) bool {
+	_, cut := cleanSNMPCut(v.SysDescr)
+	return cut
+}
+
+// saysOf are the says rows of one answer of the device asset, heard at at. A text that cleaning cut (200 characters) reaches the
+// inventory at its cap and is not kept there: a version past the cut is never read.
+func saysOf(asset string, v sensorlink.SNMPValues, at time.Time, cut bool) []observe.Says {
+	f := identifySNMP(v)
+	var out []observe.Says
+	for _, x := range []struct {
+		kind observe.SaysKind
+		text string
+	}{{observe.SaysSysObjID, f.SysObjectID}, {observe.SaysSysDescr, f.SysDescr}} {
+		if x.text != "" {
+			out = append(out, observe.Says{Role: observe.SaysFromSNMP, Kind: x.kind, Device: asset, Text: x.text, HeardAt: at, Cut: cut && x.kind == observe.SaysSysDescr})
+		}
+	}
+	return out
+}
+
+// saySNMP hands the texts of an answer over.
+func (s *Service) saySNMP(ctx context.Context, asset string, v sensorlink.SNMPValues, at string, cut bool) error {
+	if s.says == nil {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		t = s.clock()
+	}
+	if say := saysOf(asset, v, t, cut); len(say) > 0 {
+		if err := s.says.RecordSays(ctx, say); err != nil {
+			return fmt.Errorf("sensoractive: recording what a device said: %w", err)
+		}
+	}
+	return nil
+}
+
+// handSaysBack hands the stored SNMP answers over again once after an upgrade changed the fingerprint data (or the first time the
+// box runs this): the inventory says whether its readings of source "snmp" are of another revision. Idempotent (a text heard again
+// only moves its time), so an interrupted run starts over. A failure is logged and tried again by the next Tick.
+func (s *Service) handSaysBack(ctx context.Context) {
+	if s.says == nil {
+		return
+	}
+	need, err := s.says.RecogPassNeeded(ctx, "snmp")
+	if err != nil || !need {
+		if err != nil {
+			s.log.WarnContext(ctx, "sensoractive: could not ask whether stored SNMP answers are to be read again", "error", err)
+		}
+		return
+	}
+	var after string
+	for {
+		type row struct{ id, answer, at string }
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT asset_id, answer, last_answer_at FROM sa_snmp_device WHERE answer IS NOT NULL AND last_answer_at IS NOT NULL AND asset_id > ? ORDER BY asset_id LIMIT 200`, after)
+		if err != nil {
+			s.log.WarnContext(ctx, "sensoractive: reading stored SNMP answers failed", "error", err)
+			return
+		}
+		var page []row
+		for rows.Next() {
+			var r row
+			if err := rows.Scan(&r.id, &r.answer, &r.at); err != nil {
+				_ = rows.Close()
+				return
+			}
+			page = append(page, r)
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return
+		}
+		_ = rows.Close()
+		for _, r := range page {
+			var v storedAnswer
+			if json.Unmarshal([]byte(r.answer), &v) != nil {
+				continue
+			}
+			if err := s.saySNMP(ctx, r.id, v.SNMPValues, r.at, v.cut()); err != nil {
+				s.log.WarnContext(ctx, "sensoractive: handing a stored SNMP answer over failed", "device", r.id, "error", err)
+				return
+			}
+		}
+		if len(page) < 200 {
+			break
+		}
+		after = page[len(page)-1].id
+	}
+	if err := s.says.RecogPassDone(ctx, "snmp"); err != nil {
+		s.log.WarnContext(ctx, "sensoractive: could not record that stored SNMP answers were read again", "error", err)
+	}
+}

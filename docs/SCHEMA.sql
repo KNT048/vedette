@@ -1054,6 +1054,47 @@ CREATE TABLE inv_os_floor (
     PRIMARY KEY (asset_id, grp)
 ) WITHOUT ROWID;
 
+CREATE TABLE inv_says (
+    asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('sysdescr', 'sysobjid', 'lldp', 'cdp', 'mdns')),
+    text_hash  TEXT NOT NULL CHECK (length(text_hash) = 64),
+    role       TEXT NOT NULL CHECK (role IN ('snmp', 'passive')),
+    mac        TEXT NOT NULL DEFAULT '' CHECK (length(mac) <= 17),
+    text       TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 200),
+    first_seen TEXT NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    last_seen  TEXT NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (asset_id, kind, text_hash)
+) WITHOUT ROWID;
+
+CREATE TABLE inv_recog (
+    asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('sysdescr', 'sysobjid', 'lldp', 'cdp', 'mdns', 'dhcp60')),
+    field      TEXT NOT NULL CHECK (field IN ('vendor', 'model', 'os', 'hint')),
+    value      TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 200),
+    mac        TEXT NOT NULL DEFAULT '' CHECK (length(mac) <= 17),
+    fp         TEXT NOT NULL CHECK (length(fp) BETWEEN 1 AND 80),
+    certainty  REAL NOT NULL CHECK (certainty BETWEEN 0 AND 1),
+    text_at    TEXT NOT NULL CHECK (text_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    derived_at TEXT NOT NULL CHECK (derived_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (asset_id, kind, field)
+) WITHOUT ROWID;
+
+CREATE TABLE inv_recog_dismissed (
+    asset_id     TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    field        TEXT NOT NULL CHECK (field IN ('vendor', 'model', 'os', 'hint')),
+    value        TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 200),
+    dismissed_at TEXT NOT NULL CHECK (dismissed_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    dismissed_by TEXT NOT NULL CHECK (length(dismissed_by) BETWEEN 1 AND 320),
+    PRIMARY KEY (asset_id, field, value)
+) WITHOUT ROWID;
+
+CREATE TABLE inv_recog_state (
+    key        TEXT NOT NULL PRIMARY KEY CHECK (key = 'enabled' OR key GLOB 'pass:[a-z]*'),
+    value      TEXT NOT NULL CHECK (length(value) <= 80),
+    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_by TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
+);
+
 -- module agent-intake
 
 CREATE TABLE intake_agent_tokens (

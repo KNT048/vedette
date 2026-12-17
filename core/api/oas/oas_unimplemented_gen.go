@@ -2606,6 +2606,15 @@ func (UnimplementedHandler) InventoryGetInventoryPossibleSame(ctx context.Contex
 	return r, ht.ErrNotImplemented
 }
 
+// InventoryGetInventoryRecog implements inventory_get_inventory_recog operation.
+//
+// Whether the box reads the texts devices say about themselves and shows suggestions.
+//
+// GET /inventory/recog
+func (UnimplementedHandler) InventoryGetInventoryRecog(ctx context.Context) (r *InventoryGetInventoryRecogOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // InventoryGetInventorySensors implements inventory_get_inventory_sensors operation.
 //
 // Sensors of this box only (multiple sites not supported yet).
@@ -2923,6 +2932,17 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDSplit(ctx context.Con
 	return r, ht.ErrNotImplemented
 }
 
+// InventoryPostInventoryDevicesIDSuggestionsKindDismiss implements inventory_post_inventory_devices_id_suggestions_kind_dismiss operation.
+//
+// Not this: the suggestion read from one kind of text is dismissed for this device (each field's
+// value; a different value later is a new suggestion). Nothing about the device changes. One audit
+// row. 404 not_found.
+//
+// POST /inventory/devices/{id}/suggestions/{kind}/dismiss
+func (UnimplementedHandler) InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx context.Context, params InventoryPostInventoryDevicesIDSuggestionsKindDismissParams) (r *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // InventoryPostInventoryDevicesIDSuspicious implements inventory_post_inventory_devices_id_suspicious operation.
 //
 // Mark or unmark a device as suspicious.
@@ -2998,6 +3018,15 @@ func (UnimplementedHandler) InventoryPutInventoryDevicesIDSources(ctx context.Co
 //
 // PUT /inventory/notify-new
 func (UnimplementedHandler) InventoryPutInventoryNotifyNew(ctx context.Context, req *InventoryPutInventoryNotifyNewReq) (r *InventoryPutInventoryNotifyNewOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// InventoryPutInventoryRecog implements inventory_put_inventory_recog operation.
+//
+// Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row.
+//
+// PUT /inventory/recog
+func (UnimplementedHandler) InventoryPutInventoryRecog(ctx context.Context, req *InventoryPutInventoryRecogReq) (r *InventoryPutInventoryRecogOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

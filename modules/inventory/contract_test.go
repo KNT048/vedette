@@ -214,6 +214,7 @@ var checksInvRows = map[string]bool{
 	"../../cmd/vedette/installsource_test.go":     true, // counts lines and readings; writes go through the inventory service
 	"../../cmd/vedette/risestold.go":              true, // leaves out the rises of a device a person ignored
 	"../../cmd/vedette/events_wiring_test.go":     true, // counts the devices in To review after the events are handed again
+	"../../cmd/vedette/recogreplay_test.go":       true, // reads what the box derives about a device back to compare two runs; writes go through the inventory service
 }
 
 func TestContract_INV2_OnlyTheServiceWritesInvTables(t *testing.T) {

@@ -16,6 +16,7 @@ import (
 	"github.com/knt048/vedette/core/lifecycle"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/recog"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -93,8 +94,10 @@ type Config struct {
 	// findings matches the devices in the request and says what changed; the binary supplies findings' Settle). nil: the writes answer
 	// no outcome, and findings matches through the event log alone.
 	MatchOutcome MatchOutcome
-	Clock        func() time.Time
-	Log          *slog.Logger
+	// Recog is the fingerprint data of the suggestions (core/recog); nil: the embedded data (tests stand in another).
+	Recog *recog.Set
+	Clock func() time.Time
+	Log   *slog.Logger
 }
 
 // Service is the only writer of the inv_* tables (INV-2). Create it with New.
@@ -135,6 +138,9 @@ type Service struct {
 	// (catalogueRevision): a test stands in an older catalogue's identification and revision (reidentify.go).
 	ident  identifier
 	catRev string
+	// recog is the fingerprint data of the suggestions (recog.go); nil: the embedded data. says counts what the intake dropped (says.go).
+	recog *recog.Set
+	says  saysCounters
 
 	retMu sync.Mutex
 	ret   retention // the prune job's unbroken-run state (retention.go)
@@ -148,7 +154,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil {
 		return nil, errors.New("inventory: New needs DB and Audit")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, agentOf: cfg.AgentOf, tlsRefusals: cfg.TLSRefusals, trustSince: cfg.TrustSince, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, matchOutcome: cfg.MatchOutcome, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
+	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, agentOf: cfg.AgentOf, tlsRefusals: cfg.TLSRefusals, trustSince: cfg.TrustSince, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, matchOutcome: cfg.MatchOutcome, recog: cfg.Recog, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
 	if s.clock == nil {
 		s.clock = time.Now
 	}
@@ -156,6 +162,7 @@ func New(cfg Config) (*Service, error) {
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)
 	}
+	s.recogSet() // the fingerprints compile now, never under a write
 	return s, nil
 }
 

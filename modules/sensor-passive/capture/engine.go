@@ -46,6 +46,10 @@ const (
 	ConfMDNSPrinterModel = 0.4 // mDNS TXT ty / usb_MDL+usb_MFG / product: a CUPS server advertises each queue's ty from its own address
 	ConfWSDKind          = 0.5 // WS-Discovery Types NetworkVideoTransmitter (camera), PrintDeviceType or ScanDeviceType (printer)
 	ConfWSDModel         = 0.4 // WS-Discovery ONVIF hardware scope: a free string the installer or maker chose
+	ConfVendorKind       = 0.5 // a maker's discovery answer or announcement: a Hikvision network camera model, a UniFi access point firmware
+	ConfVendorModel      = 0.5 // a maker's discovery answer or announcement: the model it states (SADP DeviceDescription, UniFi model)
+	ConfVendorOS         = 0.5 // a maker's discovery answer or announcement: its firmware, read from a known layout
+	ConfVendorName       = 0.6 // a UniFi announcement's host name, as DHCP option 12
 )
 
 // Bounds on what one Engine holds between two drains (SYS-6: the network is untrusted, a flood must not
@@ -794,10 +798,12 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 	if shape == answerNone && e.atQueryPort(ip, u) {
 		return // nothing else reads a datagram to the query socket: the port handlers below would skip the on-link and ID rules
 	}
-	if shape != answerNone && ip.moreFrgs {
+	if shape != answerNone && shape != answerSADP && ip.moreFrgs {
 		return // a fragmented answer is not read (INV-4): its payload is cut, and it is not malformed
 	}
 	switch {
+	case shape == answerSADP:
+		e.handleSADP(f, ip, u.payload, now, ip.moreFrgs) // the first fragment of a SADP answer is read up to its cut (INV-4)
 	case shape == answerSSDP:
 		e.handleSSDP(f, ip, u.payload, now)
 	case shape == answerWSD:
@@ -818,6 +824,8 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 		e.handleMNDP(f, ip, u.payload, now)
 	case u.sport == browsePort && u.dport == browsePort:
 		e.handleBrowse(f, ip, u.payload, now)
+	case u.dport == ubntPort && ip.dst == limitedBroadcast:
+		e.handleUbnt(f, ip, u.payload, now)
 	case u.dport == 53 && e.span && !f.lan && e.extract.DNS && !toBox:
 		e.handleDNSQuery(f, ip, u.payload, now)
 	}
@@ -831,12 +839,14 @@ const (
 	answerSSDP             // "HTTP/1.1 200": the answer to an M-SEARCH
 	answerWSD              // an XML document: a ProbeMatches
 	answerMDNS             // a DNS message with QR set: a legacy unicast answer
+	answerSADP             // from port 37020, an XML document whose root is <ProbeMatch>: a Hikvision SADP answer
 )
 
 // askAnswer says whether a datagram answers one of the box's own discovery questions, and which: sent to one of the box's addresses,
 // at the port of the query socket, from a host on the box's link. It is told by where it goes and what it is, not by its source
-// port: many stacks answer from a new, unbound socket (an ephemeral port), not from 1900, 3702 or 5353. A datagram that is none of
-// the three shapes is no answer, whatever its port.
+// port: many stacks answer from a new, unbound socket (an ephemeral port), not from 1900, 3702 or 5353. A SADP answer is the one
+// told by its source port too: SADP answers from 37020 only, and its root element tells it from a WS-Discovery answer that an
+// ephemeral port 37020 sent. A datagram that is none of the four shapes is no answer, whatever its port.
 func (e *Engine) askAnswer(ip ipv4, u udpDatagram) answerShape {
 	if e.askPort == nil {
 		return answerNone
@@ -849,6 +859,8 @@ func (e *Engine) askAnswer(ip ipv4, u udpDatagram) answerShape {
 	switch {
 	case bytes.HasPrefix(b, searchAnswerStart):
 		return answerSSDP
+	case u.sport == sadpPort && sadpShaped(b):
+		return answerSADP
 	case xmlShaped(b):
 		return answerWSD
 	case len(b) >= 12 && b[2]&0x80 != 0 && b[2]&0x78 == 0:
@@ -1016,6 +1028,76 @@ func (e *Engine) handleWSD(f frame, ip ipv4, b []byte, now time.Time, answer boo
 		if model != "" {
 			e.add(now, f.src, hint, observe.Model, model, ConfWSDModel)
 		}
+	}
+}
+
+// handleSADP reads a Hikvision SADP ProbeMatch to the box's query socket (askAnswer). cut: the datagram is fragmented and b is
+// its first fragment, read up to the cut (parseSADP). It counts only when its Uuid is one the box's inquiry carried, and what it
+// states is about its sender only: the MAC element must be the frame's source and the IPv4Address element the packet's source,
+// which must be on the box's link; else nothing is added. The serial number and the other elements are never read into a value.
+func (e *Engine) handleSADP(f frame, ip ipv4, b []byte, now time.Time, cut bool) {
+	m, err := parseSADP(b, cut)
+	if err != nil {
+		if !errors.Is(err, errIgnore) {
+			e.drop("malformed_udp")
+		}
+		return
+	}
+	if !f.src.usable() || !e.onLink(ip.src) || e.asked == nil || !e.asked.SentSADPUUID(strings.TrimSpace(m.uuid)) ||
+		strings.TrimSpace(m.types) != "inquiry" {
+		return // not an answer to the box's inquiry
+	}
+	stated, ok := sadpMAC(m.mac)
+	if !ok || stated != f.src {
+		return
+	}
+	if a, err := netip.ParseAddr(strings.TrimSpace(m.ipv4)); err != nil || a != ip.src.Unmap() {
+		return
+	}
+	hint := ip.src.Unmap()
+	e.addAddress(now, f.src, observe.SelfIP, hint, ConfSelfIP) // its own answer from its own address on the box's link (INV-11)
+	kind, model, os := sadpFacts(m)
+	if kind != "" {
+		e.add(now, f.src, hint, observe.Kind, kind, ConfVendorKind)
+	}
+	if model != "" {
+		e.add(now, f.src, hint, observe.Model, model, ConfVendorModel)
+	}
+	if os != "" {
+		e.add(now, f.src, hint, observe.OS, os, ConfVendorOS)
+	}
+}
+
+// handleUbnt reads a UniFi device's unasked announcement, broadcast to 255.255.255.255:10001 (never forwarded: the sender is on the
+// box's wire). It is the sender's own only when its MAC record is the frame's source and an address record names that MAC with
+// the packet's source; else nothing is added.
+func (e *Engine) handleUbnt(f frame, ip ipv4, b []byte, now time.Time) {
+	a, err := parseUbnt(b)
+	if err != nil {
+		if !errors.Is(err, errIgnore) {
+			e.drop("malformed_udp")
+		}
+		return
+	}
+	if !f.src.usable() || !a.states(f.src, ip.src.Unmap()) {
+		return
+	}
+	if e.selfSource(ip) {
+		e.addAddress(now, f.src, observe.SelfIP, ip.src, ConfSelfIP)
+	}
+	hint := e.linkHint(ip.src)
+	kind, model, os, hostname := ubntFacts(a)
+	if kind != "" {
+		e.add(now, f.src, hint, observe.Kind, kind, ConfVendorKind)
+	}
+	if model != "" {
+		e.add(now, f.src, hint, observe.Model, model, ConfVendorModel)
+	}
+	if os != "" {
+		e.add(now, f.src, hint, observe.OS, os, ConfVendorOS)
+	}
+	if hostname != "" {
+		e.add(now, f.src, hint, observe.Hostname, hostname, ConfVendorName)
 	}
 }
 

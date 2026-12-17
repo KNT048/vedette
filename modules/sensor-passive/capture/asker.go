@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -12,8 +13,8 @@ import (
 // The discovery questions (INV-1). A device that announces itself only every ten minutes (an iLO: SSDP NOTIFY every 600 s), or
 // never (a Windows or Samba host, a printer, a camera with ONVIF on: they answer and announce only when they start), answers a
 // question at once, so the sensor asks on the discovery card, as Windows network discovery and media and printer apps do: an SSDP
-// search, three WS-Discovery Probes and one mDNS question, twice 5 s apart, once every 30 minutes. A question goes to a
-// group address, never to a device, and never on a SPAN card. The answers come back by unicast to the query socket's port and are
+// search, three WS-Discovery Probes, one mDNS question and the Hikvision SADP inquiry (a camera with ONVIF off answers nothing
+// else), twice 5 s apart, once every 30 minutes. A question goes to a group address, never to a device, and never on a SPAN card. The answers come back by unicast to the query socket's port and are
 // read only through the capture (Engine.askAnswer); the socket itself is never read.
 
 // Asker is the query socket on the discovery card: bound to the card's address and an ephemeral port, never read, and kept open
@@ -23,7 +24,7 @@ type Asker interface {
 	// Port is the socket's port: answers go there.
 	Port() uint16
 	// Ask sends the one datagram of question q to its group address, with TTL 1 and no loopback (askTable). id is the random
-	// end of a Probe's MessageID (stamp); the other questions do not use it.
+	// end of a Probe's MessageID or of the SADP inquiry's Uuid (stamp); the other questions do not use it.
 	Ask(q Question, id ProbeID) error
 	// Close closes the socket.
 	Close() error
@@ -39,6 +40,7 @@ const (
 	QWSDDevice                     // probeDeviceMessage to 239.255.255.250:3702
 	QWSDONVIF                      // probeONVIFMessage to 239.255.255.250:3702
 	QMDNS                          // mdnsMessage to 224.0.0.251:5353
+	QSADP                          // sadpMessage to 239.255.255.250:37020
 )
 
 // ProbeID is the random end of a Probe's MessageID: four bytes from crypto/rand per send, written as eight lowercase hex digits.
@@ -78,13 +80,38 @@ const (
 		`</a:MessageID></s:Header><s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>`
 )
 
-// stamp is a Probe constant with its probeIDSlot replaced by id as eight lowercase hex digits: the bytes the Asker sends.
+// The Hikvision SADP inquiry (UDP 37020): the XML Probe the maker's own SADP tool sends, byte for byte as a real camera answered
+// it (DS-2CD2423G0-IW, firmware V5.5.83 build 190221), to the discovery group 239.255.255.250, the form it answers to the
+// sender's port. Its Uuid is a fixed UUID whose last eight hex digits (sadpIDSlot) are a fresh ProbeID, uppercase as the tool
+// writes it; the camera repeats it in its ProbeMatch, which ties the answer to the question (sentLedger). A camera answered the
+// same Uuid twice, so the random end is not needed for an answer, only for that tie. The answer is about 1.5 KB, sent twice
+// (to the sender and to the group): about 25 times the question's bytes, so the inquiry goes once a pass.
+const (
+	sadpIDSlot  = "YYYYYYYY"
+	sadpMessage = `<?xml version="1.0" encoding="utf-8"?><Probe><Uuid>5E1D0C7A-3F2B-4A96-8C1D-0003` + sadpIDSlot +
+		`</Uuid><Types>inquiry</Types></Probe>`
+)
+
+// stamp is a question constant with its ID slot replaced by id: probeIDSlot by eight lowercase hex digits (a Probe's MessageID),
+// sadpIDSlot by eight uppercase ones (the SADP inquiry's Uuid). It is the bytes the Asker sends.
 func stamp(probe string, id ProbeID) []byte {
 	b := []byte(probe)
 	if i := strings.Index(probe, probeIDSlot); i >= 0 {
 		hex.Encode(b[i:i+len(probeIDSlot)], id[:])
+	} else if i := strings.Index(probe, sadpIDSlot); i >= 0 {
+		hex.Encode(b[i:i+len(sadpIDSlot)], id[:])
+		copy(b[i:], bytes.ToUpper(b[i:i+len(sadpIDSlot)]))
 	}
 	return b
+}
+
+// sadpUUID is the Uuid a stamped SADP inquiry carries: what its ProbeMatch repeats.
+func sadpUUID(id ProbeID) string {
+	b := stamp(sadpMessage, id)
+	const open, end = "<Uuid>", "</Uuid>"
+	i := bytes.Index(b, []byte(open)) + len(open)
+	j := bytes.Index(b, []byte(end))
+	return string(b[i:j])
 }
 
 // probeMessageID is the MessageID a stamped Probe carries: what its ProbeMatches name in RelatesTo.
@@ -114,14 +141,14 @@ const mdnsMessage = "\x76\x64\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00" +
 	"\x04_hap\x04_tcp\x05local\x00\x00\x0c\x00\x01" +
 	"\x0c_device-info\x04_tcp\x05local\x00\x00\x0c\x00\x01"
 
-// askPasses are the questions of one round: the first pass, then the second askGap later, ten datagrams. Every question is in
+// askPasses are the questions of one round: the first pass, then the second askGap later, twelve datagrams. Every question is in
 // both passes: a new MAC is confirmed only by a second frame 2 s or more after its first (the book's two-frame rule), and a stack
 // answers only the form it matches (wsdd only wsdp:Device, a strict camera only the ONVIF type), each answer sent twice at once,
 // so a device asked by one form once would answer with two frames in the same instant and never be confirmed by them. A second
-// pass also covers a datagram UDP lost. Each Probe carries a fresh MessageID.
+// pass also covers a datagram UDP lost. Each Probe carries a fresh MessageID, each SADP inquiry a fresh Uuid.
 var askPasses = [2][]Question{
-	{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS},
-	{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS},
+	{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS, QSADP},
+	{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS, QSADP},
 }
 
 // probeOf is the Probe constant of a WS-Discovery question, "" for the others.
@@ -228,10 +255,14 @@ func (r *Runner) askPass(ctx context.Context, first Asker, qs []Question) Asker 
 			return nil
 		}
 		var id ProbeID
-		if p := probeOf(q); p != "" {
+		switch p := probeOf(q); {
+		case p != "":
 			id = newProbeID()
 			r.sent.probe(probeMessageID(p, id)) // before the datagram: an answer may come before Ask returns
-		} else if q == QMDNS {
+		case q == QSADP:
+			id = newProbeID()
+			r.sent.sadp(sadpUUID(id))
+		case q == QMDNS:
 			r.sent.mdns()
 		}
 		if err := a.Ask(q, id); err != nil {
@@ -255,6 +286,8 @@ func (q Question) String() string {
 		return "ws-discovery-onvif"
 	case QMDNS:
 		return "mdns"
+	case QSADP:
+		return "sadp"
 	}
 	return "unknown"
 }

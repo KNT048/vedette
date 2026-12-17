@@ -228,24 +228,30 @@ func TestQuestionSchedule(t *testing.T) {
 		if got := f.times(t0); !slices.Equal(got, want) {
 			t.Fatalf("questions at %v, want %v", got, want)
 		}
-		// each pass of each round: SSDP, the three Probes and mDNS; every Probe a new ID
+		// each pass of each round: SSDP, the three Probes, mDNS and the SADP inquiry; every Probe and inquiry a new ID
 		qs, ids := f.questions()
-		pass := []Question{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS}
+		pass := []Question{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS, QSADP}
 		round := slices.Concat(pass, pass)
 		if !slices.Equal(qs, slices.Concat(round, round)) {
 			t.Fatalf("questions %v, want %v twice", qs, round)
 		}
 		seen := map[ProbeID]bool{}
 		for i, q := range qs {
-			if probeOf(q) == "" {
+			if probeOf(q) == "" && q != QSADP {
 				continue
 			}
 			if seen[ids[i]] {
-				t.Errorf("Probe %d (%v) repeats the ID end %x", i, q, ids[i])
+				t.Errorf("question %d (%v) repeats the ID end %x", i, q, ids[i])
 			}
 			seen[ids[i]] = true
-			if !r.sent.SentMessageID(probeMessageID(probeOf(q), ids[i])) {
-				t.Errorf("the ledger does not know the MessageID of Probe %d (%v): its answers would be refused", i, q)
+			if q == QSADP {
+				if !r.sent.SentSADPUUID(sadpUUID(ids[i])) || r.sent.SentMessageID(sadpUUID(ids[i])) {
+					t.Errorf("the ledger does not know the Uuid of inquiry %d as an inquiry's: its answers would be refused", i)
+				}
+				continue
+			}
+			if !r.sent.SentMessageID(probeMessageID(probeOf(q), ids[i])) || r.sent.SentSADPUUID(probeMessageID(probeOf(q), ids[i])) {
+				t.Errorf("the ledger does not know the MessageID of Probe %d (%v) as a Probe's: its answers would be refused", i, q)
 			}
 		}
 		if !r.sent.SentDNSID(mdnsID) || r.sent.SentDNSID(mdnsID+1) {
@@ -455,6 +461,23 @@ func TestSentLedgerKeepsTwoRounds(t *testing.T) {
 	if l.SentMessageID(strings.ToUpper(c)) || l.SentMessageID(c+" ") {
 		t.Error("a RelatesTo that is not the MessageID itself is known")
 	}
+	// the SADP inquiries' Uuids, by the same two rounds, in either letter case, and apart from the MessageIDs
+	u1, u2, u3 := sadpUUID(ProbeID{1}), sadpUUID(ProbeID{2}), sadpUUID(ProbeID{3})
+	if l.SentSADPUUID("") || l.SentSADPUUID(u1) {
+		t.Fatal("an inquiry not sent is known")
+	}
+	l.newRound()
+	l.sadp(u1)
+	l.newRound()
+	l.sadp(u2)
+	if !l.SentSADPUUID(u1) || !l.SentSADPUUID(strings.ToLower(u2)) || l.SentSADPUUID(u3) || l.SentMessageID(u1) || l.SentSADPUUID(c) {
+		t.Error("the inquiries of the current and previous round are not both known, or another Uuid is")
+	}
+	l.newRound()
+	l.sadp(u3)
+	if l.SentSADPUUID(u1) || !l.SentSADPUUID(u2) || !l.SentSADPUUID(u3) || l.SentSADPUUID(u3+" ") {
+		t.Error("the inquiry of the round before last is still known")
+	}
 }
 
 // portSource is a capture of the discovery card beside a SPAN card whose filter follows the query port.
@@ -577,7 +600,7 @@ func TestAnswerToTheRunnersOwnProbeIsRead(t *testing.T) {
 // of a new MAC. Asked in both passes, its answers 5 s apart confirm it.
 func TestBothPassesConfirmADeviceThatAnswersOneForm(t *testing.T) {
 	t.Parallel()
-	for _, q := range []Question{QWSD, QWSDDevice, QWSDONVIF, QMDNS, QSSDP} {
+	for _, q := range []Question{QWSD, QWSDDevice, QWSDONVIF, QMDNS, QSSDP, QSADP} {
 		if !slices.Contains(askPasses[0], q) || !slices.Contains(askPasses[1], q) {
 			t.Errorf("%v is not asked in both passes", q)
 		}

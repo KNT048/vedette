@@ -1,0 +1,2 @@
+# the recorded datagrams are bytes, line ends included (a SADP answer ends its lines with CR LF)
+*.bin -text

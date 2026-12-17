@@ -35,19 +35,23 @@ const (
 	qPort      = 50123
 	qMessageID = "urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00005a17c0de" // the RelatesTo of the goldens
 	qDNSID     = 0x7664
+	qSADPUUID  = "5E1D0C7A-3F2B-4A96-8C1D-00035A17C0DE" // the Uuid of the SADP golden
 )
 
 // ledger stands for the Asker: the IDs of the box's questions.
 type ledger struct {
 	messageIDs map[string]bool
 	dnsID      uint16
+	sadpUUIDs  map[string]bool
 }
 
 func (l ledger) SentMessageID(s string) bool { return l.messageIDs[s] }
 func (l ledger) SentDNSID(id uint16) bool    { return id == l.dnsID }
+func (l ledger) SentSADPUUID(s string) bool  { return l.sadpUUIDs[s] }
 
 func askedLedger() askedIDs {
-	return ledger{map[string]bool{qMessageID: true, "urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00000badf00d": true}, qDNSID}
+	return ledger{map[string]bool{qMessageID: true, "urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00000badf00d": true}, qDNSID,
+		map[string]bool{qSADPUUID: true}}
 }
 
 // questionCfg is a box at 192.0.2.10/24 whose query socket is qPort and whose questions are in the ledger.
@@ -389,8 +393,14 @@ func TestAskAnswerByShape(t *testing.T) {
 		{"another host", qDevIP, qPort, qCamIP, ssdp, answerNone},
 		{"a source off the link", qBoxIP, qPort, netip.MustParseAddr("203.0.113.9"), dns, answerNone},
 		{"an empty datagram", qBoxIP, qPort, qDevIP, nil, answerNone},
+		{"a SADP answer from 37020", qBoxIP, qPort, qDevIP, sadpAnswer(t), answerSADP},
+		{"a ProbeMatches from 37020", qBoxIP, qPort, qDevIP, golden(t, "wsd-probematch-wsdd.xml"), answerWSD},
 	} {
-		got := e.askAnswer(ipv4{src: c.src, dst: c.to}, udpDatagram{dport: c.dport, payload: c.b})
+		sport := uint16(55589)
+		if strings.Contains(c.name, "37020") {
+			sport = sadpPort
+		}
+		got := e.askAnswer(ipv4{src: c.src, dst: c.to}, udpDatagram{sport: sport, dport: c.dport, payload: c.b})
 		if got != c.want {
 			t.Errorf("%s: shape %d, want %d", c.name, got, c.want)
 		}
@@ -519,7 +529,7 @@ func TestEveryEmittedKindIsADeviceType(t *testing.T) {
 			t.Errorf("kind %q: cap %v %v", kind, c, ok)
 		}
 	}
-	for _, c := range []float64{ConfWSDKind, ConfWSDModel, ConfMDNSPrinterModel} {
+	for _, c := range []float64{ConfWSDKind, ConfWSDModel, ConfMDNSPrinterModel, ConfVendorKind, ConfVendorModel, ConfVendorOS} {
 		if c > 0.5 {
 			t.Errorf("a discovery answer is trusted at %v: nothing above 0.5", c)
 		}
@@ -528,27 +538,31 @@ func TestEveryEmittedKindIsADeviceType(t *testing.T) {
 
 // The kernel filter with the query port (a datagram to it passes whatever it carries and wherever it comes from, unless it is a
 // fragment), run in a BPF machine.
+// runFilter runs a kernel filter program on a frame in a BPF machine: whether the kernel would keep the frame.
+func runFilter(t *testing.T, prog []bpfInsn, frame []byte) bool {
+	t.Helper()
+	var p []bpf.Instruction
+	for i, in := range prog {
+		d := bpf.RawInstruction{Op: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}.Disassemble()
+		if _, raw := d.(bpf.RawInstruction); raw {
+			t.Fatalf("instruction %d (%+v) is not one the machine knows", i, in)
+		}
+		p = append(p, d)
+	}
+	vm, err := bpf.NewVM(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := vm.Run(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n > 0
+}
+
 func TestLanFilterAskPort(t *testing.T) {
 	t.Parallel()
-	run := func(prog []bpfInsn, frame []byte) bool {
-		var p []bpf.Instruction
-		for i, in := range prog {
-			d := bpf.RawInstruction{Op: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}.Disassemble()
-			if _, raw := d.(bpf.RawInstruction); raw {
-				t.Fatalf("instruction %d (%+v) is not one the machine knows", i, in)
-			}
-			p = append(p, d)
-		}
-		vm, err := bpf.NewVM(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		n, err := vm.Run(frame)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return n > 0
-	}
+	run := func(prog []bpfInsn, frame []byte) bool { return runFilter(t, prog, frame) }
 	udp := func(sport, dport uint16, payload []byte) []byte {
 		return pktgen.UDPFrame(qBox, qDev, qDevIP, qBoxIP, sport, dport, payload)
 	}

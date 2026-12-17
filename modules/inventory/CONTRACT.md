@@ -10,8 +10,8 @@ inventory service; everything else reads devices and software lines through inve
 | Route | Minimum role |
 |---|---|
 | `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/removed` | viewer |
-| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
-| `GET`/`PUT /inventory/settings`, `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
+| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/suggestions/{kind}/dismiss`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
+| `GET`/`PUT /inventory/settings`, `PUT /inventory/recog` (`GET` is viewer), `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
 
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
 (sensor-active), `/inventory/sensors/*` (sensor-passive). Shapes: `web/src/features/inventory/contract.ts`.
@@ -120,6 +120,47 @@ detail is in its doc comment.
   new announcement counts (`announcedOS`), for matching or as a software line; the OSes that already counted stay, frozen at their
   floors (INV-44). Selfcheck `inventory.ip_mac_is_the_devices_card`.
   `TestClaims_TheCardCheckReadsTheConfirmedCard`, `TestClaims_ACardAtTheMainAddressConfirmsIt`.
+- **INV-65** What a device says about itself in a short text (today its SNMP description and object id, from the answer of a read the box made with the customer's settings; the LLDP, CDP, mDNS
+  and DHCP kinds are accepted from the passive role by `RecordSays` and tested, but no sensor sends them yet: they come with the passive sensor's own change) is read against Recog's fingerprints (`core/recog`, data `content/recog`) into a **suggestion** for
+  a person; it is never a fact. The texts live in `inv_says` (kind bound to the role that sends it, `observe.SaysAllowed`; at most
+  2 rows per device and kind, 8 for mDNS; shorter than 200 bytes, a text at the cap or marked cut is neither kept nor read; serial
+  numbers, locations and the host names a fingerprint names are taken out before it is kept; a DHCP vendor class is read and never
+  kept; deleted 30 days after last heard, `PruneSays`: the housekeeping job `says-prune`, audit `inventory.says_pruned`), what was read in `inv_recog` (one row per field:
+  vendor, model, os, hint; replaced when its text changes, removed with it by every path that moves or drops a text: merge `joinSays`,
+  split `splitSays`, delete by cascade), "Not this" in `inv_recog_dismissed` (keyed by field and value: a changed value is a new
+  suggestion; survives a new revision), the switch and the revision of the last pass in `inv_recog_state`. **No code that matches
+  findings, chooses scan policy, decides a kind, builds exposure, mitigation or an AI context reads any of it or imports
+  `core/recog`**: `TestRecogIsReadByNoMatchingCode` (AST over the repository, reviewed lists) and `TestRecogOnOffReplayIsByteIdentical`
+  (`cmd/vedette`: the same inputs through the real wiring with the switch off and on give the same match input, rows, findings and
+  questions). The page (`Detail.Suggestions`) shows a field only where no person and no source holds a value (nmap's guess and a
+  passive hint are not statements), not dismissed, not older than 30 days, not of a denied fingerprint (`content/recog/deny.txt`,
+  checked at read time), while `inv_recog_state` `enabled` is not `false` (`PUT /inventory/recog`, admin, audit
+  `inventory.suggestions_switch`: effective at once). **Confirm is no route of its own**: the page sends `PATCH /inventory/devices/{id}`
+  with the ticked fields of the suggestion (maker, model, OS, type), the request the editors send, so what it leaves is what typing leaves
+  (INV-41, INV-66; `TestConfirmEqualsTyping`). A system without a version (`os_confirmable` false) is shown, never confirmable: as a
+  person's OS it would replace what the device's agent, SNMP answer and LLDP state later (`MatchInput`). The type is read from what the
+  fingerprint says of the hardware only, never from an operating system's device word. A maker is also read from the enterprise number of
+  the object id (IANA's registry, `content/recog/pen.tsv.gz`, source "SNMP object id"), always as "Possibly" (certainty 0.6): the
+  registrant of a number made the MIB, nearly always the maker but not for an SNMP agent, an operating system or a chip vendor's stack,
+  whose numbers (`agentPENs`: UCD, Net-SNMP, SNMP Research, AGENT++, CMU, bsnmpd, airOS, FASTPATH, Windows, VMware) give none. `RecordSays` (`observe.SaysSink`) derives
+  before it takes the writer; `RecogPass` (job `recog-pass`) reads the kept texts again when the revision of the data, overlay, deny
+  list and rules changed; the stored SNMP answers are handed over by sensor-active (`RecogPassNeeded`/`RecogPassDone`, source `snmp`).
+  `inv_says` and `inv_recog` are `skipAll` in the export policy, in no CSV, support export or AI context; `inv_recog_dismissed` is exported.
+- **INV-66** A person's maker and model of a device (`PATCH /inventory/devices/{id}` `vendor`, `model`; `setIdentityTx`, audit
+  `inventory.set_vendor`/`set_model`, `clear_vendor`/`clear_model`): trimmed, 1 to 100 printable characters without `<` `>` (400
+  `bad_vendor`/`bad_model`), `""` clears. Each is a manual observation, one per field (the person's previous one goes, every source's
+  older and weaker value stays in the list, INV-1), which outranks every source like a person's type, so `RecomputeAsset` makes it the
+  device's value on every page, in its name and in the identification rules' guess (maker). **What matching reads of a person's model
+  is narrower than what the page shows** (`personsModel`, `TestPersonsModelNeverHidesTheDevicesOwnFinding`): where the device states
+  no model (no SNMP answer, agent or LLDP statement of its own) the person's model is `MatchDevice.Model`, as a model any other source
+  gives is, so findings' series and hardware rules read it (`otherSeries`, hardware notes) and it can add or narrow; where the device's
+  own statement is another model, that statement stays `MatchDevice.Model` and keeps deciding, whatever the person kept on the page
+  (INV-47 shows the difference to Use or Keep), because a claim nobody verified must not hide a finding the device's own model
+  supports. A person's model never becomes `SNMPModel`, the trusted model of the closing gate (`trustedModel`), and never disables it
+  (unlike a person's OS, `deviceSays` does not read it). `MatchDevice.ModelCorrection` names the person ("op@x set the model to MX480
+  on 17 Nov 2026", with "; the device states EX4300-48T, which decides" when it is overridden). The maker reaches nothing but the page.
+  It never changes the OS, the software lines or the type. A change that moves the value matches the device again (`outcome`); the same
+  value writes nothing.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
   rows change with the device or none do. A merge folds colliding rows instead of dropping them. A split names every software line of

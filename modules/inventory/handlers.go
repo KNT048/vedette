@@ -167,6 +167,12 @@ func (h *Handlers) InventoryPatchInventoryDevicesID(ctx context.Context, req *oa
 	if v, ok := req.Os.Get(); ok {
 		p.OS = &v
 	}
+	if v, ok := req.Vendor.Get(); ok {
+		p.Vendor = &v
+	}
+	if v, ok := req.Model.Get(); ok {
+		p.Model = &v
+	}
 	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error { return h.svc.PatchDevice(ctx, who, params.ID, p) })
 	if err != nil {
 		return nil, fail(err)
@@ -395,6 +401,39 @@ func (h *Handlers) InventoryPostInventoryDevicesIDDiffersFieldKeep(ctx context.C
 		return nil, fail(err)
 	}
 	return &oas.InventoryPostInventoryDevicesIDDiffersFieldKeepOK{Ok: true}, nil
+}
+
+// InventoryPostInventoryDevicesIDSuggestionsKindDismiss implements POST /inventory/devices/{id}/suggestions/{kind}/dismiss (operator).
+func (h *Handlers) InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx context.Context, params oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissParams) (*oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.DismissSuggestion(ctx, who, params.ID, string(params.Kind)); err != nil {
+		return nil, fail(err)
+	}
+	return &oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissOK{Ok: true}, nil
+}
+
+// InventoryGetInventoryRecog implements GET /inventory/recog (viewer).
+func (h *Handlers) InventoryGetInventoryRecog(ctx context.Context) (*oas.InventoryGetInventoryRecogOK, error) {
+	on, err := h.svc.RecogEnabled(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &oas.InventoryGetInventoryRecogOK{Enabled: on}, nil
+}
+
+// InventoryPutInventoryRecog implements PUT /inventory/recog (admin).
+func (h *Handlers) InventoryPutInventoryRecog(ctx context.Context, req *oas.InventoryPutInventoryRecogReq) (*oas.InventoryPutInventoryRecogOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.SetRecogEnabled(ctx, who, req.Enabled); err != nil {
+		return nil, fail(err)
+	}
+	return &oas.InventoryPutInventoryRecogOK{Enabled: req.Enabled}, nil
 }
 
 // InventoryPostInventoryDevicesIDSuspicious implements POST /inventory/devices/{id}/suspicious (operator).

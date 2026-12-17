@@ -65,7 +65,7 @@ One Go codebase, packaged as several images: `core` (`cmd/vedette`) and `sensor`
 | Sensor ↔ core communication | HTTPS JSON on the standard library's `net/http`/`crypto/tls`, mTLS with `core`'s own sensor CA, permissions per role, **sensors long-poll core** (core never calls into a sensor) | No inbound port on the sensor; §6, `specs/sensor-protocol.md` |
 | Container runtime | **Podman + systemd Quadlet** on the appliance; Docker Compose for dev/CI; the same OCI images | No root daemon; does not open ports through the firewall on its own the way Docker does |
 | Supply chain | **cosign**-signed images, CycloneDX SBOM, staged rollout, rollback by the old tag | `UPDATES.md` |
-| Discovery/Scan | nmap (separate process, NPSL), Recog, gosnmp, nuclei (binary pinned in the `vedette-scan` image, safe template pack `kev,vkev` signed with the image) | — |
+| Discovery/Scan | nmap (separate process, NPSL), gosnmp, nuclei (binary pinned in the `vedette-scan` image, safe template pack `kev,vkev` signed with the image) | — |
 | Honeypot | OpenCanary (BSD-3) as a separate process, configuration generated from the DB | The honeypot is not rewritten |
 | AI | Anthropic / OpenAI-compatible / Gemini / custom adapters; harness | BYOK: the customer chooses the provider |
 
@@ -233,7 +233,7 @@ Parameters controlled by an attacker (IPs, domains in logs) are type-checked and
 | nuclei, nuclei-templates | MIT | separate process in the `scan` container (pinned binary + template pack signed with the image) |
 | ZAP | Apache-2.0 (the image also carries OpenJDK under GPL-2.0 with the Classpath Exception) | its own upstream one-shot container, pulled by digest on the box, unmodified, not embedded or redistributed |
 | httpx, naabu, subfinder, dnsx | MIT | not used: the external-surface scanner (`modules/scan/surface`) is the Go standard library |
-| recog / recog-go | BSD-2 | embedded |
+| Recog fingerprint data (Rapid7) | BSD-2 | embedded as data (`content/recog`, pinned by `make recog`) and read by our own loader (`core/recog`); no Recog library is linked |
 | nmap | NPSL 0.95 | **separate process** in `scan`; installed from the OS package repository into the `scan` image that `vedette-host` builds on the box; the project does not distribute it |
 | OpenCanary | BSD-3 | separate process in the `honeypot` image |
 | Greenbone CE | GPL-2/AGPL-3 | its own upstream container group, pulled on the box from Greenbone's registry, unmodified, not embedded |

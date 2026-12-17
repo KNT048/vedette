@@ -362,6 +362,7 @@ type HardwareNote struct {
 	Listed []string // the hardware the record lists the CVE on ("SRX Series"), at most maxNoteHardware names
 	Model  string   // the model the device states ("EX4200-48T")
 	Kept   string   // one of the Kept reasons
+	Person string   `json:"-"` // who set the model, when a person did (Asset.ModelCorrection)
 }
 
 // maxNoteHardware is how many hardware names a HardwareNote keeps; maxNoteName is how many bytes of each.
@@ -386,7 +387,7 @@ func hardwareNoteOf(a Asset, s Software, in swInfo, v Vuln) *HardwareNote {
 			return nil
 		}
 	}
-	n := &HardwareNote{Vendor: clipBytes(clean(p.Vendor), maxNoteName), Model: clipBytes(clean(a.Model), maxNoteName)}
+	n := &HardwareNote{Vendor: clipBytes(clean(p.Vendor), maxNoteName), Model: clipBytes(clean(a.Model), maxNoteName), Person: clipBytes(clean(a.ModelCorrection), 300)}
 	for _, h := range st.elsewhere[:min(len(st.elsewhere), maxNoteHardware)] {
 		n.Listed = append(n.Listed, clipBytes(clean(h), maxNoteName))
 	}
@@ -476,6 +477,10 @@ func hardwareWhy(n *HardwareNote, v Vuln, display string) string {
 	if n.Kept == KeptShared || n.Kept == KeptNVDMayCover {
 		ask = ""
 	}
-	return fmt.Sprintf("%s lists %s for %s only on %s. The device states its model %s; %s.%s",
-		cmpNonEmpty(n.Vendor, "The vendor"), v.CVE, display, orList(n.Listed), n.Model, why, ask)
+	person := ""
+	if n.Person != "" {
+		person = " " + n.Person + "."
+	}
+	return fmt.Sprintf("%s lists %s for %s only on %s. The device states its model %s; %s.%s%s",
+		cmpNonEmpty(n.Vendor, "The vendor"), v.CVE, display, orList(n.Listed), n.Model, why, person, ask)
 }

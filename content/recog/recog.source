@@ -1,0 +1,9 @@
+source: https://github.com/rapid7/recog
+source_commit: f1191e24332c51d6a3d98457f64fba8dec340784
+xml/snmp_sysdescr.xml: sha256 cac0cf639edcadbad223297f0bd5d3d14c700f22727854ba5f3112eb19123a83
+xml/snmp_sysobjid.xml: sha256 c8cb6e95e9c2a05334e4d1ad2399d2ed1eee9944701dca9630b3c7185437dd9e
+xml/mdns_device-info_txt.xml: sha256 9cc906da727d6d5e2961d6eabcb6712f42a847bfb42a2c3207721de6a87e7b61
+xml/dhcp_vendor_class.xml: sha256 72355073394414d901886797acb34930fb6d110d330881b30a4907c288c76738
+COPYING: sha256 01fdfefde10cc10049c2924f6d9d4746d398d770af5c133ebced1fc41eaad38a
+source: https://www.iana.org/assignments/enterprise-numbers/enterprise-numbers
+enterprise-numbers: sha256 f3b8b4904633420db6a22c291e17990ba7ee8f4997562da2c6d21d76d4d1caa7, 67777 organisations (number and name only)

@@ -75251,6 +75251,83 @@
                       "type": "boolean",
                       "description": "An osquery agent is bound to the device and the Agents module is on: removing it asks whether to stop the agent too (DELETE ?agent=); with the module off it is false"
                     },
+                    "suggestions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "sysdescr",
+                              "sysobjid",
+                              "mdns",
+                              "lldp",
+                              "cdp",
+                              "dhcp60"
+                            ],
+                            "description": "The key of \"Not this\" (POST …/suggestions/{id}/dismiss): the kind of text it was read from"
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "enum": [
+                              "sysdescr",
+                              "sysobjid",
+                              "mdns",
+                              "lldp",
+                              "cdp",
+                              "dhcp60"
+                            ],
+                            "description": "Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it announced), dhcp60 (its DHCP vendor class). The page says it in words"
+                          },
+                          "heard_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                            "description": "When the text was heard; never older than 30 days"
+                          },
+                          "certainty": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How sure the fingerprint is; the page says \"Possibly\" under 0.9"
+                          },
+                          "vendor": {
+                            "description": "Confirm sends it as PATCH vendor (INV-66); only present where no person and no source states the maker",
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "model": {
+                            "description": "Confirm sends it as PATCH model (INV-66); only present where no person and no source states the model",
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "os_confirmable": {
+                            "description": "The OS names a version, so Confirm can send it. A family alone (\"Linux\") is true but shown as information: saved as a person's OS it would replace what the device itself states later (INV-41)",
+                            "type": "boolean"
+                          },
+                          "os": {
+                            "description": "The system the text names, with its version when it gives one. Confirm sends it as PATCH os, exactly as the OS editor does (INV-41); only present where no person and no source states the OS",
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "type": {
+                            "description": "A device type id (\"printer\"), read from what the text says of the hardware only; Confirm sends it as PATCH kind, as the type editor does; only present while the device has no type",
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "source_kind",
+                          "heard_at",
+                          "certainty"
+                        ],
+                        "additionalProperties": false,
+                        "description": "What the texts the device said read as, for a person to confirm (INV-65). Nothing about the device has changed"
+                      },
+                      "description": "INV-65: what the texts the device said read as, one per kind of text, each field only where no person and no source holds a value (and the person did not dismiss it). The page offers Confirm (PATCH the OS or the type), Not this and Edit first; empty when none or when suggestions are off"
+                    },
                     "addresses": {
                       "type": "array",
                       "items": {
@@ -75317,6 +75394,7 @@
                     "kinds",
                     "possible_same",
                     "agent",
+                    "suggestions",
                     "addresses"
                   ],
                   "additionalProperties": false
@@ -75338,7 +75416,7 @@
       },
       "patch": {
         "operationId": "inventory_patch_inventory_devices_id",
-        "summary": "Rename the device in Vedette, change the type, mark as fragile, override regular scans or edit the notes of a device. 400 bad_name: a name over 64 characters or with < or >",
+        "summary": "Rename the device in Vedette, change the type, maker or model, mark as fragile, override regular scans or edit the notes of a device. 400 bad_name: a name over 64 characters or with < or >",
         "tags": [
           "inventory"
         ],
@@ -75483,6 +75561,16 @@
                     "description": "Correct the operating system (INV-41): trimmed, at most 200 characters, no < or >; it wins over every sensor and agent and drives matching until cleared. Empty clears it (back to what the sources read). 400 bad_os",
                     "type": "string",
                     "maxLength": 400
+                  },
+                  "vendor": {
+                    "description": "Correct the maker (INV-66): trimmed, at most 100 characters, no < or >, no control or invisible characters; a person's statement that wins over every source and is what the device shows and its rules read. Empty clears it (back to what the sources read). 400 bad_vendor",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "model": {
+                    "description": "Correct the model (INV-66): like vendor, and what matching reads as the device's model (hardware and series rules) until cleared. Empty clears it. 400 bad_model",
+                    "type": "string",
+                    "maxLength": 200
                   }
                 },
                 "additionalProperties": false
@@ -77496,6 +77584,77 @@
         }
       }
     },
+    "/inventory/devices/{id}/suggestions/{kind}/dismiss": {
+      "post": {
+        "operationId": "inventory_post_inventory_devices_id_suggestions_kind_dismiss",
+        "summary": "Not this: the suggestion read from one kind of text is dismissed for this device (each field's value; a different value later is a new suggestion). Nothing about the device changes. One audit row. 404 not_found",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-1"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sysdescr",
+                "sysobjid",
+                "mdns",
+                "lldp",
+                "cdp",
+                "dhcp60"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/inventory/devices/{id}/suspicious": {
       "post": {
         "operationId": "inventory_post_inventory_devices_id_suspicious",
@@ -78099,6 +78258,114 @@
                   },
                   "required": [
                     "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inventory/recog": {
+      "get": {
+        "operationId": "inventory_get_inventory_recog",
+        "summary": "Whether the box reads the texts devices say about themselves and shows suggestions",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-1"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "inventory_put_inventory_recog",
+        "summary": "Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-1"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once"
+                    }
+                  },
+                  "required": [
+                    "enabled"
                   ],
                   "additionalProperties": false
                 }

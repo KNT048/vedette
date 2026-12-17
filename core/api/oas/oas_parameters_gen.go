@@ -14256,6 +14256,132 @@ func decodeInventoryPostInventoryDevicesIDSplitParams(args [1]string, argsEscape
 	return params, nil
 }
 
+// InventoryPostInventoryDevicesIDSuggestionsKindDismissParams is parameters of inventory_post_inventory_devices_id_suggestions_kind_dismiss operation.
+type InventoryPostInventoryDevicesIDSuggestionsKindDismissParams struct {
+	ID   string
+	Kind InventoryPostInventoryDevicesIDSuggestionsKindDismissKind
+}
+
+func unpackInventoryPostInventoryDevicesIDSuggestionsKindDismissParams(packed middleware.Parameters) (params InventoryPostInventoryDevicesIDSuggestionsKindDismissParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "kind",
+			In:   "path",
+		}
+		params.Kind = packed[key].(InventoryPostInventoryDevicesIDSuggestionsKindDismissKind)
+	}
+	return params
+}
+
+func decodeInventoryPostInventoryDevicesIDSuggestionsKindDismissParams(args [2]string, argsEscaped bool, r *http.Request) (params InventoryPostInventoryDevicesIDSuggestionsKindDismissParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: kind.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "kind",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Kind = InventoryPostInventoryDevicesIDSuggestionsKindDismissKind(c)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Kind.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "kind",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // InventoryPostInventoryDevicesIDSuspiciousParams is parameters of inventory_post_inventory_devices_id_suspicious operation.
 type InventoryPostInventoryDevicesIDSuspiciousParams struct {
 	ID string

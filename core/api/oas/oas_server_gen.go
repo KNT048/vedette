@@ -1842,6 +1842,12 @@ type Handler interface {
 	//
 	// GET /inventory/possible-same
 	InventoryGetInventoryPossibleSame(ctx context.Context) (*InventoryGetInventoryPossibleSameOK, error)
+	// InventoryGetInventoryRecog implements inventory_get_inventory_recog operation.
+	//
+	// Whether the box reads the texts devices say about themselves and shows suggestions.
+	//
+	// GET /inventory/recog
+	InventoryGetInventoryRecog(ctx context.Context) (*InventoryGetInventoryRecogOK, error)
 	// InventoryGetInventorySensors implements inventory_get_inventory_sensors operation.
 	//
 	// Sensors of this box only (multiple sites not supported yet).
@@ -1872,8 +1878,8 @@ type Handler interface {
 	InventoryGetInventorySnmpDevicesID(ctx context.Context, params InventoryGetInventorySnmpDevicesIDParams) (*InventoryGetInventorySnmpDevicesIDOK, error)
 	// InventoryPatchInventoryDevicesID implements inventory_patch_inventory_devices_id operation.
 	//
-	// Rename the device in Vedette, change the type, mark as fragile, override regular scans or edit the
-	// notes of a device. 400 bad_name: a name over 64 characters or with < or >.
+	// Rename the device in Vedette, change the type, maker or model, mark as fragile, override regular
+	// scans or edit the notes of a device. 400 bad_name: a name over 64 characters or with < or >.
 	//
 	// PATCH /inventory/devices/{id}
 	InventoryPatchInventoryDevicesID(ctx context.Context, req *InventoryPatchInventoryDevicesIDReq, params InventoryPatchInventoryDevicesIDParams) (*InventoryPatchInventoryDevicesIDOK, error)
@@ -2078,6 +2084,14 @@ type Handler interface {
 	//
 	// POST /inventory/devices/{id}/split
 	InventoryPostInventoryDevicesIDSplit(ctx context.Context, req *InventoryPostInventoryDevicesIDSplitReq, params InventoryPostInventoryDevicesIDSplitParams) (*InventoryPostInventoryDevicesIDSplitOK, error)
+	// InventoryPostInventoryDevicesIDSuggestionsKindDismiss implements inventory_post_inventory_devices_id_suggestions_kind_dismiss operation.
+	//
+	// Not this: the suggestion read from one kind of text is dismissed for this device (each field's
+	// value; a different value later is a new suggestion). Nothing about the device changes. One audit
+	// row. 404 not_found.
+	//
+	// POST /inventory/devices/{id}/suggestions/{kind}/dismiss
+	InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx context.Context, params InventoryPostInventoryDevicesIDSuggestionsKindDismissParams) (*InventoryPostInventoryDevicesIDSuggestionsKindDismissOK, error)
 	// InventoryPostInventoryDevicesIDSuspicious implements inventory_post_inventory_devices_id_suspicious operation.
 	//
 	// Mark or unmark a device as suspicious.
@@ -2135,6 +2149,12 @@ type Handler interface {
 	//
 	// PUT /inventory/notify-new
 	InventoryPutInventoryNotifyNew(ctx context.Context, req *InventoryPutInventoryNotifyNewReq) (*InventoryPutInventoryNotifyNewOK, error)
+	// InventoryPutInventoryRecog implements inventory_put_inventory_recog operation.
+	//
+	// Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row.
+	//
+	// PUT /inventory/recog
+	InventoryPutInventoryRecog(ctx context.Context, req *InventoryPutInventoryRecogReq) (*InventoryPutInventoryRecogOK, error)
 	// InventoryPutInventorySettings implements inventory_put_inventory_settings operation.
 	//
 	// Save the scan scope; enabling active scanning requires scope attestation. 409 safety_changed when

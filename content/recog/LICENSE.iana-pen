@@ -1,0 +1,6 @@
+pen.tsv.gz is derived from IANA's Private Enterprise Numbers registry
+(https://www.iana.org/assignments/enterprise-numbers/enterprise-numbers): the enterprise number and the organisation name of each
+entry, nothing else (the contact names and addresses of the registry are not kept).
+
+IANA's registries are dedicated to the public domain under the Creative Commons CC0 1.0 dedication; see
+https://www.iana.org/help/licensing-terms and https://creativecommons.org/publicdomain/zero/1.0/legalcode .

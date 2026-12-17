@@ -1,0 +1,99 @@
+package observe
+
+import (
+	"context"
+	"time"
+	"unicode/utf8"
+)
+
+// What a device says about itself in a short text (an SNMP description, an LLDP or CDP description, an mDNS record, a DHCP vendor
+// class) is kept apart from observations: it is a "says" row the inventory reads against the Recog fingerprints to offer a person a
+// suggestion. It never becomes an observation, a field of the device or a statement findings reads (core/recog).
+
+// SaysKind is the closed list of texts a says row can hold.
+type SaysKind string
+
+// The kinds. sysdescr and sysobjid are the answer of an SNMP read the box made with the customer's settings; the others are what a
+// device announced on the network and the passive sensor heard.
+const (
+	SaysSysDescr   SaysKind = "sysdescr"
+	SaysSysObjID   SaysKind = "sysobjid"
+	SaysLLDP       SaysKind = "lldp"
+	SaysCDP        SaysKind = "cdp"
+	SaysMDNS       SaysKind = "mdns"
+	SaysDHCPVendor SaysKind = "dhcp60"
+)
+
+// SaysRole is the part of the system that sends a kind.
+type SaysRole string
+
+const (
+	// SaysFromSNMP is sensor-active, from the answer of an SNMP read of a device's read address.
+	SaysFromSNMP SaysRole = "snmp"
+	// SaysFromPassive is sensor-passive, from frames it heard.
+	SaysFromPassive SaysRole = "passive"
+)
+
+// MaxSaysText is the longest text kept, in bytes. A text that reaches it may have been cut and is neither kept nor read.
+const MaxSaysText = 200
+
+// saysRoles says which role may send which kind: SNMP texts only from the SNMP path, announcements only from the passive sensor.
+var saysRoles = map[SaysKind]SaysRole{
+	SaysSysDescr: SaysFromSNMP, SaysSysObjID: SaysFromSNMP,
+	SaysLLDP: SaysFromPassive, SaysCDP: SaysFromPassive, SaysMDNS: SaysFromPassive, SaysDHCPVendor: SaysFromPassive,
+}
+
+// SaysKinds lists the kinds.
+func SaysKinds() []SaysKind {
+	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor}
+}
+
+// SaysRoleOf is the role allowed to send kind k, "" for an unknown kind.
+func SaysRoleOf(k SaysKind) SaysRole { return saysRoles[k] }
+
+// SaysAllowed says role may send kind k.
+func SaysAllowed(k SaysKind, role SaysRole) bool {
+	r, ok := saysRoles[k]
+	return ok && r == role
+}
+
+// ValidSaysText says text is one a sensor may send: valid UTF-8, no control character, shorter than MaxSaysText bytes (a text at
+// the cap is treated as cut).
+func ValidSaysText(text string) bool {
+	if text == "" || len(text) >= MaxSaysText || !utf8.ValidString(text) {
+		return false
+	}
+	for _, r := range text {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// Says is one text a device said about itself. SNMP texts name the device by Device (its inventory id: an answer from its read
+// address); passive texts by the MAC of the card that sent them.
+type Says struct {
+	Role   SaysRole
+	Kind   SaysKind
+	Device string
+	MAC    string
+	Text   string
+	// HeardAt is when the text was heard (the time of the SNMP answer); zero means now.
+	HeardAt time.Time
+	// Cut: the sender had to cut the text to its own limit (cleaning an SNMP answer cuts at 200 characters and trims): a version past the
+	// cut is lost, so the text is neither kept nor read, whatever its length now.
+	Cut bool
+}
+
+// SaysSink receives says rows. It is not an observation sink: nothing it stores reaches a device's fields or findings. A row it
+// cannot keep (a kind the role may not send, a text at the cap, an unknown device) is dropped and counted, never an error.
+//
+// RecogPassNeeded and RecogPassDone let a source that keeps texts of its own (sensor-active keeps the last SNMP answer of each device)
+// hand them over again once after an upgrade, when the fingerprint data changed: needed says the source's texts were last read under
+// another revision, done records that they now were.
+type SaysSink interface {
+	RecordSays(ctx context.Context, says []Says) error
+	RecogPassNeeded(ctx context.Context, source string) (bool, error)
+	RecogPassDone(ctx context.Context, source string) error
+}

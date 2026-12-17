@@ -61,3 +61,6 @@ func HasConsent(s *Service, id string) bool {
 	_, ok := s.consents[id]
 	return ok
 }
+
+// HandSaysBack runs the hand-over of the stored SNMP answers (Tick does it first, then reads on).
+func (s *Service) HandSaysBack(ctx context.Context) { s.handSaysBack(ctx) }

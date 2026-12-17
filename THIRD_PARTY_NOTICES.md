@@ -168,9 +168,7 @@ Release builder (maintainer's machine only, never shipped): `scripts/release` is
 
 ## Libraries embedded (backend)
 
-| Component | License |
-|---|---|
-| recog / recog-go | BSD-2 |
+No library of the backend is embedded beyond the Go modules listed above. The Recog fingerprint data the backend reads is listed under the data it embeds (below); it is read by Vedette's own loader (`core/recog`), and no Recog library, Ruby or Go, is linked.
 
 httpx, naabu, subfinder and dnsx (MIT) are not used: the external-surface scan (`modules/scan/surface`) is written with the Go standard library.
 
@@ -310,6 +308,8 @@ No third-party library: the pcap/pcapng readers and the ARP, DHCP, DNS/mDNS, SSD
 | Data | License | How it is used |
 |---|---|---|
 | runZero mac-tracker (`data/macs.json`), copyright runZero Inc., HD Moore and dutchcoders; the data is from the IEEE Registration Authority registries (oui, mam, oui36, iab, cid) | MIT (runZero's compilation); the IEEE data itself carries no copyright claim: Debian's `ieee-data` copyright file quotes "IEEE does not assert any copyright in the OUI Public Listing or attempt to restrict distribution of the listing in any way" ([source](https://metadata.ftp-master.debian.org/changelogs/main/i/ieee-data/unstable_copyright)); IEEE "strongly encourages" getting the listing from IEEE regularly, which `make oui` does indirectly (rebuilt from runZero, which tracks IEEE twice a day) | bundled: `make oui` reads it at build time, from a pinned commit whose SHA-256 is checked, and writes `content/oui/oui.tsv.gz`, embedded in the binary; the MIT notice is kept next to it in `content/oui/LICENSE.mac-tracker`. Nothing is downloaded at run time, so PRIVACY.md is unchanged. The GPL/NPSL lists of Wireshark and Nmap are not used |
+| Rapid7 Recog fingerprints (`xml/snmp_sysdescr.xml`, `xml/snmp_sysobjid.xml`, `xml/mdns_device-info_txt.xml`, `xml/dhcp_vendor_class.xml` of github.com/rapid7/recog at commit f1191e24332c51d6a3d98457f64fba8dec340784), Copyright (c) 2014-2015, Rapid7 | BSD-2-Clause; the licence text (Recog's `COPYING`, unmodified) is kept next to the data in `content/recog/LICENSE.recog` and embedded in the binary with it, and shipped as `/usr/share/doc/vedette/data/recog-LICENSE` in the core image | bundled: `make recog` reads the files from the pinned commit (the SHA-256 of each is checked) and writes them gzipped, unmodified, to `content/recog/`, embedded in the binary; Vedette's own code (`core/recog`) reads them against the short texts devices say about themselves (an SNMP description, an mDNS record, a DHCP vendor class) to offer a suggestion that a person confirms. Nothing is downloaded at run time, so PRIVACY.md's outbound flows are unchanged |
+| IANA Private Enterprise Numbers registry (https://www.iana.org/assignments/enterprise-numbers/enterprise-numbers), the enterprise number and organisation name of each entry only (no contact names or addresses) | CC0 1.0: IANA and the IETF dedicate the protocol registries to the public domain ([licensing terms](https://www.iana.org/help/licensing-terms)); the note is kept in `content/recog/LICENSE.iana-pen` and shipped as `/usr/share/doc/vedette/data/iana-enterprise-numbers-LICENSE` | bundled: `make recog` downloads the registry (the file is pinned by its SHA-256, since IANA keeps no older copy: a changed registry is refused until a maintainer reviews it), writes `content/recog/pen.tsv.gz`, embedded in the binary. Vedette reads the maker of an SNMP device from the enterprise number of its object id and offers it as a suggestion; nothing is downloaded at run time, so PRIVACY.md's outbound flows are unchanged |
 
 
 ## Public-exploit indexes each box pulls (built-in feeds, on by default)

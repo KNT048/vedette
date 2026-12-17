@@ -3,6 +3,7 @@ package findings
 import (
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/versionscheme"
@@ -26,6 +27,7 @@ import (
 type fwName struct {
 	maker, model string
 	spell        map[string]bool // normalised spellings of the maker (productid MakerSpellings)
+	vendors      sync.Map        // raw vendor name -> whether it is the maker (vendorIs): a scope asks it of every product of the catalogue
 }
 
 // firmwareName is the names of line s of device a when s is the firmware the device states about itself and no row of network-os.json reads: the
@@ -96,7 +98,12 @@ func (f *fwName) vendorIs(vendor string) bool {
 	if vendor == "" {
 		return false
 	}
-	return f.spell[productid.Norm(vendor)] || productid.SameMaker(f.maker, vendor)
+	if v, ok := f.vendors.Load(vendor); ok {
+		return v.(bool)
+	}
+	is := f.spell[productid.Norm(vendor)] || productid.SameMaker(f.maker, vendor)
+	f.vendors.Store(vendor, is)
+	return is
 }
 
 // applies says whether configuration c is about the device: match when it names the model itself, known false when it names a series

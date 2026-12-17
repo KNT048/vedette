@@ -49,10 +49,13 @@ func TestNetworkOS_ASAAndNXOSRows(t *testing.T) {
 		// CVE-2020-3580: a range with no start, up to 9.8.4.34; CVE-2024-20353 lists every 9.8 release (the train had ended).
 		{name: "ASA 9.8(4)32", os: "Cisco ASA 9.8(4)32", ver: "9.8.4.32", want: []string{"CVE-2020-3580", "CVE-2024-20353"}},
 		{name: "ASA 9.8(4)34", os: "Cisco ASA 9.8(4)34", ver: "9.8.4.34", want: []string{"CVE-2024-20353"}},
-		// CVE-2016-6366: NVD writes the 9.1 bound in Cisco's own notation ("9.1.7(9)"): its own train is never decided, not opened
-		// and not closed; the 9.6.2 release is outside every train it names.
-		{name: "ASA 9.1(7)4", os: "Cisco ASA 9.1(7)4", ver: "9.1.7.4", want: []string{"CVE-2020-3580"}},
-		{name: "ASA 9.6(2)", os: "Cisco ASA 9.6(2)", ver: "9.6.2", want: []string{"CVE-2020-3580"}},
+		// CVE-2016-6366 and CVE-2016-6367: NVD writes these bounds in Cisco's parenthesis notation ("before 9.1.7\(9\)", "before
+		// 8.4\(3\)"), restated as the dotted releases they name (9.1.7.9, 8.4.3) and ordered like every other bound.
+		{name: "ASA 9.1(7)4", os: "Cisco ASA 9.1(7)4", ver: "9.1.7.4", want: []string{"CVE-2016-6366", "CVE-2020-3580"}},
+		{name: "ASA 9.1(7)9, the fix of CVE-2016-6366", os: "Cisco ASA 9.1(7)9", ver: "9.1.7.9", want: []string{"CVE-2020-3580"}},
+		{name: "ASA 9.6(2)", os: "Cisco ASA 9.6(2)", ver: "9.6.2", want: []string{"CVE-2020-3580"}}, // after 9.6.1(11)
+		{name: "ASA 8.2(5)59", os: "Cisco ASA 8.2(5)59", ver: "8.2.5.59", want: []string{"CVE-2016-6366", "CVE-2016-6367", "CVE-2020-3580"}},
+		{name: "ASA 8.4(3), the fix of CVE-2016-6367", os: "Cisco ASA 8.4(3)", ver: "8.4.3", want: []string{"CVE-2016-6366", "CVE-2020-3580"}},
 		// CVE-2024-20399 lists 9.3(10) and not 9.3(14), the release that fixes it; NX-OS never orders.
 		{name: "NX-OS 9.3(10)", os: "Cisco NX-OS 9.3(10)", ver: "9.3(10)", want: []string{"CVE-2024-20399"}, alone: []string{"CVE-2024-20399"}},
 		{name: "NX-OS 9.3(14)", os: "Cisco NX-OS 9.3(14)", ver: "9.3(14)", alone: []string{"CVE-2024-20399"}},
@@ -152,7 +155,7 @@ func TestNetworkOS_BothReadersAgree(t *testing.T) {
 
 // Under cisco-asa an exact NVD release of plain numbers is that release alone: "9.16.4" is ASA 9.16(4), not its interim build
 // 9.16.4.85, so the generic No stands. Under dotted (IOS XE) the same row stays a train its rebuilds may belong to, and a bound in
-// Cisco's own notation ("9.1.7(9)") is still read by its train under both.
+// Cisco's parenthesis notation that reaches it unrestated ("9.1.7(9)") is still read by its train under both.
 func TestNetworkOS_ASAExactReleaseIsNoTrain(t *testing.T) {
 	t.Parallel()
 	row := VersionRange{StartIncl: "9.16.4", EndIncl: "9.16.4"}
@@ -172,5 +175,40 @@ func TestNetworkOS_ASAExactReleaseIsNoTrain(t *testing.T) {
 		if got := dottedDecide(c.t, c.r, true, c.ver, c.padded); got != c.want {
 			t.Errorf("%s against exact %s (padded %v): %v, want %v", c.ver, c.r.StartIncl, c.padded, got, c.want)
 		}
+	}
+}
+
+// Only a cisco-asa row's bounds are restated, and the entry the caller holds is never changed: classic IOS keeps NVD's text.
+func TestNetworkOS_ASABoundsOnlyForASA(t *testing.T) {
+	t.Parallel()
+	vulns := loadGolden(t, "testdata/kev-nvd-os-rows.json")
+	vulns = append(vulns, Vuln{CVE: "CVE-0000-0001", Affected: []Affected{{CPE: "cpe:2.3:o:cisco:ios:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "15.0", EndExcl: `15.2\(4\)m3`}}}})
+	got := withASABounds(vulns)
+	for i, v := range got {
+		for j, af := range v.Affected {
+			orig := vulns[i].Affected[j].Range
+			asa := strings.Contains(af.CPE, ":adaptive_security_appliance_software:")
+			if !asa && af.Range != orig {
+				t.Errorf("%s %s: %+v became %+v", v.CVE, af.CPE, orig, af.Range)
+			}
+			if asa && strings.Contains(af.Range.StartIncl+af.Range.StartExcl+af.Range.EndIncl+af.Range.EndExcl, "(") {
+				t.Errorf("%s: bound left unrestated %+v", v.CVE, af.Range)
+			}
+			if strings.Contains(orig.EndExcl+orig.EndIncl, "(") != (af.Range != orig) && asa {
+				t.Errorf("%s: only a parenthesis bound changes: %+v -> %+v", v.CVE, orig, af.Range)
+			}
+		}
+	}
+	if vulns[3].CVE != "CVE-2016-6366" || vulns[4].CVE != "CVE-2016-6367" {
+		t.Fatalf("fixture order: %s %s", vulns[3].CVE, vulns[4].CVE)
+	}
+	if !strings.Contains(vulns[3].Affected[2].Range.EndExcl, `\(`) || !strings.Contains(vulns[4].Affected[0].Range.EndExcl, `\(`) {
+		t.Error("the caller's entries must stay as given")
+	}
+	// a finding opened on 9.1(7)4 is proved gone once the device states 9.1(7)9, the fix (the same bounds as the match read)
+	a := snmpDevice("d", "Cisco ASA 9.1(7)9")
+	res := MatchAsset(a, vulns, map[string]bool{"CVE-2016-6366": true}, time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC))
+	if !slices.ContainsFunc(res.NotAffected, func(m Match) bool { return m.CVE == "CVE-2016-6366" }) {
+		t.Errorf("CVE-2016-6366 on 9.1(7)9 is not proved gone: %+v", res.NotAffected)
 	}
 }

@@ -31,3 +31,31 @@ func TestASARelease(t *testing.T) {
 		}
 	}
 }
+
+// NVD writes some ASA bounds in Cisco's parenthesis notation (CVE-2016-6366 "before 9.1.7\(9\)", CVE-2016-6367 "before 8.4\(3\)"):
+// each is the dotted release it names; a plain dotted bound and any other text are read as given.
+func TestASABound(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		in, want string
+		ok       bool
+	}{
+		{`9.1.7\(9\)`, "9.1.7.9", true},
+		{`9.2.4\(14\)`, "9.2.4.14", true},
+		{`9.4.3\(8\)`, "9.4.3.8", true},
+		{`8.4\(3\)`, "8.4.3", true},
+		{`9.5\(3\)`, "9.5.3", true},
+		{"9.1(7.9)", "9.1.7.9", true},
+		{"9.16(4)57", "9.16.4.57", true},
+		{"9.16.4.85", "", false},
+		{"9.1", "", false},
+		{`15.2\(4\)m3`, "", false}, // classic IOS: not an ASA release
+		{`9.1.7\(9\)a`, "", false},
+		{"", "", false},
+	} {
+		got, ok := ASABound(c.in)
+		if got != c.want || ok != c.ok {
+			t.Errorf("ASABound(%q) = %q, %v; want %q, %v", c.in, got, ok, c.want, c.ok)
+		}
+	}
+}

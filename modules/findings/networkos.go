@@ -111,6 +111,58 @@ func (d osRow) version(text string) (string, bool) {
 // cpe23 is the row's NVD product as a CPE of any version: the identity PR 1's NVD path (viaNVD, rowVendors) reads.
 func (d osRow) cpe23() string { return "cpe:2.3:" + d.CPE + ":*:*:*:*:*:*:*:*" }
 
+// withASABounds is vulns with every NVD range bound of a cisco-asa row's product that NVD writes in Cisco's parenthesis notation
+// ("before 9.1.7\(9\)", CVE-2016-6366; "before 8.4\(3\)", CVE-2016-6367) restated as the dotted release it names
+// (versionscheme.ASABound), so the match and the closing gate order it like every other bound of the product. vulns itself is never
+// changed: an entry with such a bound is copied, and vulns comes back as given when none has one. Rows of any other product are left
+// alone.
+func withASABounds(vulns []Vuln) []Vuln {
+	var out []Vuln
+	for i, v := range vulns {
+		var aff []Affected
+		for j, af := range v.Affected {
+			r, ok := asaRange(af)
+			if !ok {
+				continue
+			}
+			if aff == nil {
+				aff = slices.Clone(v.Affected)
+			}
+			aff[j].Range = r
+		}
+		if aff == nil {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(vulns)
+		}
+		out[i].Affected = aff
+	}
+	if out == nil {
+		return vulns
+	}
+	return out
+}
+
+// asaRange is the range of row af with its bounds in Cisco's parenthesis notation restated (withASABounds); ok is false when the row
+// is not of a cisco-asa product or has no such bound.
+func asaRange(af Affected) (VersionRange, bool) {
+	r := af.Range
+	if !strings.Contains(r.StartIncl+r.StartExcl+r.EndIncl+r.EndExcl, "(") {
+		return r, false
+	}
+	if c, err := af.cpe(); err != nil || osScheme(c) != schemeASA {
+		return r, false
+	}
+	changed := false
+	for _, b := range []*string{&r.StartIncl, &r.StartExcl, &r.EndIncl, &r.EndExcl} {
+		if d, ok := versionscheme.ASABound(*b); ok {
+			*b, changed = d, true
+		}
+	}
+	return r, changed
+}
+
 // dottedLike says whether scheme s compares as dotted (dotted, cisco-asa).
 func dottedLike(s string) bool { return s == schemeDotted || s == schemeASA }
 

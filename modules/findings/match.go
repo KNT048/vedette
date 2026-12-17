@@ -1051,6 +1051,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	if winList == nil {
 		winList = vulns
 	}
+	vulns = withASABounds(vulns) // every reader of an entry's rows below (the match, the closing gate) reads the same bounds
 	var sws []Software
 	var infos []swInfo
 	var keys [][]string

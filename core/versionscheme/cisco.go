@@ -1,6 +1,9 @@
 package versionscheme
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // A network device states its release in the notation of its own command line, which is not always the one its vendor's advisories
 // and NVD compare. Cisco ASA software prints "9.16(4)57" (release train 9.16, maintenance release 4, interim build 57; "show
@@ -25,4 +28,26 @@ func ASARelease(s string) (string, bool) {
 		out += "." + m[4]
 	}
 	return out, true
+}
+
+// asaBound is an ASA release as NVD sometimes writes a range bound in Cisco's parenthesis notation, after its CPE escaping is
+// removed: the interim build in parentheses after three numbers ("9.1.7(9)": CVE-2016-6366), or the interim written inside the
+// parentheses ("9.1(7.9)").
+var asaBound = regexp.MustCompile(`^([0-9]{1,2})\.([0-9]{1,2})(?:\.([0-9]{1,3})\(([0-9]{1,4})\)|\(([0-9]{1,3})\.([0-9]{1,4})\))$`)
+
+// ASABound restates an ASA range bound NVD writes in Cisco's parenthesis notation as the dotted release it names: "9.1.7\(9\)" and
+// "9.1(7.9)" are 9.1.7.9, "8.4\(3\)" is 8.4.3 (the device's own notation, ASARelease). ok is false, and the bound is to be read as
+// given, for any other text, a plain dotted bound ("9.16.4.85") too.
+func ASABound(s string) (string, bool) {
+	if !strings.Contains(s, "(") {
+		return "", false
+	}
+	u := strings.ReplaceAll(strings.TrimSpace(s), `\`, "")
+	if m := asaBound.FindStringSubmatch(u); m != nil {
+		if m[3] != "" {
+			return m[1] + "." + m[2] + "." + m[3] + "." + m[4], true
+		}
+		return m[1] + "." + m[2] + "." + m[5] + "." + m[6], true
+	}
+	return ASARelease(u)
 }

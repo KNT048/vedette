@@ -1056,7 +1056,7 @@ CREATE TABLE inv_os_floor (
 
 CREATE TABLE inv_says (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
-    kind       TEXT NOT NULL CHECK (kind IN ('sysdescr', 'sysobjid', 'lldp', 'cdp', 'mdns')),
+    kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 20 AND kind NOT GLOB '*[^a-z0-9]*'),
     text_hash  TEXT NOT NULL CHECK (length(text_hash) = 64),
     role       TEXT NOT NULL CHECK (role IN ('snmp', 'passive')),
     mac        TEXT NOT NULL DEFAULT '' CHECK (length(mac) <= 17),
@@ -1068,7 +1068,7 @@ CREATE TABLE inv_says (
 
 CREATE TABLE inv_recog (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
-    kind       TEXT NOT NULL CHECK (kind IN ('sysdescr', 'sysobjid', 'lldp', 'cdp', 'mdns', 'dhcp60')),
+    kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 20 AND kind NOT GLOB '*[^a-z0-9]*'),
     field      TEXT NOT NULL CHECK (field IN ('vendor', 'model', 'os', 'hint')),
     value      TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 200),
     mac        TEXT NOT NULL DEFAULT '' CHECK (length(mac) <= 17),

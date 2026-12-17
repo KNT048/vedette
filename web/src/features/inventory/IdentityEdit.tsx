@@ -143,7 +143,7 @@ export function OsValue({ d, out, can }: { d: DeviceDetail; out: IdentityOutcome
 }
 
 /** The result of this dialog's save, for its footer: what the box answered the save did. */
-export function useSaved(out: IdentityOutcome) {
+function useSaved(out: IdentityOutcome) {
   const { t } = useTranslation('inventory')
   const words = useIdentityWords(out)
   const [seq, setSeq] = useState<number | null>(null)

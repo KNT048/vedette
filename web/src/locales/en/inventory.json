@@ -1836,7 +1836,7 @@
     "familyOnly": "A system without a version is shown for information only: saved as your OS it would replace what the device itself states later.",
     "tick": "Confirm the {{field}}",
     "switchError": "Could not read whether suggestions from what devices say about themselves are on.",
-    "confirm": "Confirm",
+    "confirm": "Confirm suggestion",
     "editFirst": "Edit first",
     "notThis": "Not this",
     "confirmed": "Confirmed: {{what}}.",

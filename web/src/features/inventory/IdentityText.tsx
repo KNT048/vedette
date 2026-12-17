@@ -8,9 +8,27 @@ import { api } from '@/lib/api'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import type { DeviceDetail } from './types'
 import type { IdentityOutcome } from './identityOutcome'
-import { useSaved } from './IdentityEdit'
+import { changedFindings } from './identityOutcome'
+import { useOutcomeWords } from '@/components/common/ActionResult'
+import { TextLink } from '@/components/common/TextLink'
+import type { DialogResult } from '@/components/ui/dialog'
 
 export type TextField = 'vendor' | 'model'
+
+/** What the dialog says once the save is done: what the box answered the match in the request did to the findings (the shared words of
+ *  every identity change), else "Saved". */
+function useSaved(out: IdentityOutcome) {
+  const { t } = useTranslation('inventory')
+  const say = useOutcomeWords()
+  const [seq, setSeq] = useState<number | null>(null)
+  const r = seq !== null && out.result?.seq === seq ? out.result : null
+  const said = r ? say.result(r.outcome, { said: r.lead, device: out.device, here: true }) : null
+  const result: DialogResult | null = seq === null ? null : !r || !said ? { text: t('identity.saved'), tone: 'ok' } : {
+    text: <>{said.text}{changedFindings(r) ? <> <TextLink to="?tab=findings">{t('identity.result.see')}</TextLink></> : null}</>,
+    tone: said.tone,
+  }
+  return { saved: seq !== null, result, onSaved: setSeq }
+}
 
 const bad = (v: string) => v.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(v)
 

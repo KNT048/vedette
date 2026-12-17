@@ -30,7 +30,7 @@ describe('a suggestion on the device page', () => {
     // the maker is a nmap-read value of this device: a source holds the field, so it is not offered
     expect(within(c).queryByTestId('suggestion-vendor')).toBeNull()
     expect(within(c).getByTestId('suggestion-model')).toHaveTextContent('Catalyst 2960')
-    for (const name of ['Confirm', 'Edit first', 'Not this']) expect(within(c).getByRole('button', { name })).toBeEnabled()
+    for (const name of ['Confirm suggestion', 'Edit first', 'Not this']) expect(within(c).getByRole('button', { name })).toBeEnabled()
     // nothing is saved: the device's own OS row still reads nothing
     expect(assetsStore.get().find((a) => a.id === ID)!.os ?? null).toBeNull()
     expect(screen.getByTestId('device-kind')).toHaveTextContent('Unknown')
@@ -48,7 +48,7 @@ describe('a suggestion on the device page', () => {
     suggest(snmp({ type: 'switch' }))
     renderApp(`/devices/${ID}`, { role: 'admin' })
     const user = userEvent.setup()
-    await user.click(within(await card()).getByRole('button', { name: 'Confirm' }))
+    await user.click(within(await card()).getByRole('button', { name: 'Confirm suggestion' }))
     await vi.waitFor(() => expect(screen.queryByTestId('suggestion-sysdescr')).toBeNull(), T)
     const a = assetsStore.get().find((x) => x.id === ID)!
     expect(a.os?.value).toBe('Cisco IOS 15.0(2)SE11')
@@ -65,7 +65,7 @@ describe('a suggestion on the device page', () => {
     const user = userEvent.setup()
     const c = await card()
     await user.click(within(c).getByRole('checkbox', { name: 'Confirm the Type' }))
-    await user.click(within(c).getByRole('button', { name: 'Confirm' }))
+    await user.click(within(c).getByRole('button', { name: 'Confirm suggestion' }))
     await vi.waitFor(() => expect(assetsStore.get().find((x) => x.id === ID)!.os?.value).toBe('Cisco IOS 15.0(2)SE11'), T)
     expect(assetsStore.get().find((x) => x.id === ID)!.kind).toBe('unknown') // the type was unticked: nothing was saved for it
     // what was left is still offered, as its own suggestion of the one value
@@ -80,7 +80,7 @@ describe('a suggestion on the device page', () => {
     suggest(snmp({ os: undefined, os_confirmable: undefined, vendor: 'Fortinet, Inc.', model: 'FortiGate 60F', source_kind: 'sysobjid', id: 'sysobjid' }))
     renderApp(`/devices/${ID}`, { role: 'admin' })
     const user = userEvent.setup()
-    await user.click(within(await card('sysobjid')).getByRole('button', { name: 'Confirm' }))
+    await user.click(within(await card('sysobjid')).getByRole('button', { name: 'Confirm suggestion' }))
     await vi.waitFor(() => expect(screen.queryByTestId('suggestion-sysobjid')).toBeNull(), T)
     const a = assetsStore.get().find((x) => x.id === ID)!
     expect([a.vendor?.value, a.vendor?.source, a.model?.value, a.model?.source]).toEqual(['Fortinet, Inc.', 'manual', 'FortiGate 60F', 'manual'])
@@ -95,7 +95,7 @@ describe('a suggestion on the device page', () => {
     const c = await card()
     expect(within(c).getByTestId('suggestion-os')).toHaveTextContent('Linux')
     expect(within(c).queryByRole('checkbox')).toBeNull()
-    expect(within(c).queryByRole('button', { name: 'Confirm' })).toBeNull()
+    expect(within(c).queryByRole('button', { name: 'Confirm suggestion' })).toBeNull()
     expect(c).toHaveTextContent('shown for information only')
   })
 
@@ -152,7 +152,7 @@ describe('a suggestion on the device page', () => {
     suggest(snmp())
     renderApp(`/devices/${ID}`, { role: 'viewer' })
     const c = await card()
-    for (const name of ['Confirm', 'Edit first', 'Not this']) expect(within(c).getByRole('button', { name })).toBeDisabled()
+    for (const name of ['Confirm suggestion', 'Edit first', 'Not this']) expect(within(c).getByRole('button', { name })).toBeDisabled()
   })
 
   it('a suggestion of the maker and model alone is confirmable too', async () => {
@@ -161,7 +161,7 @@ describe('a suggestion on the device page', () => {
     renderApp(`/devices/${ID}`, { role: 'admin' })
     const c = await card('dhcp60')
     expect(c).toHaveTextContent('HL-L2321D')
-    expect(within(c).getByRole('button', { name: 'Confirm' })).toBeEnabled()
+    expect(within(c).getByRole('button', { name: 'Confirm suggestion' })).toBeEnabled()
     expect(within(c).getByRole('button', { name: 'Not this' })).toBeEnabled()
   })
 })

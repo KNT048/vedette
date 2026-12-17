@@ -3,14 +3,14 @@
 -- observation: no table below is read by findings, matching, scan policy, the device's kind or exposure; the device page reads them
 -- to offer a person a suggestion, which the person confirms through the ordinary correction of a device (INV-41).
 
--- inv_says: one row per text a device said. kind is a core/observe SaysKind, role the part of the system that sent it (the kind is
+-- inv_says: one row per text a device said. kind is a core/observe SaysKind (a short lower-case word here, the list in Go), role the part of the system that sent it (the kind is
 -- bound to it), mac the card the text came from ('' for an SNMP answer), text_hash the SHA-256 of the text, text the text itself
 -- (shorter than 200 bytes, cleaned, serial numbers and locations dropped; the DHCP vendor class is read and never kept here). At most two rows
 -- per (device, kind); a row not heard for 30 days is deleted. A device's merge moves its rows, a split gives a card's rows back
 -- with the card.
 CREATE TABLE inv_says (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
-    kind       TEXT NOT NULL CHECK (kind IN ('sysdescr', 'sysobjid', 'lldp', 'cdp', 'mdns')),
+    kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 20 AND kind NOT GLOB '*[^a-z0-9]*'),
     text_hash  TEXT NOT NULL CHECK (length(text_hash) = 64),
     role       TEXT NOT NULL CHECK (role IN ('snmp', 'passive')),
     mac        TEXT NOT NULL DEFAULT '' CHECK (length(mac) <= 17),
@@ -26,7 +26,7 @@ CREATE TABLE inv_says (
 -- knows which device it goes with). Replaced when the text of its kind changes, removed with it; never older than 30 days.
 CREATE TABLE inv_recog (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
-    kind       TEXT NOT NULL CHECK (kind IN ('sysdescr', 'sysobjid', 'lldp', 'cdp', 'mdns', 'dhcp60')),
+    kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 20 AND kind NOT GLOB '*[^a-z0-9]*'),
     field      TEXT NOT NULL CHECK (field IN ('vendor', 'model', 'os', 'hint')),
     value      TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 200),
     mac        TEXT NOT NULL DEFAULT '' CHECK (length(mac) <= 17),

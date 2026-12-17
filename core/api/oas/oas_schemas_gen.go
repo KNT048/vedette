@@ -171849,6 +171849,9 @@ func (s *InventoryGetInventoryDevicesIDOKRiskCode) UnmarshalText(data []byte) er
 type InventoryGetInventoryDevicesIDOKSuggestionsItem struct {
 	// How sure the fingerprint is; the page says "Possibly" under 0.9.
 	Certainty float64 `json:"certainty"`
+	// The product line the text names ("FortiGate"), shown as "Product line": information only, never sent
+	// by Confirm; left out when the device's maker, model or system already names it.
+	Family OptString `json:"family"`
 	// When the text was heard; never older than 30 days.
 	HeardAt time.Time `json:"heard_at"`
 	// The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from.
@@ -171863,7 +171866,8 @@ type InventoryGetInventoryDevicesIDOKSuggestionsItem struct {
 	// information: saved as a person's OS it would replace what the device itself states later (INV-41).
 	OsConfirmable OptBool `json:"os_confirmable"`
 	// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it
-	// announced), dhcp60 (its DHCP vendor class). The page says it in words.
+	// announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page,
+	// its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
 	SourceKind InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind `json:"source_kind"`
 	// A device type id ("printer"), read from what the text says of the hardware only; Confirm sends it as
 	// PATCH kind, as the type editor does; only present while the device has no type.
@@ -171876,6 +171880,11 @@ type InventoryGetInventoryDevicesIDOKSuggestionsItem struct {
 // GetCertainty returns the value of Certainty.
 func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetCertainty() float64 {
 	return s.Certainty
+}
+
+// GetFamily returns the value of Family.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetFamily() OptString {
+	return s.Family
 }
 
 // GetHeardAt returns the value of HeardAt.
@@ -171923,6 +171932,11 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetCertainty(val float
 	s.Certainty = val
 }
 
+// SetFamily sets the value of Family.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetFamily(val OptString) {
+	s.Family = val
+}
+
 // SetHeardAt sets the value of HeardAt.
 func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetHeardAt(val time.Time) {
 	s.HeardAt = val
@@ -171967,12 +171981,15 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetVendor(val OptStrin
 type InventoryGetInventoryDevicesIDOKSuggestionsItemID string
 
 const (
-	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysdescr InventoryGetInventoryDevicesIDOKSuggestionsItemID = "sysdescr"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysobjid InventoryGetInventoryDevicesIDOKSuggestionsItemID = "sysobjid"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemIDMdns     InventoryGetInventoryDevicesIDOKSuggestionsItemID = "mdns"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp     InventoryGetInventoryDevicesIDOKSuggestionsItemID = "lldp"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp      InventoryGetInventoryDevicesIDOKSuggestionsItemID = "cdp"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60   InventoryGetInventoryDevicesIDOKSuggestionsItemID = "dhcp60"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysdescr   InventoryGetInventoryDevicesIDOKSuggestionsItemID = "sysdescr"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSysobjid   InventoryGetInventoryDevicesIDOKSuggestionsItemID = "sysobjid"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDMdns       InventoryGetInventoryDevicesIDOKSuggestionsItemID = "mdns"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp       InventoryGetInventoryDevicesIDOKSuggestionsItemID = "lldp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp        InventoryGetInventoryDevicesIDOKSuggestionsItemID = "cdp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60     InventoryGetInventoryDevicesIDOKSuggestionsItemID = "dhcp60"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httpserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httprealm"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "rtspserver"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemID values.
@@ -171984,6 +172001,9 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemID) AllValues() []Inventory
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver,
 	}
 }
 
@@ -172001,6 +172021,12 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) MarshalText() ([]byte
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -172028,22 +172054,35 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data [
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60
 		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
 // Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it
-// announced), dhcp60 (its DHCP vendor class). The page says it in words.
+// announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page,
+// its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
 type InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind string
 
 const (
-	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysdescr InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "sysdescr"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysobjid InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "sysobjid"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindMdns     InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "mdns"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp     InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "lldp"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp      InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "cdp"
-	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60   InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "dhcp60"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysdescr   InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "sysdescr"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSysobjid   InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "sysobjid"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindMdns       InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "mdns"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp       InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "lldp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp        InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "cdp"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60     InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "dhcp60"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httpserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httprealm"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "rtspserver"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind values.
@@ -172055,6 +172094,9 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) AllValues() []I
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver,
 	}
 }
 
@@ -172072,6 +172114,12 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) MarshalText()
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -172098,6 +172146,15 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) UnmarshalTex
 		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -185313,12 +185370,15 @@ func (s *InventoryPostInventoryDevicesIDSplitReq) SetAddress(val string) {
 type InventoryPostInventoryDevicesIDSuggestionsKindDismissKind string
 
 const (
-	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysdescr InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "sysdescr"
-	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysobjid InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "sysobjid"
-	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindMdns     InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "mdns"
-	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp     InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "lldp"
-	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp      InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "cdp"
-	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60   InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "dhcp60"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysdescr   InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "sysdescr"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSysobjid   InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "sysobjid"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindMdns       InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "mdns"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp       InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "lldp"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp        InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "cdp"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60     InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "dhcp60"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httpserver"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm  InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httprealm"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "rtspserver"
 )
 
 // AllValues returns all InventoryPostInventoryDevicesIDSuggestionsKindDismissKind values.
@@ -185330,6 +185390,9 @@ func (InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) AllValues() []I
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver,
 	}
 }
 
@@ -185347,6 +185410,12 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) MarshalText()
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp:
 		return []byte(s), nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -185373,6 +185442,15 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) UnmarshalTex
 		return nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60:
 		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

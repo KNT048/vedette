@@ -94479,6 +94479,36 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Family.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     200,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "family",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.ID.Validate(); err != nil {
 			return err
 		}
@@ -94640,6 +94670,12 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) Validate() error {
 		return nil
 	case "dhcp60":
 		return nil
+	case "httpserver":
+		return nil
+	case "httprealm":
+		return nil
+	case "rtspserver":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -94658,6 +94694,12 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) Validate() er
 	case "cdp":
 		return nil
 	case "dhcp60":
+		return nil
+	case "httpserver":
+		return nil
+	case "httprealm":
+		return nil
+	case "rtspserver":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -101869,6 +101911,12 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) Validate() er
 	case "cdp":
 		return nil
 	case "dhcp60":
+		return nil
+	case "httpserver":
+		return nil
+	case "httprealm":
+		return nil
+	case "rtspserver":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

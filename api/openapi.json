@@ -75264,7 +75264,10 @@
                               "mdns",
                               "lldp",
                               "cdp",
-                              "dhcp60"
+                              "dhcp60",
+                              "httpserver",
+                              "httprealm",
+                              "rtspserver"
                             ],
                             "description": "The key of \"Not this\" (POST …/suggestions/{id}/dismiss): the kind of text it was read from"
                           },
@@ -75276,9 +75279,12 @@
                               "mdns",
                               "lldp",
                               "cdp",
-                              "dhcp60"
+                              "dhcp60",
+                              "httpserver",
+                              "httprealm",
+                              "rtspserver"
                             ],
-                            "description": "Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it announced), dhcp60 (its DHCP vendor class). The page says it in words"
+                            "description": "Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words"
                           },
                           "heard_at": {
                             "type": "string",
@@ -75315,6 +75321,11 @@
                             "description": "A device type id (\"printer\"), read from what the text says of the hardware only; Confirm sends it as PATCH kind, as the type editor does; only present while the device has no type",
                             "type": "string",
                             "maxLength": 40
+                          },
+                          "family": {
+                            "description": "The product line the text names (\"FortiGate\"), shown as \"Product line\": information only, never sent by Confirm; left out when the device's maker, model or system already names it",
+                            "type": "string",
+                            "maxLength": 200
                           }
                         },
                         "required": [
@@ -77616,7 +77627,10 @@
                 "mdns",
                 "lldp",
                 "cdp",
-                "dhcp60"
+                "dhcp60",
+                "httpserver",
+                "httprealm",
+                "rtspserver"
               ]
             }
           }

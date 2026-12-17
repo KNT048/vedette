@@ -124,6 +124,13 @@ func (d *deriver) read(k observe.SaysKind, oid, text string) derived {
 			r.res, r.ok = d.set.ReadFile(recog.MDNSDeviceInfo, text)
 		case observe.SaysDHCPVendor:
 			r.res, r.ok = d.set.ReadFile(recog.DHCPVendorClass, text)
+		case observe.SaysHTTPServer:
+			r.res, r.ok = d.set.ReadFile(recog.HTTPServers, text)
+		case observe.SaysHTTPRealm:
+			r.res, r.ok = d.set.ReadFile(recog.HTTPWWWAuth, text)
+			r.res, r.ok = realmResult(r.res, r.ok)
+		case observe.SaysRTSPServer:
+			r.res, r.ok = d.set.ReadFile(recog.RTSPServers, text)
 		}
 	}
 	d.memo[key] = r
@@ -142,6 +149,32 @@ func (d *deriver) maker(oid string) derived {
 	}
 	d.memo[key] = r
 	return r
+}
+
+// oidRow reads the object id's rows of sysobjid.tsv (product line, model), remembered like any read.
+func (d *deriver) oidRow(oid string) derived {
+	key := memoKey("oidrow", oid)
+	if r, ok := d.memo[key]; ok {
+		return r
+	}
+	var r derived
+	if d.set != nil {
+		r.res, r.ok = d.set.ReadOID(oid)
+	}
+	d.memo[key] = r
+	return r
+}
+
+// realmShapeRE is what a model read from a sign-in prompt must look like: the prompt is free text a person (or a maker) typed, so a
+// capture of it is a model only when it is one short token with a digit in it ("DCS-930L"); a phrase ("DCS-Kitchen Camera John") is not.
+var realmShapeRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/+()-]{1,31}$`)
+
+// realmResult keeps of a sign-in prompt's reading only values of a plain shape: a model that has none is dropped.
+func realmResult(r recog.Result, ok bool) (recog.Result, bool) {
+	if r.Model != "" && (!realmShapeRE.MatchString(r.Model) || !digitRE.MatchString(r.Model)) {
+		r.Model = ""
+	}
+	return r, ok && !r.Empty()
 }
 
 // deriveOne reads a single text (a DHCP vendor class: read, never kept).
@@ -169,6 +202,9 @@ func merge(a, b recog.Result) recog.Result {
 	}
 	if a.Hint == "" {
 		a.Hint = b.Hint
+	}
+	if a.Family == "" {
+		a.Family = b.Family
 	}
 	return a
 }
@@ -203,12 +239,11 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 		return out
 	}
 	type reading struct {
-		kind     observe.SaysKind
-		res      recog.Result
-		textAt   string
-		mac      string
-		present  bool
-		vendorFP string // the fingerprint of the maker when it is not the reading's own (an enterprise number)
+		kind    observe.SaysKind
+		res     recog.Result
+		textAt  string
+		mac     string
+		present bool
 	}
 	var out []reading
 	if kinds[observe.SaysSysDescr] || kinds[observe.SaysSysObjID] { // the SNMP pair: the description read with the object id; the object id's own maker
@@ -230,11 +265,14 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 				r := d.read(observe.SaysSysObjID, oidText, "")
 				obj.res = r.res
 			}
+			if row := d.oidRow(oidText); row.ok { // the table's product line and model for this object id
+				obj.res = fillFrom(obj.res, row.res)
+			}
 			if m := d.maker(oidText); m.ok && obj.res.Vendor == "" {
-				obj.res.Vendor, obj.vendorFP = m.res.Vendor, m.res.ID
-				obj.res.Certainty = m.res.Certainty
+				obj.res.Vendor = m.res.Vendor
+				obj.res.With("vendor", m.res.ID, m.res.Certainty)
 				if obj.res.ID == "" {
-					obj.res.ID = m.res.ID
+					obj.res.ID, obj.res.Certainty = m.res.ID, m.res.Certainty
 				}
 			}
 		}
@@ -267,6 +305,23 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 		}
 		out = append(out, rd)
 	}
+	for _, k := range []observe.SaysKind{observe.SaysHTTPServer, observe.SaysRTSPServer} { // the Server lines of the box's own scan: the newest result of each field wins
+		if !kinds[k] {
+			continue
+		}
+		rd := reading{kind: k}
+		for _, r := range of(k) {
+			x := d.read(k, "", r.text)
+			if !x.ok {
+				continue
+			}
+			if !rd.present {
+				rd.present, rd.textAt = true, r.lastSeen
+			}
+			rd.res = merge(rd.res, x.res)
+		}
+		out = append(out, rd)
+	}
 	derivedAt := s.now()
 	for _, r := range out {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_recog WHERE asset_id = ? AND kind = ?`, id, string(r.kind)); err != nil {
@@ -275,12 +330,9 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 		if !r.present || r.res.Empty() {
 			continue
 		}
-		for _, f := range [][2]string{{"vendor", r.res.Vendor}, {"model", r.res.Model}, {"os", r.res.OS}, {"hint", r.res.Hint}} {
-			if f[1] == "" {
-				continue
-			}
+		for _, f := range resultFields(r.res) {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog (asset_id, kind, field, value, mac, fp, certainty, text_at, derived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				id, string(r.kind), f[0], f[1], r.mac, fpOf(r.res.ID, r.vendorFP, f[0]), r.res.Certainty, r.textAt, derivedAt); err != nil {
+				id, string(r.kind), f[0], f[1], r.mac, r.res.FP(f[0]), r.res.Cert(f[0]), r.textAt, derivedAt); err != nil {
 				return fmt.Errorf("inventory: keep a reading: %w", err)
 			}
 		}
@@ -288,30 +340,60 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 	return nil
 }
 
-// fpOf is the fingerprint a field was read by: the maker read from an enterprise number has its own.
-func fpOf(own, vendorFP, field string) string {
-	if field == "vendor" && vendorFP != "" {
-		return vendorFP
+// fillFrom gives a the fields of b that a has not, each with the row and certainty that read it.
+func fillFrom(a, b recog.Result) recog.Result {
+	has := map[string]bool{}
+	for _, f := range resultFields(a) {
+		has[f[0]] = true
 	}
-	return own
+	for _, f := range resultFields(b) {
+		if has[f[0]] {
+			continue
+		}
+		switch f[0] {
+		case "vendor":
+			a.Vendor = f[1]
+		case "model":
+			a.Model = f[1]
+		case "family":
+			a.Family = f[1]
+		case "os":
+			a.OS = f[1]
+		case "hint":
+			a.Hint = f[1]
+		}
+		a.With(f[0], b.FP(f[0]), b.Cert(f[0]))
+	}
+	if a.ID == "" {
+		a.ID, a.Certainty = b.ID, b.Certainty
+	}
+	return a
 }
 
-// putDerivedOnly keeps what a DHCP vendor class said (the text itself is dropped): the reading of the device's kind dhcp60 is
-// replaced when the new text gives a result.
+// resultFields lists the non-empty fields of a result, in the order the table keeps them.
+func resultFields(r recog.Result) [][2]string {
+	var out [][2]string
+	for _, f := range [][2]string{{"vendor", r.Vendor}, {"model", r.Model}, {"os", r.OS}, {"hint", r.Hint}, {"family", r.Family}} {
+		if f[1] != "" {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// putDerivedOnly keeps what a text that is read and never kept said (a DHCP vendor class, a web page's sign-in prompt): the reading
+// of the device's kind is replaced when the new text gives a result.
 func (s *Service) putDerivedOnly(ctx context.Context, tx *sql.Tx, id string, it saysItem) error {
 	if it.derived == nil || !it.derived.ok || it.derived.res.Empty() {
 		return nil
 	}
 	r := it.derived.res
-	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_recog WHERE asset_id = ? AND kind = 'dhcp60'`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_recog WHERE asset_id = ? AND kind = ?`, id, string(it.Kind)); err != nil {
 		return fmt.Errorf("inventory: replace a reading: %w", err)
 	}
-	for _, f := range [][2]string{{"vendor", r.Vendor}, {"model", r.Model}, {"os", r.OS}, {"hint", r.Hint}} {
-		if f[1] == "" {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog (asset_id, kind, field, value, mac, fp, certainty, text_at, derived_at) VALUES (?, 'dhcp60', ?, ?, ?, ?, ?, ?, ?)`,
-			id, f[0], f[1], it.MAC, r.ID, r.Certainty, it.heardAt, s.now()); err != nil {
+	for _, f := range resultFields(r) {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog (asset_id, kind, field, value, mac, fp, certainty, text_at, derived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, string(it.Kind), f[0], f[1], it.MAC, r.FP(f[0]), r.Cert(f[0]), it.heardAt, s.now()); err != nil {
 			return fmt.Errorf("inventory: keep a reading: %w", err)
 		}
 	}
@@ -421,9 +503,57 @@ type Suggestion struct {
 	// stand for what the device itself states later (INV-41: a person\'s OS replaces the OS its agent, SNMP answer and LLDP say).
 	OSConfirmable bool   `json:"os_confirmable,omitempty"`
 	Type          string `json:"type,omitempty"` // a device type id: "looks like a printer", never the device's type
+	// Family is the product line the text names ("FortiGate"): information only, never offered for Confirm, and left out when the
+	// device's maker, model or system already names it.
+	Family string `json:"family,omitempty"`
 }
 
-var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "dhcp60"}
+var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "httpserver", "rtspserver", "httprealm", "dhcp60"}
+
+var nonAlnumRE = regexp.MustCompile(`[^a-z0-9]+`)
+
+func normText(s string) string { return nonAlnumRE.ReplaceAllString(strings.ToLower(s), "") }
+
+// suggestedOSVersionRE splits "PAN-OS 10.1.14-h6" into the name and the version (the last space-separated token that begins with a digit).
+var suggestedOSVersionRE = regexp.MustCompile(`^(.*\S)\s+([0-9][^\s]*)$`)
+
+// osDisagree says two kinds of text name the same system at different versions: the suggestion then offers none (which of them is
+// right is not known, and a person should not be handed either as a statement).
+func osDisagree(byKind map[string][]suggestionRow) bool {
+	versions := map[string]map[string]bool{}
+	for _, rows := range byKind {
+		for _, r := range rows {
+			if r.field != "os" {
+				continue
+			}
+			if m := suggestedOSVersionRE.FindStringSubmatch(r.value); m != nil {
+				n := normText(m[1])
+				if versions[n] == nil {
+					versions[n] = map[string]bool{}
+				}
+				versions[n][m[2]] = true
+			}
+		}
+	}
+	for _, v := range versions {
+		if len(v) > 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// weakModel says a model row is a guess from a table of object ids (not stated by the device's own text): it is below "Likely" and
+// its fingerprint is a table row.
+func weakModel(r suggestionRow) bool {
+	return r.field == "model" && strings.HasPrefix(r.fp, "oid:") && r.certainty < 0.9
+}
+
+type suggestionRow struct {
+	field, value, fp string
+	certainty        float64
+	textAt           string
+}
 
 // suggestionsOf is the suggestions to show on the page of device a (osc: the OS a person set, nil when none).
 func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc *OSCorrection) ([]Suggestion, error) {
@@ -445,12 +575,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read the suggestions: %w", err)
 	}
-	type fieldRow struct {
-		field, value string
-		certainty    float64
-		textAt       string
-	}
-	byKind := map[string][]fieldRow{}
+	byKind := map[string][]suggestionRow{}
 	for rows.Next() {
 		var kind, field, value, fp, at string
 		var c float64
@@ -461,7 +586,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 		if set.Denied(fp) {
 			continue
 		}
-		byKind[kind] = append(byKind[kind], fieldRow{field, value, c, at})
+		byKind[kind] = append(byKind[kind], suggestionRow{field, value, fp, c, at})
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, fmt.Errorf("inventory: read the suggestions: %w", err)
@@ -473,6 +598,19 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 	if err != nil {
 		return nil, err
 	}
+	disagree := osDisagree(byKind)
+	statedModels := func(except string) map[string]bool { // the models the other texts of the device name
+		m := map[string]bool{}
+		for k, rows := range byKind {
+			for _, r := range rows {
+				if k != except && r.field == "model" && !weakModel(r) {
+					m[normText(r.value)] = true
+				}
+			}
+		}
+		return m
+	}
+	named := normText(deviceNames(a, osc))
 	out := []Suggestion{}
 	for _, kind := range suggestionOrder {
 		sg := Suggestion{ID: kind, SourceKind: kind, Certainty: 1}
@@ -480,6 +618,17 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 		for _, r := range byKind[kind] {
 			if held[r.field] || dismissed[[2]string{r.field, r.value}] {
 				continue
+			}
+			if r.field == "os" && disagree {
+				continue
+			}
+			if r.field == "family" && strings.Contains(named, normText(r.value)) {
+				continue
+			}
+			if weakModel(r) {
+				if other := statedModels(kind); len(other) > 0 && !other[normText(r.value)] {
+					continue // another text of the device names another model: the table's guess is not shown
+				}
 			}
 			offered = true
 			sg.HeardAt, sg.Certainty = r.textAt, min(sg.Certainty, r.certainty)
@@ -492,12 +641,14 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 				sg.OS, sg.OSConfirmable = r.value, osHasVersion(r.value)
 			case "hint":
 				sg.Type = r.value
+			case "family":
+				sg.Family = r.value
 			}
 		}
 		if !offered {
 			continue
 		}
-		for f, v := range map[string]string{"vendor": sg.Vendor, "model": sg.Model, "os": sg.OS, "hint": sg.Type} {
+		for f, v := range map[string]string{"vendor": sg.Vendor, "model": sg.Model, "os": sg.OS, "hint": sg.Type, "family": sg.Family} {
 			if v != "" {
 				held[f] = true // a field shown by one suggestion is not shown again by a weaker one
 			}
@@ -505,6 +656,20 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 		out = append(out, sg)
 	}
 	return out, nil
+}
+
+// deviceNames is what the device already says of its maker, model and system, from any source (a person's OS included).
+func deviceNames(a AssetCore, osc *OSCorrection) string {
+	var parts []string
+	for _, o := range []*Observed{a.Vendor, a.Model, a.OS} {
+		if o != nil {
+			parts = append(parts, o.Value)
+		}
+	}
+	if osc != nil {
+		parts = append(parts, osc.Value)
+	}
+	return strings.Join(parts, " ")
 }
 
 var digitRE = regexp.MustCompile(`[0-9]`)

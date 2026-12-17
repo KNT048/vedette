@@ -1817,13 +1817,17 @@
       "mdns": "what it announces (mDNS)",
       "lldp": "its LLDP announcement",
       "cdp": "its CDP announcement",
-      "dhcp60": "its DHCP request"
+      "dhcp60": "its DHCP request",
+      "httpserver": "the web page's own reply (its Server line)",
+      "rtspserver": "its video stream's own reply (its Server line)",
+      "httprealm": "its web page's sign-in prompt"
     },
     "field": {
       "os": "Operating system",
       "type": "Type",
       "vendor": "Maker",
-      "model": "Model"
+      "model": "Model",
+      "family": "Product line"
     },
     "what": {
       "os": "operating system {{value}}",

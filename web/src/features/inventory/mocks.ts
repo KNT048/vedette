@@ -288,6 +288,9 @@ function suggestionsOf(a: Asset): Suggestion[] {
     for (const f of ['vendor', 'model', 'os', 'type'] as const) {
       if (s[f] && !held[f]) { keep[f] = s[f]; any = true; held[f] = true }
     }
+    // the product line is information: shown unless the device's maker, model or system already names it
+    const named = `${a.vendor?.value ?? ''} ${a.model?.value ?? ''} ${a.os?.value ?? ''}`.toLowerCase()
+    if (s.family && !named.includes(s.family.toLowerCase())) { keep.family = s.family; any = true }
     if (any) out.push(keep)
   }
   return out

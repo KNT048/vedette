@@ -274,6 +274,9 @@ func miniFS(t testing.TB, sysdescr, overlay, deny string) fstest.MapFS {
 		"snmp_sysobjid.xml.gz":        {Data: empty},
 		"mdns_device-info_txt.xml.gz": {Data: empty},
 		"dhcp_vendor_class.xml.gz":    {Data: empty},
+		"http_servers.xml.gz":         {Data: empty},
+		"http_wwwauth.xml.gz":         {Data: empty},
+		"rtsp_servers.xml.gz":         {Data: empty},
 		"overlay.xml":                 {Data: []byte(overlay)},
 		"deny.txt":                    {Data: []byte(deny)},
 	}
@@ -408,7 +411,7 @@ func TestEmbeddedOverlayHasNegatives(t *testing.T) {
 func TestLoaderRefusesBadData(t *testing.T) {
 	cases := map[string]string{
 		"entity":   `<!DOCTYPE x [<!ENTITY a "b">]><fingerprints></fingerprints>`,
-		"flag":     `<fingerprints><fingerprint pattern="a" flags="REG_MULTILINE"><param pos="0" name="os.vendor" value="A"/></fingerprint></fingerprints>`,
+		"flag":     `<fingerprints><fingerprint pattern="a" flags="REG_EXTENDED"><param pos="0" name="os.vendor" value="A"/></fingerprint></fingerprints>`,
 		"badre":    `<fingerprints><fingerprint pattern="(a"><param pos="0" name="os.vendor" value="A"/></fingerprint></fingerprints>`,
 		"badpos":   `<fingerprints><fingerprint pattern="a"><param pos="3" name="os.vendor"/></fingerprint></fingerprints>`,
 		"encoded":  `<fingerprints><fingerprint pattern="a"><example _encoding="hex">61</example></fingerprint></fingerprints>`,
@@ -542,7 +545,12 @@ func TestRedactKeepsTheProductAndDropsTheMachine(t *testing.T) {
 				if after, ok := s.Read(f, red); !ok || after.ID != before.ID {
 					lost++
 				}
-				for _, key := range []string{"host.mac", "hw.serial_number"} { // (a host name can be a word of the product too)
+				// (a host name can be a word of the product too; the texts of the box's own scans go through the inventory's own redaction
+				// as well, which takes a serial out of a place no fingerprint captures: TestNoHostInServerSays)
+				for _, key := range []string{"host.mac", "hw.serial_number"} {
+					if isBannerFile(f) && key == "hw.serial_number" {
+						continue
+					}
 					if v := ex.Attrs[key]; len(v) >= 5 && strings.Contains(red, v) && strings.Contains(ex.Text, v) {
 						t.Errorf("%s: %s %q is still in %q", fp.ID, key, v, red)
 					}

@@ -18,6 +18,9 @@ func TestNoSerialInSays(t *testing.T) {
 	}
 	checked := 0
 	for _, f := range recog.Files {
+		if f == recog.HTTPWWWAuth || f == recog.DHCPVendorClass {
+			continue // a sign-in prompt and a DHCP vendor class are read and never kept
+		}
 		for _, fp := range set.Fingerprints(f) {
 			for _, ex := range fp.Examples {
 				for _, key := range []string{"hw.serial_number", "host.mac", "host.name"} {
@@ -26,7 +29,14 @@ func TestNoSerialInSays(t *testing.T) {
 						continue
 					}
 					checked++
-					got := redactSays(set.Redact(recog.SNMPSysDescr, ex.Text))
+					red := set.Redact(f, ex.Text) // as RecordSays does it: the file of the kind, then what names a machine, then what any text can hold
+					if f == recog.HTTPServers || f == recog.RTSPServers {
+						red = redactBanner(red)
+					}
+					got := redactSays(red)
+					if f == recog.HTTPServers || f == recog.RTSPServers {
+						got = red // as RecordSays does: a Server line's own redaction already ran
+					}
 					if key == "host.name" && strings.Count(ex.Text, v) > 1 {
 						continue // a host name that is also a word of the product ("GigaVUE-TA1")
 					}
@@ -81,4 +91,51 @@ func FuzzRedactSays(f *testing.F) {
 		}
 		_ = observe.ValidSaysText(out)
 	})
+}
+
+// A bare serial number ("S/N ABC123456789", "serial 0123456789") leaves a Server line like a labelled one; a word that only looks like
+// the label ("serial console") and a version stay.
+func TestRedactBannerSerials(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"Boa/0.94.14 S/N ABC123456789":              "Boa/0.94.14 S/N -",
+		"Xerox serial 0123456789":                   "Xerox serial -",
+		"Serial ABC123456789 httpd":                 "Serial - httpd",
+		"Hikvision-Webs SN:DS-2CD2142FWD-I2017":     "Hikvision-Webs SN: -",
+		"Acme serial console server 2.0":            "Acme serial console server 2.0",
+		"Acme SN 5000 series":                       "Acme SN 5000 series",
+		"Boa/0.94.14rc21 mini_httpd/1.27 07Mar2017": "Boa/0.94.14rc21 mini_httpd/1.27 07Mar2017",
+	} {
+		if got := redactBanner(in); got != want {
+			t.Errorf("redactBanner(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The rule for an IPv4 address in a Server line (maskIPv4): alone, after "//" or "@", or after "/", "-" or "_" in a private range it is
+// taken out; a public-looking number after "/", "-", "_", "v" or a letter is a version and stays.
+func TestRedactBannerIPv4(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"see 192.168.1.5.":                   "see -.",
+		"GoAhead http://192.168.1.5/login":   "GoAhead http://-/login",
+		"GoAhead https://user@10.0.0.7:8443": "GoAhead https://user@-:8443",
+		"proxy/192.168.1.5":                  "proxy/-",
+		"dev-192.168.1.5":                    "dev--",
+		"dev_10.1.2.3 x":                     "dev_- x",
+		"gw=172.16.0.1;":                     "gw=-;",
+		"Acme-Cam/1.2.3.4":                   "Acme-Cam/1.2.3.4",
+		"Boa/0.94.14.21":                     "Boa/0.94.14.21",
+		"SMA 210 (v10.2.1.9-57sv)":           "SMA 210 (v10.2.1.9-57sv)",
+		"Mathopd-1.5.2.1":                    "Mathopd-1.5.2.1",
+		"x 8.8.8.8 y":                        "x - y",
+		"version 1.2.3.4.5 here":             "version 1.2.3.4.5 here",
+		"x 999.1.1.1 y":                      "x 999.1.1.1 y",
+		"(169.254.1.1)":                      "(-)",
+		"Acme/100.64.2.3":                    "Acme/-",
+	} {
+		if got := maskIPv4(in); got != want {
+			t.Errorf("maskIPv4(%q) = %q, want %q", in, got, want)
+		}
+	}
 }

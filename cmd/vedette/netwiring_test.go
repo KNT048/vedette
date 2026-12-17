@@ -70,8 +70,8 @@ func startFakeHost(t *testing.T, st api.NetState) *fakeHost {
 
 func boxState() api.NetState {
 	return api.NetState{Interfaces: []api.NetInterface{
-		{Name: "eth0", MAC: "02:00:00:00:00:01", State: "up", Role: api.NetRoleManagement, Addresses: []string{"192.168.10.250/24", "fe80::1/64", "fd00::5/64"}},
-		{Name: "eth1", MAC: "02:00:00:00:00:02", State: "up", Role: api.NetRoleSPAN, Addresses: []string{"fe80::2/64"}},
+		{Name: "eth0", Kind: "ethernet", MAC: "02:00:00:00:00:01", State: "up", Role: api.NetRoleManagement, Addresses: []string{"192.168.10.250/24", "fe80::1/64", "fd00::5/64"}},
+		{Name: "eth1", Kind: "ethernet", MAC: "02:00:00:00:00:02", State: "up", Role: api.NetRoleSPAN, Addresses: []string{"fe80::2/64"}},
 		{Name: "veth9", MAC: "02:00:00:00:00:09", State: "up", Addresses: []string{"10.88.0.1/16"}},
 	}}
 }
@@ -107,9 +107,9 @@ func TestWiringSensorCardsComeFromTheHost(t *testing.T) {
 func TestWiringSensorDefaultCardIsTheDefaultRouteCard(t *testing.T) {
 	t.Parallel()
 	fresh := api.NetState{Interfaces: []api.NetInterface{
-		{Name: "enp2s0", MAC: "02:00:00:00:00:01", State: "up", Addresses: []string{"10.142.0.141/24"}},
+		{Name: "enp2s0", Kind: "ethernet", MAC: "02:00:00:00:00:01", State: "up", Addresses: []string{"10.142.0.141/24"}},
 		{Name: "vedette0", MAC: "02:00:00:00:00:02", State: "up", Addresses: []string{"172.30.7.1/24"}},
-		{Name: "wlp3s0", MAC: "02:00:00:00:00:03", State: "up", Addresses: []string{"10.142.0.142/24"}},
+		{Name: "wlp3s0", Kind: "wireless", MAC: "02:00:00:00:00:03", State: "up", Addresses: []string{"10.142.0.142/24"}},
 	}, DefaultRoute: &api.NetRoute{Iface: "enp2s0", Gateway: "10.142.0.1"}}
 	f := startFakeHost(t, fresh)
 	var skew atomic.Int64

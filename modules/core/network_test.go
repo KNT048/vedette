@@ -161,7 +161,7 @@ func nwCard(t *testing.T, root, name string, physical bool) {
 			t.Fatal(err)
 		}
 	}
-	for k, v := range map[string]string{"statistics/rx_packets": "0", "statistics/tx_packets": "0", "operstate": "up", "speed": "1000", "flags": "0x1003"} {
+	for k, v := range map[string]string{"statistics/rx_packets": "0", "statistics/tx_packets": "0", "operstate": "up", "speed": "1000", "flags": "0x1003", "type": "1"} {
 		if err := os.WriteFile(filepath.Join(dev, k), []byte(v+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -290,6 +290,15 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		p bool
 	}{{"eth0", true}, {"eth1", true}, {"eth2", false}} {
 		nwCard(t, e.m.Root, c.n, c.p)
+	}
+	// eth2 is no NIC but a bond (a link that reaches the wire without a hardware parent) with one slave that the host does not list
+	nwCard(t, e.m.Root, "eth3", true)
+	eth2 := filepath.Join(e.m.Root, "sys/devices/pci0000:00/net/eth2")
+	if err := os.MkdirAll(filepath.Join(eth2, "bonding"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../eth3", filepath.Join(eth2, "lower_eth3")); err != nil {
+		t.Fatal(err)
 	}
 	e.m.WriteRoot("proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")

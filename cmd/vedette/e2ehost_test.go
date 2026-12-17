@@ -54,7 +54,7 @@ func e2eNIC(t testing.TB, root, name string, physical bool) {
 			t.Fatal(err)
 		}
 	}
-	for k, v := range map[string]string{"statistics/rx_packets": "0", "statistics/tx_packets": "0", "operstate": "up", "speed": "1000", "flags": "0x1003"} {
+	for k, v := range map[string]string{"statistics/rx_packets": "0", "statistics/tx_packets": "0", "operstate": "up", "speed": "1000", "flags": "0x1003", "type": "1"} {
 		if err := os.WriteFile(filepath.Join(dev, k), []byte(v+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}

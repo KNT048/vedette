@@ -238,3 +238,17 @@ func TestFirmware_TrainCodesAreNamesNotNumbers(t *testing.T) {
 		}
 	}
 }
+
+// A pull that adds a row naming the device's model puts that entry in the set the device is matched with, whatever spelling of the maker
+// the row uses, so the device's stamp (which hashes the entries it reads) changes and the device is matched again.
+func TestFirmware_ARowAddedForTheModelReachesTheDevice(t *testing.T) {
+	t.Parallel()
+	a := fwDevice("Hewlett Packard", "hp", "iLO5000", "94:57:a5:68:6c:aa", "HPE iLO5000 firmware 1.1", "1.1")
+	unrelated := fwVuln("CVE-2026-0100", Affected{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2"}})
+	named := fwVuln("CVE-2026-0101", Affected{CPE: "cpe:2.3:o:hpe:ilo5000_firmware:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "1.5"}})
+	before := newMatchSet([]Vuln{unrelated}).devIdx(a)
+	after := newMatchSet([]Vuln{unrelated, named}).devIdx(a)
+	if len(before) != 0 || len(after) != 1 || after[0] != 1 {
+		t.Errorf("entries before %v, after %v; want none, then the added one", before, after)
+	}
+}

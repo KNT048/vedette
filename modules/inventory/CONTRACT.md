@@ -326,6 +326,14 @@ detail is in its doc comment.
   (`copyFloors`); deleting the device deletes them; re-identifying the lines leaves them alone. No announcement rules other systems
   out (findings `networkStated` reads SNMP and a person only). The window follows the device's own announcements, not the clock. SNMP
   is not part of `StatedOS` (its answer is `SNMPOS` and wins). A refusal mark never makes a device. `TestAnnouncedOS_*`.
+  The same rules hold for the firmware of a device no network-os row reads ("Grandstream GXP1610 firmware 1.0.4.152", "Hikvision firmware
+  V5.5.83 build 190221"): `core/productid` `ReadStatementFor` reads the statement for the maker and model the device's record gives
+  (`inv_asset.vendor`, `model`), and the row a network-os row would read wins. The product is the device's own firmware, named by the
+  maker's brand (`MakerBrand`) and "<model> firmware"; the card must be the maker's (`CardIsMaker`: the IEEE organisation of the card
+  and the maker are one maker by string relation, never by a list's rows); the version must be one the generic reader understands
+  (`versionscheme.Shape`) and orders only with another of its own shape and codes (`CompareShaped`). One firmware is one line: a line of
+  part o another source holds (an nmap CPE, an agent, a person) with the same version leaves the announcement without a line of its own
+  (`withoutRepeated`). `TestDerivedFirmware*`, `core/productid` `TestDeriveStatement`.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
   the device.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is

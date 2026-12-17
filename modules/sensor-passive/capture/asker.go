@@ -63,8 +63,8 @@ const searchMessage = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN:
 // without Types (printers, scanners, the ONVIF libraries), Types wsdp:Device (all that wsdd, the Samba hosts' stack, answers, and
 // what Windows sends), and Types dn:NetworkVideoTransmitter (what ONVIF Device Manager sends, for a camera that answers only that).
 // Each MessageID is a fixed UUID whose last eight hex digits (probeIDSlot) are a fresh ProbeID, written by stamp: the datagram is
-// the constant with those eight characters replaced, nothing else. The UUIDs differ in their fourth group, so the three Probes of
-// a round never share an ID.
+// the constant with those eight characters replaced, nothing else. The UUIDs differ in their fourth group, so Probes of two
+// forms never share an ID.
 const (
 	probeIDSlot = "XXXXXXXX"
 	probeHead   = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" ` +

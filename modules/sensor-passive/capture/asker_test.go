@@ -558,7 +558,7 @@ func TestAnswerToTheRunnersOwnProbeIsRead(t *testing.T) {
 		return drainSet(e)
 	}
 	m := qDev.String()
-	wantSet(t, answer(first), m+" kind=camera @192.0.2.129 0.5", m+" model=ACE-CAM-2000 @192.0.2.129 0.4")
+	wantSet(t, answer(first), m+" self_ip=192.0.2.129 @ 0.9", m+" kind=camera @192.0.2.129 0.5", m+" model=ACE-CAM-2000 @192.0.2.129 0.4")
 	if got := answer(probeMessageID(probeMessage, ProbeID{0xde, 0xad, 0xbe, 0xef})); len(got) != 0 {
 		t.Errorf("an answer to a Probe never sent was read: %v", got)
 	}
@@ -582,7 +582,7 @@ func TestBothPassesConfirmADeviceThatAnswersOneForm(t *testing.T) {
 			t.Errorf("%v is not asked in both passes", q)
 		}
 	}
-	printer := []byte(strings.Replace(string(golden(t, "wsd-probematch-wsdd.xml")), "wsdp:Device pub:Computer", "wsdp:Device wprt:PrintDeviceType", 1))
+	wsdd := golden(t, "wsd-probematch-wsdd.xml") // a Samba host's answer: wsdp:Device pub:Computer, no XAddrs
 	for _, c := range []struct {
 		name   string
 		passes []time.Duration
@@ -596,13 +596,13 @@ func TestBothPassesConfirmADeviceThatAnswersOneForm(t *testing.T) {
 		e, _ := newEngine(cfg)
 		for _, at := range c.passes {
 			for range 2 { // each answer comes twice
-				p := toBox(qDev, qDevIP, 3702, printer)
+				p := toBox(qDev, qDevIP, 3702, wsdd)
 				p.At = pktgen.T0.Add(at)
 				e.Handle(p)
 			}
 		}
 		obs, _ := e.Drain(pktgen.T0.Add(time.Minute), true)
-		if got := countObs(obs, qDev.String(), observe.Kind) > 0; got != c.want {
+		if got := countObs(obs, qDev.String(), observe.SelfIP) > 0; got != c.want {
 			t.Errorf("%s: the device reached the queue %v, want %v (%v)", c.name, got, c.want, obsSet(obs))
 		}
 	}

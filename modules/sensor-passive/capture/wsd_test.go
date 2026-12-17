@@ -108,20 +108,22 @@ func TestWSDProbeMatchFromALibraryStack(t *testing.T) {
 	e.Handle(toBox(qDev, qDevIP, 55589, body))
 	e.Handle(toBox(qDev, qDevIP, 55589, body))
 	m := qDev.String()
-	wantSet(t, drainSet(e), m+" kind=camera @192.0.2.129 0.5", m+" model=ACE-CAM-2000 @192.0.2.129 0.4")
+	wantSet(t, drainSet(e), m+" self_ip=192.0.2.129 @ 0.9", m+" kind=camera @192.0.2.129 0.5", m+" model=ACE-CAM-2000 @192.0.2.129 0.4")
 	if c := e.Counters(); c["malformed_udp"] != 0 {
 		t.Errorf("counters %v", c)
 	}
 }
 
 // wsdd (the stack of Samba and many NAS hosts) answers from 3702 with types only and no XAddrs: a valid answer that names a kind
-// this module does not map, so it adds nothing and is not refused. With a printer's types it is a printer.
+// this module does not map, so it gives only its sender's own address (a Windows or NAS host reaches inventory by it), and is not
+// refused. An answer with no match gives nothing. With a printer's types it is a printer.
 func TestWSDProbeMatchWithoutXAddrs(t *testing.T) {
 	t.Parallel()
 	e, _ := newEngine(questionCfg(askedLedger()))
-	e.Handle(toBox(qDev, qDevIP, 3702, golden(t, "wsd-probematch-wsdd.xml")))
 	e.Handle(toBox(qDev, qDevIP, 55589, golden(t, "wsd-probematch-empty.xml")))
 	wantSet(t, drainSet(e))
+	e.Handle(toBox(qDev, qDevIP, 3702, golden(t, "wsd-probematch-wsdd.xml")))
+	wantSet(t, drainSet(e), qDev.String()+" self_ip=192.0.2.129 @ 0.9")
 	printer := strings.Replace(string(golden(t, "wsd-probematch-wsdd.xml")), "wsdp:Device pub:Computer", "wsdp:Device wprt:PrintDeviceType", 1)
 	e.Handle(toBox(qDev, qDevIP, 3702, []byte(printer)))
 	wantSet(t, drainSet(e), qDev.String()+" kind=printer @192.0.2.129 0.5")
@@ -210,7 +212,7 @@ func TestWSDForgedXAddrsAddsNothing(t *testing.T) {
 	// a multi-homed device lists several addresses: one of them being the sender's is enough
 	e, _ := newEngine(questionCfg(askedLedger()))
 	e.Handle(toBox(qDev, qDevIP, 55589, []byte(strings.Replace(body, "http://192.0.2.129:80/onvif/device_service", "http://10.9.9.9/x http://192.0.2.129/y", 1))))
-	if len(drainSet(e)) != 2 {
+	if len(drainSet(e)) != 3 { // its address, kind and model
 		t.Error("a device that lists its own address among others was refused")
 	}
 }
@@ -235,12 +237,12 @@ func TestWSDRelatesToMustMatch(t *testing.T) {
 		xml   string
 		want  int
 	}{
-		"the current round":    {askedLedger(), body, 2},
-		"the previous round":   {askedLedger(), strings.Replace(body, qMessageID, "urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00000badf00d", 1), 2},
+		"the current round":    {askedLedger(), body, 3},
+		"the previous round":   {askedLedger(), strings.Replace(body, qMessageID, "urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00000badf00d", 1), 3},
 		"another ID":           {askedLedger(), strings.Replace(body, qMessageID, "urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00000000beef", 1), 0},
 		"no RelatesTo":         {askedLedger(), strings.Replace(body, "RelatesTo>", "Other>", 2), 0},
 		"a nonreply relation":  {askedLedger(), strings.Replace(body, "<a:RelatesTo>", `<a:RelatesTo RelationshipType="http://example.net/other">`, 1), 0},
-		"the reply relation":   {askedLedger(), strings.Replace(body, "<a:RelatesTo>", `<a:RelatesTo RelationshipType="http://www.w3.org/2005/08/addressing/reply">`, 1), 2},
+		"the reply relation":   {askedLedger(), strings.Replace(body, "<a:RelatesTo>", `<a:RelatesTo RelationshipType="http://www.w3.org/2005/08/addressing/reply">`, 1), 3},
 		"nothing was asked":    {nil, body, 0},
 		"the wrong namespace":  {askedLedger(), strings.Replace(body, "http://schemas.xmlsoap.org/ws/2004/08/addressing", "http://example.net/addressing", 1), 0},
 		"a Hello to the query": {askedLedger(), strings.Replace(strings.ReplaceAll(body, "ProbeMatches", "Hello"), "<d:ProbeMatch>", "", 1), 0},
@@ -424,6 +426,7 @@ func TestMDNSLegacyUnicastAnswerFromARealStack(t *testing.T) {
 	e.Handle(toBox(qDev, qDevIP, 5353, body))
 	m := qDev.String()
 	wantSet(t, drainSet(e),
+		m+" self_ip=192.0.2.129 @ 0.9",
 		m+" hostname=example @192.0.2.129 0.6",
 		m+" kind=printer @192.0.2.129 0.5",
 		m+" model=AceModel1,2 @192.0.2.129 0.5",       // the _device-info record

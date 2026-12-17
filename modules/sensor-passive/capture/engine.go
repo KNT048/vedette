@@ -928,6 +928,9 @@ func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time, answer bo
 	if answer && (e.asked == nil || !e.asked.SentDNSID(m.id)) {
 		return // not an answer to the box's question: somebody else's datagram to the same port
 	}
+	if answer && len(m.records) > 0 {
+		e.addAddress(now, f.src, observe.SelfIP, ip.src.Unmap(), ConfSelfIP) // its own answer from its own address on the box's link (INV-11)
+	}
 	hint := e.linkHint(ip.src) // a sender of another subnet on the same wire is known by its MAC only
 	// An A record of the sender's own address, in an answer to 224.0.0.251 (never forwarded): the sender is on the wire whatever its
 	// subnet, so the address is its own (selfSource); an answer sent elsewhere keeps the on-link rule.
@@ -979,9 +982,17 @@ func (e *Engine) handleWSD(f frame, ip ipv4, b []byte, now time.Time, answer boo
 		return // a ProbeMatch to the group answers somebody else's Probe: nothing ties it to a question
 	}
 	hint := ip.src.Unmap()
+	stated := false
 	for _, match := range m.matches {
 		if len(match.xaddrs) > 0 && !slices.ContainsFunc(match.xaddrs, func(x string) bool { a, ok := xaddrHost(x); return ok && a == hint }) {
 			continue // it names another host's address: nothing in it is about this sender
+		}
+		if answer && !stated {
+			// the sender's own answer to the box's question, from its own address on the box's link: that address is its own
+			// (INV-11), and a host whose answer names no kind (a Windows or Samba host's wsdp:Device, pub:Computer) still
+			// reaches inventory by it
+			e.addAddress(now, f.src, observe.SelfIP, hint, ConfSelfIP)
+			stated = true
 		}
 		kind, model := wsdFacts(match)
 		if kind != "" {

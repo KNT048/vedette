@@ -104,8 +104,12 @@ func TestAnswerParse_SADP(t *testing.T) {
 	want := []string{m + " self_ip=192.0.2.129 @ 0.9", m + " kind=camera @192.0.2.129 0.5", m + " model=DS-2CD2423G0-IW @192.0.2.129 0.5",
 		m + " os=Hikvision firmware V5.5.83 build 190221 @192.0.2.129 0.5"}
 	for name, p := range map[string]Packet{
-		"first fragment":        sadpFrame(qDev, qDevIP, sadpPort, sadpAnswer(t), true),
-		"unfragmented":          sadpFrame(qDev, qDevIP, sadpPort, sadpWhole(t), false),
+		"first fragment": sadpFrame(qDev, qDevIP, sadpPort, sadpAnswer(t), true),
+		"unfragmented":   sadpFrame(qDev, qDevIP, sadpPort, sadpWhole(t), false),
+		"first fragment cut in the closing tag": sadpFrame(qDev, qDevIP, sadpPort, func() []byte {
+			w := sadpWhole(t)
+			return w[:len(w)-len("atch>\r\n")]
+		}(), true),
 		"lowercase Uuid digits": sadpFrame(qDev, qDevIP, sadpPort, sadpAnswer(t, qSADPUUID, strings.ToLower(qSADPUUID)), true),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -234,6 +238,9 @@ func TestSADPExtractorEdges(t *testing.T) {
 		{"cut after <", "<ProbeMatch><MAC>m</MAC><", true, sadpMatch{mac: "m"}, false},
 		{"cut in an empty element", "<ProbeMatch><MAC>m</MAC><Uuid/", true, sadpMatch{mac: "m"}, false},
 		{"cut in an end tag", "<ProbeMatch><MAC>m</MAC><Uuid>u</Uu", true, sadpMatch{mac: "m"}, false},
+		{"cut in the closing tag", "<ProbeMatch><MAC>m</MAC>\r\n</ProbeMa", true, sadpMatch{mac: "m"}, false},
+		{"cut after </", "<ProbeMatch><MAC>m</MAC></", true, sadpMatch{mac: "m"}, false},
+		{"the closing tag cut, no fragment", "<ProbeMatch><MAC>m</MAC></ProbeMa", false, sadpMatch{mac: "m"}, true},
 		{"another end tag", "<ProbeMatch><MAC>m</MAX></ProbeMatch>", true, sadpMatch{}, true},
 		{"an end tag first", "<ProbeMatch></MAC></ProbeMatch>", true, sadpMatch{}, true},
 		{"a processing instruction", "<ProbeMatch><?x?><MAC>m</MAC></ProbeMatch>", false, sadpMatch{}, true},
@@ -362,10 +369,15 @@ func TestUbiquitiFacts(t *testing.T) {
 			"ap", "U6-Lite", "Ubiquiti UniFi AP firmware 6.7.57.15670", ""},
 		{"named by its owner", ubntAnnounce{firmware: "BZ.mt7621_6.7.57+15670.260722.0519", name: "office-ap", platform: "UAL6"},
 			"ap", "UAL6", "Ubiquiti UniFi AP firmware 6.7.57.15670", "office-ap"},
-		{"versions disagree", ubntAnnounce{firmware: "BZ.mt7621_6.7.57+15670.260722.0519", version: "6.7.58.15700", name: "U6-Lite"},
+		{"an owner's name after the model", ubntAnnounce{firmware: "BZ.mt7621_6.7.57+15670.260722.0519", name: "UAP-Lobby-01", platform: "UAL6", model: "UAL6"},
+			"ap", "UAL6", "Ubiquiti UniFi AP firmware 6.7.57.15670", "UAP-Lobby-01"},
+		{"an owner's name after the model, no firmware", ubntAnnounce{name: "U6-Kitchen", platform: "UAL6"}, "", "UAL6", "", "U6-Kitchen"},
+		{"a model's name on another model", ubntAnnounce{name: "U6-Lite", platform: "UAP6", model: "UAP6"}, "", "UAP6", "", "U6-Lite"},
+		{"a model's name without a code", ubntAnnounce{name: "U6-Lite"}, "", "", "", "U6-Lite"},
+		{"versions disagree", ubntAnnounce{firmware: "BZ.mt7621_6.7.57+15670.260722.0519", version: "6.7.58.15700", name: "U6-Lite", platform: "UAL6"},
 			"", "U6-Lite", "", ""},
 		{"another firmware line", ubntAnnounce{firmware: "US.mt7621_6.7.57+15670.260722.0519", platform: "USL8"}, "", "USL8", "", ""},
-		{"a firmware of another layout", ubntAnnounce{firmware: "UFP-UAP-B.MT7621.v1.1.0.4.0000000000.260722.1133", name: "U6-Lite"}, "", "U6-Lite", "", ""},
+		{"a firmware of another layout", ubntAnnounce{firmware: "UFP-UAP-B.MT7621.v1.1.0.4.0000000000.260722.1133", name: "U6-Lite", platform: "UAL6"}, "", "U6-Lite", "", ""},
 		{"codes disagree", ubntAnnounce{platform: "UAL6", model: "UAP6"}, "", "", "", ""},
 		{"a code without a digit", ubntAnnounce{platform: "UAPL"}, "", "", "", ""},
 		{"a name with a space", ubntAnnounce{name: "Office AP", platform: "UAL6"}, "", "UAL6", "", ""},

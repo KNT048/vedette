@@ -118,30 +118,34 @@ var (
 	// ubntFirmwareRe is the UniFi access point firmware's image name: BZ.<chip>_<version>+<build>.<yymmdd>.<hhmm>. BZ is the
 	// access point line (switches and gateways have other prefixes).
 	ubntFirmwareRe = regexp.MustCompile(`^BZ\.[a-z0-9]{2,16}_(\d{1,2}\.\d{1,2}\.\d{1,3})\+(\d{1,6})\.\d{6}\.\d{4}$`)
-	// ubntAPModelRe is the name of a UniFi access point model (UAP-AC-Lite, U6-Lite, U6-Pro): the default host name of an access
-	// point, so a host name of this form is read as the model.
-	ubntAPModelRe = regexp.MustCompile(`^(?:UAP|U6|U7)(?:-[A-Za-z0-9]{1,12}){1,4}$`)
 	// ubntCodeRe is a short model code (UAL6).
 	ubntCodeRe = regexp.MustCompile(`^[A-Z0-9][A-Za-z0-9-]{1,23}$`)
 )
 
+// ubntDefaultNames are the default names of the models whose announcement was captured, by short model code: the name a device
+// announces until its owner or a controller renames it. A closed list, because owners often keep the model as a prefix of their
+// own names (U6-Kitchen, UAP-Lobby-01): a name of that form is the owner's, not the model. A new row needs a capture.
+var ubntDefaultNames = map[string]string{
+	"UAL6": "U6-Lite",
+}
+
 // ubntFacts are the kind, model, OS and host name an announcement states. OS: the firmware, only from the access point layout,
-// and only when a version record, if any, says the same version; it makes the kind an access point. Model: the host name when it
-// has the form of an access point model's name (a device's default), else the short code when both code records agree. Host name:
-// the name record when it is not a model's name and is a host name.
+// and only when a version record, if any, says the same version; it makes the kind an access point. Model: the short code when
+// both code records agree (UAL6), or the model's name when the name record is that code's default name (ubntDefaultNames). Host
+// name: the name record when it is not that default name and is a host name.
 func ubntFacts(a ubntAnnounce) (kind, model, os, hostname string) {
 	if v := ubntFirmwareRe.FindStringSubmatch(a.firmware); v != nil {
 		if ver := v[1] + "." + v[2]; a.version == "" || a.version == ver {
 			os, kind = "Ubiquiti UniFi AP firmware "+ver, "ap"
 		}
 	}
-	switch {
-	case len(a.name) <= 40 && ubntAPModelRe.MatchString(a.name):
-		model = a.name
-	case ubntCodeRe.MatchString(a.platform) && strings.ContainsAny(a.platform, "0123456789") && (a.model == "" || a.model == a.platform):
+	if ubntCodeRe.MatchString(a.platform) && strings.ContainsAny(a.platform, "0123456789") && (a.model == "" || a.model == a.platform) {
 		model = a.platform
+		if d, ok := ubntDefaultNames[a.platform]; ok && a.name == d {
+			return kind, d, os, ""
+		}
 	}
-	if model != a.name && hostnameOK(a.name) {
+	if hostnameOK(a.name) {
 		hostname = a.name
 	}
 	return kind, model, os, hostname

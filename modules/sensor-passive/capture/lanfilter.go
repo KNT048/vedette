@@ -34,8 +34,9 @@ const (
 //     offset), whatever its payload and source port: the answers to the SSDP, WS-Discovery and mDNS questions, which come by
 //     unicast from any port; and the first fragment (more fragments, offset 0: its UDP header is there) of a datagram from port
 //     37020 to askPort, a Hikvision SADP answer, which is longer than a frame and which the engine reads up to the cut (INV-4).
-//     A fragment with an offset never passes (it has no UDP header, so nothing in it can be checked). askPort 0 (no query
-//     socket): no unicast datagram passes. The read loop attaches the program again when the port changes (portFilter).
+//     No other fragment to the query port passes: a fragment with an offset has no UDP header, so nothing in it can be checked.
+//     (Clause 1 has no fragment test: a fragment to a kept group or to broadcast passes it, and the engine reads no fragment of
+//     those.) askPort 0 (no query socket): no unicast datagram passes. The read loop attaches the program again when the port changes (portFilter).
 //
 // Tagged unicast is not kept: a physical card carries the box's own traffic untagged (a tagged management LAN is a VLAN link,
 // which is never the discovery card).

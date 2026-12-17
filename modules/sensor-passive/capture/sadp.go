@@ -96,6 +96,9 @@ func parseSADP(b []byte, cut bool) (sadpMatch, error) {
 			}
 			return m, malformed("sadp: no end")
 		}
+		if cut && len(b) < len(sadpClose) && bytes.HasPrefix(sadpClose, b) {
+			return m, nil // the fragment ends inside the closing tag: the end of what was sent in it
+		}
 		if bytes.HasPrefix(b, sadpClose) {
 			if len(bytes.TrimLeft(b[len(sadpClose):], " \t\r\n")) != 0 {
 				return m, malformed("sadp: data after the end")

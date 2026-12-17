@@ -200,7 +200,7 @@ func validUnitName(name string) bool {
 // link is not listed: only the box itself reaches it.
 // The passive sensor's query socket is not a service either: a UDP socket of the vedette-sensor unit bound to one card address (not
 // to every address), on a port the kernel picks at each start, that only takes the unicast answers to the sensor's SSDP,
-// WS-Discovery and mDNS questions (and is never read: the capture reads them). Listing it would give "This box" a new open port at every restart of the sensor.
+// WS-Discovery, mDNS and SADP questions (and is never read: the capture reads them). Listing it would give "This box" a new open port at every restart of the sensor.
 // A table that exists but cannot be read to its end, or no IPv4 TCP table, fails the read (core keeps what it has); the other tables
 // say nothing when absent.
 func (o *Ops) readPorts(ctx context.Context) (any, error) {

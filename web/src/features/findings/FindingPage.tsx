@@ -84,8 +84,8 @@ function Evidence({ f, aiCheck, view }: { f: FindingDetail; aiCheck?: PossibleCh
   return (
     <Section id="evidence" title={t('evidence.title')} description={t('evidence.description')} stories={['S-SCAN-3']}>
       <Card className="grid gap-4">
-        {/* "How to confirm it" below says what the "To confirm it" fact would: once on the page */}
-        <EvidenceFacts view={view} detail={f} noToConfirm={canConfirm(f) && !!f.asset} />
+        {/* "How to confirm it" below ends with Confirm affected: the "To confirm it" fact does not say it again */}
+        <EvidenceFacts view={view} detail={f} waysFollow={canConfirm(f) && !!f.asset} />
         {view?.ai_check || view?.identity || canUndo(f) ? (
           <div className="flex flex-wrap items-center gap-3">
             <AiDecision f={f} view={view} />

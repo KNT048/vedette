@@ -1,6 +1,8 @@
-package linkclass
+package linkclass_test
 
 import (
+	"github.com/knt048/vedette/core/linkclass"
+	"github.com/knt048/vedette/core/linkclass/linkclasstest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -28,11 +30,11 @@ func FuzzClassify(f *testing.F) {
 		_ = os.MkdirAll(filepath.Join(dev, "brif"), 0o755)
 		_ = os.Symlink("../x", filepath.Join(dev, "brif", port))
 		_ = os.Symlink("../x", filepath.Join(dev, entry))
-		c := New(Config{Root: root, Netlink: func() ([]NetlinkLink, error) {
-			return []NetlinkLink{{Index: 1, Name: "x0", Type: 1}}, nil
+		c := linkclass.New(linkclass.Config{Root: root, Netlink: func() ([]linkclass.NetlinkLink, error) {
+			return []linkclass.NetlinkLink{{Index: 1, Name: "x0", Type: 1}}, nil
 		}})
-		res, err := c.Classify(map[string]AddrInfo{"x0": {InternalIPv4: true, AnyIPv4: true}})
-		if err == nil && res.Links["x0"].Kind != None && typ != "1" && typ != "1\n" {
+		res, err := c.Classify(map[string]linkclass.AddrInfo{"x0": {InternalIPv4: true, AnyIPv4: true}})
+		if err == nil && res.Links["x0"].Kind != linkclass.None && typ != "1" && typ != "1\n" {
 			// a type that does not read as 1 can only be a card if it parses as 1 after trimming
 			if n := trimInt(typ); n != 1 {
 				t.Errorf("type %q gave card %q", typ, res.Links["x0"].Kind)
@@ -67,10 +69,10 @@ func trimInt(s string) int {
 
 func TestSysUplinkBridge(t *testing.T) {
 	t.Parallel()
-	p := newTopo().nic("eno1").bridge("br0").enslave("br0", "eno1").bridge("docker0").kind("veth1", "veth").enslave("docker0", "veth1").
-		bridge("br5").kind("vx", "vxlan").lowerOf("vx", "eno1").enslave("br5", "vx")
-	b := p.build(t)
-	s := OpenSys(b.root)
+	p := linkclasstest.New().NIC("eno1").Bridge("br0").Enslave("br0", "eno1").Bridge("docker0").Kind("veth1", "veth").Enslave("docker0", "veth1").
+		Bridge("br5").Kind("vx", "vxlan").LowerOf("vx", "eno1").Enslave("br5", "vx")
+	b := p.Build(t)
+	s := linkclass.OpenSys(b.Root)
 	defer s.Close()
 	for br, want := range map[string]bool{"br0": true, "docker0": false, "br5": true, "nope": false, "../x": false} {
 		if got := s.UplinkBridge(br, nil); got != want {
@@ -80,7 +82,7 @@ func TestSysUplinkBridge(t *testing.T) {
 	if s.UplinkBridge("br5", func(string) string { return "vxlan" }) {
 		t.Error("a vxlan port counted as an uplink")
 	}
-	if OpenSys(b.root + "/missing").UplinkBridge("br0", nil) {
+	if linkclass.OpenSys(b.Root+"/missing").UplinkBridge("br0", nil) {
 		t.Error("a missing sysfs answered yes")
 	}
 }

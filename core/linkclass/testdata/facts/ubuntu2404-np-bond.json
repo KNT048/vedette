@@ -1,0 +1,72 @@
+{
+ "distro": "ubuntu2404",
+ "kernel": "6.8.0-155-generic",
+ "case": "np-bond",
+ "links": [
+  {
+   "name": "bond0",
+   "index": 5,
+   "type": 1,
+   "devtype": "bond",
+   "tun": false,
+   "entries": [
+    "bonding",
+    "lower_enp0s4"
+   ],
+   "kind": "bond",
+   "master": "",
+   "addrs": [
+    "10.77.77.2/24"
+   ]
+  },
+  {
+   "name": "enp0s2",
+   "index": 2,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "device"
+   ],
+   "kind": "",
+   "master": "",
+   "addrs": [
+    "10.0.2.15/24"
+   ],
+   "default_metric": 300
+  },
+  {
+   "name": "enp0s4",
+   "index": 3,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "bonding_slave",
+    "device",
+    "master",
+    "upper_bond0"
+   ],
+   "kind": "",
+   "master": "bond0",
+   "addrs": []
+  },
+  {
+   "name": "lo",
+   "index": 1,
+   "type": 772,
+   "devtype": "",
+   "tun": false,
+   "entries": [],
+   "kind": "",
+   "master": "",
+   "addrs": []
+  }
+ ],
+ "expect": {
+  "bond0": "bond",
+  "enp0s2": "ethernet",
+  "enp0s4": "ethernet",
+  "lo": ""
+ }
+}

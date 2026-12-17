@@ -120,10 +120,10 @@ func TestVendorNetSNMPAgentIsAskedForSynologysObjects(t *testing.T) {
 	t.Parallel()
 	values := map[string]any{snmptest.SysDescr: "Linux DiskStation 4.4.302+ #69057 SMP", snmptest.SysObjectID: snmptest.Object(".1.3.6.1.4.1.8072.3.2.10"), snmptest.SysName: "DiskStation",
 		dsmVersion: "DSM 7.2.1-69057 Update 5", dsmModel: "DS918+"}
-	nas := &snmptest.Agent{Values: values, V3: &gosnmp.UsmSecurityParameters{UserName: "vedette", AuthenticationProtocol: gosnmp.SHA, //nolint:gosec // G101: a test password of a fake agent
+	nas := &snmptest.Agent{Values: values, V3: &gosnmp.UsmSecurityParameters{UserName: "vedette", AuthenticationProtocol: gosnmp.SHA,
 		AuthenticationPassphrase: "auth-pass-1", PrivacyProtocol: gosnmp.NoPriv}}
 	r := startSNMP(t, map[string]*snmptest.Agent{"10.0.0.9": nas})
-	cred := sensorlink.SNMPCredential{Version: sensorlink.SNMPv3, User: "vedette", Auth: sensorlink.SNMPAuthSHA, AuthPass: "auth-pass-1"} //nolint:gosec // G101: a test password of a fake agent
+	cred := sensorlink.SNMPCredential{Version: sensorlink.SNMPv3, User: "vedette", Auth: sensorlink.SNMPAuthSHA, AuthPass: "auth-pass-1"}
 	r.core.push(vendorJob(strings.Repeat("e", 32), tgt("10.0.0.9", cred)))
 	got := r.core.next(t)
 	a := got.res.SNMP[0]

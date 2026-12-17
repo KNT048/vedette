@@ -18,6 +18,7 @@ const MaxVendorValue = 255
 // VendorField is what a vendor object states.
 type VendorField string
 
+// The fields a vendor object can state.
 const (
 	VendorOS    VendorField = "os"    // the software version of the device's operating system
 	VendorModel VendorField = "model" // the device's model

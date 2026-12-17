@@ -9,16 +9,19 @@
 
 Vedette is free, open-source software for a small or mid-size office. It runs on one machine on your network and tells you, within an hour, when software or a device you own is on a list of vulnerabilities **being exploited in the wild**: which device, where it is exposed, and what to do about it.
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![CI](https://github.com/KNT048/vedette/actions/workflows/ci.yml/badge.svg)](https://github.com/KNT048/vedette/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live_demo-try_it-6bbe9c)](https://knt048.github.io/vedette/demo/)
 [![Release](https://img.shields.io/github/v/release/KNT048/vedette?label=release)](https://github.com/KNT048/vedette/releases/latest)
+[![CI](https://github.com/KNT048/vedette/actions/workflows/ci.yml/badge.svg)](https://github.com/KNT048/vedette/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-home-dark.png">
-  <img src="docs/images/screenshot-home.png" alt="The Vedette home page: the one update to do first, open findings by urgency and severity with their trend, devices affected, exploited vulnerabilities on the public addresses, the next fixes, and what needs review" width="830">
-</picture>
+<p>
+  <a href="https://knt048.github.io/vedette/demo/"><b>Try the live demo</b></a> (in your browser, no sign-up) ·
+  <a href="#quick-start"><b>Install</b></a> ·
+  <a href="https://knt048.github.io/vedette/"><b>Website</b></a> ·
+  <a href="docs/cookbook/"><b>Guides</b></a>
+</p>
 
-<sub>The home page, with the made-up sample data of a trial build.</sub>
+<img src="docs/images/how-it-works.webp" alt="Animation: on one side the devices of an office (a FortiGate, a Synology NAS, Windows Server, a WordPress site, staff PCs), on the other the sources checked every hour (CISA KEV, CVE records, vendor advisories, FIRST EPSS); Vedette in the middle matches CVE-2024-21762 to the FortiGate's FortiOS 7.2.4 and shows it as exploited now and reachable from the Internet" width="830">
 
 ## What it does
 
@@ -31,6 +34,80 @@ Vedette is free, open-source software for a small or mid-size office. It runs on
 - **In preview** (off by default, turn on under Settings › Modules): vulnerability scans of your internal devices; internal traps (a honeypot that raises an alert when touched); a log receiver that flags connections to known-bad addresses and your firewall's intrusion alerts; an AI assistant with your own provider and key, which answers questions about your devices and findings and checks the CVEs that are Not decided; reports.
 
 What it does **not** do: it does not sit in the network path, block traffic or replace your firewall, and it does not find every vulnerability. It watches and warns; the change is yours to make.
+
+## A look inside
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://knt048.github.io/vedette/demo/"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
+        <img src="docs/images/home-light.webp" alt="The home page: the one update to do first, open findings by urgency and severity with their trend, devices affected, the next fixes and what needs review">
+      </picture></a>
+      <b>Home.</b> The one update to do first, then the next fixes, most urgent first.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://knt048.github.io/vedette/demo/devices"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/devices-dark.webp">
+        <img src="docs/images/devices-light.webp" alt="The Devices page: each device with its vendor, model, version, risk and the sources that found it">
+      </picture></a>
+      <b>Devices.</b> Vendor, model and version of everything on the network, and how each was found.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://knt048.github.io/vedette/demo/findings/fv-fw01-fos-1"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/fix-dark.webp">
+        <img src="docs/images/fix-light.webp" alt="A finding for an exploited FortiOS vulnerability on a firewall: what to do in four steps, from installing the patch to checking that it is fixed">
+      </picture></a>
+      <b>A finding.</b> What to do, step by step, on the device it concerns.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://knt048.github.io/vedette/demo/cve/CVE-2024-27834"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/cve-dark.webp">
+        <img src="docs/images/cve-light.webp" alt="A CVE page: the exploit evidence from CISA KEV, what to do, and two devices that may be affected, marked Maybe">
+      </picture></a>
+      <b>Honest when unsure.</b> A device it cannot rule in or out is marked <i>Maybe</i>, with what would decide it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://knt048.github.io/vedette/demo/exposure"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/exposure-dark.webp">
+        <img src="docs/images/exposure-light.webp" alt="The External exposure page: verified targets, their open services and open issues">
+      </picture></a>
+      <b>External exposure.</b> Your public addresses and domains, the way an attacker sees them.
+    </td>
+    <td width="50%" valign="middle" align="center">
+      <a href="https://knt048.github.io/vedette/demo/"><b>Open the live demo →</b></a><br>
+      <sub>Every screen, on the made-up sample data of a small office, read-only, in your browser.</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>All screenshots show the made-up sample data of the demo.</sub>
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph sources["Public sources"]
+    kev["CISA KEV (every hour)<br>VulnCheck KEV (optional)"]
+    cve["CVE.org · NVD · FIRST EPSS"]
+  end
+  subgraph office["Your network"]
+    devices["Devices and software"]
+    box(["Vedette<br>one machine, beside the network"])
+  end
+  kev --> box
+  cve --> box
+  devices -- "listen and scan" --> box
+  box -- "scan what you verify" --> outside["Your public IP and domains"]
+  box --> alerts["Alerts: email, Slack, Telegram, webhook"]
+  box --> console["Web console :8443"]
+```
+
+Nothing in the box sits in the traffic path, and your inventory, findings and logs never leave it ([what does](#what-leaves-your-machine)).
 
 ## Quick start
 
@@ -80,9 +157,7 @@ Small machine, or you would rather set it up yourself on Docker or Podman? [Inst
 
 ## Status
 
-**Vedette 1.2 is the newest stable release** (1.0, the first, came out on 2026-12-02), for everyday use in a real office. 1.2 brings a new design for every page, exploited vulnerabilities on your public addresses on Home and in Findings, WordPress version checks in the external scan, and scans that say what they will do and when. 1.1 added Red Hat Enterprise Linux, Rocky Linux and AlmaLinux devices judged by their distribution's own security data, and a faster first load of the vulnerability data. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page. What changed in each release is in the [changelog](CHANGELOG.md); please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
-
-A machine on a 0.1.x release (0.1.1 or later) that follows the beta channel is not offered 1.x until you move it to stable: under **Settings › Updates**, open the Settings tab and set **Software channel** to **Stable**, then press **Check for Vedette releases** on the Vedette tab and install the newest release (on 0.1.1 to 0.1.8 the page has no tabs: **Software channel** is under Channel and update method). Rolling back from a 1.x release to the release before it restores the database backup taken just before the update, so anything changed after the update is lost.
+**Vedette 1.2 is the newest stable release** (1.0, the first, came out on 2026-12-02), for everyday use in a real office. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page. What changed in each release is in the [changelog](CHANGELOG.md); a machine still on a 0.1.x release moves to 1.x as [docs/UPDATES.md](docs/UPDATES.md) §2 says. Please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
 
 ## What leaves your machine
 

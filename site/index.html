@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vedette: know when an exploited vulnerability hits a device you own</title>
+  <meta name="description" content="Free, open-source and self-hosted. Vedette tells a small office when a vulnerability being exploited in the wild matches a device it owns, how exposed it is, and how to fix it. Your data stays on your network.">
+  <meta name="theme-color" content="#11181b">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vedette: know early, know exactly, know what to do">
+  <meta property="og:description" content="Free, open-source and self-hosted alerts for vulnerabilities exploited in the wild, matched to the devices you own.">
+  <meta property="og:image" content="https://knt048.github.io/vedette/social-preview.png">
+  <meta property="og:url" content="https://knt048.github.io/vedette/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-row">
+      <a class="brand" href="./" aria-label="Vedette home"><img src="logo-horizontal-dark.svg" alt="Vedette" width="120" height="24"></a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#install">Install</a>
+        <a href="demo/">Live demo</a>
+        <a class="gh" href="https://github.com/KNT048/vedette">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Free · open source · self-hosted</p>
+          <h1>Know when an exploited flaw hits a device <em>you own</em>.</h1>
+          <p class="lede">Vedette runs on one small machine on your network. Within an hour of a vulnerability showing up on a list of flaws <strong>being exploited in the wild</strong>, it tells you which of your devices has it, where it is exposed, and what to do.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="demo/">Try the live demo <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="#install">Install in one command</a>
+          </div>
+          <p class="fine">No sign-up. The demo runs in your browser on made-up sample data.</p>
+        </div>
+        <figure class="hero-media frame">
+          <video autoplay muted loop playsinline preload="metadata" poster="media/how-it-works.webp" aria-label="Animation: Vedette matches the exploited-vulnerability lists to the devices of an office and shows what to fix first">
+            <source src="media/how-it-works.mp4" type="video/mp4">
+          </video>
+        </figure>
+      </div>
+    </section>
+
+    <section class="sources" aria-label="Where the data comes from">
+      <div class="wrap">
+        <p>Watches the sources attackers' targets show up in, straight from each source</p>
+        <ul class="chips">
+          <li>CISA KEV, every hour</li>
+          <li>VulnCheck KEV (your free key)</li>
+          <li>CVE.org</li>
+          <li>NVD</li>
+          <li>FIRST EPSS</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" id="how">
+      <div class="wrap split">
+        <div>
+          <h2>Fewer alerts. <span class="mint">The ones that matter.</span></h2>
+          <p>Tens of thousands of CVEs are published every year. Only a small share is used in real attacks, and only a few of those touch what you actually run. Vedette keeps that last part: exploited, on your devices, with the exact version.</p>
+          <ul class="ticks">
+            <li>Alerts only for devices you have, at once for what is exploited in the wild.</li>
+            <li>The rest waits in an optional daily summary.</li>
+            <li>Home opens on the one update to do first.</li>
+          </ul>
+        </div>
+        <figure class="frame">
+          <video muted loop playsinline preload="none" poster="media/signal.webp" data-autoplay aria-label="Animation: from 100,000 published vulnerabilities to the one thing to do first">
+            <source src="media/signal.mp4" type="video/mp4">
+          </video>
+        </figure>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="wrap">
+        <article class="feature">
+          <div class="feature-copy">
+            <p class="step">1 · Know what you have</p>
+            <h3>Your whole network, found by itself</h3>
+            <p>Devices are found by listening on the network and by scanning it, or added by hand and by import, with vendor, model, version and open services. Nothing is installed on staff computers.</p>
+          </div>
+          <figure class="shot"><img src="img/devices-dark.webp" alt="The Devices page: each device with its vendor, model, version, risk and how it was found" width="1600" height="1000" loading="lazy"></figure>
+        </article>
+
+        <article class="feature flip">
+          <div class="feature-copy">
+            <p class="step">2 · Know exactly</p>
+            <h3>It only says what it can prove</h3>
+            <p>Each finding says whether the version is confirmed (the device reports it) or only suspected (read from a banner). When the data cannot decide, the CVE is listed as <em>Not decided</em> and becomes a question for you, never a guess.</p>
+          </div>
+          <figure class="shot"><img src="img/cve-dark.webp" alt="A CVE page: exploit evidence from CISA KEV, what to do, and the devices that may be affected, marked Maybe" width="1600" height="1000" loading="lazy"></figure>
+        </article>
+
+        <article class="feature">
+          <div class="feature-copy">
+            <p class="step">3 · Know what to do</p>
+            <h3>Every finding starts with the fix</h3>
+            <p>The update that fixes it, on the right device, for the right version. For a growing set of exploited CVEs: a checked workaround, a ready firewall rule to cut off access, and how to tell whether you have already been hit.</p>
+          </div>
+          <figure class="shot"><img src="img/fix-dark.webp" alt="A finding: what to do in four steps, from installing the patch to checking that it is fixed" width="1600" height="1000" loading="lazy"></figure>
+        </article>
+
+        <article class="feature flip">
+          <div class="feature-copy">
+            <p class="step">4 · See your outside</p>
+            <h3>Your public side, the way an attacker sees it</h3>
+            <p>Your public IP and the domains you verify are scanned for subdomains, open ports and services, and known flaws, with nmap, nuclei, ZAP and, on a machine with enough memory, OpenVAS.</p>
+          </div>
+          <figure class="shot"><img src="img/exposure-dark.webp" alt="The External exposure page: verified targets, their open services and open issues" width="1600" height="1000" loading="lazy"></figure>
+        </article>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap split flip">
+        <div>
+          <h2>The exact version, <span class="mint">the right source</span>, no guessing.</h2>
+          <p>The vendor's own advisory is trusted first, then the CVE record, then NVD. A finding says which source decided it, so you can check it in a minute.</p>
+          <ul class="ticks">
+            <li><strong>Affected:</strong> an alert at once if it is exploited, with the fix.</li>
+            <li><strong>Not affected:</strong> stays quiet. If a lower source disagrees, both are shown.</li>
+            <li><strong>Not decided:</strong> a question for you.</li>
+          </ul>
+        </div>
+        <figure class="frame">
+          <video muted loop playsinline preload="none" poster="media/engine.webp" data-autoplay aria-label="Animation: how Vedette compares a device version with the vendor, the CVE record and NVD">
+            <source src="media/engine.mp4" type="video/mp4">
+          </video>
+        </figure>
+      </div>
+    </section>
+
+    <section class="install" id="install">
+      <div class="wrap install-grid">
+        <div>
+          <h2>Running in a few minutes</h2>
+          <p>A small PC, server or VM with Ubuntu 26.04, Ubuntu 24.04 or Debian 13 (amd64 or arm64), 4 GB of memory and a wired network port. It sits beside your network, never in its path.</p>
+          <ol class="steps">
+            <li>Run the installer as root.</li>
+            <li>Open the address it prints, <code>https://&lt;machine&gt;:8443</code>.</li>
+            <li>Follow the setup wizard. A few minutes later Vedette is watching.</li>
+          </ol>
+          <p class="fine">Every release is signed. <a href="https://github.com/KNT048/vedette#quick-start">Check the signature, options and removal</a> · <a href="https://github.com/KNT048/vedette/blob/main/docs/INSTALL-CONTAINER.md">Containers only</a></p>
+        </div>
+        <div class="term" role="group" aria-label="Install commands">
+          <div class="term-bar"><span></span><span></span><span></span></div>
+          <pre><code id="cmd">curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.sh
+sudo sh install.sh</code></pre>
+          <button class="copy" type="button" data-copy="cmd">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="trust">
+      <div class="wrap trust-grid">
+        <div class="card">
+          <h3>Your data stays on your network</h3>
+          <p>Devices, findings, logs and keys stay on the machine. No usage data. Every outbound connection is listed, with a switch to turn it off.</p>
+          <a href="https://github.com/KNT048/vedette/blob/main/PRIVACY.md">What leaves the machine</a>
+        </div>
+        <div class="card">
+          <h3>Free, for good</h3>
+          <p>Apache-2.0. No paid edition, no feed to buy, no account. Install it yourself or have someone deploy it for you.</p>
+          <a href="https://github.com/KNT048/vedette/blob/main/LICENSE">License</a>
+        </div>
+        <div class="card">
+          <h3>Watches and warns</h3>
+          <p>It does not sit in the network path, block traffic or replace your firewall. The change is always yours to make.</p>
+          <a href="https://github.com/KNT048/vedette/blob/main/docs/PRODUCT.md">What it is, and is not</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="wrap">
+        <img src="favicon.svg" alt="" width="40" height="40">
+        <h2>See it on a sample office.</h2>
+        <div class="cta center">
+          <a class="btn btn-primary" href="demo/">Open the live demo <span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="https://github.com/KNT048/vedette">Star on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p><em>Vedette</em> (French): a mounted sentry posted ahead of an outpost to raise the alarm early.</p>
+      <nav aria-label="Footer">
+        <a href="https://github.com/KNT048/vedette">Source</a>
+        <a href="https://github.com/KNT048/vedette/releases">Releases</a>
+        <a href="https://github.com/KNT048/vedette/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/KNT048/vedette/tree/main/docs/cookbook">Guides</a>
+        <a href="https://github.com/KNT048/vedette/blob/main/SECURITY.md">Security</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="site.js" defer></script>
+</body>
+</html>

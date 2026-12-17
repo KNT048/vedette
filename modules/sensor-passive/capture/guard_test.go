@@ -441,3 +441,39 @@ func engineOf(r *Runner) *Engine {
 	defer r.mu.Unlock()
 	return r.eng
 }
+
+// The same recorded LAN heard by a box whose address is on br0 (its port has its own MAC) gives the same observations as by a plain
+// card: the box's own frames, whichever of its links they carry, are never devices.
+func TestBridgeBoxReplay(t *testing.T) {
+	t.Parallel()
+	run := func(cards []Interface, listened string) map[string]int {
+		e := newRunEnv(t, sensorlink.Config{Interface: listened, Filters: []sensorlink.Filter{}}, func(c *Config) {
+			c.Interfaces = func(context.Context) ([]Interface, error) { return cards, nil }
+		})
+		e.start(t)
+		eventually(t, "the devices of the LAN", func() bool { return e.link.storedCount() >= 10 })
+		quiet(t, 150*time.Millisecond)
+		e.link.mu.Lock()
+		defer e.link.mu.Unlock()
+		out := map[string]int{}
+		for k, v := range e.link.stored {
+			out[k] = v
+		}
+		return out
+	}
+	box := []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}
+	plain := run([]Interface{{Kind: linkclass.Ethernet, Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: box}}, "eth0")
+	bridge := run([]Interface{
+		{Kind: linkclass.Bridge, Name: "br0", MAC: pktgen.Box.String(), Link: true, Addresses: box, Upper: true},
+		{Kind: linkclass.Ethernet, Name: "eno1", MAC: "02:aa:00:00:00:09", Link: true, Master: "br0", Upper: true},
+		{Name: "docker0", MAC: "02:aa:00:00:00:0a", Link: true, Addresses: []netip.Prefix{netip.MustParsePrefix("172.17.0.1/16")}},
+	}, "br0")
+	if len(plain) != len(bridge) {
+		t.Fatalf("%d observations on a plain card, %d on a bridge box", len(plain), len(bridge))
+	}
+	for k := range plain {
+		if _, ok := bridge[k]; !ok {
+			t.Errorf("%q is missing on the bridge box", k)
+		}
+	}
+}

@@ -28,10 +28,8 @@
       "agent": "Agent"
     },
     "what": {
-      "os": "operating system {{value}}",
-      "type": "type {{value}}",
-      "vendor": "maker {{value}}",
-      "model": "model {{value}}"
+      "snmp": "Read-only questions to the device, with the community or v3 user set up on it here: maker, model and firmware version, as the device states them. For switches, routers, printers and firewalls.",
+      "agent": "osquery on the machine (or Wazuh) sends its installed software with exact versions. For PCs and servers; on network gear SNMP reads the firmware version. When the machine gets a new address, its reports stay on this device."
     },
     "agentKind": {
       "osquery": "osquery",

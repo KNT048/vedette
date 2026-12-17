@@ -271,9 +271,12 @@ const (
 // on an open HTTP port, with a GET of "/" (nmap's http library follows a few redirects, only on the same host, port and scheme,
 // never with credentials). http-title (the same GET of "/", read for its <title>) and ssl-cert (one TLS handshake on a port
 // -sV found TLS on, read for the certificate's subject), both in nmap's "default, safe" categories: what the device states about
-// itself (a FortiGate's certificate names its model, J-Web's title the switch). A fixed list, never a category or a wildcard;
+// itself (a FortiGate's certificate names its model, J-Web's title the switch). http-auth sends one more GET of "/" to a web port,
+// with no credentials and no Authorization header, and prints the challenge a 401 answers with (the sign-in prompt's text, read for a
+// suggestion); it is in nmap's "auth" category by name and logs in nowhere (authCategoryReadOnly in the script test says why it is
+// the one script of that category that is accepted). A fixed list, never a category or a wildcard;
 // smb-os-discovery is left out because it opens an anonymous, then a guest, SMB session (a logon attempt).
-const Scripts = "rdp-ntlm-info,http-ntlm-info,http-title,ssl-cert,http-hp-ilo-info,vmware-version"
+const Scripts = "rdp-ntlm-info,http-ntlm-info,http-title,ssl-cert,http-hp-ilo-info,vmware-version,http-auth"
 
 // TitleScripts is the exact NSE script list of the GentleTitles shape: the page title and the certificate subject, both in
 // nmap's "default, safe" categories, read only from ports their portrules match (web and TLS ports).

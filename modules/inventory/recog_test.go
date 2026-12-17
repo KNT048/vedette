@@ -261,13 +261,21 @@ func TestMakerFromTheObjectID(t *testing.T) {
 	id := e.nakedDevice("52:54:00:76:6d:50", "192.0.2.50")
 	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: id, Text: "1.3.6.1.4.1.12356.101.1.1", HeardAt: e.now})
 	g := e.suggestions(id)
-	if len(g) != 1 || g[0].SourceKind != "sysobjid" || g[0].Vendor != "Fortinet, Inc." || g[0].OS != "" || g[0].Certainty != 0.6 {
+	// the table names the maker and the product line of the FortiGate tree: "Likely", the line information only
+	if len(g) != 1 || g[0].SourceKind != "sysobjid" || g[0].Vendor != "Fortinet" || g[0].Family != "FortiGate" || g[0].OS != "" || g[0].Certainty != 0.9 {
 		t.Fatalf("%+v", g)
+	}
+	// a number the table has no row for gives the registrant's name, "Possibly"
+	r := e.nakedDevice("52:54:00:76:6d:52", "192.0.2.52")
+	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: r, Text: "1.3.6.1.4.1.171.10.113.1.1", HeardAt: e.now})
+	if g := e.suggestions(r); len(g) != 1 || g[0].Vendor == "" || g[0].Family != "" || g[0].Certainty != 0.6 {
+		t.Errorf("a number without a row: %+v", g)
 	}
 	// with a description too, the description's reading has its own card and the maker stays the object id's
 	e.say(e.snmpSays(id, ciscoText)...)
 	// (the description's own maker claims the field first: a field is shown once)
-	if g := e.suggestions(id); len(g) != 1 || g[0].SourceKind != "sysdescr" || g[0].OS != ciscoOS || g[0].Vendor != "Cisco" {
+	// (and the object id's card keeps the product line, which is information and which no other card names)
+	if g := e.suggestions(id); len(g) != 2 || g[0].SourceKind != "sysdescr" || g[0].OS != ciscoOS || g[0].Vendor != "Cisco" || g[1].SourceKind != "sysobjid" || g[1].Vendor != "" || g[1].Family != "FortiGate" {
 		t.Errorf("%+v", g)
 	}
 	// an SNMP agent's number says nothing of the maker
@@ -431,7 +439,7 @@ func TestSaysKindRoleBinding(t *testing.T) {
 	e := newEnv(t)
 	id := e.foundDevice(vmCard1, "192.0.2.10")
 	for _, k := range observe.SaysKinds() {
-		for _, role := range []observe.SaysRole{observe.SaysFromSNMP, observe.SaysFromPassive} {
+		for _, role := range []observe.SaysRole{observe.SaysFromSNMP, observe.SaysFromPassive, observe.SaysFromScan} {
 			e.tick(time.Second)
 			x := observe.Says{Role: role, Kind: k, Device: id, MAC: vmCard1, Text: "model=MacBookPro18,3", HeardAt: e.now}
 			if k == observe.SaysSysObjID {

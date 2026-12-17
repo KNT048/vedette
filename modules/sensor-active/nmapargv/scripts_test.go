@@ -85,6 +85,13 @@ func TestScriptListsAreReviewed(t *testing.T) {
 	}
 }
 
+// authCategoryReadOnly are the scripts of nmap's "auth" category a LAN shape may carry, each with the reason: the category is refused
+// as a whole because most of it logs in or tries to, and an entry here is a script read to send no credential at all. A new entry is a
+// review of the script's body in the nmap version the scan image installs.
+var authCategoryReadOnly = map[string]string{
+	"http-auth": "sends one more GET / without credentials and prints the 401 challenge the page answers with; it never sends an Authorization header",
+}
+
 // TestLANScriptsAreSafeAndNeverLogIn: every script of the LAN shapes (the normal and versions list, the gentle-with-titles list) is
 // one nmap 7.95 resolved in its "default or safe or vuln" expression and is in the "safe" category; none belongs to "brute", "dos",
 // "auth", "intrusive" or "exploit" (nothing logs in or crashes a service).
@@ -102,11 +109,25 @@ func TestLANScriptsAreSafeAndNeverLogIn(t *testing.T) {
 				t.Errorf("%s: %s is not in the safe category: %v", name, s, cats)
 			}
 			for _, bad := range []string{"brute", "dos", "auth", "intrusive", "exploit", "external", "broadcast"} {
+				if _, ok := authCategoryReadOnly[s]; ok && bad == "auth" {
+					continue
+				}
 				if slices.Contains(cats, bad) {
 					t.Errorf("%s: %s is in the %s category", name, s, bad)
 				}
 			}
 		}
+	}
+	for s, why := range authCategoryReadOnly {
+		if !strings.Contains(Scripts, s) || why == "" {
+			t.Errorf("%s is excepted from the auth rule and is not in the normal list, or has no reason", s)
+		}
+		if strings.Contains(TitleScripts, s) {
+			t.Errorf("%s is in the gentle-with-titles list: the gentle look sends nothing more than it did", s)
+		}
+	}
+	if !strings.Contains(Scripts, "http-auth") {
+		t.Error("the normal and versions scans read the sign-in prompt (http-auth)")
 	}
 	for _, s := range []string{"http-hp-ilo-info", "vmware-version"} {
 		if !strings.Contains(Scripts, s) || !strings.Contains(TitleScripts, s) {

@@ -56,8 +56,18 @@ func TestRecogOnOffReplayIsByteIdentical(t *testing.T) {
 
 const replayScenarios = 6
 
-func replayName(corpus []string, i int) string {
-	return fmt.Sprintf("text %.60q, situation %d", corpus[i/replayScenarios], i%replayScenarios)
+func replayName(corpus []replayText, i int) string {
+	return fmt.Sprintf("%s text %.60q, situation %d", corpus[i/replayScenarios].kind, corpus[i/replayScenarios].text, i%replayScenarios)
+}
+
+// replayText is one text of the corpus and the kind of text it is said as.
+type replayText struct {
+	kind observe.SaysKind
+	text string
+}
+
+func (r replayText) says(device string, at time.Time) observe.Says {
+	return observe.Says{Role: observe.SaysRoleOf(r.kind), Kind: r.kind, Device: device, Text: r.text, HeardAt: at}
 }
 
 func countRows(t *testing.T, s *stack, q string) int {
@@ -69,13 +79,13 @@ func countRows(t *testing.T, s *stack, q string) int {
 	return n
 }
 
-func replayCorpus(t *testing.T) []string {
+func replayCorpus(t *testing.T) []replayText {
 	t.Helper()
 	set, err := recog.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []string
+	var out []replayText
 	n := 0
 	for _, fp := range set.Fingerprints(recog.SNMPSysDescr) {
 		for _, ex := range fp.Examples {
@@ -86,9 +96,33 @@ func replayCorpus(t *testing.T) []string {
 				continue
 			}
 			if n++; n%30 == 0 {
-				out = append(out, ex.Text)
+				out = append(out, replayText{observe.SaysSysDescr, ex.Text})
 			}
 		}
+	}
+	// the texts of the box's own scan and the object ids of the table: a sample of every file's readable examples, and hostile lines
+	for f, kind := range map[recog.File]observe.SaysKind{recog.HTTPServers: observe.SaysHTTPServer, recog.HTTPWWWAuth: observe.SaysHTTPRealm, recog.RTSPServers: observe.SaysRTSPServer} {
+		k := 0
+		for _, fp := range set.Fingerprints(f) {
+			for _, ex := range fp.Examples {
+				if r, ok := set.ReadFile(f, ex.Text); !ex.Negative && ok && len(ex.Text) < observe.MaxSaysText && (r.Vendor != "" || r.Model != "") {
+					if k++; k%6 == 0 {
+						out = append(out, replayText{kind, ex.Text})
+					}
+				}
+			}
+		}
+	}
+	for _, oid := range []string{"1.3.6.1.4.1.12356.101.1.306", "1.3.6.1.4.1.12356.106.1", "1.3.6.1.4.1.25461.2.3.21", "1.3.6.1.4.1.11863.5.7", "1.3.6.1.4.1.9.1.1763",
+		"1.3.6.1.4.1.11.2.3.7.11.134", "1.3.6.1.4.1.2636.1.1.1.2.31", "1.3.6.1.4.1.9.6.1.83.10.3", "1.3.6.1.4.1.232.9.4.11.1", "1.3.6.1.4.1.12356.101.1.99999", "1.3.6.1.4.1.8072.3.2.10"} {
+		out = append(out, replayText{observe.SaysSysObjID, oid})
+	}
+	for _, l := range []string{"Hipcam RealServer/V1.0", "HP HTTP Server; HP Officejet 6500 E709n - CB057A; Serial Number: SG1; Rainbow {abc}", "nginx/1.18.0 (Ubuntu)",
+		"JUNOS 15.1R7.9 web", "Acme/1.0 gw.example.com 10.1.2.3 aa:bb:cc:dd:ee:ff"} {
+		out = append(out, replayText{observe.SaysHTTPServer, l}, replayText{observe.SaysRTSPServer, l})
+	}
+	for _, l := range []string{`Basic realm="DCS-930L"`, `Basic realm="access"`, `Digest realm="JUNOS 15.1R7.9", qop="auth"`, `Basic realm="` + strings.Repeat("x", 80) + `"`} {
+		out = append(out, replayText{observe.SaysHTTPRealm, l})
 	}
 	hostile := []string{
 		"Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)",
@@ -111,7 +145,7 @@ func replayCorpus(t *testing.T) []string {
 			}
 			return r
 		}, h); cleaned != "" {
-			out = append(out, cleaned)
+			out = append(out, replayText{observe.SaysSysDescr, cleaned})
 		}
 	}
 	if len(out) < 60 {
@@ -126,7 +160,7 @@ var (
 )
 
 // replayRun builds one stack and plays every text through every situation; it returns one normalised dump per run.
-func replayRun(t *testing.T, corpus []string, recogOn bool) ([]string, *stack) {
+func replayRun(t *testing.T, corpus []replayText, recogOn bool) ([]string, *stack) {
 	t.Helper()
 	s := newStack(t)
 	ctx := t.Context()
@@ -195,8 +229,8 @@ func replayRun(t *testing.T, corpus []string, recogOn bool) ([]string, *stack) {
 					t.Fatal(err)
 				}
 			}
-			if text != "" {
-				if err := s.d.Inventory.RecordSays(ctx, []observe.Says{{Role: observe.SaysFromSNMP, Kind: observe.SaysSysDescr, Device: id, Text: text, HeardAt: now}}); err != nil {
+			if text.text != "" {
+				if err := s.d.Inventory.RecordSays(ctx, []observe.Says{text.says(id, now)}); err != nil {
 					t.Fatal(err)
 				}
 			}

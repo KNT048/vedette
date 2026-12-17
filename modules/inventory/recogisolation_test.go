@@ -180,7 +180,7 @@ func TestRecogIsReadByNoMatchingCode(t *testing.T) {
 		}
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
-		if !strings.HasSuffix(path, ".sql") || !strings.Contains(rel, "migrations/") || rel == "modules/inventory/migrations/sqlite/0014_inventory_says_recog.sql" {
+		if !strings.HasSuffix(path, ".sql") || !strings.Contains(rel, "migrations/") || (rel == "modules/inventory/migrations/sqlite/0014_inventory_says_recog.sql" || rel == "modules/inventory/migrations/sqlite/0015_inventory_says_scan.sql") {
 			return nil
 		}
 		sqlFiles++

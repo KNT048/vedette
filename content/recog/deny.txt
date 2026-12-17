@@ -1,3 +1,14 @@
 # Recog fingerprints that are never read, one id per line (file name, colon, first 8 hex digits of the SHA-256 of the
 # fingerprint's pattern; `go test ./core/recog -run TestDenyIDs -v` prints the ids of a file's fingerprints).
 # A line that starts with # is a comment. A release carries this list to every box; the setting recog.enabled stops all reads.
+# Sign-in prompts every kind of device sends (a word, not a product): read as a maker or a type they would be wrong on most devices.
+http_wwwauth:15c4e60c
+http_wwwauth:e5b291c3
+http_wwwauth:eb48627c
+http_wwwauth:3b86aa29
+http_wwwauth:c661c3db
+http_wwwauth:dedb2162
+http_wwwauth:6580ddbd
+http_wwwauth:e47f0580
+http_wwwauth:6e4f2aa3
+http_wwwauth:2e68c771

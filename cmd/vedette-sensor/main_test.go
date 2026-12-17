@@ -208,7 +208,7 @@ func TestBinaryDependencies(t *testing.T) {
 		"content/oui",
 		"core/exec",
 		"core/linkclass", // which links are cards, from the kernel's own facts; the standard library and syscall only, its own leaf test
-		"core/localnet", // the local networks of nmapargv and nucleiargv; net/netip and slices only, its own leaf test
+		"core/localnet",  // the local networks of nmapargv and nucleiargv; net/netip and slices only, its own leaf test
 		"core/observe",
 		"core/sensorlink",
 		"internal/jsonstrict",
@@ -284,7 +284,6 @@ func TestUsageAndUnknownCommand(t *testing.T) {
 		t.Errorf("--version = %q, %v", out.String(), err)
 	}
 }
-
 
 // The worker empties -nuclei-home before every run: "/" and paths that are not clean are refused when the flags are parsed.
 func TestNucleiHomeFlagIsRefusedWhenDangerous(t *testing.T) {

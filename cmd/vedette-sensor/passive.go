@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/linkclass"
@@ -164,6 +165,8 @@ func osInterfaces(context.Context) ([]capture.Interface, error) {
 	return interfacesOf(sysLinks, links, routes)
 }
 
+var classifyOnce sync.Once
+
 // interfacesOf classifies the links and builds the list the capture works from.
 func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]uint32) ([]capture.Interface, error) {
 	in := make(map[string]linkclass.AddrInfo, len(links))
@@ -181,8 +184,11 @@ func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]ui
 		in[l.name] = a
 	}
 	res, err := cl.Classify(in)
-	if err != nil {
-		return nil, err
+	if err != nil { // no sysfs (not Linux, a development host): nothing is a card, the heartbeat still goes out
+		classifyOnce.Do(func() {
+			slog.Warn("vedette-sensor: the kernel's link facts cannot be read, no link is treated as a card", "error", err)
+		})
+		res = &linkclass.Result{}
 	}
 	var out []capture.Interface
 	for _, l := range links {

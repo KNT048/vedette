@@ -344,3 +344,7 @@ func (r *Runner) discoveryLoop(ctx context.Context) {
 		}
 	}
 }
+
+// DiscoveryCard is the card the sensor would join the discovery group on for these settings and links, and why there is none: the
+// rule of discoveryCard, before the SPAN guard (which reads the kernel at run time).
+func DiscoveryCard(st Settings, cards []Interface) (card, why string) { return discoveryCard(st, cards) }

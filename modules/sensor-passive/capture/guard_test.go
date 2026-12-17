@@ -513,7 +513,9 @@ func TestATransientChainErrorDoesNotEndTheSession(t *testing.T) {
 		e.start(t)
 		eventually(t, "the membership and the reader on br0", func() bool { return g.members() == 1 && len(lan.opens()) == 1 })
 		links.set(func(l *fakeLinks) { l.err = errors.New("input/output error") })
-		eventually(t, "the membership ended while the chain cannot be read", func() bool { return g.members() == 0 })
+		// the membership and the reader are tended by two loops of their own: both must have seen the failed look before it heals,
+		// else the reader's loop may never look while it fails and has no reason to open the card again
+		eventually(t, "the membership and the reader ended while the chain cannot be read", func() bool { return g.members() == 0 && lan.closes() >= 1 })
 		links.set(func(l *fakeLinks) { l.err = nil })
 		eventually(t, "the membership and the reader again", func() bool { return g.members() == 1 && len(lan.opens()) >= 2 })
 		if got := e.src.opens(); !slices.Equal(got, []string{"eth1"}) {

@@ -3,8 +3,6 @@ package linkclass_test
 import (
 	"errors"
 	"fmt"
-	"github.com/knt048/vedette/core/linkclass"
-	"github.com/knt048/vedette/core/linkclass/linkclasstest"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -16,6 +14,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/knt048/vedette/core/linkclass"
+	"github.com/knt048/vedette/core/linkclass/linkclasstest"
 )
 
 func must(t testing.TB, err error) {
@@ -160,7 +161,7 @@ func TestBoundedReadsRefuseASymlinkOutOfSys(t *testing.T) {
 	t.Parallel()
 	b := linkclasstest.New().NIC("eno1", lanAddr).Build(t)
 	outside := t.TempDir()
-	must(t, os.WriteFile(filepath.Join(outside, "type"), []byte("1\n"), 0o644))
+	must(t, os.WriteFile(filepath.Join(outside, "type"), []byte("1\n"), 0o600))
 	must(t, os.Symlink(outside, filepath.Join(b.Root, "sys/class/net/evil0")))
 	res, err := b.Classifier().Classify(b.In)
 	if err != nil {
@@ -179,13 +180,13 @@ func TestBoundedReadsOfALongDirectory(t *testing.T) {
 	b := linkclasstest.New().Bridge("br0", lanAddr).Build(t)
 	dir := filepath.Join(b.Root, "sys/devices/virtual/net/br0")
 	for i := 0; i < 10000; i++ {
-		must(t, os.WriteFile(filepath.Join(dir, fmt.Sprintf("junk%d", i)), nil, 0o644))
+		must(t, os.WriteFile(filepath.Join(dir, fmt.Sprintf("junk%d", i)), nil, 0o600))
 	}
 	if _, err := b.Classifier().Chain("br0"); !errors.Is(err, linkclass.ErrBound) {
 		t.Errorf("err = %v, want linkclass.ErrBound", err)
 	}
 	// a file that is far too long is an error, not a truncated number
-	must(t, os.WriteFile(filepath.Join(dir, "type"), []byte(strings.Repeat("1", 1000)), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "type"), []byte(strings.Repeat("1", 1000)), 0o600))
 	res, err := b.Classifier().Classify(b.In)
 	if err != nil {
 		t.Fatal(err)
@@ -251,7 +252,7 @@ func TestClassificationIsStickyOnTransientErrors(t *testing.T) {
 	t.Parallel()
 	b := linkclasstest.New().NIC("eno1").Bridge("br0", lanAddr).Enslave("br0", "eno1").Build(t)
 	var fail atomic.Bool
-	var cause error = errors.New("input/output error")
+	cause := errors.New("input/output error")
 	c := b.Classifier()
 	linkclass.FailTypeOf(c, "br0", &fail, &cause)
 	res, err := c.Classify(b.In)

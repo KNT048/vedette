@@ -13,12 +13,12 @@ import (
 
 // sysFS is where the package reads sysfs: bounded reads below <root>/sys, nothing else. Tests wrap it to count the reads.
 type sysFS interface {
-	// names lists a directory (at most max entries; more is ErrBound).
-	names(rel string, max int) ([]string, error)
+	// names lists a directory (at most limit entries; more is ErrBound).
+	names(rel string, limit int) ([]string, error)
 	// dirEntries is names with the entry types.
-	dirEntries(rel string, max int) ([]fs.DirEntry, error)
-	// readSmall reads a regular file of at most max bytes (a longer one is an error).
-	readSmall(rel string, max int) (string, error)
+	dirEntries(rel string, limit int) ([]fs.DirEntry, error)
+	// readSmall reads a regular file of at most limit bytes (a longer one is an error).
+	readSmall(rel string, limit int) (string, error)
 	// readlink reads a symbolic link without following it.
 	readlink(rel string) (string, error)
 	close()
@@ -38,24 +38,24 @@ func openRootFS(root string) (sysFS, error) {
 
 func (s *rootFS) close() { _ = s.root.Close() }
 
-func (s *rootFS) dirEntries(rel string, max int) ([]fs.DirEntry, error) {
+func (s *rootFS) dirEntries(rel string, limit int) ([]fs.DirEntry, error) {
 	f, err := s.root.Open(rel)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	ents, err := f.ReadDir(max + 1)
+	ents, err := f.ReadDir(limit + 1)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
-	if len(ents) > max {
+	if len(ents) > limit {
 		return nil, ErrBound
 	}
 	return ents, nil
 }
 
-func (s *rootFS) names(rel string, max int) ([]string, error) {
-	ents, err := s.dirEntries(rel, max)
+func (s *rootFS) names(rel string, limit int) ([]string, error) {
+	ents, err := s.dirEntries(rel, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (s *rootFS) names(rel string, max int) ([]string, error) {
 	return out, nil
 }
 
-func (s *rootFS) readSmall(rel string, max int) (string, error) {
+func (s *rootFS) readSmall(rel string, limit int) (string, error) {
 	f, err := s.root.Open(rel)
 	if err != nil {
 		return "", err
@@ -78,12 +78,12 @@ func (s *rootFS) readSmall(rel string, max int) (string, error) {
 		}
 		return "", err
 	}
-	b, err := io.ReadAll(io.LimitReader(f, int64(max)+1))
+	b, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {
 		return "", err
 	}
-	if len(b) > max {
-		return "", fmt.Errorf("linkclass: %s is longer than %d bytes", rel, max)
+	if len(b) > limit {
+		return "", fmt.Errorf("linkclass: %s is longer than %d bytes", rel, limit)
 	}
 	return strings.TrimSpace(string(b)), nil
 }

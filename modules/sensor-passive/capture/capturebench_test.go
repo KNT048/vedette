@@ -6,12 +6,13 @@ package capture
 import (
 	"context"
 	"encoding/binary"
-	"github.com/knt048/vedette/core/linkclass"
 	"io"
 	"net/netip"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/linkclass"
 
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"

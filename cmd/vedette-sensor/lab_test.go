@@ -96,7 +96,7 @@ func TestLabSensorPieces(t *testing.T) {
 		secs = v
 	}
 	link := &labLink{cfg: sensorlink.Config{Interface: card, Span: os.Getenv("LAB_SPAN") == "1", Filters: []sensorlink.Filter{}}}
-	r, err := capture.New(capture.Config{Link: link, Interfaces: osInterfaces, Join: capture.JoinDiscoveryGroup, OpenLAN: capture.OpenLAN, OpenLLDP: capture.OpenLLDP,
+	r, err := capture.New(capture.Config{Link: link, Interfaces: osInterfaces(slog.New(slog.NewTextHandler(os.Stderr, nil))), Join: capture.JoinDiscoveryGroup, OpenLAN: capture.OpenLAN, OpenLLDP: capture.OpenLLDP,
 		OpenAsker: capture.OpenAsker, Links: sysLinks, Version: "lab", Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
 		HeartbeatEvery: 5 * time.Second, FlushEvery: time.Second})
 	if err != nil {

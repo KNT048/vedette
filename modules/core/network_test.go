@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/knt048/vedette/core/linkclass"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -17,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/linkclass"
 
 	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/host/api"

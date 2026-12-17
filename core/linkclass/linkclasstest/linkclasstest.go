@@ -43,7 +43,7 @@ type Link struct {
 // Load reads a facts file.
 func Load(t testing.TB, path string) *Machine {
 	t.Helper()
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // a test's own fixture path
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func (m *Machine) Route(name string) *Machine {
 	return m
 }
 
-// Bridge, Bond, Team and OVS are the aggregates.
+// Bridge is a bridge (its ports are made with Enslave).
 func (m *Machine) Bridge(name string, addrs ...string) *Machine {
 	return m.Add(Link{Name: name, Entries: []string{"bridge", "brif"}, DevType: "bridge", Kind: "bridge", Addrs: addrs})
 }
@@ -205,8 +205,8 @@ func (m *Machine) Build(t testing.TB) *Built {
 			t.Fatal(err)
 		}
 	}
-	mk := func(p string) { must(os.MkdirAll(filepath.Join(root, "sys", p), 0o755)) }
-	wr := func(p, s string) { must(os.WriteFile(filepath.Join(root, "sys", p), []byte(s), 0o644)) }
+	mk := func(p string) { must(os.MkdirAll(filepath.Join(root, "sys", p), 0o750)) }
+	wr := func(p, s string) { must(os.WriteFile(filepath.Join(root, "sys", p), []byte(s), 0o600)) }
 	ln := func(p, target string) { must(os.Symlink(target, filepath.Join(root, "sys", p))) }
 	mk("class/net")
 	wr("class/net/bonding_masters", "\n")
@@ -256,7 +256,7 @@ func (m *Machine) Build(t testing.TB) *Built {
 			a.InternalIPv4 = a.InternalIPv4 || PrivateAddr(p)
 		}
 		b.In[l.Name] = a
-		nl := linkclass.NetlinkLink{Index: l.Index, Name: l.Name, Type: uint16(l.Type), Kind: l.Kind}
+		nl := linkclass.NetlinkLink{Index: l.Index, Name: l.Name, Type: uint16(l.Type), Kind: l.Kind} //nolint:gosec // a link type from a fixture, below 65536
 		if l.Master != "" {
 			nl.Master = idx[l.Master]
 		}

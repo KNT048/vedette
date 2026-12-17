@@ -72,8 +72,6 @@ const (
 	// maxBoxBridges caps the ACCEPTs for bridges of the box named br-… (an appliance has one or two).
 	// ponytail: past it nothing is changed and the log says so; raise it if a real box needs more.
 	maxBoxBridges = 32
-	// maxBridgePorts bounds what one sysfs directory listing reads (ports of a bridge, entries of a link).
-	maxBridgePorts = 1024
 )
 
 // binIptables is iptables (the nft or the legacy flavour, whichever the alternatives point at).

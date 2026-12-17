@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"regexp"
@@ -19,13 +20,13 @@ func linksOf(m *linkclasstest.Machine) ([]osLink, map[string]uint32) {
 	for _, l := range m.Links {
 		ol := osLink{name: l.Name, index: l.Index, up: true, loopback: l.Name == "lo"}
 		if l.Name != "lo" && l.Type == 1 {
-			ol.mac = net.HardwareAddr{0x02, 0, 0, 0, 0, byte(l.Index)}
+			ol.mac = net.HardwareAddr{0x02, 0, 0, 0, 0, byte(l.Index)} //nolint:gosec // a fixture index below 256
 		}
 		for _, a := range l.Addrs {
 			ol.addrs = append(ol.addrs, netip.MustParsePrefix(a))
 		}
 		if l.DefaultMetric != nil {
-			routes[l.Name] = uint32(*l.DefaultMetric)
+			routes[l.Name] = uint32(*l.DefaultMetric) //nolint:gosec // a fixture metric
 		}
 		out = append(out, ol)
 	}
@@ -36,7 +37,7 @@ func interfacesOfMachine(t *testing.T, m *linkclasstest.Machine) []capture.Inter
 	t.Helper()
 	b := m.Build(t)
 	links, routes := linksOf(m)
-	out, err := interfacesOf(b.Classifier(), links, routes)
+	out, err := interfacesOf(b.Classifier(), links, routes, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

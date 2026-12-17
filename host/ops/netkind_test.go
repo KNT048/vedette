@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"fmt"
 	"net/netip"
 	"os"
 	"slices"
@@ -20,7 +21,7 @@ func kindOps(t *testing.T, m *linkclasstest.Machine) *Ops {
 	for _, l := range m.Links {
 		h := HostIface{Name: l.Name, Index: l.Index, Loopback: l.Name == "lo"}
 		if l.Type == 1 {
-			h.MAC = "02:00:00:00:00:" + string(rune('0'+l.Index/10)) + string(rune('0'+l.Index%10))
+			h.MAC = fmt.Sprintf("02:00:00:00:00:%02d", l.Index)
 		}
 		for _, a := range l.Addrs {
 			h.Addrs = append(h.Addrs, netip.MustParsePrefix(a))

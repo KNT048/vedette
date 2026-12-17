@@ -3,7 +3,6 @@ package sensorpassive_test
 import (
 	"context"
 	"errors"
-	"github.com/knt048/vedette/core/linkclass"
 	"io"
 	"log/slog"
 	"net/netip"
@@ -11,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/linkclass"
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/observe"

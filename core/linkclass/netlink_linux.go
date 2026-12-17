@@ -29,7 +29,7 @@ func SystemNetlink() ([]NetlinkLink, error) {
 			continue
 		}
 		// struct ifinfomsg: family u8, pad u8, type u16, index i32, flags u32, change u32
-		l := NetlinkLink{Type: binary.NativeEndian.Uint16(m.Data[2:4]), Index: int(int32(binary.NativeEndian.Uint32(m.Data[4:8])))}
+		l := NetlinkLink{Type: binary.NativeEndian.Uint16(m.Data[2:4]), Index: int(int32(binary.NativeEndian.Uint32(m.Data[4:8])))} //nolint:gosec // the kernel's interface index is a positive int32
 		attrs, err := syscall.ParseNetlinkRouteAttr(m)
 		if err != nil {
 			continue

@@ -429,7 +429,7 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	kick := make(chan struct{}, 1)
 	wg.Go(func() { ended <- r.read(rctx, st.Interface, r.open, eng, sideReader{}, kick) })
 	wg.Go(func() { r.tendSide(rctx, st, eng, kick) })
-	err = r.flushLoop(sctx, eng, ended, kick, cardsKey(ifaces), st)
+	err = r.flushLoop(sctx, eng, ended, kick, cardsKey(ifaces))
 	stopReaders()
 	wg.Wait()
 
@@ -582,7 +582,7 @@ func (r *Runner) sideReaders(st Settings, cards []Interface) []lanReader {
 			continue // the listened card already reads it; the SPAN card is never read here
 		}
 		if n++; n > maxLLDPReaders {
-			r.sayOnce("lldp:"+card, "sensor-passive: more than two uplink ports under the bridge, LLDP is read on the first two by name", "bridge", card)
+			r.sayOnce("lldp:"+card, card)
 			break
 		}
 		out = append(out, lanReader{card: port, lldp: true})
@@ -612,7 +612,7 @@ func cardsKey(cards []Interface) string {
 // flushLoop is the session's own goroutine: it flushes every FlushEvery and when a reader says the queue holds a full batch,
 // logs the drop summary, and ends the session when the listened card's recording ends or the machine's cards change (read
 // every beat). It returns nil when sctx ends.
-func (r *Runner) flushLoop(sctx context.Context, eng *Engine, ended <-chan error, kick <-chan struct{}, cards string, st Settings) error {
+func (r *Runner) flushLoop(sctx context.Context, eng *Engine, ended <-chan error, kick <-chan struct{}, cards string) error {
 	tick := time.NewTicker(min(r.flushEvery, flushTick))
 	defer tick.Stop()
 	now := r.clock()
@@ -682,8 +682,8 @@ func (r *Runner) mergeCounters(e *Engine) {
 }
 
 // count adds one to a counter of the Runner itself (what happens outside any Engine).
-// sayOnce logs msg once per distinct key (a verdict that is repeated at every beat is said once).
-func (r *Runner) sayOnce(key, msg string, args ...any) {
+// sayOnce logs the many-ports line once per bridge (a verdict that is repeated at every beat is said once).
+func (r *Runner) sayOnce(key, bridge string) {
 	r.mu.Lock()
 	again := r.said[key]
 	if r.said == nil {
@@ -692,7 +692,7 @@ func (r *Runner) sayOnce(key, msg string, args ...any) {
 	r.said[key] = true
 	r.mu.Unlock()
 	if !again {
-		r.log.Info(msg, args...)
+		r.log.Info("sensor-passive: more than two uplink ports under the bridge, LLDP is read on the first two by name", "bridge", bridge)
 	}
 }
 

@@ -19,9 +19,9 @@ func TestAIPickWalls_OnlyFirewallsOnTheDevicePath(t *testing.T) {
 	t.Parallel()
 	lan := aiNetOf(api.NetState{
 		Interfaces: []api.NetInterface{
-			{Name: "eth0", Role: "management", Addresses: []string{"192.168.50.9/24", "fd00:50::9/64", "fe80::9/64"}},
-			{Name: "eth1", Addresses: []string{"10.77.0.9/24"}},
-			{Name: "docker0", Addresses: []string{"172.17.0.1/16"}},
+			{Name: "eth0", Kind: "ethernet", Role: "management", Addresses: []string{"192.168.50.9/24", "fd00:50::9/64", "fe80::9/64"}},
+			{Name: "eth1", Kind: "ethernet", Addresses: []string{"10.77.0.9/24"}},
+			{Name: "docker0", ContainerSide: true, Addresses: []string{"172.17.0.1/16"}},
 		},
 		DefaultRoute:   &api.NetRoute{Iface: "eth0", Gateway: "192.168.50.1", MAC: "00:11:22:33:44:01"},
 		DefaultRoutes6: []api.NetRoute{{Iface: "eth0", Gateway: "fe80::1", MAC: "00:11:22:33:44:01"}},

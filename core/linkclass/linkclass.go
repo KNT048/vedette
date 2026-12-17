@@ -378,14 +378,14 @@ func (d *decider) decide(name string, depth int) *decided {
 		m.err = r.err
 		return m
 	}
-	m.kind, m.err = d.kindOf(r, depth)
+	m.kind, m.err = d.kindOf(r)
 	m.class.ContainerSide = r.side || r.nl.Kind == "veth" || r.nl.Kind == "macvtap"
 	return m
 }
 
 // kindOf applies the table of the package comment. A link whose own kind is recognised (bridge, bond, team, vlan, ovs) is decided
 // by its row and, failing it, is not a card: it never falls through to Endpoint.
-func (d *decider) kindOf(r *raw, depth int) (Kind, error) {
+func (d *decider) kindOf(r *raw) (Kind, error) {
 	if r.typ != 1 || r.tun {
 		return None, nil
 	}

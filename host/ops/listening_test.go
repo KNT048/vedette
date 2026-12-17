@@ -96,6 +96,9 @@ func TestReadPortsSkipsTheSensorsQuerySocket(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(p.root, "sys", "class", "net", "eth0", "device"), 0o750); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(p.root, "sys", "class", "net", "eth0", "type"), []byte("1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	o.d.Interfaces = func() ([]HostIface, error) {
 		return []HostIface{{Name: "eth0", Addrs: []netip.Prefix{netip.MustParsePrefix("10.142.0.10/24")}}}, nil
 	}

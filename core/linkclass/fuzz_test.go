@@ -1,11 +1,12 @@
 package linkclass_test
 
 import (
-	"github.com/knt048/vedette/core/linkclass"
-	"github.com/knt048/vedette/core/linkclass/linkclasstest"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/knt048/vedette/core/linkclass"
+	"github.com/knt048/vedette/core/linkclass/linkclasstest"
 )
 
 // FuzzClassify feeds hostile file contents and entry names through Classify, Chain and HasUpper: no panic, no card without a
@@ -21,13 +22,13 @@ func FuzzClassify(f *testing.F) {
 		}
 		root := t.TempDir()
 		dev := filepath.Join(root, "sys/devices/virtual/net/x0")
-		if os.MkdirAll(filepath.Join(root, "sys/class/net"), 0o755) != nil || os.MkdirAll(dev, 0o755) != nil {
+		if os.MkdirAll(filepath.Join(root, "sys/class/net"), 0o750) != nil || os.MkdirAll(dev, 0o750) != nil {
 			t.Skip()
 		}
 		_ = os.Symlink("../../devices/virtual/net/x0", filepath.Join(root, "sys/class/net/x0"))
-		_ = os.WriteFile(filepath.Join(dev, "type"), []byte(typ), 0o644)
-		_ = os.WriteFile(filepath.Join(dev, "uevent"), []byte(uevent), 0o644)
-		_ = os.MkdirAll(filepath.Join(dev, "brif"), 0o755)
+		_ = os.WriteFile(filepath.Join(dev, "type"), []byte(typ), 0o600)
+		_ = os.WriteFile(filepath.Join(dev, "uevent"), []byte(uevent), 0o600)
+		_ = os.MkdirAll(filepath.Join(dev, "brif"), 0o750)
 		_ = os.Symlink("../x", filepath.Join(dev, "brif", port))
 		_ = os.Symlink("../x", filepath.Join(dev, entry))
 		c := linkclass.New(linkclass.Config{Root: root, Netlink: func() ([]linkclass.NetlinkLink, error) {

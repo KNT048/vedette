@@ -6,7 +6,6 @@ package capture
 import (
 	"context"
 	"fmt"
-	"github.com/knt048/vedette/core/linkclass"
 	"log/slog"
 	"math/rand/v2"
 	"net/netip"
@@ -15,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/linkclass"
 
 	"golang.org/x/net/bpf"
 

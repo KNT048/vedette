@@ -34,7 +34,7 @@ func TestClassifyRealFacts(t *testing.T) {
 			if *updateFacts {
 				f.Expect = got
 				out, _ := json.MarshalIndent(f, "", " ")
-				if err := os.WriteFile(path, append(out, '\n'), 0o644); err != nil {
+				if err := os.WriteFile(path, append(out, '\n'), 0o600); err != nil {
 					t.Fatal(err)
 				}
 				return

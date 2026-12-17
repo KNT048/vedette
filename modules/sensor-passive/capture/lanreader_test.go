@@ -5,13 +5,14 @@ package capture
 
 import (
 	"context"
-	"github.com/knt048/vedette/core/linkclass"
 	"net/netip"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/linkclass"
 
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"

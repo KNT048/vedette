@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/knt048/vedette/core/linkclass"
 	"net/netip"
+
+	"github.com/knt048/vedette/core/linkclass"
 
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/observe"

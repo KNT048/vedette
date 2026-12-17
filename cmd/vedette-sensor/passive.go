@@ -84,7 +84,7 @@ func runPassive(ctx context.Context, args []string, stdout io.Writer, logger *sl
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
-	cfg := capture.Config{Interfaces: osInterfaces, Version: version, Log: logger}
+	cfg := capture.Config{Interfaces: osInterfaces(logger), Version: version, Log: logger}
 	if *f.replay == "" { // a recording has no LAN to be a member of
 		cfg.Join, cfg.OpenLAN, cfg.OpenLLDP, cfg.OpenAsker = capture.JoinDiscoveryGroup, capture.OpenLAN, capture.OpenLLDP, capture.OpenAsker
 		cfg.Links = sysLinks
@@ -140,7 +140,11 @@ type osLink struct {
 // IPv4 default route and, from the kernel, what each one is (Interface.Kind: "" is a link that is not a card). Every link with a
 // 6-byte MAC is listed, because every one of them is "the box itself" (INV-6); the capture decides what goes into the heartbeat
 // and which card holds the discovery membership.
-func osInterfaces(context.Context) ([]capture.Interface, error) {
+func osInterfaces(log *slog.Logger) func(context.Context) ([]capture.Interface, error) {
+	return func(context.Context) ([]capture.Interface, error) { return listInterfaces(log) }
+}
+
+func listInterfaces(log *slog.Logger) ([]capture.Interface, error) {
 	all, err := net.Interfaces()
 	if err != nil {
 		return nil, err
@@ -162,13 +166,13 @@ func osInterfaces(context.Context) ([]capture.Interface, error) {
 		}
 		links = append(links, l)
 	}
-	return interfacesOf(sysLinks, links, routes)
+	return interfacesOf(sysLinks, links, routes, log)
 }
 
 var classifyOnce, truncatedOnce, netlinkOnce sync.Once
 
 // interfacesOf classifies the links and builds the list the capture works from.
-func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]uint32) ([]capture.Interface, error) {
+func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]uint32, log *slog.Logger) ([]capture.Interface, error) {
 	in := make(map[string]linkclass.AddrInfo, len(links))
 	for _, l := range links {
 		a := linkclass.AddrInfo{}
@@ -186,18 +190,18 @@ func interfacesOf(cl *linkclass.Classifier, links []osLink, routes map[string]ui
 	res, err := cl.Classify(in)
 	if err != nil { // no sysfs (not Linux, a development host): nothing is a card, the heartbeat still goes out
 		classifyOnce.Do(func() {
-			slog.Warn("vedette-sensor: the kernel's link facts cannot be read, no link is treated as a card", "error", err)
+			log.Warn("vedette-sensor: the kernel's link facts cannot be read, no link is treated as a card", "error", err)
 		})
 		res = &linkclass.Result{}
 	}
 	if res.Truncated {
 		truncatedOnce.Do(func() {
-			slog.Warn("vedette-sensor: more links need classifying than one pass reads, the rest are not treated as cards", "limit", linkclass.MaxClassified)
+			log.Warn("vedette-sensor: more links need classifying than one pass reads, the rest are not treated as cards", "limit", linkclass.MaxClassified)
 		})
 	}
 	if res.NetlinkErr != nil {
 		netlinkOnce.Do(func() {
-			slog.Warn("vedette-sensor: the kernel's link list cannot be read, team, Open vSwitch and container links are not recognised as cards", "error", res.NetlinkErr)
+			log.Warn("vedette-sensor: the kernel's link list cannot be read, team, Open vSwitch and container links are not recognised as cards", "error", res.NetlinkErr)
 		})
 	}
 	var out []capture.Interface

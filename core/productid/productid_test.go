@@ -257,6 +257,9 @@ func TestStatedOS(t *testing.T) {
 		{"RouterOS 7.25.2", Key("MikroTik", "RouterOS"), "7.25.2", []string{"Routerboard.com"}},
 		{"Cisco IOS XR 6.6.3", "cisco|ios xr", "6.6.3", []string{"Cisco Systems, Inc", "Cisco Systems Inc"}},
 		{"Arista EOS 4.28.6.1M", "arista|eos", "4.28.6.1M", []string{"Arista Networks", "Arista Networks, Inc.", "Arista Network, Inc."}},
+		{"Cisco ASA 9.16(4)57", Key("Cisco", "ASA Software"), "9.16.4.57", nil}, // restated as Cisco's advisories and NVD write it
+		{"Cisco ASA 9.12(2)", Key("Cisco", "ASA Software"), "9.12.2", nil},
+		{"Cisco NX-OS 7.0(3)I7(8)", Key("Cisco", "NX-OS"), "7.0(3)I7(8)", nil}, // NVD writes NX-OS as the device does
 	} {
 		st, ok := ReadStatement(c.text)
 		if !ok || st.Product.Key != c.key || st.Version != c.version || !slices.Equal(st.CardOUIs, c.cards) {
@@ -269,6 +272,19 @@ func TestStatedOS(t *testing.T) {
 	}
 	if _, ok := ReadStatement("Linux 4.15 - 5.19"); ok {
 		t.Fatal("a fingerprint is no statement")
+	}
+	for _, text := range []string{"Cisco ASA 9.16.4.57", "Cisco ASA 9.16(4)57a", "Cisco ASA", "Cisco NX-OS", "Cisco NX-OS v9.3(10)"} {
+		if st, ok := ReadStatement(text); ok {
+			t.Errorf("%q is no statement: %+v", text, st)
+		}
+	}
+	asa, _ := ReadStatement("Cisco ASA 9.16(4)57")
+	fixed, _ := ReadStatement("Cisco ASA 9.16(4)85")
+	if c, ok := asa.Compare(fixed); !ok || c != -1 || !asa.Orderable() {
+		t.Errorf("9.16(4)57 is before 9.16(4)85: %d %v", c, ok)
+	}
+	if nx, _ := ReadStatement("Cisco NX-OS 9.3(10)"); nx.Orderable() {
+		t.Error("an NX-OS release is never ordered (scheme none)")
 	}
 }
 

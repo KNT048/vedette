@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,13 +25,20 @@ import (
 // SNMPRetries); the next request leaves at most rate packets a second behind it (a v3 read is two exchanges: the engine discovery
 // and the GET). Credentials live in the job, in memory, for the job only: they are never logged (sensorlink.SNMPCredential
 // redacts itself) and never sent back. A request goes to the credential's UDP port: 161 unless the credential names another.
+//
+// When the job allows it (vendor_objects) and the first GET was answered, not refused, the worker sends one more GET: the objects
+// of sensorlink.VendorObjectsFor the answer's sysObjectID, at most three, from the fixed table (a maker's own version or model
+// objects). It waits 1 s for that answer and does not repeat it; any failure leaves the first answer whole.
 const (
 	SNMPTimeout = 2 * time.Second
 	SNMPRetries = 1
+	// vendorTimeout is how long the second GET waits; it is not sent again.
+	vendorTimeout = time.Second
 	// snmpValueMax is the longest value kept: an SNMP DisplayString is at most 255 octets (RFC 2579); a longer one is cut.
 	snmpValueMax = 255
-	// packetsPerRead is what one read may cost on the wire, the base of the pace: a v3 engine discovery and the GET.
-	packetsPerRead = 2
+	// packetsPerRead is what one read may cost on the wire, the base of the pace: a v3 engine discovery, the GET and the second GET
+	// of vendor objects (the refusal path is the discovery, the GET and the system-group GET, never a fourth).
+	packetsPerRead = 3
 )
 
 // The objects read from every agent: MIB-2 system (RFC 3418) and ENTITY-MIB entPhysicalEntry (RFC 6933) of index 1, which is the
@@ -73,7 +81,7 @@ func (w *Worker) executeSNMP(ctx, jctx context.Context, cur *activeJob) *sensorl
 			break
 		}
 		a := sensorlink.SNMPAnswer{Target: t.String()}
-		a.Status, a.Values = w.read(rctx, t, j.SNMP.Targets[i].Credential)
+		a.Status, a.Values = w.read(rctx, t, j.SNMP.Targets[i].Credential, j.SNMP.VendorObjects)
 		if rctx.Err() != nil && a.Status != sensorlink.SNMPStatusOK {
 			break // a timeout cut short by the job's end says nothing about the device
 		}
@@ -108,8 +116,9 @@ func snmpTargets(j sensorlink.Job) ([]netip.Addr, error) {
 	return out, nil
 }
 
-// read is one credential against one target: the GET of snmpObjects, and of the system group alone when the agent refuses that.
-func (w *Worker) read(ctx context.Context, ip netip.Addr, c sensorlink.SNMPCredential) (string, sensorlink.SNMPValues) {
+// read is one credential against one target: the GET of snmpObjects, and of the system group alone when the agent refuses that; and,
+// when vendor is set and the agent did not refuse the first GET, the vendor objects its sysObjectID gates.
+func (w *Worker) read(ctx context.Context, ip netip.Addr, c sensorlink.SNMPCredential, vendor bool) (string, sensorlink.SNMPValues) {
 	host, port := ip.String(), snmpPort(c)
 	if w.snmpDial != nil {
 		host, port = w.snmpDial(ip, port)
@@ -123,7 +132,9 @@ func (w *Worker) read(ctx context.Context, ip netip.Addr, c sensorlink.SNMPCrede
 	}
 	defer func() { _ = g.Conn.Close() }()
 	pkt, err := g.Get(snmpObjects)
+	refused := false
 	if err == nil && pkt.Error != gosnmp.NoError {
+		refused = true // an agent that refuses unknown objects is the old kind: it is asked nothing more
 		pkt, err = g.Get(systemObjects)
 	}
 	if st := statusOf(err); st != sensorlink.SNMPStatusOK {
@@ -132,7 +143,45 @@ func (w *Worker) read(ctx context.Context, ip netip.Addr, c sensorlink.SNMPCrede
 	if pkt.Error != gosnmp.NoError {
 		return sensorlink.SNMPStatusError, sensorlink.SNMPValues{}
 	}
-	return sensorlink.SNMPStatusOK, valuesOf(pkt.Variables)
+	v := valuesOf(pkt.Variables)
+	if vendor && !refused {
+		v.Vendor = vendorValues(ctx, g, v.SysObjectID)
+	}
+	return sensorlink.SNMPStatusOK, v
+}
+
+// vendorValues is the second GET: the objects of the table for sysObjectID, the value of each the agent had, nil when there is no
+// row for the id, the agent does not answer in a second or answers with an error status (noSuchName, tooBig).
+func vendorValues(ctx context.Context, g *gosnmp.GoSNMP, sysObjectID string) map[string]string {
+	rows := sensorlink.VendorObjectsFor(sysObjectID)
+	if len(rows) == 0 || ctx.Err() != nil {
+		return nil
+	}
+	oids := make([]string, len(rows))
+	for i, r := range rows {
+		oids[i] = "." + r.OID
+	}
+	g.Timeout, g.Retries = vendorTimeout, 0
+	pkt, err := g.Get(oids)
+	if err != nil || pkt.Error != gosnmp.NoError {
+		return nil
+	}
+	out := map[string]string{}
+	for _, p := range pkt.Variables {
+		key := strings.TrimPrefix(p.Name, ".")
+		if p.Type != gosnmp.OctetString || !slices.ContainsFunc(rows, func(r sensorlink.VendorObject) bool { return r.OID == key }) {
+			continue // noSuchObject, noSuchInstance, another type, or an object that was not asked
+		}
+		if b, ok := p.Value.([]byte); ok {
+			if val := cut(strings.ToValidUTF8(string(b), "�")); val != "" {
+				out[key] = val
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // snmpPort is the UDP port of a credential: its own, else 161. CheckSNMPJob already refused one outside 0..65535.

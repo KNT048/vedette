@@ -595,7 +595,7 @@ func (w *Worker) beat(ctx context.Context) {
 	// nmapargv's; they are advertised only with the nmap version their script lists were reviewed against (review r2 LOW-3). Which
 	// public address may be scanned is core's decision, made once when the scan starts: the worker checks no ownership itself.
 	full := present && ver == nmapargv.ReviewedNmapVersion
-	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true,
+	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true, SNMPVendor: true,
 		Slots: &sensorlink.HeartbeatSlots{Nmap: slotsOf[kindNmap], Nuclei: slotsOf[kindNuclei]}}
 	inst, err := w.link.ActiveHeartbeat(ctx, hb)
 	if err != nil {

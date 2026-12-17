@@ -89,6 +89,7 @@ type Dispatcher struct {
 	nmap     sensorlink.HeartbeatNmap
 	nuclei   sensorlink.HeartbeatNuclei
 	snmp     bool                       // the worker's heartbeat says it runs snmp jobs (protocol 5)
+	snmpVend bool                       // ... and sends the second GET of vendor objects (snmp_vendor): only then does a job allow it
 	wslots   *sensorlink.HeartbeatSlots // the worker's heartbeat's slots (protocol 6); nil: one job of each kind
 
 	packInvalid    bool   // the worker found the image's pack damaged (pack_invalid): not trusted until the image holds another pack
@@ -836,6 +837,7 @@ func (d *Dispatcher) JobResultRejected(id string, e *sensorlink.Error) {
 func (d *Dispatcher) ActiveHeartbeat(_ context.Context, hb *sensorlink.ActiveHeartbeat) (string, error) {
 	d.mu.Lock()
 	d.beatAt, d.haveBeat, d.nmap, d.nuclei, d.snmp, d.wslots = d.now(), true, hb.Nmap, hb.Nuclei, hb.SNMP, hb.Slots
+	d.snmpVend = hb.SNMP && hb.SNMPVendor
 	instance, hook := d.instance, d.onReport
 	d.mu.Unlock()
 	if hook != nil {

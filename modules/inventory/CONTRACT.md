@@ -256,7 +256,14 @@ detail is in its doc comment.
   device again (INV-28). `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputKeepsTheSourcePackageOfTheLine`,
   `TestAListWithTheSourcePackageKeepsItsLines`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
-  lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark.
+  lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark. A person's OS lapses
+  (`lapseOS`, history `inventory.os_correction_lapsed`) when the device's agent or its SNMP reads a newer release of the same line,
+  ordered by the product's own scheme and not by the first number in the text (`osNewer`): when a `network-os.json` row reads both
+  texts as one product, that row's scheme; else the line's order in `core/versionscheme` (`OSLine`: PAN-OS with its hotfix `-hN`, DSM
+  with its update, NetScaler with its build, TP-Link switch firmware); else the first run of digits of a text with a name before it.
+  A pair no order reads leaves the person's OS (a row whose scheme cannot order the pair, such as old Cisco IOS, falls through to the first-number rule as before), and INV-47 shows any difference. One product name per line across the readers that
+  write an OS (the SNMP vendor objects, a suggestion a person confirmed): `OSLineNames` lists each line's names
+  (`TestVendorObjectLapsesAPersonsOlderOS`, `TestVendorObjectKeepsAPersonsOSAgainstWhatItCannotOrder`, `TestOSLineNamesAreOneProductPerLine`).
 - **INV-60** A person's answer about the system one software line runs on (findings' platform questions: `PATCH …/software/{sid}
   {platform: {is} | {not}}`, `platformsaid.go`) is a correction of the line, never of the device: the device's OS and every other
   line stay as their sources say. `is` (the system it runs on) replaces what was said before; `not` (the systems it does not run on,

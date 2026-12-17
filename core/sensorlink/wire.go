@@ -153,6 +153,10 @@ type ActiveHeartbeat struct {
 	// SNMP (protocol 5) says the worker runs snmp jobs. A worker of protocol 4 leaves it out: core then never sends it one,
 	// so the jobs reply such a worker gets keeps the shape of protocol 4.
 	SNMP bool `json:"snmp,omitempty"`
+	// SNMPVendor says the worker sends the second GET of vendor objects (VendorObjectsFor) when an snmp job allows it, and puts the
+	// answers in values.vendor. A worker without it never receives SNMPJob.VendorObjects: the protocol is strict both ways, so a field
+	// an older worker does not know would be refused.
+	SNMPVendor bool `json:"snmp_vendor,omitempty"`
 	// Slots (protocol 6) says how many nmap and nuclei jobs the worker runs at once. A worker of protocol 5 leaves it out: core
 	// then hands it one job of each kind at a time, so the jobs reply it gets keeps the shape of protocol 5.
 	Slots *HeartbeatSlots `json:"slots,omitempty"`
@@ -267,6 +271,10 @@ type NmapNarrow struct {
 type SNMPJob struct {
 	Rate    int          `json:"rate"`
 	Targets []SNMPTarget `json:"targets"`
+	// VendorObjects allows the worker one more GET per target, of the vendor objects the first answer's sysObjectID gates
+	// (VendorObjectsFor). Core sets it only for a worker whose heartbeat says snmp_vendor; absent, no second GET is sent and the
+	// answers carry no values.vendor.
+	VendorObjects bool `json:"vendor_objects,omitempty"`
 }
 
 // SNMPCredential is one way to sign in to an SNMP agent. Version is "v2c" (Community) or "v3" (User, Auth "sha" or "sha256" with
@@ -346,6 +354,9 @@ type SNMPValues struct {
 	// OSVersion is a vendor MIB's software version, read only for the device that has it: MIKROTIK-MIB mtxrLicVersion.0, the
 	// RouterOS version ("6.49.10"), which MikroTik's sysDescr ("RouterOS RB4011iGS+") does not carry (#910, #919).
 	OSVersion string `json:"os_version,omitempty"`
+	// Vendor is the answer to the second GET (SNMPJob.VendorObjects): the value of each vendor object the agent had, by its dotted
+	// object identifier without a leading dot. Core accepts only the keys VendorObjectsFor gives for the answer's sysObjectID.
+	Vendor map[string]string `json:"vendor,omitempty"`
 }
 
 func (v SNMPValues) all() []string {
@@ -895,6 +906,9 @@ func checkSNMPAnswers(r *JobResult) error {
 				return invalid("snmp value")
 			}
 		}
+		if err := checkVendorValues(a); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -933,3 +947,20 @@ func (r *JobResult) SetJSONL(b []byte) { r.JSONLB64 = base64.StdEncoding.EncodeT
 
 // SetXML fills XMLB64 from the raw nmap output.
 func (r *JobResult) SetXML(b []byte) { r.XMLB64 = base64.StdEncoding.EncodeToString(b) }
+
+// checkVendorValues refuses values.vendor on an answer that is not ok, a key the fixed table does not give for the answer's own
+// sysObjectID, and a value over MaxVendorValue bytes.
+func checkVendorValues(a SNMPAnswer) error {
+	if len(a.Values.Vendor) == 0 {
+		return nil
+	}
+	if a.Status != SNMPStatusOK || len(a.Values.Vendor) > MaxVendorObjects {
+		return invalid("snmp vendor value")
+	}
+	for k, v := range a.Values.Vendor {
+		if !VendorKeyAllowed(a.Values.SysObjectID, k) || len(v) > MaxVendorValue {
+			return invalid("snmp vendor value")
+		}
+	}
+	return nil
+}

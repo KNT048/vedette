@@ -1277,6 +1277,9 @@ func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr,
 		return nil
 	}
 	full := kind == nmapargv.Normal || kind == nmapargv.Versions
+	if full {
+		s.sayScan(ctx, assetID, h) // the Server lines and sign-in prompts it heard: suggestions only, nothing about the device changes
+	}
 	hint := observe.AssetHint{IP: ip}
 	switch {
 	case len(keep) > 0 && (full || kind == nmapargv.AllPorts):

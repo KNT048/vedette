@@ -290960,6 +290960,12 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) encodeFields(e *jx.Enc
 		e.Float64(s.Certainty)
 	}
 	{
+		if s.Family.Set {
+			e.FieldStart("family")
+			s.Family.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("heard_at")
 		json.EncodeDateTime(e, s.HeardAt)
 	}
@@ -291003,16 +291009,17 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) encodeFields(e *jx.Enc
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKSuggestionsItem = [9]string{
+var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKSuggestionsItem = [10]string{
 	0: "certainty",
-	1: "heard_at",
-	2: "id",
-	3: "model",
-	4: "os",
-	5: "os_confirmable",
-	6: "source_kind",
-	7: "type",
-	8: "vendor",
+	1: "family",
+	2: "heard_at",
+	3: "id",
+	4: "model",
+	5: "os",
+	6: "os_confirmable",
+	7: "source_kind",
+	8: "type",
+	9: "vendor",
 }
 
 // Decode decodes InventoryGetInventoryDevicesIDOKSuggestionsItem from json.
@@ -291036,8 +291043,18 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Decode(d *jx.Decoder) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"certainty\"")
 			}
+		case "family":
+			if err := func() error {
+				s.Family.Reset()
+				if err := s.Family.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"family\"")
+			}
 		case "heard_at":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.HeardAt = v
@@ -291049,7 +291066,7 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"heard_at\"")
 			}
 		case "id":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.ID.Decode(d); err != nil {
 					return err
@@ -291089,7 +291106,7 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"os_confirmable\"")
 			}
 		case "source_kind":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.SourceKind.Decode(d); err != nil {
 					return err
@@ -291128,7 +291145,7 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Decode(d *jx.Decoder) 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b01000111,
+		0b10001101,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -291203,6 +291220,12 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) Decode(d *jx.Decoder
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver
 	default:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemID(v)
 	}
@@ -291251,6 +291274,12 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) Decode(d *jx
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver
 	default:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind(v)
 	}

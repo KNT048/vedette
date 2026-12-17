@@ -29,6 +29,7 @@ type dnsRecord struct {
 
 type dnsMessage struct {
 	raw       []byte
+	id        uint16 // the transaction ID: an answer to the box's question repeats the question's
 	response  bool
 	opcode    int
 	questions []dnsQuestion
@@ -49,7 +50,7 @@ func parseDNS(b []byte) (dnsMessage, error) {
 	if qd > 16 || an+ns+ar > maxDNSRecords {
 		return dnsMessage{}, malformed("dns: too many entries")
 	}
-	m := dnsMessage{raw: b, response: flags&0x8000 != 0, opcode: int(flags>>11) & 15}
+	m := dnsMessage{raw: b, id: binary.BigEndian.Uint16(b[0:2]), response: flags&0x8000 != 0, opcode: int(flags>>11) & 15}
 	off := 12
 	for range qd {
 		name, next, err := readName(b, off)
@@ -146,4 +147,44 @@ func txtPairs(rdata []byte) map[string]string {
 		i += 1 + l
 	}
 	return out
+}
+
+// mdnsIconNames are the values of a TXT "model" that name an icon, not a machine: Samba and avahi file servers publish one in their
+// _device-info record to pick the icon a Mac shows.
+var mdnsIconNames = map[string]bool{"xserve": true, "rackmac": true, "timecapsule": true}
+
+// mdnsModel reads the model a TXT record states, and how far to trust it. rname is the record's lower-case name. model and md
+// (a device's own words, 0.5) come first, then the keys a printer publishes (ty, usb_MDL with usb_MFG, product; 0.4: a CUPS
+// server advertises the ty of each queue it shares from its own address). A value that is an icon name, or a placeholder, is no
+// model, and one read from a _device-info record needs a digit (real Apple identifiers, "MacBookPro18,2", have one).
+func mdnsModel(rname string, t map[string]string) (model string, conf float64, ok bool) {
+	deviceInfo := strings.HasSuffix(rname, "._device-info._tcp.local")
+	for _, key := range []string{"model", "md"} {
+		if v, ok := cleanText(t[key], 200); ok && !mdnsIconNames[strings.ToLower(v)] && (!deviceInfo || hasDigit(v)) {
+			return v, ConfMDNSModel, true
+		}
+	}
+	printer := false
+	for svc, k := range mdnsKinds {
+		if k.kind == "printer" && strings.HasSuffix(rname, "."+svc+".local") {
+			printer = true
+		}
+	}
+	if !printer {
+		return "", 0, false
+	}
+	cands := []string{t["ty"]}
+	if mdl := strings.TrimSpace(t["usb_mdl"]); mdl != "" {
+		if mfg := strings.TrimSpace(t["usb_mfg"]); mfg != "" && !strings.HasPrefix(strings.ToLower(mdl), strings.ToLower(mfg)) {
+			mdl = mfg + " " + mdl
+		}
+		cands = append(cands, mdl)
+	}
+	cands = append(cands, strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(t["product"]), "("), ")"))
+	for _, c := range cands {
+		if v, ok := cleanText(c, 200); ok && !mdnsIconNames[strings.ToLower(v)] && !placeholderModel(v) {
+			return v, ConfMDNSPrinterModel, true
+		}
+	}
+	return "", 0, false
 }

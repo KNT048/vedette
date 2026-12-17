@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+<s:Envelope xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:s="http://www.w3.org/2003/05/soap-envelope">
+	<s:Header>
+		<a:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches</a:Action>
+		<a:MessageID>urn:uuid:f9b63389-d87e-42db-a406-b251cc74f39a</a:MessageID>
+		<a:RelatesTo>urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00005a17c0de</a:RelatesTo>
+		<a:To>http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous</a:To>
+		<d:AppSequence InstanceId="2994057606" MessageNumber="1"/>
+	</s:Header>
+	<s:Body>
+		<d:ProbeMatches/>
+	</s:Body>
+</s:Envelope>

@@ -247,6 +247,10 @@ func FuzzEngineHandle(f *testing.F) {
 	f.Add([]byte{})
 	f.Add(generalQuery(pktgen.RouterIP))
 	f.Add(searchReply(49152, 50123, pktgen.T0).Data)
+	for _, n := range []string{"wsd-probematch-onvif-library.xml", "wsd-probematch-wsdd.xml", "mdns-avahi-legacy-answer.bin"} {
+		f.Add(pktgen.UDPFrame(pktgen.Box, qDev, iloIP, pktgen.BoxIP, 55589, 50123, golden(f, n)))
+	}
+	f.Add(pktgen.UDPFrame(qGroupM, qDev, iloIP, qGroup, 3702, 3702, golden(f, "wsd-hello-onvif.xml")))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		cfg := spanCfg(Filter{"port", "9"})
 		cfg.Clock = func() time.Time { return pktgen.T0 }
@@ -254,6 +258,7 @@ func FuzzEngineHandle(f *testing.F) {
 		var port atomic.Uint32
 		port.Store(50123) // and the search answer to the query port
 		cfg.AskPort = &port
+		cfg.Asked = fuzzAsked{} // and the WS-Discovery and mDNS answers
 		e, err := newEngine(cfg)
 		if err != nil {
 			t.Fatal(err)
@@ -281,3 +286,9 @@ func FuzzEngineHandle(f *testing.F) {
 		}
 	})
 }
+
+// fuzzAsked accepts every identifier: the fuzzer reaches the parsers behind the check.
+type fuzzAsked struct{}
+
+func (fuzzAsked) SentMessageID(string) bool { return true }
+func (fuzzAsked) SentDNSID(uint16) bool     { return true }

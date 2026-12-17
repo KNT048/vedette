@@ -2,7 +2,8 @@
 // (vedette-sensor passive). It reads frames from a receive-only Source, turns them into observations with fail-closed parsers,
 // and reports them to core over the sensor link (Link). It never sends a frame to a device and never sends on a SPAN card (INV-1):
 // its only effects on the LAN are the membership of the discovery group on the box's own card, whose IGMP reports the kernel sends
-// to the switch, and the SSDP search it sends to that group twice about every 30 minutes (asker.go). It holds no database: core decides what is kept.
+// to the switch, and the fixed discovery questions it sends to multicast groups about every 30 minutes (asker.go). It holds no
+// database: core decides what is kept.
 package capture
 
 import (
@@ -43,6 +44,13 @@ type Source interface {
 // Degraded returns why, or nil. The runner logs it once per process.
 type Degrader interface {
 	Degraded() error
+}
+
+// portFilter is implemented by a Source whose kernel filter keeps the unicast answers to the box's query socket (the discovery
+// card beside a SPAN card, lanFilterFor): SetAskPort names the socket's port (0: none), and the read loop calls it whenever the
+// port changes, from the goroutine that calls Next.
+type portFilter interface {
+	SetAskPort(port uint16) error
 }
 
 // KernelDropper is implemented by a Source that can say how many frames the system dropped before the sensor read them (the

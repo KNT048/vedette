@@ -31,6 +31,8 @@ type liveSource struct {
 	drops dropTally // read only from the capture goroutine, like Next
 	// degraded is why the kernel does not skip the box's own outgoing frames (nil when it does); the runner logs it.
 	degraded error
+	how      int    // modePromisc, modeLAN or modeLLDP
+	askPort  uint16 // the query port the filter of a modeLAN socket keeps (lanFilterFor)
 }
 
 // OpenLive opens a receive-only capture on the named interface (INV-1, INV-2). Verified by effect on the lab
@@ -38,8 +40,9 @@ type liveSource struct {
 func OpenLive(iface string) (Source, error) { return openPacket(iface, modePromisc) }
 
 // OpenLAN opens a receive-only capture of the discovery card while the listened card is a SPAN port: all-multicast, not
-// promiscuous (the box's own card: no promiscuous mode, no audit event for it), and the kernel keeps only what lanFilter keeps.
-// The filter is attached before the socket is bound, so no unfiltered frame is ever queued.
+// promiscuous (the box's own card: no promiscuous mode, no audit event for it), and the kernel keeps only what lanFilterFor keeps,
+// at first with no query port; the read loop names the port (SetAskPort). The filter is attached before the socket is bound, so
+// no unfiltered frame is ever queued.
 func OpenLAN(iface string) (Source, error) { return openPacket(iface, modeLAN) }
 
 // OpenLLDP opens a bridge's uplink port to read LLDP only: all-multicast, not promiscuous, the kernel keeps only EtherType 0x88cc.
@@ -71,16 +74,11 @@ func openPacket(iface string, how int) (Source, error) {
 	}
 	var mode uint16 = unix.PACKET_MR_PROMISC
 	if how != modePromisc {
-		filter := lanFilter
+		filter := lanFilterFor(0)
 		if how == modeLLDP {
 			filter = lldpFilter
 		}
-		prog := make([]unix.SockFilter, len(filter))
-		for i, in := range filter {
-			prog[i] = unix.SockFilter{Code: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}
-		}
-		fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]} //nolint:gosec // lanFilter: a few dozen instructions
-		if err := unix.SetsockoptSockFprog(fd, unix.SOL_SOCKET, unix.SO_ATTACH_FILTER, &fprog); err != nil {
+		if err := attachFilter(fd, filter); err != nil {
 			return fail("kernel filter", err)
 		}
 		mode = unix.PACKET_MR_ALLMULTI
@@ -105,10 +103,34 @@ func openPacket(iface string, how int) (Source, error) {
 	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv); err != nil {
 		return fail("receive timeout", err)
 	}
-	return &liveSource{fd: fd, buf: make([]byte, 65536), degraded: degraded}, nil
+	return &liveSource{fd: fd, buf: make([]byte, 65536), degraded: degraded, how: how}, nil
 }
 
 func htons(v uint16) uint16 { return v<<8 | v>>8 }
+
+// attachFilter hands a classic BPF program to the kernel. On a socket that has one, SO_ATTACH_FILTER swaps it in one step: no
+// frame passes unfiltered in between.
+func attachFilter(fd int, filter []bpfInsn) error {
+	prog := make([]unix.SockFilter, len(filter))
+	for i, in := range filter {
+		prog[i] = unix.SockFilter{Code: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}
+	}
+	fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]} //nolint:gosec // lanFilterFor, lldpFilter: a few dozen instructions
+	return unix.SetsockoptSockFprog(fd, unix.SOL_SOCKET, unix.SO_ATTACH_FILTER, &fprog)
+}
+
+// SetAskPort implements portFilter: the filter of the discovery card beside a SPAN card keeps the unicast datagrams to the new
+// query port (lanFilterFor). Other sockets have no such clause: nothing to do.
+func (s *liveSource) SetAskPort(port uint16) error {
+	if s.how != modeLAN || port == s.askPort {
+		return nil
+	}
+	if err := attachFilter(s.fd, lanFilterFor(port)); err != nil {
+		return fmt.Errorf("capture: kernel filter for query port %d: %w", port, err)
+	}
+	s.askPort = port
+	return nil
+}
 
 // Next implements Source.
 func (s *liveSource) Next(ctx context.Context) (Packet, error) {

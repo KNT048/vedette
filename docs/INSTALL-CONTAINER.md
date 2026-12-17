@@ -10,7 +10,7 @@ The appliance install is `install.sh` (`docs/DEPLOYMENT.md` section 8).
 |---|---|---|
 | Web page, users, feeds, inventory (by hand or import), findings, notifications, AI (your key), osquery, response | yes | yes |
 | Syslog receiver | yes, add `compose.syslog.yaml` | yes |
-| Passive sensor and scan worker | yes, add `compose.sensors.yaml`: Linux, run as root (the sensor is uid 0, group 65532, with only `NET_RAW`), it listens on this machine's card with an address or the one you choose under Sensors, and joins the discovery multicast group (SSDP, WS-Discovery) on that card, asking it with an SSDP search twice about every 30 minutes, when its address is a private one | yes, set up in the page |
+| Passive sensor and scan worker | yes, add `compose.sensors.yaml`: Linux, run as root (the sensor is uid 0, group 65532, with only `NET_RAW`), it listens on this machine's card with an address or the one you choose under Sensors, and joins the discovery multicast group (SSDP, WS-Discovery) on that card, asking who is there with fixed SSDP, WS-Discovery and mDNS questions to multicast groups about every 30 minutes, when its address is a private one | yes, set up in the page |
 | Honeypot (traps) | **no** | yes |
 | Nmap in the scan worker | **no** (nuclei only) | yes |
 | Operating system updates, reboot | **you**, on your machine | in the page |

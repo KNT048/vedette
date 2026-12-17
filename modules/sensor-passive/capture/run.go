@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math"
 	"net/netip"
 	"os"
 	"slices"
@@ -85,6 +86,7 @@ type Runner struct {
 	askPort   atomic.Uint32 // the query socket's port, read by the Engines (0: none)
 	askKick   chan struct{} // the query socket changed
 	lastAsk   time.Time     // when the last round began (dmu)
+	sent      sentLedger    // the IDs of the questions sent lately, read by the Engines (asked.go)
 	meta      MetadataSink
 	clock     func() time.Time
 	log       *slog.Logger
@@ -413,7 +415,7 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 		}
 	}
 	eng, err := newEngine(engineConfig{Clock: r.clock, Span: st.Span, Extract: st.Extract, Filters: st.Filters, OwnMACs: macs, OwnIPs: ips,
-		OwnPrefixes: nets, Devices: r.devices, Heard: r.heard, AskPort: &r.askPort})
+		OwnPrefixes: nets, Devices: r.devices, Heard: r.heard, AskPort: &r.askPort, Asked: &r.sent})
 	if err != nil {
 		return fmt.Errorf("%w: %w", errBadFilters, err)
 	}
@@ -796,7 +798,18 @@ func (r *Runner) drain(ctx context.Context, src Source, eng *Engine, side sideRe
 	}
 	got := false
 	lastNote := r.clock()
+	pf, _ := src.(portFilter)
+	var filtered uint16 // the query port the source's filter keeps: none when it opens
 	for {
+		if pf != nil {
+			if port := r.queryPort(); port != filtered {
+				if err := pf.SetAskPort(port); err != nil {
+					noteKernel()
+					return got, total, err // opened again after a pause, and the port named again
+				}
+				filtered = port
+			}
+		}
 		p, err := src.Next(ctx)
 		switch {
 		case err == nil:
@@ -824,6 +837,15 @@ func (r *Runner) drain(ctx context.Context, src Source, eng *Engine, side sideRe
 			lastNote = now
 		}
 	}
+}
+
+// queryPort is the query socket's port, 0 while there is none.
+func (r *Runner) queryPort() uint16 {
+	p := r.askPort.Load()
+	if p > math.MaxUint16 {
+		return 0
+	}
+	return uint16(p)
 }
 
 // maxSubmitBatch is the most items one batch of the protocol carries (sensor-protocol.md section 9).

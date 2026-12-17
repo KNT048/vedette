@@ -74,8 +74,8 @@ func TestRealDiscoveryFrames(t *testing.T) {
 		// an ARP probe names the address its sender is about to take
 		prober + " mac=" + prober + " @ 0.9", prober + " intended_ip=192.0.2.254 @ 0.6",
 		prober + " vendor=Sichuan AI-Link Technology Co., Ltd. @ 0.4",
-		// the printer's mDNS answer (TTL 255, on-link): as before, and its address
-		printer + " hostname=brw4cd577000bf2 @192.0.2.200 0.6", printer + " kind=printer @192.0.2.200 0.5",
+		// the printer's mDNS answer (TTL 255, on-link): as before, its address, and its model from the TXT key ty (0.4)
+		printer + " hostname=brw4cd577000bf2 @192.0.2.200 0.6", printer + " kind=printer @192.0.2.200 0.5", printer + " model=Brother DCP-T720DW @192.0.2.200 0.4",
 		printer + " self_ip=192.0.2.200 @ 0.9", printer + " vendor=CHONGQING FUGUI ELECTRONICS CO.,LTD. @ 0.4",
 		// a Windows PC's second card on the other subnet: its mDNS to 224.0.0.251 (never forwarded) gives its address
 		pcSecond + " self_ip=198.51.100.214 @ 0.9", pcSecond + " vendor=HP Inc. @ 0.4",

@@ -70,7 +70,7 @@ Registry: `ghcr.io/knt048/vedette-<service>`, a constant in `vedette-host` (ques
 
 | Item | Value |
 |---|---|
-| Contents | `vedette-sensor passive`: the `capture` half of `sensor-passive` (DHCP/ARP/mDNS/SSDP/WS-Discovery/LLDP/CDP/MNDP/browse, SPAN metadata analyzer; membership of the discovery multicast group on the box's own card and the SSDP search sent to it twice about every 30 minutes, plain UDP sockets that need no capability); receives `config` by long-poll, sends observations and heartbeats (`specs/sensor-protocol.md`). No nmap, no syslog (later, `logs` is not built), no DB (the binary does not link `database/sql`/SQLite) |
+| Contents | `vedette-sensor passive`: the `capture` half of `sensor-passive` (DHCP/ARP/mDNS/SSDP/WS-Discovery/LLDP/CDP/MNDP/browse, SPAN metadata analyzer; membership of the discovery multicast group on the box's own card and the fixed discovery questions (SSDP, WS-Discovery, mDNS) sent to link multicast groups about every 30 minutes, plain UDP sockets that need no capability); receives `config` by long-poll, sends observations and heartbeats (`specs/sensor-protocol.md`). No nmap, no syslog (later, `logs` is not built), no DB (the binary does not link `database/sql`/SQLite) |
 | Image | `deploy/containers/sensor/Containerfile`: multi-stage, a static `vedette-sensor` (`CGO_ENABLED=0`: pure-Go AF_PACKET, no libpcap) on a digest-pinned `distroless/static` (no shell, no apt), at `/vedette-sensor` exactly the `HealthCmd=` path, an exec-form `ENTRYPOINT`, default `USER 65532:65532` (the unit overrides it with `User=`), `-X main.version=<SemVer without v>`. All pins are in `deploy/containers/pins.env`; `make sensor-image`, effect check `make images-check` |
 | User | `User=<sensor_uid>:<sensor_gid>` from `host.conf`, **no `UserNS`** (a child user namespace's capabilities do not cover the host's network namespace); `NoNewPrivileges`; read-only rootfs + tmpfs `/tmp` |
 | Network | **host** (it needs to see the real LAN and the SPAN card) |
@@ -559,7 +559,7 @@ There is no `vedette-host` in compose: dev/CI use a **fake host** (`vedette-host
 | 514 UDP/TCP | LAN | `core` | receive syslog (`logs` module) | published `514:5514/udp` and `/tcp` in the `core` unit, no capability |
 | 6514 TCP | LAN | `core` | receive syslog over TLS (`logs` module) | published `6514:5515/tcp` in the `core` unit, no capability |
 | 22, 80, 445, 1433, 3389 | LAN | `honeypot` on the **secondary/decoy IPs** (namespace `vedette-hp`) | traps | `honeypot` on |
-| an ephemeral UDP port (chosen by the kernel at each start) | LAN, on the box's LAN address only | `sensor` | the query socket of the discovery question (sensor-passive INV-1): it only takes the answers to the sensor's SSDP search, unicast; nothing reads it (the capture reads the answers), so it serves nothing; not in "This box"'s open services (host INV-9b) | `sensor-passive` on, a discovery card exists, no capability |
+| an ephemeral UDP port (chosen by the kernel at each start) | LAN, on the box's LAN address only | `sensor` | the query socket of the discovery questions (sensor-passive INV-1): it only takes the unicast answers to the sensor's SSDP, WS-Discovery and mDNS questions (from any source port); it is never bound to 1900, 3702 or 5353, so it shares no port with avahi-daemon or systemd-resolved; nothing reads it (the capture reads the answers), so it serves nothing; not in "This box"'s open services (host INV-9b) | `sensor-passive` on, a discovery card exists, no capability |
 | — | Internet | — | **no inbound port** | — |
 
 ### 7.2 Out of the box
@@ -579,7 +579,9 @@ There is no `vedette-host` in compose: dev/CI use a **fake host** (`vedette-host
 | 123/udp | NTP: `pool.ntp.org` by default or a server the admin enters (chrony) | clock | flow 10 |
 | 25/465/587 | the customer's SMTP | alert email, login codes | flow 5 |
 | LAN outbound | devices | SNMP 161/udp, SSH/HTTPS to device APIs (harness/response connections), Wazuh API, nmap within scope, SIEM forwarding | as configured |
-| 1900/udp to 239.255.255.250, TTL 1 | the LAN (the SSDP group), from the LAN card only | the sensor's discovery question (two SSDP M-SEARCH about every 30 minutes, and once shortly after the sensor starts or its card changes) and the IGMP membership of that group | — (stays on the LAN) |
+| 1900/udp to 239.255.255.250, TTL 1 | the LAN (the SSDP group), from the LAN card only | the sensor's discovery questions (two SSDP M-SEARCH a round, a round about every 30 minutes and once shortly after the sensor starts or its card changes) and the IGMP membership of that group | — (stays on the LAN) |
+| 3702/udp to 239.255.255.250, TTL 1 | the LAN (the WS-Discovery group), from the LAN card only | the sensor's discovery questions (six WS-Discovery Probes a round, each of the three forms twice: without Types, `wsdp:Device`, ONVIF `NetworkVideoTransmitter`) | — (stays on the LAN) |
+| 5353/udp to 224.0.0.251, TTL 1 | the LAN (the mDNS group, link-local, never routed), from the LAN card only | the sensor's discovery questions (two mDNS legacy unicast queries a round, from the query socket's ephemeral port, so the answers come by unicast to the box only) | — (stays on the LAN) |
 
 ### 7.3 Container networking
 

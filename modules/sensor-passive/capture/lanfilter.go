@@ -60,3 +60,12 @@ var lanFilter = []bpfInsn{
 	{Op: bpfRetK, K: bpfAcceptAll},               // 21: accept
 	{Op: bpfRetK, K: 0},                          // 22: reject
 }
+
+// lldpFilter keeps LLDP and nothing else: the reader of a bridge's uplink port. A bridge never forwards LLDP
+// (01:80:c2:00:00:0e) to its own link, so the box's own switch, which announces itself in LLDP, is heard only on a port.
+var lldpFilter = []bpfInsn{
+	{Op: bpfLdHAbs, K: 12},                    // 0: A = EtherType
+	{Op: bpfJeqK, Jt: 0, Jf: 1, K: etherLLDP}, // 1: LLDP → accept, else reject
+	{Op: bpfRetK, K: bpfAcceptAll},            // 2: accept
+	{Op: bpfRetK, K: 0},                       // 3: reject
+}

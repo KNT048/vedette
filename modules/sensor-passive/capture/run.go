@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/sensorlink"
 )
@@ -47,6 +48,12 @@ type Config struct {
 	// OpenLAN opens the discovery card beside a SPAN card, for discovery only; the sensor binary passes OpenLAN. nil: with SPAN
 	// only the SPAN card is read.
 	OpenLAN func(card string) (Source, error)
+	// OpenLLDP opens a bridge's uplink port for LLDP only (the sensor binary passes OpenLLDP): a bridge never forwards LLDP to
+	// itself, and it is how the box's own switch is identified. nil: no such reader.
+	OpenLLDP func(card string) (Source, error)
+	// Links reads the kernel's lower links fresh, for the SPAN card guard (guard.go); the sensor binary passes a
+	// *linkclass.Classifier. nil with a Join: the guard can show nothing, so with a SPAN card nothing is joined or asked.
+	Links LinkFacts
 	// OpenAsker opens the query socket of the discovery questions on a card's address (asker.go); the sensor binary passes
 	// OpenAsker. nil: no question is asked.
 	OpenAsker func(card string, addr netip.Addr) (Asker, error)
@@ -66,11 +73,13 @@ type Config struct {
 // Runner is the capture process: it asks core what to do, captures, and reports what it saw. Create it with New and call Run.
 // Its memory is the whole queue: there is no disk queue.
 type Runner struct {
-	link    Link
-	ifaces  func(context.Context) ([]Interface, error)
-	open    func(string) (Source, error)
-	openLAN func(string) (Source, error)
-	join    func(string) (Membership, error)
+	link     Link
+	ifaces   func(context.Context) ([]Interface, error)
+	open     func(string) (Source, error)
+	openLAN  func(string) (Source, error)
+	openLLDP func(string) (Source, error)
+	links    LinkFacts
+	join     func(string) (Membership, error)
 	// the discovery questions (asker.go)
 	openAsker func(string, netip.Addr) (Asker, error)
 	askPort   atomic.Uint32 // the query socket's port, read by the Engines (0: none)
@@ -93,6 +102,7 @@ type Runner struct {
 	mu     sync.Mutex
 	eng    *Engine          // the running capture, nil when idle
 	capErr string           // why the capture on the chosen card does not run now (sensorlink.CaptureErrors), "" while it runs or none is wanted
+	said   map[string]bool  // log lines already written once (sayOnce)
 	totals map[string]int64 // counters of finished Engines and of the Runner itself
 	seq    uint64           // last batch number handed out
 	off    bool             // core said module_off: nothing runs until a config call says the module is on
@@ -115,10 +125,13 @@ func New(cfg Config) (*Runner, error) {
 	if cfg.Link == nil || cfg.Interfaces == nil {
 		return nil, errors.New("capture: New needs a Link and Interfaces")
 	}
-	r := &Runner{link: cfg.Link, ifaces: cfg.Interfaces, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, openAsker: cfg.OpenAsker, askKick: make(chan struct{}, 1), meta: cfg.Meta, clock: cfg.Clock, log: cfg.Log, version: cfg.Version,
+	r := &Runner{link: cfg.Link, ifaces: cfg.Interfaces, open: cfg.Open, openLAN: cfg.OpenLAN, openLLDP: cfg.OpenLLDP, links: cfg.Links, join: cfg.Join, openAsker: cfg.OpenAsker, askKick: make(chan struct{}, 1), meta: cfg.Meta, clock: cfg.Clock, log: cfg.Log, version: cfg.Version,
 		flushEvery: cfg.FlushEvery, beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery,
 		configWait: cfg.ConfigWait, offEvery: cfg.ModuleOffEvery, retryCap: cfg.RetryAfterCap,
 		devices: newDeviceBook(defaultLimits), heard: &heardClock{}, totals: map[string]int64{}}
+	if r.links == nil {
+		r.links = refusingLinks{}
+	}
 	if r.meta == nil {
 		r.meta = NoMetadata{}
 	}
@@ -389,8 +402,11 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	var macs []string
 	var ips []netip.Addr
 	var nets []netip.Prefix
-	for _, i := range ifaces { // every card of the machine is "the box itself" (INV-6)
+	for _, i := range ifaces { // every link of the machine is "the box itself" (INV-6): ports, parents, VLANs and bridges too
 		macs = append(macs, i.MAC)
+		if i.Kind == linkclass.None {
+			continue // a container bridge's address is not the box's address on the LAN: a router may hold 172.17.0.1
+		}
 		for _, p := range i.Addresses {
 			ips = append(ips, p.Addr())
 			nets = append(nets, p) // and its networks are the box's link (Engine.onLink): a SPAN card has none, its sibling card has
@@ -401,7 +417,7 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errBadFilters, err)
 	}
-	lan := r.lanCard(st, ifaces)
+	readers := r.sideReaders(st, ifaces)
 	r.setEngine(eng)
 	defer func() {
 		r.setEngine(nil)
@@ -412,11 +428,17 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	var wg sync.WaitGroup
 	ended := make(chan error, 1) // the listened card's reader: io.EOF when a recording is over
 	kick := make(chan struct{}, 1)
-	wg.Go(func() { ended <- r.read(rctx, st.Interface, r.open, eng, false, kick) })
-	if lan != "" {
-		wg.Go(func() { _ = r.read(rctx, lan, r.openLAN, eng, true, kick) })
+	wg.Go(func() { ended <- r.read(rctx, st.Interface, r.open, eng, sideReader{}, kick) })
+	drops := newSideDrops(len(readers), eng)
+	for i, rd := range readers {
+		open := r.openLAN
+		if rd.lldp {
+			open = r.openLLDP
+		}
+		mark := st.Span // beside a SPAN card these frames feed discovery only; without one every frame is discovery already
+		wg.Go(func() { _ = r.read(rctx, rd.card, open, eng, sideReader{mark: mark, note: drops.note(i)}, kick) })
 	}
-	err = r.flushLoop(sctx, eng, ended, kick, cardsKey(ifaces, lan), st)
+	err = r.flushLoop(sctx, eng, ended, kick, cardsKey(ifaces, readers), st)
 	stopReaders()
 	wg.Wait()
 
@@ -436,27 +458,108 @@ func (r *Runner) session(pctx, sctx context.Context, st Settings) error {
 	return err
 }
 
-// lanCard is the card read beside a SPAN card for discovery, "" when there is none (no SPAN, no OpenLAN, no discovery card).
-func (r *Runner) lanCard(st Settings, cards []Interface) string {
-	if !st.Span || r.openLAN == nil {
-		return ""
+func (r *Runner) linksOrRefuse() LinkFacts {
+	if r.links == nil {
+		return refusingLinks{}
 	}
-	card, _ := discoveryCard(st, cards)
-	return card
+	return r.links
 }
 
-// cardsKey is what a session depends on in the card list: every card's MAC and addresses (the box itself), and the card it reads
-// beside a SPAN card. The link state is not in it: a cable pulled and plugged again is the same session.
-func cardsKey(cards []Interface, lan string) string {
+// sideReader is a reader beside the listened card's: the discovery card read ALLMULTI with the discovery filter beside a SPAN
+// card, or a bridge's uplink port read for LLDP only. Its failures count lan_capture_failed and never touch capture_error, the
+// listened card's health; its kernel drops are lan_kernel_dropped (summed over the side readers). mark: its frames are Packet.Lan.
+type sideReader struct {
+	mark bool
+	note func(total uint64)
+}
+
+// sideDrops sums the kernel drops of the side readers into the one lan_kernel_dropped number.
+type sideDrops struct {
+	eng *Engine
+	mu  sync.Mutex
+	per []uint64
+}
+
+func newSideDrops(n int, eng *Engine) *sideDrops { return &sideDrops{eng: eng, per: make([]uint64, n)} }
+
+func (d *sideDrops) note(i int) func(uint64) {
+	return func(total uint64) {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.per[i] = total
+		var sum uint64
+		for _, v := range d.per {
+			sum += v
+		}
+		d.eng.NoteLANKernelDrops(sum)
+	}
+}
+
+// lanReader is one reader beside the listened card (sideReader's card and mode).
+type lanReader struct {
+	card string
+	lldp bool // read for LLDP only (a bridge's uplink port), else the discovery card read for discovery
+}
+
+// maxLLDPReaders is how many uplink ports of a bridge are read for LLDP, by name order.
+const maxLLDPReaders = 2
+
+// sideReaders are the readers beside the listened card, in this order: the discovery card beside a SPAN card (OpenLAN), then
+// the uplink ports of a bridge in the discovery card's chain (OpenLLDP). Every one passes the SPAN guard.
+func (r *Runner) sideReaders(st Settings, cards []Interface) []lanReader {
+	card, _ := discoveryCard(st, cards)
+	if card == "" || r.guard(st, card) != "" {
+		return nil
+	}
+	var out []lanReader
+	if st.Span && r.openLAN != nil {
+		out = append(out, lanReader{card: card})
+	}
+	if r.openLLDP == nil {
+		return out
+	}
+	ch, err := r.linksOrRefuse().Chain(card)
+	if err != nil {
+		return out
+	}
+	n := 0
+	for _, port := range ch.Uplinks { // sorted by name
+		if port == st.Interface || port == card || r.guard(st, port) != "" {
+			continue // the listened card already reads it; the SPAN card is never read here
+		}
+		if n++; n > maxLLDPReaders {
+			r.sayOnce("lldp:"+card, "sensor-passive: more than two uplink ports under the bridge, LLDP is read on the first two by name", "bridge", card)
+			break
+		}
+		out = append(out, lanReader{card: port, lldp: true})
+	}
+	return out
+}
+
+// cardsKey is what a session depends on in the card list: every card's MAC, addresses and master (the box itself), and the readers
+// it has beside the listened card, which carry the SPAN guard's verdict and the bridge ports. The link state is not in it: a cable
+// pulled and plugged again is the same session. A link that is not a card (a container bridge, a veth) is not in it: containers
+// coming and going do not restart the capture.
+func cardsKey(cards []Interface, readers []lanReader) string {
 	var b strings.Builder
 	for _, c := range cards {
-		b.WriteString(c.Name + "|" + strings.ToLower(c.MAC))
+		if c.Kind == linkclass.None {
+			continue
+		}
+		b.WriteString(c.Name + "|" + strings.ToLower(c.MAC) + "|" + c.Master)
 		for _, p := range c.Addresses {
 			b.WriteString("|" + p.String())
 		}
 		b.WriteString(";")
 	}
-	return b.String() + "lan=" + lan
+	for _, rd := range readers {
+		b.WriteString("side=" + rd.card)
+		if rd.lldp {
+			b.WriteString(",lldp")
+		}
+		b.WriteString(";")
+	}
+	return b.String()
 }
 
 // flushLoop is the session's own goroutine: it flushes every FlushEvery and when a reader says the queue holds a full batch,
@@ -491,7 +594,7 @@ func (r *Runner) flushLoop(sctx context.Context, eng *Engine, ended <-chan error
 		}
 		if now.Sub(lastCards) >= r.beatEvery {
 			lastCards = now
-			if c, err := r.ifaces(sctx); err == nil && cardsKey(c, r.lanCard(st, c)) != cards {
+			if c, err := r.ifaces(sctx); err == nil && cardsKey(c, r.sideReaders(st, c)) != cards {
 				return errCardsChanged
 			}
 		}
@@ -532,6 +635,20 @@ func (r *Runner) mergeCounters(e *Engine) {
 }
 
 // count adds one to a counter of the Runner itself (what happens outside any Engine).
+// sayOnce logs msg once per distinct key (a verdict that is repeated at every beat is said once).
+func (r *Runner) sayOnce(key, msg string, args ...any) {
+	r.mu.Lock()
+	again := r.said[key]
+	if r.said == nil {
+		r.said = map[string]bool{}
+	}
+	r.said[key] = true
+	r.mu.Unlock()
+	if !again {
+		r.log.Info(msg, args...)
+	}
+}
+
 func (r *Runner) count(why string) {
 	r.mu.Lock()
 	r.totals[why]++
@@ -566,9 +683,9 @@ var degradedOnce sync.Once
 
 // read opens a card and hands every frame to the Engine until ctx ends, opening it again with a growing pause when it cannot
 // be opened or fails (5 s ... 10 min; a source that had delivered frames starts the pause over). It returns io.EOF when a
-// recording ends, else nil. lan marks the discovery card read beside a SPAN card: its frames are Packet.Lan, its failures count
-// lan_capture_failed and never touch capture_error, the SPAN card's health; its kernel drops are lan_kernel_dropped.
-func (r *Runner) read(ctx context.Context, card string, open func(string) (Source, error), eng *Engine, lan bool, kick chan<- struct{}) error {
+// recording ends, else nil. side is set for a reader beside the listened card (sideReader).
+func (r *Runner) read(ctx context.Context, card string, open func(string) (Source, error), eng *Engine, side sideReader, kick chan<- struct{}) error {
+	lan := side.note != nil
 	failures := 0
 	var before uint64 // kernel drops of the sources this reader closed: the Engine lives across reopenings
 	for ctx.Err() == nil {
@@ -578,7 +695,7 @@ func (r *Runner) read(ctx context.Context, card string, open func(string) (Sourc
 				r.setCaptureErr("") // the card is open: the capture runs
 			}
 			var got bool
-			got, before, err = r.drain(ctx, src, eng, lan, before, kick)
+			got, before, err = r.drain(ctx, src, eng, side, before, kick)
 			_ = src.Close() // after Next returned, in this goroutine: no other call can be using the descriptor
 			switch {
 			case ctx.Err() != nil:
@@ -610,7 +727,8 @@ func (r *Runner) read(ctx context.Context, card string, open func(string) (Sourc
 
 // drain hands the frames of one open source to the Engine until ctx ends or the source fails or ends. It reports whether any
 // frame came, and the kernel's drop total of this reader so far (before plus this source's).
-func (r *Runner) drain(ctx context.Context, src Source, eng *Engine, lan bool, before uint64, kick chan<- struct{}) (bool, uint64, error) {
+func (r *Runner) drain(ctx context.Context, src Source, eng *Engine, side sideReader, before uint64, kick chan<- struct{}) (bool, uint64, error) {
+	lan := side.note != nil
 	kd, _ := src.(KernelDropper)
 	if dg, ok := src.(Degrader); ok {
 		if err := dg.Degraded(); err != nil {
@@ -624,7 +742,7 @@ func (r *Runner) drain(ctx context.Context, src Source, eng *Engine, lan bool, b
 		}
 		total = before + kd.KernelDrops()
 		if lan {
-			eng.NoteLANKernelDrops(total)
+			side.note(total)
 		} else {
 			eng.NoteKernelDrops(total)
 		}
@@ -635,7 +753,7 @@ func (r *Runner) drain(ctx context.Context, src Source, eng *Engine, lan bool, b
 		p, err := src.Next(ctx)
 		switch {
 		case err == nil:
-			p.Lan = lan
+			p.Lan = side.mark
 			eng.Handle(p)
 			got = true
 			if eng.Pending() >= maxSubmitBatch {
@@ -911,6 +1029,11 @@ func (r *Runner) sendHeartbeat(ctx context.Context) error {
 	return nil
 }
 
+// listed says whether a card is in the heartbeat: not an address-less card that has something built on it (a bridge or bond port, a
+// VLAN's parent). Without a host core then cannot offer such a card to listen on or to be the SPAN card; one that holds an address,
+// or a card nothing is built on, stays. The sensor already listens on a stored port (a stored choice always wins).
+func listed(i Interface) bool { return len(i.Addresses) > 0 || !i.Upper }
+
 // heartbeat builds what core is told every 30 s: the cards of this machine, the SPAN measurement, the counters (sensor-protocol.md 6.3).
 func (r *Runner) heartbeat(ctx context.Context) (*sensorlink.PassiveHeartbeat, error) {
 	ifaces, err := r.ifaces(ctx)
@@ -922,7 +1045,7 @@ func (r *Runner) heartbeat(ctx context.Context) (*sensorlink.PassiveHeartbeat, e
 		if len(hb.Interfaces) == sensorlink.MaxHeartbeatIfaces {
 			break
 		}
-		if !sensorlink.ValidIfaceName(i.Name) || !sensorlink.ValidMAC(strings.ToLower(i.MAC)) {
+		if i.Kind == linkclass.None || !listed(i) || !sensorlink.ValidIfaceName(i.Name) || !sensorlink.ValidMAC(strings.ToLower(i.MAC)) {
 			continue
 		}
 		hi := sensorlink.HeartbeatIface{Name: i.Name, MAC: strings.ToLower(i.MAC), Link: i.Link, IPv4: []string{}}

@@ -5,6 +5,7 @@ package capture
 
 import (
 	"context"
+	"github.com/knt048/vedette/core/linkclass"
 	"net/netip"
 	"slices"
 	"sync"
@@ -225,9 +226,9 @@ func TestCardChangeRestartsTheSession(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	cards := []Interface{
-		{Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}, DefaultRoute: true, RouteMetric: 100},
-		{Name: "eth1", MAC: "02:00:00:00:00:02", Link: true},
-		{Name: "eth2", MAC: "02:00:00:00:00:03", Link: true, Addresses: []netip.Prefix{netip.MustParsePrefix("10.0.0.2/24")}},
+		{Kind: linkclass.Ethernet, Name: "eth0", MAC: pktgen.Box.String(), Link: true, Addresses: []netip.Prefix{netip.PrefixFrom(pktgen.BoxIP, 24)}, DefaultRoute: true, RouteMetric: 100},
+		{Kind: linkclass.Ethernet, Name: "eth1", MAC: "02:00:00:00:00:02", Link: true},
+		{Kind: linkclass.Ethernet, Name: "eth2", MAC: "02:00:00:00:00:03", Link: true, Addresses: []netip.Prefix{netip.MustParsePrefix("10.0.0.2/24")}},
 	}
 	set := func(f func()) { mu.Lock(); f(); mu.Unlock() }
 	g := &fakeGroup{}

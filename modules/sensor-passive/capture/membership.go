@@ -3,12 +3,11 @@ package capture
 import (
 	"context"
 	"net/netip"
-	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
 	"github.com/knt048/vedette/core/localnet"
-	"github.com/knt048/vedette/core/sensorlink"
 )
 
 // The discovery membership (INV-1). An IGMP-snooping switch, the factory default of most managed switches, forwards a group's
@@ -77,23 +76,19 @@ func renewDue(now, joined, renewed, lastFrame, lastQuery time.Time) bool {
 	return now.Sub(quietSince) >= querierGone && now.Sub(renewed) >= renewEvery
 }
 
-// discoveryCard chooses the card the sensor holds the membership on and, with a SPAN card, also captures for discovery. Only a
-// physical card with an internal IPv4 address (core/localnet: RFC 1918 or 100.64/10) qualifies, so the sensor never joins a group
-// on a provider's segment. Without SPAN it is the listened card itself. With SPAN it is never the SPAN card: of the other cards,
-// the one with the lowest-metric default route (a tie: the wired one, else none); with no default route, the only wired card.
-// A card behind a bridge, bond or VLAN link is not a card here (sensorlink.VirtualIfaceName), the limit INV-9 states. When there
-// is none it says why, for the log.
+// discoveryCard chooses the card the sensor holds the membership on and, with a SPAN card, also captures for discovery: the
+// box's own link on the LAN, the one that holds its internal IPv4 address (core/localnet: RFC 1918 or 100.64/10), whatever the
+// kernel says it is (a NIC, bond, team, bridge, VLAN, Open vSwitch port: Interface.Kind), so the sensor never joins a group on a
+// provider's segment. Without SPAN it is the listened card, or, when that card holds no address (a port of br0, a bond slave),
+// the first link above it (Interface.Master) that does. With SPAN it is never the SPAN card: of the other cards, the one with the
+// lowest-metric default route (a tie: the wired one, else none); with no default route, the only wired card. Whether the card
+// is under the SPAN card is not decided here: spanGuard decides that, from fresh reads. When there is none it says why, for the log.
 func discoveryCard(st Settings, cards []Interface) (string, string) {
 	if st.Interface == "" {
 		return "", "no card is listened on"
 	}
 	if !st.Span {
-		for _, c := range cards {
-			if c.Name == st.Interface && internalCard(c) {
-				return c.Name, ""
-			}
-		}
-		return "", "the listened card has no internal IPv4 address"
+		return addressLink(st.Interface, cards)
 	}
 	var cands []Interface
 	for _, c := range cards {
@@ -125,7 +120,7 @@ func discoveryCard(st Settings, cards []Interface) (string, string) {
 	}
 	var wired []string
 	for _, c := range pool {
-		if wiredName(c.Name) {
+		if wiredCard(c) {
 			wired = append(wired, c.Name)
 		}
 	}
@@ -138,9 +133,40 @@ func discoveryCard(st Settings, cards []Interface) (string, string) {
 	return "", "no default route and not exactly one wired card"
 }
 
-// internalCard: a physical card with an internal IPv4 address.
+// maxAddressHops is how far up the masters of a listened port the address is looked for (port, bond, bridge, VLAN: four).
+const maxAddressHops = 4
+
+// addressLink is the link that holds the box's internal address for the listened card: the card itself, else the first link above
+// it (Master, at most maxAddressHops) that does. A card that holds no address and has things built on it but is no port (the
+// parent of VLAN links) has no unambiguous link above it.
+func addressLink(card string, cards []Interface) (string, string) {
+	by := map[string]Interface{}
+	for _, c := range cards {
+		by[c.Name] = c
+	}
+	cur, ok := by[card]
+	if !ok {
+		return "", "the listened card has no internal IPv4 address"
+	}
+	for hop := 0; hop <= maxAddressHops; hop++ {
+		if internalCard(cur) {
+			return cur.Name, ""
+		}
+		next, ok := by[cur.Master]
+		if cur.Master == "" || !ok {
+			break
+		}
+		cur = next
+	}
+	if c := by[card]; c.Upper && c.Master == "" {
+		return "", "the listened card holds no address and links are built on it (VLANs): there is no one link to join on"
+	}
+	return "", "the listened card has no internal IPv4 address"
+}
+
+// internalCard: a card (the kernel says it reaches the wire, Interface.Kind) with an internal IPv4 address.
 func internalCard(c Interface) bool {
-	if sensorlink.VirtualIfaceName(c.Name) {
+	if c.Kind == linkclass.None {
 		return false
 	}
 	for _, p := range c.Addresses {
@@ -151,10 +177,8 @@ func internalCard(c Interface) bool {
 	return false
 }
 
-// wiredName: not a Wi-Fi (wl…) or mobile broadband (ww…) card, by the kernel's predictable names.
-func wiredName(name string) bool {
-	return !strings.HasPrefix(name, "wl") && !strings.HasPrefix(name, "ww")
-}
+// wiredCard: not a Wi-Fi or mobile broadband card, by the kernel's facts (a Wi-Fi card has a wireless directory).
+func wiredCard(c Interface) bool { return c.Kind != linkclass.Wireless }
 
 // firstInternal is the card's first internal IPv4 address, for the log line.
 func firstInternal(cards []Interface, name string) netip.Addr {
@@ -211,6 +235,11 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 		return // the list is read again at the next beat; the membership stays as it is
 	}
 	card, why := discoveryCard(st, cards)
+	if card != "" {
+		if g := r.guard(st, card); g != "" {
+			card, why = "", g
+		}
+	}
 	now := r.clock()
 	if card == "" {
 		r.leaveLocked()
@@ -225,6 +254,10 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 	if r.disc.m != nil && r.disc.card == card && (index == 0 || r.disc.index == 0 || index == r.disc.index) {
 		frame, query := r.heard.times()
 		if renewDue(now, r.disc.joined, r.disc.renewed, frame, query) {
+			if g := r.guard(st, card); g != "" { // right before the report goes out
+				r.refuseLocked(ctx, g)
+				return
+			}
 			if err := r.disc.m.Renew(); err != nil {
 				r.count("discovery_failed")
 				r.log.WarnContext(ctx, "sensor-passive: the discovery membership could not be renewed, joining again at the next beat", "card", card, "error", err)
@@ -237,6 +270,10 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 		return
 	}
 	r.leaveLocked()
+	if g := r.guard(st, card); g != "" { // right before the join
+		r.refuseLocked(ctx, g)
+		return
+	}
 	m, err := r.join(card)
 	if err != nil {
 		r.count("discovery_failed")
@@ -251,6 +288,16 @@ func (r *Runner) tendDiscovery(ctx context.Context) {
 	if r.disc.said != "on:"+card {
 		r.disc.said = "on:" + card
 		r.log.InfoContext(ctx, "sensor-passive: discovery on the box's own card", "card", card, "address", firstInternal(cards, card).String())
+	}
+}
+
+// refuseLocked ends the membership and the query socket because the SPAN guard refused, and says why once (Runner.dmu held).
+func (r *Runner) refuseLocked(ctx context.Context, why string) {
+	r.leaveLocked()
+	r.count("discovery_no_card")
+	if r.disc.said != "none:"+why {
+		r.disc.said = "none:" + why
+		r.log.InfoContext(ctx, "sensor-passive: no discovery card, announcements a snooping switch forwards only to members are not heard", "reason", why)
 	}
 }
 

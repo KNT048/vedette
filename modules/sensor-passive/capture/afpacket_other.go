@@ -13,3 +13,6 @@ func OpenLive(string) (Source, error) { return nil, ErrNoLiveCapture }
 
 // OpenLAN is not available on this system.
 func OpenLAN(string) (Source, error) { return nil, ErrNoLiveCapture }
+
+// OpenLLDP is not available on this system.
+func OpenLLDP(string) (Source, error) { return nil, ErrNoLiveCapture }

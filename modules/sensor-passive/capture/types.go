@@ -10,6 +10,8 @@ import (
 	"errors"
 	"net/netip"
 	"time"
+
+	"github.com/knt048/vedette/core/linkclass"
 )
 
 // Packet is one captured Ethernet frame. Data is owned by the receiver of Next.
@@ -92,6 +94,14 @@ type Interface struct {
 	// of those. They choose the discovery card while the listened card is a SPAN port (discoveryCard); not in the heartbeat.
 	DefaultRoute bool
 	RouteMetric  uint32
+	// Kind is what the kernel says the link is (core/linkclass). "" is a link that is not a card (a container bridge, a veth, a
+	// tunnel): its MAC is still "the box itself" (INV-6) and it is never listened on, offered or joined on. Not in the heartbeat.
+	Kind linkclass.Kind
+	// Master is the link this one is a port or slave of ("" none), Upper says something is built on it (a port, a VLAN parent).
+	// The discovery card of a listened port is the first link above it that holds the address; the heartbeat leaves out an
+	// address-less card that has an upper. Neither is in the heartbeat.
+	Master string
+	Upper  bool
 	// Index is the kernel's index of the card (0: not known). A card unplugged and plugged again (a USB card, a driver reload)
 	// comes back under its name with a new index, and a group membership made on the old one is gone; not in the heartbeat.
 	Index int

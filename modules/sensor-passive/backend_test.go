@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/knt048/vedette/core/linkclass"
 	"log/slog"
 	"math"
 	"net/netip"
@@ -955,7 +956,7 @@ func TestASensorThatDoesNotKnowTheBoxIsStillRefused(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, frames(), true, withRemote())
 	e.sensorCards = func(context.Context) ([]capture.Interface, error) {
-		return []capture.Interface{{Name: "eth1", MAC: "02:00:00:00:00:02", Link: true}}, nil // no eth0: the box's MAC and address are unknown to it
+		return []capture.Interface{{Kind: linkclass.Ethernet, Name: "eth1", MAC: "02:00:00:00:00:02", Link: true}}, nil // no eth0: the box's MAC and address are unknown to it
 	}
 	e.setInterface("eth0", false)
 	e.run()
@@ -1276,9 +1277,10 @@ func TestDefaultCardIsTheManagementCard(t *testing.T) {
 		"the wired card with an address": {[]sensorlink.HeartbeatIface{card("enp2s0", "10.142.0.141/24"), card("wlp3s0", "10.142.0.142/24"), card("enp3s0"), card("eno2", "169.254.3.4/16")}, "enp2s0"},
 		"only a wireless card":           {[]sensorlink.HeartbeatIface{card("wlp3s0", "10.142.0.142/24"), card("enp3s0")}, "wlp3s0"},
 		"two wired cards: not clear":     {[]sensorlink.HeartbeatIface{card("enp2s0", "10.142.0.141/24"), card("eno1", "10.0.0.5/24")}, ""},
-		// SYS-6: the sensor leaves container bridges, veth and lo out of its heartbeat, but the heartbeat is untrusted;
-		// an older or compromised sensor that lists them up with an address never makes them a candidate.
-		"container bridges are not cards": {[]sensorlink.HeartbeatIface{card("lo", "127.0.0.1/8"), card("docker0", "172.17.0.1/16"), card("br-1a2b3c4d5e6f", "172.18.0.1/16"), card("veth12ab"), card("podman0", "10.88.0.1/16"), card("enp2s0", "10.142.0.141/24")}, "enp2s0"},
+		// The sensor lists cards only (the kernel's facts, no name rule): a bridge that holds the address is the one card.
+		"a box whose address is on br0": {[]sensorlink.HeartbeatIface{card("br0", "10.142.0.141/24")}, "br0"},
+		"a bond0 and a Wi-Fi card":      {[]sensorlink.HeartbeatIface{card("bond0", "10.142.0.141/24"), card("wlp3s0", "10.142.0.142/24")}, "bond0"},
+		"eno1.10 holds the address":     {[]sensorlink.HeartbeatIface{card("eno1.10", "10.142.0.141/24")}, "eno1.10"},
 	} {
 		if _, err := e.svc.PassiveHeartbeat(ctx, &sensorlink.PassiveHeartbeat{Version: "1.0.0", Interfaces: c.cards, Drops: map[string]int64{}}); err != nil {
 			t.Fatal(err)
@@ -1324,15 +1326,12 @@ func TestDefaultCardIsTheManagementCard(t *testing.T) {
 	if got, _ := listensOn(); got != "eno1" || chosen() {
 		t.Errorf("the default card: %q chosen=%v", got, chosen())
 	}
-	// A link that is not a card is neither listed nor accepted, SPAN or not: the heartbeat lists every link of the machine.
-	two = append(two, card("docker0", "172.17.0.1/16"), card("lo", "127.0.0.1/8"), card("veth9f"))
-	if _, err := e.svc.PassiveHeartbeat(ctx, &sensorlink.PassiveHeartbeat{Version: "1.0.0", Interfaces: two, Drops: map[string]int64{}}); err != nil {
-		t.Fatal(err)
-	}
+	// What the sensor does not list is not offered and cannot be chosen, SPAN or not: a port of a bridge or bond that holds no address
+	// (it hides them), a container bridge, loopback, a veth.
 	if list, err := e.svc.Status(ctx); err != nil || !slices.Equal(list[0].Interfaces, []string{"eno1", "enp2s0"}) {
 		t.Errorf("listed cards: %v %v", list, err)
 	}
-	for _, name := range []string{"docker0", "lo", "veth9f"} {
+	for _, name := range []string{"docker0", "lo", "veth9f", "eno7"} {
 		if err := e.svc.ChooseCard(ctx, "admin@example.org", sp.SensorID, name, false); !errors.Is(err, sp.ErrBadInterface) {
 			t.Errorf("%s accepted: %v", name, err)
 		}

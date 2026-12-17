@@ -32,14 +32,17 @@ type NetCounters struct {
 	TxDropped uint64 `json:"tx_dropped"`
 }
 
-// NetInterface is one network card (a device with a hardware parent; bridges, veth and macvlan
-// links are not cards).
+// NetInterface is one link of the box that core must know as "the box": a network card, or another link that holds an address.
 type NetInterface struct {
 	Name string `json:"name"`
 	MAC  string `json:"mac"`
 	// State is the kernel's operstate: "up", "down", "dormant" or "unknown".
 	State     string `json:"state"`
 	SpeedMbps *int   `json:"speed_mbps"` // null when the link is down or the card does not say
+	// Kind is what the kernel says the link is when it is a card (core/linkclass): "ethernet", "wireless", "bond", "team", "bridge",
+	// "ovs", "vlan" or "endpoint". Absent: a link that is listed because the box must know its address (a container bridge, a
+	// tunnel, an address on a veth) but is no card. An older host sends no kind on any link (see KindsKnown).
+	Kind string `json:"kind,omitempty"`
 	// Role is "management" for the management card, "span" for the SPAN card, "" for any other.
 	Role string `json:"role"`
 	// Promisc is the kernel's IFF_PROMISC flag. On the SPAN card it is on while the sensor listens
@@ -54,6 +57,30 @@ type NetInterface struct {
 	// SpanBlock is why this card cannot be the SPAN port (one of the SpanBlock* codes); absent when it can. An older host does not
 	// send it.
 	SpanBlock string `json:"span_block,omitempty"`
+}
+
+// KindsKnown says the host that built the answer reports link kinds: at least one link has one. An older host reports none, and
+// the cards are then the links that are cards by other facts of its answer (CardsOf in core).
+func (s NetState) KindsKnown() bool {
+	for _, i := range s.Interfaces {
+		if i.Kind != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// IsCard says whether link i of this answer is a card (or the management or SPAN link): what core offers, uses as "the box's card" and
+// counts as the customer's network. The kind decides; an answer of an older host (no link has a kind) is read by what it already
+// said: a link it does not mark "not_physical" is a card.
+func (s NetState) IsCard(i NetInterface) bool {
+	if i.Role != "" {
+		return true
+	}
+	if s.KindsKnown() {
+		return i.Kind != ""
+	}
+	return i.SpanBlock != SpanBlockNotPhysical
 }
 
 // Why a card cannot be the SPAN port (NetInterface.SpanBlock). The SPAN port listens only: it must carry nothing the box needs.

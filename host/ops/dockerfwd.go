@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/knt048/vedette/core/linkclass"
 )
 
 // Docker's FORWARD drop. When Docker enables IP forwarding it sets the iptables filter FORWARD
@@ -245,11 +247,11 @@ func (o *Ops) boxBridges() ([]string, error) {
 	if err != nil {
 		return nil, nil // fail closed, see above
 	}
-	s := openSysfs(o.d.Root)
-	defer s.close()
+	s := linkclass.OpenSys(o.d.Root) // a port that is a card, a bond or sits on a link of its own: the rule of core/linkclass
+	defer s.Close()
 	var out []string
 	for _, e := range ents {
-		if boxBridge(e.Name()) && s.uplinkBridge(e.Name()) {
+		if boxBridge(e.Name()) && s.UplinkBridge(e.Name(), nil) {
 			out = append(out, e.Name())
 		}
 	}
@@ -257,40 +259,6 @@ func (o *Ops) boxBridges() ([]string, error) {
 		return nil, errTooManyBridges
 	}
 	return out, nil
-}
-
-// uplinkBridge says whether one port of the bridge br (class/net/<br>/brif/<port>) is a network card
-// (class/net/<port>/device), a bond (…/bonding) or a link on top of another (…/lower_<if>: a VLAN, a
-// macvlan): never a container's veth, which is all a Docker bridge holds.
-func (s *sysfs) uplinkBridge(br string) bool {
-	if s.root == nil {
-		return false
-	}
-	f, err := s.root.Open("class/net/" + br + "/brif")
-	if err != nil {
-		return false
-	}
-	defer func() { _ = f.Close() }()
-	ports, _ := f.ReadDir(maxBridgePorts)
-	for _, p := range ports {
-		port := p.Name()
-		if s.physical(port) {
-			return true
-		}
-		if _, err := s.root.Lstat("class/net/" + port + "/bonding"); err == nil {
-			return true
-		}
-		d, err := s.root.Open("class/net/" + port)
-		if err != nil {
-			continue
-		}
-		links, _ := d.ReadDir(maxBridgePorts)
-		_ = d.Close()
-		if slices.ContainsFunc(links, func(e os.DirEntry) bool { return strings.HasPrefix(e.Name(), "lower_") }) {
-			return true
-		}
-	}
-	return false
 }
 
 // fwdView is what "iptables -S DOCKER-USER" shows of ours: the positions of the first and the last line

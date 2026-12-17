@@ -131,7 +131,7 @@ func (x *Sys) UplinkBridge(br string, kinds func(port string) string) bool {
 		if kinds != nil && kinds(p) == "vxlan" {
 			continue
 		}
-		pr := d.read(p)
+		pr := d.entries(p)
 		if pr.err == nil && (pr.device || pr.bonding || len(pr.lowers) > 0) {
 			return true
 		}

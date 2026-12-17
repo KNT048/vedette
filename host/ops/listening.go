@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/knt048/vedette/core/linkclass"
 	"github.com/knt048/vedette/host/api"
 )
 
@@ -252,8 +253,9 @@ func (o *Ops) readPorts(ctx context.Context) (any, error) {
 	return out, ctx.Err()
 }
 
-// cardAddrs are the addresses of the box's network cards: interfaces with a hardware parent (sysfs device link) and the management
-// interface (netplan's, or the default route's before the host configured it); never loopback, bridges, veth or macvlan links. None
+// cardAddrs are the addresses of the box's network cards: the links the kernel says are cards (core/linkclass: a NIC, a bond or team, a bridge with an uplink
+// port, a VLAN on them, an Open vSwitch port) and the management interface (netplan's, or the default route's before the host
+// configured it); never loopback, container bridges, veth or macvlan links. None
 // when the interfaces cannot be listed: then only sockets bound to every address are listed.
 func (o *Ops) cardAddrs() map[netip.Addr]bool {
 	out := map[netip.Addr]bool{}
@@ -270,10 +272,9 @@ func (o *Ops) cardAddrs() map[netip.Addr]bool {
 	} else if r := o.defaultRoute(); r != nil {
 		mgmt = r.Iface
 	}
-	sys := openSysfs(o.d.Root)
-	defer sys.close()
+	kinds := o.linkKinds(ifaces, o.defaultRouteIfaces())
 	for _, h := range ifaces {
-		if h.Loopback || !validIfaceName(h.Name) || (h.Name != mgmt && !sys.physical(h.Name)) {
+		if h.Loopback || !validIfaceName(h.Name) || (h.Name != mgmt && kinds[h.Name] == linkclass.None) {
 			continue
 		}
 		for _, p := range h.Addrs {

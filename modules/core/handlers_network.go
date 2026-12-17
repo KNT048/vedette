@@ -19,7 +19,6 @@ import (
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/auth"
-	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/coredb"
 	"github.com/knt048/vedette/host/api"
@@ -360,12 +359,12 @@ func (h *NetworkHandlers) packetsPerSecond(c *api.NetInterface) int {
 }
 
 // cardsOf keeps the cards and the two roles: vedette-host lists every interface that has an address (core must know them
-// all as "the box"), but a link that is not a card (sensorlink.VirtualIfaceName: container and virtual links, bridges,
-// bonds, VLANs, the box's own bridge vedette0; #471) is not offered.
+// all as "the box"), but a link that is not a card (api.NetState.IsCard: the kernel's kind says so; container bridges, veth and
+// tunnels, the box's own bridge vedette0; #471) is not offered. A bridge, bond, team or VLAN that reaches the wire is one.
 func cardsOf(st api.NetState) []api.NetInterface {
 	var out []api.NetInterface
 	for _, i := range st.Interfaces {
-		if i.Role != "" || !sensorlink.VirtualIfaceName(i.Name) {
+		if st.IsCard(i) {
 			out = append(out, i)
 		}
 	}

@@ -274,7 +274,8 @@ func (d *decider) masterName(l NetlinkLink, fallback string) string {
 	return fallback
 }
 
-func (d *decider) read(name string) *raw {
+// entries reads what the link's directory lists: its markers, lower links and master.
+func (d *decider) entries(name string) *raw {
 	r := &raw{name: name}
 	r.nl, r.hasNL = d.byName[name]
 	fail := func(err error) *raw {
@@ -326,6 +327,16 @@ func (d *decider) read(name string) *raw {
 		r.master = d.byIndex[r.nl.Master]
 		r.upper, r.enslaved = true, true
 	}
+	return r
+}
+
+// read is entries plus the type and the uevent's DEVTYPE.
+func (d *decider) read(name string) *raw {
+	r := d.entries(name)
+	if r.err != nil {
+		return r
+	}
+	fail := func(err error) *raw { r.err = err; return r }
 	t, err := d.sys.readSmall("class/net/"+name+"/type", maxSmallFile)
 	if err != nil {
 		return fail(err)
@@ -458,7 +469,7 @@ func (d *decider) uplinkBridge(br string) (bool, error) {
 		if l, ok := d.byName[p]; ok && (l.Kind == "vxlan" || settledByKind(l, AddrInfo{})) {
 			continue // a tap, a veth, a vxlan: a guest's port, never an uplink (no read)
 		}
-		pr := d.read(p)
+		pr := d.entries(p)
 		if pr.err != nil {
 			if errors.Is(pr.err, fs.ErrNotExist) {
 				continue

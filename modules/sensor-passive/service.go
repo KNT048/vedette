@@ -82,6 +82,8 @@ type Config struct {
 	Join      func(card string) (capture.Membership, error)
 	OpenLAN   func(card string) (capture.Source, error)
 	OpenAsker func(card string, addr netip.Addr) (capture.Asker, error)
+	// Links reads the kernel's lower links for the SPAN card guard (capture.Config.Links).
+	Links capture.LinkFacts
 	// FlushEvery, HeartbeatEvery and RetryEvery set the loop's pace; zero means 5 s, 30 s and 5 s. SummaryEvery is how often a
 	// changed drop summary is logged, 5 min. RetryAfterCap caps what a Retry-After from the core half may ask (60 s).
 	FlushEvery, HeartbeatEvery, RetryEvery, SummaryEvery, RetryAfterCap time.Duration
@@ -105,6 +107,7 @@ type Service struct {
 	openLAN  func(string) (capture.Source, error)
 	join     func(string) (capture.Membership, error)
 	asker    func(string, netip.Addr) (capture.Asker, error)
+	links    capture.LinkFacts
 	instance string // the nonce of this process, in every heartbeat reply
 
 	enabled                                                        func() bool
@@ -151,7 +154,7 @@ func New(cfg Config) (*Service, error) {
 		return nil, errors.New("sensorpassive: New needs DB, Audit, Sink and Host")
 	}
 	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
-		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, asker: cfg.OpenAsker, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
+		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, asker: cfg.OpenAsker, links: cfg.Links, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
 		beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery, retryAfterCap: cfg.RetryAfterCap,
 		enabled: cfg.Enabled, knownMACs: cfg.KnownMACs, starting: cfg.Starting, budget: capture.NewFloodBudget(), repeats: newRepeatFilter(), unknown: map[string]bool{}, seqMem: map[string]uint64{}, wake: make(chan struct{})}
 	if s.clock == nil {
@@ -299,10 +302,8 @@ func (s *Service) Status(ctx context.Context) ([]Sensor, error) {
 	}
 	names := []string{}
 	if hb := s.lastBeat(); hb != nil {
-		for _, i := range hb.ifaces {
-			if !sensorlink.VirtualIfaceName(i.Name) { // loopback, container bridges, veth, VPN: not cards to listen on
-				names = append(names, i.Name)
-			}
+		for _, i := range hb.ifaces { // the sensor lists cards only (the kernel's facts, capture.heartbeat): never loopback, container bridges, veth, VPN
+			names = append(names, i.Name)
 		}
 	}
 	slices.Sort(names)
@@ -412,10 +413,10 @@ func (s *Service) SetInterface(ctx context.Context, actor, id, iface string, spa
 		if !sensorlink.ValidIfaceName(iface) {
 			return fmt.Errorf("%w: %q is not an interface name", ErrBadInterface, iface)
 		}
-		if sensorlink.VirtualIfaceName(iface) { // the heartbeat lists every link of the machine; Box network offers only cards
-			return fmt.Errorf("%w: %q is not a network card (loopback, container, bridge or VPN link)", ErrBadInterface, iface)
-		}
 		cards = cardsOfHeartbeat(hb.ifaces)
+		if !slices.ContainsFunc(cards, func(c capture.Interface) bool { return c.Name == iface }) { // the sensor lists cards only, and not a port or a VLAN's parent
+			return fmt.Errorf("%w: %q is not a network card this sensor offers (loopback, container, a port of a bridge or bond, a VPN link)", ErrBadInterface, iface)
+		}
 	}
 	var card *capture.Interface
 	for i := range cards {
@@ -481,9 +482,9 @@ func (s *Service) listenOn(ctx context.Context, r sensorRow) string {
 }
 
 // defaultOfHeartbeat is the default card without vedette-host (container-only): of the cards in the sensor's last
-// heartbeat that are up and have a global IPv4 address and are cards (never loopback, a container bridge such as docker0 or
-// the br-… of a compose network, veth or a VPN link: sensorlink.VirtualIfaceName, the rule of Box network), the one
-// wired card, else the one card. Wireless cards (wl*, ww*) are
+// heartbeat that are up and have a global IPv4 address (the sensor lists cards only: never loopback, a container bridge such as
+// docker0 or the br-… of a compose network, veth or a VPN link; a bridge or bond that holds the address is one), the one wired
+// card, else the one card. Wireless cards (wl*, ww*: the one use of a name left, it only prefers a wired card among several) are
 // taken only when nothing else is there. Two candidates is not a clear answer: "" and the sensor waits for the admin.
 func defaultOfHeartbeat(hb *heartbeat) string {
 	if hb == nil {
@@ -491,7 +492,7 @@ func defaultOfHeartbeat(hb *heartbeat) string {
 	}
 	var wired, all []string
 	for _, c := range hb.ifaces {
-		if !c.Link || !slices.ContainsFunc(c.IPv4, globalIPv4) || sensorlink.VirtualIfaceName(c.Name) {
+		if !c.Link || !slices.ContainsFunc(c.IPv4, globalIPv4) {
 			continue
 		}
 		all = append(all, c.Name)

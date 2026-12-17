@@ -40,7 +40,7 @@ const (
 	DHCPVendorClass File = "dhcp_vendor_class"
 	// The texts of the box's own scans: the Server line of a web page and of a video stream, the sign-in prompt of a web page.
 	HTTPServers File = "http_servers"
-	HTTPWWWAuth File = "http_wwwauth"
+	HTTPWWWAuth File = "http_wwwauth" //nolint:gosec // G101: the name of a fingerprint file, not a credential
 	RTSPServers File = "rtsp_servers"
 )
 

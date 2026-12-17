@@ -85,6 +85,7 @@ func TestMigration0015KeepsEveryRow(t *testing.T) {
 	}); err == nil {
 		t.Fatal("0014 accepted the scan role")
 	}
+	// migrates on purpose: the test holds a database at 0014 with rows of every kind and checks what 0015 does to them
 	if err := store.Migrate(ctx, db, "inventory", inventory.Migrations); err != nil {
 		t.Fatal(err)
 	}

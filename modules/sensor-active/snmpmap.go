@@ -210,7 +210,7 @@ func identifySNMP(v sensorlink.SNMPValues) SNMPFacts {
 	if m := routerOSVersion.FindStringSubmatch(cleanSNMP(v.OSVersion)); m != nil && f.Vendor == "MikroTik" {
 		os = "RouterOS " + m[1] // MikroTik's SNMP sysDescr names the board, not the version (review r1 M3 of #919)
 	}
-	model, os = applyVendorObjects(v, f, model, os) // the maker's own version or model objects, and a gated ENTITY software revision (snmpvendor.go)
+	model, os = applyVendorObjects(v, f, model, os) // the maker's own version or model objects (snmpvendor.go)
 	f.Model, f.OS = model, os
 	if hostnameRE.MatchString(f.SysName) {
 		f.Hostname = f.SysName

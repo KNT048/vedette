@@ -31,8 +31,6 @@ func TestVendorObjectLapsesAPersonsOlderOS(t *testing.T) {
 		{"DSM line", "DSM 7.1-42962", "DSM 6.2-25426", "DSM 7.2.1-69057"},
 		{"NetScaler", "NetScaler 13.1-49.13", "NetScaler 13.0-91.13", "NetScaler 13.1-49.15"},
 		{"TP-Link", "TP-Link firmware 3.0.6 Build 20200805 Rel.55968", "TP-Link firmware 3.0.5 Build 20190101 Rel.10000", "TP-Link firmware 3.0.6 Build 20210105 Rel.12000"},
-		{"AOS-CX", "AOS-CX 10.07.0005", "AOS-CX 10.06.0001", "AOS-CX 10.10.0002"},
-		{"D-Link", "D-Link firmware 1.50.021", "D-Link firmware 1.40.000", "D-Link firmware 1.60.001"},
 	}
 	for i, l := range lines {
 		t.Run(l.name, func(t *testing.T) {

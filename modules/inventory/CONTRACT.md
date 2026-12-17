@@ -261,7 +261,7 @@ detail is in its doc comment.
   ordered by the product's own scheme and not by the first number in the text (`osNewer`): when a `network-os.json` row reads both
   texts as one product, that row's scheme; else the line's order in `core/versionscheme` (`OSLine`: PAN-OS with its hotfix `-hN`, DSM
   with its update, NetScaler with its build, TP-Link switch firmware); else the first run of digits of a text with a name before it.
-  A pair no order reads leaves the person's OS, and INV-47 shows the difference. One product name per line across the readers that
+  A pair no order reads leaves the person's OS (a row whose scheme cannot order the pair, such as old Cisco IOS, falls through to the first-number rule as before), and INV-47 shows any difference. One product name per line across the readers that
   write an OS (the SNMP vendor objects, a suggestion a person confirmed): `OSLineNames` lists each line's names
   (`TestVendorObjectLapsesAPersonsOlderOS`, `TestVendorObjectKeepsAPersonsOSAgainstWhatItCannotOrder`, `TestOSLineNamesAreOneProductPerLine`).
 - **INV-60** A person's answer about the system one software line runs on (findings' platform questions: `PATCH …/software/{sid}

@@ -1,10 +1,13 @@
 package sensoractive
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/sensorlink"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 const (
@@ -76,24 +79,87 @@ func TestVendorObjectsAreReadInTheirCanonicalForm(t *testing.T) {
 	}
 }
 
-// The ENTITY software revision of a chassis or stack is read for the makers that write one version form in it, and only then.
-func TestEntitySoftwareIsReadOnlyForAChassisOfAGatedMaker(t *testing.T) {
+// The ENTITY software revision is not a vendor statement: its meaning (the running image, a boot or a hardware revision) is not
+// verified for PAN-OS, AOS-CX or D-Link, so it writes no OS for them; PAN-OS has its own object.
+func TestEntitySoftwareWritesNoOSForGatedMakers(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ name, sysObjectID, class, rev, os string }{
-		{"PAN-OS chassis", "1.3.6.1.4.1.25461.2.3.30", "3", "10.2.3-h11", "PAN-OS 10.2.3-h11"},
-		{"PAN-OS stack", "1.3.6.1.4.1.25461.2.3.30", "11", "10.2.3", "PAN-OS 10.2.3"},
-		{"PAN-OS, a module", "1.3.6.1.4.1.25461.2.3.30", "9", "10.2.3", ""},
-		{"PAN-OS, no class", "1.3.6.1.4.1.25461.2.3.30", "", "10.2.3", ""},
-		{"AOS-CX", "1.3.6.1.4.1.47196.4.1.1.3.1.1", "11", "ML.10.07.0005", "AOS-CX 10.07.0005"},
-		{"AOS-CX, another shape", "1.3.6.1.4.1.47196.4.1.1.3.1.1", "11", "FL.10.07", ""},
-		{"D-Link three-part", "1.3.6.1.4.1.171.10.137.2.1", "3", "1.50.021", "D-Link firmware 1.50.021"},
-		{"D-Link, 1.50018 is not re-dotted", "1.3.6.1.4.1.171.10.137.2.1", "3", "1.50018", ""},
-		{"D-Link, a bootloader style", "1.3.6.1.4.1.171.10.137.2.1", "3", "1.10-B09", ""},
-		{"another maker", "1.3.6.1.4.1.2636.1.1.1.2.31", "3", "10.2.3", ""},
+	for _, c := range []struct{ sysObjectID, class, rev string }{
+		{"1.3.6.1.4.1.25461.2.3.30", "3", "10.2.3-h11"},
+		{"1.3.6.1.4.1.47196.4.1.1.3.1.1", "11", "ML.10.07.0005"},
+		{"1.3.6.1.4.1.171.10.137.2.1", "3", "1.01.003"},
 	} {
 		_, os := applyVendorObjects(sensorlink.SNMPValues{SysObjectID: c.sysObjectID, EntClass: c.class, EntSoftware: c.rev}, SNMPFacts{SysObjectID: c.sysObjectID}, "", "")
+		if os != "" {
+			t.Errorf("%s %q: wrote %q", c.sysObjectID, c.rev, os)
+		}
+	}
+}
+
+// Every form of the table is rendered through the code that writes the OS, and the text it writes is read by the order the inventory
+// lapses by: a network-os row for the FortiOS line, core/versionscheme's line for the others. Renaming a form breaks this, not only
+// the lapse silently.
+func TestEveryVendorFormWritesATextAnOrderReads(t *testing.T) {
+	t.Parallel()
+	examples := map[string]struct{ sysObjectID, oid, value, line string }{
+		"fortigate":          {".1.3.6.1.4.1.12356.101.1.1000", "1.3.6.1.4.1.12356.101.4.1.1.0", "v7.4.13,build2933,260929 (GA.M)", "row"},
+		"fortiswitch":        {".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "FortiSwitch-248E-POE v7.4.1,build0787,230921 (GA)", "name"},
+		"fortimanager":       {".1.3.6.1.4.1.12356.103.1.64", "1.3.6.1.4.1.12356.103.2.1.7.0", "v7.6.4-build3448 250505 (GA.M)", "name"},
+		"fortianalyzer":      {".1.3.6.1.4.1.12356.103.3.64", "1.3.6.1.4.1.12356.103.2.1.7.0", "v7.6.4-build2509 250505 (GA.M)", "name"},
+		"fortiauthenticator": {".1.3.6.1.4.1.12356.113.1.1", "1.3.6.1.4.1.12356.113.1.3.0", "v6.0.3-build0058", "name"},
+		"fortiadc":           {".1.3.6.1.4.1.12356.112.1.1", "1.3.6.1.4.1.12356.112.1.3.0", "v7.0.1,build0022,220323 (Interim)", "name"},
+		"panos":              {".1.3.6.1.4.1.25461.2.3.30", "1.3.6.1.4.1.25461.2.1.2.1.1.0", "10.1.14-h6", "pan-os"},
+		"tplink":             {".1.3.6.1.4.1.11863.5.1", "1.3.6.1.4.1.11863.6.1.1.6.0", "3.0.6 Build 20200805 Rel.55968", "tp-link firmware"},
+		"dsm":                {".1.3.6.1.4.1.8072.3.2.10", "1.3.6.1.4.1.6574.1.5.3.0", "DSM 7.2.1-69057 Update 5", "dsm"},
+		"netscaler":          {".1.3.6.1.4.1.5951.1.1", "1.3.6.1.4.1.5951.4.1.1.1.0", "NetScaler NS13.1: Build 49.15.nc, Date: Feb 26 2024", "netscaler"},
+	}
+	for _, r := range sensorlink.VendorTable() {
+		if r.Field != sensorlink.VendorOS {
+			continue
+		}
+		ex, ok := examples[r.ID]
+		if !ok {
+			t.Errorf("row %s has no example", r.ID)
+			continue
+		}
+		if r.OID != ex.oid || !sensorlink.VendorKeyAllowed(ex.sysObjectID, ex.oid) {
+			t.Errorf("%s: example object %s is not the row's", r.ID, ex.oid)
+		}
+		_, out := applyVendorObjects(vendorAnswer(ex.sysObjectID, map[string]string{ex.oid: ex.value}), SNMPFacts{SysObjectID: ex.sysObjectID}, "", "")
+		if out == "" {
+			t.Errorf("%s: wrote nothing", r.ID)
+			continue
+		}
+		switch ex.line {
+		case "row":
+			if _, ok := productid.ReadStatement(out); !ok {
+				t.Errorf("%s: no network-os row reads %q", r.ID, out)
+			}
+		case "name": // dotted "<name> x.y.z": the inventory's first-number order reads it, and the name is the product's own
+			if name, ver, _ := strings.Cut(out, " "); !strings.HasPrefix(name, "Forti") || !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`).MatchString(ver) {
+				t.Errorf("%s: %q is not '<Forti product> x.y.z'", r.ID, out)
+			}
+		default:
+			if line, _, ok := versionscheme.OSLine(out); !ok || line != ex.line {
+				t.Errorf("%s: %q is read as line %q (%v), want %q", r.ID, out, line, ok, ex.line)
+			}
+		}
+	}
+}
+
+// A NetScaler build is read to its right boundary, and the FortiSwitch form starts at the text's start.
+func TestVendorFormsAreAnchored(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ id, sysObjectID, oid, value, os string }{
+		{"netscaler", ".1.3.6.1.4.1.5951.1.1", "1.3.6.1.4.1.5951.4.1.1.1.0", "NetScaler NS13.1: Build 49.1500.nc", ""},
+		{"netscaler", ".1.3.6.1.4.1.5951.1.1", "1.3.6.1.4.1.5951.4.1.1.1.0", "NetScaler NS13.1: Build 49.15", "NetScaler 13.1-49.15"},
+		{"netscaler", ".1.3.6.1.4.1.5951.1.1", "1.3.6.1.4.1.5951.4.1.1.1.0", "NetScaler NS13.1: Build 49.15.nc", "NetScaler 13.1-49.15"},
+		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "see the notes of v7.4.1,build0787", ""},
+		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "FortiSwitch 248E v7.4.1,build0787", ""},
+		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "v7.4.1,build0787", "FortiSwitchOS 7.4.1"},
+	} {
+		_, os := applyVendorObjects(vendorAnswer(c.sysObjectID, map[string]string{c.oid: c.value}), SNMPFacts{SysObjectID: c.sysObjectID}, "", "")
 		if os != c.os {
-			t.Errorf("%s: %q, want %q", c.name, os, c.os)
+			t.Errorf("%s %q: %q, want %q", c.id, c.value, os, c.os)
 		}
 	}
 }

@@ -495,7 +495,7 @@ func (o *Ops) linkKinds(ifaces []HostIface, routes map[string]bool) map[string]l
 		in[h.Name] = a
 	}
 	out := map[string]linkclass.Kind{}
-	res, err := o.links.Classify(in)
+	res, err := o.classifier().Classify(in)
 	if err != nil {
 		return out
 	}
@@ -503,4 +503,13 @@ func (o *Ops) linkKinds(ifaces []HostIface, routes map[string]bool) map[string]l
 		out[n] = c.Kind
 	}
 	return out
+}
+
+// classifier is the one Classifier of this Ops (its memory carries a card over a read that fails for a moment); an Ops made without
+// New (a test) gets one for the call.
+func (o *Ops) classifier() *linkclass.Classifier {
+	if o.links != nil {
+		return o.links
+	}
+	return linkclass.New(linkclass.Config{Root: o.d.Root})
 }

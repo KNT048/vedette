@@ -51,6 +51,7 @@ func startSpan(t *testing.T) *sysEnv {
 	box.m = e.m
 	physicalCards(e.m)
 	e.m.WriteRoot("sys/class/net/eth2/device", "")
+	e.m.WriteRoot("sys/class/net/eth2/type", "1\n")
 	e.m.WriteRoot("etc/netplan/00-installer-config.yaml", "network: {version: 2}\n")
 	e.m.WriteRoot("proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
 	e.m.WriteRoot("proc/412/comm", "systemd-network\n")

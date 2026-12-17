@@ -126,3 +126,59 @@ func TestKevAffectedAndRanges_ADPRowsBesideNVD(t *testing.T) {
 		t.Errorf("Ranges: ADP rows %v, want the Siemens row once", got)
 	}
 }
+
+// NVD writes a product with a kind word ("dir-600_firmware"), an advisory without it ("DIR-600"): one product, so NVD's word stands.
+// Two products that merely start alike are not one.
+func TestMatchRows_AnADPRowOfNVDsProductWithAKindWordIsTheSameProduct(t *testing.T) {
+	t.Parallel()
+	rows := []Range{
+		nvdRow("dlink", "dir-600_firmware", "", "2.17"),
+		nvdRow("acme", "box", "", "2.0"),
+		adpRow("D-Link", "DIR-600", "", ""),    // NVD's product without its kind word
+		adpRow("acme", "box_hardware", "", ""), // the other way round
+		adpRow("acme", "boxer", "", ""),        // another product
+		adpRow("dlink", "dir-605l", "", "2.0"), // another product of the vendor
+		adpRow("acme", "firmware", "", ""),     // nothing left once the word goes: no stripping
+	}
+	got := productsOf(matchRows(rows), OriginADP)
+	if want := []string{"acme:boxer", "dlink:dir-605l", "acme:firmware"}; !slices.Equal(got, want) {
+		t.Errorf("ADP rows read %v, want %v", got, want)
+	}
+}
+
+// A third party lists a product's trains as rows from no start, each before its own fix: read alone, "before 31.0.1" calls the fixed
+// releases 28.3.1 and 15.16.0 affected. The exploited-list view reads such an ADP row as it reads a CNA's (callsAFixAffected): not at
+// all, while the row no other fix falls in stays.
+func TestKevAffected_AnADPsLadderOfTrainsNeverCallsAFixedReleaseAffected(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	const cve = "CVE-2026-8003"
+	applyV(t, db, epoch0, "cisa-kev", []Vuln{vuln(cve, "OpenSSL", "OpenSSL", "2026-11-01")}, false)
+	write(t, db, func(tx *sql.Tx) error {
+		ins := `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl, default_status) VALUES (?, ?, ?, ?, ?, ?, '', '', '', ?, 'unknown')`
+		for _, r := range [][]any{
+			{cve, "nvd", "a", "openssl", "openssl", "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*", "1.0.2zd"},
+			{cve, "adp", "", "acme", "mail", "", "31.0.1"},
+			{cve, "adp", "", "acme", "mail", "", "28.3.1"},
+			{cve, "adp", "", "acme", "mail", "", "15.16.0"},
+		} {
+			if _, err := tx.ExecContext(t.Context(), ins, r...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	aff, err := s.KevAffected(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ends []string
+	for _, r := range aff[cve] {
+		if r.ADPRow {
+			ends = append(ends, r.EndExcl)
+		}
+	}
+	if !slices.Equal(ends, []string{"15.16.0"}) {
+		t.Errorf("ADP rows read with ends %v, want only the one no other row's fix falls in (15.16.0)", ends)
+	}
+}

@@ -356,8 +356,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`callsAFixAffected`, `TestKevAffected_ARecordsLadderOfTrainsNeverCallsAFixedReleaseAffected`); a release listed alone, a row for
   other operating systems and a version whose text differs from an equal-numbered bound ("2.0-h1", "2.0") drop no row
   (`TestOtherRecordRows_ATrainLadderIsReadAsTheVendorMeansIt`). An ADP row (a third party's container: Siemens', CISA's) beside NVD's is read only for a product neither NVD nor the
-  CVE record's CNA names, under the names a device is compared by (`adpBeside`: `RecordProductKey` and `MatchName`; the same row from two
-  containers is one), in `matchRows` and in the exploited-list view (`kevADPRows`): it only ever says "affected" for a version it
+  CVE record's CNA names, under the names a device is compared by (`adpBeside`: `RecordProductKey`, `MatchName` and `productid.NameKeys`, which also drops a trailing firmware, hardware or software word, so "DIR-600" is NVD's `dir-600_firmware`; the same row from two
+  containers is one, and two ADP containers that disagree on a product give the union of their affected rows), in `matchRows` and in the exploited-list view (`kevADPRows`, which sets aside a row that calls another train's fix affected, `callsAFixAffected`): it only ever says "affected" for a version it
   states (`AffectedOnly`, `AffectedRow.ADPRow`), never a complete list, its `defaultStatus: unaffected` read as unknown, and a product
   another origin names keeps that origin's fixed and not-affected statements, whatever the ADP lists. A finding only an ADP row calls
   affected stores `range_origin` `adp` (`recordDecidedBy`). Without NVD's rows the record's rows are read as before.

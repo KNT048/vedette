@@ -559,15 +559,18 @@ func matchRows(rows []Range) []Range {
 }
 
 // adpBeside is the ADP rows of one CVE that count beside NVD's rows (INV-35): the generic rows of a product that no NVD row and no CNA
-// row of the CVE names, under the names a device is compared by (RecordProductKey and MatchName: a record's "Siemens" "SIMATIC
-// S7-1500" and NVD's siemens:simatic_s7-1500 are one product). A product another origin names keeps that origin's word on it: an ADP row
+// row of the CVE names, under the names a device is compared by (RecordProductKey, MatchName and productid.NameKeys: a record's "Siemens" "SIMATIC
+// S7-1500" and NVD's siemens:simatic_s7-1500 are one product, and so are "DIR-600" and NVD's dir-600_firmware). The rule errs toward "same":
+// a false "same" drops an ADP row that a second product of the vendor would have added, a false "different" would let an ADP row open a
+// version NVD or the CNA closed. A product another origin names keeps that origin's word on it: an ADP row
 // of it is never read, so it cannot call affected a version NVD or the CNA states fixed or not affected. The result is keyed by
 // adpID, which also collapses the same row stated by two containers.
 func adpBeside(rows []Range) map[string]Range {
-	named := map[ProductKey]bool{}
-	nameKeys := func(r Range) [2]ProductKey {
+	named := map[string]bool{}
+	nameKeys := func(r Range) []string {
 		v, p := MatchName(r.Vendor, r.Product, r.Origin != OriginNVD)
-		return [2]ProductKey{RecordProductKey(r.Vendor, r.Product), {Vendor: v, Product: p}}
+		k := RecordProductKey(r.Vendor, r.Product)
+		return append(productid.NameKeys(r.Vendor, r.Product), productid.Key(k.Vendor, k.Product), productid.Key(v, p))
 	}
 	for _, r := range rows {
 		if r.Origin == OriginADP {
@@ -579,10 +582,7 @@ func adpBeside(rows []Range) map[string]Range {
 	}
 	out := map[string]Range{}
 	for _, r := range rows {
-		if r.Origin != OriginADP || !r.Generic() {
-			continue
-		}
-		if k := nameKeys(r); named[k[0]] || named[k[1]] {
+		if r.Origin != OriginADP || !r.Generic() || slices.ContainsFunc(nameKeys(r), func(k string) bool { return named[k] }) {
 			continue
 		}
 		out[adpID(r)] = r
@@ -1620,7 +1620,11 @@ AND r.cve IN (SELECT cve FROM feeds_cve_range WHERE origin = 'adp')`+filter, arg
 				adp = append(adp, r)
 			}
 		}
-		for _, r := range CutCatchAll(adp) {
+		cut := CutCatchAll(adp)
+		for i, r := range cut {
+			if callsAFixAffected(i, cut) { // a ladder of trains each "before its own fix": read alone, a row calls another train's fix affected
+				continue
+			}
 			if row, ok := r.MatchRow(); ok {
 				row.AffectedOnly, row.VendorList, row.ADPRow = true, false, true
 				out[r.CVE] = append(out[r.CVE], row)

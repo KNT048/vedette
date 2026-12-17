@@ -692,3 +692,100 @@ func TestMDNSInstanceNameIsNeverStored(t *testing.T) {
 		}
 	}
 }
+
+// A datagram to the query socket is read by askAnswer or by nothing: a routed answer (a second subnet on the same wire: the
+// router's MAC, an off-link source) from 5353 or 1900, with the box's ID or another, does not reach the port handlers, which would
+// skip the on-link and ID rules and give the router's MAC a printer's facts. Nor does an on-link answer with another ID.
+func TestQueryPortDatagramsAreReadOnlyAsAnswers(t *testing.T) {
+	t.Parallel()
+	router := pktgen.MAC{0x00, 0x00, 0x5e, 0x00, 0x53, 0x99}
+	off := netip.MustParseAddr("198.51.100.20")
+	mdns := golden(t, "mdns-avahi-legacy-answer.bin")
+	otherID := append([]byte{0x12, 0x34}, mdns[2:]...)
+	ssdp := []byte("HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\nUSN: uuid:x::upnp:rootdevice\r\nLOCATION: http://198.51.100.20/\r\nSERVER: HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0\r\n\r\n")
+	for _, c := range []struct {
+		name  string
+		src   pktgen.MAC
+		sip   netip.Addr
+		sport uint16
+		body  []byte
+	}{
+		{"routed mDNS answer, the box's ID", router, off, 5353, mdns},
+		{"routed mDNS answer, another ID", router, off, 5353, otherID},
+		{"on-link mDNS answer, another ID", qDev, qDevIP, 5353, otherID},
+		{"routed SSDP answer from 1900", router, off, 1900, ssdp},
+		{"routed SSDP answer from an ephemeral port", router, off, 49152, ssdp},
+		{"routed ProbeMatches from 3702", router, off, 3702, golden(t, "wsd-probematch-onvif-library.xml")},
+	} {
+		e, _ := newEngine(questionCfg(askedLedger()))
+		e.Handle(toBox(c.src, c.sip, c.sport, c.body))
+		e.Handle(toBox(c.src, c.sip, c.sport, c.body))
+		if got := drainSet(e); len(got) != 0 {
+			t.Errorf("%s: read %v", c.name, got)
+		}
+		if n := len(e.Counters()); n != 0 {
+			t.Errorf("%s: counters %v", c.name, e.Counters())
+		}
+	}
+	// without a query socket the same port is an ordinary one: an mDNS datagram from 5353 is read as any other
+	cfg := questionCfg(askedLedger())
+	var none atomic.Uint32
+	cfg.AskPort = &none
+	e, _ := newEngine(cfg)
+	e.Handle(toBox(qDev, qDevIP, 5353, mdns))
+	if len(drainSet(e)) == 0 {
+		t.Error("with no query socket an mDNS datagram from 5353 was not read")
+	}
+}
+
+// One message per datagram: a second Hello, or a ProbeMatches after a Hello, is malformed (it would merge into the first's match
+// and pass the bound on matches).
+func TestWSDOneMessagePerDatagram(t *testing.T) {
+	t.Parallel()
+	const env = `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery">`
+	for name, b := range map[string]string{
+		"50 Hellos":  env + `<s:Body>` + strings.Repeat(`<d:Hello/>`, 50) + `</s:Body></s:Envelope>`,
+		"two Hellos": env + `<s:Body><d:Hello><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Hello><d:Hello><d:XAddrs>http://192.0.2.77/</d:XAddrs></d:Hello></s:Body></s:Envelope>`,
+		"a Hello and a ProbeMatches": env + `<s:Header><a:RelatesTo>` + qMessageID + `</a:RelatesTo></s:Header><s:Body><d:Hello><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Hello>` +
+			`<d:ProbeMatches><d:ProbeMatch><d:XAddrs>http://192.0.2.77/</d:XAddrs></d:ProbeMatch></d:ProbeMatches></s:Body></s:Envelope>`,
+	} {
+		if m, err := parseWSD([]byte(b)); err == nil || errors.Is(err, errIgnore) {
+			t.Errorf("%s: %d matches, %v; want malformed", name, len(m.matches), err)
+		}
+	}
+}
+
+// A match whose transport addresses are all past the bounds (longer than 256 bytes, or beyond the eighth) still states addresses:
+// it must name the sender among those kept, or it says nothing about the sender.
+func TestWSDXAddrsPastTheBoundsAreStillStated(t *testing.T) {
+	t.Parallel()
+	body := string(golden(t, "wsd-probematch-onvif-library.xml"))
+	for name, xaddrs := range map[string]string{
+		"too long":           "http://192.0.2.77/" + strings.Repeat("a", 300),
+		"too long, sender's": "http://192.0.2.129/" + strings.Repeat("a", 300),
+		"the sender's ninth": strings.Repeat("http://192.0.2.77/ ", 8) + "http://192.0.2.129/",
+	} {
+		e, _ := newEngine(questionCfg(askedLedger()))
+		e.Handle(toBox(qDev, qDevIP, 55589, []byte(strings.Replace(body, "http://192.0.2.129:80/onvif/device_service", xaddrs, 1))))
+		if got := drainSet(e); len(got) != 0 {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+// The first fragment of a Hello holds a cut document: it is not read and not counted malformed (INV-4).
+func TestWSDHelloFirstFragmentIsNotRead(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(questionCfg(askedLedger()))
+	p := pktgen.UDPFrame(qGroupM, qDev, qDevIP, qGroup, 3702, 3702, golden(t, "wsd-hello-onvif.xml")[:200])
+	p[14+6] |= 0x20 // more fragments
+	e.Handle(Packet{At: pktgen.T0, Data: p})
+	if c := e.Counters(); c["malformed_udp"] != 0 {
+		t.Errorf("counters %v", c)
+	}
+	for k := range drainSet(e) {
+		if !strings.Contains(k, "self_ip") { // the source of an announcement to the link is still its own address
+			t.Errorf("read from a cut Hello: %s", k)
+		}
+	}
+}

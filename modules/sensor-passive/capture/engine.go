@@ -40,7 +40,8 @@ const (
 	ConfRefused     = 0.5 // the sensor dropped a new value of the device (observe.Refused): a mark, no attribute
 )
 
-// Confidence of what the box's discovery questions are answered with (INV-5): nothing above 0.5.
+// Confidence of what the answers to the box's discovery questions, and WS-Discovery Hellos, state about a device (INV-5): kind and
+// model at 0.5 or below. The sender's own address from a verified answer is self_ip at ConfSelfIP (INV-11), like an announcement.
 const (
 	ConfMDNSPrinterModel = 0.4 // mDNS TXT ty / usb_MDL+usb_MFG / product: a CUPS server advertises each queue's ty from its own address
 	ConfWSDKind          = 0.5 // WS-Discovery Types NetworkVideoTransmitter (camera), PrintDeviceType or ScanDeviceType (printer)
@@ -790,6 +791,9 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 		e.selfAnnounce(f, ip, now)
 	}
 	shape := e.askAnswer(ip, u)
+	if shape == answerNone && e.atQueryPort(ip, u) {
+		return // nothing else reads a datagram to the query socket: the port handlers below would skip the on-link and ID rules
+	}
 	if shape != answerNone && ip.moreFrgs {
 		return // a fragmented answer is not read (INV-4): its payload is cut, and it is not malformed
 	}
@@ -807,7 +811,9 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 	case u.sport == 1900 || u.dport == 1900:
 		e.handleSSDP(f, ip, u.payload, now)
 	case u.dport == wsdPort && ip.dst == ssdpGroup:
-		e.handleWSD(f, ip, u.payload, now, false)
+		if !ip.moreFrgs { // the first fragment of a Hello holds a cut document: not read, not malformed (INV-4)
+			e.handleWSD(f, ip, u.payload, now, false)
+		}
 	case u.sport == mndpPort && u.dport == mndpPort:
 		e.handleMNDP(f, ip, u.payload, now)
 	case u.sport == browsePort && u.dport == browsePort:
@@ -852,6 +858,15 @@ func (e *Engine) askAnswer(ip ipv4, u udpDatagram) answerShape {
 }
 
 var searchAnswerStart = []byte("HTTP/1.1 200")
+
+// atQueryPort says whether a datagram goes to the box's query socket: one of the box's addresses, at the socket's port.
+func (e *Engine) atQueryPort(ip ipv4, u udpDatagram) bool {
+	if e.askPort == nil {
+		return false
+	}
+	p := e.askPort.Load()
+	return p != 0 && uint32(u.dport) == p && e.ownIP[ip.dst]
+}
 
 // xmlShaped says whether b starts like an XML document: a '<' after an optional byte order mark and white space.
 func xmlShaped(b []byte) bool {
@@ -984,8 +999,8 @@ func (e *Engine) handleWSD(f frame, ip ipv4, b []byte, now time.Time, answer boo
 	hint := ip.src.Unmap()
 	stated := false
 	for _, match := range m.matches {
-		if len(match.xaddrs) > 0 && !slices.ContainsFunc(match.xaddrs, func(x string) bool { a, ok := xaddrHost(x); return ok && a == hint }) {
-			continue // it names another host's address: nothing in it is about this sender
+		if match.hasXAddrs && !slices.ContainsFunc(match.xaddrs, func(x string) bool { a, ok := xaddrHost(x); return ok && a == hint }) {
+			continue // it states addresses and none kept is this sender's: nothing in it is about this sender
 		}
 		if answer && !stated {
 			// the sender's own answer to the box's question, from its own address on the box's link: that address is its own

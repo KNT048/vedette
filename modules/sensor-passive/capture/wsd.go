@@ -51,6 +51,7 @@ const (
 // and transport addresses.
 type wsdMatch struct {
 	types, scopes, xaddrs []string
+	hasXAddrs             bool // it states transport addresses, kept in xaddrs or not (too long, past the bound)
 }
 
 type wsdMessage struct {
@@ -72,7 +73,7 @@ func wsaNS(space string) bool { return space == nsWSA2004 || space == nsWSA2005 
 // read by namespace URI and local name; the prefix a sender chose means nothing.
 func parseWSD(b []byte) (wsdMessage, error) {
 	if len(b) > maxWSD {
-		return wsdMessage{}, malformed("wsd: too long") // a fragment never gets here (the Engine ignores fragments)
+		return wsdMessage{}, malformed("wsd: too long") // a fragment never gets here (the Engine does not read fragmented WS-Discovery)
 	}
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
 	if len(b) > 1 && (b[0] == 0xfe && b[1] == 0xff || b[0] == 0xff && b[1] == 0xfe || bytes.IndexByte(b[:min(len(b), 4)], 0) >= 0) {
@@ -179,6 +180,9 @@ func (p *wsdParse) start(t xml.StartElement) error {
 	case n == 1: // SOAP 1.2 only: ONVIF, WSDAPI and wsdd all speak it
 		p.ignore = name.Space != nsSOAP12 || name.Local != "Envelope"
 	case n == 3 && p.at(2, nsSOAP12, "Body"):
+		if p.msg.kind != 0 {
+			return malformed("wsd: second message") // one message per datagram: a second would merge into the first's match
+		}
 		switch {
 		case wsdNS(name.Space) && name.Local == "Hello":
 			p.msg.kind = wsdHello
@@ -265,6 +269,7 @@ func (m *wsdMatch) add(local, s string) {
 		}
 	case "XAddrs":
 		for _, f := range strings.Fields(s) {
+			m.hasXAddrs = true
 			if len(m.xaddrs) < maxWSDXAddrs && len(f) <= maxWSDAddrLen {
 				m.xaddrs = append(m.xaddrs, f)
 			}

@@ -155,14 +155,16 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
     const errors = collectErrors(page)
     await start(page, 'operator')
     const id = await findingId(page, 'pack')
-    await page.goto(`/findings/${id}`)
+    await page.goto(`/findings/${id}?tab=fix`) // the steps are in the Fix tab
     await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/Photo Station 6\.1\.2/).first()).toBeVisible()
     await expect(page.locator('body')).not.toContainText('{IP}')
     await expect(page.locator('body')).not.toContainText('{HOST}')
     await expect(page.locator('body')).not.toContainText('<IP-NAS>')
+    await page.getByRole('tab', { name: 'Compromise' }).click()
     await expect(page.getByText('Have I been hit?')).toBeVisible()
     await expect(page.getByText(/deadbolt/i).first()).toBeVisible()
+    await page.getByRole('tab', { name: 'Fix' }).click()
     await shot(page, 'findings-box', `${info.project.name}-pack`)
     const heading = await h1(page).innerText()
     // form matrix: the firewall vendor changes the commands shown
@@ -198,7 +200,7 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
   test('phone: every firewall vendor button is on screen without scrolling, and long commands wrap', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phone only')
     await start(page, 'operator')
-    await page.goto(`/findings/${await findingId(page, 'pack')}`)
+    await page.goto(`/findings/${await findingId(page, 'pack')}?tab=fix`)
     await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     const group = page.getByRole('group', { name: 'Firewall vendor' })
     await group.scrollIntoViewIfNeeded() // the page may scroll down to the group, never sideways inside it
@@ -219,7 +221,7 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
 
   test('a viewer reads the pack; every "Applied" button is locked and says who may use it', async ({ page }) => {
     await start(page, 'viewer')
-    await page.goto(`/findings/${await findingId(page, 'pack')}`)
+    await page.goto(`/findings/${await findingId(page, 'pack')}?tab=fix`)
     await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     const mark = page.getByRole('button', { name: /^(Close…|Reopen finding)$/ })
     await expect(mark).toBeDisabled()
@@ -242,15 +244,17 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
   test('says there is no confirmed recommendation, shows the CISA source, and the AI buttons say whether they can be used', async ({ page }, info) => {
     const errors = collectErrors(page)
     await start(page, 'operator')
-    await page.goto(`/findings/${await findingId(page, 'nopack')}`)
+    await page.goto(`/findings/${await findingId(page, 'nopack')}?tab=fix`)
     await expect(page.getByText('No Vedette-reviewed recommendation yet')).toBeVisible()
     await expect(page.getByText(/What CISA asks/)).toBeVisible()
     await expect(page.locator('blockquote').first()).not.toBeEmpty()
     await expect(page.locator('main a[target="_blank"]').first()).toBeVisible()
     // mitigation INV-8: the general checks, labelled as not a recommendation for the CVE; no generated firewall config
+    await page.getByRole('tab', { name: 'Compromise' }).click() // the general checks are under Have I been hit?
     await expect(page.getByRole('region', { name: 'General hardening' })).toHaveCount(0)
     await expect(page.getByTestId('general-checks')).toBeVisible()
     await shot(page, 'findings-box', `${info.project.name}-nopack`)
+    await page.getByRole('tab', { name: 'Ask AI' }).click()
     const ask = page.getByRole('button', { name: 'Ask AI', exact: true })
     if (REAL) { // no AI is wired to the box yet (mitigation's AI port answers "unavailable")
       await expect(ask).toBeDisabled()
@@ -267,7 +271,7 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
 
   test('a viewer cannot ask the AI', async ({ page }) => {
     await start(page, 'viewer')
-    await page.goto(`/findings/${await findingId(page, 'nopack')}`)
+    await page.goto(`/findings/${await findingId(page, 'nopack')}?tab=ai`)
     await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
   })
 })
@@ -398,7 +402,7 @@ test.describe('findings: device panel, missing finding, signed out', () => {
     const toggle = (on: boolean) => page.request.patch('/api/v1/modules/mitigation', { data: { enabled: on }, headers: { 'X-CSRF-Token': csrf } })
     try {
       expect((await toggle(false)).status()).toBe(200)
-      await page.goto(`/findings/${id}`)
+      await page.goto(`/findings/${id}?tab=fix`)
       await expect(h1(page)).toContainText(PACK_CVE)
       await expect(page.getByText(/is off/i).first()).toBeVisible()
       await expect(page.getByText('Vedette-reviewed', { exact: true })).toHaveCount(0)
@@ -408,7 +412,7 @@ test.describe('findings: device panel, missing finding, signed out', () => {
     } finally {
       expect((await toggle(true)).status()).toBe(200)
     }
-    await page.goto(`/findings/${id}`)
+    await page.goto(`/findings/${id}?tab=fix`)
     await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
   })
 })

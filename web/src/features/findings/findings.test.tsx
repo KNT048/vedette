@@ -42,7 +42,7 @@ describe('findings: danh sách (S-MIT-1)', () => {
 
   it('mitigation module off: findings remain, only the "What to do" part says the module is off', async () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'mitigation' ? { ...m, enabled: false } : m)))
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     expect(await screen.findByRole('heading', { level: 1, name: /^CVE-2022-27593 on NAS-PHOTOS / })).toBeInTheDocument()
     expect(await screen.findByText('Mitigation module is off')).toBeInTheDocument()
     expect(screen.queryByText('Vedette-reviewed')).not.toBeInTheDocument()
@@ -58,7 +58,7 @@ describe('findings: danh sách (S-MIT-1)', () => {
 
 describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-3)', () => {
   it('shows the Vedette-confirmed label, who, the date, drafted with AI and the QNAP advisory link; no a11y violations', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     expect(await screen.findByRole('heading', { level: 1, name: /^CVE-2022-27593 on NAS-PHOTOS / })).toBeInTheDocument()
     expect(screen.getByText('Vedette-reviewed')).toBeInTheDocument()
     expect(screen.getByText(/^on .+, drafted with AI help\.$/)).toBeInTheDocument()
@@ -72,7 +72,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   })
 
   it('evidence: summary, sample, request/response, how to re-check by hand, and the device page with its scan buttons', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=evidence')
     const ev = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')!
     expect(within(ev).getByText(/The nuclei-templates safe scan template/)).toBeInTheDocument()
     expect(within(ev).getByText('http/cves/2022/CVE-2022-27593.yaml')).toBeInTheDocument()
@@ -82,7 +82,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   })
 
   it('FortiGate is preselected; one box per step, using the real IP of the NAS, with side effects and a check', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
     expect(await within(fw).findByRole('button', { name: 'FortiGate (FortiOS) (your firewall)' })).toHaveAttribute('aria-pressed', 'true')
     const codes = [...fw.querySelectorAll('pre code')].map((c) => c.textContent)
@@ -98,7 +98,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   })
 
   it('switching to MikroTik: correct command syntax, an explanation of the WAN list', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
     await userEvent.click(await within(fw).findByRole('button', { name: 'MikroTik (RouterOS)' }))
     const codes = [...fw.querySelectorAll('pre code')].map((c) => c.textContent)
@@ -110,7 +110,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   })
 
   it('"Applied" writes a log entry (history + audit) and does not change the status by itself', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     const patch = (await screen.findByRole('heading', { name: '1. Install the patch' })).closest('section')!
     await userEvent.click(within(patch).getByRole('button', { name: 'Applied' }))
     expect(await within(patch).findByText(/Recorded as applied by admin@acme.example/)).toBeInTheDocument()
@@ -118,14 +118,15 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
     expect(f.status).toBe('confirmed')
     expect(f.history.at(-1)!.action).toBe('applied:patch')
     expect(auditStore.get().some((a) => a.action === 'findings.applied' && a.target === 'f-1')).toBe(true)
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }))
     expect(await screen.findByText('Applied: patch')).toBeInTheDocument()
   })
 
   // A role query by name matches a part of the name, as a browser test or a voice-control "click Applied" does: every control so
   // named must be an "Applied" action, so the last one is the firewall guide's and it answers with the confirmation.
   it('every control named "Applied" is the action; the firewall guide\'s logs with "Logged. Rescan to confirm."', async () => {
-    renderApp('/findings/f-1')
-    await screen.findByRole('heading', { name: 'Evidence' })
+    renderApp('/findings/f-1?tab=fix')
+    await screen.findByRole('heading', { name: '1. Install the patch' })
     await screen.findByRole('button', { name: 'FortiGate (FortiOS) (your firewall)' }) // the firewall step shows once the firewalls are read
     const all = await screen.findAllByRole('button', { name: /applied/i })
     expect(all.map((b) => b.textContent)).toEqual(['Applied', 'Applied', 'Applied'])
@@ -135,7 +136,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   })
 
   it('"Have I been hit?" names the .deadbolt file and the replaced login page', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=compromise')
     const c = (await screen.findByRole('heading', { name: 'Have I been hit?' })).closest('section')!
     expect(within(c).getAllByText(/Deadbolt/).length).toBeGreaterThan(0)
     expect(within(c).getByText('Files with a .deadbolt extension')).toBeInTheDocument()
@@ -148,15 +149,16 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
 
 describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
   it('shows "no confirmed recommendation yet", the CISA requirement and the vendor link, and no confirmed label', async () => {
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     expect(await screen.findByText('No Vedette-reviewed recommendation yet')).toBeInTheDocument()
     expect(screen.queryByText('Vedette-reviewed')).not.toBeInTheDocument()
     expect(screen.getByText(/Apply mitigations in accordance with vendor instructions/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Vendor advisory (wordpress.org)' })).toHaveAttribute('href', 'https://wordpress.org/news/2026/10/wordpress-7-1-4')
     // the same four steps a confirmed pack has, from the box's data
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(['1. Install the patch', "2. Temporary workaround if you can't update yet", '3. Firewall configuration to cut off access', '4. Check that it is fixed']))
+    await userEvent.click(screen.getByRole('tab', { name: 'Compromise' }))
     expect(screen.queryByText(/No confirmed exploitation signs/)).not.toBeInTheDocument() // general checks instead (INV-8)
-    expect(screen.getByTestId('general-checks')).toBeInTheDocument()
+    expect(await screen.findByTestId('general-checks')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 
@@ -261,13 +263,13 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
   })
 
   it('f-3 is the same, with the MSRC link', async () => {
-    renderApp('/findings/f-3')
+    renderApp('/findings/f-3?tab=fix')
     expect(await screen.findByText('No Vedette-reviewed recommendation yet')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Vendor advisory (msrc.microsoft.com)' })).toHaveAttribute('href', 'https://msrc.microsoft.com/update-guide/en-US/vulnerability/CVE-2026-96951')
   })
 
   it('"Ask AI" answers inside the customer AiBlock, records the run and survives a reload', async () => {
-    const view = renderApp('/findings/f-2')
+    const view = renderApp('/findings/f-2?tab=ai')
     // Ask AI only explains the finding: one button, no choice of what to ask, no firewall configuration
     await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
     expect(screen.queryByRole('button', { name: 'Write a firewall configuration' })).toBeNull()
@@ -281,7 +283,7 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     expect(runs).toHaveLength(1)
     expect(runs[0]!.skill).toBe('explain-finding')
     view.unmount()
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=ai')
     expect(await screen.findByText('Your AI')).toBeInTheDocument()
   })
 
@@ -291,7 +293,7 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     let release!: () => void
     const held = new Promise<void>((r) => { release = r })
     server.use(http.post('*/api/v1/findings/:id/ai', async () => { await held; return HttpResponse.json({ error: { code: 'ai_timeout', message: 'late' } }, { status: 504 }) }))
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=ai')
     await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
     const busy = await screen.findByRole('button', { name: 'Asking…' })
     expect(busy).toHaveAttribute('aria-busy', 'true')
@@ -313,7 +315,7 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     ['ai_timeout', 504, 'The AI provider did not answer explaining findings in time (Claude: provider did not answer in time).'],
   ])('Ask AI failing with %s shows that failure', async (code, status, message) => {
     server.use(http.post('*/api/v1/findings/:id/ai', () => HttpResponse.json({ error: { code, message } }, { status })))
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=ai')
     await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
     expect(await screen.findByText(message)).toBeInTheDocument()
     expect(screen.queryByText(/no AI model is set for this task/)).toBeNull()
@@ -321,7 +323,7 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
 
   it('AI not configured: the button is disabled, says what to do and links to the settings', async () => {
     aiConfigStore.update((c) => ({ ...c, configured: false }))
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=ai')
     expect(await screen.findByRole('button', { name: 'Ask AI' })).toBeDisabled()
     expect(screen.getAllByText('AI is off, or no AI model is set for this task.').length).toBeGreaterThan(0)
     expect(screen.getAllByRole('link', { name: 'Open AI settings' })[0]).toHaveAttribute('href', '/settings/ai#ai-profiles') // the exact section (docs/UI.md §0)
@@ -330,7 +332,7 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
   })
 
   it('Ask AI › Explain this finding (S-AI-2) shows in an AiBlock with tokens and sources', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=ai')
     expect(screen.queryByRole('radiogroup', { name: 'What to ask' })).toBeNull() // one action: Ask AI explains
     await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
     // f-1 is Critical, so the page also has a response-plan block (response module); pick the "Explain" block
@@ -342,7 +344,8 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     expect(aiRunsStore.get()[0]!.skill).toBe('explain-finding')
     // the project's recommendation stays separate, not mixed into the customer's AI block
     expect(within(block).queryByText('Vedette-reviewed')).toBeNull()
-    expect(screen.getAllByText('Vedette-reviewed')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('tab', { name: 'Fix' }))
+    expect(await screen.findAllByText('Vedette-reviewed')).toHaveLength(1)
   })
 })
 
@@ -363,7 +366,8 @@ describe('findings: status changes and permissions', () => {
     expect(f.resolved_by).toBe('admin@acme.example')
     expect(auditStore.get().some((a) => a.action === 'findings.status')).toBe(true)
     // the note leads the page (closed notice) and stays in History
-    expect(screen.getAllByText('Đã lên Photo Station 6.1.2')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findAllByText('Đã lên Photo Station 6.1.2')).toHaveLength(2)
   })
 
   it('a false-positive report requires a note, and the error says what to fix', async () => {
@@ -388,7 +392,7 @@ describe('findings: status changes and permissions', () => {
   })
 
   it('a view-only role can read but not write', async () => {
-    renderApp('/findings/f-1', { role: 'viewer' })
+    renderApp('/findings/f-1?tab=fix', { role: 'viewer' })
     expect(await screen.findByRole('button', { name: 'Close…' })).toBeDisabled()
     await screen.findByRole('button', { name: 'FortiGate (FortiOS) (your firewall)' }) // the firewall step shows once the firewalls are read
     const applied = screen.getAllByRole('button', { name: /applied/i })
@@ -397,13 +401,14 @@ describe('findings: status changes and permissions', () => {
       expect(b).toBeDisabled()
       expect(b).toHaveAttribute('title', 'Requires Operator role')
     }
-    expect(screen.getByRole('button', { name: 'Ask AI' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('tab', { name: 'Ask AI' }))
+    expect(await screen.findByRole('button', { name: 'Ask AI' })).toBeDisabled()
     const res = await fetch(`${location.origin}/api/v1/findings/handle`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ['f-1'], resolution: 'patched', note: '' }) })
     expect(res.status).toBe(403)
   })
 
   it('the API validates at the edge: unknown action, a note that is too long, reopening a finding that is open', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=evidence')
     await screen.findByRole('heading', { name: 'Evidence' })
     const post = (path: string, b: unknown) => fetch(`${location.origin}/api/v1/findings/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
     expect((await post('handle', { ids: ['f-1'], resolution: 'xoa', note: '' })).status).toBe(400)
@@ -445,7 +450,7 @@ describe('findings: the device page\'s Findings tab', () => {
 
   it('the finding page says when Vedette last matched it and, apart, when its source last gave the version', async () => {
     sessionStore.set({ userId: 'u-admin' })
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=evidence')
     const ev = (await screen.findByRole('heading', { name: 'Evidence' })).closest('section')!
     expect(await within(ev).findByText('First found')).toBeInTheDocument()
     expect(within(ev).getByText('Last matched')).toBeInTheDocument()
@@ -840,7 +845,7 @@ describe('findings: "I updated <software>" (S-MIT-1, item 14)', () => {
   it('S-MIT-1: a viewer sees the ask refused with the role it needs', async () => {
     agentOn()
     server.use(device('agent'), report({ agent: 'osquery' }))
-    renderApp('/findings/f-3', { role: 'viewer' })
+    renderApp('/findings/f-3?tab=ai', { role: 'viewer' })
     expect(await screen.findByRole('button', { name: 'I updated it: ask the agent now' })).toBeDisabled()
     expect(screen.getAllByText('Requires Operator role').length).toBeGreaterThan(0)
   })
@@ -880,20 +885,21 @@ describe('findings: a closed finding opens with why it was closed (S-MIT-1)', ()
   const close = (patch: Partial<Pick<FindingDetail, 'resolved_by' | 'resolved_at' | 'resolution_note'>> & { status: 'not_relevant' | 'false_positive' }) => findingsStore.update((l) => l.map((f) => (f.id === 'f-2' ? { ...f, ...patch } : f)))
   const AT = '2026-11-12T09:00:00Z'
 
-  it('closed by Vedette from distro data: the reason leads, the open-finding blocks sit under "Before it was closed"', async () => {
+  it('closed by Vedette from distro data: the reason leads, nothing is folded away, and the Fix and Evidence tabs still hold the steps and the evidence', async () => {
     close({ status: 'not_relevant', resolved_by: 'system', resolved_at: AT, resolution_note: 'Ubuntu 24.04 fixed it in 1:9.6p1-3ubuntu13.14; this device has 1:9.6p1-3ubuntu13.14.' })
     renderApp('/findings/f-2')
     const n = await screen.findByTestId('closed-notice')
     expect(n).toHaveTextContent(/^Vedette closed this as not relevant on /)
     expect(n).toHaveTextContent('Ubuntu 24.04 fixed it in 1:9.6p1-3ubuntu13.14')
     expect(screen.getByRole('button', { name: 'Reopen finding' })).toBeEnabled() // the page's one action once closed
-    const before = screen.getByTestId('before-closed')
-    expect(before).not.toHaveAttribute('open')
-    expect(within(before).getByText('Before it was closed: evidence, how to check, what to do')).toBeInTheDocument()
-    expect(before).toContainElement(screen.getByRole('heading', { name: 'What to do' }))
-    expect(before).toContainElement(screen.getByRole('heading', { name: 'Evidence' }))
-    // the notice comes before the blocks in the page
-    expect(n.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId('before-closed')).toBeNull() // no block is folded under a "Before it was closed" fold
+    expect(screen.queryByRole('heading', { name: 'What to do' })).toBeNull() // a closed finding's Summary has no "What to do" row
+    // the notice comes before the tabs in the page
+    expect(n.compareDocumentPosition(await screen.findByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(screen.getByRole('tab', { name: 'Fix' }))
+    expect(await screen.findByRole('heading', { name: '4. Check that it is fixed' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Evidence' }))
+    expect(await screen.findByRole('heading', { name: 'Evidence' })).toBeInTheDocument()
   })
 
   it('closed by a person: name, day and note', async () => {
@@ -917,7 +923,7 @@ describe('findings: a closed finding opens with why it was closed (S-MIT-1)', ()
   })
 
   it('an open finding is unchanged: no notice, blocks not folded', async () => {
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=evidence')
     expect(await screen.findByRole('heading', { name: 'Evidence' })).toBeInTheDocument()
     expect(screen.queryByTestId('closed-notice')).not.toBeInTheDocument()
     expect(screen.queryByTestId('before-closed')).not.toBeInTheDocument()
@@ -939,7 +945,7 @@ describe('findings: one update, one item; the agent\'s build is a detection (TUN
     const reportIs = (agent: string, stale = false) => server.use(http.get('*/api/v1/inventory/agents/devices/:id/report', () =>
       HttpResponse.json({ agent, asked_at: null, ask_again_at: null, last_seen: '2026-11-10T08:00:00Z', stale, wazuh_interval_minutes: null })))
     reportIs('osquery')
-    renderApp('/findings/f-9')
+    renderApp('/findings/f-9?tab=evidence')
     expect(await screen.findByRole('heading', { level: 1, name: 'SRV-AD has CVE-2024-43451: its agent reports an affected version' })).toBeInTheDocument()
     expect(screen.getByText(/^Nothing to look up: the agent on SRV-AD reports the installed version/)).toBeInTheDocument()
     expect(screen.queryByText(/About screen/)).toBeNull()
@@ -948,12 +954,12 @@ describe('findings: one update, one item; the agent\'s build is a detection (TUN
     // is the last one an agent reported, as the "I updated it" line beside it does.
     for (const set of [() => reportIs('none'), () => reportIs('osquery', true), () => modulesStore.update((l) => l.map((m) => (m.id === 'agent-intake' ? { ...m, enabled: false } : m)))]) {
       set()
-      renderApp('/findings/f-9')
+      renderApp('/findings/f-9?tab=evidence')
       expect(await screen.findByRole('heading', { level: 1, name: 'SRV-AD has CVE-2024-43451: an agent last reported an affected version' })).toBeInTheDocument()
       cleanup()
     }
     // agent-intake off (the last case): "How to check" says the same, and promises no new version by itself
-    renderApp('/findings/f-9')
+    renderApp('/findings/f-9?tab=evidence')
     expect(await screen.findByText(/^Nothing to look up: an agent last reported the installed version of .* on SRV-AD/)).toBeInTheDocument()
     expect(screen.queryByText(/usually within two hours/)).toBeNull()
   })

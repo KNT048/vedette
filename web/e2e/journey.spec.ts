@@ -109,6 +109,7 @@ test('add devices from the catalog', async ({ page }) => {
   const findingUrl = page.url()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await shot(page, '13-finding')
+  await page.getByRole('tab', { name: 'Ask AI' }).click() // Ask AI has its own tab on the finding page
   await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
   await expect(page.getByText('AI is off, or no AI model is set for this task.').first()).toBeVisible()
   await page.goto('/settings/ai')
@@ -134,7 +135,7 @@ test('add devices from the catalog', async ({ page }) => {
   await page.getByRole('button', { name: 'Route tasks' }).click()
   await expect(page.getByRole('combobox', { name: 'Primary model for Explain findings' })).toHaveValue(/.+/)
   await shot(page, '16-ai-routing')
-  await page.goto(findingUrl)
+  await page.goto(`${findingUrl}?tab=ai`) // straight to the finding's Ask AI tab
   const ask = page.getByRole('button', { name: 'Ask AI', exact: true })
   await expect(ask).toBeEnabled()
   await ask.click()

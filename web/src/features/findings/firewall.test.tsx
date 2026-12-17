@@ -50,7 +50,7 @@ describe('one firewall rule for the finding page', () => {
     for (const c of cases) {
       assetsStore.set([...base(), ...c.walls])
       await setNoPack()
-      renderApp('/findings/f-2')
+      renderApp('/findings/f-2?tab=fix')
       const step = await screen.findByTestId('firewall-step')
       // wait for the firewall list: the picker (a firewall) or the add button (none)
       await within(step).findByText(c.want ? /^Which firewall protects / : /knows no firewall/, {}, { timeout: 3000 }).catch(() => { throw new Error(`${c.name}: ${step.textContent}`) })
@@ -58,7 +58,7 @@ describe('one firewall rule for the finding page', () => {
       if (!c.want && step.textContent?.match(/192\.0\.2\./)) wrong.push(`${c.name}: the page without a pack names a firewall`)
       cleanup()
 
-      renderApp('/findings/f-1')
+      renderApp('/findings/f-1?tab=fix')
       const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
       const pressed = await within(fw).findByRole('button', { pressed: true })
       if (!pressed.textContent?.startsWith(c.tab)) wrong.push(`${c.name}: the pack opens "${pressed.textContent}", not ${c.tab}`)
@@ -73,7 +73,7 @@ describe('one firewall rule for the finding page', () => {
     sessionStore.set({ userId: 'u-admin' })
     assetsStore.set([...base(), ...cases[2]!.walls])
     await setNoPack()
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     const step = await screen.findByTestId('firewall-step')
     expect(await within(step).findByText(/^fgt-branch \(192\.0\.2\.3\) · likely Firewall$/)).toBeInTheDocument()
     await userEvent.click(within(step).getByRole('button', { name: 'Confirm: Firewall' }))
@@ -84,7 +84,7 @@ describe('one firewall rule for the finding page', () => {
   it('several firewalls: the person picks the one in front of the device, and the pack tab follows', async () => {
     sessionStore.set({ userId: 'u-admin' })
     assetsStore.set([...base(), ...cases[3]!.walls])
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
     expect(await within(fw).findByRole('button', { name: 'MikroTik (RouterOS) (your firewall)' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.selectOptions(within(fw).getByLabelText(/^Which firewall protects /), 'a-w4')
@@ -103,7 +103,7 @@ describe('a pack for a local flaw', () => {
     sessionStore.set({ userId: 'u-admin' })
     const real = await api.get<FindingDetail>('/findings/f-1')
     server.use(http.get('*/api/v1/findings/f-1', () => HttpResponse.json({ ...real, pack: { ...real.pack!, firewall: [{ vendor: 'generic', label: 'No firewall rule helps', detected: false, intro: 'The attacker works from inside a virtual machine.', steps: [], verify: [], undo: [], plain: ['Update the host.'] }] } })))
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
     expect(await within(fw).findByText('No firewall rule helps for this CVE.')).toBeInTheDocument()
     expect(within(fw).queryByText(/No firewall declared/)).toBeNull()
@@ -119,7 +119,7 @@ describe('a device with no address', () => {
     const pack = real.pack!
     server.use(http.get('*/api/v1/findings/f-1', () => HttpResponse.json({ ...real, asset: { ...real.asset!, ip: '—', name: 'nas-office' },
       pack: { ...pack, firewall: pack.firewall.map((g) => ({ ...g, steps: g.steps.map((s) => ({ ...s, code: s.code ? `${s.code}\n# host <IP>` : s.code })) })) } })))
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=fix')
     const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
     const note = await within(fw).findByTestId('no-address')
     expect(note).toHaveTextContent('nas-office has no address in Vedette: replace <IP> in the commands with its address.')

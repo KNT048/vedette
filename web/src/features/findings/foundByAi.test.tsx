@@ -79,7 +79,7 @@ describe('Community, in the lists', () => {
 describe('Community, on the finding page', () => {
   it('says who shared it and where its quote is, and its reject names the shared research', async () => {
     addCommunityFinding()
-    renderApp(`/findings/${COMMUNITY_ID}`)
+    renderApp(`/findings/${COMMUNITY_ID}?tab=evidence`)
     const badge = await screen.findByTestId('ai-read', {}, T)
     expect(badge).toHaveTextContent('Community')
     expect(badge).not.toHaveTextContent(/AI read/)
@@ -88,14 +88,16 @@ describe('Community, on the finding page', () => {
     // the evidence and What to do name the shared research, never "read by AI"
     const source = await screen.findByTestId('ai-read-source', {}, T)
     expect(source).toHaveTextContent("The vendor's page, from research other Vedette boxes shared")
+    await userEvent.click(screen.getByRole('tab', { name: 'Summary' }))
     const fix = await screen.findByTestId('stored-fix', {}, T)
     expect(within(fix).getByTestId('ai-read-fix-source')).toHaveTextContent("Source: the vendor's page, from research other Vedette boxes shared, mikrotik.example.com")
-    expect(screen.getByText("The vendor's fix, from research other Vedette boxes shared")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Fix' }))
+    expect(await screen.findByText("The vendor's fix, from research other Vedette boxes shared")).toBeInTheDocument()
     expect(screen.queryByText(/read by AI/i)).toBeNull()
   })
 
   it('the box\'s own AI reading keeps "AI read" and no community line', async () => {
-    renderApp('/findings/fv-pc01-ai-15')
+    renderApp('/findings/fv-pc01-ai-15?tab=evidence')
     const badge = await screen.findByTestId('ai-read', {}, T)
     expect(badge).toHaveTextContent('AI read mikrotik.example.com')
     expect(within(badge).queryByTestId('community-meta')).toBeNull()

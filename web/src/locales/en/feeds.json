@@ -10,6 +10,8 @@
     "welcomeLine": "A few steps, then Vedette tells you when an exploited vulnerability matches one of your devices.",
     "on": "on {{device}}",
     "doFirst": "Do this first.",
+    "causeNotFixed": "It does not fix {{cve}}, the reason it comes first: {{need}}.",
+    "causeNotFixedBare": "It does not fix {{cve}}, the reason it comes first.",
     "clears_one": "It clears {{count}} CVE",
     "clears_other": "It clears {{count}} CVEs",
     "worst": ", the worst rated {{band}} ({{score}}).",

@@ -255,6 +255,10 @@ type Affected struct {
 	// ADP's rows and wherever the caller does not know (only the catalogue's entries set it): a release it lists exactly may open a
 	// finding when a fix on its train is known (cnaExactDecided), so a missing flag never opens one.
 	CNARow bool
+	// ADPRow: the row is another publisher's ADP container's (feeds Range.Origin OriginADP), read beside NVD's rows for a product only it
+	// names (feeds adpBeside): it only ever says "affected" (AffectedOnly), and a finding it alone opens names the ADP as the origin of
+	// the ranges (recordDecidedBy).
+	ADPRow bool
 	// DefaultUnaffected: a CVE record row of an entry whose defaultStatus is "unaffected" as the row is read (feeds
 	// AffectedRow.DefaultUnaffected: a third party's is read as unknown): the entry states every version it does not list unaffected.
 	DefaultUnaffected bool
@@ -3205,14 +3209,28 @@ func otherBranch(c CPE, r VersionRange, ver string) bool {
 
 // recordDecided says the CVE record's rows read beside NVD's (AffectedOnly) are what call the line affected: without them decide does
 // not say Yes. The finding then names the record as the origin of the ranges it compared.
-func recordDecided(in swInfo, v Vuln) bool {
+func recordDecided(in swInfo, v Vuln) bool { return recordDecidedBy(in, v) != "" }
+
+// recordDecidedBy is recordDecided naming who stated the rows that decided: RangeCNA, or RangeADP when no row of the CNA's, with NVD's,
+// calls the line affected and an ADP's row does; "" when the record's rows beside NVD's decide nothing.
+func recordDecidedBy(in swInfo, v Vuln) string {
 	if !slices.ContainsFunc(v.Affected, func(af Affected) bool { return af.AffectedOnly }) {
-		return false
+		return ""
 	}
 	nvd := v
 	nvd.Affected = slices.DeleteFunc(slices.Clone(v.Affected), func(af Affected) bool { return af.AffectedOnly })
-	t, _, _, _ := decide(in, nvd, keyIDs(v))
-	return t != Yes
+	if t, _, _, _ := decide(in, nvd, keyIDs(v)); t == Yes {
+		return ""
+	}
+	if !slices.ContainsFunc(v.Affected, func(af Affected) bool { return af.ADPRow }) {
+		return RangeCNA
+	}
+	cna := v
+	cna.Affected = slices.DeleteFunc(slices.Clone(v.Affected), func(af Affected) bool { return af.ADPRow })
+	if t, _, _, _ := decide(in, cna, keyIDs(v)); t == Yes {
+		return RangeCNA
+	}
+	return RangeADP
 }
 
 // proofKind is what a No of decide rests on: only proofRange and proofRelease close a finding.

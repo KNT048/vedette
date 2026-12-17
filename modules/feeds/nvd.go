@@ -52,6 +52,9 @@ type AffectedRow struct {
 	// AffectedOnly and VendorList say how far a CVE record row read for matching speaks (Range.AffectedOnly, Range.VendorList); both
 	// false for NVD's rows.
 	AffectedOnly, VendorList bool
+	// ADPRow: a row of another publisher's ADP container, read beside NVD's rows for a product only it names (adpBeside); only ever
+	// AffectedOnly.
+	ADPRow bool
 	// VendorBranch: a range the vendor states for one release line in its own notation (Range.OpensOnly): it only ever says "affected",
 	// and only of a version written as plain numbers.
 	VendorBranch bool

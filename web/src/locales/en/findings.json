@@ -551,6 +551,13 @@
       "pro": "{{version}} with Ubuntu Pro",
       "esu": "{{version}} with ESU"
     },
+    "need": {
+      "release": "it needs {{version}}",
+      "upstream": "it has only an upstream fix ({{version}}), no fixed package",
+      "unknown": "no fixed release is named for it (see the vendor advisory)",
+      "noneYet": "it has no fix yet",
+      "noPackage": "it has no fixed package yet"
+    },
     "restTag": {
       "release": "Needs {{version}}",
       "upstream": "Upstream fix {{version}} only",

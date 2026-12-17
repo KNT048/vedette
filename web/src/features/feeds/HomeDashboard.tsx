@@ -75,7 +75,7 @@ function useWhy() {
 
 /** The headline: the one fix to do first, on which device, why now, and the way to it. */
 function NextAction({ item }: { item: FirstItem }) {
-  const { t } = useTranslation(['feeds', 'findings'])
+  const { t } = useTranslation('feeds')
   const title = useFixTitle()
   const why = useWhy()
   const { device, block } = item
@@ -85,6 +85,12 @@ function NextAction({ item }: { item: FirstItem }) {
   const sev = worst(cleared.length ? cleared : block.findings)
   const due = reason?.layer === 2 && reason.due ? reason.due : null
   const version = block.software?.version
+  const words = useStepWords()
+  // The step is first because of a CVE it does not fix (its rest): say so, and what that CVE needs, rather than imply this fixes it.
+  const causeRow = block.cause_rest ? block.findings.find((f) => f.cve === block.cause && f.rest_fix) : undefined
+  const notFixed = !block.cause_rest || !block.cause ? ''
+    : causeRow?.rest_fix ? t('home.causeNotFixed', { cve: block.cause, need: words.need(block.fix, causeRow.rest_fix) })
+    : t('home.causeNotFixedBare', { cve: block.cause })
   return (
     <PageHeader
       lead={<>
@@ -95,10 +101,11 @@ function NextAction({ item }: { item: FirstItem }) {
       title={<Title>{title(block.fix)}{' '}<Link to={deviceLink(device)} className="font-medium text-faint underline-offset-4 hover:text-muted hover:underline">{t('home.on', { device: device.name })}</Link></Title>}
       summary={<>
         {t('home.doFirst')}{' '}
-        {block.cause_rest ? `${t('findings:byFix.becauseRest', { cve: block.cause })}. ` : null}
         {cleared.length > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="link">{t('home.clears', { count: cleared.length })}</Link> : null}
         {sev ? t('home.worst', { band: t(`common:severity.${sev.band}`).toLowerCase(), score: sev.score.toFixed(1) }) : '.'}
-        {version ? ` ${t('home.installedNow', { version })}` : ''}
+        {version && !block.line_change ? ` ${t('home.installedNow', { version })}` : ''}
+        {notFixed ? ` ${notFixed}` : ''}
+        {block.line_change ? ` ${words.lineChange(block.fix, version)}` : ''}
       </>}
       actions={<Button asChild variant="primary"><Link to={`/findings/${encodeURIComponent(finding.id)}`}>{t('home.openFix')}<ArrowRight aria-hidden /></Link></Button>}
     />

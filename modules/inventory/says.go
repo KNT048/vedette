@@ -7,8 +7,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -367,7 +367,7 @@ func saysFile(k observe.SaysKind) (recog.File, bool) {
 }
 
 var (
-	ipv4TokenRE = regexp.MustCompile(`(^|[\s(,;=@:\[])([0-9]{1,3}(?:\.[0-9]{1,3}){3})($|[\s),;\]:])`)
+	ipv4RE      = regexp.MustCompile(`[0-9]{1,3}(?:\.[0-9]{1,3}){3}`)
 	ipv6RE      = regexp.MustCompile(`(?i)\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\b`)
 	bannerMACRE = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b|\b[0-9a-f]{2}(?:-[0-9a-f]{2}){5}\b|\b[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\b`)
 	// hostRE: a name of two or more dot-separated labels that ends in a word of letters only (a version never does: "1.1.1f", "2.4.41"),
@@ -388,14 +388,12 @@ func redactBanner(t string) string {
 	})
 	t = bannerMACRE.ReplaceAllString(t, "-")
 	t = ipv6RE.ReplaceAllString(t, "-")
-	t = ipv4TokenRE.ReplaceAllStringFunc(t, func(m string) string {
-		sub := ipv4TokenRE.FindStringSubmatch(m)
-		for _, o := range strings.Split(sub[2], ".") {
-			if n, _ := strconv.Atoi(o); n > 255 {
-				return m
-			}
+	t = maskIPv4(t)
+	t = serialBareRE.ReplaceAllStringFunc(t, func(m string) string { // "S/N ABC123456789" -> "S/N -" (only a token with a digit is a serial: "serial console" stays)
+		if v := serialBareRE.FindStringSubmatch(m)[1]; digitsRE.MatchString(v) {
+			return m[:len(m)-len(v)] + "-"
 		}
-		return sub[1] + "-" + sub[3]
+		return m
 	})
 	t = hostRE.ReplaceAllStringFunc(t, func(m string) string {
 		if looksLikeProduct(m) {
@@ -414,4 +412,52 @@ func looksLikeProduct(m string) bool {
 		return true
 	}
 	return false
+}
+
+// maskIPv4 replaces the IPv4 addresses of a Server line by "-". The rule, since a version looks like an address: a dotted quad
+// (each part up to 255, not part of a longer dotted number) is masked when it stands alone (the start or an end of a word: space,
+// bracket, comma, semicolon, "=", "@", ":", "[", and a full stop or slash after it), when it follows "//" or "@" (a URL's host), and
+// when it follows "/", "-" or "_" and is a private, loopback, link-local or shared-address range (a version is rarely 10.x.y.z or
+// 192.168.x.y); it is kept after "v", "V", a letter, or "/", "-", "_" when it is a public-looking number ("Acme-Cam/1.2.3.4",
+// "Boa/0.94.14.21", "(v10.2.1.9)"). A maker whose version looks like a private address loses it from the kept text, which keeps the
+// rest of the line.
+func maskIPv4(t string) string {
+	var b strings.Builder
+	last := 0
+	for _, loc := range ipv4RE.FindAllStringIndex(t, -1) {
+		from, to := loc[0], loc[1]
+		if from > 0 && (t[from-1] >= '0' && t[from-1] <= '9' || (t[from-1] == '.' && from > 1 && t[from-2] >= '0' && t[from-2] <= '9')) {
+			continue // the tail of a longer dotted number
+		}
+		if to < len(t) && t[to] == '.' && to+1 < len(t) && t[to+1] >= '0' && t[to+1] <= '9' {
+			continue // the head of a longer dotted number
+		}
+		ip, err := netip.ParseAddr(t[from:to])
+		if err != nil { // a part over 255, or a leading zero
+			continue
+		}
+		prev := byte(' ')
+		if from > 0 {
+			prev = t[from-1]
+		}
+		private := ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || (ip.As4()[0] == 100 && ip.As4()[1]&0xc0 == 64)
+		mask := false
+		switch {
+		case from >= 2 && t[from-2:from] == "//", prev == '@':
+			mask = true
+		case prev == '/' || prev == '-' || prev == '_':
+			mask = private
+		case prev == 'v' || prev == 'V' || (prev >= 'a' && prev <= 'z') || (prev >= 'A' && prev <= 'Z'):
+			mask = false
+		default: // a space, a bracket, a comma, "=", ":" ...: the address stands alone
+			mask = true
+		}
+		if mask {
+			b.WriteString(t[last:from])
+			b.WriteString("-")
+			last = to
+		}
+	}
+	b.WriteString(t[last:])
+	return b.String()
 }

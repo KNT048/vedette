@@ -165,13 +165,13 @@ func (d *deriver) oidRow(oid string) derived {
 	return r
 }
 
-// realmShapeRE is what a model read from a sign-in prompt must look like: the prompt is free text a person (or a maker) typed, and a
-// capture of it that is not a short model-shaped token is not a model.
-var realmShapeRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._/+()-]{0,63}$`)
+// realmShapeRE is what a model read from a sign-in prompt must look like: the prompt is free text a person (or a maker) typed, so a
+// capture of it is a model only when it is one short token with a digit in it ("DCS-930L"); a phrase ("DCS-Kitchen Camera John") is not.
+var realmShapeRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/+()-]{1,31}$`)
 
 // realmResult keeps of a sign-in prompt's reading only values of a plain shape: a model that has none is dropped.
 func realmResult(r recog.Result, ok bool) (recog.Result, bool) {
-	if r.Model != "" && !realmShapeRE.MatchString(r.Model) {
+	if r.Model != "" && (!realmShapeRE.MatchString(r.Model) || !digitRE.MatchString(r.Model)) {
 		r.Model = ""
 	}
 	return r, ok && !r.Empty()

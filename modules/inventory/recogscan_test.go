@@ -232,3 +232,37 @@ func TestDisagreeingVersionsGiveNone(t *testing.T) {
 		}
 	}
 }
+
+// The words of a sign-in prompt are typed by a person: whatever the fingerprint captured of them never becomes a stored model value
+// unless it is one short token with a digit in it.
+func TestRealmTextNeverBecomesAStoredModel(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.nakedDevice("52:54:00:76:6d:78", "192.0.2.78")
+	for _, realm := range []string{`Basic realm="DCS-Kitchen Camera John"`, `Basic realm="TP-LINK Wireless N Router of Alice WR841N"`, `Basic realm="DCS-` + strings.Repeat("x1", 40) + `"`} {
+		e.tick(time.Minute)
+		e.say(scanSay(id, observe.SaysHTTPRealm, realm, e.now))
+		var models []string
+		rows, err := e.db.Reader().QueryContext(e.ctx(), `SELECT value FROM inv_recog WHERE asset_id = ? AND field = 'model'`, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var v string
+			if err := rows.Scan(&v); err != nil {
+				t.Fatal(err)
+			}
+			models = append(models, v)
+		}
+		_ = rows.Close()
+		for _, m := range models {
+			if strings.ContainsAny(m, " ") || len(m) > 32 {
+				t.Errorf("%q stored a prompt's words as a model: %q", realm, m)
+			}
+		}
+	}
+	e.say(scanSay(id, observe.SaysHTTPRealm, `Basic realm="DCS-930L"`, e.now.Add(time.Minute)))
+	if g := e.suggestions(id); len(g) != 1 || g[0].Model != "DCS-930L" {
+		t.Errorf("a one-token model with a digit is still offered: %+v", g)
+	}
+}

@@ -137,6 +137,8 @@ export function useDeviceAction(id: string) {
     remove: useMutation({ mutationFn: (agent?: 'keep' | 'stop') => api.del(agent ? `${base}?agent=${agent}` : base), onSuccess: inv }),
     /** A trusted source reads another value than the one a person entered (INV-47): use the detected one, or keep the entered one. */
     useDetected: useMutation({ mutationFn: (b: { field: DetectedField; detected: string }) => api.post<WithOutcome>(`${base}/differs/${b.field}/use`, { detected: b.detected }).then(follow), onSuccess: inv }),
+    /** INV-65: Not this, for the suggestion read from one kind of text (a different value later is a new suggestion). */
+    dismissSuggestion: useMutation({ mutationFn: (kind: string) => api.post(`${base}/suggestions/${kind}/dismiss`), onSuccess: inv }),
     keepEntered: useMutation({ mutationFn: (b: { field: DetectedField; detected: string }) => api.post(`${base}/differs/${b.field}/keep`, { detected: b.detected }), onSuccess: inv }),
     patch: useMutation({ mutationFn: (b: { name?: string; kind?: AssetKind; fragile?: boolean; regular_scan?: RegularScan; notes?: string; os?: string }) => api.patch<WithOutcome>(base, b).then(follow), onSuccess: inv }),
     addSoftware: useMutation({ mutationFn: (b: Omit<AddDeviceInput, 'name' | 'ip'>) => api.post<WithOutcome<{ kev_cves: number }>>(`${base}/software`, b).then(follow), onSuccess: inv }),

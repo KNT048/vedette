@@ -1800,5 +1800,37 @@
       "at": "{{ip}}, {{version}}",
       "blocked": "Nothing is sent now: open the device to see why"
     }
+  },
+  "suggestion": {
+    "label": "Suggestion from what the device says about itself",
+    "likely": "Likely",
+    "possibly": "Possibly",
+    "from": "From {{source}}, heard {{when}}.",
+    "source": {
+      "sysdescr": "its SNMP description",
+      "sysobjid": "its SNMP answer",
+      "mdns": "what it announces (mDNS)",
+      "lldp": "its LLDP announcement",
+      "cdp": "its CDP announcement",
+      "dhcp60": "its DHCP request"
+    },
+    "field": {
+      "os": "Operating system",
+      "type": "Type",
+      "vendor": "Maker",
+      "model": "Model"
+    },
+    "what": {
+      "os": "operating system {{value}}",
+      "type": "type {{value}}"
+    },
+    "note": "Nothing is changed yet. Confirm saves the {{what}} on this device as if you had entered it, and its findings are checked again.",
+    "noteContext": "For your information: the maker and model are always read from the device, so there is nothing to confirm.",
+    "confirm": "Confirm",
+    "editFirst": "Edit first",
+    "notThis": "Not this",
+    "confirmed": "Confirmed: {{what}}.",
+    "dismissed": "Dismissed. Vedette will not suggest this again for this device.",
+    "switch": "Offer suggestions from what devices say about themselves"
   }
 }

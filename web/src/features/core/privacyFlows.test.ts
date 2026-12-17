@@ -119,6 +119,13 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(note.bodyInfo).toContain('sends none of it anywhere, with one exception')
     expect(note.bodyInfo).toContain('your own AI model when it identifies software')
   })
+  it('the paragraph on what devices say about themselves is word for word on the page', () => {
+    const md = readFileSync(resolve(__dirname, '../../../../PRIVACY.md'), 'utf8').split('\n').find((l) => l.startsWith('**What devices say about themselves stays on the box.**'))
+    const note = (core as { privacy: { saysNote: { bodyInfo: string } } }).privacy.saysNote
+    expect(note.bodyInfo).toBe(plain(md!))
+    expect(note.bodyInfo).toContain('never part of the data export')
+    expect(note.bodyInfo).toContain('Nothing is sent anywhere')
+  })
   it('PRIVACY.md has container-only rows only for the flows the page swaps', () => expect([...containerRows.keys()]).toEqual([6, 10]))
   it.each([...rows.keys()])('flow %i names every host of its "Where to" cell', (id) => {
     const ui = `${flows[String(id)]!.what} ${(flows[String(id)]!.items ?? []).join(' ')} ${flows[String(id)]!.to}`

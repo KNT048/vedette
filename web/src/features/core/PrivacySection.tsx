@@ -16,6 +16,7 @@ import { usePrivacy, useSavePrivacy } from './api'
 import { ReadOnlyNote, useGate } from './parts'
 import type { PrivacyFlow, PrivacyState } from './types'
 import { CommunitySection } from './CommunitySection'
+import { RecogSwitch } from '@/features/inventory/RecogSwitch'
 import { errorText } from '@/lib/errorText'
 
 // Flow 1 names the hosts of the custom feeds on the box, read from the same list as Settings → Feeds → "Where this box connects". Only mounted when the feeds module is on.
@@ -117,6 +118,7 @@ function Body({ d }: { d: PrivacyState }) {
             ['bugNote', 'privacy.bugNote.body', 'privacy.bugNote.bodyInfo'],
             ['mirrorNote', 'privacy.mirrorNote.body', 'privacy.mirrorNote.bodyInfo'],
             ['packageNote', 'privacy.packageNote.body', 'privacy.packageNote.bodyInfo'],
+            ['saysNote', 'privacy.saysNote.body', 'privacy.saysNote.bodyInfo'],
             ['telemetry', 'privacy.telemetry.statement', 'privacy.telemetry.statementInfo'],
             ['cookie', 'privacy.cookie.body', 'privacy.cookie.bodyInfo'],
           ] as const).map(([k, body, info]) => (
@@ -125,6 +127,7 @@ function Body({ d }: { d: PrivacyState }) {
               <InfoTip topic={t(`privacy.${k}.title`)}>{t(info)}</InfoTip>
             </p>
           ))}
+          <RecogSwitch />
         </div>
       </details>
     </>

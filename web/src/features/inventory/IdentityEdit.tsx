@@ -165,8 +165,9 @@ const TYPED = '\u0000typed'
  *  picked from the list (family, then release), or, last, one not in the list typed. The value a person sets is used on every page
  *  and for every finding of the device until they go back; when the device itself states another system, the dialog says so before
  *  the save. */
-export function OsDialog({ d, out, open, onOpenChange }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void }) {
-  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <OsForm d={d} out={out} onClose={() => onOpenChange(false)} /> : null}</Dialog>
+/** `suggested`: Edit first on a suggestion (INV-65): the dialog opens on "another system" with the suggested text typed in. */
+export function OsDialog({ d, out, open, onOpenChange, suggested }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void; suggested?: string }) {
+  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <OsForm d={d} out={out} suggested={suggested} onClose={() => onOpenChange(false)} /> : null}</Dialog>
 }
 
 const badOs = (v: string) => v.length > 200 || /[<>\p{Cc}\p{Cf}]/u.test(v)
@@ -175,7 +176,7 @@ const badOs = (v: string) => v.length > 200 || /[<>\p{Cc}\p{Cf}]/u.test(v)
  *  page, its SIP answer). A scan's fingerprint or a passive hint is not. */
 const ownWord = (o: Observed) => o.source === 'agent' || o.source === 'snmp' || (!!o.basis && o.basis.startsWith('stated'))
 
-function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void }) {
+function OsForm({ d, out, onClose, suggested }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void; suggested?: string }) {
   const { t } = useTranslation('inventory')
   const id = useId()
   // what the dialog offers is read once, when it opens: a read of the device while it is open does not move the choices under the person
@@ -183,13 +184,13 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
   const [detected] = useState(() => (c ? c.detected : d.asset.os))
   const [reads] = useState(() => readingsOf(d.observations, 'os').filter((o) => !detected || !same(o.value, detected.value)))
   const mine = c ? reads.find((o) => same(o.value, c.value)) : undefined
-  const [choice, setChoice] = useState<OsChoice>(!c ? 'detected' : mine ? `read:${mine.value}` : 'mine')
+  const [choice, setChoice] = useState<OsChoice>(suggested ? 'other' : !c ? 'detected' : mine ? `read:${mine.value}` : 'mine')
   // the list starts on the system in use (a person's, else what is detected), so a new release is one pick
   const [start] = useState(() => pickOf(c?.value ?? detected?.value ?? ''))
   const [family, setFamily] = useState(start?.family.id ?? '')
   const [release, setRelease] = useState(start?.family.releases ? start.release : '')
   const [typedRelease, setTypedRelease] = useState(start && !start.family.releases ? start.release : '')
-  const [text, setText] = useState('')
+  const [text, setText] = useState(suggested ?? '')
   const [tried, setTried] = useState(false)
   const done = useSaved(out)
   const path = `/inventory/devices/${encodeURIComponent(d.asset.id)}`

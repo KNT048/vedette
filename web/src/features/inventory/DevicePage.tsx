@@ -29,6 +29,7 @@ import { AddDeviceDialog } from './AddDeviceDialog'
 import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
 import { askErrorText, outdatedText } from './agentProgram'
 import { DetectedNotice } from './DetectedNotice'
+import { SuggestionCard } from './SuggestionCard'
 import { LastChange } from './LastChange'
 import { useOutcomeWords } from '@/components/common/ActionResult'
 import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
@@ -133,6 +134,7 @@ function About({ d }: { d: DeviceDetail }) {
   const a = d.asset
   const out = useIdentityOutcome({ id: a.id, name: nameOf(a, kindLabel(a.kind)) })
   const [editing, setEditing] = useState<'os' | 'kind' | null>(null)
+  const [suggested, setSuggested] = useState<string | undefined>() // Edit first on a suggestion: the text the OS dialog opens with
   const row = (label: ReactNode, value: ReactNode, id: string, edit?: ReactNode) => (
     <div className="grid gap-1" key={id}>
       <dt className="flex min-h-6 items-center justify-between gap-2 text-caption text-faint">{label}{edit}</dt>
@@ -144,6 +146,7 @@ function About({ d }: { d: DeviceDetail }) {
   const mac = macObs(d)
   return (
     <Card title={t('detail.about')} id="overview">
+      <SuggestionCard d={d} out={out} onEdit={(field, text) => { setSuggested(text); setEditing(field) }} />
       <dl className="grid gap-3.5">
         {row(t('detail.kind'), <KindField d={d} out={out} />, 'kind', edit('kind', t('identity.editKind')))}
         {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" out={out} /></>, 'vendor')}
@@ -160,7 +163,7 @@ function About({ d }: { d: DeviceDetail }) {
         {row(t('detail.origin'), a.is_box ? t('box.origin') : a.origin === 'manual' ? t('detail.originManual') : t('detail.originDiscovered'), 'origin')}
       </dl>
       {can ? <>
-        <OsDialog d={d} out={out} open={editing === 'os'} onOpenChange={(v) => setEditing(v ? 'os' : null)} />
+        <OsDialog d={d} out={out} suggested={suggested} open={editing === 'os'} onOpenChange={(v) => { setEditing(v ? 'os' : null); if (!v) setSuggested(undefined) }} />
         <KindDialog d={d} out={out} open={editing === 'kind'} onOpenChange={(v) => setEditing(v ? 'kind' : null)} />
       </> : null}
     </Card>

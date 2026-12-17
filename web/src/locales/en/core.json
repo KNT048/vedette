@@ -782,7 +782,10 @@
       "inventory.set_source": "Turn a source of a device on or off (network scan, SNMP)",
       "inventory.settings": "Change device discovery settings",
       "inventory.software_expired": "Agent software no longer reported was removed",
+      "inventory.says_pruned": "Texts devices said about themselves, older than 30 days, were removed",
       "inventory.software_sync": "Software list synced",
+      "inventory.suggestion_dismissed": "Dismiss a suggestion for a device",
+      "inventory.suggestions_switch": "Turn suggestions from what devices say about themselves on or off",
       "network.ntp": "Change time server",
       "network.box_address": "Change box address",
       "network.box_address_forget": "Stop answering to an earlier box address",
@@ -1460,6 +1463,11 @@
       "title": "Who built each package",
       "body": "What the package database says about who built each package stays on the box.",
       "bodyInfo": "Who built each package stays on the box. With a device's package list, its agent, the package reporter and the box's own read send what the package database records about who built each package: the archive the installed version comes from and that archive's host, an rpm's vendor, the host of the package's homepage, and the domain of its maintainer's address (only the domain: the name and the address are cut on the device). The box keeps it with the device's software and sends none of it anywhere, with one exception while an AI model can explain findings: for a package its distribution did not build whose maintainer, homepage or repository domain belongs to vendors in the CVE Program's list and whose product the box cannot tell alone, those vendors' names and those domains go with the package's name to your own AI model when it identifies software."
+    },
+    "saysNote": {
+      "title": "What devices say about themselves",
+      "body": "A short copy of what a device says about itself stays on the box, for suggestions you confirm.",
+      "bodyInfo": "What devices say about themselves stays on the box. The box keeps a short copy of the description a device sends about itself (for example its SNMP system description, or the description in an LLDP or CDP announcement) for up to 30 days, with serial numbers, locations and host names taken out, so that it can read it again when the device knowledge that ships with Vedette is updated. It is read only against data that ships with Vedette, shown only as a suggestion on that device's page for a person to confirm or dismiss, and is never part of the data export, of the findings, or of what is sent to your AI model. It stays in the box's own backups. Nothing is sent anywhere. An administrator can turn the suggestions off on this page."
     },
     "mirrorNote": {
       "title": "Mirror port",

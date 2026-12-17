@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -48,13 +49,7 @@ func TestKEVCopies_CISAFailingAtEveryLevelTheCopyIsAppliedInTheSameCheck(t *test
 			defer status.Close()
 			badTLS := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("a bad certificate was trusted") }))
 			defer badTLS.Close()
-			closed, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-			if err != nil {
-				t.Fatal(err)
-			}
-			closedAddr := closed.Addr().String()
-			_ = closed.Close()
-			to := map[string]string{"10.255.77.2": mirror.Listener.Addr().String(), "10.255.77.3": closedAddr, "10.255.77.4": badTLS.Listener.Addr().String(),
+			to := map[string]string{"10.255.77.2": mirror.Listener.Addr().String(), "10.255.77.4": badTLS.Listener.Addr().String(),
 				"10.255.77.5": status.Listener.Addr().String()}
 			res := func(_ context.Context, host string) ([]netip.Addr, error) {
 				if a, ok := addr[host]; ok {
@@ -64,7 +59,11 @@ func TestKEVCopies_CISAFailingAtEveryLevelTheCopyIsAppliedInTheSameCheck(t *test
 			}
 			dial := func(ctx context.Context, network, address string) (net.Conn, error) {
 				host, _, _ := net.SplitHostPort(address)
-				if host == "10.255.77.6" {
+				switch host {
+				case "10.255.77.3": // the error a TCP reset gives net.Dialer, never a real closed port: a port freed here can be
+					// taken at once by another test's server (a parallel mirror serving kev.json), which then answers instead
+					return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
+				case "10.255.77.6":
 					return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 				}
 				target, ok := to[host]

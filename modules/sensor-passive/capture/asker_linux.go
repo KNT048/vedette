@@ -68,8 +68,9 @@ func OpenAsker(card string, addr netip.Addr) (Asker, error) {
 func (q *querySocket) Port() uint16 { return q.port }
 
 // Ask implements Asker. The sends of the module: one call per question, each the question's constant (a Probe with its random
-// MessageID end, stamp) to the question's group address and port, all written in the call itself so that nothing can change them
-// (INV-1; TestContract_INV1_OnlyMembershipAndQuestionsAreSent checks these calls word for word against its table).
+// MessageID end, the SADP inquiry with its random Uuid end: stamp) to the question's group address and port, all written in the
+// call itself so that nothing can change them (INV-1; TestContract_INV1_OnlyMembershipAndQuestionsAreSent checks these calls word
+// for word against its table). Nothing is sent as a broadcast: the socket has no SO_BROADCAST.
 func (q *querySocket) Ask(which Question, id ProbeID) error {
 	switch which {
 	case QSSDP:
@@ -82,6 +83,8 @@ func (q *querySocket) Ask(which Question, id ProbeID) error {
 		return unix.Sendto(q.fd, stamp(probeONVIFMessage, id), 0, &unix.SockaddrInet4{Port: 3702, Addr: [4]byte{239, 255, 255, 250}})
 	case QMDNS:
 		return unix.Sendto(q.fd, []byte(mdnsMessage), 0, &unix.SockaddrInet4{Port: 5353, Addr: [4]byte{224, 0, 0, 251}})
+	case QSADP:
+		return unix.Sendto(q.fd, stamp(sadpMessage, id), 0, &unix.SockaddrInet4{Port: 37020, Addr: [4]byte{239, 255, 255, 250}})
 	}
 	return fmt.Errorf("capture: no such question %d", which)
 }

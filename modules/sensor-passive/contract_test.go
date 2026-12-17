@@ -298,14 +298,15 @@ type askRow struct {
 	addr  [4]string
 }
 
-// askTable is every datagram the module may send (INV-1): the SSDP search and the three WS-Discovery Probes to the discovery group,
-// the mDNS question to the mDNS group. Nothing else, to nowhere else.
+// askTable is every datagram the module may send (INV-1): the SSDP search, the three WS-Discovery Probes and the SADP inquiry to the
+// discovery group, the mDNS question to the mDNS group. Nothing else, to nowhere else: no broadcast, no device.
 var askTable = map[string]askRow{
 	"searchMessage":      {false, "1900", [4]string{"239", "255", "255", "250"}},
 	"probeMessage":       {true, "3702", [4]string{"239", "255", "255", "250"}},
 	"probeDeviceMessage": {true, "3702", [4]string{"239", "255", "255", "250"}},
 	"probeONVIFMessage":  {true, "3702", [4]string{"239", "255", "255", "250"}},
 	"mdnsMessage":        {false, "5353", [4]string{"224", "0", "0", "251"}},
+	"sadpMessage":        {true, "37020", [4]string{"239", "255", "255", "250"}},
 }
 
 // askRowOf names the row of askTable a unix.Sendto call sends, word for word: unix.Sendto(fd, msg, 0, &unix.SockaddrInet4{Port:
@@ -374,7 +375,7 @@ func isAddress(e ast.Expr, port string, addr [4]string) bool {
 
 // protected are the names a run-time change of which would change what the module sends or joins.
 var protected = []string{"discoveryGroup", "searchMessage", "probeMessage", "probeDeviceMessage", "probeONVIFMessage", "mdnsMessage",
-	"probeIDSlot", "probeHead", "probeAddr", "stamp"}
+	"sadpMessage", "probeIDSlot", "sadpIDSlot", "probeHead", "probeAddr", "stamp"}
 
 // mutatesProtected reports whether n assigns to, increments, takes the address of, or copies into a value rooted at a protected
 // name (discoveryGroup[0] = 10, discoveryGroup := ..., &discoveryGroup, copy(discoveryGroup[:], ...)).
@@ -461,6 +462,7 @@ func TestContract_INV1_OnlyTheQuestionIsSent(t *testing.T) {
 		ssdpTo = "&unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}"
 		wsdTo  = "&unix.SockaddrInet4{Port: 3702, Addr: [4]byte{239, 255, 255, 250}}"
 		mdnsTo = "&unix.SockaddrInet4{Port: 5353, Addr: [4]byte{224, 0, 0, 251}}"
+		sadpTo = "&unix.SockaddrInet4{Port: 37020, Addr: [4]byte{239, 255, 255, 250}}"
 	)
 	send := func(fn, msg, to string) string {
 		return "func " + fn + "(fd int, id [4]byte) error { return unix.Sendto(fd, " + msg + ", 0, " + to + ") }\n"
@@ -470,8 +472,10 @@ func TestContract_INV1_OnlyTheQuestionIsSent(t *testing.T) {
 	dev := send("s3", "stamp(probeDeviceMessage, id)", wsdTo)
 	onvif := send("s4", "stamp(probeONVIFMessage, id)", wsdTo)
 	mdns := send("s5", "[]byte(mdnsMessage)", mdnsTo)
-	good := ssdp + wsd + dev + onvif + mdns
-	others := wsd + dev + onvif + mdns // every row but the SSDP one
+	sadp := send("s7", "stamp(sadpMessage, id)", sadpTo)
+	good := ssdp + wsd + dev + onvif + mdns + sadp
+	others := wsd + dev + onvif + mdns + sadp  // every row but the SSDP one
+	notSADP := ssdp + wsd + dev + onvif + mdns // every row but the SADP one
 	run := filepath.Join("capture", "run.go")
 	for name, c := range map[string]struct{ file, src string }{
 		"another message":                     {askerFile, head + opts + others + send("s1", `[]byte("x")`, ssdpTo)},
@@ -489,6 +493,16 @@ func TestContract_INV1_OnlyTheQuestionIsSent(t *testing.T) {
 		"an address in a variable":            {askerFile, head + opts + others + "var to = " + ssdpTo + "\nfunc s1(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, to) }\n"},
 		"two sends of one question":           {askerFile, head + opts + good + send("s6", "[]byte(searchMessage)", ssdpTo)},
 		"a question missing":                  {askerFile, head + opts + ssdp + wsd + dev + onvif},
+		"the inquiry missing":                 {askerFile, head + opts + notSADP},
+		"the inquiry by broadcast":            {askerFile, head + opts + notSADP + send("s7", "stamp(sadpMessage, id)", "&unix.SockaddrInet4{Port: 37020, Addr: [4]byte{255, 255, 255, 255}}")},
+		"the inquiry to a subnet broadcast":   {askerFile, head + opts + notSADP + send("s7", "stamp(sadpMessage, id)", "&unix.SockaddrInet4{Port: 37020, Addr: [4]byte{192, 168, 1, 255}}")},
+		"the inquiry to a device":             {askerFile, head + opts + notSADP + send("s7", "stamp(sadpMessage, id)", "&unix.SockaddrInet4{Port: 37020, Addr: [4]byte{192, 168, 1, 64}}")},
+		"the inquiry to another port":         {askerFile, head + opts + notSADP + send("s7", "stamp(sadpMessage, id)", "&unix.SockaddrInet4{Port: 10001, Addr: [4]byte{239, 255, 255, 250}}")},
+		"the inquiry without its Uuid":        {askerFile, head + opts + notSADP + send("s7", "[]byte(sadpMessage)", sadpTo)},
+		"a Ubiquiti question":                 {askerFile, head + opts + good + send("s8", `[]byte("\x01\x00\x00\x00")`, "&unix.SockaddrInet4{Port: 10001, Addr: [4]byte{255, 255, 255, 255}}")},
+		"broadcast allowed on the socket":     {askerFile, head + opts + good + "func b(fd int) { _ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_BROADCAST, 1) }\n"},
+		"a unicast hop limit":                 {askerFile, head + opts + good + "func b(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_TTL, 1) }\n"},
+		"the inquiry shadowed":                {askerFile, head + opts + good + "func z() { sadpMessage := \"x\"; _ = sadpMessage }\n"},
 		"a method value":                      {askerFile, head + opts + good + "func m(fd int) { send := unix.Sendto; _ = send(fd, []byte(\"x\"), 0, &unix.SockaddrInet4{Port: 22, Addr: [4]byte{10, 0, 0, 1}}) }\n"},
 		"a fixed own port":                    {askerFile, head + opts + good + "func b(fd int) error { return unix.Bind(fd, &unix.SockaddrInet4{Port: 1900}) }\n"},
 		"a fixed own port 5353":               {askerFile, head + opts + good + "func b(fd int) error { return unix.Bind(fd, &unix.SockaddrInet4{Port: 5353}) }\n"},
@@ -765,7 +779,8 @@ func TestContract_INV4_ParsersAreFuzzedAndFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"FuzzParseARP", "FuzzParseDHCP", "FuzzParseDNS", "FuzzParseSSDP", "FuzzParseLLDP", "FuzzParseClientHelloSNI", "FuzzParseHTTPHost", "FuzzFileSource", "FuzzEngineHandle"} {
+	for _, name := range []string{"FuzzParseARP", "FuzzParseDHCP", "FuzzParseDNS", "FuzzParseSSDP", "FuzzParseLLDP", "FuzzParseClientHelloSNI", "FuzzParseHTTPHost", "FuzzFileSource", "FuzzEngineHandle",
+		"FuzzParseSADP", "FuzzParseUbiquiti"} {
 		if !strings.Contains(string(src), "func "+name+"(") {
 			t.Errorf("no fuzz target %s", name)
 		}

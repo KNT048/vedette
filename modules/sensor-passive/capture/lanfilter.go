@@ -31,16 +31,19 @@ const (
 //     IPv6) are kept;
 //  2. ARP to the box (the replies to its own requests bind an address to a MAC, ConfMACBinding);
 //  3. an untagged IPv4 UDP datagram to askPort, the box's query socket, that is no fragment at all (neither more fragments nor an
-//     offset: the engine does not read a cut payload), whatever its payload and source port: the answers to the SSDP,
-//     WS-Discovery and mDNS questions, which come by unicast from any port. askPort 0 (no query socket): no unicast datagram
-//     passes. The read loop attaches the program again when the port changes (portFilter).
+//     offset), whatever its payload and source port: the answers to the SSDP, WS-Discovery and mDNS questions, which come by
+//     unicast from any port; and the first fragment (more fragments, offset 0: its UDP header is there) of a datagram from port
+//     37020 to askPort, a Hikvision SADP answer, which is longer than a frame and which the engine reads up to the cut (INV-4).
+//     No other fragment to the query port passes: a fragment with an offset has no UDP header, so nothing in it can be checked.
+//     (Clause 1 has no fragment test: a fragment to a kept group or to broadcast passes it, and the engine reads no fragment of
+//     those.) askPort 0 (no query socket): no unicast datagram passes. The read loop attaches the program again when the port changes (portFilter).
 //
 // Tagged unicast is not kept: a physical card carries the box's own traffic untagged (a tagged management LAN is a VLAN link,
 // which is never the discovery card).
 func lanFilterFor(askPort uint16) []bpfInsn {
-	toPort := bpfInsn{Op: bpfJeqK, Jf: 1, K: uint32(askPort)} // 20: the query port → accept, else reject
+	toPort := bpfInsn{Op: bpfJeqK, Jf: 5, K: uint32(askPort)} // 20: the query port → 21, else reject
 	if askPort == 0 {
-		toPort = bpfInsn{Op: bpfJeqK, Jt: 1, Jf: 1} // 20: never
+		toPort = bpfInsn{Op: bpfJeqK, Jt: 5, Jf: 5} // 20: never
 	}
 	return []bpfInsn{
 		{Op: bpfLdBAbs, K: 0},                        // 0: A = first byte of the destination MAC
@@ -48,24 +51,28 @@ func lanFilterFor(askPort uint16) []bpfInsn {
 		{Op: bpfLdWAbs, K: 0},                        // 2: A = the first four bytes of the destination MAC
 		{Op: bpfJeqK, Jf: 2, K: 0x01005e00},          // 3: not 01:00:5e:00 → 6
 		{Op: bpfLdBAbs, K: 4},                        // 4: A = its fifth byte
-		{Op: bpfJeqK, Jt: 15, Jf: 16, K: 0},          // 5: 01:00:5e:00:00:xx (224.0.0.x) → accept, else reject
+		{Op: bpfJeqK, Jt: 19, Jf: 20, K: 0},          // 5: 01:00:5e:00:00:xx (224.0.0.x) → accept, else reject
 		{Op: bpfJeqK, Jf: 2, K: 0x01005e7f},          // 6: not 01:00:5e:7f → 9
 		{Op: bpfLdHAbs, K: 4},                        // 7: A = its last two bytes
-		{Op: bpfJeqK, Jt: 12, Jf: 13, K: 0xfffa},     // 8: 01:00:5e:7f:ff:fa (239.255.255.250) → accept, else reject
+		{Op: bpfJeqK, Jt: 16, Jf: 17, K: 0xfffa},     // 8: 01:00:5e:7f:ff:fa (239.255.255.250) → accept, else reject
 		{Op: bpfAndK, K: 0xffffff00},                 // 9: the first three bytes
-		{Op: bpfJeqK, Jt: 11, Jf: 10, K: 0x01005e00}, // 10: any other IPv4 multicast → reject; broadcast, LLDP, CDP, IPv6 → accept
+		{Op: bpfJeqK, Jt: 15, Jf: 14, K: 0x01005e00}, // 10: any other IPv4 multicast → reject; broadcast, LLDP, CDP, IPv6 → accept
 		{Op: bpfLdHAbs, K: 12},                       // 11: A = EtherType
-		{Op: bpfJeqK, Jt: 8, K: etherARP},            // 12: ARP → accept
-		{Op: bpfJeqK, Jf: 8, K: etherIPv4},           // 13: not IPv4 → reject
+		{Op: bpfJeqK, Jt: 12, K: etherARP},           // 12: ARP → accept
+		{Op: bpfJeqK, Jf: 12, K: etherIPv4},          // 13: not IPv4 → reject
 		{Op: bpfLdBAbs, K: 23},                       // 14: A = IP protocol
-		{Op: bpfJeqK, Jf: 6, K: protoUDP},            // 15: not UDP → reject
+		{Op: bpfJeqK, Jf: 10, K: protoUDP},           // 15: not UDP → reject
 		{Op: bpfLdHAbs, K: 20},                       // 16: A = flags and fragment offset
-		{Op: bpfJsetK, Jt: 4, K: 0x3fff},             // 17: more fragments, or a fragment offset → reject
+		{Op: bpfJsetK, Jt: 8, K: 0x1fff},             // 17: a fragment offset (no UDP header) → reject
 		{Op: bpfLdxBMsh, K: 14},                      // 18: X = IP header length
 		{Op: bpfLdHInd, K: 16},                       // 19: A = the UDP destination port (14 Ethernet + IP header + 2)
 		toPort,                                       // 20
-		{Op: bpfRetK, K: bpfAcceptAll},               // 21: accept
-		{Op: bpfRetK, K: 0},                          // 22: reject
+		{Op: bpfLdHAbs, K: 20},                       // 21: A = flags and fragment offset again
+		{Op: bpfJsetK, Jf: 2, K: 0x2000},             // 22: no more fragments → accept
+		{Op: bpfLdHInd, K: 14},                       // 23: A = the UDP source port of the first fragment
+		{Op: bpfJeqK, Jf: 1, K: sadpPort},            // 24: 37020 (a SADP answer) → accept, else reject
+		{Op: bpfRetK, K: bpfAcceptAll},               // 25: accept
+		{Op: bpfRetK, K: 0},                          // 26: reject
 	}
 }
 

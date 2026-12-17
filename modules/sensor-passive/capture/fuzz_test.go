@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/netip"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -251,6 +252,12 @@ func FuzzEngineHandle(f *testing.F) {
 		f.Add(pktgen.UDPFrame(pktgen.Box, qDev, iloIP, pktgen.BoxIP, 55589, 50123, golden(f, n)))
 	}
 	f.Add(pktgen.UDPFrame(qGroupM, qDev, iloIP, qGroup, 3702, 3702, golden(f, "wsd-hello-onvif.xml")))
+	sadp := pktgen.UDPFrame(pktgen.Box, qDev, iloIP, pktgen.BoxIP, sadpPort, 50123, golden(f, "sadp-probematch-camera-first-fragment.bin"))
+	f.Add(sadp)
+	sadp = bytes.Clone(sadp)
+	sadp[14+6] = 0x20 // the first fragment
+	f.Add(sadp)
+	f.Add(pktgen.UDPFrame(pktgen.Bcast, qAP, iloIP, limitedBroadcast, 55586, ubntPort, golden(f, "ubnt-announce-u6-lite.bin")))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		cfg := spanCfg(Filter{"port", "9"})
 		cfg.Clock = func() time.Time { return pktgen.T0 }
@@ -258,7 +265,7 @@ func FuzzEngineHandle(f *testing.F) {
 		var port atomic.Uint32
 		port.Store(50123) // and the search answer to the query port
 		cfg.AskPort = &port
-		cfg.Asked = fuzzAsked{} // and the WS-Discovery and mDNS answers
+		cfg.Asked = fuzzAsked{} // and the WS-Discovery, mDNS and SADP answers
 		e, err := newEngine(cfg)
 		if err != nil {
 			t.Fatal(err)
@@ -292,3 +299,62 @@ type fuzzAsked struct{}
 
 func (fuzzAsked) SentMessageID(string) bool { return true }
 func (fuzzAsked) SentDNSID(uint16) bool     { return true }
+func (fuzzAsked) SentSADPUUID(string) bool  { return true }
+
+func FuzzParseSADP(f *testing.F) {
+	g := golden(f, "sadp-probematch-camera-first-fragment.bin")
+	f.Add(g, true)
+	f.Add(append(bytes.Clone(g), "true</SDKOverTLSServerStatus>\r\n</ProbeMatch>\r\n"...), false)
+	f.Add([]byte(`<?xml version="1.0" encoding="UTF-8"?><ProbeMatch><MAC/><Uuid>a&amp;b</Uuid></ProbeMatch>`), false)
+	f.Add([]byte(`<ProbeMatch><A><B>x</B></A></ProbeMatch>`), false)
+	f.Add([]byte(`<?xml version="1.0" encoding="UTF-16"?><ProbeMatch></ProbeMatch>`), false)
+	f.Add([]byte("<ProbeMatch><DeviceDescription>DS-2CD"), true)
+	f.Add([]byte{}, true)
+	f.Fuzz(func(t *testing.T, b []byte, cut bool) {
+		m, err := parseSADP(b, cut)
+		if err != nil {
+			return
+		}
+		for _, v := range []string{m.uuid, m.types, m.description, m.mac, m.ipv4, m.software} {
+			if len(v) > maxSADPText || strings.ContainsAny(v, "<&") {
+				t.Fatalf("value %q out of bounds", v)
+			}
+		}
+		kind, model, os := sadpFacts(m)
+		if kind != "" && kind != "camera" || model != "" && (!printable(model) || len(model) > 40) || os != "" && (!printable(os) || len(os) > 60) {
+			t.Fatalf("facts %q %q %q", kind, model, os)
+		}
+		_, _ = sadpMAC(m.mac)
+		_ = sadpShaped(b)
+	})
+}
+
+func FuzzParseUbiquiti(f *testing.F) {
+	g := golden(f, "ubnt-announce-u6-lite.bin")
+	f.Add(g)
+	f.Add(g[:100])
+	f.Add([]byte{2, 6, 0, 4, 0x0b, 0, 9, 'U'})
+	f.Add([]byte{1, 0, 0, 0})
+	f.Add([]byte{2, 8, 0, 0})
+	seeds(f)
+	f.Fuzz(func(t *testing.T, b []byte) {
+		a, err := parseUbnt(b)
+		if err != nil {
+			return
+		}
+		if len(a.pairs) > maxUbntPairs {
+			t.Fatalf("%d address records", len(a.pairs))
+		}
+		for _, v := range []string{a.firmware, a.name, a.platform, a.model, a.version} {
+			if len(v) > maxUbntText {
+				t.Fatalf("text of %d bytes", len(v))
+			}
+		}
+		kind, model, os, hostname := ubntFacts(a)
+		if kind != "" && kind != "ap" || model != "" && (!printable(model) || len(model) > 40) || os != "" && (!printable(os) || len(os) > 60) ||
+			hostname != "" && !hostnameOK(hostname) {
+			t.Fatalf("facts %q %q %q %q", kind, model, os, hostname)
+		}
+		_ = a.states(mac{}, netip.Addr{})
+	})
+}

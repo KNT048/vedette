@@ -1,10 +1,10 @@
 id: sensor-passive
 name: { en: "Passive discovery" }
-summary: { en: "Listens on the network (DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP, MNDP, browse and optional SPAN/TAP metadata), joins the discovery multicast group on the box's own link so that switches deliver device announcements, asks who is there by fixed discovery questions to group addresses about every 30 minutes (SSDP search, WS-Discovery Probe, mDNS query), and feeds what it hears to the inventory. It never sends on a SPAN port, never sends to a single device and never scans." }
+summary: { en: "Listens on the network (DHCP, ARP, mDNS, SSDP, WS-Discovery, LLDP, CDP, MNDP, browse and optional SPAN/TAP metadata), joins the discovery multicast group on the box's own link so that switches deliver device announcements, asks who is there by fixed discovery questions to group addresses about every 30 minutes (SSDP search, WS-Discovery Probe, mDNS query, Hikvision SADP inquiry), reads UniFi devices' own announcements, and feeds what it hears to the inventory. It never sends on a SPAN port, never sends to a single device and never scans." }
 tier: standard
 default: true
 depends: [core, inventory]
-permissions: [net_raw, pcap, outbound:lan-multicast]    # CAP_NET_RAW only (ambient), User=<sensor_uid>, no UserNS; the SPAN card has no IP; outbound:lan-multicast = IGMP membership of the discovery group (239.255.255.250) on the box's own link, sent by the kernel, and fixed discovery questions about every 30 minutes (SSDP to 239.255.255.250:1900, WS-Discovery to 239.255.255.250:3702, mDNS to 224.0.0.251:5353, TTL 1); no capability
+permissions: [net_raw, pcap, outbound:lan-multicast]    # CAP_NET_RAW only (ambient), User=<sensor_uid>, no UserNS; the SPAN card has no IP; outbound:lan-multicast = IGMP membership of the discovery group (239.255.255.250) on the box's own link, sent by the kernel, and fixed discovery questions about every 30 minutes (SSDP to 239.255.255.250:1900, WS-Discovery to 239.255.255.250:3702, mDNS to 224.0.0.251:5353, the Hikvision SADP inquiry to 239.255.255.250:37020, TTL 1; no broadcast); no capability
 ports: []                       # packet capture only, no listening port
 container: sensor               # the capture half in `sensor` (host network, the passive mTLS role); the core half (sp_*) in `core`
 tables_prefix: sp_              # note: MODULES.md says `inv_*`; see the open question

@@ -75,6 +75,10 @@ func readAnnounced(ctx context.Context, q querier, id, mac string) (announcedSta
 	if err != nil {
 		return announcedState{}, err
 	}
+	maker, model, err := makerModel(ctx, q, id)
+	if err != nil {
+		return announcedState{}, err
+	}
 	counts := func(st productid.Statement) bool { return mac != "" && st.OnCard(mac) }
 	rows, err := q.QueryContext(ctx, `SELECT value, seen_at FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source = 'passive'
 		ORDER BY ifnull(first_seen, seen_at), id`, id)
@@ -89,7 +93,7 @@ func readAnnounced(ctx context.Context, q querier, id, mac string) (announcedSta
 			_ = rows.Close()
 			return announcedState{}, fmt.Errorf("inventory: read the announced OS: %w", err)
 		}
-		st, ok := productid.ReadStatement(a.value)
+		st, ok := productid.ReadStatementFor(maker, model, a.value)
 		if !ok || !st.Orderable() || !counts(st) {
 			continue
 		}
@@ -159,6 +163,10 @@ func lowerOf(m map[string]announced, a announced) {
 
 // osFloors are the floors kept on the device (inv_os_floor), each as a statement.
 func osFloors(ctx context.Context, q querier, id string) ([]announced, error) {
+	maker, model, err := makerModel(ctx, q, id)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := q.QueryContext(ctx, `SELECT os, set_at FROM inv_os_floor WHERE asset_id = ? ORDER BY grp`, id)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read the OS floors: %w", err)
@@ -170,7 +178,7 @@ func osFloors(ctx context.Context, q querier, id string) ([]announced, error) {
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read the OS floors: %w", err)
 		}
-		if st, ok := productid.ReadStatement(a.value); ok && st.Orderable() {
+		if st, ok := productid.ReadStatementFor(maker, model, a.value); ok && st.Orderable() {
 			a.st = st
 			out = append(out, a)
 		}
@@ -283,4 +291,15 @@ func refusedAt(ctx context.Context, tx *sql.Tx, c cleanObs) (string, error) {
 		return x.assetID, err
 	}
 	return chassisOwner(ctx, tx, c.mac)
+}
+
+// makerModel is the maker and the model of a device as its record gives them: the name its card or its own announcements gave
+// (inv_asset.vendor) and the model it states. A statement no row of network-os.json reads is read for this maker and model
+// (productid.DeriveStatement); a device that has neither states no firmware of its own.
+func makerModel(ctx context.Context, q querier, id string) (maker, model string, err error) {
+	var v, m sql.NullString
+	if err := q.QueryRowContext(ctx, `SELECT vendor, model FROM inv_asset WHERE id = ?`, id).Scan(&v, &m); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", "", fmt.Errorf("inventory: read the device's maker and model: %w", err)
+	}
+	return v.String, m.String, nil
 }

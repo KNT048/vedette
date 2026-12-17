@@ -52,6 +52,10 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
+	maker, model, err := makerModel(ctx, tx, assetID)
+	if err != nil {
+		return false, err
+	}
 	var wants []*listed
 	switch {
 	case corrected: // a person's OS (INV-41) is what the device runs in place of every statement it corrects
@@ -61,12 +65,16 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 			wants = append(wants, w)
 		}
 	default:
-		if st, ok := productid.ReadStatement(snmp); ok {
-			wants = append(wants, statedReading(st.Product, st.Version, "snmp", snmpAt))
+		if st, ok := productid.ReadStatementFor(maker, model, snmp); ok {
+			w := statedReading(st.Product, st.Version, "snmp", snmpAt)
+			w.derived = st.Derived()
+			wants = append(wants, w)
 		} else {
 			for _, a := range announced.entries { // readAnnounced read the card and the guard
-				if st, ok := productid.ReadStatement(a.OS); ok {
-					wants = append(wants, statedReading(st.Product, st.Version, "passive", a.At))
+				if st, ok := productid.ReadStatementFor(maker, model, a.OS); ok {
+					w := statedReading(st.Product, st.Version, "passive", a.At)
+					w.derived = st.Derived()
+					wants = append(wants, w)
 				}
 			}
 		}
@@ -76,6 +84,9 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 		wants = slices.DeleteFunc(wants, func(w *listed) bool { // the device's own agent reads another OS
 			return !ok || st.Product.Key != w.id.productKey && !strings.EqualFold(st.Product.Product, w.id.product)
 		})
+	}
+	if wants, err = withoutRepeated(ctx, tx, assetID, wants); err != nil {
+		return false, err
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.source, r.instance, ifnull(r.version, '') FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
 		WHERE w.asset_id = ? AND (r.instance = ?2 OR r.instance LIKE ?2 || ' %') AND r.source IN ('snmp', 'passive', 'manual')`, assetID, instanceOS)
@@ -162,4 +173,33 @@ func statedReading(p productid.Product, version, source, seenAt string) *listed 
 		id.productKey, id.line = p.Key, p.Line(v)
 	}
 	return &listed{id: id, reading: Reading{Source: source, Instance: instanceOS, Display: p.Display, Version: v, CPE: cpe, Confidence: 0.9, FirstSeen: seenAt, SeenAt: seenAt}}
+}
+
+// withoutRepeated is wants without the device's own firmware (productid DeriveStatement) that another line of the device already holds:
+// a line of an operating system or firmware (a CPE of part o) whose own source is another with the same version (an nmap CPE read from the
+// device's page, an agent, a person). One firmware is one line, so a CVE it names is one finding, never two under two line keys.
+func withoutRepeated(ctx context.Context, tx *sql.Tx, assetID string, wants []*listed) ([]*listed, error) {
+	if !slices.ContainsFunc(wants, func(w *listed) bool { return w.derived }) {
+		return wants, nil
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT ifnull(version, '') FROM inv_software WHERE asset_id = ? AND state = 'present'
+		AND source NOT IN ('passive', 'snmp') AND (ifnull(cpe, '') LIKE 'cpe:2.3:o:%' OR ifnull(cpe, '') LIKE 'cpe:/o:%')`, assetID)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read the device's firmware lines: %w", err)
+	}
+	var held []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("inventory: read the device's firmware lines: %w", err)
+		}
+		held = append(held, strings.ToLower(strings.TrimSpace(v)))
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("inventory: read the device's firmware lines: %w", err)
+	}
+	return slices.DeleteFunc(wants, func(w *listed) bool {
+		return w.derived && slices.Contains(held, strings.ToLower(strings.TrimSpace(w.reading.Version)))
+	}), nil
 }

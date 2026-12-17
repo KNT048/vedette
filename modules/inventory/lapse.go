@@ -10,12 +10,14 @@ import (
 	"github.com/knt048/vedette/core/apkver"
 	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/pkgrel"
+	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 // A person's version of a software line lapses when a source reads a newer release after the person set it (INV-52, Resolve rule
 // 1): the person said what the device ran then, and a later reading of a newer release means it was updated since. A reading that was
 // already there never lapses it, nor does an older or the same release (core/pkgrel), nor a pair of versions that cannot be ordered
-// reliably: then the person's version stays. The device's OS follows the same rule (lapseOS).
+// reliably: then the person's version stays. The device's OS follows the same rule (lapseOS), ordered by its product's scheme (osNewer).
 
 var preReleaseRE = regexp.MustCompile(`(?i)(alpha|beta|rc|pre|dev|snapshot|nightly|git|svn)`)
 
@@ -80,15 +82,45 @@ func osSplit(text string) (name, version string, ok bool) {
 	return strings.ToLower(strings.TrimSpace(m[1])), m[2], true
 }
 
-// sameOSName reports whether two OS texts name the same OS with a version each ("Alpine Linux 3.20", "Alpine Linux 3.23").
-func sameOSName(a, b string) bool {
-	an, _, ok1 := osSplit(a)
-	bn, _, ok2 := osSplit(b)
-	return ok1 && ok2 && an == bn
+// osLineOf names the OS line a text states, and whether the text can be ordered at all: the product (and for Junos its train) when a
+// network-os row reads it, the maker's line when core/versionscheme reads it, else the name before the first run of digits.
+func osLineOf(text string) (string, bool) {
+	if s, ok := productid.ReadStatement(text); ok {
+		return "row:" + s.Group(), true
+	}
+	if line, _, ok := versionscheme.OSLine(text); ok {
+		return "line:" + line, true
+	}
+	if n, _, ok := osSplit(text); ok {
+		return "name:" + n, true
+	}
+	return "", false
 }
 
-// osNewer reports whether an OS reading names a newer version of the same OS than the person's text, by the rule of newerRelease.
+// sameOSName reports whether two OS texts name the same OS line with a version each ("Alpine Linux 3.20", "Alpine Linux 3.23",
+// "PAN-OS 10.1.14", "Palo Alto Networks PAN-OS 10.2.3-h1").
+func sameOSName(a, b string) bool {
+	la, ok1 := osLineOf(a)
+	lb, ok2 := osLineOf(b)
+	return ok1 && ok2 && la == lb
+}
+
+// osNewer reports whether an OS reading names a newer version of the same OS than the person's text. It orders by the product's own
+// scheme, in this order: when a network-os row reads both texts as one product, that row's scheme (the order inv_os_floor and the
+// matcher use: Junos trains, dotted letters); else the line's order in core/versionscheme (PAN-OS with its hotfix, DSM with its update,
+// NetScaler, TP-Link); else the rule of newerRelease over the first version number of a text with a name before it. A pair no order
+// reads is not newer: the person's text stays.
 func osNewer(reading, person string) bool {
+	if rs, ok := productid.ReadStatement(reading); ok {
+		if ps, ok := productid.ReadStatement(person); ok && rs.Group() == ps.Group() {
+			if c, ok := rs.Compare(ps); ok {
+				return c > 0
+			}
+		}
+	}
+	if c, ok := versionscheme.CompareOSLine(reading, person); ok {
+		return c > 0
+	}
 	rn, rv, ok1 := osSplit(reading)
 	pn, pv, ok2 := osSplit(person)
 	return ok1 && ok2 && rn == pn && newerRelease(rv, "", pv, "")

@@ -29,6 +29,25 @@ type SNMPReader interface {
 
 var _ SNMPReader = (*Dispatcher)(nil)
 
+// vendorObjectReader is what a reader implements to say its worker sends the second GET of vendor objects (a heartbeat with
+// snmp_vendor). A reader that does not (a fake in a test) is one that never does.
+type vendorObjectReader interface{ SNMPVendorObjects() bool }
+
+var _ vendorObjectReader = (*Dispatcher)(nil)
+
+// SNMPVendorObjects reports whether the worker's last heartbeat announced snmp_vendor: only then may a job allow the second GET.
+func (d *Dispatcher) SNMPVendorObjects() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.snmp && d.snmpVend
+}
+
+// snmpVendorObjects is whether the next job allows the second GET.
+func (s *Service) snmpVendorObjects() bool {
+	r, ok := s.snmp.(vendorObjectReader)
+	return ok && r.SNMPVendorObjects()
+}
+
 // SNMPHealth implements SNMPReader.
 func (d *Dispatcher) SNMPHealth() string {
 	d.mu.Lock()
@@ -61,6 +80,9 @@ func (d *Dispatcher) RunSNMP(ctx context.Context, job sensorlink.SNMPJob) ([]sen
 	}
 	spec := job
 	spec.Targets = slices.Clone(job.Targets)
+	d.mu.Lock()
+	spec.VendorObjects = job.VendorObjects && d.snmpVend // never to a worker that did not announce it: a strict peer refuses the field
+	d.mu.Unlock()
 	j := &djob{spec: sensorlink.Job{ID: randomHex(), Kind: sensorlink.KindSNMP, SNMP: &spec}}
 	if err := d.await(ctx, d.snmpSlot, j); err != nil {
 		if errors.Is(err, ErrWorkerUnavailable) {
@@ -85,6 +107,9 @@ func (d *Dispatcher) RunSNMP(ctx context.Context, job sensorlink.SNMPJob) ([]sen
 		i := slices.IndexFunc(job.Targets, func(t sensorlink.SNMPTarget) bool { return t.IP == a.Target })
 		if i < 0 {
 			return nil, fmt.Errorf("%w: an snmp answer for a target the job did not name", ErrResultRejected)
+		}
+		if len(a.Values.Vendor) > 0 && !spec.VendorObjects {
+			return nil, fmt.Errorf("%w: vendor values on a job that did not allow them", ErrResultRejected)
 		}
 	}
 	return res.SNMP, nil

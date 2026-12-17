@@ -26,6 +26,7 @@ type MatchScope struct {
 	prefix  []identity      // aliases that match every product starting with them
 	windows bool            // a Windows release row: every Microsoft Windows product
 	records map[string]bool // the lines' names as a CVE record writes them (recordIdentity)
+	fw      scopeNames      // the devices' own firmware lines (firmware.go): the products their models name, whatever grammar a list writes them in
 	devices bool            // the scope is the match of one or more devices, even ones whose lines name no product
 	// Pinned are the CVEs of the findings the devices have (any state).
 	Pinned []string
@@ -61,6 +62,10 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 				sc.keys[productid.NormKey(v, p)] = true
 			}
 			for _, id := range in.ids {
+				if id.fw != nil {
+					sc.fw = append(sc.fw, id.fw)
+					continue
+				}
 				if id.record {
 					sc.records[productid.NormKey(id.vendor, id.product)] = true
 					continue
@@ -80,6 +85,9 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 // names, or a CVE record's product key as the catalogue resolves it, feeds' MatchName); record says the range is a CVE record's
 // without a CPE, which also reaches a line by the names a record writes (recordIdentity).
 func (sc MatchScope) Keep(vendor, product string, record bool) bool {
+	if sc.fw.keeps(vendor, product) {
+		return true
+	}
 	v, p := productid.Norm(vendor), productid.Norm(product)
 	if v == "" || p == "" {
 		return false
@@ -106,7 +114,7 @@ func (sc MatchScope) PinnedOnly() bool {
 
 // Empty says the devices run nothing a range or a distribution's data could name.
 func (sc MatchScope) Empty() bool {
-	return len(sc.keys) == 0 && len(sc.prefix) == 0 && !sc.windows && len(sc.Packages) == 0
+	return len(sc.keys) == 0 && len(sc.prefix) == 0 && len(sc.fw) == 0 && !sc.windows && len(sc.Packages) == 0
 }
 
 // matchSet is the list one pass compares with, indexed so that each device is compared only with the entries that can concern it:

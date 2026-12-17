@@ -575,6 +575,9 @@ func (at installAttrs) platformApart(c CPE, sw CPE, hasSW bool) (os, arch []stri
 // an NVD row whose "running on" condition names other systems only (runsElsewhere).
 func (in swInfo) eval(c CPE, af Affected, ver string, sib *siblings) (Tri, VersionRange) {
 	r := af.Range
+	if t, ok := in.firmwareRow(c, af, ver, sib); ok { // a derived firmware line's row that cannot be read as the device's
+		return t, r
+	}
 	if sib != nil { // a row of other systems does not apply to the build whatever its edition (unspoken)
 		if _, apart := in.runsElsewhere(af, c, sib.v); apart {
 			return No, r
@@ -642,6 +645,7 @@ func (at installAttrs) otherEditionOnly(val string, c CPE, sib *siblings) bool {
 // swInfoOn is newSWInfo for line s of device a, with the install attributes the box derives for it (installOf).
 func swInfoOn(s Software, a Asset) swInfo {
 	in := newSWInfo(s, a.OS)
+	in.ids = append(in.ids, firmwareIDs(a, s)...)
 	in.install = installFor(s, a, in.ver)
 	if in.packaged && in.pkgDistro == rhelData && s.Meta.SourcePackage != "" { // the binaries of its source rpm it stands for
 		for _, n := range sourceNames(a, s) {

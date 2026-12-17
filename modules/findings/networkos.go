@@ -431,6 +431,9 @@ func statedRow(a Asset, s Software) bool {
 	if ver == "" {
 		return false
 	}
+	if firmwareStated(a, s) { // the device's own firmware that no row reads (firmware.go): on its maker's card, or its SNMP answer
+		return true
+	}
 	id := ""
 	if c, err := ParseCPE(s.CPE); s.CPE != "" && err == nil {
 		id = cpeProductID(c)

@@ -2056,7 +2056,7 @@ func affectedVendors(rows []Affected) []string {
 // (Microsoft for a Windows release row; edgeIDs keeps Microsoft).
 func rowVendors(s Software) []string {
 	n := identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}
-	out := []string{n.vendor}
+	out := append([]string{n.vendor}, firmwareVendors(s)...)
 	if r := productid.NormVendor(s.Vendor); r != n.vendor { // a CVE record's range of a product the catalogue does not list
 		out = append(out, r)
 	}
@@ -3247,6 +3247,9 @@ type identity struct {
 	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product. A
 	// metadata product a person confirmed for the line (AIProduct.Confirmed) is not weak.
 	weak bool
+	// fw: the device's own firmware (firmware.go): any row naming its model, as the maker's spellings, the model's grammar and the row's part
+	// allow; vendor and product are empty.
+	fw *fwName
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",
@@ -3276,9 +3279,18 @@ func appliesTo(c, sw CPE, hasSW bool, ids []identity) (match, known bool) {
 	}
 	cv, cp, ok := c.normNames()
 	if !ok {
-		return false, false
+		return fwApplies(c, ids)
 	}
+	unsure := false
 	for _, i := range ids {
+		if i.fw != nil {
+			m, k := i.fw.applies(c)
+			if m {
+				return true, true
+			}
+			unsure = unsure || !k
+			continue
+		}
 		if i.record && c.Part.Kind != Any {
 			continue
 		}
@@ -3286,7 +3298,7 @@ func appliesTo(c, sw CPE, hasSW bool, ids []identity) (match, known bool) {
 			return true, true
 		}
 	}
-	return false, true
+	return false, !unsure
 }
 
 // versionKnown reports whether ver is a real, comparable version.
@@ -3568,7 +3580,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 			}
 		}
 		for _, id := range in.ids {
-			if id.prefix {
+			if id.prefix || id.fw != nil { // a device's own firmware is named by its model's grammar, not by one key
 				always = true
 				continue
 			}

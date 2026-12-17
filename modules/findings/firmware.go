@@ -1,0 +1,214 @@
+package findings
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
+)
+
+// The firmware a device announces about itself and no row of network-os.json reads ("Grandstream GXP1610 firmware 1.0.4.152") is a line of
+// the device like any other (inventory writes it: productid DeriveStatement), and every CVE that names that device is compared with it,
+// for every maker, by one rule and no row per product:
+//   - the line counts as the device's own word when the statement it was read from is the device's: on its maker's card (a frame names
+//     any MAC; productid Statement.OnCard), or its answer to Vedette's own SNMP read (firmwareStated, INV-4g);
+//   - a row names the device when its vendor is the line's maker (productid SameMaker, a reviewed class such as hp and hpe), its part is
+//     an operating system or firmware (o) or a CVE record's (any), never hardware (h) or an application, and its product is the model
+//     itself as NVD's "<model>_firmware" or a CVE record's "<model>" (productid MatchModel): an NVD family written as grammar
+//     ("ds-2cd2021g1-i\(w\)") is the models it spells; a series or a pattern the model may belong to is not the model (a question, never
+//     a finding), and a model that holds another's characters is nothing;
+//   - NVD's list of the hardware the row runs on, when feeds read it, must hold the model, else the row is not read;
+//   - a range is compared only when the version and each bound are written in one notation (versionscheme SameShape), else the row says
+//     nothing; a row of every version is no finding unless the CVE is on an exploited list.
+
+// fwName is the names of a derived firmware line: its maker, its model and the maker's spellings.
+type fwName struct {
+	maker, model string
+	spell        map[string]bool // normalised spellings of the maker (productid MakerSpellings)
+}
+
+// firmwareName is the names of line s of device a when s is the firmware the device states about itself and no row of network-os.json reads: the
+// vendor and product inventory gives such a line are the maker's brand and "<model> firmware". nil for every other line.
+func firmwareName(a Asset, s Software) *fwName {
+	if a.Model == "" || s.Vendor == "" || !strings.HasSuffix(strings.ToLower(strings.TrimSpace(s.Product)), " firmware") {
+		return nil
+	}
+	if !strings.EqualFold(strings.TrimSpace(s.Product), strings.TrimSpace(a.Model)+" firmware") {
+		return nil
+	}
+	f := &fwName{maker: s.Vendor, model: strings.TrimSpace(a.Model), spell: map[string]bool{}}
+	for _, sp := range productid.MakerSpellings(s.Vendor) {
+		f.spell[sp] = true
+	}
+	if len(f.spell) == 0 {
+		return nil
+	}
+	return f
+}
+
+// firmwareStated says whether line s is the very firmware device a states about itself: a statement the device made that reads as s
+// (same maker, model and version), either its answer to Vedette's own SNMP read or an announcement on the card of its maker.
+func firmwareStated(a Asset, s Software) bool {
+	if firmwareName(a, s) == nil {
+		return false
+	}
+	ver := strings.ToLower(strings.TrimSpace(s.Version))
+	if ver == "" {
+		return false
+	}
+	reads := func(text string) (productid.Statement, bool) {
+		st, ok := productid.DeriveStatement(s.Vendor, a.Model, text)
+		return st, ok && st.Product.Product == strings.TrimSpace(a.Model)+" firmware" && strings.ToLower(st.Version) == ver
+	}
+	if a.SNMPOS != "" {
+		if _, ok := reads(a.SNMPOS); ok {
+			return true
+		}
+	}
+	for _, st := range a.StatedOS {
+		if d, ok := reads(st.OS); ok && d.OnCard(a.MAC) {
+			return true
+		}
+	}
+	return false
+}
+
+// firmwareIDs is the names a derived firmware line is known by: one identity that every row naming the device matches (fwName.applies).
+func firmwareIDs(a Asset, s Software) []identity {
+	if f := firmwareName(a, s); f != nil {
+		return []identity{{fw: f}}
+	}
+	return nil
+}
+
+// firmwareVendors are the spellings of the maker's vendor name of a derived firmware line, normalised: the entries that name any of
+// them are candidates for the line.
+func firmwareVendors(s Software) []string {
+	if !strings.HasSuffix(strings.ToLower(strings.TrimSpace(s.Product)), " firmware") {
+		return nil
+	}
+	return productid.MakerSpellings(s.Vendor)
+}
+
+// vendorIs says whether a row's raw vendor name is the maker's.
+func (f *fwName) vendorIs(vendor string) bool {
+	if vendor == "" {
+		return false
+	}
+	return f.spell[productid.Norm(vendor)] || productid.SameMaker(f.maker, vendor)
+}
+
+// applies says whether configuration c is about the device: match when it names the model itself, known false when it names a series
+// or a pattern the model may belong to (the row may be about the device, and no more is known).
+func (f *fwName) applies(c CPE) (match, known bool) {
+	if c.Part.Kind != Any && c.Part.Kind != Value {
+		return false, true
+	}
+	if c.Part.Kind == Value && c.Part.Value != "o" {
+		return false, true // hardware and applications are not the device's firmware
+	}
+	if c.Vendor.Kind != Value || c.Product.Kind != Value {
+		return false, true
+	}
+	if v, ok := c.Vendor.Literal(); !ok || !f.vendorIs(v) {
+		return false, true
+	}
+	switch productid.MatchModel(f.model, c.Product.Value) {
+	case productid.ModelExact:
+		return true, true
+	case productid.ModelSeries:
+		return false, false
+	}
+	return false, true
+}
+
+// fwOf is the derived firmware name among a line's identities, nil when it has none.
+func fwOf(ids []identity) *fwName {
+	for _, i := range ids {
+		if i.fw != nil {
+			return i.fw
+		}
+	}
+	return nil
+}
+
+// firmwareRow judges NVD or record row af (parsed c) for a derived firmware line; ok is false when the line is not one or the row does not
+// name its model (the generic rules read it). A row the line's version cannot be compared with by shape, one whose hardware list does
+// not hold the model, and a row of every version that no exploited list names are Unknown: no finding is drawn from them.
+func (in swInfo) firmwareRow(c CPE, af Affected, ver string, sib *siblings) (Tri, bool) {
+	f := fwOf(in.ids)
+	if f == nil {
+		return No, false
+	}
+	if own, _ := f.applies(c); !own {
+		return No, false
+	}
+	if af.HardwareRead && len(af.Hardware) > 0 && !slices.ContainsFunc(af.Hardware, f.hardwareHolds) {
+		return Unknown, true
+	}
+	r := af.Range
+	if r.IsZero() {
+		switch c.Version.Kind {
+		case Any:
+			if sib == nil || sib.v == nil || !sib.v.listed() {
+				return Unknown, true
+			}
+			return No, false
+		case Value:
+			if lit, ok := c.Version.Literal(); ok && !versionscheme.SameShape(ver, lit) {
+				return Unknown, true
+			}
+		}
+		return No, false
+	}
+	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b != "" && !versionscheme.SameShape(ver, b) {
+			return Unknown, true
+		}
+	}
+	return No, false
+}
+
+// hardwareHolds says whether an entry of NVD's hardware list ("grandstream:gxp1610", "*" for more than feeds keeps) is the model.
+func (f *fwName) hardwareHolds(entry string) bool {
+	if entry == "*" {
+		return true
+	}
+	v, p, ok := strings.Cut(entry, ":")
+	return ok && f.vendorIs(v) && productid.MatchModel(f.model, p) == productid.ModelExact
+}
+
+// scopeNames is the names of the firmware lines of a scope (MatchScope.fw): which catalogue products the devices' firmware may be.
+type scopeNames []*fwName
+
+// keeps says whether the catalogue product a range names (a CPE's vendor and product as stored, or a record's) is one of the devices'
+// firmware lines' models.
+func (sn scopeNames) keeps(vendor, product string) bool {
+	if len(sn) == 0 {
+		return false
+	}
+	vendor = strings.ReplaceAll(vendor, `\`, "")
+	for _, f := range sn {
+		if f.vendorIs(vendor) && productid.MatchModel(f.model, product) != productid.ModelNone {
+			return true
+		}
+	}
+	return false
+}
+
+// fwApplies is appliesTo for a configuration that names its vendor or product with ANY, NA or a wildcard: only the device's own firmware
+// names are read from it (a row "ds-2cd*" may be about a device's model: not known), every other identity is unknown as before.
+func fwApplies(c CPE, ids []identity) (match, known bool) {
+	for _, i := range ids {
+		if i.fw == nil {
+			continue
+		}
+		if m, k := i.fw.applies(c); m {
+			return true, true
+		} else if !k {
+			return false, false
+		}
+	}
+	return false, false
+}

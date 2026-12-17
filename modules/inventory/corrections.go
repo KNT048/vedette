@@ -45,17 +45,16 @@ func personIdentityText(s string) bool {
 
 const badIdentity = "The maker and the model are at most 100 characters and cannot contain < or >, control characters or invisible characters. Example: Fortinet, FortiGate 60F."
 
-// manualIdentity is the maker or model a person set on the device, "" when none (INV-66).
-func manualIdentity(ctx context.Context, q querier, id, field string) (string, error) {
-	var v string
-	err := q.QueryRowContext(ctx, `SELECT value FROM inv_observation WHERE asset_id = ? AND field = ? AND source = 'manual' ORDER BY seen_at DESC, id DESC LIMIT 1`, id, field).Scan(&v)
+// manualIdentity is the maker or model a person set on the device, with when and who, "" when none (INV-66).
+func manualIdentity(ctx context.Context, q querier, id, field string) (value, setAt, setBy string, err error) {
+	err = q.QueryRowContext(ctx, `SELECT value, seen_at, ifnull(evidence, '') FROM inv_observation WHERE asset_id = ? AND field = ? AND source = 'manual' ORDER BY seen_at DESC, id DESC LIMIT 1`, id, field).Scan(&value, &setAt, &setBy)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return "", "", "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("inventory: read the person's %s: %w", field, err)
+		return "", "", "", fmt.Errorf("inventory: read the person's %s: %w", field, err)
 	}
-	return v, nil
+	return value, setAt, setBy, nil
 }
 
 // identityAudit is the audit action of setting and of clearing a person's maker and model.
@@ -69,7 +68,7 @@ var identityAudit = map[string][2]string{
 // it is what the device shows, what its name and rules read, and what matching reads as the model; a trusted source that reads
 // another value is shown as a difference to Use or Keep (INV-47). Reports whether the value changed; one audit row says who.
 func (s *Service) setIdentityTx(ctx context.Context, tx *sql.Tx, actor, id, name, field, v string) (bool, error) {
-	old, err := manualIdentity(ctx, tx, id, field)
+	old, _, _, err := manualIdentity(ctx, tx, id, field)
 	if err != nil {
 		return false, err
 	}

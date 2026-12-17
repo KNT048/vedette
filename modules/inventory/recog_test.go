@@ -229,8 +229,9 @@ func TestPatchVendorAndModel(t *testing.T) {
 	if d.Asset.Vendor.Value != "Juniper Networks" || d.Asset.Vendor.Source != "manual" || d.Asset.Model.Value != "EX4300-48T" || d.Asset.Model.Source != "manual" {
 		t.Fatalf("%+v %+v", d.Asset.Vendor, d.Asset.Model)
 	}
-	if m, ok, err := e.svc.MatchInput(e.ctx(), id); err != nil || !ok || m.Model != "EX4300-48T" {
-		t.Errorf("matching reads the person's model: %+v %v %v", m.Model, ok, err)
+	// the device states EX2200 over SNMP: its own statement keeps deciding what matching reads, and the person is named
+	if m, ok, err := e.svc.MatchInput(e.ctx(), id); err != nil || !ok || m.Model != "EX2200" || !strings.Contains(m.ModelCorrection, "set the model to EX4300-48T") || !strings.Contains(m.ModelCorrection, "the device states EX2200, which decides") {
+		t.Errorf("matching reads %q (%q) %v %v", m.Model, m.ModelCorrection, ok, err)
 	}
 	// the SNMP answer that states another model is a difference to Use or Keep (INV-47), the person's value still stands
 	if len(d.DetectedDiffers) != 1 || d.DetectedDiffers[0].Field != "model" || d.DetectedDiffers[0].Detected != "EX2200" || d.DetectedDiffers[0].Entered != "EX4300-48T" {
@@ -260,7 +261,7 @@ func TestMakerFromTheObjectID(t *testing.T) {
 	id := e.nakedDevice("52:54:00:76:6d:50", "192.0.2.50")
 	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: id, Text: "1.3.6.1.4.1.12356.101.1.1", HeardAt: e.now})
 	g := e.suggestions(id)
-	if len(g) != 1 || g[0].SourceKind != "sysobjid" || g[0].Vendor != "Fortinet, Inc." || g[0].OS != "" || g[0].Certainty != 0.9 {
+	if len(g) != 1 || g[0].SourceKind != "sysobjid" || g[0].Vendor != "Fortinet, Inc." || g[0].OS != "" || g[0].Certainty != 0.6 {
 		t.Fatalf("%+v", g)
 	}
 	// with a description too, the description's reading has its own card and the maker stays the object id's

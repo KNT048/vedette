@@ -124,6 +124,12 @@ func TestRecogIsReadByNoMatchingCode(t *testing.T) {
 			if p, _ := strconv.Unquote(x.Path.Value); strings.HasSuffix(p, "/core/recog") && !onList(rel, recogReaders) {
 				t.Errorf("%s imports core/recog: only the files of the suggestion's own read may (recogReaders)", rel)
 			}
+		case *ast.CallExpr:
+			// inside the inventory the detail that carries the suggestions is called by the handler of the device page and by DetailPage
+			if sel, ok := x.Fun.(*ast.SelectorExpr); ok && inInventory && (sel.Sel.Name == "Detail" || sel.Sel.Name == "DetailPage") &&
+				!slices.Contains([]string{"modules/inventory/handlers.go:InventoryGetInventoryDevicesID", "modules/inventory/reads.go:DetailPage"}, rel+":"+fn) {
+				t.Errorf("%s: %s calls %s, which carries the suggestions (recogUsers)", rel, fn, sel.Sel.Name)
+			}
 		case *ast.BasicLit:
 			if x.Kind != token.STRING {
 				return
@@ -139,11 +145,17 @@ func TestRecogIsReadByNoMatchingCode(t *testing.T) {
 				t.Errorf("%s: %s uses %s, a name of the suggestion code: it must be a reviewed user of it (recogUsers)", rel, fn, x.Name)
 			}
 		case *ast.SelectorExpr:
-			if inInventory || onList(rel, recogReaders) {
+			if inInventory {
 				return
 			}
-			if pkg, ok := x.X.(*ast.Ident); ok && pkg.Name == "inventory" && slices.Contains(suggestionNames, x.Sel.Name) {
-				t.Errorf("%s: %s uses inventory.%s, a name of the suggestion code (recogUsers)", rel, fn, x.Sel.Name)
+			if onList(rel, recogReaders) {
+				return
+			}
+			if pkg, ok := x.X.(*ast.Ident); ok && slices.Contains(inventoryNames(f), pkg.Name) && (x.Sel.Name == "Detail" || x.Sel.Name == "DetailPage") {
+				t.Errorf("%s: %s uses %s.%s, the detail that carries the suggestions", rel, fn, pkg.Name, x.Sel.Name)
+			}
+			if pkg, ok := x.X.(*ast.Ident); ok && slices.Contains(inventoryNames(f), pkg.Name) && slices.Contains(suggestionNames, x.Sel.Name) {
+				t.Errorf("%s: %s uses %s.%s, a name of the suggestion code (recogUsers)", rel, fn, pkg.Name, x.Sel.Name)
 			}
 			if x.Sel.Name == "Suggestions" && importsInventory(f) { // another module's own Suggestions field is its own
 				t.Errorf("%s: %s reads a .Suggestions field: outside inventory only a reviewed reader may (recogUsers)", rel, fn)
@@ -199,8 +211,8 @@ func TestRecogIsReadByNoMatchingCode(t *testing.T) {
 
 // What the box hands to an AI model, to the MCP server, to a notice or to a report is built from other reads than the device page's
 // detail: nothing of the suggestions reaches them. The builders are named, and each file of them is held to the same rule as the rest
-// (no import of core/recog, no table, no name of the suggestion code, no call of the inventory's Detail); and the one place that
-// serves the detail (modules/inventory handlers) is the only caller of it in the repository.
+// (no import of core/recog, no table, no name of the suggestion code, no call of the inventory's Detail or DetailPage, and the
+// inventory is found by its import path, so an alias does not hide it); the handlers of modules/inventory are the only callers.
 func TestSaysAbsentFromAIContext(t *testing.T) {
 	t.Parallel()
 	builders := []string{"modules/ai/", "cmd/vedette/ai", "cmd/vedette/mcpserver.go", "modules/findings/ai", "modules/mitigation/", "modules/notify/", "modules/reports/",
@@ -209,7 +221,7 @@ func TestSaysAbsentFromAIContext(t *testing.T) {
 	detailCallers := map[string]bool{}
 	scanGo(t, func(rel string, f *ast.File, fn string, n ast.Node) {
 		if call, ok := n.(*ast.CallExpr); ok && !strings.HasPrefix(rel, "modules/inventory/") {
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Detail" && importsInventory(f) {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Detail" || sel.Sel.Name == "DetailPage") && importsInventory(f) {
 				detailCallers[rel+":"+fn] = true
 			}
 		}
@@ -241,11 +253,21 @@ func TestSaysAbsentFromAIContext(t *testing.T) {
 	}
 }
 
-func importsInventory(f *ast.File) bool {
-	return slices.ContainsFunc(f.Imports, func(i *ast.ImportSpec) bool {
-		p, _ := strconv.Unquote(i.Path.Value)
-		return strings.HasSuffix(p, "/modules/inventory")
-	})
+func importsInventory(f *ast.File) bool { return len(inventoryNames(f)) > 0 }
+
+// inventoryNames are the names the file gives the inventory package, resolved by the import path (an alias counts).
+func inventoryNames(f *ast.File) []string {
+	var out []string
+	for _, i := range f.Imports {
+		if p, _ := strconv.Unquote(i.Path.Value); strings.HasSuffix(p, "/modules/inventory") {
+			if i.Name != nil {
+				out = append(out, i.Name.Name)
+			} else {
+				out = append(out, "inventory")
+			}
+		}
+	}
+	return out
 }
 
 // The lists are tight: a file on recogReaders that no longer reads anything of recog is dropped from it, so the list stays what it says.

@@ -342,7 +342,7 @@
     "save": "Save",
     "saved": "Saved.",
     "vendor": { "title": "Maker", "description": "The company that makes the device. What you enter is used on every page until you go back to what Vedette reads.", "label": "Maker", "saved": "Maker is now {{value}}.", "cleared": "Maker is back to what Vedette reads." },
-    "model": { "title": "Model", "description": "The model of the device. What you enter is used on every page and for the checks of the device until you go back to what Vedette reads.", "label": "Model", "saved": "Model is now {{value}}.", "cleared": "Model is back to what Vedette reads." },
+    "model": { "title": "Model", "description": "The model of the device. What you enter is shown on every page. The checks of the device use it only while the device does not state a model itself; a model the device states decides them.", "label": "Model", "saved": "Model is now {{value}}.", "cleared": "Model is back to what Vedette reads." },
     "text": { "bad": "At most 100 characters, without < or > or control characters.", "nowRead": "Vedette reads: {{value}}", "nowMine": "This is the value you set.", "nowNone": "Vedette reads nothing yet.", "clear": "Leave it empty to go back to what Vedette reads." },
     "seen": "seen {{when}}",
     "setByHand": "Set by hand on {{date}}",

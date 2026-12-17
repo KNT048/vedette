@@ -3,6 +3,7 @@ package recog
 import (
 	"bytes"
 	"compress/gzip"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -188,13 +189,22 @@ func TestMakerOfOID(t *testing.T) {
 		t.Fatalf("only %d makers", n)
 	}
 	for oid, want := range map[string]string{
-		"1.3.6.1.4.1.12356.101.1.1": "Fortinet, Inc.", ".1.3.6.1.4.1.2636.1.1.1.2.31": "Juniper Networks, Inc.", "1.3.6.1.4.1.311.1.1.3.1.2": "Microsoft",
-	} {
-		if r, ok := s.MakerOfOID(oid); !ok || r.Vendor != want || r.Certainty != 0.9 || !strings.HasPrefix(r.ID, "pen:") {
+		"1.3.6.1.4.1.12356.101.1.1": "Fortinet, Inc.", ".1.3.6.1.4.1.2636.1.1.1.2.31": "Juniper Networks, Inc."} {
+		if r, ok := s.MakerOfOID(oid); !ok || r.Vendor != want || r.Certainty != penCertainty || !strings.HasPrefix(r.ID, "pen:") {
 			t.Errorf("%s: %+v %v, want %s", oid, r, ok, want)
 		}
 	}
 	// SNMP agent software runs on every maker's machines: no maker is read from its number
+	// each number that names an agent, an operating system or a chip vendor's stack gives no maker
+	for n, what := range map[int]string{2021: "UCD-SNMP", 8072: "Net-SNMP", 99: "SNMP Research", 3: "CMU SNMP", 4976: "AGENT++", 12325: "bsnmpd (pfSense, FreeBSD)", 10002: "airOS",
+		4413: "FASTPATH", 311: "Windows", 6876: "VMware ESXi"} {
+		if r, ok := s.MakerOfOID("1.3.6.1.4.1." + strconv.Itoa(n) + ".1.1.2.1.1"); ok {
+			t.Errorf("%d (%s) gave the maker %+v", n, what, r)
+		}
+	}
+	if penCertainty >= 0.9 {
+		t.Errorf("a maker read from an enterprise number is shown as Likely (%v)", penCertainty)
+	}
 	for _, oid := range []string{"1.3.6.1.4.1.8072.3.2.10", "1.3.6.1.4.1.2021.250.10", "1.3.6.1.2.1.1", "1.3.6.1.4.1.", "1.3.6.1.4.1.0.1", "1.3.6.1.4.1.012356", "1.3.6.1.4.1.99999999999", "", "junk", "1.3.6.1.4.1.-5"} {
 		if r, ok := s.MakerOfOID(oid); ok {
 			t.Errorf("%q gave %+v", oid, r)

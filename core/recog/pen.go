@@ -12,9 +12,26 @@ import (
 // Numbers registry (CC0), kept as number and organisation name only (scripts/recog builds content/recog/pen.tsv.gz). The registrant of
 // an enterprise number made the device's MIB, which in almost every case is the maker.
 
-// agentPENs are enterprise numbers of the makers of SNMP agent software that runs on devices of every other maker: an object id under
-// them says which agent answered, never who built the machine, so no maker is read from them.
-var agentPENs = map[int]bool{2021: true, 8072: true}
+// agentPENs are enterprise numbers whose object ids name the SNMP agent software, the operating system or the chip vendor's stack that
+// answered, not who built the machine: the agents and toolkits that run on every maker's devices (UCD, Net-SNMP, SNMP Research,
+// AGENT++, CMU), the operating systems that do (Windows, the BSD agent bsnmpd of pfSense, VMware's hypervisor), the firmware of a
+// vendor that licenses it to others (airOS, FASTPATH on Broadcom's reference stack). No maker is read from them.
+var agentPENs = map[int]bool{
+	2021:  true, // UCD-SNMP
+	8072:  true, // Net-SNMP
+	99:    true, // SNMP Research (EMANATE)
+	3:     true, // Carnegie Mellon (CMU SNMP)
+	4976:  true, // AGENT++
+	12325: true, // Fraunhofer FOKUS: bsnmpd, the agent of FreeBSD and pfSense
+	10002: true, // Frogfoot Networks: Ubiquiti airOS
+	4413:  true, // Broadcom: FASTPATH, the stack of many OEM switches
+	311:   true, // Microsoft: Windows hosts
+	6876:  true, // VMware: ESXi runs on every maker's servers
+}
+
+// penCertainty is how sure a maker read from an enterprise number is: below the card's "Likely" (0.9), because the registrant of the
+// number made the MIB, which is nearly always but not always the machine's maker.
+const penCertainty = 0.6
 
 // loadPEN reads the table: lines "number<TAB>name". A line that does not parse, or a name that is not a maker's name, is skipped.
 func loadPEN(gz []byte) (map[int]string, error) {
@@ -57,7 +74,7 @@ func PENOf(oid string) (int, bool) {
 }
 
 // MakerOfOID reads the maker from a sysObjectID: a Result with the registered organisation as Vendor, fingerprint id "pen:<number>"
-// (the deny list names it so), certainty 0.9. ok false when the object id is not under an enterprise number, the number is an SNMP
+// (the deny list names it so), certainty penCertainty ("Possibly"). ok false when the object id is not under an enterprise number, the number is an SNMP
 // agent's, unassigned or denied.
 func (s *Set) MakerOfOID(oid string) (Result, bool) {
 	if s == nil {
@@ -72,7 +89,7 @@ func (s *Set) MakerOfOID(oid string) (Result, bool) {
 	if !ok || s.deny[id] {
 		return Result{}, false
 	}
-	return Result{ID: id, Vendor: name, Certainty: 0.9}, true
+	return Result{ID: id, Vendor: name, Certainty: penCertainty}, true
 }
 
 // Makers is how many enterprise numbers have a maker (tests).

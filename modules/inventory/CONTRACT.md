@@ -140,7 +140,9 @@ detail is in its doc comment.
   (INV-41, INV-66; `TestConfirmEqualsTyping`). A system without a version (`os_confirmable` false) is shown, never confirmable: as a
   person's OS it would replace what the device's agent, SNMP answer and LLDP state later (`MatchInput`). The type is read from what the
   fingerprint says of the hardware only, never from an operating system's device word. A maker is also read from the enterprise number of
-  the object id (IANA's registry, `content/recog/pen.tsv.gz`, source "SNMP object id"; an SNMP agent's own number gives none). `RecordSays` (`observe.SaysSink`) derives
+  the object id (IANA's registry, `content/recog/pen.tsv.gz`, source "SNMP object id"), always as "Possibly" (certainty 0.6): the
+  registrant of a number made the MIB, nearly always the maker but not for an SNMP agent, an operating system or a chip vendor's stack,
+  whose numbers (`agentPENs`: UCD, Net-SNMP, SNMP Research, AGENT++, CMU, bsnmpd, airOS, FASTPATH, Windows, VMware) give none. `RecordSays` (`observe.SaysSink`) derives
   before it takes the writer; `RecogPass` (job `recog-pass`) reads the kept texts again when the revision of the data, overlay, deny
   list and rules changed; the stored SNMP answers are handed over by sensor-active (`RecogPassNeeded`/`RecogPassDone`, source `snmp`).
   `inv_says` and `inv_recog` are `skipAll` in the export policy, in no CSV, support export or AI context; `inv_recog_dismissed` is exported.
@@ -148,14 +150,17 @@ detail is in its doc comment.
   `inventory.set_vendor`/`set_model`, `clear_vendor`/`clear_model`): trimmed, 1 to 100 printable characters without `<` `>` (400
   `bad_vendor`/`bad_model`), `""` clears. Each is a manual observation, one per field (the person's previous one goes, every source's
   older and weaker value stays in the list, INV-1), which outranks every source like a person's type, so `RecomputeAsset` makes it the
-  device's value. **What it drives:** the device's maker and model on every page and in its name; the maker in the identification
-  rules' guess (`devicetypes` rules read the card's and the device's maker); the model in `MatchInput` (`MatchDevice.Model`), which
-  findings reads for hardware and series rules (`otherSeries`, hardware notes), so a model a person types changes what is matched for
-  the device exactly as a model an SNMP answer states would. It never changes the device's OS, its software lines or its type. A
-  trusted source (agent, SNMP) that reads another value is a difference to Use or Keep (INV-47, `detected_differs`), which is the
-  check of the person's claim against the device's own evidence; the person's value stands until they choose. A change that moves the
-  value matches the device again (`outcome`). Setting the same value writes nothing. `TestPatchVendorAndModel`,
-  `TestConfirmEqualsTyping`.
+  device's value on every page, in its name and in the identification rules' guess (maker). **What matching reads of a person's model
+  is narrower than what the page shows** (`personsModel`, `TestPersonsModelNeverHidesTheDevicesOwnFinding`): where the device states
+  no model (no SNMP answer, agent or LLDP statement of its own) the person's model is `MatchDevice.Model`, as a model any other source
+  gives is, so findings' series and hardware rules read it (`otherSeries`, hardware notes) and it can add or narrow; where the device's
+  own statement is another model, that statement stays `MatchDevice.Model` and keeps deciding, whatever the person kept on the page
+  (INV-47 shows the difference to Use or Keep), because a claim nobody verified must not hide a finding the device's own model
+  supports. A person's model never becomes `SNMPModel`, the trusted model of the closing gate (`trustedModel`), and never disables it
+  (unlike a person's OS, `deviceSays` does not read it). `MatchDevice.ModelCorrection` names the person ("op@x set the model to MX480
+  on 17 Nov 2026", with "; the device states EX4300-48T, which decides" when it is overridden). The maker reaches nothing but the page.
+  It never changes the OS, the software lines or the type. A change that moves the value matches the device again (`outcome`); the same
+  value writes nothing.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
   rows change with the device or none do. A merge folds colliding rows instead of dropping them. A split names every software line of

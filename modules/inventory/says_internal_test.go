@@ -48,6 +48,7 @@ func TestNoSerialInSays(t *testing.T) {
 		"FreeBSD pfsense-hq.corp.example 14.0-CURRENT FreeBSD 14.0-CURRENT amd64": "FreeBSD - 14.0-CURRENT FreeBSD 14.0-CURRENT amd64",
 		"Darwin macbook-of-alice.local 23.1.0 Darwin Kernel Version 23.1.0":       "Darwin - 23.1.0 Darwin Kernel Version 23.1.0",
 		"Linux gw1 5.4.0-100-generic #113-Ubuntu SMP x86_64":                      "Linux - 5.4.0-100-generic #113-Ubuntu SMP x86_64",
+		"Linux 10.20.30.40 5.4.0-100-generic #113-Ubuntu SMP x86_64":              "Linux - 5.4.0-100-generic #113-Ubuntu SMP x86_64",
 		"Linux 5.4.0-100-generic #113-Ubuntu SMP x86_64":                          "Linux 5.4.0-100-generic #113-Ubuntu SMP x86_64",
 		"Acme Router 1.2 S/N ABC123456":                                           "Acme Router 1.2",
 		"Acme Router 1.2 Serial No. ABC123456 rev B":                              "Acme Router 1.2 rev B",

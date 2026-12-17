@@ -68,6 +68,8 @@ var (
 	unameRE   = regexp.MustCompile(`^(?i:(Linux|FreeBSD|OpenBSD|NetBSD|DragonFly|Darwin|SunOS|AIX|HP-UX|IRIX64?|pfSense|OPNsense|Windows)) ([^\s]+) `)
 	digitsRE  = regexp.MustCompile(`[0-9]`)
 	releaseRE = regexp.MustCompile(`^[0-9]+\.[0-9]`)
+	// dottedQuadRE: a host name that is an address is a host name ("Linux 10.20.30.40 5.4.0 ..."), not a release
+	dottedQuadRE = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9]{1,3}){3}$`)
 )
 
 // redactSays drops serial numbers, locations, ids and the host name of a uname-style description from a text before it is kept: the
@@ -82,7 +84,7 @@ func redactSays(text string) string {
 		return m
 	})
 	if m := unameRE.FindStringSubmatchIndex(t); m != nil {
-		if host := t[m[4]:m[5]]; host != "-" && !releaseRE.MatchString(host) {
+		if host := t[m[4]:m[5]]; host != "-" && (!releaseRE.MatchString(host) || dottedQuadRE.MatchString(host)) {
 			t = t[:m[4]] + "-" + t[m[5]:]
 		}
 	}

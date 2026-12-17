@@ -80,11 +80,12 @@ func selectors(af *ast.File, pkg string) []string {
 	return out
 }
 
-// INV-1: nothing in the module can send a packet, on any card; the only effect on the LAN is the discovery membership, a plain UDP
-// socket that joins one group and never sends, binds or reads. Checked four ways: the capture types have no method but Next and
-// Close and the membership none but Renew and Close; the code uses only receive calls of syscall and x/sys/unix, and the calls
-// of the membership only in its one file; every bind is a link-layer bind (the capture socket); and no package that could send
-// or listen is imported.
+// INV-1: the capture sends nothing, on any card; the effects on the LAN are the discovery membership (a plain UDP socket that joins
+// one group and never sends, binds or reads) and the questions of askTable from the query socket. Checked these ways: the capture
+// types have no method but Next and Close, the membership none but Renew and Close, the Asker none but Port, Ask and Close; the
+// code uses only receive calls of syscall and x/sys/unix, the membership's calls only in its one file and the query socket's only
+// in its one file, where each send is a row of askTable word for word; every other bind is a link-layer bind (the capture
+// socket); and no package that could send or listen is imported.
 func TestContract_INV1_OnlyMembershipAndQuestionsAreSent(t *testing.T) {
 	t.Parallel()
 	backendOnly(t)
@@ -141,7 +142,7 @@ var (
 	membershipUnix = []string{"Socket", "AF_INET", "SOCK_DGRAM", "SOCK_CLOEXEC", "IPMreqn", "SetsockoptIPMreqn", "IPPROTO_IP",
 		"IP_ADD_MEMBERSHIP", "IP_DROP_MEMBERSHIP", "Close"}
 	// the discovery questions, in their one file: an AF_INET datagram socket bound to the card's address and a port the kernel
-	// picks, sending one constant message (searchMessage) to one address written in the call (239.255.255.250:1900), never read
+	// picks, sending the constant questions of askTable, each to the address written in its call, never read
 	askerFile = filepath.Join("capture", "asker_linux.go")
 	askerUnix = []string{"Socket", "AF_INET", "SOCK_DGRAM", "SOCK_CLOEXEC", "SetsockoptInt", "SOL_SOCKET", "SO_RCVBUF", "Bind",
 		"SockaddrInet4", "IPMreqn", "SetsockoptIPMreqn", "IPPROTO_IP", "IP_MULTICAST_IF", "IP_MULTICAST_TTL", "IP_MULTICAST_LOOP",
@@ -189,12 +190,13 @@ func transmitProblems(name string, af *ast.File) (problems []string, membership,
 			bad("%s uses os.NewFile: a descriptor must not become a writable file", name)
 		}
 	}
-	// The one send, in the query socket's file: unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr:
-	// [4]byte{239, 255, 255, 250}}), word for word; the selector of that call is the only Sendto allowed anywhere (a method value,
-	// send := unix.Sendto, is another selector and is refused). The query socket sets TTL 1 and no loopback, with literals.
+	// The sends, in the query socket's file: one unix.Sendto per row of askTable, word for word, each row once:
+	// unix.Sendto(fd, <the row's message>, 0, &unix.SockaddrInet4{Port: <port>, Addr: [4]byte{<group>}}); these selectors are the
+	// only Sendto allowed anywhere (a method value, send := unix.Sendto, is another selector and is refused). The query socket
+	// sets TTL 1 and no loopback, with literals.
 	allowed := map[*ast.SelectorExpr]bool{}
 	if name == askerFile {
-		sends := 0
+		sent := map[string]int{}
 		ast.Inspect(af, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok {
@@ -206,13 +208,13 @@ func transmitProblems(name string, af *ast.File) (problems []string, membership,
 			}
 			switch se.Sel.Name {
 			case "Sendto":
-				sends++
-				if len(call.Args) == 4 && isByteConversionOf(call.Args[1], "searchMessage") && isLit(call.Args[2], "0") && isTheGroupAddress(call.Args[3]) {
-					allowed[se] = true
-					asker = true
-				} else {
-					bad("%s sends something other than []byte(searchMessage) to 239.255.255.250:1900", name)
+				row, ok := askRowOf(call)
+				if !ok {
+					bad("%s sends something that is not a row of the question table %v", name, askTable)
+					break
 				}
+				sent[row]++
+				allowed[se] = true
 			case "SetsockoptInt":
 				if len(call.Args) == 4 {
 					if opt, ok := call.Args[2].(*ast.SelectorExpr); ok &&
@@ -223,8 +225,14 @@ func transmitProblems(name string, af *ast.File) (problems []string, membership,
 			}
 			return true
 		})
-		if sends > 1 {
-			bad("%s has %d sends: one is allowed", name, sends)
+		for row, n := range sent {
+			if n > 1 {
+				bad("%s sends %s %d times: one call per question", name, row, n)
+			}
+		}
+		asker = len(sent) == len(askTable)
+		if len(sent) > 0 && !asker {
+			bad("%s sends %d of the %d questions of the table: update the table and the contract together", name, len(sent), len(askTable))
 		}
 	}
 	setTTL, setLoop := false, false
@@ -258,7 +266,7 @@ func transmitProblems(name string, af *ast.File) (problems []string, membership,
 			}
 		}
 		if mutatesProtected(n) {
-			bad("%s changes the discovery group or the question at run time", name)
+			bad("%s changes the discovery group or a question at run time", name)
 		}
 		return true
 	})
@@ -282,8 +290,54 @@ func isByteConversionOf(e ast.Expr, name string) bool {
 	return ok && at.Len == nil && isIdent(at.Elt, "byte")
 }
 
-// isTheGroupAddress reports whether e is &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}, nothing more.
-func isTheGroupAddress(e ast.Expr) bool {
+// askRow is one discovery question: the constant sent, whether it is sent as a Probe (stamp(constant, id): the constant with only
+// its eight-character ID slot replaced by hex digits, TestQuestionBytes) or as is ([]byte(constant)), and its destination.
+type askRow struct {
+	probe bool
+	port  string
+	addr  [4]string
+}
+
+// askTable is every datagram the module may send (INV-1): the SSDP search and the three WS-Discovery Probes to the discovery group,
+// the mDNS question to the mDNS group. Nothing else, to nowhere else.
+var askTable = map[string]askRow{
+	"searchMessage":      {false, "1900", [4]string{"239", "255", "255", "250"}},
+	"probeMessage":       {true, "3702", [4]string{"239", "255", "255", "250"}},
+	"probeDeviceMessage": {true, "3702", [4]string{"239", "255", "255", "250"}},
+	"probeONVIFMessage":  {true, "3702", [4]string{"239", "255", "255", "250"}},
+	"mdnsMessage":        {false, "5353", [4]string{"224", "0", "0", "251"}},
+}
+
+// askRowOf names the row of askTable a unix.Sendto call sends, word for word: unix.Sendto(fd, msg, 0, &unix.SockaddrInet4{Port:
+// p, Addr: [4]byte{a, b, c, d}}) with msg []byte(constant) or stamp(constant, id) as the row says, and the row's port and address.
+func askRowOf(call *ast.CallExpr) (string, bool) {
+	if len(call.Args) != 4 || !isLit(call.Args[2], "0") {
+		return "", false
+	}
+	name, probe := "", false
+	if m, ok := call.Args[1].(*ast.CallExpr); ok && isIdent(m.Fun, "stamp") && len(m.Args) == 2 {
+		id, ok1 := m.Args[0].(*ast.Ident)
+		_, ok2 := m.Args[1].(*ast.Ident)
+		if !ok1 || !ok2 {
+			return "", false
+		}
+		name, probe = id.Name, true
+	} else {
+		for c := range askTable {
+			if isByteConversionOf(call.Args[1], c) {
+				name = c
+			}
+		}
+	}
+	row, ok := askTable[name]
+	if !ok || row.probe != probe || !isAddress(call.Args[3], row.port, row.addr) {
+		return "", false
+	}
+	return name, true
+}
+
+// isAddress reports whether e is &unix.SockaddrInet4{Port: port, Addr: [4]byte{addr...}}, nothing more.
+func isAddress(e ast.Expr, port string, addr [4]string) bool {
 	u, ok := e.(*ast.UnaryExpr)
 	if !ok || u.Op != token.AND {
 		return false
@@ -295,7 +349,7 @@ func isTheGroupAddress(e ast.Expr) bool {
 	if se, ok := cl.Type.(*ast.SelectorExpr); !ok || se.Sel.Name != "SockaddrInet4" || !isIdent(se.X, "unix") {
 		return false
 	}
-	port, addr := false, false
+	portOK, addrOK := false, false
 	for _, el := range cl.Elts {
 		kv, ok := el.(*ast.KeyValueExpr)
 		if !ok {
@@ -303,23 +357,24 @@ func isTheGroupAddress(e ast.Expr) bool {
 		}
 		switch {
 		case isIdent(kv.Key, "Port"):
-			port = isLit(kv.Value, "1900")
+			portOK = isLit(kv.Value, port)
 		case isIdent(kv.Key, "Addr"):
 			a, ok := kv.Value.(*ast.CompositeLit)
 			if !ok || len(a.Elts) != 4 {
 				return false
 			}
-			addr = true
-			for i, want := range []string{"239", "255", "255", "250"} {
-				addr = addr && isLit(a.Elts[i], want)
+			addrOK = true
+			for i, want := range addr {
+				addrOK = addrOK && isLit(a.Elts[i], want)
 			}
 		}
 	}
-	return port && addr
+	return portOK && addrOK
 }
 
 // protected are the names a run-time change of which would change what the module sends or joins.
-var protected = []string{"discoveryGroup", "searchMessage"}
+var protected = []string{"discoveryGroup", "searchMessage", "probeMessage", "probeDeviceMessage", "probeONVIFMessage", "mdnsMessage",
+	"probeIDSlot", "probeHead", "probeAddr", "stamp"}
 
 // mutatesProtected reports whether n assigns to, increments, takes the address of, or copies into a value rooted at a protected
 // name (discoveryGroup[0] = 10, discoveryGroup := ..., &discoveryGroup, copy(discoveryGroup[:], ...)).
@@ -396,30 +451,57 @@ func isInet4WithoutPort(e ast.Expr) bool {
 	return true
 }
 
-// The one send of the module is the constant question to the group address written in the call, from a port the kernel picks,
-// one hop, no loopback; nothing changes the group or the question at run time.
+// The sends of the module are the constant questions of askTable, each to the group address and port written in its call, once,
+// from a port the kernel picks, one hop, no loopback; nothing changes the group or a question at run time.
 func TestContract_INV1_OnlyTheQuestionIsSent(t *testing.T) {
 	t.Parallel()
 	const head = "package capture\nimport \"golang.org/x/sys/unix\"\n"
 	const opts = "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 1); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"
-	const good = "func s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}) }\n"
+	const (
+		ssdpTo = "&unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}"
+		wsdTo  = "&unix.SockaddrInet4{Port: 3702, Addr: [4]byte{239, 255, 255, 250}}"
+		mdnsTo = "&unix.SockaddrInet4{Port: 5353, Addr: [4]byte{224, 0, 0, 251}}"
+	)
+	send := func(fn, msg, to string) string {
+		return "func " + fn + "(fd int, id [4]byte) error { return unix.Sendto(fd, " + msg + ", 0, " + to + ") }\n"
+	}
+	ssdp := send("s1", "[]byte(searchMessage)", ssdpTo)
+	wsd := send("s2", "stamp(probeMessage, id)", wsdTo)
+	dev := send("s3", "stamp(probeDeviceMessage, id)", wsdTo)
+	onvif := send("s4", "stamp(probeONVIFMessage, id)", wsdTo)
+	mdns := send("s5", "[]byte(mdnsMessage)", mdnsTo)
+	good := ssdp + wsd + dev + onvif + mdns
+	others := wsd + dev + onvif + mdns // every row but the SSDP one
 	run := filepath.Join("capture", "run.go")
 	for name, c := range map[string]struct{ file, src string }{
-		"another message":          {askerFile, head + opts + "func s(fd int) error { return unix.Sendto(fd, []byte(\"x\"), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}) }\n"},
-		"another address":          {askerFile, head + opts + "func s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{10, 0, 0, 1}}) }\n"},
-		"another port":             {askerFile, head + opts + "func s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 22, Addr: [4]byte{239, 255, 255, 250}}) }\n"},
-		"an address in a variable": {askerFile, head + opts + "var to = &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}\nfunc s(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, to) }\n"},
-		"two sends":                {askerFile, head + opts + good + "func t(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}}) }\n"},
-		"a method value":           {askerFile, head + opts + good + "func m(fd int) { send := unix.Sendto; _ = send(fd, []byte(\"x\"), 0, &unix.SockaddrInet4{Port: 22, Addr: [4]byte{10, 0, 0, 1}}) }\n"},
-		"a fixed own port":         {askerFile, head + opts + good + "func b(fd int) error { return unix.Bind(fd, &unix.SockaddrInet4{Port: 1900}) }\n"},
-		"TTL 255":                  {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 255); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"},
-		"loopback on":              {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 1); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 1) }\n"},
-		"TTL not set":              {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"},
-		"a send elsewhere":         {run, head + good},
-		"the group changed":        {run, "package capture\nfunc g() { discoveryGroup[0] = 10 }\n"},
-		"the group shadowed":       {run, "package capture\nfunc g() { discoveryGroup := [4]byte{10, 0, 0, 1}; _ = discoveryGroup }\n"},
-		"the group's address":      {run, "package capture\nfunc g() *[4]byte { return &discoveryGroup }\n"},
-		"the group copied into":    {run, "package capture\nfunc g() { copy(discoveryGroup[:], []byte{10, 0, 0, 1}) }\n"},
+		"another message":                     {askerFile, head + opts + others + send("s1", `[]byte("x")`, ssdpTo)},
+		"another address":                     {askerFile, head + opts + others + send("s1", "[]byte(searchMessage)", "&unix.SockaddrInet4{Port: 1900, Addr: [4]byte{10, 0, 0, 1}}")},
+		"another port":                        {askerFile, head + opts + others + send("s1", "[]byte(searchMessage)", "&unix.SockaddrInet4{Port: 22, Addr: [4]byte{239, 255, 255, 250}}")},
+		"a Probe to the SSDP port":            {askerFile, head + opts + ssdp + send("s2", "stamp(probeMessage, id)", ssdpTo) + dev + onvif + mdns},
+		"a Probe to the mDNS group":           {askerFile, head + opts + ssdp + send("s2", "stamp(probeMessage, id)", "&unix.SockaddrInet4{Port: 3702, Addr: [4]byte{224, 0, 0, 251}}") + dev + onvif + mdns},
+		"mDNS to the discovery group":         {askerFile, head + opts + ssdp + wsd + dev + onvif + send("s5", "[]byte(mdnsMessage)", "&unix.SockaddrInet4{Port: 5353, Addr: [4]byte{239, 255, 255, 250}}")},
+		"mDNS to a device":                    {askerFile, head + opts + ssdp + wsd + dev + onvif + send("s5", "[]byte(mdnsMessage)", "&unix.SockaddrInet4{Port: 5353, Addr: [4]byte{192, 168, 1, 20}}")},
+		"a swapped constant":                  {askerFile, head + opts + ssdp + wsd + dev + onvif + send("s5", "[]byte(searchMessage)", mdnsTo)},
+		"a Probe without its ID":              {askerFile, head + opts + ssdp + send("s2", "[]byte(probeMessage)", wsdTo) + dev + onvif + mdns},
+		"stamp on a message that is no Probe": {askerFile, head + opts + ssdp + wsd + dev + onvif + send("s5", "stamp(mdnsMessage, id)", mdnsTo)},
+		"an ID that is computed":              {askerFile, head + opts + ssdp + send("s2", "stamp(probeMessage, f(id))", wsdTo) + dev + onvif + mdns},
+		"a Probe of another text":             {askerFile, head + opts + ssdp + send("s2", `stamp("<x/>", id)`, wsdTo) + dev + onvif + mdns},
+		"an address in a variable":            {askerFile, head + opts + others + "var to = " + ssdpTo + "\nfunc s1(fd int) error { return unix.Sendto(fd, []byte(searchMessage), 0, to) }\n"},
+		"two sends of one question":           {askerFile, head + opts + good + send("s6", "[]byte(searchMessage)", ssdpTo)},
+		"a question missing":                  {askerFile, head + opts + ssdp + wsd + dev + onvif},
+		"a method value":                      {askerFile, head + opts + good + "func m(fd int) { send := unix.Sendto; _ = send(fd, []byte(\"x\"), 0, &unix.SockaddrInet4{Port: 22, Addr: [4]byte{10, 0, 0, 1}}) }\n"},
+		"a fixed own port":                    {askerFile, head + opts + good + "func b(fd int) error { return unix.Bind(fd, &unix.SockaddrInet4{Port: 1900}) }\n"},
+		"a fixed own port 5353":               {askerFile, head + opts + good + "func b(fd int) error { return unix.Bind(fd, &unix.SockaddrInet4{Port: 5353}) }\n"},
+		"TTL 255":                             {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 255); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"},
+		"loopback on":                         {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_TTL, 1); _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 1) }\n"},
+		"TTL not set":                         {askerFile, head + good + "func o(fd int) { _ = unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_MULTICAST_LOOP, 0) }\n"},
+		"a send elsewhere":                    {run, head + ssdp},
+		"stamp shadowed":                      {askerFile, head + opts + good + "func z() { stamp := func(string, [4]byte) []byte { return nil }; _ = stamp }\n"},
+		"a question shadowed":                 {askerFile, head + opts + good + "func z() { mdnsMessage := \"x\"; _ = mdnsMessage }\n"},
+		"the group changed":                   {run, "package capture\nfunc g() { discoveryGroup[0] = 10 }\n"},
+		"the group shadowed":                  {run, "package capture\nfunc g() { discoveryGroup := [4]byte{10, 0, 0, 1}; _ = discoveryGroup }\n"},
+		"the group's address":                 {run, "package capture\nfunc g() *[4]byte { return &discoveryGroup }\n"},
+		"the group copied into":               {run, "package capture\nfunc g() { copy(discoveryGroup[:], []byte{10, 0, 0, 1}) }\n"},
 	} {
 		af, err := parser.ParseFile(token.NewFileSet(), "x.go", c.src, 0)
 		if err != nil {
@@ -551,10 +633,10 @@ func (g *groupRec) openAsker(card string, addr netip.Addr) (capture.Asker, error
 
 type recAsker struct{ g *groupRec }
 
-func (recAsker) Port() uint16    { return 50123 }
-func (recAsker) Ask() error      { return nil }
-func (a recAsker) Close() error  { a.g.mu.Lock(); a.g.open--; a.g.mu.Unlock(); return nil }
-func (m recMember) Close() error { m.g.mu.Lock(); m.g.open--; m.g.mu.Unlock(); return nil }
+func (recAsker) Port() uint16                                { return 50123 }
+func (recAsker) Ask(capture.Question, capture.ProbeID) error { return nil }
+func (a recAsker) Close() error                              { a.g.mu.Lock(); a.g.open--; a.g.mu.Unlock(); return nil }
+func (m recMember) Close() error                             { m.g.mu.Lock(); m.g.open--; m.g.mu.Unlock(); return nil }
 
 func (g *groupRec) cards() []string { g.mu.Lock(); defer g.mu.Unlock(); return slices.Clone(g.joined) }
 func (g *groupRec) held() int       { g.mu.Lock(); defer g.mu.Unlock(); return g.open }

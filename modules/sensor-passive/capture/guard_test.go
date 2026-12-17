@@ -121,7 +121,7 @@ func TestSpanCardEnslavedAfterTheJoinEndsDiscovery(t *testing.T) {
 	r.lastAsk = time.Time{}
 	r.disc.askerSince = r.clock().Add(-time.Hour)
 	r.dmu.Unlock()
-	a := r.askOnce(ctx, nil)
+	a := r.askPass(ctx, nil, askPasses[0])
 	if a != nil || len(f.times(time.Now())) != 0 {
 		t.Errorf("a question was sent through br0 over the SPAN card (%d asks)", len(f.times(time.Now())))
 	}
@@ -558,5 +558,31 @@ func TestOwnAddressesKeepANonCardLinkThatHoldsALanAddress(t *testing.T) {
 		if o.AssetHint.MAC == shimMAC || (o.AssetHint.IP.IsValid() && o.AssetHint.IP.String() == "192.168.1.200") {
 			t.Errorf("the shim made an observation: %+v", o)
 		}
+	}
+}
+
+// The guard is asked before every datagram of a pass, not once per pass: a SPAN card enslaved between two datagrams stops the
+// rest, and the membership and the query socket end.
+func TestGuardIsAskedBeforeEveryQuestion(t *testing.T) {
+	t.Parallel()
+	span := card("eno2", "")
+	br := routed(kinded(card("br0", "192.168.1.10/24"), linkclass.Bridge, "", true), 100)
+	links := &fakeLinks{}
+	r, g, f := guardRunner(t, []Interface{span, br}, links, Settings{Interface: "eno2", Span: true})
+	ctx := t.Context()
+	r.tendDiscovery(ctx)
+	f.onAsk = func(Question) error { // the first datagram goes, then the SPAN card is enslaved to br0
+		links.set(func(l *fakeLinks) { l.chains = map[string][]string{"br0": {"eno2"}} })
+		return nil
+	}
+	r.dmu.Lock()
+	r.disc.askerSince = r.clock().Add(-time.Hour)
+	r.dmu.Unlock()
+	r.askPass(ctx, nil, askPasses[0])
+	if qs, _ := f.questions(); !slices.Equal(qs, []Question{QSSDP}) {
+		t.Errorf("asked %v after the SPAN card was enslaved, want only the first question", qs)
+	}
+	if _, open, _ := f.state(); open != 0 || g.members() != 0 {
+		t.Errorf("query sockets open %d, memberships %d after the guard refused", open, g.members())
 	}
 }

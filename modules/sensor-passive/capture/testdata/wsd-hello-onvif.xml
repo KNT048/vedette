@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl">
+	<s:Header>
+		<a:MessageID>urn:uuid:9c3b1f52-6a0e-4c7d-b2a1-3d5e7f901a2b</a:MessageID>
+		<a:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To>
+		<a:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/Hello</a:Action>
+		<d:AppSequence InstanceId="1" MessageNumber="1"/>
+	</s:Header>
+	<s:Body>
+		<d:Hello>
+			<a:EndpointReference>
+				<a:Address>urn:uuid:11223344-5566-4788-99aa-bbccddeeff00</a:Address>
+			</a:EndpointReference>
+			<d:Types>dn:NetworkVideoTransmitter</d:Types>
+			<d:Scopes>onvif://www.onvif.org/type/video_encoder onvif://www.onvif.org/hardware/DFI6256TE onvif://www.onvif.org/name/Camera onvif://www.onvif.org/Profile/Streaming</d:Scopes>
+			<d:XAddrs>http://198.51.100.20/onvif/device_service</d:XAddrs>
+			<d:MetadataVersion>1</d:MetadataVersion>
+		</d:Hello>
+	</s:Body>
+</s:Envelope>

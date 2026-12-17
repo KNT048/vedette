@@ -200,3 +200,41 @@ func TestFirmware_ScopeKeepsTheModelsRows(t *testing.T) {
 		t.Error("a scope of a firmware line is not empty")
 	}
 }
+
+// A list may write the maker with a company word the device's brand lacks ("prosoft-technology" for "prosoft"): its entries are the line's
+// candidates all the same.
+func TestFirmware_MakerWrittenWithACompanyWord(t *testing.T) {
+	t.Parallel()
+	a := fwDevice("Prosoft", "prosoft", "ICX35-HWC", "", "", "1.2")
+	a.SNMPOS = "Prosoft ICX35-HWC firmware 1.2" // the device's own answer to the box's SNMP read: no card is needed
+	row := Affected{CPE: "cpe:2.3:o:prosoft-technology:icx35-hwc_firmware:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "1.3"}}
+	if got, _ := fwCVEs(t, a, fwVuln("CVE-2017-0235", row)); len(got) != 1 {
+		t.Errorf("findings %v, want 1", got)
+	}
+}
+
+// A notation of letters and numbers the generic comparison does not read is compared by its numbers when both versions carry the same
+// codes (one train); another train's code is no number, and the row says nothing.
+func TestFirmware_TrainCodesAreNamesNotNumbers(t *testing.T) {
+	t.Parallel()
+	phone := func(ver string) Asset {
+		a := fwDevice("Zyxel", "zyxel", "USG60", gxpMAC, "", ver)
+		a.SNMPOS = "Zyxel USG60 firmware " + ver
+		return a
+	}
+	row := Affected{CPE: "cpe:2.3:o:zyxel:usg60_firmware:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: `5.21\(aazf.10\)c0`}}
+	for _, tc := range []struct {
+		ver  string
+		want int
+	}{
+		{"5.21(AAZF.7)C0", 1},  // the same train, before the fix
+		{"5.21(AAZF.10)C0", 0}, // the fix
+		{"5.21(AAZF.11)C0", 0},
+		{"5.21(ABCD.1)C0", 0}, // another train: no order, no finding
+		{"4.1", 0},            // another notation
+	} {
+		if got, _ := fwCVEs(t, phone(tc.ver), fwVuln("CVE-2023-0010", row)); len(got) != tc.want {
+			t.Errorf("%s: findings %v, want %d", tc.ver, got, tc.want)
+		}
+	}
+}

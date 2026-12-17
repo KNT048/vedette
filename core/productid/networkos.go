@@ -12,11 +12,12 @@ import (
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
 	"github.com/knt048/vedette/content/oui"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
-// The operating systems network gear states about itself (content/catalog/network-os.json: Junos, FortiOS, Cisco IOS XE, IOS XR and
-// IOS, RouterOS, Arista EOS): each is a product of the catalogue, so the OS a device states is a software line like any other, with
-// the product's exploited-list keys and its NVD name.
+// The operating systems network gear states about itself (content/catalog/network-os.json: Junos, FortiOS, Cisco IOS XE, IOS XR, IOS,
+// ASA and NX-OS, RouterOS, Arista EOS): each is a product of the catalogue, so the OS a device states is a software line like any other,
+// with the product's exploited-list keys and its NVD name.
 
 // netOS is one row of network-os.json.
 type netOS struct {
@@ -95,21 +96,35 @@ type Statement struct {
 
 // ReadStatement reads the operating system a network device states (its SNMP system description, or its LLDP, CDP or MNDP
 // announcement, as the inventory records it: "JUNOS 15.1R7.9", "FortiOS 7.0.1", "RouterOS 7.25.2"). ok is false when no row reads it.
-// The first row whose statement matches decides.
+// The first row whose statement matches decides. The version is in the form NVD compares: the cisco-asa scheme restates it ("Cisco
+// ASA 9.16(4)57" gives 9.16.4.57).
 func ReadStatement(text string) (s Statement, ok bool) {
 	if len(text) > maxName {
 		return Statement{}, false
 	}
 	for i, r := range netOSRows {
-		m := r.re.FindStringSubmatch(text)
-		if m == nil {
+		ver, read := r.version(text)
+		if !read {
 			continue
 		}
 		p := cat.byKey[r.key].p
 		p.Display = r.Display
-		return Statement{Product: p, Version: m[1], CardOUIs: r.CardOUIs, row: i, scheme: r.Scheme}, true
+		return Statement{Product: p, Version: ver, CardOUIs: r.CardOUIs, row: i, scheme: r.Scheme}, true
 	}
 	return Statement{}, false
+}
+
+// version is the version text states under row r, in the form NVD compares (the cisco-asa scheme restates it, versionscheme.ASARelease);
+// ok is false when the row does not read it.
+func (r netOS) version(text string) (string, bool) {
+	m := r.re.FindStringSubmatch(text)
+	switch {
+	case m == nil:
+		return "", false
+	case r.Scheme == schemeASA:
+		return versionscheme.ASARelease(m[1])
+	}
+	return m[1], true
 }
 
 // Group names the statements Compare orders against each other and that are one OS: the product ("juniper|junos os"), and for Junos
@@ -153,10 +168,12 @@ func CardVouches(ouis []string, mac string) bool {
 	return ok && slices.ContainsFunc(ouis, func(o string) bool { return strings.EqualFold(o, v) })
 }
 
-// The version schemes of network-os.json (findings networkos.go orders them against NVD the same way).
+// The version schemes of network-os.json (findings networkos.go orders them against NVD the same way). cisco-asa is dotted once the
+// device's "9.16(4)57" is restated as 9.16.4.57.
 const (
 	schemeJunos  = "junos"
 	schemeDotted = "dotted"
+	schemeASA    = "cisco-asa"
 )
 
 // dottedVer is a version the dotted scheme orders: two to four numbers and an optional letter ("17.3.1a", "4.28.6.1M"), after an
@@ -183,7 +200,7 @@ func (s Statement) order() (orderKey, bool) {
 		return n
 	}
 	switch s.scheme {
-	case schemeDotted:
+	case schemeDotted, schemeASA:
 		m := dottedVer.FindStringSubmatch(v)
 		if m == nil {
 			return orderKey{}, false

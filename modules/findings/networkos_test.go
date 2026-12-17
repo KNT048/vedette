@@ -38,6 +38,8 @@ func TestNetworkOS_DataIsValid(t *testing.T) {
 		"Cisco IOS":         {re: regexp.MustCompile(`(?i)^(?:cisco )?ios\b`), not: []string{"cisco|ios xr", "cisco|ios xe software", "cisco|ios xe web ui", "cisco|cisco ios xe web ui"}},
 		"MikroTik RouterOS": {re: regexp.MustCompile(`(?i)\bRouter ?OS\b`)},
 		"Arista EOS":        {re: regexp.MustCompile(`(?i)\beos\b|extensible operating system`)},
+		"Cisco ASA":         {re: regexp.MustCompile(`(?i)\basa\b|adaptive security appliance`)},
+		"Cisco NX-OS":       {re: regexp.MustCompile(`(?i)\bnx-os\b`)},
 	}
 	// card_ouis are organisation names of the IEEE table Vedette ships (a misspelt name would vouch for no card), and only an OS
 	// that hosts no other system behind its management address is a closed platform (networkStated rules other systems out on it).

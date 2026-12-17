@@ -2,8 +2,10 @@
 # /<repository>/demo/: the web interface on its built-in sample data as static files (make demo-build, web/src/demo), read-only and
 # with no backend, so people can try Vedette without installing it. Third-party actions pinned by commit SHA.
 #
-# The demo is always the newest stable release's (a release run: that release; a push to main or a manual run: GitHub's latest
-# release), and the project page is the running ref's, so a change to the page goes live when it reaches main.
+# Both are always built from main as it is now (a pull request: from its own head), never from an older tag: fixes to the demo and
+# the page often land after a release is tagged, and a build of the tag would put the old demo back. The demo still shows the newest
+# release tag main carries as its running version (make demo-build, DEMO_VERSION). So a release, a manual run and a push to main
+# that changes the page or the demo's own code (web/src/demo) all deploy the same thing: the page and the demo of main.
 # Nothing is deployed until the repository variable DEMO_PAGES is "on". To publish:
 #   1. Settings > Pages > Build and deployment > Source: GitHub Actions.
 #   2. Settings > Environments > github-pages > Deployment branches and tags: keep main and add the tag rule v* (a release run
@@ -21,6 +23,7 @@ on:
   push:
     branches: [main]
     paths:
+      - web/src/demo/**
       - site/**
       - docs/images/**
       - scripts/site.sh
@@ -51,38 +54,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the release tags, so the demo shows the release it was built from (make demo-build)
+          # main for a release run too (its event ref is the tag); a pull request builds its own head
+          ref: ${{ github.event_name == 'release' && 'main' || '' }}
+          fetch-depth: 0 # the release tags, so the demo shows the newest release main carries (make demo-build)
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      # The demo's source: this checkout for a release run (its tag) and a pull request, else the newest stable release tag.
-      - name: Choose the demo's release
-        id: demo
-        env:
-          EVENT: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$EVENT" = release ] || [ "$EVENT" = pull_request ]; then
-            echo "dir=." >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # GitHub's latest release: published, neither a draft nor a pre-release (a tag alone may not be released yet)
-          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          [ -n "$tag" ] || { echo "no published release"; exit 1; }
-          git worktree add --detach "$RUNNER_TEMP/demo-src" "$tag"
-          echo "demo of $tag"
-          echo "dir=$RUNNER_TEMP/demo-src" >>"$GITHUB_OUTPUT"
       # Pages serves a project site below /<repository>/; the demo is below /<repository>/demo/.
       - name: Build the demo
         env:
           DEMO_BASE: /${{ github.event.repository.name }}/demo/
-          DIR: ${{ steps.demo.outputs.dir }}
-        run: make -C "$DIR" demo-build DEMO_BASE="$DEMO_BASE"
+        run: make demo-build DEMO_BASE="$DEMO_BASE"
       - name: Put the site together
         env:
           BASE: /${{ github.event.repository.name }}/
-          DIR: ${{ steps.demo.outputs.dir }}
-        run: scripts/site.sh "$BASE" "$DIR/web/dist-demo" "$RUNNER_TEMP/site"
+        run: scripts/site.sh "$BASE" web/dist-demo "$RUNNER_TEMP/site"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name != 'pull_request'
         with:

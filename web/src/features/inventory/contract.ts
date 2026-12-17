@@ -256,10 +256,10 @@ export const DeviceAddress = z.object({
   agent: z.boolean().describe('The address the device\'s agent reports from (an osquery node bound to the device, a Wazuh agent): it cannot be split off (409 agent_address), the agent\'s machine keeps it. Offer Split off on the other addresses only'),
 })
 /** The kinds of text a device says about itself that a suggestion is read from. */
-export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60'])
+export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60', 'httpserver', 'httprealm', 'rtspserver'])
 export const Suggestion = z.object({
   id: SuggestionSource.describe('The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from'),
-  source_kind: SuggestionSource.describe('Where the text came from: sysdescr and sysobjid (the device\'s SNMP answer), mdns, lldp, cdp (what it announced), dhcp60 (its DHCP vendor class). The page says it in words'),
+  source_kind: SuggestionSource.describe('Where the text came from: sysdescr and sysobjid (the device\'s SNMP answer), mdns, lldp, cdp (what it announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page, its video stream and its sign-in prompt said to the box\'s own scan). The page says it in words'),
   heard_at: dt.describe('When the text was heard; never older than 30 days'),
   certainty: z.number().min(0).max(1).describe('How sure the fingerprint is; the page says "Possibly" under 0.9'),
   vendor: z.string().max(200).optional().describe('Confirm sends it as PATCH vendor (INV-66); only present where no person and no source states the maker'),
@@ -267,6 +267,7 @@ export const Suggestion = z.object({
   os_confirmable: z.boolean().optional().describe('The OS names a version, so Confirm can send it. A family alone ("Linux") is true but shown as information: saved as a person\'s OS it would replace what the device itself states later (INV-41)'),
   os: z.string().max(200).optional().describe('The system the text names, with its version when it gives one. Confirm sends it as PATCH os, exactly as the OS editor does (INV-41); only present where no person and no source states the OS'),
   type: z.string().max(40).optional().describe('A device type id ("printer"), read from what the text says of the hardware only; Confirm sends it as PATCH kind, as the type editor does; only present while the device has no type'),
+  family: z.string().max(200).optional().describe('The product line the text names ("FortiGate"), shown as "Product line": information only, never sent by Confirm; left out when the device\'s maker, model or system already names it'),
 }).describe('What the texts the device said read as, for a person to confirm (INV-65). Nothing about the device has changed')
 export const RecogSwitch = z.object({ enabled: z.boolean().describe('Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once') })
 export const DeviceDetail = z.object({

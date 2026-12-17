@@ -164,4 +164,26 @@ describe('a suggestion on the device page', () => {
     expect(within(c).getByRole('button', { name: 'Confirm suggestion' })).toBeEnabled()
     expect(within(c).getByRole('button', { name: 'Not this' })).toBeEnabled()
   })
+
+  it('the product line and the scan texts: information with no tick, a source in words, Confirm sends nothing of the line', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    suggest(snmp({ os: undefined, os_confirmable: undefined, type: undefined, vendor: 'Brother', source_kind: 'httpserver', id: 'httpserver', family: 'HL series', certainty: 0.8 }))
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const c = await card('httpserver')
+    expect(c).toHaveTextContent(/From the web page's own reply \(its Server line\), heard 2 days ago\./)
+    expect(within(c).getByTestId('suggestion-family')).toHaveTextContent('Product line')
+    expect(within(c).getByTestId('suggestion-family')).toHaveTextContent('HL series')
+    expect(within(c).queryByRole('checkbox', { name: /product line/i })).toBeNull()
+    expect(c).not.toHaveTextContent('A system without a version')
+  })
+
+  it('a product line alone has nothing to confirm', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    suggest(snmp({ os: undefined, os_confirmable: undefined, type: undefined, source_kind: 'sysobjid', id: 'sysobjid', family: 'FortiGate', certainty: 0.9 }))
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const c = await card('sysobjid')
+    expect(c).toHaveTextContent('Likely')
+    expect(within(c).queryByRole('button', { name: 'Confirm suggestion' })).toBeNull()
+    expect(within(c).getByRole('button', { name: 'Not this' })).toBeEnabled()
+  })
 })

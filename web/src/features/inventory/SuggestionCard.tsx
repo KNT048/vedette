@@ -15,7 +15,7 @@ import { useDeviceAction } from './api'
 import { focusResult, type IdentityOutcome } from './identityOutcome'
 import type { DeviceDetail, Suggestion } from './types'
 
-type Field = 'vendor' | 'model' | 'os' | 'type'
+type Field = 'vendor' | 'model' | 'os' | 'type' | 'family'
 type Edit = 'os' | 'kind' | 'vendor' | 'model'
 
 /** What the texts a device said about itself read as (INV-65): "Likely: ..." with where it was heard, for a person to confirm. Nothing
@@ -44,6 +44,8 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
     ...(s.vendor ? [{ key: 'vendor' as const, label: t('suggestion.field.vendor'), value: s.vendor, confirmable: true }] : []),
     ...(s.model ? [{ key: 'model' as const, label: t('suggestion.field.model'), value: s.model, confirmable: true }] : []),
     ...(s.type ? [{ key: 'type' as const, label: t('suggestion.field.type'), value: kindLabel(s.type), confirmable: true }] : []),
+    // the product line is information: it has no tick, and Confirm never sends it
+    ...(s.family ? [{ key: 'family' as const, label: t('suggestion.field.family'), value: s.family, confirmable: false }] : []),
   ]
   const [off, setOff] = useState<Field[]>([]) // the fields the person unticked
   const chosen = facts.filter((f) => f.confirmable && !off.includes(f.key))
@@ -66,9 +68,9 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
   })
   const busy = confirm.isPending || dismiss.isPending
   const sure = s.certainty >= 0.9
-  const editField = (f: Field): Edit => (f === 'type' ? 'kind' : f)
+  const editField = (f: Field): Edit => (f === 'type' ? 'kind' : f === 'family' ? 'model' : f)
   const editable = chosen[0] ?? facts.find((f) => f.confirmable)
-  const hasInfoOnly = facts.some((f) => !f.confirmable)
+  const hasInfoOnly = facts.some((f) => !f.confirmable && f.key === 'os')
   const id = `suggestion-${s.id}`
   return (
     <section role="group" aria-label={t('suggestion.label')} data-testid={id} className="grid gap-2 rounded-md bg-subtle p-3">

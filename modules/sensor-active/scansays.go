@@ -25,9 +25,28 @@ const (
 
 var (
 	hexEscapeRE = regexp.MustCompile(`\\x([0-9A-Fa-f]{2})`)
-	// realmRE reads the challenge http-auth prints: a scheme and its realm, quoted or not.
-	realmRE = regexp.MustCompile(`(?i)\b(Basic|Digest)\s+realm\s*=\s*(?:"([^"]{1,120})"|([^\s,"]{1,120}))`)
+	// challengeRE is one challenge line of http-auth's output: a scheme, then "name=value" pairs separated by spaces, the quotes of the
+	// header already taken off by nmap's parser (so a value can hold spaces: "realm=Camera 1 opaque=xyz"), in no fixed order.
+	challengeRE  = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_-]{0,19})(?:\s+(.*))?$`)
+	paramStartRE = regexp.MustCompile(`(?:^|\s)([A-Za-z][A-Za-z0-9_-]{0,31})=`)
 )
+
+// realmOf is the realm of one challenge line's parameters ("qop=auth realm=Camera 1 opaque=xyz" -> "Camera 1"): the text after
+// "realm=" up to the next "name=" word or the end of the line. "" when there is none, or it is empty or too long.
+func realmOf(params string) string {
+	idx := paramStartRE.FindAllStringSubmatchIndex(params, -1)
+	for i, m := range idx {
+		if params[m[2]:m[3]] != "realm" {
+			continue
+		}
+		end := len(params)
+		if i+1 < len(idx) {
+			end = idx[i+1][0]
+		}
+		return strings.TrimSpace(params[m[1]:end])
+	}
+	return ""
+}
 
 // unescapeScript turns the \xNN escapes fingerprint-strings prints for a non-printable byte back into the byte; false when the result
 // is not text (invalid UTF-8 or a control character), which is then not a Server line to read.
@@ -93,9 +112,16 @@ func realmTexts(h host, port int) []string {
 		if sc.port != port || sc.id != "http-auth" {
 			continue
 		}
-		for _, m := range realmRE.FindAllStringSubmatch(sc.output, 4) {
-			realm := m[2] + m[3]
-			if realm != "" {
+		for line := range strings.Lines(sc.output) {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "HTTP/") {
+				continue // the status line
+			}
+			m := challengeRE.FindStringSubmatch(line)
+			if m == nil {
+				continue
+			}
+			if realm := realmOf(m[2]); realm != "" && len(realm) <= 120 && !strings.ContainsAny(realm, `"\`) && len(out) < 4 {
 				out = append(out, m[1]+` realm="`+realm+`"`)
 			}
 		}
@@ -112,6 +138,9 @@ func scanSaysOf(asset string, h host, at time.Time) []observe.Says {
 		out = append(out, observe.Says{Role: observe.SaysFromScan, Kind: k, Device: asset, Text: t, HeardAt: at})
 	}
 	var web, stream, realms []string
+	ran := func(port int, ids ...string) bool { // a script of the web ports ran on it: its portrule took the port for a web port
+		return slices.ContainsFunc(h.scripts, func(sc nseScript) bool { return sc.port == port && slices.Contains(ids, sc.id) })
+	}
 	for _, p := range h.ports {
 		if p.proto != "tcp" {
 			continue
@@ -120,7 +149,7 @@ func scanSaysOf(asset string, h host, at time.Time) []observe.Says {
 		switch {
 		case name == "rtsp":
 			stream = append(stream, serverLines(h, p.number)...)
-		case strings.HasPrefix(name, "http") || name == "https" || name == "upnp" || name == "ipp":
+		case strings.HasPrefix(name, "http") || name == "upnp" || name == "ipp" || ran(p.number, "http-server-header", "http-auth"):
 			web = append(web, serverLines(h, p.number)...)
 			realms = append(realms, realmTexts(h, p.number)...)
 		}

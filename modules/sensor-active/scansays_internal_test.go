@@ -2,6 +2,7 @@ package sensoractive
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ const scanXML = `<?xml version="1.0"?><nmaprun scanner="nmap" args="x" start="1"
 <ports>
 <port protocol="tcp" portid="80"><state state="open"/><service name="http" product="Embedthis-Appweb" version="3.2.3" method="probed" conf="10"/>
 <script id="http-server-header" output="Zeta/1&#xa;Acme-Cam/1.2.3.4&#xa;&lt;empty&gt;&#xa;Acme-Cam/1.2.3.4"/>
-<script id="http-auth" output="&#xa;  HTTP/1.1 401 Unauthorized&#xa;    Basic realm=DCS-930L&#xa;    Digest realm=&quot;Camera 1&quot;, qop=&quot;auth&quot;"/></port>
+<script id="http-auth" output="&#xa;HTTP/1.1 401 Unauthorized&#xd;&#xa;  Digest qop=auth realm=Camera 1 opaque=xyz nonce=abc123 algorithm=MD5&#xa;  Basic realm=Camera 1&#xa;"/></port>
 <port protocol="tcp" portid="8080"><state state="open"/><service name="http-proxy" method="table" conf="3"/>
 <script id="fingerprint-strings" output="&#xa;  GetRequest: &#xa;    HTTP/1.1 200 OK&#xa;    Server: Mini\x20Web/2.0 (A\xc3\xa9)&#xa;    Content-Length: 0"/></port>
 <port protocol="tcp" portid="554"><state state="open"/><service name="rtsp" method="table" conf="3"/>
@@ -46,7 +47,7 @@ func TestScanSaysOf(t *testing.T) {
 	}
 	// two distinct Server lines of the device's web ports (sorted: "<empty>" is nothing, a repeated line once), the stream's, the prompts
 	want := []row{{"httpserver", "Acme-Cam/1.2.3.4"}, {"httpserver", "Mini Web/2.0 (Aé)"}, {"rtspserver", "Hipcam RealServer/V1.0"},
-		{"httprealm", `Basic realm="DCS-930L"`}, {"httprealm", `Digest realm="Camera 1"`}}
+		{"httprealm", `Basic realm="Camera 1"`}, {"httprealm", `Digest realm="Camera 1"`}}
 	if len(rows) != len(want) {
 		t.Fatalf("rows %+v", rows)
 	}
@@ -113,5 +114,35 @@ func TestScanXMLSaysOnly(t *testing.T) {
 		if strings.Contains(s.Display, "Acme-Cam") || strings.Contains(s.Display, "Hipcam") {
 			t.Errorf("a Server line reached a software row: %+v", s)
 		}
+	}
+}
+
+// The output of http-auth as nmap 7.95 prints it (the scan image's script, run against a local server that answered 401 with these
+// challenges): unquoted values that may hold spaces, the parameters in no fixed order, challenges without parameters.
+func TestHTTPAuthOutputOfNmap(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		output string
+		want   []string
+	}{
+		"multi-word basic": {"\nHTTP/1.1 401 Unauthorized\r\n  Basic realm=TP-LINK Wireless N Router WR841N\n", []string{`Basic realm="TP-LINK Wireless N Router WR841N"`}},
+		"digest, realm in the middle": {"\nHTTP/1.1 401 Unauthorized\r\n  Digest qop=auth realm=Camera 1 opaque=xyz nonce=abc123 algorithm=MD5\n  Basic realm=Camera 1\n",
+			[]string{`Basic realm="Camera 1"`, `Digest realm="Camera 1"`}},
+		"negotiate, ntlm, digest, basic": {"\nHTTP/1.1 401 Unauthorized\r\n  Negotiate\n  NTLM\n  Digest charset=utf-8 qop=auth realm=example.com nonce=np9qe4zJBAA algorithm=MD5-sess\n  Basic realm=example.com\n",
+			[]string{`Basic realm="example.com"`, `Digest realm="example.com"`}},
+		"no realm":    {"\nHTTP/1.1 401 Unauthorized\r\n  Negotiate\n  NTLM\n", nil},
+		"no header":   {"\nHTTP/1.1 401 Unauthorized\r\n  Server returned status 401 but no WWW-Authenticate header.\n", nil},
+		"empty realm": {"\nHTTP/1.1 401 Unauthorized\r\n  Basic realm=\n", nil},
+		"realm last":  {"\nHTTP/1.1 401 Unauthorized\r\n  Digest nonce=abc realm=Last One\n", []string{`Digest realm="Last One"`}},
+	} {
+		h := host{scripts: []nseScript{{port: 80, id: "http-auth", output: c.output}}}
+		if got := realmTexts(h, 80); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+	// a web port whose service nmap named from its number table only still counts when a web script ran on it
+	h := host{ports: []portInfo{{number: 8088, proto: "tcp", name: "radan-http"}}, scripts: []nseScript{{port: 8088, id: "http-auth", output: "\nHTTP/1.1 401 Unauthorized\r\n  Basic realm=example.com\n"}}}
+	if got := scanSaysOf("d", h, time.Now()); len(got) != 1 || got[0].Kind != observe.SaysHTTPRealm {
+		t.Errorf("%+v", got)
 	}
 }

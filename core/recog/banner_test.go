@@ -237,3 +237,25 @@ func embeddedPlus(t testing.TB, name, content string) fstest.MapFS {
 	m[name] = &fstest.MapFile{Data: []byte(content)}
 	return m
 }
+
+// A sign-in prompt that is a word every kind of device sends gives nothing: no maker, no type, nothing to confirm. Every prompt that
+// is read states a maker, and a type is read only next to one.
+func TestGenericRealmGivesNothing(t *testing.T) {
+	s := loaded(t)
+	for _, text := range []string{`Basic realm="access"`, `Basic realm="level_15_access"`, `Basic realm="level_15 or view_access"`, `Basic realm="ADSL Modem"`,
+		`Basic realm="Broadband Router"`, `Basic realm="camera"`, `Basic realm="Wireless Access Point"`, `Basic realm="System Setup"`, `Basic realm="the Access Point"`} {
+		if r, ok := s.ReadFile(HTTPWWWAuth, text); ok {
+			t.Errorf("%s gave %+v", text, r)
+		}
+	}
+	for _, fp := range s.Fingerprints(HTTPWWWAuth) {
+		for _, ex := range fp.Examples {
+			if r, ok := s.ReadFile(HTTPWWWAuth, ex.Text); ok && !ex.Negative && r.Vendor == "" {
+				t.Errorf("%q gave %+v without a maker", ex.Text, r)
+			}
+		}
+	}
+	if r, ok := s.ReadFile(HTTPWWWAuth, `Basic realm="DCS-930L"`); !ok || r.Vendor != "D-Link" {
+		t.Errorf("a prompt that names a product is still read: %+v %v", r, ok)
+	}
+}

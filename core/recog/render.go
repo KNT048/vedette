@@ -148,7 +148,8 @@ func Render(m Match) Result {
 	}
 	// The type comes from what the fingerprint says of the hardware only. The device word of an operating system's fingerprint names what
 	// that system usually runs on ("Router" for every Cisco IOS), which is wrong on a Catalyst switch: such a word is no hint.
-	if id, ok := deviceTypes[strings.ToLower(v["hw.device"])]; ok {
+	// a device word alone ("Router", "Modem", "camera") is said by every maker: it is read only next to the maker the text names
+	if id, ok := deviceTypes[strings.ToLower(v["hw.device"])]; ok && r.Vendor != "" {
 		r.Hint = id
 	}
 	return r

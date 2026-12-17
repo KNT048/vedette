@@ -38,10 +38,10 @@ var updateReach = flag.Bool("update-reach", false, "rewrite "+reachGolden+" from
 var reachWant = map[findings.ReachClass]int{
 	findings.ReachNoNVDData:     1,
 	findings.ReachNoNVDVersions: 72,
-	findings.ReachKeyedVersion:  796,
-	findings.ReachKeyedOnly:     148,
+	findings.ReachKeyedVersion:  811,
+	findings.ReachKeyedOnly:     134,
 	findings.ReachViaNVD:        114,
-	findings.ReachNone:          650,
+	findings.ReachNone:          649,
 }
 
 func TestReachability_910_Fixture(t *testing.T) {

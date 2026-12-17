@@ -16,8 +16,8 @@ test('a suggestion from what a device says: shown with its source, confirmed in 
   await expectAccessible(page, 'device suggestion')
   await card.getByRole('button', { name: 'Confirm' }).click()
   await expect(card).toHaveCount(0)
-  await expect(page.getByTestId('device-kind')).toContainText('Switch')
-  await expect(page.getByTestId('result-os')).toContainText('Confirmed: operating system Cisco IOS 15.0(2)SE11, type Switch.')
+  await expect(page.getByTestId('device-kind')).toHaveText('Unknown') // no type was offered: an OS fingerprint's device word is no hint
+  await expect(page.getByTestId('result-os')).toContainText('Confirmed: operating system Cisco IOS 15.0(2)SE11.')
   expect(errors).toEqual([])
 })
 

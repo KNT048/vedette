@@ -265,7 +265,7 @@ export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
 // INV-65 (modules/inventory/recog.go): what the texts a device said read as, offered to a person; nothing about the device changes.
 // The sample data shows one (the unknown device that answers over SNMP); a test puts its own with `suggestionsStore`.
 export const suggestionsStore = collection<Record<string, Suggestion[]>>('inv_suggestions', (): Record<string, Suggestion[]> => (import.meta.env.MODE === 'test' ? {} : {
-  'a-unk02': [{ id: 'sysdescr', source_kind: 'sysdescr', heard_at: daysAgo(2), certainty: 0.85, os: 'Cisco IOS 15.0(2)SE11', type: 'switch' }],
+  'a-unk02': [{ id: 'sysdescr', source_kind: 'sysdescr', heard_at: daysAgo(2), certainty: 0.85, os: 'Cisco IOS 15.0(2)SE11', os_confirmable: true }],
 }), () => ({}))
 const dismissedSuggestions = collection<Record<string, string[]>>('inv_suggestion_dismissed', () => ({}))
 const recogStore = collection<{ enabled: boolean }>('inv_recog', () => ({ enabled: true }))
@@ -283,7 +283,7 @@ function suggestionsOf(a: Asset): Suggestion[] {
   const out: Suggestion[] = []
   for (const s of suggestionsStore.get()[a.id] ?? []) {
     if (dismissed.includes(s.id)) continue
-    const keep: Suggestion = { id: s.id, source_kind: s.source_kind, heard_at: s.heard_at, certainty: s.certainty }
+    const keep: Suggestion = { id: s.id, source_kind: s.source_kind, heard_at: s.heard_at, certainty: s.certainty, ...(s.os ? { os_confirmable: /[0-9]/.test(s.os) } : {}) }
     let any = false
     for (const f of ['vendor', 'model', 'os', 'type'] as const) {
       if (s[f] && !held[f]) { keep[f] = s[f]; any = true; held[f] = true }
@@ -1429,7 +1429,7 @@ export const handlers = [
     const denied = guard('operator'); if (denied) return denied
     const a = find(String(params.id))
     if (!a) return notFound(request)
-    const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string }>(request)
+    const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string; vendor: string; model: string }>(request)
     const done = startOutcome([a.id])
     const patch: Partial<Asset> = {}
     let rematch = false
@@ -1445,6 +1445,22 @@ export const handlers = [
         const best = markCurrent(obsOf(a)).find((o) => o.field === 'os' && o.current)
         patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
         audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
+        rematch = true
+      }
+    }
+    for (const field of ['vendor', 'model'] as const) { // INV-66: a person's maker or model wins over every source; empty clears it
+      const raw = b[field]
+      if (raw === undefined) continue
+      const v = typeof raw === 'string' ? raw.trim() : null
+      if (v === null || v.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(v)) return fail(400, `bad_${field}`, 'The maker and the model are at most 100 characters and cannot contain < or >, control characters or invisible characters.')
+      const had = obsOf(a).filter((o) => o.field === field && o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
+      if (v ? had?.value !== v : !!had) {
+        obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === field && o.source === 'manual')) }))
+        forgetKept(a.id, field)
+        if (v) addObs(a, field, v, 'manual', 1)
+        const best = markCurrent(obsOf(a)).find((o) => o.field === field && o.current)
+        patch[field] = v ? { value: v, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
+        audit(v ? `inventory.set_${field}` : `inventory.clear_${field}`, nameOf(a, a.kind), v)
         rematch = true
       }
     }

@@ -30,6 +30,7 @@ import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
 import { askErrorText, outdatedText } from './agentProgram'
 import { DetectedNotice } from './DetectedNotice'
 import { SuggestionCard } from './SuggestionCard'
+import { IdentityTextDialog, type TextField } from './IdentityText'
 import { LastChange } from './LastChange'
 import { useOutcomeWords } from '@/components/common/ActionResult'
 import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
@@ -133,7 +134,7 @@ function About({ d }: { d: DeviceDetail }) {
   const can = useCan('operator')
   const a = d.asset
   const out = useIdentityOutcome({ id: a.id, name: nameOf(a, kindLabel(a.kind)) })
-  const [editing, setEditing] = useState<'os' | 'kind' | null>(null)
+  const [editing, setEditing] = useState<'os' | 'kind' | TextField | null>(null)
   const [suggested, setSuggested] = useState<string | undefined>() // Edit first on a suggestion: the text the OS dialog opens with
   const row = (label: ReactNode, value: ReactNode, id: string, edit?: ReactNode) => (
     <div className="grid gap-1" key={id}>
@@ -141,7 +142,7 @@ function About({ d }: { d: DeviceDetail }) {
       <dd className="min-w-0 text-sm">{value}{RESULT_ROWS.includes(id) ? <ResultLine out={out} field={id} hidden={editing === id} /> : null}</dd>
     </div>
   )
-  const edit = (field: 'os' | 'kind', label: string) => (can ? <EditButton field={field} label={label} onClick={() => setEditing(field)} /> : undefined)
+  const edit = (field: 'os' | 'kind' | TextField, label: string) => (can ? <EditButton field={field} label={label} onClick={() => setEditing(field)} /> : undefined)
   const osConflict = !!a.os_correction?.disagrees && !!a.os_correction.detected
   const mac = macObs(d)
   return (
@@ -149,8 +150,8 @@ function About({ d }: { d: DeviceDetail }) {
       <SuggestionCard d={d} out={out} onEdit={(field, text) => { setSuggested(text); setEditing(field) }} />
       <dl className="grid gap-3.5">
         {row(t('detail.kind'), <KindField d={d} out={out} />, 'kind', edit('kind', t('identity.editKind')))}
-        {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" out={out} /></>, 'vendor')}
-        {row(t('detail.model'), <><Identity v={a.model} /><DetectedNotice d={d} field="model" out={out} /></>, 'model')}
+        {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" out={out} /></>, 'vendor', edit('vendor', t('identity.editVendor')))}
+        {row(t('detail.model'), <><Identity v={a.model} /><DetectedNotice d={d} field="model" out={out} /></>, 'model', edit('model', t('identity.editModel')))}
         {row(t('detail.os'), <><OsValue d={d} out={out} can={can} />{osConflict ? null : <DetectedNotice d={d} field="os" out={out} />}</>, 'os', edit('os', t('identity.editOs')))}
         {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" out={out} /></>, 'hostname')}
         {row(t('detail.mac'), <>
@@ -164,7 +165,8 @@ function About({ d }: { d: DeviceDetail }) {
       </dl>
       {can ? <>
         <OsDialog d={d} out={out} suggested={suggested} open={editing === 'os'} onOpenChange={(v) => { setEditing(v ? 'os' : null); if (!v) setSuggested(undefined) }} />
-        <KindDialog d={d} out={out} open={editing === 'kind'} onOpenChange={(v) => setEditing(v ? 'kind' : null)} />
+        <KindDialog d={d} out={out} suggested={suggested} open={editing === 'kind'} onOpenChange={(v) => { setEditing(v ? 'kind' : null); if (!v) setSuggested(undefined) }} />
+        {(['vendor', 'model'] as const).map((f) => <IdentityTextDialog key={f} d={d} out={out} field={f} suggested={suggested} open={editing === f} onOpenChange={(v) => { setEditing(v ? f : null); if (!v) setSuggested(undefined) }} />)}
       </> : null}
     </Card>
   )

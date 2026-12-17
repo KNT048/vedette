@@ -143,7 +143,7 @@ export function OsValue({ d, out, can }: { d: DeviceDetail; out: IdentityOutcome
 }
 
 /** The result of this dialog's save, for its footer: what the box answered the save did. */
-function useSaved(out: IdentityOutcome) {
+export function useSaved(out: IdentityOutcome) {
   const { t } = useTranslation('inventory')
   const words = useIdentityWords(out)
   const [seq, setSeq] = useState<number | null>(null)
@@ -313,19 +313,20 @@ type KindChoice = 'detected' | 'other' | `read:${string}`
 /** Edit the type: a type a source read, or another from the list; "What Vedette detects" only where the API can drop the person's type
  *  (a trusted source reads another one, INV-47). Otherwise a type a person picks stays until they pick another, and the dialog says so.
  *  Saving the type in use sends nothing, and "unknown" is never a person's type. */
-export function KindDialog({ d, out, open, onOpenChange }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void }) {
-  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <KindForm d={d} out={out} onClose={() => onOpenChange(false)} /> : null}</Dialog>
+/** `suggested`: Edit first on a suggestion (INV-65): the dialog opens on another type with the suggested one picked. */
+export function KindDialog({ d, out, open, onOpenChange, suggested }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void; suggested?: string }) {
+  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <KindForm d={d} out={out} suggested={suggested} onClose={() => onOpenChange(false)} /> : null}</Dialog>
 }
 
-function KindForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void }) {
+function KindForm({ d, out, onClose, suggested }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void; suggested?: string }) {
   const { t } = useTranslation('inventory')
   const id = useId()
   const a = d.asset
   const [diff] = useState(() => d.detected_differs.find((x) => x.field === 'kind'))
   const [reads] = useState(() => readingsOf(d.observations, 'kind').filter((o) => o.value !== 'unknown' && (!diff || o.value !== diff.detected)))
   const fromSource = a.kind_source !== 'manual' && reads.some((o) => o.value === a.kind)
-  const [choice, setChoice] = useState<KindChoice>(fromSource ? `read:${a.kind}` : 'other')
-  const [kind, setKind] = useState<AssetKind | ''>(a.kind === 'unknown' ? '' : a.kind)
+  const [choice, setChoice] = useState<KindChoice>(!suggested && fromSource ? `read:${a.kind}` : 'other')
+  const [kind, setKind] = useState<AssetKind | ''>(suggested && d.kinds.includes(suggested as AssetKind) ? (suggested as AssetKind) : a.kind === 'unknown' ? '' : a.kind)
   const done = useSaved(out)
   const path = `/inventory/devices/${encodeURIComponent(a.id)}`
   const save = useMutation({

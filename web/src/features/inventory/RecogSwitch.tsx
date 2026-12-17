@@ -20,7 +20,9 @@ export function RecogSwitch() {
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['inventory', 'recog'] }), qc.invalidateQueries({ queryKey: ['inventory', 'device'] })]),
     onError: (e) => toast.error(errorText(e)),
   })
-  if (!on || !q.data) return null
+  if (!on) return null
+  if (q.isError) return <p role="alert" className="text-meta text-danger">{t('suggestion.switchError')}</p>
+  if (!q.data) return null
   return (
     <div className="flex items-center gap-2 text-sm">
       <Switch id="inventory-recog" checked={q.data.enabled} disabled={!admin} pending={save.isPending} failed={save.isError} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })}

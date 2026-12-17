@@ -125,6 +125,7 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(note.bodyInfo).toBe(plain(md!))
     expect(note.bodyInfo).toContain('never part of the data export')
     expect(note.bodyInfo).toContain('Nothing is sent anywhere')
+    expect(note.bodyInfo).toContain('is part of the data export: none of that changes')
   })
   it('PRIVACY.md has container-only rows only for the flows the page swaps', () => expect([...containerRows.keys()]).toEqual([6, 10]))
   it.each([...rows.keys()])('flow %i names every host of its "Where to" cell', (id) => {

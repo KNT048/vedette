@@ -190,4 +190,4 @@
 ## Modifying: the networks as a gate (`allowed`, `sweepAllowed`, `sweepSpec`, `probe`, `settingsChangedFor`; INV-1, INV-2)
 - **Every device scan with no network**: `allowed` must stay switch and commitment only; a device run is held to its device's scope (`Decision.IP`), a sweep batch to the networks.
 - **The schedule's skip words, Scan the LAN now's 409 `no_ranges` (core), the first pass of a new box** read `sweepAllowed`/`ErrNoRanges`.
-
+| The texts handed to the inventory (`says.go` `saysOf`, `storedAnswer`, `cleanSNMPCut`; `sa_snmp_device.answer` carries `cut`) | the inventory's `RecordSays` and the suggestions (inventory INV-65); a new field of the answer is also a new text to hand over, or not. |

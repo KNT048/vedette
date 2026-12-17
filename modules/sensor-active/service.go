@@ -46,6 +46,7 @@ type Config struct {
 	Inventory Inventory
 	Observe   observe.Sink         // the inventory, through core/observe
 	Software  observe.SoftwareSink // the inventory, through core/observe
+	Says      observe.SaysSink     // the inventory's texts devices said (suggestions); nil: an SNMP answer's texts are not kept
 	Services  Services             // the inventory's open ports; nil: the open ports are not recorded
 	Events    Publisher
 	NmapPath  string // absolute path of the OS package's nmap; Health reads it, and the local Prober runs it
@@ -90,6 +91,7 @@ type Service struct {
 	owedTried map[string]bool
 	obs       observe.Sink
 	sw        observe.SoftwareSink
+	says      observe.SaysSink
 	svc       Services // may be nil
 	events    Publisher
 	path      string
@@ -261,7 +263,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Inventory == nil || cfg.Observe == nil || cfg.Software == nil {
 		return nil, errors.New("sensoractive: New needs DB, Inventory, Observe and Software")
 	}
-	s := &Service{pend: map[string]*pending{}, curs: map[string]*running{}, waits: map[string]chan outcome{}, db: cfg.DB, inv: cfg.Inventory, obs: cfg.Observe, sw: cfg.Software, svc: cfg.Services, events: cfg.Events, path: cfg.NmapPath, clock: cfg.Clock, log: cfg.Log, loc: cfg.Location, budget: capture.NewFloodBudgetLimits(sweepNewPerMinute, sweepNewPerHour)}
+	s := &Service{pend: map[string]*pending{}, curs: map[string]*running{}, waits: map[string]chan outcome{}, db: cfg.DB, inv: cfg.Inventory, obs: cfg.Observe, sw: cfg.Software, says: cfg.Says, svc: cfg.Services, events: cfg.Events, path: cfg.NmapPath, clock: cfg.Clock, log: cfg.Log, loc: cfg.Location, budget: capture.NewFloodBudgetLimits(sweepNewPerMinute, sweepNewPerHour)}
 	if s.clock == nil {
 		s.clock = time.Now
 	}

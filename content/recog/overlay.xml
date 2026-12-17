@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Fingerprints of our own, in Recog's format, read before the upstream ones of the same file: one <fingerprints file="..."> element
+  per upstream file (snmp_sysdescr, snmp_sysobjid, mdns_device-info_txt, dhcp_vendor_class). Every fingerprint here carries a
+  positive example (it must match) and a negative one (<example negative="true">: it must not match this fingerprint), checked by
+  `go test ./core/recog`.
+-->
+<overlay>
+</overlay>

@@ -1,0 +1,3 @@
+# Recog fingerprints that are never read, one id per line (file name, colon, first 8 hex digits of the SHA-256 of the
+# fingerprint's pattern; `go test ./core/recog -run TestDenyIDs -v` prints the ids of a file's fingerprints).
+# A line that starts with # is a comment. A release carries this list to every box; the setting recog.enabled stops all reads.

@@ -20,7 +20,7 @@ import type {
   InventorySettings, KeepSeparateInput, MergeField, MergeInput, MergePreview, MergeSide, ObsField, Observation, OsqueryPackage, PossibleSame, RegularScan, SamePairs, Sensor, SettingsInput,
   DeviceSnmp, DeviceSnmpInput, SnmpAnswer, SnmpAuth, SnmpCheckResult, SnmpNotice, SnmpPriv, SnmpReason, SnmpResponse, SnmpVersion,
   DeviceSourceRow, DeviceSourcesView, SoftwareLine, SoftwareName, SplitInput, WazuhConnection, WazuhInput,
-  DeviceState,
+  DeviceState, Suggestion,
 } from './types'
 type ScanScope = NonNullable<DeviceRow['scan_scope']>
 import { KINDS } from './types'
@@ -260,6 +260,37 @@ const OS_READS: Record<string, { value: string; source: ObsSource; confidence: n
 /** What a device of a given hand-entered host name answers over SNMP: `make dev` then shows the notice "Detected host name ...". */
 export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
   'edge-fw': { hostname: 'fw-edge-01', vendor: 'Fortinet', model: 'FortiGate-500E', os: 'FortiOS 7.2.13', kind: 'firewall' },
+}
+
+// INV-65 (modules/inventory/recog.go): what the texts a device said read as, offered to a person; nothing about the device changes.
+// The sample data shows one (the unknown device that answers over SNMP); a test puts its own with `suggestionsStore`.
+export const suggestionsStore = collection<Record<string, Suggestion[]>>('inv_suggestions', (): Record<string, Suggestion[]> => (import.meta.env.MODE === 'test' ? {} : {
+  'a-unk02': [{ id: 'sysdescr', source_kind: 'sysdescr', heard_at: daysAgo(2), certainty: 0.85, os: 'Cisco IOS 15.0(2)SE11', os_confirmable: true }],
+}), () => ({}))
+const dismissedSuggestions = collection<Record<string, string[]>>('inv_suggestion_dismissed', () => ({}))
+const recogStore = collection<{ enabled: boolean }>('inv_recog', () => ({ enabled: true }))
+/** The suggestions of a device: each field only where no person and no source holds a value (nmap's guess and a passive hint are not
+ *  statements), and not dismissed; a kind of text whose every field is held shows none. */
+function suggestionsOf(a: Asset): Suggestion[] {
+  if (!recogStore.get().enabled) return []
+  const list = obsOf(a)
+  const person = list.some((o) => o.field === 'os' && o.source === 'manual')
+  const held = {
+    vendor: !!a.vendor, model: !!a.model, type: a.kind !== 'unknown',
+    os: person || (!!a.os && a.os.source !== 'nmap' && !(a.os.source === 'passive' && !a.os.basis)),
+  }
+  const dismissed = dismissedSuggestions.get()[a.id] ?? []
+  const out: Suggestion[] = []
+  for (const s of suggestionsStore.get()[a.id] ?? []) {
+    if (dismissed.includes(s.id)) continue
+    const keep: Suggestion = { id: s.id, source_kind: s.source_kind, heard_at: s.heard_at, certainty: s.certainty, ...(s.os ? { os_confirmable: /[0-9]/.test(s.os) } : {}) }
+    let any = false
+    for (const f of ['vendor', 'model', 'os', 'type'] as const) {
+      if (s[f] && !held[f]) { keep[f] = s[f]; any = true; held[f] = true }
+    }
+    if (any) out.push(keep)
+  }
+  return out
 }
 
 // INV-47 (modules/inventory/detected.go): a value a person entered wins; a trusted source (agent, SNMP) that reads another one is a difference.
@@ -1229,7 +1260,7 @@ export const handlers = [
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
     const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1398,7 +1429,7 @@ export const handlers = [
     const denied = guard('operator'); if (denied) return denied
     const a = find(String(params.id))
     if (!a) return notFound(request)
-    const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string }>(request)
+    const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string; vendor: string; model: string }>(request)
     const done = startOutcome([a.id])
     const patch: Partial<Asset> = {}
     let rematch = false
@@ -1414,6 +1445,22 @@ export const handlers = [
         const best = markCurrent(obsOf(a)).find((o) => o.field === 'os' && o.current)
         patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
         audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
+        rematch = true
+      }
+    }
+    for (const field of ['vendor', 'model'] as const) { // INV-66: a person's maker or model wins over every source; empty clears it
+      const raw = b[field]
+      if (raw === undefined) continue
+      const v = typeof raw === 'string' ? raw.trim() : null
+      if (v === null || v.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(v)) return fail(400, `bad_${field}`, 'The maker and the model are at most 100 characters and cannot contain < or >, control characters or invisible characters.')
+      const had = obsOf(a).filter((o) => o.field === field && o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
+      if (v ? had?.value !== v : !!had) {
+        obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === field && o.source === 'manual')) }))
+        forgetKept(a.id, field)
+        if (v) addObs(a, field, v, 'manual', 1)
+        const best = markCurrent(obsOf(a)).find((o) => o.field === field && o.current)
+        patch[field] = v ? { value: v, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
+        audit(v ? `inventory.set_${field}` : `inventory.clear_${field}`, nameOf(a, a.kind), v)
         rematch = true
       }
     }
@@ -1518,6 +1565,26 @@ export const handlers = [
     keptStore.update((m) => ({ ...m, [a.id]: [...(m[a.id] ?? []), `${field}\u0000${detected}`] }))
     audit('inventory.keep_entered', nameOf(a, a.kind), `${field}: kept your value, not ${detected}`)
     return HttpResponse.json({ ok: true })
+  }),
+
+  // INV-65: Not this. The suggestion read from one kind of text is dismissed for the device; nothing about the device changes.
+  http.post(`${API}/inventory/devices/:id/suggestions/:kind/dismiss`, ({ params, request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const a = find(String(params.id))
+    if (!a) return notFound(request)
+    const kind = String(params.kind)
+    if (!(suggestionsStore.get()[a.id] ?? []).some((x) => x.id === kind)) return fail(404, 'not_found', 'There is no such suggestion.')
+    dismissedSuggestions.update((m) => ({ ...m, [a.id]: [...new Set([...(m[a.id] ?? []), kind])] }))
+    audit('inventory.suggestion_dismissed', nameOf(a, a.kind), kind)
+    return HttpResponse.json({ ok: true })
+  }),
+  http.get(`${API}/inventory/recog`, () => HttpResponse.json(recogStore.get())),
+  http.put(`${API}/inventory/recog`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ enabled: boolean }>(request)
+    recogStore.set({ enabled: !!b.enabled })
+    audit('inventory.suggestions_switch', '-', b.enabled ? 'on' : 'off')
+    return HttpResponse.json(recogStore.get())
   }),
 
   // Ignore a device that needs no watching (a staff phone), or stop ignoring it (back to To review).

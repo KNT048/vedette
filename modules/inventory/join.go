@@ -336,6 +336,9 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 	if err := joinFloors(ctx, tx, from, into); err != nil { // the guard of announced OS lines: the later refusal, the lower floors
 		return "", err
 	}
+	if err := s.joinSays(ctx, tx, from, into); err != nil { // the texts it said and what was read of them follow it (a suggestion, never a fact)
+		return "", err
+	}
 	for _, q := range []string{
 		`UPDATE inv_asset SET agent_key = NULL, agent_ip = NULL WHERE id = ?2`, // the key is unique: free it before into takes it
 		// what earlier merges into from kept follows it (their readings with them); what from was before them is not into's to get back

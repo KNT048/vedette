@@ -3193,6 +3193,19 @@ func encodeInventoryGetInventoryPossibleSameResponse(response *InventoryGetInven
 	return nil
 }
 
+func encodeInventoryGetInventoryRecogResponse(response *InventoryGetInventoryRecogOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeInventoryGetInventorySensorsResponse(response *InventoryGetInventorySensorsOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -3544,6 +3557,19 @@ func encodeInventoryPostInventoryDevicesIDSplitResponse(response *InventoryPostI
 	return nil
 }
 
+func encodeInventoryPostInventoryDevicesIDSuggestionsKindDismissResponse(response *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeInventoryPostInventoryDevicesIDSuspiciousResponse(response *InventoryPostInventoryDevicesIDSuspiciousOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -3623,6 +3649,19 @@ func encodeInventoryPutInventoryDevicesIDSourcesResponse(response *InventoryPutI
 }
 
 func encodeInventoryPutInventoryNotifyNewResponse(response *InventoryPutInventoryNotifyNewOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeInventoryPutInventoryRecogResponse(response *InventoryPutInventoryRecogOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

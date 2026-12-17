@@ -87,7 +87,7 @@ func newSensorActive(ctx context.Context, d deps, prober sensoractive.Prober, ru
 	if prober == nil { // a nil Prober would make the module start nmap in this process
 		return nil, errors.New("sensor-active needs a Prober")
 	}
-	cfg := sensoractive.Config{Prober: prober, DB: d.DB, Inventory: sensorInventory{inv: d.Inventory, hostNet: d.HostNet}, Observe: d.Inventory, Software: d.Inventory, Services: d.Inventory, Clock: d.Clock, Log: d.Log,
+	cfg := sensoractive.Config{Prober: prober, DB: d.DB, Inventory: sensorInventory{inv: d.Inventory, hostNet: d.HostNet}, Observe: d.Inventory, Software: d.Inventory, Says: d.Inventory, Services: d.Inventory, Clock: d.Clock, Log: d.Log,
 		Location: orgLocation(ctx, d), Secrets: d.Secrets, Audit: d.Audit, // SNMP reads go through the same Dispatcher
 		LocalPrefixes: func(ctx context.Context) []netip.Prefix { return boxNetworks(ctx, d.HostNet) }}
 	if runs != nil { // a nil *run.Manager inside the field would not compare equal to nil; the kinds are registered before the manager starts

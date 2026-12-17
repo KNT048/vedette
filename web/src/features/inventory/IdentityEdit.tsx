@@ -165,8 +165,9 @@ const TYPED = '\u0000typed'
  *  picked from the list (family, then release), or, last, one not in the list typed. The value a person sets is used on every page
  *  and for every finding of the device until they go back; when the device itself states another system, the dialog says so before
  *  the save. */
-export function OsDialog({ d, out, open, onOpenChange }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void }) {
-  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <OsForm d={d} out={out} onClose={() => onOpenChange(false)} /> : null}</Dialog>
+/** `suggested`: Edit first on a suggestion (INV-65): the dialog opens on "another system" with the suggested text typed in. */
+export function OsDialog({ d, out, open, onOpenChange, suggested }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void; suggested?: string }) {
+  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <OsForm d={d} out={out} suggested={suggested} onClose={() => onOpenChange(false)} /> : null}</Dialog>
 }
 
 const badOs = (v: string) => v.length > 200 || /[<>\p{Cc}\p{Cf}]/u.test(v)
@@ -175,7 +176,7 @@ const badOs = (v: string) => v.length > 200 || /[<>\p{Cc}\p{Cf}]/u.test(v)
  *  page, its SIP answer). A scan's fingerprint or a passive hint is not. */
 const ownWord = (o: Observed) => o.source === 'agent' || o.source === 'snmp' || (!!o.basis && o.basis.startsWith('stated'))
 
-function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void }) {
+function OsForm({ d, out, onClose, suggested }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void; suggested?: string }) {
   const { t } = useTranslation('inventory')
   const id = useId()
   // what the dialog offers is read once, when it opens: a read of the device while it is open does not move the choices under the person
@@ -183,13 +184,13 @@ function OsForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; on
   const [detected] = useState(() => (c ? c.detected : d.asset.os))
   const [reads] = useState(() => readingsOf(d.observations, 'os').filter((o) => !detected || !same(o.value, detected.value)))
   const mine = c ? reads.find((o) => same(o.value, c.value)) : undefined
-  const [choice, setChoice] = useState<OsChoice>(!c ? 'detected' : mine ? `read:${mine.value}` : 'mine')
+  const [choice, setChoice] = useState<OsChoice>(suggested ? 'other' : !c ? 'detected' : mine ? `read:${mine.value}` : 'mine')
   // the list starts on the system in use (a person's, else what is detected), so a new release is one pick
   const [start] = useState(() => pickOf(c?.value ?? detected?.value ?? ''))
   const [family, setFamily] = useState(start?.family.id ?? '')
   const [release, setRelease] = useState(start?.family.releases ? start.release : '')
   const [typedRelease, setTypedRelease] = useState(start && !start.family.releases ? start.release : '')
-  const [text, setText] = useState('')
+  const [text, setText] = useState(suggested ?? '')
   const [tried, setTried] = useState(false)
   const done = useSaved(out)
   const path = `/inventory/devices/${encodeURIComponent(d.asset.id)}`
@@ -312,19 +313,20 @@ type KindChoice = 'detected' | 'other' | `read:${string}`
 /** Edit the type: a type a source read, or another from the list; "What Vedette detects" only where the API can drop the person's type
  *  (a trusted source reads another one, INV-47). Otherwise a type a person picks stays until they pick another, and the dialog says so.
  *  Saving the type in use sends nothing, and "unknown" is never a person's type. */
-export function KindDialog({ d, out, open, onOpenChange }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void }) {
-  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <KindForm d={d} out={out} onClose={() => onOpenChange(false)} /> : null}</Dialog>
+/** `suggested`: Edit first on a suggestion (INV-65): the dialog opens on another type with the suggested one picked. */
+export function KindDialog({ d, out, open, onOpenChange, suggested }: { d: DeviceDetail; out: IdentityOutcome; open: boolean; onOpenChange: (v: boolean) => void; suggested?: string }) {
+  return <Dialog open={open} onOpenChange={onOpenChange}>{open ? <KindForm d={d} out={out} suggested={suggested} onClose={() => onOpenChange(false)} /> : null}</Dialog>
 }
 
-function KindForm({ d, out, onClose }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void }) {
+function KindForm({ d, out, onClose, suggested }: { d: DeviceDetail; out: IdentityOutcome; onClose: () => void; suggested?: string }) {
   const { t } = useTranslation('inventory')
   const id = useId()
   const a = d.asset
   const [diff] = useState(() => d.detected_differs.find((x) => x.field === 'kind'))
   const [reads] = useState(() => readingsOf(d.observations, 'kind').filter((o) => o.value !== 'unknown' && (!diff || o.value !== diff.detected)))
   const fromSource = a.kind_source !== 'manual' && reads.some((o) => o.value === a.kind)
-  const [choice, setChoice] = useState<KindChoice>(fromSource ? `read:${a.kind}` : 'other')
-  const [kind, setKind] = useState<AssetKind | ''>(a.kind === 'unknown' ? '' : a.kind)
+  const [choice, setChoice] = useState<KindChoice>(!suggested && fromSource ? `read:${a.kind}` : 'other')
+  const [kind, setKind] = useState<AssetKind | ''>(suggested && d.kinds.includes(suggested as AssetKind) ? (suggested as AssetKind) : a.kind === 'unknown' ? '' : a.kind)
   const done = useSaved(out)
   const path = `/inventory/devices/${encodeURIComponent(a.id)}`
   const save = useMutation({

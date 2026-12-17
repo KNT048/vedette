@@ -358,6 +358,7 @@ func (s *Service) queuePendingOnce(ctx context.Context) error {
 // piece is a run: Tick queues or resumes it and waits for it. Outside a window it runs the first pass of a new box, else nothing.
 func (s *Service) Tick(ctx context.Context) error {
 	s.pruneConsents(ctx) // a queued check a person stopped never ran its Ended: its consent goes here
+	s.handSaysBack(ctx)  // after an upgrade that changed the fingerprint data, the stored SNMP answers are read again once
 	if err := s.queuePendingOnce(ctx); err != nil {
 		return err
 	}

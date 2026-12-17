@@ -18,6 +18,7 @@ export type AlsoSeen = z.infer<typeof C.AlsoSeen>
 export type DeviceDetail = z.infer<typeof C.DeviceDetail>
 export type DeviceState = z.infer<typeof C.DeviceState>
 export type DetectedDiffers = z.infer<typeof C.DetectedDiffers>
+export type Suggestion = z.infer<typeof C.Suggestion>
 export type DetectedField = z.infer<typeof C.DetectedField>
 export type PossibleSame = z.infer<typeof C.PossibleSame>
 export type SamePairs = z.infer<typeof C.SamePairs>

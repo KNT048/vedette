@@ -337,8 +337,13 @@
     "edit": "Edit",
     "editOs": "Edit OS or firmware",
     "editKind": "Edit device type",
+    "editVendor": "Edit maker",
+    "editModel": "Edit model",
     "save": "Save",
     "saved": "Saved.",
+    "vendor": { "title": "Maker", "description": "The company that makes the device. What you enter is used on every page until you go back to what Vedette reads.", "label": "Maker", "saved": "Maker is now {{value}}.", "cleared": "Maker is back to what Vedette reads." },
+    "model": { "title": "Model", "description": "The model of the device. What you enter is shown on every page. The checks of the device use it only while the device does not state a model itself; a model the device states decides them.", "label": "Model", "saved": "Model is now {{value}}.", "cleared": "Model is back to what Vedette reads." },
+    "text": { "bad": "At most 100 characters, without < or > or control characters.", "nowRead": "Vedette reads: {{value}}", "nowMine": "This is the value you set.", "nowNone": "Vedette reads nothing yet.", "clear": "Leave it empty to go back to what Vedette reads." },
     "seen": "seen {{when}}",
     "setByHand": "Set by hand on {{date}}",
     "conflict": "You set {{mine}}; {{theirs}}.",
@@ -1800,5 +1805,42 @@
       "at": "{{ip}}, {{version}}",
       "blocked": "Nothing is sent now: open the device to see why"
     }
+  },
+  "suggestion": {
+    "label": "Suggestion from what the device says about itself",
+    "likely": "Likely",
+    "possibly": "Possibly",
+    "from": "From {{source}}, heard {{when}}.",
+    "source": {
+      "sysdescr": "its SNMP description",
+      "sysobjid": "its SNMP object id",
+      "mdns": "what it announces (mDNS)",
+      "lldp": "its LLDP announcement",
+      "cdp": "its CDP announcement",
+      "dhcp60": "its DHCP request"
+    },
+    "field": {
+      "os": "Operating system",
+      "type": "Type",
+      "vendor": "Maker",
+      "model": "Model"
+    },
+    "what": {
+      "os": "operating system {{value}}",
+      "type": "type {{value}}",
+      "vendor": "maker {{value}}",
+      "model": "model {{value}}"
+    },
+    "note": "Nothing is changed yet. Confirm saves the ticked values ({{what}}) on this device as if you had entered them, and its findings are checked again.",
+    "noteContext": "Shown for your information: there is nothing here to confirm.",
+    "familyOnly": "A system without a version is shown for information only: saved as your OS it would replace what the device itself states later.",
+    "tick": "Confirm the {{field}}",
+    "switchError": "Could not read whether suggestions from what devices say about themselves are on.",
+    "confirm": "Confirm suggestion",
+    "editFirst": "Edit first",
+    "notThis": "Not this",
+    "confirmed": "Confirmed: {{what}}.",
+    "dismissed": "Dismissed. Vedette will not suggest this again for this device.",
+    "switch": "Offer suggestions from what devices say about themselves"
   }
 }

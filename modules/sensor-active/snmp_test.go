@@ -82,12 +82,13 @@ type snmpWorld struct {
 	reader *fakeReader
 	svc    *sa.Service
 	nm     *fakeNmap
+	clock  func() time.Time // the service's clock
 }
 
 // newSNMPWorld is a service with real secrets and audit over the fake inventory: 192.168.10.0/26 in scope, the window open (Monday
 // 02:00 in 01:00-05:00). Devices: the switch .20 (approved), a new device .21 (not approved), a fragile printer .24 after its
 // gentle scan (approved), one set to never .23 (approved), the box .2, a device outside the scope 10.9.9.9 (approved).
-func newSNMPWorld(t *testing.T, reader sa.SNMPReader) *snmpWorld {
+func newSNMPWorld(t *testing.T, reader sa.SNMPReader, tune ...func(*sa.Config)) *snmpWorld {
 	t.Helper()
 	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "sensor-active", FS: sa.Migrations})
 	runViews(t, db)
@@ -120,8 +121,13 @@ func newSNMPWorld(t *testing.T, reader sa.SNMPReader) *snmpWorld {
 	}
 	w.nm = writeFakeNmap(t, fakeOpts{})
 	base, t0 := local(9, 2, 0), time.Now()
-	svc, err := sa.New(sa.Config{DB: db, Inventory: w.inv, Observe: w.sink, Software: w.sink, Services: w.sink, NmapPath: w.nm.path,
-		Clock: func() time.Time { return base.Add(time.Since(t0)) }, Secrets: sec, Audit: audit.New(time.Now), SNMP: reader})
+	w.clock = func() time.Time { return base.Add(time.Since(t0)) }
+	cfg := sa.Config{DB: db, Inventory: w.inv, Observe: w.sink, Software: w.sink, Services: w.sink, NmapPath: w.nm.path,
+		Clock: w.clock, Secrets: sec, Audit: audit.New(time.Now), SNMP: reader}
+	for _, f := range tune {
+		f(&cfg)
+	}
+	svc, err := sa.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

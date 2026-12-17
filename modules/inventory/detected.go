@@ -185,6 +185,12 @@ func keptSet(ctx context.Context, q querier, id string) (map[[2]string]bool, err
 
 // deviceDifferences reads the device's observations and says where a trusted reading differs from a person's value.
 func deviceDifferences(ctx context.Context, q querier, id string) ([]Differs, error) {
+	return deviceDifferencesKept(ctx, q, id, true)
+}
+
+// deviceDifferencesKept is deviceDifferences, with what a person chose to keep counted (the page's notices) or not (matching: a person's
+// "keep mine" never lets a claim stand against the device's own statement).
+func deviceDifferencesKept(ctx context.Context, q querier, id string, honourKept bool) ([]Differs, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, field, value, source, confidence, seen_at FROM inv_observation WHERE asset_id = ?
 		AND NOT (field = 'mac' AND evidence IS ?) AND source <> 'declared'`, id, chassisEvidence)
 	if err != nil {
@@ -202,9 +208,12 @@ func deviceDifferences(ctx context.Context, q querier, id string) ([]Differs, er
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("inventory: read observations: %w", err)
 	}
-	kept, err := keptSet(ctx, q, id)
-	if err != nil {
-		return nil, err
+	var kept map[[2]string]bool
+	if honourKept {
+		var err error
+		if kept, err = keptSet(ctx, q, id); err != nil {
+			return nil, err
+		}
 	}
 	return differences(list, kept), nil
 }

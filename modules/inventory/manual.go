@@ -307,6 +307,8 @@ type Patch struct {
 	Notes       *string
 	Name        *string // the name in Vedette: trimmed; "" clears it, back to the naming rule
 	OS          *string // the person's OS (INV-41): trimmed; "" clears the correction, back to what the sources read
+	Vendor      *string // the person's maker of the device (INV-66): trimmed; "" clears it, back to what the sources read
+	Model       *string // the person's model of the device (INV-66): trimmed; "" clears it, back to what the sources read
 }
 
 // PatchDevice changes the name in Vedette, type, fragile flag, regular-scan override or notes of a device (PRE-4, POST-4).
@@ -329,6 +331,18 @@ func (s *Service) PatchDevice(ctx context.Context, actor, id string, p Patch) er
 			return badRequest("bad_os", badOS)
 		}
 		p.OS = &v
+	}
+	for _, f := range []struct {
+		v    **string
+		code string
+	}{{&p.Vendor, "bad_vendor"}, {&p.Model, "bad_model"}} {
+		if *f.v != nil {
+			v := strings.TrimSpace(**f.v)
+			if v != "" && !personIdentityText(v) {
+				return badRequest(f.code, badIdentity)
+			}
+			*f.v = &v
+		}
 	}
 	if p.RegularScan != nil && !slices.Contains([]string{"follow", "allow", "never"}, *p.RegularScan) {
 		return badRequest("bad_regular_scan", "Regular scans must be: follow type setting, allow or never.")
@@ -383,6 +397,19 @@ func (s *Service) patchTx(ctx context.Context, tx *sql.Tx, o *outbox, actor, id 
 					return err
 				}
 			}
+		}
+		for _, f := range []struct {
+			field string
+			v     *string
+		}{{"vendor", p.Vendor}, {"model", p.Model}} {
+			if f.v == nil {
+				continue
+			}
+			changed, err := s.setIdentityTx(ctx, tx, actor, id, name, f.field, *f.v)
+			if err != nil {
+				return err
+			}
+			match = match || changed // the model feeds hardware and series rules, the maker the device's name and type rules: matched again
 		}
 		if p.RegularScan != nil {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET regular_scan = ? WHERE id = ?`, *p.RegularScan, id); err != nil {

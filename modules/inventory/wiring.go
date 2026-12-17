@@ -196,7 +196,10 @@ type MatchDevice struct {
 	MAC string
 	// ManualOS is the OS a person set on the device (INV-41), "" when none: findings reads it as the platform of every row.
 	ManualOS string
-	Software []MatchSoftware
+	// ModelCorrection names a person's model of the device (INV-66, "op@acme.example set the model to MX480 on 17 Nov 2026"), and when the
+	// device itself states another model the one that decides ("…; the device states EX4300-48T, which decides"); "" when no person set one.
+	ModelCorrection string
+	Software        []MatchSoftware
 	// OSCorrection names a person's corrected OS for the findings history ("it@acme.example set the OS to Alpine Linux 3.23 on 17 Nov
 	// 2026", INV-41); "" when none.
 	OSCorrection string
@@ -230,6 +233,9 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 		return MatchDevice{}, false, fmt.Errorf("inventory: read device OS: %w", err)
 	}
 	d.OS, d.Model, d.MAC = osName.String, model.String, mac.String
+	if err := s.personsModel(ctx, q, id, loc, &d); err != nil {
+		return MatchDevice{}, false, err
+	}
 	if detectedOS != nil {
 		d.OS = *detectedOS
 	}
@@ -1095,4 +1101,29 @@ func (s *Service) LineRefs(ctx context.Context, ids []string) (map[string]LineRe
 		}
 	}
 	return out, nil
+}
+
+// personsModel decides the model matching reads when a person set one (INV-66): where the device states no model (an SNMP answer, an
+// agent, its own LLDP statement) the person's model stands as a model the device has, to add or narrow; where the device's own statement
+// is another model, that statement keeps deciding, whatever the person kept on the page, so a claim nobody verified never hides a finding
+// the device's own model supports. It never becomes SNMPModel, the trusted model of the closing gate.
+func (s *Service) personsModel(ctx context.Context, q querier, id string, loc *time.Location, d *MatchDevice) error {
+	v, at, by, err := manualIdentity(ctx, q, id, "model")
+	if err != nil || v == "" {
+		return err
+	}
+	said := cmp.Or(by, "a person") + " set the model to " + v + " on " + correctionDay(at, loc)
+	diffs, err := deviceDifferencesKept(ctx, q, id, false)
+	if err != nil {
+		return err
+	}
+	for _, x := range diffs {
+		if x.Field == "model" {
+			d.Model = x.Detected
+			d.ModelCorrection = said + "; the device states " + x.Detected + ", which decides"
+			return nil
+		}
+	}
+	d.ModelCorrection = said
+	return nil
 }

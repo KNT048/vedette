@@ -104,6 +104,9 @@ var (
 	modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._/+()-]{0,63}$`)
 	// fortiFirmware is a Fortinet device's entPhysicalSoftwareRev: "FortiGate-1500D v6.4.8,build1914,211117 (GA)".
 	fortiFirmware = regexp.MustCompile(`^(Forti[A-Za-z]{2,12}-[A-Za-z0-9]{1,16}) v([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,3})\b`)
+	// fortinetModel is a Fortinet product's model name: "FortiGate-60F", "FortiWiFi-40F-3G4G", "FortiAP-231G", or the short form of its
+	// object names and ENTITY-MIB "FGT_60F", "FWF_40F", "FAP_231G".
+	fortinetModel = regexp.MustCompile(`^(?:Forti(?:Gate|WiFi|Switch|AP|Analyzer|Manager|Mail|Web|ADC|Authenticator|Sandbox|Extender|Proxy)-[A-Za-z0-9-]{2,20}|F(?:GT|WF|GR|SW|AP)_[A-Z0-9_]{2,20})$`)
 	// routerOSVersion is MIKROTIK-MIB mtxrLicVersion.0: "6.49.10", "7.14rc1", optionally with its channel "(long-term)".
 	routerOSVersion = regexp.MustCompile(`^([0-9]{1,2}\.[0-9]{1,3}(?:\.[0-9]{1,3})?(?:beta[0-9]{1,3}|rc[0-9]{1,3})?)(?: \([a-z -]{1,20}\))?$`)
 )
@@ -176,6 +179,11 @@ func identifySNMP(v sensorlink.SNMPValues) SNMPFacts {
 		}
 	}
 	model, os := capture.ParseSysDesc(f.SysDescr)
+	// A Fortinet device's sysDescr is the description its admin typed (FortiOS "config system snmp sysinfo"), often a site or room
+	// label: one token there is its model only in the shape of a Fortinet model name.
+	if f.Vendor == "Fortinet" && model == f.SysDescr && !fortinetModel.MatchString(model) {
+		model = ""
+	}
 	if class := strings.TrimSpace(v.EntClass); class == "3" || class == "11" { // chassis, stack (ENTITY-MIB PhysicalClass)
 		if m := cleanSNMP(v.EntModel); modelRE.MatchString(m) {
 			model = m

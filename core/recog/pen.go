@@ -3,6 +3,8 @@ package recog
 import (
 	"bufio"
 	"bytes"
+	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -26,6 +28,55 @@ var agentPENs = map[int]bool{
 	4413:  true, // Broadcom: FASTPATH, the stack of many OEM switches
 	311:   true, // Microsoft: Windows hosts
 	6876:  true, // VMware: ESXi runs on every maker's servers
+}
+
+// successor is a row of content/recog/pen-successor.tsv: under an enterprise number (or one of its sub-trees) whose registrant does not
+// makes the devices, who makes them today, or no maker at all ("").
+type successor struct {
+	prefix string // "3224", "161.19": the object id's part after 1.3.6.1.4.1
+	maker  string
+}
+
+// successorRE is a prefix of the table: an enterprise number and at most 4 more arcs.
+var successorRE = regexp.MustCompile(`^[1-9][0-9]{0,9}(?:\.[0-9]{1,10}){0,4}$`)
+
+// loadSuccessors reads the table: "prefix<TAB>maker or -<TAB>why", # comments. It is our own data, so a line that does not parse is
+// an error, not a skip.
+func loadSuccessors(raw []byte) (map[string]successor, error) {
+	out := map[string]successor{}
+	for i, line := range strings.Split(string(raw), "\n") {
+		if line = strings.TrimRight(line, "\r"); line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		f := strings.Split(line, "\t")
+		if len(f) != 3 || !successorRE.MatchString(f[0]) || (f[1] != "-" && !vendorRE.MatchString(f[1])) || strings.TrimSpace(f[2]) == "" {
+			return nil, fmt.Errorf("line %d: want prefix, maker or -, why", i+1)
+		}
+		if _, dup := out[f[0]]; dup {
+			return nil, fmt.Errorf("line %d: %s twice", i+1, f[0])
+		}
+		n, _ := strconv.Atoi(strings.SplitN(f[0], ".", 2)[0])
+		if agentPENs[n] {
+			return nil, fmt.Errorf("line %d: %d is an SNMP agent's number", i+1, n)
+		}
+		maker := f[1]
+		if maker == "-" {
+			maker = ""
+		}
+		out[f[0]] = successor{prefix: f[0], maker: maker}
+	}
+	return out, nil
+}
+
+// successorOf is the table's row for an object id under 1.3.6.1.4.1: the longest prefix that covers it.
+func (s *Set) successorOf(oid string) (successor, bool) {
+	arcs := strings.Split(strings.TrimPrefix(strings.TrimSpace(oid), ".")[len(oidPrefix):], ".")
+	for n := min(len(arcs), 5); n > 0; n-- {
+		if r, ok := s.successors[strings.Join(arcs[:n], ".")]; ok {
+			return r, true
+		}
+	}
+	return successor{}, false
 }
 
 // penCertainty is how sure a maker read from an enterprise number is: below the card's "Likely" (0.9), because the registrant of the
@@ -73,8 +124,9 @@ func PENOf(oid string) (int, bool) {
 }
 
 // MakerOfOID reads the maker from a sysObjectID: a Result with the registered organisation as Vendor, fingerprint id "pen:<number>"
-// (the deny list names it so), certainty penCertainty ("Possibly"). ok false when the object id is not under an enterprise number, the number is an SNMP
-// agent's, unassigned or denied.
+// (the deny list names it so), certainty penCertainty ("Possibly"). A number or sub-tree of pen-successor.tsv gives the maker that
+// table names (id "pen:<prefix>"), or none. ok false when the object id is not under an enterprise number, the number is an SNMP
+// agent's, unassigned, names no maker or is denied (denying a number also denies the table's rows under it).
 func (s *Set) MakerOfOID(oid string) (Result, bool) {
 	if s == nil {
 		return Result{}, false
@@ -83,8 +135,14 @@ func (s *Set) MakerOfOID(oid string) (Result, bool) {
 	if !ok {
 		return Result{}, false
 	}
-	name, ok := s.pen[n]
 	id := "pen:" + strconv.Itoa(n)
+	if s.deny[id] {
+		return Result{}, false
+	}
+	name, ok := s.pen[n]
+	if r, found := s.successorOf(oid); found {
+		id, name, ok = "pen:"+r.prefix, r.maker, r.maker != ""
+	}
 	if !ok || s.deny[id] {
 		return Result{}, false
 	}

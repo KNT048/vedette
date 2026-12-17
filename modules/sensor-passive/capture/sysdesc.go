@@ -9,7 +9,8 @@ import (
 // Juniper switch's whole description ("Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9,
 // Build date … Copyright …") as the device's name and make/model. So only a description that matches a known
 // vendor's layout gives a model and an OS, each a short token; any other description gives nothing, except a
-// description that is one short token with a digit (a bare model name like "GS308T"), which is the model.
+// description that is one short token with a digit (a bare model name like "GS308T"), which is the model unless its shape says it
+// is a version, a host name, a numbered label or a chip (bareModel).
 //
 // ponytail: the layouts of Juniper, Cisco IOS/IOS XE, NX-OS, IOS XR and ASA, HP/Aruba ProCurve, MikroTik RouterOS (LLDP and SNMP),
 // SonicWall, Arista, NetScaler, lldpd on Linux and net-snmp's uname layout on Linux; a new vendor is one more row here with a
@@ -29,8 +30,9 @@ var (
 	// RouterOS over LLDP: "<platform> RouterOS <version>[ (<channel>)][ <date> <time>] <board>". The platform is "MikroTik" unless
 	// the owner branded it: "MikroTik RouterOS 6.49.10 (long-term) CRS326-24G-2S+", "ISP RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS".
 	descRouterOS = regexp.MustCompile(`^[^ ]{1,32} RouterOS (` + routerOSVer + `)(?: \([a-z -]{1,20}\))?(?: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})? ([A-Za-z0-9][A-Za-z0-9+-]{1,39})$`)
-	// RouterOS over SNMP: "RouterOS <board>", newer releases add "<version> (<channel>)": "RouterOS CCR2004-1G-12S+2XS 7.24.2 (stable)".
-	descRouterOSSNMP = regexp.MustCompile(`^RouterOS ([A-Za-z0-9][A-Za-z0-9+-]{1,39})(?: (` + routerOSVer + `) \([a-z -]{1,20}\))?$`)
+	// RouterOS over SNMP: "RouterOS <board>"; newer releases add the version, with or without its channel: "RouterOS CCR2004-1G-12S+2XS
+	// 7.24.2 (stable)", "RouterOS RB760iGS 7.25.2".
+	descRouterOSSNMP = regexp.MustCompile(`^RouterOS ([A-Za-z0-9][A-Za-z0-9+-]{1,39})(?: (` + routerOSVer + `)(?: \([a-z -]{1,20}\))?)?$`)
 	// "Cisco NX-OS(tm) Nexus9000 C9336C-FX2, Software (NXOS 64-bit), Version 10.2(3), RELEASE SOFTWARE …"; the first part is a model
 	// only in the "Nexus9000 <model>" form (else a family, "n5000", or an image name).
 	descNXOS      = regexp.MustCompile(`^Cisco NX-OS(?:\(tm\))? ([^,]{1,40}), Software \([^)]{1,40}\), Version ([0-9][A-Za-z0-9().]{0,30}),`)
@@ -42,8 +44,9 @@ var (
 	// "SonicWALL TZ 570 (SonicOS 7.0.1-R1456)", "SonicWALL TZ 300 wireless-AC (SonicOS Enhanced 6.2.4.2-20n)", "SonicWALL NSv 270
 	// (SonicOSX 7.1.3-7015-R6965)".
 	descSonicWall = regexp.MustCompile(`^SonicW(?:ALL|all) ([A-Za-z0-9][A-Za-z0-9 -]{0,39}?) \(SonicOSX? (?:Enhanced )?([0-9]{1,2}(?:\.[0-9]{1,4}){2,4}(?:-[0-9A-Za-z]{1,12}){0,3})\)$`)
-	// "Arista Networks EOS version 4.28.6.1M running on an Arista Networks DCS-7050QX-32S"
-	descArista = regexp.MustCompile(`^Arista Networks EOS version ([0-9]{1,2}(?:\.[0-9]{1,3}){1,3}[A-Z]{0,2}) running on an Arista (?:Networks )?([A-Za-z0-9][A-Za-z0-9-]{1,39})$`)
+	// "Arista Networks EOS version 4.28.6.1M running on an Arista Networks DCS-7050QX-32S"; some releases add the build after the
+	// version ("4.28.3M-<build>"), which is not part of the release NVD names.
+	descArista = regexp.MustCompile(`^Arista Networks EOS version ([0-9]{1,2}(?:\.[0-9]{1,3}){1,3}[A-Z]{0,2})(?:-[0-9A-Za-z.]{1,40})? running on an Arista (?:Networks )?([A-Za-z0-9][A-Za-z0-9-]{1,39})$`)
 	// "NetScaler NS11.1: Build 51.26.nc, Date: Jan 31 2017, 00:12:01": release 11.1, build 51.26, written as Citrix names a
 	// release ("13.1-49.15").
 	descNetScaler = regexp.MustCompile(`^NetScaler NS([0-9]{1,2}\.[0-9]{1,2}): Build ([0-9]{1,3}\.[0-9]{1,3})(?:\.[a-z]{1,4})?,`)
@@ -55,7 +58,30 @@ var (
 	// what a bare model looks like: one token of letters, digits and a few separators, with at least one digit
 	descBare  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._/-]*$`)
 	descDigit = regexp.MustCompile(`[0-9]`)
+	// notBareModel are the shapes of a one-token description that is not the model (bareModel).
+	notBareModel = []*regexp.Regexp{
+		regexp.MustCompile(`[0-9]\.[0-9]`),               // a dotted number is a version: "Router-2.4.1", "Box_V1.20"
+		regexp.MustCompile(`-g[0-9a-f]{7,40}$`),          // a git describe: "3-7-g1a2b3c4"
+		regexp.MustCompile(`^[^A-Z]*$`),                  // no capital letter: a host name or a chip's name ("core-sw3", "soc6850")
+		regexp.MustCompile(`[A-Za-z]{4,}0[0-9]$`),        // a word and a zero-led number: an admin's numbered label ("OFFICE-RACK02")
+		regexp.MustCompile(`^(?i:RTL|BCM|QCA|MT7)[0-9]`), // a switch or radio chip's part number: "RTL9301-24G"
+	}
 )
+
+// bareModel says a description that is one short token with a digit is the device's model. A device may let its admin set the whole
+// text, and some write a version, an image or a chip name there: a token of one of those shapes is no model (a deny list of shapes,
+// so a maker no list knows of keeps its model).
+func bareModel(desc string) bool {
+	if len(desc) > maxBareDesc || !descBare.MatchString(desc) || !descDigit.MatchString(desc) {
+		return false
+	}
+	for _, re := range notBareModel {
+		if re.MatchString(desc) {
+			return false
+		}
+	}
+	return true
+}
 
 // ParseSysDesc is parseSysDesc for sensor-active's SNMP reads: the LLDP system description is the device's MIB-2 sysDescr,
 // so one set of layouts reads both. The caller cleans the text first (core, SYS-6), as the capture does.
@@ -67,7 +93,7 @@ func parseSysDesc(desc string) (model, os string) {
 	if model, os, ok := sysDescLayout(desc); ok {
 		return model, os
 	}
-	if len(desc) <= maxBareDesc && descBare.MatchString(desc) && descDigit.MatchString(desc) {
+	if bareModel(desc) {
 		return desc, ""
 	}
 	return "", ""

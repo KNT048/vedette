@@ -1,0 +1,29 @@
+# Who makes the devices answering under an SNMP enterprise number whose registrant (pen.tsv.gz) does not make them: the number of a
+# company another one bought, or a number that names no maker at all (a consortium, a licensed stack, an operating system). Read
+# before the registry by core/recog MakerOfOID; the longest prefix wins. Our own table of public facts (company acquisitions), one
+# row per number or sub-tree.
+# prefix (under 1.3.6.1.4.1)<TAB>maker today, or - for no maker<TAB>why
+3955.6	Cisco	Linksys business switches (SRW, SFE, SGE): sold as Cisco Small Business; 3955.1000 (Linksys smart switches) stays Linksys
+1429	Cisco	Scientific-Atlanta: bought by Cisco (2006)
+3224	Juniper Networks	NetScreen Technologies: bought by Juniper (2004)
+8239	Juniper Networks	Peribit Networks: bought by Juniper (2005)
+12532	Ivanti	Neoteris: NetScreen, Juniper, Pulse Secure, Ivanti (2020); the Connect Secure gateways
+15983	Fortinet	Meru Networks: bought by Fortinet (2015)
+232	HPE	Compaq: HP (2002), Hewlett Packard Enterprise (2015); iLO, PDUs and UPSs answer under it
+6027	Dell	Force10 Networks: bought by Dell (2011)
+2272	Extreme Networks	Rapid City: Bay Networks, Nortel, Avaya, Extreme (2017); the VSP/VOSS switches
+26928	Extreme Networks	Aerohive Networks: bought by Extreme (2019)
+161.19	Cambium Networks	Motorola's Canopy/PMP sub-tree: the line became Cambium Networks (2011)
+16972	-	the DSL Forum's (Broadband Forum, TR-069) number: devices of any maker answer under it
+89	-	RND (Radlan): a switch software stack licensed to many makers
+27282	-	Realtek: the reference SNMP agent of OEM switches built on its chips
+705	-	Merlin Gerin (MGE UPS Systems): Schneider Electric (APC) bought it (2007) and sold its small-UPS line to Eaton; devices of both answer under it
+935	-	Phoenixtec: UPS network cards sold under other brands
+2238	-	the FreeBSD Project: an operating system's number, the system runs on other makers' machines
+30155	-	the OpenBSD Project: an operating system's number
+2312	-	Red Hat: an operating system's number
+9586	-	Debian: an operating system's number
+28978	-	Canonical (Ubuntu): an operating system's number
+7057	-	SUSE: an operating system's number
+40310	-	Cumulus Networks: Cumulus Linux, a switch operating system installed on other makers' switches
+731	-	Wind River: VxWorks and its SNMP stack, built into other makers' devices

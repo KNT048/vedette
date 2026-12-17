@@ -420,7 +420,6 @@ func TestParseSysDescVendorLayouts(t *testing.T) {
 		{"NetScaler NS11.1: Build 51.26.nc, Date: Jan 31 2017, 00:12:01", "", "NetScaler 11.1-51.26"},                                                                                                                                         // LibreNMS netscaler
 		// near misses: nothing
 		{"ISP RouterOS 7.25.2 2026-11-20 RB760iGS", "", ""},
-		{"RouterOS RB760iGS 7.24.2", "", ""},
 		{"Arista Networks EOS version 4.28.6.1M running on an Arista Networks DCS 7050", "", ""},
 	} {
 		if m, o := parseSysDesc(c.desc); m != c.model || o != c.os {

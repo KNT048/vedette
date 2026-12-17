@@ -123,8 +123,9 @@ func SameShape(a, b string) bool {
 	return okA && okB && sa == sb
 }
 
-// CompareShaped orders two versions of one shape (-1, 0, 1): numbers by value ("1.0.4" is "1.0.4.0"), letters alphabetically, group by group.
-// ok is false when either is not understood or they differ in shape.
+// CompareShaped orders two versions of one shape (-1, 0, 1): numbers by value ("1.0.4" is "1.0.4.0"), group by group, with every group of
+// letters equal ("5.21(AAZF.7)C0" and "5.21(AAZF.10)C0" are of one train; "AAZF" and "ABCD" are two trains, which no order compares). ok is false
+// when either is not understood, they differ in shape, or a group of letters differs.
 func CompareShaped(a, b string) (int, bool) {
 	ta, okA := tokens(a)
 	tb, okB := tokens(b)
@@ -142,8 +143,8 @@ func CompareShaped(a, b string) (int, bool) {
 	}
 	for i := range ra {
 		if ra[i].word != "" {
-			if c := cmp.Compare(ra[i].word, rb[i].word); c != 0 {
-				return c, true
+			if ra[i].word != rb[i].word {
+				return 0, false // another train, region or branch code: codes are names, not numbers, and no order is read from them
 			}
 			continue
 		}

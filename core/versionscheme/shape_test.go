@@ -43,6 +43,10 @@ func TestCompareShaped(t *testing.T) {
 		{"V5.5.83 build 190221", "V5.5.83 build 190300", -1, true},
 		{"1.14b06", "1.14b07", -1, true},
 		{"1.14b06", "1.15b01", -1, true},
+		{"5.21(AAZF.7)C0", "5.21(AAZF.10)C0", -1, true}, // one train: its numbers order
+		{"5.21(AAZF.7)C0", "5.21(ABCD.7)C0", 0, false},  // two trains: a code is no number
+		{"1.14b06", "1.14c01", 0, false},                // region and branch codes are not ordinal
+		{"fw1110.00", "fw1110.30", -1, true},
 		{"1.14b06", "1.14", 0, false},            // another notation: no order
 		{"1.0.7.81", "5.21(AAZF.7)C0", 0, false}, // a Zyxel bound against a plain version
 		{"9.9.9", "9.9.9a", 0, false},            // a letter the other lacks

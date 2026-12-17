@@ -1941,7 +1941,7 @@ func nvdCandidates(sws []Software, vulns []Vuln) []map[int]bool {
 	for i, s := range sws {
 		vendors[i] = rowVendors(s)
 	}
-	return nvdCandidatesOf(vendors, vulns)
+	return withMakerCandidates(sws, vulns, nvdCandidatesOf(vendors, vulns))
 }
 
 // nvdCandidatesOf is nvdCandidates for rows whose vendors (rowVendors) are already known.

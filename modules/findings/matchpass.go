@@ -135,8 +135,11 @@ type matchSet struct {
 	hashes [][32]byte
 	hashed []uint8
 	// cves is the set's CVEs (what possibleItems reads as the exploited list), computed when first asked (cveSetOnce).
-	cvesOnce     sync.Once
-	cves         map[string]bool
+	cvesOnce sync.Once
+	cves     map[string]bool
+	// fwVendors are the set's vendors that are a derived firmware line's maker, by the line's maker name (vendorsOf).
+	fwMu         sync.Mutex
+	fwVendors    map[string][]string
 	matchSetOnce // the distribution's rows and the exploited names the coverage reads (coverjudge.go)
 }
 
@@ -210,7 +213,11 @@ func (m *matchSet) devIdx(a Asset) []int {
 	at := slices.Clone(m.listed)
 	seen := map[string]bool{}
 	for _, s := range deviceSoftware(a) {
-		for _, vn := range rowVendors(s) {
+		vendors := rowVendors(s)
+		if f := firmwareName(a, s); f != nil {
+			vendors = append(vendors, m.vendorsOf(f)...)
+		}
+		for _, vn := range vendors {
 			if seen[vn] {
 				continue
 			}

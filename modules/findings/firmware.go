@@ -167,7 +167,46 @@ func (in swInfo) firmwareRow(c CPE, af Affected, ver string, sib *siblings) (Tri
 			return Unknown, true
 		}
 	}
-	return No, false
+	if readable(ver, r) { // the generic comparison reads every bound: it decides
+		return No, false
+	}
+	return in.shapedRange(ver, r) // a notation the generic comparison does not read, in one shape: its numbers, with equal codes
+}
+
+// readable says the generic version comparison reads the version and every bound of r.
+func readable(ver string, r VersionRange) bool {
+	for _, b := range []string{ver, r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b != "" && !versionKnown(b) {
+			return false
+		}
+	}
+	return true
+}
+
+// shapedRange says whether ver is inside r by the notation both are written in (versionscheme.CompareShaped): Yes inside, No outside, Unknown
+// when a bound is of another train or code. Only a row the generic comparison does not read reaches it.
+func (in swInfo) shapedRange(ver string, r VersionRange) (Tri, bool) {
+	inside := true
+	for _, b := range []struct {
+		v  string
+		ok func(int) bool
+	}{
+		{r.StartIncl, func(c int) bool { return c >= 0 }}, {r.StartExcl, func(c int) bool { return c > 0 }},
+		{r.EndIncl, func(c int) bool { return c <= 0 }}, {r.EndExcl, func(c int) bool { return c < 0 }},
+	} {
+		if b.v == "" {
+			continue
+		}
+		c, ok := versionscheme.CompareShaped(ver, b.v)
+		if !ok {
+			return Unknown, true
+		}
+		inside = inside && b.ok(c)
+	}
+	if inside {
+		return Yes, true
+	}
+	return No, true
 }
 
 // hardwareHolds says whether an entry of NVD's hardware list ("grandstream:gxp1610", "*" for more than feeds keeps) is the model.
@@ -211,4 +250,54 @@ func fwApplies(c CPE, ids []identity) (match, known bool) {
 		}
 	}
 	return false, false
+}
+
+// withMakerCandidates adds, for each derived firmware line of sws, the entries whose NVD or record rows name a vendor that is the line's
+// maker under another spelling than the line's own (productid SameMaker: "prosoft-technology" for "prosoft", "hpe" for "hp"): the
+// candidates nvdCandidatesOf finds are the entries that write the vendor exactly as the line does.
+func withMakerCandidates(sws []Software, vulns []Vuln, out []map[int]bool) []map[int]bool {
+	for i, s := range sws {
+		if len(firmwareVendors(s)) == 0 {
+			continue
+		}
+		same := map[string]bool{} // the verdict per distinct vendor spelling
+		for vi, v := range vulns {
+			for _, vn := range entryVendors(v) {
+				ok, seen := same[vn]
+				if !seen {
+					ok = productid.SameMaker(s.Vendor, vn)
+					same[vn] = ok
+				}
+				if ok {
+					if out[i] == nil {
+						out[i] = map[int]bool{}
+					}
+					out[i][vi] = true
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+// vendorsOf are the vendors of the set that are the maker of firmware line f (cached for the pass's set).
+func (m *matchSet) vendorsOf(f *fwName) []string {
+	m.fwMu.Lock()
+	defer m.fwMu.Unlock()
+	if m.fwVendors == nil {
+		m.fwVendors = map[string][]string{}
+	}
+	if l, ok := m.fwVendors[f.maker]; ok {
+		return l
+	}
+	var l []string
+	for vn := range m.byVendor {
+		if f.vendorIs(vn) {
+			l = append(l, vn)
+		}
+	}
+	slices.Sort(l)
+	m.fwVendors[f.maker] = l
+	return l
 }

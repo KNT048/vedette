@@ -70,11 +70,24 @@ func MakerBrand(maker string) string {
 			keep = append(keep, w)
 		}
 	}
-	if b := strings.Join(keep, ""); b != "" {
-		if i := classOf(b); i >= 0 {
-			return makerClasses[i][0]
+	b := n
+	if j := strings.Join(keep, ""); j != "" {
+		b = j
+	}
+	b = withoutCompanySuffix(b) // a list that writes the name as one word: "prosofttechnology"
+	if i := classOf(b); i >= 0 {
+		return makerClasses[i][0]
+	}
+	return b
+}
+
+// withoutCompanySuffix is a normalised name without a company word it ends with ("grandstreamnetworks" is "grandstream"), when four
+// characters or more are left.
+func withoutCompanySuffix(n string) string {
+	for w := range companyWords {
+		if len(w) >= 3 && len(n)-len(w) >= 4 && strings.HasSuffix(n, w) {
+			return strings.TrimSuffix(n, w)
 		}
-		return b
 	}
 	return n
 }

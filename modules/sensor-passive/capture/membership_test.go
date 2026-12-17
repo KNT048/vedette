@@ -252,12 +252,12 @@ func TestQueriesAreHeardOnlyOnTheDiscoveryCard(t *testing.T) {
 	}
 }
 
-// The kernel filter of the discovery card beside a SPAN card, run in a BPF machine: what discovery reads passes, the box's own
-// unicast traffic does not.
+// The kernel filter of the discovery card beside a SPAN card, run in a BPF machine with the query socket on port 50000: what
+// discovery reads passes, the box's own unicast traffic does not.
 func TestLanFilter(t *testing.T) {
 	t.Parallel()
 	var prog []bpf.Instruction
-	for i, in := range lanFilter {
+	for i, in := range lanFilterFor(50000) {
 		d := bpf.RawInstruction{Op: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}.Disassemble()
 		if _, raw := d.(bpf.RawInstruction); raw {
 			t.Fatalf("instruction %d (%+v) is not one the machine knows", i, in)
@@ -306,6 +306,7 @@ func TestLanFilter(t *testing.T) {
 		{"a group of 224.0.1.x (01:00:5e:00:01:xx)", udpTo(pktgen.MAC{0x01, 0x00, 0x5e, 0x00, 0x01, 0x81}, pktgen.PC, pktgen.PCIP, netip.MustParseAddr("224.0.1.129"), 319, 319, []byte{1}), false},
 		{"a web request to the box", pktgen.TCPFrame(box, pktgen.PC, pktgen.PCIP, pktgen.BoxIP, 50000, 443, []byte("\x16\x03\x01")), false},
 		{"a DNS answer to the box", udpTo(box, pktgen.Router, pktgen.DNSIP, pktgen.BoxIP, 53, 40000, []byte{0, 1, 0x81, 0x80}), false},
+		{"an HTTP answer to another port of the box", udpTo(box, pktgen.Router, pktgen.RouterIP, pktgen.BoxIP, 1900, 40000, ok200), false},
 		{"a later fragment", fragment, false},
 		{"a tagged unicast answer", tagged, false},
 		{"a runt", []byte{0x02, 0, 0, 0, 0, 1}, false},

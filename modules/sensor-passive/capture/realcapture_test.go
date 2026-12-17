@@ -67,9 +67,9 @@ func TestRealCaptureBeforeAfter(t *testing.T) {
 		cfg.OwnIPs, cfg.OwnPrefixes = append(cfg.OwnIPs, pf.Addr()), append(cfg.OwnPrefixes, pf)
 	}
 	span, lan := readAll(t, spanPath, false), readAll(t, lanPath, true)
-	// the recording of the LAN card is unfiltered: keep what the kernel filter of OpenLAN keeps
+	// the recording of the LAN card is unfiltered: keep what the kernel filter of OpenLAN keeps (no query socket was open)
 	var prog []bpf.Instruction
-	for _, in := range lanFilter {
+	for _, in := range lanFilterFor(0) {
 		prog = append(prog, bpf.RawInstruction{Op: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}.Disassemble())
 	}
 	vm, err := bpf.NewVM(prog)

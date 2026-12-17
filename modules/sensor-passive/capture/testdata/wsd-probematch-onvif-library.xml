@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<s:Envelope xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:dn="http://www.onvif.org/ver10/network/wsdl">
+	<s:Header>
+		<a:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches</a:Action>
+		<a:MessageID>urn:uuid:46691c8c-51e6-4e36-8e02-f4df25d73caf</a:MessageID>
+		<a:RelatesTo>urn:uuid:5e1d0c7a-3f2b-4a96-8c1d-00005a17c0de</a:RelatesTo>
+		<a:To>http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous</a:To>
+		<d:AppSequence InstanceId="1968570513" MessageNumber="1"/>
+	</s:Header>
+	<s:Body>
+		<d:ProbeMatches>
+			<d:ProbeMatch>
+				<a:EndpointReference>
+					<a:Address>urn:uuid:0534e7a3-f2a8-4dbd-bf7d-1bc0b7e743d0</a:Address>
+				</a:EndpointReference>
+				<d:Types>dn:NetworkVideoTransmitter</d:Types>
+				<d:Scopes>onvif://www.onvif.org/hardware/ACE-CAM-2000 onvif://www.onvif.org/name/AceCam onvif://www.onvif.org/Profile/Streaming</d:Scopes>
+				<d:XAddrs>http://192.0.2.129:80/onvif/device_service</d:XAddrs>
+				<d:MetadataVersion>1</d:MetadataVersion>
+			</d:ProbeMatch>
+		</d:ProbeMatches>
+	</s:Body>
+</s:Envelope>

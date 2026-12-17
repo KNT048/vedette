@@ -1,0 +1,69 @@
+{
+ "distro": "debian13",
+ "kernel": "6.12.121+deb13-amd64",
+ "case": "ifu-vlan",
+ "links": [
+  {
+   "name": "enp0s2",
+   "index": 2,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "device"
+   ],
+   "kind": "",
+   "master": "",
+   "addrs": [
+    "10.0.2.15/24"
+   ],
+   "default_metric": 300
+  },
+  {
+   "name": "enp0s4",
+   "index": 3,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "device",
+    "upper_enp0s4.10"
+   ],
+   "kind": "",
+   "master": "",
+   "addrs": []
+  },
+  {
+   "name": "enp0s4.10",
+   "index": 15,
+   "type": 1,
+   "devtype": "vlan",
+   "tun": false,
+   "entries": [
+    "lower_enp0s4"
+   ],
+   "kind": "vlan",
+   "master": "",
+   "addrs": [
+    "10.77.77.2/24"
+   ]
+  },
+  {
+   "name": "lo",
+   "index": 1,
+   "type": 772,
+   "devtype": "",
+   "tun": false,
+   "entries": [],
+   "kind": "",
+   "master": "",
+   "addrs": []
+  }
+ ],
+ "expect": {
+  "enp0s2": "ethernet",
+  "enp0s4": "ethernet",
+  "enp0s4.10": "vlan",
+  "lo": ""
+ }
+}

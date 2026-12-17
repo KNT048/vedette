@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
+
 	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
@@ -161,7 +163,7 @@ func nwCard(t *testing.T, root, name string, physical bool) {
 			t.Fatal(err)
 		}
 	}
-	for k, v := range map[string]string{"statistics/rx_packets": "0", "statistics/tx_packets": "0", "operstate": "up", "speed": "1000", "flags": "0x1003"} {
+	for k, v := range map[string]string{"statistics/rx_packets": "0", "statistics/tx_packets": "0", "operstate": "up", "speed": "1000", "flags": "0x1003", "type": "1"} {
 		if err := os.WriteFile(filepath.Join(dev, k), []byte(v+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -288,8 +290,17 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 	for _, c := range []struct {
 		n string
 		p bool
-	}{{"eth0", true}, {"eth1", true}, {"eth2", false}} {
+	}{{"eth0", true}, {"eth1", true}, {"eth2", false}, {"veth1234", false}} {
 		nwCard(t, e.m.Root, c.n, c.p)
+	}
+	// eth2 is no NIC but a bond (a link that reaches the wire without a hardware parent) with one slave that the host does not list
+	nwCard(t, e.m.Root, "eth3", true)
+	eth2 := filepath.Join(e.m.Root, "sys/devices/pci0000:00/net/eth2")
+	if err := os.MkdirAll(filepath.Join(eth2, "bonding"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../eth3", filepath.Join(eth2, "lower_eth3")); err != nil {
+		t.Fatal(err)
 	}
 	e.m.WriteRoot("proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
@@ -297,6 +308,10 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		d.AfterFunc = e.timers.after
 		d.FreeBytes = func(string) (uint64, error) { return 100 << 30, nil }
 		d.Interfaces, d.Probe = e.box.interfaces, e.probe
+		d.LinkKinds = func() ([]linkclass.NetlinkLink, error) { // the kernel's link list: veth1234 is a container's side
+			return []linkclass.NetlinkLink{{Index: 2, Name: "eth0", Type: 1}, {Index: 3, Name: "eth1", Type: 1}, {Index: 4, Name: "eth2", Type: 1}, {Index: 5, Name: "eth3", Type: 1},
+				{Index: 6, Name: "veth1234", Type: 1, Kind: "veth"}, {Index: 7, Name: "wlan0", Type: 1}}, nil
+		}
 		d.NetPoll, d.NetWait, d.NetRetryGap = time.Millisecond, 30*time.Millisecond, time.Millisecond
 	})
 	e.hh = servertest.Start(t, e.o.Commands(), func(op *hostserver.Options) {

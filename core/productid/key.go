@@ -11,7 +11,10 @@
 // Everything here is pure: no I/O beyond the embedded catalogue, no database.
 package productid
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Key is the matching key of a vendor and product, as the exploited lists, the inventory and findings compare them:
 // lower(trim(vendor)) + "|" + lower(trim(product)). "Oracle", "Java SE" is "oracle|java se".
@@ -80,4 +83,41 @@ func NormProduct(product, vendor string) string {
 func NormalizeKey(key string) string {
 	v, p, _ := strings.Cut(key, "|")
 	return Key(v, p)
+}
+
+// kindWords are the trailing words a CPE adds to a product that a vendor's own advisory leaves out ("dir-600_firmware" of "DIR-600").
+var kindWords = []string{"firmware", "hardware", "software"}
+
+// WithoutKind is a normalised product without a trailing kindWords word, when three or more characters stay: "dir600firmware" is "dir600".
+func WithoutKind(p string) string {
+	for _, w := range kindWords {
+		if len(p) >= len(w)+3 && strings.HasSuffix(p, w) {
+			return p[:len(p)-len(w)]
+		}
+	}
+	return p
+}
+
+// NameKeys are the "vendor|product" keys a product named by vendor and product is the same product under: its own normalised name
+// (NormVendor, NormProduct), the names the catalogue gives it (ByRangeName), and each of these without a trailing firmware, hardware or
+// software word. Two names that share a key name one product.
+func NameKeys(vendor, product string) []string {
+	var out []string
+	add := func(v, p string) {
+		for _, p := range []string{p, WithoutKind(p)} {
+			if k := v + "|" + p; v != "" && p != "" && !slices.Contains(out, k) {
+				out = append(out, k)
+			}
+		}
+	}
+	add(NormVendor(vendor), NormProduct(product, vendor))
+	if p, ok := ByRangeName("", vendor, product); ok {
+		add(NormVendor(p.Vendor), NormProduct(p.Product, p.Vendor))
+		for _, c := range p.CPEs {
+			if !c.Prefix {
+				add(NormVendor(c.Vendor), NormProduct(c.Product, c.Vendor))
+			}
+		}
+	}
+	return out
 }

@@ -68,6 +68,9 @@ var files = []file{
 	{"xml/snmp_sysobjid.xml", "c8cb6e95e9c2a05334e4d1ad2399d2ed1eee9944701dca9630b3c7185437dd9e", "snmp_sysobjid.xml.gz", true},
 	{"xml/mdns_device-info_txt.xml", "9cc906da727d6d5e2961d6eabcb6712f42a847bfb42a2c3207721de6a87e7b61", "mdns_device-info_txt.xml.gz", true},
 	{"xml/dhcp_vendor_class.xml", "72355073394414d901886797acb34930fb6d110d330881b30a4907c288c76738", "dhcp_vendor_class.xml.gz", true},
+	{"xml/http_servers.xml", "010af0e05688945f669fd804520acf65b0160f89fc7702cc7faf12989a213302", "http_servers.xml.gz", true},
+	{"xml/http_wwwauth.xml", "c6d5ce5f4740e5972d1b9b1aad10ae406a862ebe616ba4eda38a8ea0a91c76fa", "http_wwwauth.xml.gz", true},
+	{"xml/rtsp_servers.xml", "e5738ab78a8676e31c96d43fd15f3a3026b20b8d900b7810fa00b91bb2f92cb4", "rtsp_servers.xml.gz", true},
 	{"COPYING", "01fdfefde10cc10049c2924f6d9d4746d398d770af5c133ebced1fc41eaad38a", "LICENSE.recog", false},
 }
 
@@ -127,6 +130,9 @@ func run(ref, dir string) error {
 		return err
 	}
 	fmt.Fprintf(&note, "source: %s\nenterprise-numbers: sha256 %s, %d organisations (number and name only)\n", penURL, penSHA256, n)
+	if extra, err := os.ReadFile(filepath.Join(dir, "sysobjid.source")); err == nil { //nolint:gosec // a developer tool: the path is built here
+		note.Write(extra) // the MIB files sysobjid.tsv states facts of: their URL and SHA-256, written by the tool that builds the table
+	}
 	if err := writeIfChanged(filepath.Join(dir, "recog.source"), []byte(note.String())); err != nil {
 		return err
 	}

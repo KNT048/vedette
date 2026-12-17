@@ -65,11 +65,42 @@ type Result struct {
 	Model     string  // "FortiGate-60F"
 	OS        string  // "FortiOS 7.0.12": name, and the version when the text gives one
 	Hint      string  // a device-type id ("printer"): shown as "looks like a printer", never a kind
+	Family    string  // the product line ("FortiGate"): information only, never a value a person confirms
 	Certainty float64 // 0..1
+	// IDs and Certs say, for a field that was read by another row than the rest of the result (an object id's table row, the maker of
+	// an enterprise number), which fingerprint read it and how sure it is; a field not named here has ID and Certainty.
+	IDs   map[string]string
+	Certs map[string]float64
 }
 
 // Empty says the result names nothing.
-func (r Result) Empty() bool { return r.Vendor == "" && r.Model == "" && r.OS == "" && r.Hint == "" }
+func (r Result) Empty() bool {
+	return r.Vendor == "" && r.Model == "" && r.OS == "" && r.Hint == "" && r.Family == ""
+}
+
+// FP is the fingerprint that read field ("vendor", "model", "os", "hint", "family").
+func (r Result) FP(field string) string {
+	if id := r.IDs[field]; id != "" {
+		return id
+	}
+	return r.ID
+}
+
+// Cert is how sure the reading of field is.
+func (r Result) Cert(field string) float64 {
+	if c, ok := r.Certs[field]; ok {
+		return c
+	}
+	return r.Certainty
+}
+
+// With names the row that read field.
+func (r *Result) With(field, id string, certainty float64) {
+	if r.IDs == nil {
+		r.IDs, r.Certs = map[string]string{}, map[string]float64{}
+	}
+	r.IDs[field], r.Certs[field] = id, certainty
+}
 
 // osOnlyVendors make operating systems or hypervisors that run on other makers' machines (lower case): as the OS vendor of a fingerprint
 // they say who wrote the system, not who built the device, so they are never its maker. An OS vendor that also builds the machines its
@@ -156,12 +187,62 @@ func (s *Set) ReadSNMP(oid, descr string) (Result, bool) {
 	return out, got && !out.Empty()
 }
 
-// ReadFile reads a text of any other file and renders it.
+// ReadFile reads a text of any other file and renders it (the files of the box's own scans with RenderBanner).
 func (s *Set) ReadFile(f File, text string) (Result, bool) {
 	m, ok := s.Read(f, text)
 	if !ok {
 		return Result{}, false
 	}
 	r := Render(m)
+	if isBannerFile(f) {
+		r = RenderBanner(m)
+	}
 	return r, !r.Empty()
+}
+
+// bannerCertainty caps a reading of a Server line or a sign-in prompt below the card's "Likely" (0.9).
+const (
+	bannerCertainty = 0.8
+	promptCertainty = 0.6 // a sign-in prompt's text is often one word every kind of device uses
+)
+
+func isBannerFile(f File) bool { return f == HTTPServers || f == HTTPWWWAuth || f == RTSPServers }
+
+// applianceOSVendors make a system that runs on their own devices only: the system's vendor is the device's maker. The list is
+// closed and short on purpose; a vendor that is not on it (Microsoft, Ubuntu, Linux, HP, Oracle, Intel, Novell ...) says who wrote
+// the software, never who built the machine.
+var applianceOSVendors = map[string]bool{
+	"cisco": true, "d-link": true, "tp-link": true, "check point": true, "mikrotik": true, "sonicwall": true, "blue coat": true,
+	"linksys": true, "xerox": true, "asus": true, "eltex": true, "netapp": true, "foundry": true, "yamaha": true, "canon": true,
+	"huawei": true, "hikvision": true, "adtran": true, "apc": true, "thomson": true, "bosch": true, "fortinet": true, "juniper": true,
+	"juniper networks": true, "palo alto networks": true, "zyxel": true, "draytek": true, "netgear": true, "ubiquiti": true,
+	"synology": true, "qnap": true, "arista": true, "brocade": true, "ruckus": true, "aruba": true,
+}
+
+// RenderBanner turns a match of a file of the box's own scans (the Server line of a web page or video stream, the sign-in prompt of a
+// web page) into a Result. A web or stream server line names mostly software (nginx, Apache, OpenSSH), which says nothing about the
+// device, so only what a fingerprint states of the hardware is taken: the hardware vendor, model and device word, and the
+// vendor of an appliance system (applianceOSVendors) as the maker. service.* is never read, and no operating system is ever read from
+// a line: a sign-in prompt such as realm="access" is sent by every kind of device, and a system with a version typed in as a person's
+// own would stand in for what the device itself states later.
+func RenderBanner(m Match) Result {
+	v := m.Values
+	// a Server line or a sign-in prompt is a hint, never "Likely": the same words are sent by many devices and by proxies
+	r := Result{ID: m.ID, Certainty: min(m.Certainty, bannerCertainty)}
+	if strings.HasPrefix(m.ID, string(HTTPWWWAuth)+":") {
+		r.Certainty = min(r.Certainty, promptCertainty)
+	}
+	osVendor := ""
+	if applianceOSVendors[strings.ToLower(v["os.vendor"])] {
+		osVendor = v["os.vendor"]
+	}
+	r.Vendor = first(v["hw.vendor"], osVendor)
+	r.Model = first(v["hw.model"], v["hw.product"])
+	if strings.EqualFold(r.Model, r.Vendor) {
+		r.Model = ""
+	}
+	if id, ok := deviceTypes[strings.ToLower(v["hw.device"])]; ok {
+		r.Hint = id
+	}
+	return r
 }

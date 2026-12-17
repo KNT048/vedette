@@ -23,7 +23,7 @@ import (
 )
 
 // rulesVersion is bumped when the way a result is rendered or checked changes, so the box re-reads what it kept (Revision).
-const rulesVersion = "4"
+const rulesVersion = "5"
 
 // Set is the loaded data: every file's fingerprints in reading order (our overlay, then upstream), and the deny list.
 type Set struct {
@@ -31,6 +31,8 @@ type Set struct {
 	deny       map[string]bool
 	pen        map[int]string
 	successors map[string]successor
+	oidFamily  map[string]oidRow // sysobjid.tsv rows that name a product line: they cover a sub-tree
+	oidModel   map[string]oidRow // sysobjid.tsv rows that name a model: they cover exactly one object id
 	revision   string
 	panics     atomic.Int64
 }
@@ -93,6 +95,12 @@ func LoadFS(fsys fs.FS) (*Set, error) {
 		h.Write(raw)
 		if s.successors, err = loadSuccessors(raw); err != nil {
 			return nil, fmt.Errorf("pen-successor.tsv: %w", err)
+		}
+	}
+	if raw, err := fs.ReadFile(fsys, "sysobjid.tsv"); err == nil {
+		h.Write(raw)
+		if s.oidFamily, s.oidModel, err = loadOIDRows(raw); err != nil {
+			return nil, fmt.Errorf("sysobjid.tsv: %w", err)
 		}
 	}
 	if raw, err := fs.ReadFile(fsys, "deny.txt"); err == nil {

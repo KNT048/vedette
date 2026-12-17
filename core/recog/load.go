@@ -38,10 +38,14 @@ const (
 	SNMPSysObjectID File = "snmp_sysobjid"
 	MDNSDeviceInfo  File = "mdns_device-info_txt"
 	DHCPVendorClass File = "dhcp_vendor_class"
+	// The texts of the box's own scans: the Server line of a web page and of a video stream, the sign-in prompt of a web page.
+	HTTPServers File = "http_servers"
+	HTTPWWWAuth File = "http_wwwauth"
+	RTSPServers File = "rtsp_servers"
 )
 
 // Files lists the files in the order they are loaded.
-var Files = []File{SNMPSysDescr, SNMPSysObjectID, MDNSDeviceInfo, DHCPVendorClass}
+var Files = []File{SNMPSysDescr, SNMPSysObjectID, MDNSDeviceInfo, DHCPVendorClass, HTTPServers, HTTPWWWAuth, RTSPServers}
 
 type param struct {
 	pos   int
@@ -186,8 +190,8 @@ func validFile(f File) bool {
 	return false
 }
 
-// compile turns one XML fingerprint into a Fingerprint. Flags other than REG_ICASE and REG_DOT_NEWLINE, an unsupported attribute
-// (_encoding) or a pattern Go cannot compile fail the load.
+// compile turns one XML fingerprint into a Fingerprint. Flags other than REG_ICASE, REG_DOT_NEWLINE and REG_MULTILINE (Ruby's /m: a
+// dot matches a line break, which is Go's (?s)), an unsupported attribute (_encoding) or a pattern Go cannot compile fail the load.
 func compile(f File, p xmlPrint, overlay bool) (Fingerprint, error) {
 	if p.Pattern == "" || len(p.Pattern) > maxPattern {
 		return Fingerprint{}, errors.New("recog: a pattern is empty or too long")
@@ -197,7 +201,7 @@ func compile(f File, p xmlPrint, overlay bool) (Fingerprint, error) {
 		switch fl {
 		case "REG_ICASE":
 			prefix += "(?i)"
-		case "REG_DOT_NEWLINE":
+		case "REG_DOT_NEWLINE", "REG_MULTILINE":
 			prefix += "(?s)"
 		default:
 			return Fingerprint{}, fmt.Errorf("recog: unsupported flag %q", fl)

@@ -1,0 +1,6 @@
+sysobjid.tsv: object ids, object names and product lines of the vendors' public MIB files below and of the vendors' own naming (facts only: numbers and names; no MIB text is copied or shipped); model rows are the product nodes of the MIB, humanised by fixed per-vendor patterns, family rows are written by hand from the same MIBs and IANA registrations
+mib: https://raw.githubusercontent.com/netdisco/netdisco-mibs/e817a0abd518ad314651ea7bf4490926b1e4cf69/cisco/CISCO-PRODUCTS-MIB.my sha256 56b392946c0bae5a192c239656d043e6ead90e1e9d4632dab0541abb559c5255
+mib: https://raw.githubusercontent.com/netdisco/netdisco-mibs/e817a0abd518ad314651ea7bf4490926b1e4cf69/paloalto/PAN-PRODUCT-MIB.my sha256 98818a0f6de309e93c8b91e4a17c00d61a8043951c4b66d711dd15380e043565
+mib: https://raw.githubusercontent.com/netdisco/netdisco-mibs/e817a0abd518ad314651ea7bf4490926b1e4cf69/fortinet/fortinet-fortigate-mib.mib sha256 16ff252196aa4134abe8cd6129ce39428c8b678f4caba0bc94f0cd77f4206f5f
+mib: https://raw.githubusercontent.com/netdisco/netdisco-mibs/e817a0abd518ad314651ea7bf4490926b1e4cf69/hp/hpicfoid.mib sha256 5fa8bd9056b719555aa2604f56de85d8769bd9061dbbd4271f61c783b0377ea7
+mib: https://raw.githubusercontent.com/netdisco/netdisco-mibs/e817a0abd518ad314651ea7bf4490926b1e4cf69/tplink/tplink-products.mib sha256 08221cb9805cbeaf51b8303815dccb0a3596bda4ffa3cf4844cb0584170e983c

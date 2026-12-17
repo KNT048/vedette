@@ -19,7 +19,7 @@ type askedIDs interface {
 }
 
 // sentLedger is the Runner's askedIDs: the MessageIDs of the Probes of the current round and of the previous one, and whether the
-// mDNS question went out in either. A round has at most three Probes; an older ID is forgotten, so an answer to a Probe of a
+// mDNS question went out in either. A round has six Probes; an older ID is forgotten, so an answer to a Probe of a
 // round before last, or of another process, is refused.
 type sentLedger struct {
 	mu       sync.Mutex

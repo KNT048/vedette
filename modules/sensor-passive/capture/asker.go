@@ -12,7 +12,7 @@ import (
 // The discovery questions (INV-1). A device that announces itself only every ten minutes (an iLO: SSDP NOTIFY every 600 s), or
 // never (a Windows or Samba host, a printer, a camera with ONVIF on: they answer and announce only when they start), answers a
 // question at once, so the sensor asks on the discovery card, as Windows network discovery and media and printer apps do: an SSDP
-// search, three WS-Discovery Probes and one mDNS question, in two passes 5 s apart, once every 30 minutes. A question goes to a
+// search, three WS-Discovery Probes and one mDNS question, twice 5 s apart, once every 30 minutes. A question goes to a
 // group address, never to a device, and never on a SPAN card. The answers come back by unicast to the query socket's port and are
 // read only through the capture (Engine.askAnswer); the socket itself is never read.
 
@@ -114,12 +114,14 @@ const mdnsMessage = "\x76\x64\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00" +
 	"\x04_hap\x04_tcp\x05local\x00\x00\x0c\x00\x01" +
 	"\x0c_device-info\x04_tcp\x05local\x00\x00\x0c\x00\x01"
 
-// askPasses are the questions of one round: the first pass, then the second askGap later. SSDP and mDNS are asked in both (UDP may
-// lose one; two answers 2 s or more apart confirm a new MAC); each Probe once, a fresh MessageID each, the ONVIF form in the
-// second pass, so a camera that answers both forms answers twice. Seven datagrams a round.
+// askPasses are the questions of one round: the first pass, then the second askGap later, ten datagrams. Every question is in
+// both passes: a new MAC is confirmed only by a second frame 2 s or more after its first (the book's two-frame rule), and a stack
+// answers only the form it matches (wsdd only wsdp:Device, a strict camera only the ONVIF type), each answer sent twice at once,
+// so a device asked by one form once would answer with two frames in the same instant and never be confirmed by them. A second
+// pass also covers a datagram UDP lost. Each Probe carries a fresh MessageID.
 var askPasses = [2][]Question{
-	{QSSDP, QWSD, QWSDDevice, QMDNS},
-	{QSSDP, QWSDONVIF, QMDNS},
+	{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS},
+	{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS},
 }
 
 // probeOf is the Probe constant of a WS-Discovery question, "" for the others.

@@ -228,9 +228,10 @@ func TestQuestionSchedule(t *testing.T) {
 		if got := f.times(t0); !slices.Equal(got, want) {
 			t.Fatalf("questions at %v, want %v", got, want)
 		}
-		// each round: SSDP, the plain Probe, the device Probe and mDNS, then SSDP, the ONVIF Probe and mDNS; every Probe a new ID
+		// each pass of each round: SSDP, the three Probes and mDNS; every Probe a new ID
 		qs, ids := f.questions()
-		round := []Question{QSSDP, QWSD, QWSDDevice, QMDNS, QSSDP, QWSDONVIF, QMDNS}
+		pass := []Question{QSSDP, QWSD, QWSDDevice, QWSDONVIF, QMDNS}
+		round := slices.Concat(pass, pass)
 		if !slices.Equal(qs, slices.Concat(round, round)) {
 			t.Fatalf("questions %v, want %v twice", qs, round)
 		}
@@ -568,5 +569,41 @@ func TestAnswerToTheRunnersOwnProbeIsRead(t *testing.T) {
 	round()
 	if got := answer(first); len(got) != 0 {
 		t.Errorf("an answer to a Probe two rounds old was read: %v", got)
+	}
+}
+
+// Why every question is in both passes: a stack answers only the form it matches, twice at once. wsdd answers only the
+// wsdp:Device Probe; asked once a round, its host would send two frames in the same instant and never pass the two-frame rule
+// of a new MAC. Asked in both passes, its answers 5 s apart confirm it.
+func TestBothPassesConfirmADeviceThatAnswersOneForm(t *testing.T) {
+	t.Parallel()
+	for _, q := range []Question{QWSD, QWSDDevice, QWSDONVIF, QMDNS, QSSDP} {
+		if !slices.Contains(askPasses[0], q) || !slices.Contains(askPasses[1], q) {
+			t.Errorf("%v is not asked in both passes", q)
+		}
+	}
+	printer := []byte(strings.Replace(string(golden(t, "wsd-probematch-wsdd.xml")), "wsdp:Device pub:Computer", "wsdp:Device wprt:PrintDeviceType", 1))
+	for _, c := range []struct {
+		name   string
+		passes []time.Duration
+		want   bool
+	}{
+		{"asked once", []time.Duration{0}, false},
+		{"asked in both passes", []time.Duration{0, askGap}, true},
+	} {
+		cfg := questionCfg(askedLedger())
+		cfg.Devices = newDeviceBook(defaultLimits)
+		e, _ := newEngine(cfg)
+		for _, at := range c.passes {
+			for range 2 { // each answer comes twice
+				p := toBox(qDev, qDevIP, 3702, printer)
+				p.At = pktgen.T0.Add(at)
+				e.Handle(p)
+			}
+		}
+		obs, _ := e.Drain(pktgen.T0.Add(time.Minute), true)
+		if got := countObs(obs, qDev.String(), observe.Kind) > 0; got != c.want {
+			t.Errorf("%s: the device reached the queue %v, want %v (%v)", c.name, got, c.want, obsSet(obs))
+		}
 	}
 }

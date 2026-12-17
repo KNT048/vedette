@@ -580,7 +580,7 @@ There is no `vedette-host` in compose: dev/CI use a **fake host** (`vedette-host
 | 25/465/587 | the customer's SMTP | alert email, login codes | flow 5 |
 | LAN outbound | devices | SNMP 161/udp, SSH/HTTPS to device APIs (harness/response connections), Wazuh API, nmap within scope, SIEM forwarding | as configured |
 | 1900/udp to 239.255.255.250, TTL 1 | the LAN (the SSDP group), from the LAN card only | the sensor's discovery questions (two SSDP M-SEARCH a round, a round about every 30 minutes and once shortly after the sensor starts or its card changes) and the IGMP membership of that group | — (stays on the LAN) |
-| 3702/udp to 239.255.255.250, TTL 1 | the LAN (the WS-Discovery group), from the LAN card only | the sensor's discovery questions (three WS-Discovery Probes a round: without Types, `wsdp:Device`, ONVIF `NetworkVideoTransmitter`) | — (stays on the LAN) |
+| 3702/udp to 239.255.255.250, TTL 1 | the LAN (the WS-Discovery group), from the LAN card only | the sensor's discovery questions (six WS-Discovery Probes a round, each of the three forms twice: without Types, `wsdp:Device`, ONVIF `NetworkVideoTransmitter`) | — (stays on the LAN) |
 | 5353/udp to 224.0.0.251, TTL 1 | the LAN (the mDNS group, link-local, never routed), from the LAN card only | the sensor's discovery questions (two mDNS legacy unicast queries a round, from the query socket's ephemeral port, so the answers come by unicast to the box only) | — (stays on the LAN) |
 
 ### 7.3 Container networking

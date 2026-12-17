@@ -3093,7 +3093,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			}
 			past = past || own && pastEnd(af.Range, in.ver)
 			trainOnly = trainOnly || dottedListGuess(c, af.Range, in.ver)
-			beyond = beyond && (osScheme(c) != schemeDotted || dottedAfter(c, af.Range, in.ver))
+			beyond = beyond && (!dottedLike(osScheme(c)) || dottedAfter(c, af.Range, in.ver))
 		}
 	}
 	if yes != nil {
@@ -3336,8 +3336,8 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 		if t == No && exact {
 			t = looseExact(r, ver)
 		}
-		if (t == Unknown || exact && t == No) && osScheme(c) == schemeDotted { // "up to 15.2(6)e0a" on IOS XE 17.3.1: by its numbers
-			t = dottedDecide(t, r, exact, ver)
+		if s := osScheme(c); (t == Unknown || exact && t == No) && dottedLike(s) { // "up to 15.2(6)e0a" on IOS XE 17.3.1: by its numbers
+			t = dottedDecide(t, r, exact, ver, s == schemeASA)
 		}
 	} else {
 		t = evalUpdate(c, r, ver, sw, hasSW)

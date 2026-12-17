@@ -11,6 +11,7 @@ import (
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 // The operating system a network device states about itself is software the matcher compares (#910 phase 1):
@@ -23,7 +24,13 @@ import (
 const (
 	schemeJunos  = "junos"  // Juniper's maintenance trains (junosEval, junosListed)
 	schemeDotted = "dotted" // numbers with an optional letter ("7.0.1", "17.3.1a"): the generic comparison
-	schemeNone   = "none"   // not orderable (classic Cisco IOS "15.2(4)M3"): never compared (#910 phase 2)
+	// schemeASA is Cisco ASA software: the device's "9.16(4)57" is restated as NVD and Cisco's advisories write it, 9.16.4.57
+	// (versionscheme.ASARelease), then read as dotted, except that a release NVD lists exactly with fewer numbers is that release
+	// with zeros ("9.16.4" is 9.16(4), before each of its interim builds 9.16.4.N), never a train of them (dottedDecide).
+	schemeASA = "cisco-asa"
+	// schemeNone is not orderable (classic Cisco IOS "15.2(4)M3", NX-OS "9.3(10)"): never ordered (#910 phase 2). On a device the
+	// line inventory records for the statement still matches an exact NVD or vendor list of that very text (sameVersionText).
+	schemeNone = "none"
 )
 
 // Which statement counts (review r1 H1, L1 of #919): the device's answer to Vedette's own SNMP read of its address (Asset.SNMPOS)
@@ -67,7 +74,7 @@ func loadNetworkOS(data []byte) ([]osRow, error) {
 		if re.NumSubexp() < 1 {
 			return out, fmt.Errorf("network-os.json %q: the statement's group 1 is the version", r.Display)
 		}
-		if r.Scheme != schemeJunos && r.Scheme != schemeDotted && r.Scheme != schemeNone {
+		if r.Scheme != schemeJunos && r.Scheme != schemeDotted && r.Scheme != schemeASA && r.Scheme != schemeNone {
 			return out, fmt.Errorf("network-os.json %q: scheme %q", r.Display, r.Scheme)
 		}
 		if _, err := ParseCPE(r.cpe23()); err != nil || strings.Count(r.CPE, ":") != 2 {
@@ -88,8 +95,24 @@ func loadNetworkOS(data []byte) ([]osRow, error) {
 	return out, nil
 }
 
+// version is the version statement text states under the row, in the form NVD compares (schemeASA restates it); ok is false when the
+// row does not read it. core/productid ReadStatement reads it alike (TestNetworkOS_BothReadersAgree).
+func (d osRow) version(text string) (string, bool) {
+	m := d.re.FindStringSubmatch(text)
+	switch {
+	case m == nil:
+		return "", false
+	case d.Scheme == schemeASA:
+		return versionscheme.ASARelease(m[1])
+	}
+	return m[1], true
+}
+
 // cpe23 is the row's NVD product as a CPE of any version: the identity PR 1's NVD path (viaNVD, rowVendors) reads.
 func (d osRow) cpe23() string { return "cpe:2.3:" + d.CPE + ":*:*:*:*:*:*:*:*" }
+
+// dottedLike says whether scheme s compares as dotted (dotted, cisco-asa).
+func dottedLike(s string) bool { return s == schemeDotted || s == schemeASA }
 
 // dottedRe is a version the dotted scheme orders: two to four numbers, an optional letter ("17.3.1a").
 var dottedRe = regexp.MustCompile(`^\d{1,4}(?:\.\d{1,4}){1,3}[a-z]?$`)
@@ -157,7 +180,7 @@ func otherNumbering(a, b uint64) bool {
 // (CVE-2025-20352 lists IOS XE from 17.6 and affects every release): no finding from it, but no proof either.
 func dottedListGuess(c CPE, r VersionRange, ver string) bool {
 	lit, ok := c.Version.Literal()
-	if !ok || !r.IsZero() || c.Update.Kind != Any || osScheme(c) != schemeDotted {
+	if !ok || !r.IsZero() || c.Update.Kind != Any || !dottedLike(osScheme(c)) {
 		return false
 	}
 	row := VersionRange{StartIncl: lit, EndIncl: lit}
@@ -205,15 +228,21 @@ func dottedAfter(c CPE, r VersionRange, ver string) bool {
 //     16.12.1z1 beside 16.12.4) or of another numbering (otherNumbering) stays Unknown;
 //   - an exact version: No when the numbers it starts with differ ("17.9.1y1" and "5.2.0.base" are not 17.9.4), Unknown when
 //     they do not, whatever the generic comparison said: "17.5.1" or "17.5.1a" does not prove 17.5.1c outside, because NVD's
-//     enumerations leave rebuilds out (CVE-2025-20352 lists 17.5.1 and 17.5.1a and affects all of 17.5).
+//     enumerations leave rebuilds out (CVE-2025-20352 lists 17.5.1 and 17.5.1a and affects all of 17.5). Under schemeASA (padded) a
+//     release of plain numbers is that release alone, written without its zeros: NVD's "9.16.4" is ASA 9.16(4), before every
+//     interim build 9.16.4.N, which Cisco's lists name one by one (CVE-2024-20353 lists 9.16.4.55, not 9.16.4.57, its fix), so the
+//     generic No stands.
 //
 // A version that is not of the scheme's form keeps t.
-func dottedDecide(t Tri, r VersionRange, exact bool, ver string) Tri {
+func dottedDecide(t Tri, r VersionRange, exact bool, ver string, padded bool) Tri {
 	ver = strings.ToLower(OSVersion(ver))
 	if t == Yes || !dottedRe.MatchString(ver) || !exact && t == No {
 		return t
 	}
 	v, _ := dottedTrain(ver)
+	if exact && padded && t == No && dottedRe.MatchString(strings.ToLower(strings.TrimSpace(r.StartIncl))) {
+		return No
+	}
 	if exact {
 		b, ok := dottedTrain(r.StartIncl)
 		if !ok {
@@ -253,7 +282,7 @@ func (d osRow) reads(ver string) bool {
 	case schemeJunos:
 		_, ok := junosParse(ver)
 		return ok
-	case schemeDotted:
+	case schemeDotted, schemeASA:
 		ver = strings.ToLower(OSVersion(ver)) // Arista's "4.28.6.1M", as dottedDecide reads it
 		return dottedRe.MatchString(ver) && versionKnown(ver)
 	}
@@ -287,21 +316,21 @@ func osSoftwareID(assetID string) string { return "os:" + assetID }
 func deviceOS(a Asset) (os Software, orderable, ok bool) {
 	for _, d := range osRows {
 		for _, st := range statedTexts(a, d) {
-			m := d.re.FindStringSubmatch(st.OS)
-			if m == nil {
+			ver, read := d.version(st.OS)
+			if !read {
 				continue
 			}
 			if a.AgentOS != "" && !d.re.MatchString(a.AgentOS) {
 				return Software{}, false, false
 			}
-			orderable = d.reads(m[1])
+			orderable = d.reads(ver)
 			if slices.ContainsFunc(a.Software, func(s Software) bool {
 				// "15.1" or "JUNOS 15.1R7.9" typed by a person is not a Junos version: the stated one decides (review L2)
 				return slices.ContainsFunc(s.KevKeys, d.own) && versionGiven(s.Version) && (!orderable || d.reads(s.Version))
 			}) {
 				continue // this OS has its recorded row; another stated OS may not
 			}
-			os = Software{ID: osSoftwareID(a.ID), Display: d.Display, Vendor: d.Vendor, Product: d.Product, Version: m[1],
+			os = Software{ID: osSoftwareID(a.ID), Display: d.Display, Vendor: d.Vendor, Product: d.Product, Version: ver,
 				KevKeys: slices.Clone(d.KevKeys), CPE: d.cpe23(), stated: true, SeenAt: st.At}
 			if st.snmp {
 				os.Source = "snmp" // the device's own SNMP answer (platformOS, knownVersion); an announced OS keeps no source
@@ -362,7 +391,7 @@ func statedRow(a Asset, s Software) bool {
 			continue
 		}
 		for _, st := range statedTexts(a, d) {
-			if m := d.re.FindStringSubmatch(st.OS); m != nil && strings.EqualFold(m[1], ver) {
+			if v, read := d.version(st.OS); read && strings.EqualFold(v, ver) {
 				return true
 			}
 		}

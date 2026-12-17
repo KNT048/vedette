@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -28,8 +29,11 @@ const SaysTTL = 30 * 24 * time.Hour
 
 // saysCap is how many rows one device keeps of a kind (the newest by last_seen). An mDNS record is one row per TXT key.
 func saysCap(k observe.SaysKind) int {
-	if k == observe.SaysMDNS {
+	switch k {
+	case observe.SaysMDNS:
 		return 8
+	case observe.SaysRTSPServer:
+		return 1
 	}
 	return 2
 }
@@ -145,8 +149,8 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 			}
 			it.MAC = m
 		}
-		if x.Kind == observe.SaysDHCPVendor {
-			it.text = x.Text // read, never kept: the vendor class can carry a serial that the fingerprint needs to match
+		if observe.SaysDerivedOnly(x.Kind) {
+			it.text = x.Text // read, never kept: a vendor class can carry a serial that the fingerprint needs to match, a sign-in prompt is text a person typed
 			it.derived = s.deriveOne(x.Kind, x.Text)
 		} else {
 			// what the fingerprint says names the machine goes first (a uname-style description holds the host name), then what
@@ -155,7 +159,12 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 			if f, ok := saysFile(x.Kind); ok {
 				t = s.recogSet().Redact(f, t)
 			}
-			if it.text = redactSays(t); it.text == "" || !observe.ValidSaysText(it.text) {
+			if x.Kind == observe.SaysHTTPServer || x.Kind == observe.SaysRTSPServer {
+				it.text = redactBanner(t) // a Server line has its own redaction: the labels a fingerprint reads stay
+			} else {
+				it.text = redactSays(t)
+			}
+			if it.text == "" || !observe.ValidSaysText(it.text) {
 				s.says.dropped.Add(1)
 				continue
 			}
@@ -190,7 +199,7 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 				s.says.dropped.Add(1)
 				continue
 			}
-			if it.Kind == observe.SaysDHCPVendor {
+			if observe.SaysDerivedOnly(it.Kind) {
 				if err := s.putDerivedOnly(ctx, tx, id, it); err != nil {
 					return err
 				}
@@ -220,7 +229,7 @@ func (s *Service) saysDevice(ctx context.Context, tx *sql.Tx, x observe.Says) (s
 	var id string
 	var err error
 	switch x.Role {
-	case observe.SaysFromSNMP:
+	case observe.SaysFromSNMP, observe.SaysFromScan:
 		err = tx.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE id = ? AND is_box = 0`, x.Device).Scan(&id)
 	default:
 		err = tx.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE is_box = 0 AND (mac = ?1 OR id IN (SELECT asset_id FROM inv_asset_address WHERE mac = ?1)) ORDER BY last_seen DESC LIMIT 1`, x.MAC).Scan(&id)
@@ -298,7 +307,7 @@ func (s *Service) PruneSays(ctx context.Context) error {
 func (s *Service) joinSays(ctx context.Context, tx *sql.Tx, from, into string) error {
 	for _, q := range []string{
 		`UPDATE OR IGNORE inv_says SET asset_id = ?1 WHERE asset_id = ?2`,
-		`UPDATE OR IGNORE inv_recog SET asset_id = ?1 WHERE asset_id = ?2 AND kind = 'dhcp60'`, // read and not kept: nothing to read again
+		`UPDATE OR IGNORE inv_recog SET asset_id = ?1 WHERE asset_id = ?2 AND kind IN ('dhcp60', 'httprealm')`, // read and not kept: nothing to read again
 		`UPDATE OR IGNORE inv_recog_dismissed SET asset_id = ?1 WHERE asset_id = ?2`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, into, from); err != nil {
@@ -320,7 +329,7 @@ func (s *Service) splitSays(ctx context.Context, tx *sql.Tx, from, to, mac strin
 	if mac != "" {
 		for _, q := range []string{
 			`UPDATE OR IGNORE inv_says SET asset_id = ?1 WHERE asset_id = ?2 AND mac = ?3`,
-			`UPDATE OR IGNORE inv_recog SET asset_id = ?1 WHERE asset_id = ?2 AND mac = ?3 AND kind = 'dhcp60'`,
+			`UPDATE OR IGNORE inv_recog SET asset_id = ?1 WHERE asset_id = ?2 AND mac = ?3 AND kind IN ('dhcp60', 'httprealm')`,
 		} {
 			if _, err := tx.ExecContext(ctx, q, to, from, mac); err != nil {
 				return fmt.Errorf("inventory: give a card's texts to the split device: %w", err)
@@ -349,6 +358,60 @@ func saysFile(k observe.SaysKind) (recog.File, bool) {
 		return recog.SNMPSysDescr, true
 	case observe.SaysMDNS:
 		return recog.MDNSDeviceInfo, true
+	case observe.SaysHTTPServer:
+		return recog.HTTPServers, true
+	case observe.SaysRTSPServer:
+		return recog.RTSPServers, true
 	}
 	return "", false
+}
+
+var (
+	ipv4TokenRE = regexp.MustCompile(`(^|[\s(,;=@:\[])([0-9]{1,3}(?:\.[0-9]{1,3}){3})($|[\s),;\]:])`)
+	ipv6RE      = regexp.MustCompile(`(?i)\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\b`)
+	bannerMACRE = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b|\b[0-9a-f]{2}(?:-[0-9a-f]{2}){5}\b|\b[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\b`)
+	// hostRE: a name of two or more dot-separated labels that ends in a word of letters only (a version never does: "1.1.1f", "2.4.41"),
+	// or a name under a private suffix.
+	hostRE  = regexp.MustCompile(`(?i)\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.(?:[a-z]{2,24}|local|lan|home|internal|localdomain|corp|intranet)\b`)
+	braceRE = regexp.MustCompile(`\{[^}]*\}`)
+)
+
+// redactBanner takes out of a Server line what names the machine or its network, never what names the product: addresses (IPv4, IPv6,
+// MAC), host names and the brace group some print servers fill with an id. A dotted number after a slash, a "v" or a letter is a
+// version and stays ("Boa/0.94.14", "Jetty(9.4.12.v2018)").
+func redactBanner(t string) string {
+	t = pairRE.ReplaceAllString(t, "") // ser=, loc=, uuid=, name=, host=: the pairs a text can carry
+	t = braceRE.ReplaceAllString(t, "-")
+	t = serialSepRE.ReplaceAllStringFunc(t, func(m string) string { // "Serial Number: AB12" -> "Serial Number: -": the label stays, the value goes
+		i := strings.IndexAny(m, ":#=")
+		return m[:i+1] + " -"
+	})
+	t = bannerMACRE.ReplaceAllString(t, "-")
+	t = ipv6RE.ReplaceAllString(t, "-")
+	t = ipv4TokenRE.ReplaceAllStringFunc(t, func(m string) string {
+		sub := ipv4TokenRE.FindStringSubmatch(m)
+		for _, o := range strings.Split(sub[2], ".") {
+			if n, _ := strconv.Atoi(o); n > 255 {
+				return m
+			}
+		}
+		return sub[1] + "-" + sub[3]
+	})
+	t = hostRE.ReplaceAllStringFunc(t, func(m string) string {
+		if looksLikeProduct(m) {
+			return m
+		}
+		return "-"
+	})
+	return strings.TrimSpace(spacesRE.ReplaceAllString(t, " "))
+}
+
+// looksLikeProduct keeps a dotted word that is a product's name or a file name, not a host: a name with an upper-case first letter
+// word and no digits ("Node.js", "Mono.Net") and the known product suffixes.
+func looksLikeProduct(m string) bool {
+	switch strings.ToLower(m[strings.LastIndex(m, ".")+1:]) {
+	case "js", "net", "io", "py", "rb", "so", "dll", "exe", "cgi", "php", "asp", "aspx", "jsp", "html", "htm", "xml", "txt", "conf", "cfg":
+		return true
+	}
+	return false
 }

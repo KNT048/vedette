@@ -22,6 +22,11 @@ const (
 	SaysCDP        SaysKind = "cdp"
 	SaysMDNS       SaysKind = "mdns"
 	SaysDHCPVendor SaysKind = "dhcp60"
+	// The texts the box's own scan of a device heard: the Server line of its web page and of its video stream, and the text of its web
+	// page's sign-in prompt (read, never kept: a person typed it).
+	SaysHTTPServer SaysKind = "httpserver"
+	SaysHTTPRealm  SaysKind = "httprealm"
+	SaysRTSPServer SaysKind = "rtspserver"
 )
 
 // SaysRole is the part of the system that sends a kind.
@@ -32,21 +37,27 @@ const (
 	SaysFromSNMP SaysRole = "snmp"
 	// SaysFromPassive is sensor-passive, from frames it heard.
 	SaysFromPassive SaysRole = "passive"
+	// SaysFromScan is sensor-active, from the answer of the box's own network scan of a device (an inventory device's own address).
+	SaysFromScan SaysRole = "scan"
 )
 
 // MaxSaysText is the longest text kept, in bytes. A text that reaches it may have been cut and is neither kept nor read.
 const MaxSaysText = 200
 
-// saysRoles says which role may send which kind: SNMP texts only from the SNMP path, announcements only from the passive sensor.
+// saysRoles says which role may send which kind: SNMP texts only from the SNMP path, announcements only from the passive sensor, what a scan heard only from the scan.
 var saysRoles = map[SaysKind]SaysRole{
 	SaysSysDescr: SaysFromSNMP, SaysSysObjID: SaysFromSNMP,
 	SaysLLDP: SaysFromPassive, SaysCDP: SaysFromPassive, SaysMDNS: SaysFromPassive, SaysDHCPVendor: SaysFromPassive,
+	SaysHTTPServer: SaysFromScan, SaysHTTPRealm: SaysFromScan, SaysRTSPServer: SaysFromScan,
 }
 
 // SaysKinds lists the kinds.
 func SaysKinds() []SaysKind {
-	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor}
+	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor, SaysHTTPServer, SaysHTTPRealm, SaysRTSPServer}
 }
+
+// SaysDerivedOnly says a kind's text is read and never kept (a DHCP vendor class, a web page's sign-in prompt): only what it said is.
+func SaysDerivedOnly(k SaysKind) bool { return k == SaysDHCPVendor || k == SaysHTTPRealm }
 
 // SaysRoleOf is the role allowed to send kind k, "" for an unknown kind.
 func SaysRoleOf(k SaysKind) SaysRole { return saysRoles[k] }

@@ -18,6 +18,9 @@ func TestNoSerialInSays(t *testing.T) {
 	}
 	checked := 0
 	for _, f := range recog.Files {
+		if f == recog.HTTPWWWAuth || f == recog.DHCPVendorClass {
+			continue // a sign-in prompt and a DHCP vendor class are read and never kept
+		}
 		for _, fp := range set.Fingerprints(f) {
 			for _, ex := range fp.Examples {
 				for _, key := range []string{"hw.serial_number", "host.mac", "host.name"} {
@@ -26,7 +29,14 @@ func TestNoSerialInSays(t *testing.T) {
 						continue
 					}
 					checked++
-					got := redactSays(set.Redact(recog.SNMPSysDescr, ex.Text))
+					red := set.Redact(f, ex.Text) // as RecordSays does it: the file of the kind, then what names a machine, then what any text can hold
+					if f == recog.HTTPServers || f == recog.RTSPServers {
+						red = redactBanner(red)
+					}
+					got := redactSays(red)
+					if f == recog.HTTPServers || f == recog.RTSPServers {
+						got = red // as RecordSays does: a Server line's own redaction already ran
+					}
 					if key == "host.name" && strings.Count(ex.Text, v) > 1 {
 						continue // a host name that is also a word of the product ("GigaVUE-TA1")
 					}

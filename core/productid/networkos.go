@@ -92,6 +92,10 @@ type Statement struct {
 	CardOUIs []string
 	row      int    // the row's index: two statements order only under one row
 	scheme   string // how the row's versions order (Orderable, Compare)
+	// derived: no row reads the statement, the product is the device's own firmware (DeriveStatement); maker is the name the device's
+	// maker was given by, whose card the announcement must come with.
+	derived bool
+	maker   string
 }
 
 // ReadStatement reads the operating system a network device states (its SNMP system description, or its LLDP, CDP or MNDP
@@ -127,6 +131,9 @@ func (r netOS) version(text string) (string, bool) {
 	return m[1], true
 }
 
+// Derived says the statement is a device's own firmware (DeriveStatement), not the OS a row of network-os.json reads.
+func (s Statement) Derived() bool { return s.derived }
+
 // Group names the statements Compare orders against each other and that are one OS: the product ("juniper|junos os"), and for Junos
 // its train ("juniper|junos os/r", "/x49"), since two trains of one release do not order. A device's announcements of two groups are
 // two OSes, each a line of its own (inventory announcedOS). It names no row by place, so it may be stored.
@@ -151,7 +158,12 @@ func GroupOf(productKey, version string) (string, bool) {
 
 // OnCard says whether the device's own announcement of this OS counts on the device whose address a sighting confirmed with card
 // mac (inventory ip_mac): the row names the card's maker (CardVouches). A row without card_ouis never lets an announcement count.
-func (s Statement) OnCard(mac string) bool { return CardVouches(s.CardOUIs, mac) }
+func (s Statement) OnCard(mac string) bool {
+	if s.derived {
+		return CardIsMaker(mac, s.maker)
+	}
+	return CardVouches(s.CardOUIs, mac)
+}
 
 // CardVouches says whether mac ("3c:8a:b0:9c:85:ff") carries an OUI the IEEE table (content/oui) assigns to one of ouis, compared
 // without case. No MAC, a MAC that does not parse, a private MAC (no vendor) or an empty list: false. This is the one card check of
@@ -187,6 +199,10 @@ var junosVer = regexp.MustCompile(`^(\d{1,2})\.(\d{1,2})(?:([rf])(\d{1,3})(?:-s(
 // Orderable says whether the row's scheme orders the statement's version against NVD's (junos, dotted); a version of scheme none
 // ("15.2(4)M3") or one the scheme does not read ("7.14rc1") is not.
 func (s Statement) Orderable() bool {
+	if s.derived {
+		_, ok := versionscheme.Shape(s.Version)
+		return ok
+	}
 	_, ok := s.order()
 	return ok
 }
@@ -242,6 +258,12 @@ type orderKey struct {
 // otherwise: two rows, a version the scheme does not read, or two Junos versions of one release on different trains ("15.1R7" and
 // "15.1X49-D200"), which no order compares.
 func (s Statement) Compare(o Statement) (c int, ok bool) {
+	if s.derived || o.derived {
+		if !s.derived || !o.derived || s.Product.Key != o.Product.Key {
+			return 0, false
+		}
+		return versionscheme.CompareShaped(s.Version, o.Version)
+	}
 	if s.row != o.row {
 		return 0, false
 	}

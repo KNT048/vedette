@@ -1,0 +1,148 @@
+package productid
+
+import (
+	"net"
+	"slices"
+	"strings"
+
+	"github.com/knt048/vedette/content/oui"
+)
+
+// A maker is spelled differently by every list: the IEEE card name ("Hangzhou Hikvision Digital Technology Co.,Ltd."), the device's own
+// text ("Hikvision"), NVD's vendor ("hikvision") and a CVE record's ("Hikvision"). Two spellings are one maker (SameMaker) only when
+// they are related as strings after their company words are dropped, or when a short reviewed list says so. A name that two makers
+// share is never read as an alias because rows of two products happen to carry it: that merges makers (an assigner such as wpscan or
+// vuldb is not a maker), and a short model name under two makers is then a false finding.
+
+// makerClasses are the spellings of one maker that are not related as strings, each normalised (Norm of the name). The first of a
+// class is the name MakerBrand gives.
+var makerClasses = [][]string{
+	{"hp", "hpe", "hewlettpackard", "hewlettpackardenterprise"},
+	{"ubiquiti", "ui", "ubnt", "ubiquitinetworks"},
+	{"tplink", "tplinktechnologies"},
+	{"dlink", "dlinksystems"},
+	{"zyxel", "zyxelcommunications"},
+	{"netgear"},
+}
+
+// notBrand are the words of a maker's legal name that say where it is or what kind of company it is, not which one: "Hangzhou Hikvision
+// Digital Technology Co.,Ltd." is Hikvision. A word of this list is never the brand, and so never a spelling of a maker by itself.
+var notBrand = map[string]bool{
+	"hangzhou": true, "shenzhen": true, "guangzhou": true, "guangdong": true, "beijing": true, "shanghai": true, "zhejiang": true,
+	"jiangsu": true, "dongguan": true, "xiamen": true, "tianjin": true, "nanjing": true, "wuhan": true, "chengdu": true,
+	"taiwan": true, "china": true, "hong": true, "kong": true, "digital": true, "mobile": true, "telecommunications": true,
+	"electronics": true, "electronic": true, "communications": true, "communication": true, "international": true, "group": true,
+	"holdings": true, "industries": true, "intelligent": true, "information": true, "semiconductor": true, "the": true,
+	"of": true, "and": true,
+}
+
+func makerWords(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+}
+
+func classOf(norm string) int {
+	for i, c := range makerClasses {
+		if slices.Contains(c, norm) {
+			return i
+		}
+	}
+	return -1
+}
+
+// MakerBrand is the name of a maker as a vendor of a product list writes it, from the name a device or a card gives: the words of its
+// legal name that name it, without company words, places and the kind of company ("Hangzhou Hikvision Digital Technology Co.,Ltd."
+// is "hikvision", "Grandstream Networks, Inc." is "grandstream", "Hewlett Packard" is "hp"). "" for no name.
+func MakerBrand(maker string) string {
+	n := NormVendor(maker)
+	if n == "" {
+		return ""
+	}
+	if i := classOf(n); i >= 0 {
+		return makerClasses[i][0]
+	}
+	var keep []string
+	ws := makerWords(maker)
+	for len(ws) > 1 && companyWords[ws[len(ws)-1]] {
+		ws = ws[:len(ws)-1]
+	}
+	for _, w := range ws {
+		if !notBrand[w] {
+			keep = append(keep, w)
+		}
+	}
+	if b := strings.Join(keep, ""); b != "" {
+		if i := classOf(b); i >= 0 {
+			return makerClasses[i][0]
+		}
+		return b
+	}
+	return n
+}
+
+// SameMaker says whether a device's maker (the name its card or its own text gives) and a vendor of a product list are one maker:
+// their brands are equal (MakerBrand), or they share a reviewed class, or the list's vendor is a whole word run of five characters
+// or more of the maker's name that is not a place or a kind of company ("hikvision" in "Hangzhou Hikvision Digital Technology").
+func SameMaker(maker, listVendor string) bool {
+	a, b := MakerBrand(maker), MakerBrand(listVendor)
+	if a == "" || b == "" {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	nb := Norm(listVendor)
+	if len(nb) < 5 {
+		return false
+	}
+	ws := makerWords(maker)
+	for i := range ws {
+		run := ""
+		for j := i; j < len(ws); j++ {
+			if notBrand[ws[j]] && j == i {
+				break
+			}
+			run += ws[j]
+			if run == nb {
+				return true
+			}
+			if len(run) >= len(nb) {
+				break
+			}
+		}
+	}
+	return false
+}
+
+// MakerOfCard is the IEEE organisation that made the card of mac ("3c:8a:b0:9c:85:ff"); "" for no MAC, one that does not parse, or a
+// private (randomised) one that has no maker.
+func MakerOfCard(mac string) string {
+	hw, err := net.ParseMAC(mac)
+	if err != nil || len(hw) != 6 {
+		return ""
+	}
+	v, ok := oui.Lookup([6]byte(hw))
+	if !ok {
+		return ""
+	}
+	return v
+}
+
+// CardIsMaker says whether the card of mac was made by maker (SameMaker of the card's IEEE organisation): the one check that makes a
+// device's own announcement of its firmware count as the maker's (a frame names any MAC, so a card of another maker does not vouch).
+func CardIsMaker(mac, maker string) bool {
+	c := MakerOfCard(mac)
+	return c != "" && SameMaker(c, maker)
+}
+
+// MakerSpellings are the spellings of a maker's vendor name a list may use for it, normalised, brand first: a reviewed class's members
+// ("hp", "hpe", "hewlettpackard" for Hewlett Packard) or the brand alone.
+func MakerSpellings(maker string) []string {
+	b := MakerBrand(maker)
+	if b == "" {
+		return nil
+	}
+	if i := classOf(b); i >= 0 {
+		return slices.Clone(makerClasses[i])
+	}
+	return []string{b}
+}

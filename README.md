@@ -30,7 +30,7 @@ Vedette is free, open-source software for a small or mid-size office. It runs on
 - **Matches the two, and says how sure it is.** Confirmed (the device reports its version) or suspected (read from a banner), reachable from the Internet or not. When the data cannot decide, the CVE is *Not decided*, never guessed; with your own AI provider, one click reads the vendor's advisory and proposes an answer for you to confirm.
 - **Tells you what to do.** Each finding starts with the update that fixes it. For a growing set of exploited CVEs: a checked workaround, a ready firewall rule to cut off access (FortiGate, MikroTik or generic) and how to tell whether you were already hit.
 - **Tells the right people.** Email (Microsoft 365, Gmail or any SMTP server), Slack, Telegram or webhook, only for devices you have: at once for what is exploited in the wild and for attacks the box sees, the rest in an optional daily summary.
-- **Sees your outside.** Your public IP and the domains you verify, scanned the way an attacker sees them: subdomains, open ports and services, known flaws, WordPress and plugin versions (nmap, nuclei, ZAP, and OpenVAS on a machine with enough memory). Each scan can send its report by email.
+- **Sees your outside.** Your public IP and the domains you verify, scanned the way an attacker sees them: subdomains, open ports and services, known flaws, WordPress and plugin versions (nmap, nuclei, ZAP, and OpenVAS on a machine with enough memory). An exploited vulnerability found there shows on Home and in Findings, and each scan can send its report by email.
 - **In preview** (off by default, under Settings › Modules): scans of your internal devices, a honeypot that alerts when touched, a log receiver for known-bad connections and firewall alerts, an AI assistant with your own provider and key, and reports.
 
 What it does **not** do: it does not sit in the network path, block traffic or replace your firewall, and it does not find every vulnerability. It watches and warns; the change is yours to make.
@@ -107,7 +107,7 @@ flowchart LR
   box --> console["Web console :8443"]
 ```
 
-Nothing in the box sits in the traffic path, and your inventory, findings and logs never leave it ([what does](#what-leaves-your-machine)).
+The box never sits in the traffic path, and your inventory, findings and logs stay on it unless you turn on a flow that sends them ([what can](#what-leaves-your-machine)).
 
 ## Quick start
 

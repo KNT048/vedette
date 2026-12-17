@@ -41,7 +41,7 @@
           <p class="lede">Vedette runs on one small machine on your network. Within an hour of a vulnerability showing up on a list of flaws <strong>being exploited in the wild</strong>, it tells you which of your devices has it, where it is exposed, and what to do.</p>
           <div class="cta">
             <a class="btn btn-primary" href="demo/">Try the live demo <span aria-hidden="true">→</span></a>
-            <a class="btn btn-ghost" href="#install">Install in one command</a>
+            <a class="btn btn-ghost" href="#install">Install it yourself</a>
           </div>
           <p class="fine">No sign-up. The demo runs in your browser on made-up sample data.</p>
         </div>
@@ -132,7 +132,7 @@
           <p>The vendor's own advisory is trusted first, then the CVE record, then NVD. A finding says which source decided it, so you can check it in a minute.</p>
           <ul class="ticks">
             <li><strong>Affected:</strong> an alert at once if it is exploited, with the fix.</li>
-            <li><strong>Not affected:</strong> stays quiet. If a lower source disagrees, both are shown.</li>
+            <li><strong>Not affected:</strong> stays quiet. If a lower source says affected, nothing closes and both are shown.</li>
             <li><strong>Not decided:</strong> a question for you.</li>
           </ul>
         </div>
@@ -169,7 +169,7 @@ sudo sh install.sh</code></pre>
       <div class="wrap trust-grid">
         <div class="card">
           <h3>Your data stays on your network</h3>
-          <p>Devices, findings, logs and keys stay on the machine. No usage data. Every outbound connection is listed, with a switch to turn it off.</p>
+          <p>Devices, findings, logs and keys stay on the machine unless you turn on a flow that sends them, such as an alert channel or your AI provider. No usage data. Every outbound connection is listed, and every optional one can be turned off.</p>
           <a href="https://github.com/KNT048/vedette/blob/main/PRIVACY.md">What leaves the machine</a>
         </div>
         <div class="card">

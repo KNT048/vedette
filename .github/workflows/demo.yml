@@ -2,8 +2,8 @@
 # /<repository>/demo/: the web interface on its built-in sample data as static files (make demo-build, web/src/demo), read-only and
 # with no backend, so people can try Vedette without installing it. Third-party actions pinned by commit SHA.
 #
-# The demo is always the newest stable release's (a release run: that release; a push to main or a manual run: the newest v* tag
-# without a pre-release suffix), and the project page is the running ref's, so a change to the page goes live when it reaches main.
+# The demo is always the newest stable release's (a release run: that release; a push to main or a manual run: GitHub's latest
+# release), and the project page is the running ref's, so a change to the page goes live when it reaches main.
 # Nothing is deployed until the repository variable DEMO_PAGES is "on". To publish:
 #   1. Settings > Pages > Build and deployment > Source: GitHub Actions.
 #   2. Settings > Environments > github-pages > Deployment branches and tags: keep main and add the tag rule v* (a release run
@@ -16,7 +16,7 @@ name: demo
 
 on:
   release:
-    types: [published]
+    types: [released] # a release published or promoted from a pre-release; never a pre-release
   workflow_dispatch:
   push:
     branches: [main]
@@ -43,10 +43,8 @@ concurrency:
 
 jobs:
   build:
-    # A release or a push before the site is turned on does nothing, and a pre-release never replaces the stable demo.
-    if: >-
-      ((github.event_name != 'release' && github.event_name != 'push') || vars.DEMO_PAGES == 'on')
-      && !(github.event_name == 'release' && github.event.release.prerelease)
+    # A release or a push before the site is turned on does nothing.
+    if: (github.event_name != 'release' && github.event_name != 'push') || vars.DEMO_PAGES == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -62,13 +60,15 @@ jobs:
         id: demo
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$EVENT" = release ] || [ "$EVENT" = pull_request ]; then
             echo "dir=." >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          tag=$(git tag --list 'v[0-9]*' --sort=-version:refname | awk '!/-/' | head -n 1)
-          [ -n "$tag" ] || { echo "no release tag"; exit 1; }
+          # GitHub's latest release: published, neither a draft nor a pre-release (a tag alone may not be released yet)
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [ -n "$tag" ] || { echo "no published release"; exit 1; }
           git worktree add --detach "$RUNNER_TEMP/demo-src" "$tag"
           echo "demo of $tag"
           echo "dir=$RUNNER_TEMP/demo-src" >>"$GITHUB_OUTPUT"

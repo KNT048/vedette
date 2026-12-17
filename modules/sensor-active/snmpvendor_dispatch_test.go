@@ -3,12 +3,14 @@ package sensoractive_test
 import (
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/knt048/vedette/core/sensorlink"
 	sa "github.com/knt048/vedette/modules/sensor-active"
+	"github.com/knt048/vedette/modules/sensor-active/internal/snmptest"
 )
 
 // Core allows the second GET of vendor objects only to a worker whose heartbeat says snmp_vendor: the protocol is strict both ways, so a
@@ -62,5 +64,33 @@ func TestVendorObjectsOnlyToAWorkerThatAnnouncedThem(t *testing.T) {
 		case !c.allows && !errors.Is(o.err, sa.ErrResultRejected):
 			t.Errorf("%s: vendor values on a job that did not allow them: %+v", c.name, o)
 		}
+	}
+}
+
+// End to end through the Dispatcher, the mutual-TLS link and the real worker: a FortiGate that states its firmware version only in its
+// own object gets a FortiOS statement from the second GET; the probe row names that GET and the stored answer keeps the vendor value.
+func TestVendorObjectReachesTheAnswerAndTheStoredCopy(t *testing.T) {
+	t.Parallel()
+	fg := &snmptest.Agent{Community: "s3cret-community", Values: map[string]any{snmptest.SysDescr: "FortiGate-100F", snmptest.SysObjectID: snmptest.Object(".1.3.6.1.4.1.12356.101.1.10006"),
+		snmptest.SysName: "fgt", "." + "1.3.6.1.4.1.12356.101.4.1.1.0": "v7.4.13,build2933,260929 (GA.M)"}}
+	port := fg.Start(t)
+	d := startWorker(t, func(netip.Addr, uint16) (string, uint16) { return "127.0.0.1", port })
+	waitFor(t, "the vendor capability", d.SNMPVendorObjects)
+	w := newSNMPWorld(t, d)
+	in := v2c("s3cret-community")
+	in.ReadFrom = "100.66.253.1"
+	w.set("a-sw", in)
+	res, err := w.svc.CheckSNMP(t.Context(), "admin@example.com", "a-sw")
+	if err != nil || res.Reason != "ok" || res.Answer == nil || res.Answer.OS != "FortiOS 7.4.13" {
+		t.Fatalf("%v %+v", err, res)
+	}
+	if w.count(`SELECT count(*) FROM sa_probe WHERE shape = 'snmp' AND flags LIKE '%one more GET of up to 3%'`) != 1 {
+		t.Error("the probe row does not name the second GET")
+	}
+	if w.count(`SELECT count(*) FROM sa_snmp_device WHERE asset_id = 'a-sw' AND json_extract(answer, '$.vendor."1.3.6.1.4.1.12356.101.4.1.1.0"') = 'v7.4.13,build2933,260929 (GA.M)'`) != 1 {
+		t.Error("the stored answer lost the vendor value")
+	}
+	if len(fg.Asked()) != 2 {
+		t.Errorf("asked %v", fg.Asked())
 	}
 }

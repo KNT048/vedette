@@ -20,7 +20,8 @@ import (
 // (valid UTF-8, no control or format character, spaces collapsed, at most maxSNMPText runes) and then only read through fixed
 // layouts: the vendor from the enterprise number of sysObjectID (content/snmp), the model and OS from the sysDescr layouts LLDP
 // uses too (capture.ParseSysDesc), the chassis model of ENTITY-MIB only for a chassis or a stack, FortiOS from the FortiGate's
-// firmware text. A value that fits no layout gives nothing; nothing is ever taken verbatim but the host name, which must look like one.
+// firmware text, and for some makers the version and model objects of their own MIB that the worker's second GET brings (snmpvendor.go).
+// A value that fits no layout gives nothing; nothing is ever taken verbatim but the host name, which must look like one.
 
 // maxSNMPText is the longest cleaned value kept (the inventory takes at most 200).
 const maxSNMPText = 200
@@ -209,6 +210,7 @@ func identifySNMP(v sensorlink.SNMPValues) SNMPFacts {
 	if m := routerOSVersion.FindStringSubmatch(cleanSNMP(v.OSVersion)); m != nil && f.Vendor == "MikroTik" {
 		os = "RouterOS " + m[1] // MikroTik's SNMP sysDescr names the board, not the version (review r1 M3 of #919)
 	}
+	model, os = applyVendorObjects(v, f, model, os) // the maker's own version or model objects, and a gated ENTITY software revision (snmpvendor.go)
 	f.Model, f.OS = model, os
 	if hostnameRE.MatchString(f.SysName) {
 		f.Hostname = f.SysName

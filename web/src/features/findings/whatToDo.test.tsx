@@ -37,24 +37,26 @@ async function esxi(over: Partial<FindingDetail> = {}, brief: Partial<CveBrief> 
   return f
 }
 
-const todo = async () => (await screen.findByRole('heading', { level: 2, name: 'What to do' })).closest('section')!
+// the Fix tab's panel holds the full "What to do"
+const todo = async () => await screen.findByRole('tabpanel')
 
 describe('What to do: one section, the fix first', () => {
   it('names the stored fix of this device when NVD\'s ranges give none, then the advisory, the workaround line and a checklist', async () => {
     await esxi()
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     const s = await todo()
     expect(await within(s).findByText(/^Fixed in 8\.0 U3d \(build 24585383\): update VMware ESXi on .+ from 8\.0\.3 to 8\.0 U3d \(build 24585383\) or later\.$/)).toBeInTheDocument()
     expect(within(s).queryByText('Install the fixed release the vendor advisory names.')).toBeNull()
     expect(within(s).getByText('No workaround is published: install the fix.')).toBeInTheDocument()
     expect(within(s).getByText(/shows 8\.0 U3d \(build 24585383\) or later\.$/)).toBeInTheDocument() // the checklist's version line
-    // one "What to do" on the page
-    expect(screen.getAllByRole('heading', { name: 'What to do' })).toHaveLength(1)
+    // one "What to do" on the page: the Summary's row, which links to these steps
+    await userEvent.click(screen.getByRole('tab', { name: 'Summary' }))
+    expect(await screen.findAllByRole('heading', { name: 'What to do' })).toHaveLength(1)
   })
 
   it('a vendor\'s workaround is given, and the checklist asks to undo it after the update', async () => {
     await esxi({}, { workaround: 'Disable J-Web, or limit access to only trusted hosts.' })
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     const s = await todo()
     expect(await within(s).findByText('Disable J-Web, or limit access to only trusted hosts.')).toBeInTheDocument()
     expect(within(s).getByText(/^If you put the workaround in place, undo it/)).toBeInTheDocument()
@@ -78,7 +80,7 @@ describe('step 1 names the fix every list names, and what the plan names', () =>
     const f = await esxi({ kev: null, known_version: { software: 'Kernel', version: '7.0.0', source: 'agent', seen_at: '2026-11-20T08:00:00Z' } })
     const view = await api.get<View>(`/findings/${records.get()[0]!.id}/view`)
     server.use(http.get('*/api/v1/findings/f-2/view', () => HttpResponse.json({ ...view, fix: { key: 'linux|kernel|restart|7.0.0-44.44', kind: 'restart', product: 'Kernel', version: '7.0.0-44.44', ref: null, channel: 'public', url: null } })))
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     const s = await todo()
     const device = f.asset!.name
     expect(await within(s).findByText(`The fixed Kernel 7.0.0-44.44 is already installed on ${device}: restart ${device} so it runs it.`)).toBeInTheDocument()
@@ -95,7 +97,7 @@ describe('step 1 names the fix every list names, and what the plan names', () =>
           severity: { critical: 0, high: 1, medium: 0, low: 0, none: 0, unscored: 0 }, findings: [{ id: f.id, cve: f.cve, status: 'exploited', severity: null, verified: 'no', safe_check: false, urgency: { layer: 2, reasons: [] }, verification: { verified: 'no' } }] }] }],
       total: 1,
     } as unknown as DeviceCards)))
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     const s = await todo()
     expect(await within(s).findByText(`The plan updates VMware ESXi on ${f.asset!.name} to 8.0 U3k, a later release that also fixes this CVE.`)).toBeInTheDocument()
     expect(within(s).queryByText(/The same release the findings list and the plan name/)).toBeNull()
@@ -105,7 +107,7 @@ describe('step 1 names the fix every list names, and what the plan names', () =>
 describe('What to do: the firewall step', () => {
   it('says no configuration is published and names the firewall Vedette knows; no AI-written configuration is offered', async () => {
     await esxi()
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     const step = await screen.findByTestId('firewall-step')
     expect(within(step).getByText(/^No firewall configuration is published for CVE-2025-22225: no Vedette-reviewed one exists/)).toBeInTheDocument()
     expect(await within(step).findByText(/^Which firewall protects .+\?$/)).toBeInTheDocument()
@@ -117,7 +119,7 @@ describe('What to do: the firewall step', () => {
   it('without a firewall in Vedette, "Add your firewall" opens the add dialog right there', async () => {
     await esxi()
     server.use(http.get('*/api/v1/inventory/devices', () => HttpResponse.json({ items: [], counts: { all: 0, pending: 0, fragile: 0, manual: 0, ignored: 0 }, notify_new: false, notify_available: true } as unknown as DevicesResponse)))
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     const step = await screen.findByTestId('firewall-step')
     await userEvent.click(await within(step).findByRole('button', { name: 'Add your firewall' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
@@ -129,7 +131,7 @@ describe('Have I been hit? without a confirmed pack', () => {
     await esxi({}, {
       signals: [{ kind: 'exploited', source: 'rapid7', source_name: 'Rapid7', first_seen: '2025-03-04T00:00:00Z', last_seen: '2025-03-04T00:00:00Z', qualifies: true, url: 'https://www.rapid7.com/blog/post/esxi-attacks/', detail: null }],
     })
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=compromise')
     const r = await screen.findByTestId('attack-reports')
     expect(within(r).getByText(/^No exploitation signs specific to CVE-2025-22225 are in Vedette's data\. These reports/)).toBeInTheDocument()
     expect(within(r).getByRole('link', { name: 'https://www.rapid7.com/blog/post/esxi-attacks/' })).toBeInTheDocument()

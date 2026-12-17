@@ -26,7 +26,7 @@ describe('Finding page: I updated it', () => {
   })
 
   it('Ask AI explains the finding: one button, no firewall configuration to choose', async () => {
-    renderApp('/findings/fv-pc01-java8-1')
+    renderApp('/findings/fv-pc01-java8-1?tab=ai')
     const section = (await screen.findByRole('heading', { name: 'Ask AI' }, T)).closest('section')!
     expect(within(section).getByRole('button', { name: 'Ask AI' })).toBeInTheDocument()
     expect(within(section).queryByRole('radiogroup')).toBeNull()

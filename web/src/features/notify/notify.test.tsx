@@ -364,7 +364,7 @@ describe('notify: old /alerts links', () => {
 
 describe('notify: vulnerability notices on the finding (S-ALERT-1)', () => {
   it('the finding shows where it was sent, and a failure apart, never as notified', async () => {
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=activity')
     expect(await screen.findByText(/^Notified: Telegram \d\d:\d\d$/)).toBeInTheDocument()
     expect(screen.getByText(/^Not delivered: Email \(failed: The SMTP server rejected the login/)).toBeInTheDocument()
   })

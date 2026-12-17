@@ -19,7 +19,7 @@ describe('AI checked', () => {
     for (const b of await within(section).findAllByRole('button', { expanded: false }, T)) await userEvent.click(b) // the software line opens onto its CVEs
     await userEvent.click(await within(section).findByRole('button', { name: 'Accept: CVE-2026-245501 affects SRV-ACCOUNTS' }, T))
     const id = await waitFor(() => { const r = records.get().find((x) => x.cve === 'CVE-2026-245501'); if (!r) throw new Error('no finding'); return r.id }, T)
-    renderApp(`/findings/${id}`)
+    renderApp(`/findings/${id}?tab=evidence`)
     const badge = await screen.findByTestId('ai-checked', {}, T)
     expect(badge).toHaveTextContent('Checked with AI')
     await userEvent.click(within(badge).getByRole('button', { name: /How your AI checked it/ }))
@@ -58,7 +58,7 @@ describe('Read by AI', () => {
     checks.update((m) => ({ ...m, [key]: check }))
     openByReading(key, check)
     const id = records.get().find((r) => r.cve === 'CVE-2026-240103' && r.state === 'open')!.id
-    renderApp(`/findings/${id}`)
+    renderApp(`/findings/${id}?tab=evidence`)
     const badge = await screen.findByTestId('ai-read', {}, T)
     expect(badge).toHaveTextContent('AI read mikrotik.example.com')
     // the evidence names the vendor's page the AI read, not NVD's data
@@ -66,14 +66,17 @@ describe('Read by AI', () => {
     expect(source).toHaveTextContent('The vendor\'s page your AI read')
     expect(within(source).getByRole('link', { name: /mikrotik\.example\.com/ })).toHaveAttribute('href', 'https://mikrotik.example.com/security/advisories/routeros-2026-07')
     expect(screen.queryByText(/NVD vulnerability data/)).toBeNull()
-    // What to do names the release the quote states as the fix, its source the vendor's page with the sentence
+    // the Summary's fix line names the release the quote states as the fix, its source the vendor's page with the sentence
+    await userEvent.click(screen.getByRole('tab', { name: 'Summary' }))
     const fix = await screen.findByTestId('stored-fix', {}, T)
     expect(fix).toHaveTextContent(/^Fixed in 7\.15\.3: update .* to 7\.15\.3 or later\./)
     const cited = within(fix).getByTestId('ai-read-fix-source')
     expect(cited).toHaveTextContent('Source: the vendor\'s page your AI read, mikrotik.example.com: “All RouterOS 7 releases before 7.15.3 are affected.”')
     expect(within(cited).getByRole('link', { name: /mikrotik\.example\.com/ })).toHaveAttribute('href', 'https://mikrotik.example.com/security/advisories/routeros-2026-07')
-    expect(screen.getByText('The vendor\'s fix, as your AI read it')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Fix' }))
+    expect(await screen.findByText('The vendor\'s fix, as your AI read it')).toBeInTheDocument()
     expect(screen.queryByText('No Vedette-reviewed recommendation yet')).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: 'Evidence' }))
     await userEvent.click(screen.getByRole('button', { name: 'Reject what your AI read on mikrotik.example.com' }))
     await waitFor(() => expect(records.get().find((r) => r.id === id)?.state).toBe('handled'), T)
     expect(questions.get().some((x) => x.cve === 'CVE-2026-240103' && !x.answered)).toBe(true)

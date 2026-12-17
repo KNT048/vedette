@@ -1520,7 +1520,7 @@ describe('response: screens', () => {
   })
 
   it('finding page shows the response plan through the slot', async () => {
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=activity')
     expect(await screen.findByRole('heading', { name: 'Response plan' })).toBeInTheDocument()
     expect(await screen.findByText(/Turn off virtual IP NAS-PHOTO-443 on FW-HQ/, { selector: 'p' })).toBeInTheDocument()
   })
@@ -1544,7 +1544,7 @@ describe('response: screens', () => {
   it('a requested proposal on the finding page links to the Requests tab (?tab=, not #requests)', async () => {
     await turnOn()
     expect((await request()).status).toBe(201)
-    renderApp('/findings/f-1')
+    renderApp('/findings/f-1?tab=activity')
     expect(await screen.findByRole('link', { name: 'Requested, see Action requests' })).toHaveAttribute('href', '/response?tab=requests')
   })
 

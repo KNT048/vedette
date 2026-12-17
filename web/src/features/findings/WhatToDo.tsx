@@ -233,7 +233,13 @@ export function FixGuide({ f, walls }: { f: FindingDetail; walls?: WallsState })
             {urls.map((u, i) => <a key={u} className={`break-all ${link}`} href={u} target="_blank" rel="noopener noreferrer">{labels[i]}</a>)}
           </span>
         ) : null}
-        {b?.solution ? <p className="max-w-3xl text-meta"><span className="font-medium">{t('todo.vendorSolution')}</span> <span lang="en" className="whitespace-pre-line">{b.solution}</span></p> : null}
+        {/* the vendor's own text can run to pages (every release, download links, checksums): behind one click, the fix line says it */}
+        {b?.solution ? (
+          <details className="max-w-3xl text-meta">
+            <summary className="w-fit cursor-pointer text-sm text-accent">{t('todo.vendorText')}</summary>
+            <p className="mt-2"><span className="font-medium">{t('todo.vendorSolution')}</span> <span lang="en" className="whitespace-pre-line [overflow-wrap:anywhere]">{b.solution}</span></p>
+          </details>
+        ) : null}
         {due && open ? <p className="text-sm font-medium">{t(overdue(due) ? 'rec.dueDatePassed' : 'rec.dueDate', { date: fmtDate(due) })}</p> : null}
         {f.kev?.ransomware ? <p className="text-meta">{t('rec.ransomware')}</p> : null}
       </section>

@@ -12,7 +12,7 @@ const T = { timeout: 8000 }
 
 describe('Identified by AI', () => {
   it('says which product the AI chose, why, and closes on Not this product', async () => {
-    renderApp('/findings/fv-pc01-ptracer-1')
+    renderApp('/findings/fv-pc01-ptracer-1?tab=evidence')
     const badge = await screen.findByTestId('ai-identity', {}, T)
     expect(badge).toHaveTextContent('Identified by AI as Cisco Packet Tracer')
     await userEvent.click(within(badge).getByRole('button', { name: /How your AI identified this software/ }))
@@ -45,7 +45,7 @@ describe('Identified by AI', () => {
 
   it('a person confirms the product its package metadata names for this line, and can undo it', async () => {
     const rec = () => records.get().find((r) => r.id === 'fv-web01-mongo-1')
-    renderApp('/findings/fv-web01-mongo-1')
+    renderApp('/findings/fv-web01-mongo-1?tab=evidence')
     expect(await screen.findByTestId('metadata-identity', {}, T)).toHaveTextContent('Identified from package metadata as MongoDB Server')
     await userEvent.click(screen.getByRole('button', { name: 'MongoDB Server is this software on this device' }))
     await waitFor(() => expect(rec()?.identity?.confirmed?.by).toBeTruthy(), T)
@@ -61,7 +61,7 @@ describe('Identified by AI', () => {
   it('a confirmed product outlives a finding that closed: Undo and Not this product stay offered', async () => {
     records.update((all) => all.map((r) => r.id === 'fv-web01-mongo-1' ? { ...r, state: 'handled' as const, resolution: 'patched' as const, via: 'person' as const,
       resolved_by: 'it@example.com', resolved_at: '2026-11-30T10:00:00.000Z', identity: { ...r.identity!, confirmed: { by: 'it@example.com', at: '2026-11-29T10:00:00.000Z' } } } : r))
-    renderApp('/findings/fv-web01-mongo-1')
+    renderApp('/findings/fv-web01-mongo-1?tab=evidence')
     expect(await screen.findByTestId('confirmed-identity', {}, T)).toHaveTextContent('Identified as MongoDB Server by it@example.com')
     expect(screen.getByRole('button', { name: 'MongoDB Server is not this software' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Undo: MongoDB Server is no longer confirmed for this software' }))
@@ -72,7 +72,7 @@ describe('Identified by AI', () => {
   })
 
   it('the AI\'s identification has no Confirm product', async () => {
-    renderApp('/findings/fv-pc01-ptracer-1')
+    renderApp('/findings/fv-pc01-ptracer-1?tab=evidence')
     await screen.findByTestId('ai-identity', {}, T)
     expect(screen.queryByRole('button', { name: /is this software on this device/ })).toBeNull()
   })

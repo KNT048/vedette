@@ -410,9 +410,22 @@
     "false_positive": "Closed as a false positive{{who}}{{when}}.",
     "not_relevant": "Closed as not relevant{{who}}{{when}}.",
     "systemNotRelevant": "Vedette closed this as not relevant{{when}}.",
-    "risk_accepted": "Risk accepted until {{date}}{{who}}{{when}}. It reopens by itself after that day.",
-    "before": "Before it was closed: evidence, how to check, what to do",
-    "beforeMitigated": "Evidence, how to check, and the update that removes the flaw"
+    "risk_accepted": "Risk accepted until {{date}}{{who}}{{when}}. It reopens by itself after that day."
+  },
+  "detail": {
+    "tabs": "Finding sections",
+    "summary": "Summary",
+    "fix": "Fix",
+    "evidence": "Evidence",
+    "compromise": "Compromise",
+    "ai": "Ask AI",
+    "activity": "History",
+    "doNow": "What to do",
+    "why": "Why it matters",
+    "affected": "Are you affected?",
+    "allSteps": "All the steps",
+    "howKnown": "How Vedette knows",
+    "record": "About {{cve}}"
   },
   "fix": {
     "title_one": "1 update fixes several findings",
@@ -1089,6 +1102,7 @@
     "fixNoneYetPro": "No fixed package of {{product}} yet. Ubuntu tracks this package for this release in Ubuntu Pro (ESM) only, so a fix would come through Ubuntu Pro (free for personal use on a few machines; sudo pro attach). Otherwise accept the risk or remove the package.",
     "fixSource": "The same release the findings list names. Check the vendor advisory before you update.",
     "vendorSolution": "The vendor's solution:",
+    "vendorText": "The vendor's full text",
     "vendorWorkaround": "The vendor's workaround:",
     "noWorkaround": "No workaround is published: install the fix.",
     "cisaAsks": "What {{source}} asks:",

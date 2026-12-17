@@ -180,7 +180,7 @@ test.describe('findings: IT operator', () => {
   })
 
   test('the NAS finding: recommendation confirmed by Vedette maintainers, real NAS IP, switch firewall vendor, "Applied" writes the log', async ({ page }) => {
-    await page.goto(NAS)
+    await page.goto(`${NAS}?tab=fix`) // the steps are in the Fix tab
     await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/Photo Station 6\.1\.2/).first()).toBeVisible()
     await expect(page.getByText('show firewall vip | grep -f 192.168.10.21')).toBeVisible()
@@ -190,17 +190,20 @@ test.describe('findings: IT operator', () => {
     await expect(page.getByText(/dst-address=192\.168\.10\.21/).first()).toBeVisible()
     await page.getByRole('button', { name: 'Applied', exact: true }).last().click()
     await expect(page.getByText(/Recorded as applied by it@acme.example/)).toBeVisible()
+    await page.getByRole('tab', { name: 'History' }).click() // the log entry is in the History tab
     await expect(page.getByText('Applied: MikroTik configuration')).toBeVisible()
     await page.reload()
     await expect(page.getByText('Applied: MikroTik configuration')).toBeVisible()
+    await page.getByRole('tab', { name: 'Compromise' }).click()
     await expect(page.getByText('Files with a .deadbolt extension')).toBeVisible()
     await expect(page.getByText(/grep -i deadbolt/).first()).toBeVisible()
     await english(page, 'NAS recommendation')
   })
 
   test('WordPress has no confirmed recommendation: says so, "Ask my AI" gives a labelled answer that survives reload; explain', async ({ page }) => {
-    await page.goto(WP)
+    await page.goto(`${WP}?tab=fix`)
     await expect(page.getByText('No Vedette-reviewed recommendation yet')).toBeVisible()
+    await page.getByRole('tab', { name: 'Ask AI' }).click()
     await page.getByRole('button', { name: 'Ask AI', exact: true }).click()
     await expect(page.getByText(/AI-generated/).locator('visible=true').first()).toBeVisible() // the no-pack note's "AI-generated" mention is behind its ⓘ; the label on the answer must show
     // one Ask AI (it explains; the separate Explain button merged into it): the answer is kept and can be asked again
@@ -214,7 +217,7 @@ test.describe('findings: IT operator', () => {
   test('AI off or not configured: buttons locked with the reason and a way to Settings, no errors', async ({ page }) => {
     const errors = collectErrors(page)
     await patchDb(page, { ai_config: { configured: false, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: '', tier: 'med', monthly_budget: 60000, redact_pii: true } })
-    await page.goto(WIN)
+    await page.goto(`${WIN}?tab=ai`)
     await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
     await expect(page.getByText('AI is off, or no AI model is set for this task.').first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open AI settings' }).first()).toHaveAttribute('href', '/settings/ai#ai-profiles') // the exact place
@@ -257,14 +260,14 @@ test.describe('findings: director (viewer)', () => {
   test('can read; every write button is locked with a reason', async ({ page }) => {
     await sample(page)
     await loginAs(page, 'u-view')
-    await page.goto(NAS)
+    await page.goto(`${NAS}?tab=fix`)
     const mark = page.getByRole('button', { name: 'Close…' })
     await expect(mark).toBeDisabled()
     await expect(mark).toHaveAttribute('title', /Operator/)
     const applied = page.getByRole('button', { name: 'Applied', exact: true })
     await expect(applied.first()).toBeVisible()
     for (const b of await applied.all()) await expect(b).toBeDisabled()
-    await page.goto(WP)
+    await page.goto(`${WP}?tab=ai`)
     await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
     await expect(page.getByText(/Operator/).first()).toBeVisible()
     await page.goto('/findings')

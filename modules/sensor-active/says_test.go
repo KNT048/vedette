@@ -2,6 +2,7 @@ package sensoractive_test
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"sync"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/sensorlink"
+	"github.com/knt048/vedette/core/store"
 	sa "github.com/knt048/vedette/modules/sensor-active"
 )
 
@@ -111,16 +113,12 @@ func TestStoredSNMPAnswersAreHandedOverOnceAfterAnUpgrade(t *testing.T) {
 	}
 	says := &saysSink{}
 	svc2 := reopenWithSays(t, w, says)
-	if err := svc2.Tick(t.Context()); err != nil {
-		t.Logf("tick: %v", err) // the window is not what this test is about
-	}
+	svc2.HandSaysBack(t.Context())
 	first := len(says.got())
 	if first != 2 || len(says.done) != 1 || says.done[0] != "snmp" {
 		t.Fatalf("handed over %d texts, done %v", first, says.done)
 	}
-	if err := svc2.Tick(t.Context()); err != nil {
-		t.Logf("tick: %v", err)
-	}
+	svc2.HandSaysBack(t.Context())
 	if n := len(says.got()); n != first {
 		t.Errorf("a second tick handed the answers over again (%d -> %d)", first, n)
 	}
@@ -130,10 +128,49 @@ func TestStoredSNMPAnswersAreHandedOverOnceAfterAnUpgrade(t *testing.T) {
 func reopenWithSays(t *testing.T, w *snmpWorld, says *saysSink) *sa.Service {
 	t.Helper()
 	svc, err := sa.New(sa.Config{DB: w.db, Inventory: w.inv, Observe: w.sink, Software: w.sink, Services: w.sink, NmapPath: w.nm.path,
-		Clock: time.Now, Secrets: w.sec, Audit: audit.New(time.Now), SNMP: &fakeReader{}, Says: says})
+		Clock: w.clock, Secrets: w.sec, Audit: audit.New(time.Now), SNMP: &fakeReader{}, Says: says})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(svc.Close)
 	return svc
 }
+
+// The stored answers handed back after an upgrade: one stored before answers carried the cut flag counts a description of 199
+// characters or more as cut (the cleaning trims a space off a cut text), one older than 30 days is not handed back at all.
+func TestRerunSkipsCutAndStaleAnswers(t *testing.T) {
+	t.Parallel()
+	w := newSNMPWorld(t, &fakeReader{})
+	w.set("a-sw", v2c("s3cret-community"))
+	w.set("a-new", v2c("s3cret-community"))
+	store := func(id, answer, at string) {
+		t.Helper()
+		if err := w.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE sa_snmp_device SET answer = ?, last_answer_at = ? WHERE asset_id = ?`, answer, at, id)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := w.clock().UTC()
+	long := "Acme Switch OS " + strings.Repeat("x", 199-len("Acme Switch OS "))
+	store("a-sw", `{"sys_descr":"`+long+`","sys_object_id":"1.3.6.1.4.1.9.1.1"}`, store2(now)) // no cut key: stored before it
+	store("a-new", `{"sys_descr":"Acme Switch OS 2.0","sys_object_id":"1.3.6.1.4.1.9.1.1"}`, store2(now.AddDate(0, 0, -31)))
+	says := &saysSink{}
+	svc := reopenWithSays(t, w, says)
+	svc.HandSaysBack(t.Context())
+	got := says.got()
+	for _, x := range got {
+		if x.Device == "a-new" {
+			t.Errorf("an answer 31 days old was handed back: %+v", x)
+		}
+		if x.Device == "a-sw" && x.Kind == observe.SaysSysDescr && !x.Cut {
+			t.Errorf("a description of 199 characters without the cut flag is not marked cut: %+v", x)
+		}
+	}
+	if len(got) == 0 {
+		t.Fatal("nothing was handed back")
+	}
+}
+
+func store2(t time.Time) string { return store.FormatTS(t) }

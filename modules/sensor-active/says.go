@@ -15,6 +15,9 @@ import (
 // the Recog fingerprints to offer a person a suggestion (inventory INV-65). Never an observation: what a person sees as "Likely: ..."
 // has changed nothing about the device. Only an answer from the read address of a device (recordSNMP) is handed over.
 
+// saysMaxAge is how old a stored answer may be and still be handed over: the inventory's retention of a text (30 days).
+const saysMaxAge = 30 * 24 * time.Hour
+
 // storedAnswer is the JSON kept of an answer (sa_snmp_device.answer): the cleaned values, and whether the description was cut at the
 // cap when it was cleaned (an answer stored before the flag existed has none: a description of 199 characters or more counts as cut,
 // the cleaning trims a space off a cut text).
@@ -106,6 +109,9 @@ func (s *Service) handSaysBack(ctx context.Context) {
 		}
 		_ = rows.Close()
 		for _, r := range page {
+			if t, err := time.Parse(time.RFC3339Nano, r.at); err != nil || s.clock().Sub(t) > saysMaxAge {
+				continue // an answer older than the inventory keeps a text for is not handed back (it would be dropped there)
+			}
 			var v storedAnswer
 			if json.Unmarshal([]byte(r.answer), &v) != nil {
 				continue

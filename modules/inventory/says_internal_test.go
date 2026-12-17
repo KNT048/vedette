@@ -41,12 +41,21 @@ func TestNoSerialInSays(t *testing.T) {
 		t.Fatalf("only %d examples with a serial or name: the test does not look at the data", checked)
 	}
 	for in, want := range map[string]string{
-		"Mfg=Xerox;Typ=MFP;Mod=VersaLink C405;Ser=ABC123456;Loc=Print Room": "Mfg=Xerox;Typ=MFP;Mod=VersaLink C405",
-		"Acme Router 1.2 S/N: AB12CD34EF56 build 7":                         "Acme Router 1.2 build 7",
-		"Acme Router 1.2, Serial Number: 99887766":                          "Acme Router 1.2",
-		"Acme Router 1.2 SN=XYZ;":                                           "Acme Router 1.2",
-		"Cisco IOS Software, Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)":   "Cisco IOS Software, Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)",
-		"Linux router 4.19.0-21 #1 SMP":                                     "Linux router 4.19.0-21 #1 SMP",
+		"Mfg=Xerox;Typ=MFP;Mod=VersaLink C405;Ser=ABC123456;Loc=Print Room":       "Mfg=Xerox;Typ=MFP;Mod=VersaLink C405",
+		"Acme Router 1.2 S/N: AB12CD34EF56 build 7":                               "Acme Router 1.2 build 7",
+		"Acme Router 1.2, Serial Number: 99887766":                                "Acme Router 1.2",
+		"Acme Router 1.2 SN=XYZ;":                                                 "Acme Router 1.2",
+		"FreeBSD pfsense-hq.corp.example 14.0-CURRENT FreeBSD 14.0-CURRENT amd64": "FreeBSD - 14.0-CURRENT FreeBSD 14.0-CURRENT amd64",
+		"Darwin macbook-of-alice.local 23.1.0 Darwin Kernel Version 23.1.0":       "Darwin - 23.1.0 Darwin Kernel Version 23.1.0",
+		"Linux gw1 5.4.0-100-generic #113-Ubuntu SMP x86_64":                      "Linux - 5.4.0-100-generic #113-Ubuntu SMP x86_64",
+		"Linux 5.4.0-100-generic #113-Ubuntu SMP x86_64":                          "Linux 5.4.0-100-generic #113-Ubuntu SMP x86_64",
+		"Acme Router 1.2 S/N ABC123456":                                           "Acme Router 1.2",
+		"Acme Router 1.2 Serial No. ABC123456 rev B":                              "Acme Router 1.2 rev B",
+		"Acme Router 1.2 SerialNum: ABC123456":                                    "Acme Router 1.2",
+		"Acme Router 1.2 Serial 01010101010":                                      "Acme Router 1.2",
+		"Acme serial console server 2.0, SN 5000 series":                          "Acme serial console server 2.0, SN 5000 series",
+		"Cisco IOS Software, Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)":         "Cisco IOS Software, Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)",
+		"Linux router 4.19.0-21 #1 SMP":                                           "Linux - 4.19.0-21 #1 SMP",
 	} {
 		if got := redactSays(in); got != want {
 			t.Errorf("redactSays(%q) = %q, want %q", in, got, want)

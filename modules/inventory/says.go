@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -53,18 +54,38 @@ func (s *Service) SaysStats() SaysStats {
 }
 
 var (
-	// serialRE: "SN: ABC123", "S/N ABC123", "Serial Number: ABC123", "Serial: ABC123" and key=value pairs that name a serial, a
-	// location or an id ("Ser=ABC;", "Loc=Print room;", "UUID=...;").
-	serialRE = regexp.MustCompile(`(?i)\b(?:s/n|sn|serial(?: ?number)?)\s*[:#]\s*[^\s;,]+`)
-	pairRE   = regexp.MustCompile(`(?i)\b(?:ser|serial|sn|loc|location|uuid|mac|name|host(?:name)?)=[^;]*;?`)
-	spacesRE = regexp.MustCompile(`\s{2,}`)
+	// serialWords opens a serial number: "SN", "S/N", "Serial", "Serial No.", "Serial Number", "SerialNum".
+	serialWords = `(?:s/?n|serial(?: ?(?:no\.?|num(?:ber)?))?)`
+	// serialSepRE: a serial marked by a separator ("SN: ABC123", "S/N#ABC", "SerialNum: 1").
+	serialSepRE = regexp.MustCompile(`(?i)\b` + serialWords + `\s*[:#=]\s*[^\s;,]+`)
+	// serialBareRE: a serial after the word alone ("S/N ABC123456", "Serial 01010101010"); only a token of 5 or more with a digit is one,
+	// so "serial console" and "SN 5000 series" stay (serialToken).
+	serialBareRE = regexp.MustCompile(`(?i)\b` + serialWords + `\s+([A-Za-z0-9][A-Za-z0-9-]{4,})`)
+	pairRE       = regexp.MustCompile(`(?i)\b(?:ser|serial|sn|loc|location|uuid|mac|name|host(?:name)?)=[^;]*;?`)
+	spacesRE     = regexp.MustCompile(`\s{2,}`)
+	// unameRE is the shape of uname's output that net-snmp answers with ("FreeBSD gw.example.com 14.0 ..."): the second word is the
+	// host name. It runs whether or not a fingerprint matched; a word that begins like a release ("5.4.0") is not a host name.
+	unameRE   = regexp.MustCompile(`^(?i:(Linux|FreeBSD|OpenBSD|NetBSD|DragonFly|Darwin|SunOS|AIX|HP-UX|IRIX64?|pfSense|OPNsense|Windows)) ([^\s]+) `)
+	digitsRE  = regexp.MustCompile(`[0-9]`)
+	releaseRE = regexp.MustCompile(`^[0-9]+\.[0-9]`)
 )
 
-// redactSays drops serial numbers, locations, ids and names from a text before it is kept: the stored text keeps what names the
-// product, never what names the machine or its place.
+// redactSays drops serial numbers, locations, ids and the host name of a uname-style description from a text before it is kept: the
+// stored text keeps what names the product, never what names the machine or its place.
 func redactSays(text string) string {
 	t := pairRE.ReplaceAllString(text, "")
-	t = serialRE.ReplaceAllString(t, "")
+	t = serialSepRE.ReplaceAllString(t, "")
+	t = serialBareRE.ReplaceAllStringFunc(t, func(m string) string {
+		if digitsRE.MatchString(serialBareRE.FindStringSubmatch(m)[1]) {
+			return ""
+		}
+		return m
+	})
+	if m := unameRE.FindStringSubmatchIndex(t); m != nil {
+		if host := t[m[4]:m[5]]; host != "-" && !releaseRE.MatchString(host) {
+			t = t[:m[4]] + "-" + t[m[5]:]
+		}
+	}
 	t = spacesRE.ReplaceAllString(t, " ")
 	return strings.TrimSpace(strings.Trim(strings.TrimSpace(t), ";,"))
 }
@@ -231,6 +252,24 @@ func keepSays(ctx context.Context, tx *sql.Tx, id string, it saysItem, now time.
 func (s *Service) PruneSays(ctx context.Context) error {
 	cut := store.FormatTS(s.clock().UTC().Add(-SaysTTL))
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
+		// a device whose older text expires may keep a newer one of another kind: what was read together with the expired text is read
+		// again from what is left, so no reading outlives the text it was made from
+		rows, err := tx.QueryContext(ctx, `SELECT DISTINCT asset_id FROM inv_says WHERE last_seen < ?`, cut)
+		if err != nil {
+			return fmt.Errorf("inventory: find expiring texts: %w", err)
+		}
+		var ids []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			ids = append(ids, id)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
 		var n int64
 		for _, q := range []string{`DELETE FROM inv_says WHERE last_seen < ?`, `DELETE FROM inv_recog WHERE text_at < ?`} {
 			r, err := tx.ExecContext(ctx, q, cut)
@@ -239,6 +278,12 @@ func (s *Service) PruneSays(ctx context.Context) error {
 			}
 			c, _ := r.RowsAffected()
 			n += c
+		}
+		d := s.newDeriver()
+		for _, id := range ids {
+			if err := s.rederive(ctx, tx, d, id, allSaysKinds()); err != nil {
+				return err
+			}
 		}
 		if n == 0 {
 			return nil

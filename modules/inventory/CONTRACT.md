@@ -120,8 +120,8 @@ detail is in its doc comment.
   new announcement counts (`announcedOS`), for matching or as a software line; the OSes that already counted stay, frozen at their
   floors (INV-44). Selfcheck `inventory.ip_mac_is_the_devices_card`.
   `TestClaims_TheCardCheckReadsTheConfirmedCard`, `TestClaims_ACardAtTheMainAddressConfirmsIt`.
-- **INV-65** What a device says about itself in a short text (its SNMP description and object id, an LLDP or CDP description, an mDNS
-  record, a DHCP vendor class) is read against Recog's fingerprints (`core/recog`, data `content/recog`) into a **suggestion** for
+- **INV-65** What a device says about itself in a short text (today its SNMP description and object id, from the answer of a read the box made with the customer's settings; the LLDP, CDP, mDNS
+  and DHCP kinds are accepted from the passive role by `RecordSays` and tested, but no sensor sends them yet: they come with the passive sensor's own change) is read against Recog's fingerprints (`core/recog`, data `content/recog`) into a **suggestion** for
   a person; it is never a fact. The texts live in `inv_says` (kind bound to the role that sends it, `observe.SaysAllowed`; at most
   2 rows per device and kind, 8 for mDNS; shorter than 200 bytes, a text at the cap or marked cut is neither kept nor read; serial
   numbers, locations and the host names a fingerprint names are taken out before it is kept; a DHCP vendor class is read and never
@@ -136,11 +136,26 @@ detail is in its doc comment.
   passive hint are not statements), not dismissed, not older than 30 days, not of a denied fingerprint (`content/recog/deny.txt`,
   checked at read time), while `inv_recog_state` `enabled` is not `false` (`PUT /inventory/recog`, admin, audit
   `inventory.suggestions_switch`: effective at once). **Confirm is no route of its own**: the page sends `PATCH /inventory/devices/{id}`
-  with the OS and/or type the suggestion offers, the request the OS and type editors send, so what it leaves is what typing leaves
-  (INV-41; `TestConfirmEqualsTyping`); a maker and a model have no editor and so no Confirm. `RecordSays` (`observe.SaysSink`) derives
+  with the ticked fields of the suggestion (maker, model, OS, type), the request the editors send, so what it leaves is what typing leaves
+  (INV-41, INV-66; `TestConfirmEqualsTyping`). A system without a version (`os_confirmable` false) is shown, never confirmable: as a
+  person's OS it would replace what the device's agent, SNMP answer and LLDP state later (`MatchInput`). The type is read from what the
+  fingerprint says of the hardware only, never from an operating system's device word. A maker is also read from the enterprise number of
+  the object id (IANA's registry, `content/recog/pen.tsv.gz`, source "SNMP object id"; an SNMP agent's own number gives none). `RecordSays` (`observe.SaysSink`) derives
   before it takes the writer; `RecogPass` (job `recog-pass`) reads the kept texts again when the revision of the data, overlay, deny
   list and rules changed; the stored SNMP answers are handed over by sensor-active (`RecogPassNeeded`/`RecogPassDone`, source `snmp`).
   `inv_says` and `inv_recog` are `skipAll` in the export policy, in no CSV, support export or AI context; `inv_recog_dismissed` is exported.
+- **INV-66** A person's maker and model of a device (`PATCH /inventory/devices/{id}` `vendor`, `model`; `setIdentityTx`, audit
+  `inventory.set_vendor`/`set_model`, `clear_vendor`/`clear_model`): trimmed, 1 to 100 printable characters without `<` `>` (400
+  `bad_vendor`/`bad_model`), `""` clears. Each is a manual observation, one per field (the person's previous one goes, every source's
+  older and weaker value stays in the list, INV-1), which outranks every source like a person's type, so `RecomputeAsset` makes it the
+  device's value. **What it drives:** the device's maker and model on every page and in its name; the maker in the identification
+  rules' guess (`devicetypes` rules read the card's and the device's maker); the model in `MatchInput` (`MatchDevice.Model`), which
+  findings reads for hardware and series rules (`otherSeries`, hardware notes), so a model a person types changes what is matched for
+  the device exactly as a model an SNMP answer states would. It never changes the device's OS, its software lines or its type. A
+  trusted source (agent, SNMP) that reads another value is a difference to Use or Keep (INV-47, `detected_differs`), which is the
+  check of the person's claim against the device's own evidence; the person's value stands until they choose. A change that moves the
+  value matches the device again (`outcome`). Setting the same value writes nothing. `TestPatchVendorAndModel`,
+  `TestConfirmEqualsTyping`.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
   rows change with the device or none do. A merge folds colliding rows instead of dropping them. A split names every software line of

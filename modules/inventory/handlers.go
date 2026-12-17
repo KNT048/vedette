@@ -167,6 +167,12 @@ func (h *Handlers) InventoryPatchInventoryDevicesID(ctx context.Context, req *oa
 	if v, ok := req.Os.Get(); ok {
 		p.OS = &v
 	}
+	if v, ok := req.Vendor.Get(); ok {
+		p.Vendor = &v
+	}
+	if v, ok := req.Model.Get(); ok {
+		p.Model = &v
+	}
 	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error { return h.svc.PatchDevice(ctx, who, params.ID, p) })
 	if err != nil {
 		return nil, fail(err)

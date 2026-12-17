@@ -59,7 +59,7 @@ func TestSuggestion_FromAnSNMPAnswer(t *testing.T) {
 	}
 	g := got[0]
 	// the card's vendor (QEMU) is a source's value: only the OS (and the type) is offered
-	if g.OS != ciscoOS || g.Vendor != "" || g.Type != "router" || g.SourceKind != "sysdescr" || g.ID != "sysdescr" || g.Certainty <= 0 || g.Certainty >= 1 {
+	if g.OS != ciscoOS || g.Vendor != "" || g.Type != "" || g.SourceKind != "sysdescr" || g.ID != "sysdescr" || g.Certainty <= 0 || g.Certainty >= 1 {
 		t.Errorf("suggestion %+v", g)
 	}
 	if g.HeardAt == "" {
@@ -88,12 +88,23 @@ func TestSuggestionHiddenWhenAnySourceHasTheField(t *testing.T) {
 	}
 	e.tick(time.Minute)
 	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: mustAddr("192.0.2.10")}, Field: observe.OS, Value: "Cisco IOS XE 17.6.4", Source: observe.SNMP, Confidence: 0.9})
-	if g := e.suggestions(id); len(g) != 1 || g[0].OS != "" || g[0].Type != "router" {
-		t.Errorf("a stated OS must hide the OS suggestion, and only it: %+v", g)
-	}
-	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: mustAddr("192.0.2.10")}, Field: observe.Kind, Value: "switch", Source: observe.SNMP, Confidence: 0.9})
 	if g := e.suggestions(id); len(g) != 0 {
-		t.Errorf("an OS and a type held by sources leave nothing to suggest: %+v", g)
+		t.Errorf("a stated OS hides the OS suggestion; nothing else was offered: %+v", g)
+	}
+	// a card that reads a maker, a model and a type: each field is held by a source one at a time
+	nk := e.nakedDevice("52:54:00:76:6d:20", "192.0.2.20")
+	e.say(observe.Says{Role: observe.SaysFromPassive, Kind: observe.SaysMDNS, MAC: "52:54:00:76:6d:20", Text: "model=MacBookPro18,3", HeardAt: e.now})
+	if g := e.suggestions(nk); len(g) != 1 || g[0].Vendor != "Apple" || g[0].Model == "" || g[0].Type != "laptop" {
+		t.Fatalf("%+v", g)
+	}
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: mustAddr("192.0.2.20")}, Field: observe.Model, Value: "MacBookPro18,3", Source: observe.Passive, Confidence: 0.5})
+	if g := e.suggestions(nk); len(g) != 1 || g[0].Model != "" || g[0].Vendor != "Apple" || g[0].Type != "laptop" {
+		t.Errorf("a model held by a source is not offered, the rest is: %+v", g)
+	}
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: mustAddr("192.0.2.20")}, Field: observe.Kind, Value: "pc", Source: observe.SNMP, Confidence: 0.9})
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: mustAddr("192.0.2.20")}, Field: observe.Vendor, Value: "Apple Inc.", Source: observe.Passive, Confidence: 0.5})
+	if g := e.suggestions(nk); len(g) != 1 || g[0].Vendor != "" || g[0].Model != "" || g[0].Type != "" || g[0].OS != "Apple Mac OS X" || g[0].OSConfirmable {
+		t.Errorf("every field held but the system's family, which is shown as information: %+v", g)
 	}
 }
 
@@ -117,25 +128,36 @@ func TestManualOSBeatsSuggestion(t *testing.T) {
 	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{OS: ptr("Cisco IOS 12.2")}); err != nil {
 		t.Fatal(err)
 	}
-	if g := e.suggestions(id); len(g) != 1 || g[0].OS != "" {
+	if g := e.suggestions(id); len(g) != 0 && g[0].OS != "" {
 		t.Errorf("a person's OS must hide the OS suggestion: %+v", g)
 	}
 }
 
-// Confirm is the identity editor: the same request to the same route; the server cannot tell it from typing.
+// nakedDevice is a found device that nothing states a maker, model, system or type of.
+func (e *env) nakedDevice(mac, ip string) string {
+	e.t.Helper()
+	e.record(observe.Observation{AssetHint: observe.AssetHint{MAC: mac, IP: mustAddr(ip)}, Field: observe.MAC, Value: mac, Source: observe.Passive, Confidence: 0.5})
+	return e.idOf(ip)
+}
+
+// Confirm is the identity editor: the same request to the same route; the server cannot tell it from typing. Every field a suggestion
+// offers (maker, model, system with a version, type) is confirmed as the person would type it.
 func TestConfirmEqualsTyping(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	a := e.foundDevice(vmCard1, "192.0.2.10")
+	a := e.nakedDevice("52:54:00:76:6d:30", "192.0.2.30")
 	e.tick(time.Minute)
-	b := e.foundDevice(vmCard2, "192.0.2.11")
-	e.say(e.snmpSays(a, ciscoText)...)
+	b := e.nakedDevice("52:54:00:76:6d:31", "192.0.2.31")
+	for _, m := range []string{"52:54:00:76:6d:30"} {
+		e.say(observe.Says{Role: observe.SaysFromPassive, Kind: observe.SaysMDNS, MAC: m, Text: "model=MacBookPro18,3", HeardAt: e.now},
+			observe.Says{Role: observe.SaysFromPassive, Kind: observe.SaysMDNS, MAC: m, Text: "osxvers=22", HeardAt: e.now})
+	}
 	sg := e.suggestions(a)
-	if len(sg) != 1 {
+	if len(sg) != 1 || sg[0].Vendor != "Apple" || sg[0].Model == "" || sg[0].Type != "laptop" || sg[0].OS != "Apple Mac OS X 13.0" || !sg[0].OSConfirmable {
 		t.Fatalf("%+v", sg)
 	}
 	e.e1(a, sg[0])
-	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", b, inventory.Patch{OS: ptr(ciscoOS), Kind: ptr("router")}); err != nil {
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", b, inventory.Patch{Vendor: ptr(sg[0].Vendor), Model: ptr(sg[0].Model), OS: ptr(sg[0].OS), Kind: ptr("laptop")}); err != nil {
 		t.Fatal(err)
 	}
 	read := func(id string) string {
@@ -148,13 +170,16 @@ func TestConfirmEqualsTyping(t *testing.T) {
 			t.Fatal(ok, err)
 		}
 		c := d.Asset.OSCorrection
-		return fmt.Sprintf("os=%s/%s kind=%s/%s manualOS=%q osc=%v by=%v sugg=%d", d.Asset.OS.Value, d.Asset.OS.Source, d.Asset.Kind, *d.Asset.KindSource, m.ManualOS, c != nil, strings.Contains(m.OSCorrection, "op@example.com set the OS to "+ciscoOS), len(d.Suggestions))
+		return fmt.Sprintf("vendor=%s/%s model=%s/%s os=%s/%s kind=%s/%s matchModel=%q manualOS=%q osc=%v by=%v sugg=%d", d.Asset.Vendor.Value, d.Asset.Vendor.Source, d.Asset.Model.Value, d.Asset.Model.Source,
+			d.Asset.OS.Value, d.Asset.OS.Source, d.Asset.Kind, *d.Asset.KindSource, m.Model, m.ManualOS, c != nil, strings.Contains(m.OSCorrection, "op@example.com set the OS to "+sg[0].OS), len(d.Suggestions))
 	}
 	if x, y := read(a), read(b); x != y {
 		t.Errorf("Confirm and typing differ:\n confirm %s\n typing  %s", x, y)
 	}
-	if n := countOf(e.auditActions(), "inventory.set_kind"); n != 2 {
-		t.Errorf("set_kind audit rows = %d, want 2 (one each)", n)
+	for _, act := range []string{"inventory.set_kind", "inventory.set_vendor", "inventory.set_model", "inventory.correct_os"} {
+		if n := countOf(e.auditActions(), act); n != 2 {
+			t.Errorf("%s audit rows = %d, want 2 (one each)", act, n)
+		}
 	}
 	// and what was confirmed is gone from the page: a person's value is held
 	if g := e.suggestions(a); len(g) != 0 {
@@ -162,18 +187,135 @@ func TestConfirmEqualsTyping(t *testing.T) {
 	}
 }
 
-// e1 confirms suggestion sg of device id the way the page does: PATCH with only the fields the suggestion offers.
+// e1 confirms suggestion sg of device id the way the page does: PATCH with the fields the suggestion offers that can be confirmed.
 func (e *env) e1(id string, sg inventory.Suggestion) {
 	e.t.Helper()
 	p := inventory.Patch{}
-	if sg.OS != "" {
+	if sg.OS != "" && sg.OSConfirmable {
 		p.OS = &sg.OS
 	}
 	if sg.Type != "" {
 		p.Kind = &sg.Type
 	}
+	if sg.Vendor != "" {
+		p.Vendor = &sg.Vendor
+	}
+	if sg.Model != "" {
+		p.Model = &sg.Model
+	}
 	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", id, p); err != nil {
 		e.t.Fatal(err)
+	}
+}
+
+// A person's maker and model: validated at the boundary, one statement per field that outranks the sources, "" clears, one audit row
+// each, and the model is what matching reads.
+func TestPatchVendorAndModel(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.foundDevice(vmCard1, "192.0.2.40") // its maker is a source's (a card), its model nobody's
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: mustAddr("192.0.2.40")}, Field: observe.Model, Value: "EX2200", Source: observe.SNMP, Confidence: 0.9})
+	for _, bad := range []string{"<b>x</b>", strings.Repeat("m", 101), "a\x00b", "a\u202eb"} {
+		wantAPIError(t, e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{Model: ptr(bad)}), 400, "bad_model")
+		wantAPIError(t, e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{Vendor: ptr(bad)}), 400, "bad_vendor")
+	}
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{Vendor: ptr("  Juniper Networks "), Model: ptr("EX4300-48T")}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.svc.Detail(e.ctx(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Asset.Vendor.Value != "Juniper Networks" || d.Asset.Vendor.Source != "manual" || d.Asset.Model.Value != "EX4300-48T" || d.Asset.Model.Source != "manual" {
+		t.Fatalf("%+v %+v", d.Asset.Vendor, d.Asset.Model)
+	}
+	if m, ok, err := e.svc.MatchInput(e.ctx(), id); err != nil || !ok || m.Model != "EX4300-48T" {
+		t.Errorf("matching reads the person's model: %+v %v %v", m.Model, ok, err)
+	}
+	// the SNMP answer that states another model is a difference to Use or Keep (INV-47), the person's value still stands
+	if len(d.DetectedDiffers) != 1 || d.DetectedDiffers[0].Field != "model" || d.DetectedDiffers[0].Detected != "EX2200" || d.DetectedDiffers[0].Entered != "EX4300-48T" {
+		t.Errorf("differences %+v", d.DetectedDiffers)
+	}
+	// the same value again writes nothing; "" clears back to what the sources read
+	n := countOf(e.auditActions(), "inventory.set_model")
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{Model: ptr("EX4300-48T")}); err != nil || countOf(e.auditActions(), "inventory.set_model") != n {
+		t.Errorf("the same model again: %v, audit %d -> %d", err, n, countOf(e.auditActions(), "inventory.set_model"))
+	}
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{Model: ptr(""), Vendor: ptr("")}); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = e.svc.Detail(e.ctx(), id)
+	if d.Asset.Model.Value != "EX2200" || d.Asset.Model.Source != "snmp" || d.Asset.Vendor.Source == "manual" || len(d.DetectedDiffers) != 0 {
+		t.Errorf("cleared: %+v %+v %+v", d.Asset.Model, d.Asset.Vendor, d.DetectedDiffers)
+	}
+	if !has(e.auditActions(), "inventory.clear_model") || !has(e.auditActions(), "inventory.clear_vendor") || !has(e.auditActions(), "inventory.set_vendor") {
+		t.Errorf("audit %v", e.auditActions())
+	}
+}
+
+// The maker read from the enterprise number of a device's object id, for every SNMP device, offered with its own source.
+func TestMakerFromTheObjectID(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.nakedDevice("52:54:00:76:6d:50", "192.0.2.50")
+	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: id, Text: "1.3.6.1.4.1.12356.101.1.1", HeardAt: e.now})
+	g := e.suggestions(id)
+	if len(g) != 1 || g[0].SourceKind != "sysobjid" || g[0].Vendor != "Fortinet, Inc." || g[0].OS != "" || g[0].Certainty != 0.9 {
+		t.Fatalf("%+v", g)
+	}
+	// with a description too, the description's reading has its own card and the maker stays the object id's
+	e.say(e.snmpSays(id, ciscoText)...)
+	// (the description's own maker claims the field first: a field is shown once)
+	if g := e.suggestions(id); len(g) != 1 || g[0].SourceKind != "sysdescr" || g[0].OS != ciscoOS || g[0].Vendor != "Cisco" {
+		t.Errorf("%+v", g)
+	}
+	// an SNMP agent's number says nothing of the maker
+	b := e.nakedDevice("52:54:00:76:6d:51", "192.0.2.51")
+	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: b, Text: "1.3.6.1.4.1.8072.3.2.10", HeardAt: e.now})
+	if g := e.suggestions(b); len(g) != 0 {
+		t.Errorf("net-snmp's number gave a maker: %+v", g)
+	}
+}
+
+// A family without a version is told apart: shown, not confirmable as an OS.
+func TestOSFamilyIsInformation(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.nakedDevice("52:54:00:76:6d:60", "192.0.2.60")
+	e.say(observe.Says{Role: observe.SaysFromPassive, Kind: observe.SaysMDNS, MAC: "52:54:00:76:6d:60", Text: "model=MacBookPro18,3", HeardAt: e.now})
+	g := e.suggestions(id)
+	if len(g) != 1 || g[0].OS != "Apple Mac OS X" || g[0].OSConfirmable {
+		t.Errorf("%+v", g)
+	}
+}
+
+func TestSaysFromBeforeTheRetentionAreDropped(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.foundDevice(vmCard1, "192.0.2.70")
+	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysDescr, Device: id, Text: ciscoText, HeardAt: e.now.Add(-inventory.SaysTTL - time.Hour)})
+	if n := e.count(`SELECT count(*) FROM inv_says`); n != 0 || e.svc.SaysStats().Dropped != 1 {
+		t.Errorf("a text older than the retention was kept: %d rows, %+v", n, e.svc.SaysStats())
+	}
+}
+
+// When one text of a device expires and another stays, what was read together is read again from what is left.
+func TestExpiryReadsTheRestAgain(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.nakedDevice("52:54:00:76:6d:70", "192.0.2.70")
+	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: id, Text: "1.3.6.1.4.1.12356.101.1.1", HeardAt: e.now})
+	e.tick(inventory.SaysTTL - time.Hour)
+	e.say(e.snmpSays(id, ciscoText)...)
+	e.tick(2 * time.Hour) // the object id is now 30 days and an hour old, the description is not
+	if err := e.svc.PruneSays(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if g := e.suggestions(id); len(g) != 1 || g[0].SourceKind != "sysdescr" || g[0].Vendor != "Cisco" {
+		t.Errorf("%+v", g)
+	}
+	if e.count(`SELECT count(*) FROM inv_recog WHERE asset_id = ? AND kind = 'sysobjid'`, id) != 0 {
+		t.Error("the expired object id's reading stays")
 	}
 }
 

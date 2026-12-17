@@ -290980,6 +290980,12 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) encodeFields(e *jx.Enc
 		}
 	}
 	{
+		if s.OsConfirmable.Set {
+			e.FieldStart("os_confirmable")
+			s.OsConfirmable.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("source_kind")
 		s.SourceKind.Encode(e)
 	}
@@ -290997,15 +291003,16 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) encodeFields(e *jx.Enc
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKSuggestionsItem = [8]string{
+var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKSuggestionsItem = [9]string{
 	0: "certainty",
 	1: "heard_at",
 	2: "id",
 	3: "model",
 	4: "os",
-	5: "source_kind",
-	6: "type",
-	7: "vendor",
+	5: "os_confirmable",
+	6: "source_kind",
+	7: "type",
+	8: "vendor",
 }
 
 // Decode decodes InventoryGetInventoryDevicesIDOKSuggestionsItem from json.
@@ -291013,7 +291020,7 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Decode(d *jx.Decoder) 
 	if s == nil {
 		return errors.New("invalid: unable to decode InventoryGetInventoryDevicesIDOKSuggestionsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -291071,8 +291078,18 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Decode(d *jx.Decoder) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"os\"")
 			}
+		case "os_confirmable":
+			if err := func() error {
+				s.OsConfirmable.Reset()
+				if err := s.OsConfirmable.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"os_confirmable\"")
+			}
 		case "source_kind":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.SourceKind.Decode(d); err != nil {
 					return err
@@ -291110,8 +291127,9 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) Decode(d *jx.Decoder) 
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00100111,
+	for i, mask := range [2]uint8{
+		0b01000111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -301064,6 +301082,12 @@ func (s *InventoryPatchInventoryDevicesIDReq) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Model.Set {
+			e.FieldStart("model")
+			s.Model.Encode(e)
+		}
+	}
+	{
 		if s.Name.Set {
 			e.FieldStart("name")
 			s.Name.Encode(e)
@@ -301087,15 +301111,23 @@ func (s *InventoryPatchInventoryDevicesIDReq) encodeFields(e *jx.Encoder) {
 			s.RegularScan.Encode(e)
 		}
 	}
+	{
+		if s.Vendor.Set {
+			e.FieldStart("vendor")
+			s.Vendor.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryPatchInventoryDevicesIDReq = [6]string{
+var jsonFieldsNameOfInventoryPatchInventoryDevicesIDReq = [8]string{
 	0: "fragile",
 	1: "kind",
-	2: "name",
-	3: "notes",
-	4: "os",
-	5: "regular_scan",
+	2: "model",
+	3: "name",
+	4: "notes",
+	5: "os",
+	6: "regular_scan",
+	7: "vendor",
 }
 
 // Decode decodes InventoryPatchInventoryDevicesIDReq from json.
@@ -301125,6 +301157,16 @@ func (s *InventoryPatchInventoryDevicesIDReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "model":
+			if err := func() error {
+				s.Model.Reset()
+				if err := s.Model.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"model\"")
 			}
 		case "name":
 			if err := func() error {
@@ -301165,6 +301207,16 @@ func (s *InventoryPatchInventoryDevicesIDReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"regular_scan\"")
+			}
+		case "vendor":
+			if err := func() error {
+				s.Vendor.Reset()
+				if err := s.Vendor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"vendor\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

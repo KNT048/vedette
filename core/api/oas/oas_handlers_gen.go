@@ -35485,8 +35485,8 @@ func (s *Server) handleInventoryGetInventorySnmpDevicesIDRequest(args [1]string,
 
 // handleInventoryPatchInventoryDevicesIDRequest handles inventory_patch_inventory_devices_id operation.
 //
-// Rename the device in Vedette, change the type, mark as fragile, override regular scans or edit the
-// notes of a device. 400 bad_name: a name over 64 characters or with < or >.
+// Rename the device in Vedette, change the type, maker or model, mark as fragile, override regular
+// scans or edit the notes of a device. 400 bad_name: a name over 64 characters or with < or >.
 //
 // PATCH /inventory/devices/{id}
 func (s *Server) handleInventoryPatchInventoryDevicesIDRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35580,7 +35580,7 @@ func (s *Server) handleInventoryPatchInventoryDevicesIDRequest(args [1]string, a
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPatchInventoryDevicesIDOperation,
-			OperationSummary: "Rename the device in Vedette, change the type, mark as fragile, override regular scans or edit the notes of a device. 400 bad_name: a name over 64 characters or with < or >",
+			OperationSummary: "Rename the device in Vedette, change the type, maker or model, mark as fragile, override regular scans or edit the notes of a device. 400 bad_name: a name over 64 characters or with < or >",
 			OperationID:      "inventory_patch_inventory_devices_id",
 			Body:             request,
 			RawBody:          rawBody,

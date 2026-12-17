@@ -238,6 +238,8 @@ func replayDump(t *testing.T, s *stack, id string) string {
 		t.Fatal(err)
 	}
 	d.Suggestions = nil // the one thing that is allowed to differ
+	// the offers of other devices come in the order their times tie in, which two runs do not share: compared as a set
+	slices.SortFunc(d.PossibleSame, func(a, b inventory.PossibleSame) int { return strings.Compare(a.Why+a.Name, b.Why+b.Name) })
 	put("detail", d)
 	rowsOf := func(name, q string) {
 		r, err := s.d.DB.Reader().QueryContext(ctx, q, id)

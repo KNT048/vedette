@@ -171853,18 +171853,23 @@ type InventoryGetInventoryDevicesIDOKSuggestionsItem struct {
 	HeardAt time.Time `json:"heard_at"`
 	// The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from.
 	ID InventoryGetInventoryDevicesIDOKSuggestionsItemID `json:"id"`
-	// Shown for context; a person cannot set it, so it has no Confirm.
+	// Confirm sends it as PATCH model (INV-66); only present where no person and no source states the
+	// model.
 	Model OptString `json:"model"`
 	// The system the text names, with its version when it gives one. Confirm sends it as PATCH os, exactly
 	// as the OS editor does (INV-41); only present where no person and no source states the OS.
 	Os OptString `json:"os"`
+	// The OS names a version, so Confirm can send it. A family alone ("Linux") is true but shown as
+	// information: saved as a person's OS it would replace what the device itself states later (INV-41).
+	OsConfirmable OptBool `json:"os_confirmable"`
 	// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it
 	// announced), dhcp60 (its DHCP vendor class). The page says it in words.
 	SourceKind InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind `json:"source_kind"`
-	// A device type id ("printer"): shown as "looks like a printer"; Confirm sends it as PATCH kind, as
-	// the type editor does; only present while the device has no type.
+	// A device type id ("printer"), read from what the text says of the hardware only; Confirm sends it as
+	// PATCH kind, as the type editor does; only present while the device has no type.
 	Type OptString `json:"type"`
-	// Shown for context; a person cannot set it, so it has no Confirm.
+	// Confirm sends it as PATCH vendor (INV-66); only present where no person and no source states the
+	// maker.
 	Vendor OptString `json:"vendor"`
 }
 
@@ -171891,6 +171896,11 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetModel() OptString {
 // GetOs returns the value of Os.
 func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetOs() OptString {
 	return s.Os
+}
+
+// GetOsConfirmable returns the value of OsConfirmable.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) GetOsConfirmable() OptBool {
+	return s.OsConfirmable
 }
 
 // GetSourceKind returns the value of SourceKind.
@@ -171931,6 +171941,11 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetModel(val OptString
 // SetOs sets the value of Os.
 func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetOs(val OptString) {
 	s.Os = val
+}
+
+// SetOsConfirmable sets the value of OsConfirmable.
+func (s *InventoryGetInventoryDevicesIDOKSuggestionsItem) SetOsConfirmable(val OptBool) {
+	s.OsConfirmable = val
 }
 
 // SetSourceKind sets the value of SourceKind.
@@ -180531,6 +180546,9 @@ type InventoryPatchInventoryDevicesIDReq struct {
 	Fragile OptBool `json:"fragile"`
 	// Device type (content/devicetypes/types.json).
 	Kind OptInventoryPatchInventoryDevicesIDReqKind `json:"kind"`
+	// Correct the model (INV-66): like vendor, and what matching reads as the device's model (hardware and
+	// series rules) until cleared. Empty clears it. 400 bad_model.
+	Model OptString `json:"model"`
 	// The name in Vedette: trimmed, at most 64 characters, no < or >; empty clears it (back to the default
 	// name). The host name the network reports is not changed.
 	Name  OptString `json:"name"`
@@ -180542,6 +180560,10 @@ type InventoryPatchInventoryDevicesIDReq struct {
 	// Per-device override of the type setting for regular scans after the one gentle scan; never = never
 	// actively scanned again, for every kind of device.
 	RegularScan OptInventoryPatchInventoryDevicesIDReqRegularScan `json:"regular_scan"`
+	// Correct the maker (INV-66): trimmed, at most 100 characters, no < or >, no control or invisible
+	// characters; a person's statement that wins over every source and is what the device shows and its
+	// rules read. Empty clears it (back to what the sources read). 400 bad_vendor.
+	Vendor OptString `json:"vendor"`
 }
 
 // GetFragile returns the value of Fragile.
@@ -180552,6 +180574,11 @@ func (s *InventoryPatchInventoryDevicesIDReq) GetFragile() OptBool {
 // GetKind returns the value of Kind.
 func (s *InventoryPatchInventoryDevicesIDReq) GetKind() OptInventoryPatchInventoryDevicesIDReqKind {
 	return s.Kind
+}
+
+// GetModel returns the value of Model.
+func (s *InventoryPatchInventoryDevicesIDReq) GetModel() OptString {
+	return s.Model
 }
 
 // GetName returns the value of Name.
@@ -180574,6 +180601,11 @@ func (s *InventoryPatchInventoryDevicesIDReq) GetRegularScan() OptInventoryPatch
 	return s.RegularScan
 }
 
+// GetVendor returns the value of Vendor.
+func (s *InventoryPatchInventoryDevicesIDReq) GetVendor() OptString {
+	return s.Vendor
+}
+
 // SetFragile sets the value of Fragile.
 func (s *InventoryPatchInventoryDevicesIDReq) SetFragile(val OptBool) {
 	s.Fragile = val
@@ -180582,6 +180614,11 @@ func (s *InventoryPatchInventoryDevicesIDReq) SetFragile(val OptBool) {
 // SetKind sets the value of Kind.
 func (s *InventoryPatchInventoryDevicesIDReq) SetKind(val OptInventoryPatchInventoryDevicesIDReqKind) {
 	s.Kind = val
+}
+
+// SetModel sets the value of Model.
+func (s *InventoryPatchInventoryDevicesIDReq) SetModel(val OptString) {
+	s.Model = val
 }
 
 // SetName sets the value of Name.
@@ -180602,6 +180639,11 @@ func (s *InventoryPatchInventoryDevicesIDReq) SetOs(val OptString) {
 // SetRegularScan sets the value of RegularScan.
 func (s *InventoryPatchInventoryDevicesIDReq) SetRegularScan(val OptInventoryPatchInventoryDevicesIDReqRegularScan) {
 	s.RegularScan = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *InventoryPatchInventoryDevicesIDReq) SetVendor(val OptString) {
+	s.Vendor = val
 }
 
 // Device type (content/devicetypes/types.json).

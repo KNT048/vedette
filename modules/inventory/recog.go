@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -130,6 +131,20 @@ func (d *deriver) read(k observe.SaysKind, oid, text string) derived {
 	return r
 }
 
+// maker reads the maker from an object id (the IANA enterprise number), remembered like any read.
+func (d *deriver) maker(oid string) derived {
+	key := memoKey("pen", oid)
+	if r, ok := d.memo[key]; ok {
+		return r
+	}
+	var r derived
+	if d.set != nil {
+		r.res, r.ok = d.set.MakerOfOID(oid)
+	}
+	d.memo[key] = r
+	return r
+}
+
 // deriveOne reads a single text (a DHCP vendor class: read, never kept).
 func (s *Service) deriveOne(k observe.SaysKind, text string) *derived {
 	d := s.newDeriver()
@@ -189,29 +204,42 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 		return out
 	}
 	type reading struct {
-		kind    observe.SaysKind
-		res     recog.Result
-		textAt  string
-		mac     string
-		present bool
+		kind     observe.SaysKind
+		res      recog.Result
+		textAt   string
+		mac      string
+		present  bool
+		vendorFP string // the fingerprint of the maker when it is not the reading's own (an enterprise number)
 	}
 	var out []reading
-	if kinds[observe.SaysSysDescr] || kinds[observe.SaysSysObjID] { // one reading for the SNMP pair: the description with the object id
+	if kinds[observe.SaysSysDescr] || kinds[observe.SaysSysObjID] { // the SNMP pair: the description read with the object id; the object id's own maker
 		oid, descr := of(observe.SaysSysObjID), of(observe.SaysSysDescr)
 		oidText := ""
 		if len(oid) > 0 {
 			oidText = oid[0].text
 		}
-		switch {
-		case len(descr) > 0:
+		if len(descr) > 0 {
 			r := d.read(observe.SaysSysDescr, oidText, descr[0].text)
-			out = append(out, reading{observe.SaysSysDescr, r.res, descr[0].lastSeen, "", r.ok}, reading{kind: observe.SaysSysObjID})
-		case len(oid) > 0:
-			r := d.read(observe.SaysSysObjID, oidText, "")
-			out = append(out, reading{observe.SaysSysObjID, r.res, oid[0].lastSeen, "", r.ok}, reading{kind: observe.SaysSysDescr})
-		default:
-			out = append(out, reading{kind: observe.SaysSysDescr}, reading{kind: observe.SaysSysObjID})
+			out = append(out, reading{kind: observe.SaysSysDescr, res: r.res, textAt: descr[0].lastSeen, present: r.ok})
+		} else {
+			out = append(out, reading{kind: observe.SaysSysDescr})
 		}
+		obj := reading{kind: observe.SaysSysObjID}
+		if len(oid) > 0 {
+			obj.textAt, obj.present = oid[0].lastSeen, true
+			if len(descr) == 0 { // the object id's own fingerprints (they read it with a description when there is one: that is the other reading)
+				r := d.read(observe.SaysSysObjID, oidText, "")
+				obj.res = r.res
+			}
+			if m := d.maker(oidText); m.ok && obj.res.Vendor == "" {
+				obj.res.Vendor, obj.vendorFP = m.res.Vendor, m.res.ID
+				obj.res.Certainty = m.res.Certainty
+				if obj.res.ID == "" {
+					obj.res.ID = m.res.ID
+				}
+			}
+		}
+		out = append(out, obj)
 	}
 	for _, k := range []observe.SaysKind{observe.SaysLLDP, observe.SaysCDP} {
 		if !kinds[k] {
@@ -223,7 +251,7 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 			continue
 		}
 		r := d.read(k, "", rs[0].text)
-		out = append(out, reading{k, r.res, rs[0].lastSeen, rs[0].mac, r.ok})
+		out = append(out, reading{kind: k, res: r.res, textAt: rs[0].lastSeen, mac: rs[0].mac, present: r.ok})
 	}
 	if kinds[observe.SaysMDNS] { // one row per TXT key: the newest result of each field wins
 		rs := of(observe.SaysMDNS)
@@ -253,12 +281,20 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 				continue
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog (asset_id, kind, field, value, mac, fp, certainty, text_at, derived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				id, string(r.kind), f[0], f[1], r.mac, r.res.ID, r.res.Certainty, r.textAt, derivedAt); err != nil {
+				id, string(r.kind), f[0], f[1], r.mac, fpOf(r.res.ID, r.vendorFP, f[0]), r.res.Certainty, r.textAt, derivedAt); err != nil {
 				return fmt.Errorf("inventory: keep a reading: %w", err)
 			}
 		}
 	}
 	return nil
+}
+
+// fpOf is the fingerprint a field was read by: the maker read from an enterprise number has its own.
+func fpOf(own, vendorFP, field string) string {
+	if field == "vendor" && vendorFP != "" {
+		return vendorFP
+	}
+	return own
 }
 
 // putDerivedOnly keeps what a DHCP vendor class said (the text itself is dropped): the reading of the device's kind dhcp60 is
@@ -382,7 +418,10 @@ type Suggestion struct {
 	Vendor     string  `json:"vendor,omitempty"`
 	Model      string  `json:"model,omitempty"`
 	OS         string  `json:"os,omitempty"`
-	Type       string  `json:"type,omitempty"` // a device type id: "looks like a printer", never the device's type
+	// OSConfirmable: the OS names a version. A family alone ("Linux") is true but shown as information: typed as a person\'s OS it would
+	// stand for what the device itself states later (INV-41: a person\'s OS replaces the OS its agent, SNMP answer and LLDP say).
+	OSConfirmable bool   `json:"os_confirmable,omitempty"`
+	Type          string `json:"type,omitempty"` // a device type id: "looks like a printer", never the device's type
 }
 
 var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "dhcp60"}
@@ -451,7 +490,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 			case "model":
 				sg.Model = r.value
 			case "os":
-				sg.OS = r.value
+				sg.OS, sg.OSConfirmable = r.value, osHasVersion(r.value)
 			case "hint":
 				sg.Type = r.value
 			}
@@ -468,6 +507,10 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 	}
 	return out, nil
 }
+
+var digitRE = regexp.MustCompile(`[0-9]`)
+
+func osHasVersion(os string) bool { return digitRE.MatchString(os) }
 
 func dismissedSet(ctx context.Context, q querier, id string) (map[[2]string]bool, error) {
 	rows, err := q.QueryContext(ctx, `SELECT field, value FROM inv_recog_dismissed WHERE asset_id = ?`, id)

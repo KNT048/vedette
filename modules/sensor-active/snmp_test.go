@@ -82,6 +82,7 @@ type snmpWorld struct {
 	reader *fakeReader
 	svc    *sa.Service
 	nm     *fakeNmap
+	clock  func() time.Time // the service's clock
 }
 
 // newSNMPWorld is a service with real secrets and audit over the fake inventory: 192.168.10.0/26 in scope, the window open (Monday
@@ -120,8 +121,9 @@ func newSNMPWorld(t *testing.T, reader sa.SNMPReader, tune ...func(*sa.Config)) 
 	}
 	w.nm = writeFakeNmap(t, fakeOpts{})
 	base, t0 := local(9, 2, 0), time.Now()
+	w.clock = func() time.Time { return base.Add(time.Since(t0)) }
 	cfg := sa.Config{DB: db, Inventory: w.inv, Observe: w.sink, Software: w.sink, Services: w.sink, NmapPath: w.nm.path,
-		Clock: func() time.Time { return base.Add(time.Since(t0)) }, Secrets: sec, Audit: audit.New(time.Now), SNMP: reader}
+		Clock: w.clock, Secrets: sec, Audit: audit.New(time.Now), SNMP: reader}
 	for _, f := range tune {
 		f(&cfg)
 	}

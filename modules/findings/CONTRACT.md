@@ -1100,7 +1100,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestDecide_AFixOfAnotherSystemsBuildLeavesTheRecordRow`, `TestGate_ARecordRowAcrossLinesSetAsideLetsTheLinesFixClose`,
   `TestGate_ARecordRowWithNoVersionIsNotSetAside`, `TestAside_TheRowsThatStand`,
   `TestMatch_AFindingTheRecordAloneOpenedClosesOnTheBranchFix`; cost: `BenchmarkMatchAsset_RecordRowsAcrossLines`). A row of a complete record list (`VendorList`) decides both ways, an exact release it lists too (`nvdNames`). A finding the
-  record's rows alone call affected stores `range_origin` `cna` (`recordDecided`). A line with no usable version that cannot be decided is
+  record's rows alone call affected stores `range_origin` `cna`, or `adp` when only a third party's ADP row of a product no other origin names calls it affected (`recordDecidedBy`, `Affected.ADPRow`). A line with no usable version that cannot be decided is
   a question, not a finding. A row inside one release branch that is not the version's and does not compare with it (VLC's `0.4.3-ac3`
   against 3.0.20, `otherBranch`) is set aside: the rows that compare decide, and rows set aside alone decide nothing
   (`TestDecide_RowOfAnotherBranchDoesNotBlockTheDecision`). OpenSSL's letter releases past `z` (`0.9.8za`, `1.0.2zd`, `1.1.1zk`) order

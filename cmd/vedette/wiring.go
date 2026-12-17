@@ -767,7 +767,7 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
-			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, DefaultUnaffected: r.DefaultUnaffected, LineFix: r.LineFix,
+			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, ADPRow: r.ADPRow, DefaultUnaffected: r.DefaultUnaffected, LineFix: r.LineFix,
 				Platforms: r.Platforms, PlatformsRead: r.PlatformsRead, Hardware: r.Hardware, HardwareRead: r.HardwareRead, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
 		}
 		for _, d := range distro[v.CVE] {
@@ -1417,7 +1417,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			}
 			if row, ok := r.MatchRow(); ok {
 				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA, DefaultUnaffected: row.DefaultUnaffected,
-					CNARow: r.Origin == feeds.OriginCNA, LineFix: row.LineFix, Platforms: row.Platforms, PlatformsRead: row.PlatformsRead, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
+					CNARow: r.Origin == feeds.OriginCNA, ADPRow: r.Origin == feeds.OriginADP, LineFix: row.LineFix, Platforms: row.Platforms, PlatformsRead: row.PlatformsRead, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
 			}
 		}
 		for _, row := range read.VendorUnread { // the vendor's own rows the match does not compare: their products and systems only

@@ -518,10 +518,12 @@ func rangeOrigin(rows []Range) []Range {
 // of the entry that names it; NVD's analysis can narrow or lag the CNA's word, as an exact release where the CNA states a range, or an
 // edition only NVD pins). A CNA row of a product whose list is complete (recordComplete) is the vendor's whole word on the product and
 // also decides "not affected" (VendorList); any other CNA row beside NVD's only ever says "affected" (AffectedOnly). An ADP row
-// beside NVD's is not read, as before.
+// beside NVD's is read only for a product neither NVD nor the CNA names (adpBeside), and only ever says "affected".
 func matchRows(rows []Range) []Range {
 	nvd := hasNVD(rows)
+	var adp map[string]Range
 	if nvd {
+		adp = adpBeside(rows)
 		rows = describedAside(rows)
 	}
 	complete := recordComplete(rows)
@@ -538,8 +540,15 @@ func matchRows(rows []Range) []Range {
 		case r.Origin == OriginCNA:
 			r.VendorList = complete[recordKey(r)]
 			r.AffectedOnly = nvd && !r.VendorList
-		case nvd:
-			continue
+		case nvd: // an ADP row beside NVD's: kept (adpBeside) only for a product no other origin names
+			if _, ok := adp[adpID(r)]; !ok {
+				continue
+			}
+			delete(adp, adpID(r)) // the same row from two containers is one row
+			r.AffectedOnly, r.VendorList, r.VendorCNA = true, false, false
+			if r.DefaultStatus == DefaultUnaffected { // an ADP's "unaffected" is no word on a version it does not list
+				r.DefaultStatus = DefaultUnknown
+			}
 		}
 		if r.Lost() { // a product an entry of which the reader could not keep: only ever "affected"
 			r.AffectedOnly, r.VendorList = true, false
@@ -547,6 +556,43 @@ func matchRows(rows []Range) []Range {
 		out = append(out, r)
 	}
 	return out
+}
+
+// adpBeside is the ADP rows of one CVE that count beside NVD's rows (INV-35): the generic rows of a product that no NVD row and no CNA
+// row of the CVE names, under the names a device is compared by (RecordProductKey and MatchName: a record's "Siemens" "SIMATIC
+// S7-1500" and NVD's siemens:simatic_s7-1500 are one product). A product another origin names keeps that origin's word on it: an ADP row
+// of it is never read, so it cannot call affected a version NVD or the CNA states fixed or not affected. The result is keyed by
+// adpID, which also collapses the same row stated by two containers.
+func adpBeside(rows []Range) map[string]Range {
+	named := map[ProductKey]bool{}
+	nameKeys := func(r Range) [2]ProductKey {
+		v, p := MatchName(r.Vendor, r.Product, r.Origin != OriginNVD)
+		return [2]ProductKey{RecordProductKey(r.Vendor, r.Product), {Vendor: v, Product: p}}
+	}
+	for _, r := range rows {
+		if r.Origin == OriginADP {
+			continue
+		}
+		for _, k := range nameKeys(r) {
+			named[k] = true
+		}
+	}
+	out := map[string]Range{}
+	for _, r := range rows {
+		if r.Origin != OriginADP || !r.Generic() {
+			continue
+		}
+		if k := nameKeys(r); named[k[0]] || named[k[1]] {
+			continue
+		}
+		out[adpID(r)] = r
+	}
+	return out
+}
+
+// adpID identifies an ADP row by what it states, whichever container wrote it.
+func adpID(r Range) string {
+	return fmt.Sprintf("%q", []any{r.Part, r.Vendor, r.Product, r.CPE, r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl, r.Fixed, r.VersionType, r.Platforms})
 }
 
 // describedAside is one CVE's record rows beside NVD's: the rows read from the CNA's "X lessThan X" (Range.Described, degenerateRead)
@@ -1554,6 +1600,36 @@ func (s *Store) CVSSOf(ctx context.Context, cves []string) (map[string]CVSS, err
 	return out, nil
 }
 
+// kevADPRows are, of the exploited lists' CVEs that have NVD rows, the ADP rows that count beside them (matchRows, adpBeside): the
+// products only a third party's container names, as the matcher's entries and only ever saying "affected".
+func kevADPRows(ctx context.Context, q queryer, only ...string) (map[string][]AffectedRow, error) {
+	filter, args := onlyCVEs("r.cve", only)
+	rows, err := readRanges(ctx, q, `WHERE r.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))
+AND r.cve IN (SELECT cve FROM feeds_cve_range WHERE origin = 'adp')`+filter, args...)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]AffectedRow{}
+	for _, per := range groupByCVE(rows) {
+		if !hasNVD(per) {
+			continue
+		}
+		var adp []Range
+		for _, r := range matchRows(per) {
+			if r.Origin == OriginADP && r.AffectedOnly && r.Generic() {
+				adp = append(adp, r)
+			}
+		}
+		for _, r := range CutCatchAll(adp) {
+			if row, ok := r.MatchRow(); ok {
+				row.AffectedOnly, row.VendorList, row.ADPRow = true, false, true
+				out[r.CVE] = append(out[r.CVE], row)
+			}
+		}
+	}
+	return out, nil
+}
+
 // KevAffected returns the affected entries of the exploited lists' CVEs, for findings: NVD's with the CNA's CVE record rows for the
 // product the list's entry names beside them (matchRows' rule), else the record's alone (kevRecordView; RangesFromCVEOrg names those). A CVE NVD has not answered for and the record gave nothing for is absent; one NVD
 // answered for without a vulnerable entry is present with an empty list.
@@ -1590,6 +1666,13 @@ func (s *Store) kevAffected(ctx context.Context, only ...string) (map[string][]A
 			r.AffectedOnly = !r.VendorList
 			out[cve] = append(out[cve], r)
 		}
+	}
+	adpRows, err := kevADPRows(ctx, db, only...)
+	if err != nil {
+		return nil, err
+	}
+	for cve, rs := range adpRows {
+		out[cve] = append(out[cve], rs...)
 	}
 	slugRows, _, err := kevSlugView(ctx, db, only...) // the plugins and themes the record names by folder (cverecord_wp.go)
 	if err != nil {

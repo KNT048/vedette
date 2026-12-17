@@ -355,7 +355,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   as a fix affected (trains written from no start, each before its own fix or up to its last affected release) is not read there
   (`callsAFixAffected`, `TestKevAffected_ARecordsLadderOfTrainsNeverCallsAFixedReleaseAffected`); a release listed alone, a row for
   other operating systems and a version whose text differs from an equal-numbered bound ("2.0-h1", "2.0") drop no row
-  (`TestOtherRecordRows_ATrainLadderIsReadAsTheVendorMeansIt`). An ADP row is read only when NVD gives none. `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
+  (`TestOtherRecordRows_ATrainLadderIsReadAsTheVendorMeansIt`). An ADP row (a third party's container: Siemens', CISA's) beside NVD's is read only for a product neither NVD nor the
+  CVE record's CNA names, under the names a device is compared by (`adpBeside`: `RecordProductKey` and `MatchName`; the same row from two
+  containers is one), in `matchRows` and in the exploited-list view (`kevADPRows`): it only ever says "affected" for a version it
+  states (`AffectedOnly`, `AffectedRow.ADPRow`), never a complete list, its `defaultStatus: unaffected` read as unknown, and a product
+  another origin names keeps that origin's fixed and not-affected statements, whatever the ADP lists. A finding only an ADP row calls
+  affected stores `range_origin` `adp` (`recordDecidedBy`). Without NVD's rows the record's rows are read as before.
+  (`TestMatchRows_AnADPRowOfAnotherProductIsReadBesideNVD`, `TestMatchRows_AnADPRowNeverOverridesAnotherOriginsWordOnTheSameProduct`,
+  `TestKevAffectedAndRanges_ADPRowsBesideNVD`). `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
   the same company, or the assigner is the name of a catalogue product only that vendor ships, `productVendors`, or the CVE Program's
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges

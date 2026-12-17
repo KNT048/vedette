@@ -392,8 +392,10 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 			d.RangeOrigin = lr.origin()
 		} else if r, ok := schemeJudge(a, sw, in, v); ok && r.origin != "" { // the vendor's rows decided it
 			d.RangeOrigin = r.origin
-		} else if d.RangeOrigin == RangeNVD && recordDecided(in, v) {
-			d.RangeOrigin = RangeCNA
+		} else if d.RangeOrigin == RangeNVD {
+			if by := recordDecidedBy(in, v); by != "" {
+				d.RangeOrigin = by
+			}
 		}
 	}
 	if d.ProductKey == "" {

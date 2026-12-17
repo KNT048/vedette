@@ -1,9 +1,11 @@
-import { Navigate, useParams } from 'react-router'
+import type { ReactNode } from 'react'
+import { Link, Navigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
 import { PageHeader, Section, Notice } from '@/components/common/PageHeader'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { Card } from '@/components/common/Card'
+import { PageTabs, type PageTab } from '@/components/common/PageFrame'
 import { DrawerFacts } from '@/components/common/Drawer'
 import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { SourceBadge } from '@/components/common/SourceBadge'
@@ -11,7 +13,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { Slot } from '@/components/common/Slot'
 import { Tag } from '@/components/common/Tag'
-import { MitigationLine, ReopenedLine, SeverityChip, StatusBadge, UrgencyMarker } from '@/components/common/status'
+import { MitigationLine, ReopenedLine, SeverityChip, StatusBadge, UrgencyMarker, VerificationLine } from '@/components/common/status'
 import { fmtDate, fmtDateTime, fmtPercent } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
@@ -34,6 +36,7 @@ import { HeldNotice } from './HeldNotice'
 import { OtherHardwareNotice } from './OtherHardware'
 import { FindingUpdate } from './Updated'
 import { isCommunity } from './research'
+import { overdue } from './accept'
 import { DeviceFacts, EvidenceFacts, HistoryList, ReasonsTimeline, References, WhyFacts } from './sections'
 import type { DeviceRef, FindingDetail, Handled, PossibleCheck, View } from './types'
 
@@ -81,7 +84,8 @@ function Evidence({ f, aiCheck, view }: { f: FindingDetail; aiCheck?: PossibleCh
   return (
     <Section id="evidence" title={t('evidence.title')} description={t('evidence.description')} stories={['S-SCAN-3']}>
       <Card className="grid gap-4">
-        <EvidenceFacts view={view} detail={f} />
+        {/* "How to confirm it" below says what the "To confirm it" fact would: once on the page */}
+        <EvidenceFacts view={view} detail={f} noToConfirm={canConfirm(f) && !!f.asset} />
         {view?.ai_check || view?.identity || canUndo(f) ? (
           <div className="flex flex-wrap items-center gap-3">
             <AiDecision f={f} view={view} />
@@ -195,9 +199,11 @@ function ClosedNotice({ f, handled }: { f: FindingDetail; handled: Handled | nul
 
 const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUSES as readonly string[]).includes(s)
 
-/** The page of one finding: what to do first, then why it matters, the evidence, Ask AI and Have I been hit?; beside them the
- *  device, the history and the references. The header holds the status, the severity and the two actions: "I updated it" (the one
- *  way to say "check again", chosen by how Vedette reads the software) and Decide (Reopen once closed). */
+/** The page of one finding (S-MIT-1), in tabs so the first screen stays short: Summary (what to do, why it matters, whether the device
+ *  is affected: a few lines each, every one linking to its full tab), Fix (the steps), Evidence (how Vedette matched it, how to check
+ *  it yourself, the CVE record's details), Compromise (Have I been hit?), Ask AI, and History (what happened to the finding and who was
+ *  told). Beside the tabs: the device and the references. The header holds the status, the severity and the two actions: "I updated it"
+ *  (the one way to say "check again", chosen by how Vedette reads the software) and Decide (Reopen once closed). */
 function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: string }[] }) {
   const { t } = useTranslation('findings')
   const view = useView(f.id)
@@ -212,7 +218,34 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
   const open = isOpen(f.status)
   const device: DeviceRef | null = v?.device ?? (f.asset ? { id: f.asset.id, name, ip: hasIp(f.asset) ? f.asset.ip : null, kind: f.asset.kind, added: f.asset.approved, ignored: f.asset.ignored, public: null } : null)
   const todo = f.pack ? <RequireModule module="mitigation"><PackView finding={f} fix={<FixLineOf f={f} />} /></RequireModule> : <FixGuide f={f} walls={walls} />
-  const evidence = <Evidence f={f} aiCheck={v?.ai_check} view={v} />
+  const known = f.known_version?.software || v?.software?.name || v?.fix.product || null
+  const tabs: PageTab[] = [
+    { id: 'summary', label: t('detail.summary'), panel: <Summary f={f} view={v} brief={brief} known={known} open={open} /> },
+    { id: 'fix', label: t('detail.fix'), panel: <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section> },
+    { id: 'evidence', label: t('detail.evidence'), panel: (
+      <div className="grid gap-8">
+        <Evidence f={f} aiCheck={v?.ai_check} view={v} />
+        {brief ? (
+          <Section id="record" title={t('detail.record', { cve: f.cve })}>
+            <Card className="grid gap-4">
+              {brief.cwe[0] ? <p className="text-meta text-muted">{brief.cwe[0].name ? `${brief.cwe[0].id}: ${brief.cwe[0].name}` : brief.cwe[0].id}</p> : null}
+              <AffectedAll b={brief} />
+              <BriefFacts b={brief} />
+              <BriefSources b={brief} />
+            </Card>
+          </Section>
+        ) : null}
+      </div>
+    ) },
+    { id: 'compromise', label: t('detail.compromise'), panel: <Compromise f={f} /> },
+    { id: 'ai', label: t('detail.ai'), panel: <Section id="ask-ai" title={t('askAi.title')} description={t('askAi.description')} stories={['S-AI-2']}><AskMyAi f={f} /></Section> },
+    { id: 'activity', label: t('detail.activity'), panel: (
+      <div className="grid gap-6">
+        <Card title={t('history.title')} level={2}><HistoryList f={f} /></Card>
+        <Slot name="finding.panels" props={{ findingId: f.id }} />
+      </div>
+    ) },
+  ]
   return (
     <>
       <FindingUpdate f={f}>{(update) => (
@@ -242,46 +275,12 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
       {open && v?.other_hardware ? <OtherHardwareNotice hw={v.other_hardware} cve={f.cve} findingId={f.id} device={v.device} /> : null}
       {/* held open: no longer seen, nothing proves it gone; after an update, what the device runs now and Confirm patched */}
       {open && v?.held && !v.other_hardware ? <HeldNotice held={v.held} cve={f.cve} findingId={f.id} device={v.device} /> : null}
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0">
-          {open ? <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section> : null}
-          <Section id="why" title={t('why.title')}>
-            <Card className="grid gap-4">
-              {brief ? <BriefLine b={brief} known={f.known_version?.software || v?.software?.name || v?.fix.product || null} /> : null}
-              {v ? <ReasonsTimeline urgency={v.urgency} /> : null}
-              <WhyFacts view={v} detail={f} epss={brief?.epss?.score} />
-              {brief ? (
-                <details className="border-t border-rule pt-3">
-                  <summary className="w-fit cursor-pointer text-sm text-accent">{t('brief.more')}</summary>
-                  <div className="mt-3 grid gap-4">
-                    <AffectedAll b={brief} />
-                    <BriefFacts b={brief} />
-                    <BriefSources b={brief} />
-                  </div>
-                </details>
-              ) : null}
-            </Card>
-          </Section>
-          {open ? evidence : null}
-          <Section id="ask-ai" title={t('askAi.title')} description={t('askAi.description')} stories={['S-AI-2']}>
-            <AskMyAi f={f} />
-          </Section>
-          {open ? <Compromise f={f} /> : (
-            // a closed finding keeps what was there before it closed, behind one click
-            <details className="mb-8" data-testid="before-closed">
-              <summary className="mb-4 w-fit cursor-pointer text-sm text-accent">{t(f.status === 'mitigated' ? 'closed.beforeMitigated' : 'closed.before')}</summary>
-              <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section>
-              {evidence}
-              <Compromise f={f} />
-            </details>
-          )}
-          <Slot name="finding.panels" props={{ findingId: f.id }} />
-        </div>
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0"><PageTabs label={t('detail.tabs')} tabs={tabs} /></div>
         <aside aria-label={t('aside.label')} className="grid content-start gap-4">
           <Card title={t('affected.title')} level={2}>
             {device ? <DeviceFacts device={device} view={v} /> : <p className="text-sm text-muted">{t('aside.noDevice')}</p>}
           </Card>
-          <Card title={t('history.title')} level={2}><HistoryList f={f} /></Card>
           <Card title={t('refs.title')} level={2}><References cve={f.cve} view={v} detail={f} /></Card>
         </aside>
       </div>
@@ -289,15 +288,44 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
   )
 }
 
-/** The CVE in one sentence and its weakness, from the CVE brief (no AI). */
-function BriefLine({ b, known }: { b: CveBrief; known: string | null }) {
-  const { t: tf } = useTranslation('feeds')
-  const cwe = b.cwe[0]
+/** One row of the Summary: its question on the left, a few lines on the right, and the link to the tab that holds the rest. */
+function SummaryRow({ title, more, children }: { title: string; more?: { tab: string; label: string }; children: ReactNode }) {
   return (
-    <div className="grid gap-1" data-testid="brief-sentence-wrap">
-      <p className="max-w-[72ch] text-base leading-relaxed" data-testid="brief-sentence">{briefSentence(tf, b, known)}</p>
-      {cwe ? <p className="text-meta text-faint">{cwe.name ? `${cwe.id}: ${cwe.name}` : cwe.id}</p> : null}
-    </div>
+    <section className="grid gap-2 border-t border-rule pt-4 first:border-t-0 first:pt-0 md:grid-cols-[180px_minmax(0,1fr)] md:gap-6">
+      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+      <div className="grid min-w-0 gap-2">
+        {children}
+        {more ? <Link to={{ search: `?tab=${more.tab}` }} replace className="w-fit text-sm link">{more.label} →</Link> : null}
+      </div>
+    </section>
+  )
+}
+
+/** The first tab: only what a person needs to act. What to do (the one fix line and the deadline), why it matters (the CVE in one
+ *  sentence, the signals and how it is reached), whether the device is affected (how sure Vedette is and what it saw). The full steps,
+ *  the evidence and the CVE record are a click away, in their tabs. */
+function Summary({ f, view, brief, known, open }: { f: FindingDetail; view: View | undefined; brief: CveBrief | undefined; known: string | null; open: boolean }) {
+  const { t } = useTranslation('findings')
+  const { t: tf } = useTranslation('feeds')
+  const due = f.kev?.due_date
+  return (
+    <div data-testid="finding-summary"><Card className="grid gap-4">
+      {open ? (
+        <SummaryRow title={t('detail.doNow')} more={{ tab: 'fix', label: t('detail.allSteps') }}>
+          <FixLineOf f={f} />
+          {due ? <p className="text-sm font-medium">{t(overdue(due) ? 'rec.dueDatePassed' : 'rec.dueDate', { date: fmtDate(due) })}</p> : null}
+        </SummaryRow>
+      ) : null}
+      <SummaryRow title={t('detail.why')}>
+        {brief ? <p className="max-w-[72ch] text-sm leading-relaxed" data-testid="brief-sentence">{briefSentence(tf, brief, known)}</p> : null}
+        {view ? <ReasonsTimeline urgency={view.urgency} /> : null}
+        <WhyFacts view={view} detail={f} epss={brief?.epss?.score} />
+      </SummaryRow>
+      <SummaryRow title={t('detail.affected')} more={{ tab: 'evidence', label: t('detail.howKnown') }}>
+        {view ? <VerificationLine {...view.verification} /> : null}
+        {f.evidence?.summary ? <p className="max-w-[72ch] text-sm [overflow-wrap:anywhere]">{f.evidence.summary}</p> : null}
+      </SummaryRow>
+    </Card></div>
   )
 }
 

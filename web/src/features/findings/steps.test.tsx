@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { assetsStore } from '@/mocks/stores'
 import { useTranslation } from 'react-i18next'
@@ -86,11 +87,12 @@ describe('finding page with a typed version', () => {
     assetsStore.update((l) => l.map((a) => (a.id === 'a-web01'
       ? { ...a, software: a.software.map((x) => (x.id === 's-web01-wp' ? { ...x, display: 'WordPress', version: '7.1.3', source: 'manual' as const } : x)) }
       : a)))
-    renderApp('/findings/f-2')
+    renderApp('/findings/f-2?tab=fix')
     expect(await screen.findByText('Nothing to look up: WEB01 runs WordPress 7.1.3 (entered on the Devices page).')).toBeInTheDocument()
     expect(await screen.findByText(/^Then press "I updated WordPress" at the top of this page/)).toBeInTheDocument() // after the device's software is read
     expect(await screen.findByRole('button', { name: 'I updated WordPress' })).toBeInTheDocument()
-    expect(screen.getByText(/^Nothing to look up: WordPress 7\.1\.3 was entered for WEB01 on the Devices page \(Evidence above\)/)).toBeInTheDocument() // mock of knownRecheck
     expect(screen.getByText(overdue('2026-11-06') ? "CISA's deadline for US federal agencies passed on 6 Nov 2026: update now." : "CISA's deadline for US federal agencies: 6 Nov 2026. Use it as your own deadline.")).toBeInTheDocument() // in step 1
+    await userEvent.click(screen.getByRole('tab', { name: 'Evidence' }))
+    expect(await screen.findByText(/^Nothing to look up: WordPress 7\.1\.3 was entered for WEB01 on the Devices page \(Evidence above\)/)).toBeInTheDocument() // mock of knownRecheck
   })
 })

@@ -126,8 +126,9 @@ export function DeviceFacts({ device, view }: { device: DeviceRef; view?: View }
 }
 
 /** The verification and the few facts of the evidence: what Vedette saw, the version reported, what would confirm it, first and last
- *  match. The full evidence (requests, how to check it yourself) is on the finding's page. */
-export function EvidenceFacts({ view, detail }: { view: View | undefined; detail: FindingDetail | undefined }) {
+ *  match. The full evidence (requests, how to check it yourself) is on the finding's page. `noToConfirm`: the page's own "How to
+ *  confirm it" follows, so the "To confirm it" fact is left out. */
+export function EvidenceFacts({ view, detail, noToConfirm }: { view: View | undefined; detail: FindingDetail | undefined; noToConfirm?: boolean }) {
   const { t } = useTranslation('findings')
   const admin = useCan('admin') // only an admin can confirm: the sentence offers it to no one else
   const v = view?.verification
@@ -136,7 +137,7 @@ export function EvidenceFacts({ view, detail }: { view: View | undefined; detail
     v ? { label: t('evidence.status'), value: <VerificationLine {...v} /> } : null,
     detail?.evidence?.summary ? { label: t('evidence.saw'), value: <span className="[overflow-wrap:anywhere]">{detail.evidence.summary}</span> } : null,
     kv?.seen_at && detail ? { label: t('evidence.version'), value: <VersionFact f={detail} /> } : null,
-    detail?.suspected_why ? { label: t('evidence.toConfirm'), value: <span data-testid="suspected-why" className="[overflow-wrap:anywhere]">{admin && canConfirm(detail) ? `${detail.suspected_why} ${t('evidence.confirmYourself')}` : detail.suspected_why}</span> } : null,
+    detail?.suspected_why && !noToConfirm ? { label: t('evidence.toConfirm'), value: <span data-testid="suspected-why" className="[overflow-wrap:anywhere]">{admin && canConfirm(detail) ? `${detail.suspected_why} ${t('evidence.confirmYourself')}` : detail.suspected_why}</span> } : null,
     { label: t('evidence.firstFound'), value: when(view?.first_seen ?? detail?.first_seen) },
     { label: t('evidence.lastMatched'), value: when(view?.last_seen ?? detail?.last_seen) },
   ]

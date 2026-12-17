@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/netip"
 
+	"github.com/knt048/vedette/core/linkclass"
+
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/sensorlink"
@@ -77,6 +79,12 @@ func capInterfaces(cards []core.Card) []capture.Interface {
 	out := make([]capture.Interface, 0, len(cards))
 	for _, c := range cards {
 		h := capture.Interface{Name: c.Name, MAC: c.MAC, Link: c.Link}
+		if !c.Extra { // a card the host names (an older host names no kind: an Ethernet-class card); a link that only holds an address of the box is none
+			h.Kind = linkclass.Kind(c.Kind)
+			if h.Kind == linkclass.None {
+				h.Kind = linkclass.Ethernet
+			}
+		}
 		for _, a := range c.Addresses {
 			if a.Is4() {
 				h.Addresses = append(h.Addresses, netip.PrefixFrom(a, 32)) // the host module reports addresses without a mask

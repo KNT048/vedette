@@ -23,7 +23,7 @@ func netCard(t *testing.T, root, name string, rxBytes string) {
 			t.Fatal(err)
 		}
 	}
-	for k, v := range map[string]string{"statistics/rx_bytes": rxBytes, "statistics/tx_bytes": "20", "operstate": "up", "speed": "1000", "flags": "0x1003"} {
+	for k, v := range map[string]string{"statistics/rx_bytes": rxBytes, "statistics/tx_bytes": "20", "operstate": "up", "speed": "1000", "flags": "0x1003", "type": "1"} {
 		if err := os.WriteFile(filepath.Join(dev, k), []byte(v+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}

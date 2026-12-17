@@ -1,0 +1,74 @@
+name: Bug report
+description: Something in Vedette does not work as described
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Do not report a security vulnerability here**: use a private [security advisory](https://github.com/KNT048/vedette/security/advisories/new) (see SECURITY.md).
+        Do not paste secrets, API keys, tokens or real customer data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and where (the page, or the command you ran).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vedette version
+      description: Shown under Settings › Updates, or the commit you built.
+      placeholder: "1.2.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install type
+      options:
+        - Appliance (install.sh)
+        - Containers only
+        - From source (make dev)
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system of the machine
+      options:
+        - Ubuntu 26.04
+        - Ubuntu 24.04
+        - Debian 13
+        - Other (say which below)
+  - type: input
+    id: browser
+    attributes:
+      label: Browser (for a problem in the interface)
+  - type: input
+    id: modules
+    attributes:
+      label: Modules turned on
+      description: Under Settings › Modules.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Screenshots, logs (with secrets removed), failing test output. Name a related issue if you know one (#123).

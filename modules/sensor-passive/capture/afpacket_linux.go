@@ -35,14 +35,25 @@ type liveSource struct {
 
 // OpenLive opens a receive-only capture on the named interface (INV-1, INV-2). Verified by effect on the lab
 // VM only (deferred): unit tests cannot open a raw socket without privileges and must not touch a real card.
-func OpenLive(iface string) (Source, error) { return openPacket(iface, false) }
+func OpenLive(iface string) (Source, error) { return openPacket(iface, modePromisc) }
 
 // OpenLAN opens a receive-only capture of the discovery card while the listened card is a SPAN port: all-multicast, not
 // promiscuous (the box's own card: no promiscuous mode, no audit event for it), and the kernel keeps only what lanFilter keeps.
 // The filter is attached before the socket is bound, so no unfiltered frame is ever queued.
-func OpenLAN(iface string) (Source, error) { return openPacket(iface, true) }
+func OpenLAN(iface string) (Source, error) { return openPacket(iface, modeLAN) }
 
-func openPacket(iface string, lan bool) (Source, error) {
+// OpenLLDP opens a bridge's uplink port to read LLDP only: all-multicast, not promiscuous, the kernel keeps only EtherType 0x88cc.
+func OpenLLDP(iface string) (Source, error) { return openPacket(iface, modeLLDP) }
+
+// The ways a card is opened: the listened card (promiscuous, no filter: a SPAN port delivers frames for other hosts), the
+// discovery card beside a SPAN card, and a bridge port for LLDP.
+const (
+	modePromisc = iota
+	modeLAN
+	modeLLDP
+)
+
+func openPacket(iface string, how int) (Source, error) {
 	ifc, err := net.InterfaceByName(iface)
 	if err != nil {
 		return nil, fmt.Errorf("capture: interface %q: %w: %w", iface, ErrNoInterface, err)
@@ -59,9 +70,13 @@ func openPacket(iface string, lan bool) (Source, error) {
 		return fail("interface index", fmt.Errorf("index %d out of range", ifc.Index))
 	}
 	var mode uint16 = unix.PACKET_MR_PROMISC
-	if lan {
-		prog := make([]unix.SockFilter, len(lanFilter))
-		for i, in := range lanFilter {
+	if how != modePromisc {
+		filter := lanFilter
+		if how == modeLLDP {
+			filter = lldpFilter
+		}
+		prog := make([]unix.SockFilter, len(filter))
+		for i, in := range filter {
 			prog[i] = unix.SockFilter{Code: in.Op, Jt: in.Jt, Jf: in.Jf, K: in.K}
 		}
 		fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]} //nolint:gosec // lanFilter: a few dozen instructions

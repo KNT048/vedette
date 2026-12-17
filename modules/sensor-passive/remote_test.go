@@ -72,7 +72,7 @@ func startRemote(e *env) *remote {
 	link := linktest.New(e.t, linktest.Passive(e.svc), func(o *sensorlink.Options) { o.ModuleOn = func(sensorlink.Role) bool { return !e.off.Load() } })
 	client := link.Client(e.t, sensorlink.Passive)
 	r, err := capture.New(capture.Config{
-		Link: client, Interfaces: cards, Open: e.src.open, OpenLAN: e.cfg.OpenLAN, Join: e.cfg.Join, OpenAsker: e.cfg.OpenAsker, Meta: e.meta,
+		Link: client, Interfaces: cards, Open: e.src.open, OpenLAN: e.cfg.OpenLAN, Join: e.cfg.Join, OpenAsker: e.cfg.OpenAsker, Links: e.cfg.Links, Meta: e.meta,
 		Clock: e.cfg.Clock, Log: e.cfg.Log, Version: "1.0.0",
 		// 10 ms beats and flushes would be 100 requests a second: the link allows 10. The pace is the one thing that differs.
 		FlushEvery: flush, HeartbeatEvery: 150 * time.Millisecond, RetryEvery: e.cfg.RetryEvery, SummaryEvery: e.cfg.SummaryEvery,

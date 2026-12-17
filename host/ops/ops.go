@@ -35,6 +35,7 @@ import (
 	"time"
 
 	vexec "github.com/knt048/vedette/core/exec"
+	"github.com/knt048/vedette/core/linkclass"
 	"github.com/knt048/vedette/host/server"
 	"github.com/knt048/vedette/internal/release"
 )
@@ -91,6 +92,9 @@ type Deps struct {
 	// Hostname and LookupHost name this machine for box_agent.check (default: os.Hostname and the system resolver's IPv4 answer).
 	Hostname   func() (string, error)
 	LookupHost func(ctx context.Context, name string) ([]netip.Addr, error)
+	// LinkKinds is the kernel's link list (core/linkclass.SystemNetlink: netlink kinds and masters); the default on a real root, none
+	// under a test root. Without it Open vSwitch and team links and container ends are not recognised as cards.
+	LinkKinds func() ([]linkclass.NetlinkLink, error)
 	// NeighDump is the kernel's neighbour table as the reply of a netlink RTM_GETNEIGH dump (default: syscall.NetlinkRIB on Linux, an
 	// error elsewhere); state/net reads the default gateways' MACs from it.
 	NeighDump func() ([]byte, error)
@@ -150,9 +154,10 @@ type Ops struct {
 	// bigCore: this host has the RAM for core's larger memory cap (coreMemory.go), read once at start.
 	bigCore bool
 
-	installing *atomic.Bool // true while os.install runs (shared with Deps.Installing so a test can raise it)
-	tzMu       sync.Mutex   // one os.timezone.set at a time (it takes no shared write lock)
-	boxAgentMu sync.Mutex   // one box_agent.check at a time (it takes no shared write lock)
+	links      *linkclass.Classifier // which links are cards (netstate.go), by the kernel's facts
+	installing *atomic.Bool          // true while os.install runs (shared with Deps.Installing so a test can raise it)
+	tzMu       sync.Mutex            // one os.timezone.set at a time (it takes no shared write lock)
+	boxAgentMu sync.Mutex            // one box_agent.check at a time (it takes no shared write lock)
 
 	mu       sync.Mutex // guards the notifier and the export sweep timer
 	notifier Notifier
@@ -336,6 +341,9 @@ func NewWithDeps(cfg Config, d Deps) (*Ops, error) {
 	if d.NeighDump == nil {
 		d.NeighDump = systemNeighDump
 	}
+	if d.LinkKinds == nil && d.Root == "/" {
+		d.LinkKinds = linkclass.SystemNetlink
+	}
 	if d.Probe == nil {
 		d.Probe = newARPProber()
 	}
@@ -374,6 +382,12 @@ func NewWithDeps(cfg Config, d Deps) (*Ops, error) {
 		return nil, fmt.Errorf("ops: %w", err)
 	}
 	o := &Ops{cfg: cfg, d: d, log: cfg.Logger, runner: runner, installing: d.Installing, gbSem: make(chan struct{}, 1)}
+	o.links = linkclass.New(linkclass.Config{Root: d.Root, Netlink: func() ([]linkclass.NetlinkLink, error) {
+		if o.d.LinkKinds == nil {
+			return nil, errors.New("no link list")
+		}
+		return o.d.LinkKinds()
+	}})
 	o.bigCore = bigCoreHost(filepath.Join(d.Root, "proc/meminfo"))
 	for _, dir := range []string{"os", "backups", "exports", "tmp", "net", "containers", "containers/units", "releases",
 		suDirName, filepath.Join(suDirName, suStagedName), filepath.Join(suDirName, suPackagesName)} {

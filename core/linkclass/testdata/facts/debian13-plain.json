@@ -1,0 +1,52 @@
+{
+ "distro": "debian13",
+ "kernel": "6.12.121+deb13-amd64",
+ "case": "plain",
+ "links": [
+  {
+   "name": "enp0s2",
+   "index": 2,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "device"
+   ],
+   "kind": "",
+   "master": "",
+   "addrs": [
+    "10.0.2.15/24"
+   ],
+   "default_metric": 300
+  },
+  {
+   "name": "enp0s4",
+   "index": 3,
+   "type": 1,
+   "devtype": "",
+   "tun": false,
+   "entries": [
+    "device"
+   ],
+   "kind": "",
+   "master": "",
+   "addrs": []
+  },
+  {
+   "name": "lo",
+   "index": 1,
+   "type": 772,
+   "devtype": "",
+   "tun": false,
+   "entries": [],
+   "kind": "",
+   "master": "",
+   "addrs": []
+  }
+ ],
+ "expect": {
+  "enp0s2": "ethernet",
+  "enp0s4": "ethernet",
+  "lo": ""
+ }
+}

@@ -102,7 +102,7 @@ func replayCorpus(t *testing.T) []string {
 		"Brother NC-8300h, Firmware Ver.1.12  (21.10.28),MID 84UZ92", "Hardware: Intel64 Family 6 Model 85 - Software: Windows Version 6.3 (Build 9600)",
 		"VMware ESXi 8.0.3 build-24022510 VMware, Inc. x86_64", "Synology DiskStation DS920+ DSM 7.2.1-69057", "NetScaler NS13.1: Build 49.13.nc",
 		"Ubiquiti UniFi AP 6.5.55", "SonicWALL NSv 6.5.4.4-44v-21-1452", "ProCurve J9772A 2530-48G-PoEP Switch, revision YA.16.10.0003",
-		"\x00\x01 control chars \x7f here", "<script>alert(1)</script> Cisco IOS 12.2", "Ünïcödé Gerät Version 1.2.3 ‮", "",
+		"\x00\x01 control chars \x7f here", "<script>alert(1)</script> Cisco IOS 12.2", "Ünïcödé Gerät Version 1.2.3 \u202e", "",
 	}
 	for _, h := range hostile {
 		if cleaned := strings.Map(func(r rune) rune {

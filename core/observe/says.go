@@ -28,8 +28,10 @@ const (
 type SaysRole string
 
 const (
-	SaysFromSNMP    SaysRole = "snmp"    // sensor-active, from the answer of an SNMP read of a device's read address
-	SaysFromPassive SaysRole = "passive" // sensor-passive, from frames it heard
+	// SaysFromSNMP is sensor-active, from the answer of an SNMP read of a device's read address.
+	SaysFromSNMP SaysRole = "snmp"
+	// SaysFromPassive is sensor-passive, from frames it heard.
+	SaysFromPassive SaysRole = "passive"
 )
 
 // MaxSaysText is the longest text kept, in bytes. A text that reaches it may have been cut and is neither kept nor read.

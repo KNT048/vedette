@@ -87,7 +87,6 @@ type derived struct {
 // taken (RecordSays), so the transaction finds them done.
 type deriver struct {
 	set  *recog.Set
-	on   bool
 	memo map[string]derived
 }
 
@@ -439,7 +438,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 		"vendor": a.Vendor != nil,
 		"model":  a.Model != nil,
 		// a person's OS, or a source that states it; nmap's guess and a passive hint are what a suggestion can improve
-		"os":   osc != nil || (a.OS != nil && a.OS.Basis != basisGuess && !(a.OS.Source == "passive" && a.OS.Basis == "")),
+		"os":   osc != nil || (a.OS != nil && a.OS.Basis != basisGuess && (a.OS.Source != "passive" || a.OS.Basis != "")),
 		"hint": a.Kind != "unknown",
 	}
 	rows, err := q.QueryContext(ctx, `SELECT kind, field, value, fp, certainty, text_at FROM inv_recog WHERE asset_id = ? AND text_at >= ?`, a.ID, store.FormatTS(s.clock().UTC().Add(-SaysTTL)))
@@ -477,12 +476,12 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 	out := []Suggestion{}
 	for _, kind := range suggestionOrder {
 		sg := Suggestion{ID: kind, SourceKind: kind, Certainty: 1}
-		any := false
+		offered := false
 		for _, r := range byKind[kind] {
 			if held[r.field] || dismissed[[2]string{r.field, r.value}] {
 				continue
 			}
-			any = true
+			offered = true
 			sg.HeardAt, sg.Certainty = r.textAt, min(sg.Certainty, r.certainty)
 			switch r.field {
 			case "vendor":
@@ -495,7 +494,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 				sg.Type = r.value
 			}
 		}
-		if !any {
+		if !offered {
 			continue
 		}
 		for f, v := range map[string]string{"vendor": sg.Vendor, "model": sg.Model, "os": sg.OS, "hint": sg.Type} {

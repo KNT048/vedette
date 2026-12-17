@@ -69,7 +69,7 @@ func TestPersonsModelNeverHidesTheDevicesOwnFinding(t *testing.T) {
 		if err := findingsJobs(*s.d)[0].Run(ctx); err != nil {
 			t.Fatal(err)
 		}
-		s.idle()
+		s.idleWithin(ctx)
 	}
 	open := func(id string) []string {
 		t.Helper()

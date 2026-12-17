@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -197,7 +196,7 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 				}
 				continue
 			}
-			if err := keepSays(ctx, tx, id, it, now); err != nil {
+			if err := keepSays(ctx, tx, id, it); err != nil {
 				return err
 			}
 			if touched[id] == nil {
@@ -236,7 +235,7 @@ func (s *Service) saysDevice(ctx context.Context, tx *sql.Tx, x observe.Says) (s
 }
 
 // keepSays stores a text (a text heard again moves its last_seen forward) and trims the device's rows of the kind to the cap.
-func keepSays(ctx context.Context, tx *sql.Tx, id string, it saysItem, now time.Time) error {
+func keepSays(ctx context.Context, tx *sql.Tx, id string, it saysItem) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_says (asset_id, kind, text_hash, role, mac, text, first_seen, last_seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
 		ON CONFLICT (asset_id, kind, text_hash) DO UPDATE SET last_seen = max(last_seen, excluded.last_seen), mac = CASE WHEN excluded.mac <> '' THEN excluded.mac ELSE mac END`,
 		id, string(it.Kind), saysHash(it.text), string(it.Role), it.MAC, it.text, it.heardAt); err != nil {
@@ -341,15 +340,6 @@ func allSaysKinds() map[observe.SaysKind]bool {
 		m[k] = true
 	}
 	return m
-}
-
-func sortedKinds(m map[observe.SaysKind]bool) []observe.SaysKind {
-	out := make([]observe.SaysKind, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
 }
 
 // saysFile is the Recog file whose fingerprints know where a kind of text names the machine.

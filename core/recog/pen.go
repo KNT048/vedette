@@ -3,7 +3,6 @@ package recog
 import (
 	"bufio"
 	"bytes"
-	"io"
 	"strconv"
 	"strings"
 )
@@ -50,7 +49,7 @@ func loadPEN(gz []byte) (map[int]string, error) {
 		}
 		out[n] = name
 	}
-	if err := sc.Err(); err != nil && err != io.EOF {
+	if err := sc.Err(); err != nil {
 		return nil, err
 	}
 	return out, nil

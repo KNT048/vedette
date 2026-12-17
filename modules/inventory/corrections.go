@@ -76,7 +76,7 @@ func (s *Service) setIdentityTx(ctx context.Context, tx *sql.Tx, actor, id, name
 		return false, nil
 	}
 	var shown sql.NullString
-	if err := tx.QueryRowContext(ctx, `SELECT `+field+` FROM inv_asset WHERE id = ?`, id).Scan(&shown); err != nil { //nolint:gosec // field is vendor or model
+	if err := tx.QueryRowContext(ctx, `SELECT `+field+` FROM inv_asset WHERE id = ?`, id).Scan(&shown); err != nil {
 		return false, fmt.Errorf("inventory: read device %s: %w", field, err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_observation WHERE asset_id = ? AND field = ? AND source = 'manual'`, id, field); err != nil {
@@ -96,7 +96,7 @@ func (s *Service) setIdentityTx(ctx context.Context, tx *sql.Tx, actor, id, name
 	}
 	if v == "" {
 		var now sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT `+field+` FROM inv_asset WHERE id = ?`, id).Scan(&now); err != nil { //nolint:gosec // field is vendor or model
+		if err := tx.QueryRowContext(ctx, `SELECT `+field+` FROM inv_asset WHERE id = ?`, id).Scan(&now); err != nil {
 			return false, fmt.Errorf("inventory: read device %s: %w", field, err)
 		}
 		return true, s.auditTx(ctx, tx, actor, identityAudit[field][1], name, old+" → back to detected: "+cmp.Or(now.String, "unknown"))

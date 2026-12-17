@@ -184,6 +184,10 @@ type Asset struct {
 	// OSCorrection names a person's corrected OS ("it@acme.example set the OS to Alpine Linux 3.23 on 17 Nov 2026", inventory INV-41),
 	// for the history of a finding it closes or reopens (#950); "" when none.
 	OSCorrection string
+	// ModelCorrection names a person's model of the device (inventory INV-66, "it@acme.example set the model to MX480 on 17 Nov 2026"; with "; the
+	// device states EX4300-48T, which decides" when its own model is the Model above): the series and hardware notes say that a person set it;
+	// "" when none.
+	ModelCorrection string
 	// StaleCorrections names the device's resting corrections (inventory INV-41), for the history of a finding that stops
 	// matching because of one; nil when none.
 	StaleCorrections []string
@@ -2104,7 +2108,7 @@ func keyIDs(v Vuln) []identity {
 // names (viaNVD: CISA's name is not this software's, so an NVD row of it says nothing about the row).
 func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time) (Match, outcome) {
 	if named, out := otherSeries(a.Model, v); out { // CISA names other Juniper series than the device's model; no proof about the version
-		note := fmt.Sprintf("%s lists %s for Juniper %s only; this device's model is %s. Check the vendor advisory and close it if it does not apply.", v.listName(), v.CVE, orList(named), clean(a.Model))
+		note := fmt.Sprintf("%s lists %s for Juniper %s only; this device's model is %s. Check the vendor advisory and close it if it does not apply.", v.listName(), v.CVE, orList(named), clean(a.Model)) + personsModelNote(a)
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOtherSeries)}, outRuledOut
 	}
 	if why, wait := distroWaits(in, v); wait { // its data for this package is not on the box yet: nothing opens or closes until it is
@@ -3645,4 +3649,13 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		mark(x.byPkg[f.Distro+"|"+f.Package])
 	}
 	return false
+}
+
+// personsModelNote is the sentence that names the person whose model the device's notes read ("" when none): a model nobody states in
+// the device's own answers is not proof, and the finding's reader must be able to tell whose word it is.
+func personsModelNote(a Asset) string {
+	if a.ModelCorrection == "" {
+		return ""
+	}
+	return " " + clipBytes(clean(a.ModelCorrection), 300) + "."
 }

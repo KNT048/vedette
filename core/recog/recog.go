@@ -41,7 +41,7 @@ func Load() (*Set, error) { return LoadFS(recogdata.Files) }
 func LoadFS(fsys fs.FS) (*Set, error) {
 	s := &Set{prints: map[File][]Fingerprint{}, deny: map[string]bool{}, pen: map[int]string{}}
 	h := sha256.New()
-	fmt.Fprintf(h, "rules %s\n", rulesVersion)
+	h.Write([]byte("rules " + rulesVersion + "\n"))
 	overlay := map[File][]xmlPrint{}
 	if raw, err := fs.ReadFile(fsys, "overlay.xml"); err == nil {
 		o, err := parseOverlay(raw)

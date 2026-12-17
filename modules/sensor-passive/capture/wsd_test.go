@@ -1,10 +1,12 @@
 package capture
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -58,16 +60,16 @@ func questionCfg(asked askedIDs) engineConfig {
 
 func golden(t testing.TB, name string) []byte {
 	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
+	b, err := os.ReadFile("testdata/" + name) //nolint:gosec // G304: a fixed name under testdata
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
 }
 
-// toBox is a datagram from a device to the box's query socket.
-func toBox(src pktgen.MAC, sip netip.Addr, sport, dport uint16, payload []byte) Packet {
-	return Packet{At: pktgen.T0, Data: pktgen.UDPFrame(qBox, src, sip, qBoxIP, sport, dport, payload)}
+// toBox is a datagram from a device to the box's query socket (qPort).
+func toBox(src pktgen.MAC, sip netip.Addr, sport uint16, payload []byte) Packet {
+	return Packet{At: pktgen.T0, Data: pktgen.UDPFrame(qBox, src, sip, qBoxIP, sport, qPort, payload)}
 }
 
 // drainSet is what the Engine says, without the vendor each new MAC brings along (the OUI table's, not the answer's).
@@ -103,8 +105,8 @@ func TestWSDProbeMatchFromALibraryStack(t *testing.T) {
 	t.Parallel()
 	e, _ := newEngine(questionCfg(askedLedger()))
 	body := golden(t, "wsd-probematch-onvif-library.xml")
-	e.Handle(toBox(qDev, qDevIP, 55589, qPort, body))
-	e.Handle(toBox(qDev, qDevIP, 55589, qPort, body))
+	e.Handle(toBox(qDev, qDevIP, 55589, body))
+	e.Handle(toBox(qDev, qDevIP, 55589, body))
 	m := qDev.String()
 	wantSet(t, drainSet(e), m+" kind=camera @192.0.2.129 0.5", m+" model=ACE-CAM-2000 @192.0.2.129 0.4")
 	if c := e.Counters(); c["malformed_udp"] != 0 {
@@ -117,11 +119,11 @@ func TestWSDProbeMatchFromALibraryStack(t *testing.T) {
 func TestWSDProbeMatchWithoutXAddrs(t *testing.T) {
 	t.Parallel()
 	e, _ := newEngine(questionCfg(askedLedger()))
-	e.Handle(toBox(qDev, qDevIP, 3702, qPort, golden(t, "wsd-probematch-wsdd.xml")))
-	e.Handle(toBox(qDev, qDevIP, 55589, qPort, golden(t, "wsd-probematch-empty.xml")))
+	e.Handle(toBox(qDev, qDevIP, 3702, golden(t, "wsd-probematch-wsdd.xml")))
+	e.Handle(toBox(qDev, qDevIP, 55589, golden(t, "wsd-probematch-empty.xml")))
 	wantSet(t, drainSet(e))
 	printer := strings.Replace(string(golden(t, "wsd-probematch-wsdd.xml")), "wsdp:Device pub:Computer", "wsdp:Device wprt:PrintDeviceType", 1)
-	e.Handle(toBox(qDev, qDevIP, 3702, qPort, []byte(printer)))
+	e.Handle(toBox(qDev, qDevIP, 3702, []byte(printer)))
 	wantSet(t, drainSet(e), qDev.String()+" kind=printer @192.0.2.129 0.5")
 }
 
@@ -200,14 +202,14 @@ func TestWSDForgedXAddrsAddsNothing(t *testing.T) {
 		"not a URL":              "%zz",
 	} {
 		e, _ := newEngine(questionCfg(askedLedger()))
-		e.Handle(toBox(qDev, qDevIP, 55589, qPort, []byte(strings.Replace(body, "http://192.0.2.129:80/onvif/device_service", xaddrs, 1))))
+		e.Handle(toBox(qDev, qDevIP, 55589, []byte(strings.Replace(body, "http://192.0.2.129:80/onvif/device_service", xaddrs, 1))))
 		if got := drainSet(e); len(got) != 0 {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
 	// a multi-homed device lists several addresses: one of them being the sender's is enough
 	e, _ := newEngine(questionCfg(askedLedger()))
-	e.Handle(toBox(qDev, qDevIP, 55589, qPort, []byte(strings.Replace(body, "http://192.0.2.129:80/onvif/device_service", "http://10.9.9.9/x http://192.0.2.129/y", 1))))
+	e.Handle(toBox(qDev, qDevIP, 55589, []byte(strings.Replace(body, "http://192.0.2.129:80/onvif/device_service", "http://10.9.9.9/x http://192.0.2.129/y", 1))))
 	if len(drainSet(e)) != 2 {
 		t.Error("a device that lists its own address among others was refused")
 	}
@@ -218,7 +220,7 @@ func TestWSDOffLinkSourceAddsNothing(t *testing.T) {
 	e, _ := newEngine(questionCfg(askedLedger()))
 	off := netip.MustParseAddr("203.0.113.9") // a host beyond a router: its frames carry the router's MAC
 	body := string(golden(t, "wsd-probematch-onvif-library.xml"))
-	e.Handle(toBox(qDev, off, 55589, qPort, []byte(strings.Replace(body, "192.0.2.129", "203.0.113.9", 1))))
+	e.Handle(toBox(qDev, off, 55589, []byte(strings.Replace(body, "192.0.2.129", "203.0.113.9", 1))))
 	if got := drainSet(e); len(got) != 0 {
 		t.Errorf("an answer from beyond the link was read: %v", got)
 	}
@@ -244,7 +246,7 @@ func TestWSDRelatesToMustMatch(t *testing.T) {
 		"a Hello to the query": {askedLedger(), strings.Replace(strings.ReplaceAll(body, "ProbeMatches", "Hello"), "<d:ProbeMatch>", "", 1), 0},
 	} {
 		e, _ := newEngine(questionCfg(c.asked))
-		e.Handle(toBox(qDev, qDevIP, 55589, qPort, []byte(c.xml)))
+		e.Handle(toBox(qDev, qDevIP, 55589, []byte(c.xml)))
 		if got := drainSet(e); len(got) != c.want {
 			t.Errorf("%s: %d observations, want %d (%v)", name, len(got), c.want, got)
 		}
@@ -332,7 +334,7 @@ func TestWSDOtherEncodingIsIgnoredNotMalformed(t *testing.T) {
 		if _, err := parseWSD([]byte(doc)); !errors.Is(err, errIgnore) {
 			t.Errorf("%s: %v, want ignore", name, err)
 		}
-		e.Handle(toBox(qDev, qDevIP, 55589, qPort, []byte(doc)))
+		e.Handle(toBox(qDev, qDevIP, 55589, []byte(doc)))
 	}
 	if e.Counters()["malformed_udp"] != 0 {
 		t.Errorf("counters %v", e.Counters())
@@ -402,7 +404,7 @@ func TestFragmentedAnswerIsIgnoredNotMalformed(t *testing.T) {
 	t.Parallel()
 	e, _ := newEngine(questionCfg(askedLedger()))
 	for _, b := range [][]byte{golden(t, "wsd-probematch-onvif-library.xml")[:600], golden(t, "mdns-avahi-legacy-answer.bin")[:300], []byte("HTTP/1.1 200 OK\r\nSERVER: HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0\r\n\r\n")} {
-		p := toBox(qDev, qDevIP, 55589, qPort, b)
+		p := toBox(qDev, qDevIP, 55589, b)
 		p.Data[14+6] = 0x20 // more fragments, offset 0: the first fragment
 		e.Handle(p)
 	}
@@ -418,8 +420,8 @@ func TestMDNSLegacyUnicastAnswerFromARealStack(t *testing.T) {
 	t.Parallel()
 	e, _ := newEngine(questionCfg(askedLedger()))
 	body := golden(t, "mdns-avahi-legacy-answer.bin") // an Avahi 0.8 answer to the eight-question datagram, from 5353 to the asking port
-	e.Handle(toBox(qDev, qDevIP, 5353, qPort, body))
-	e.Handle(toBox(qDev, qDevIP, 5353, qPort, body))
+	e.Handle(toBox(qDev, qDevIP, 5353, body))
+	e.Handle(toBox(qDev, qDevIP, 5353, body))
 	m := qDev.String()
 	wantSet(t, drainSet(e),
 		m+" hostname=example @192.0.2.129 0.6",
@@ -438,7 +440,7 @@ func TestMDNSIDMustMatch(t *testing.T) {
 		b     []byte
 	}{"another ID": {askedLedger(), other}, "nothing was asked": {nil, body}, "ID zero": {askedLedger(), append([]byte{0, 0}, body[2:]...)}} {
 		e, _ := newEngine(questionCfg(c.asked))
-		e.Handle(toBox(qDev, qDevIP, 5353, qPort, c.b))
+		e.Handle(toBox(qDev, qDevIP, 5353, c.b))
 		if got := drainSet(e); len(got) != 0 {
 			t.Errorf("%s: %v", name, got)
 		}
@@ -549,7 +551,7 @@ func TestLanFilterAskPort(t *testing.T) {
 	}
 	fragment := func(b []byte, flagsAndOffset uint16) []byte {
 		b = append([]byte(nil), b...)
-		b[14+6], b[14+7] = byte(flagsAndOffset>>8), byte(flagsAndOffset)
+		binary.BigEndian.PutUint16(b[14+6:], flagsAndOffset)
 		return b
 	}
 	withOptions := func(b []byte) []byte { // IHL 6: a router alert option, so the ports are not at a fixed offset
@@ -596,15 +598,15 @@ func TestLanFilterAskPort(t *testing.T) {
 	if !run(none, pktgen.UDPFrame(qGroupM, qDev, qDevIP, qGroup, 3702, 3702, xml)) {
 		t.Error("discovery multicast does not pass with no query socket")
 	}
-	// the broadcast and link-layer clauses are the same as lanFilter's
-	if len(prog) != len(lanFilter) {
-		t.Errorf("%d instructions, want %d: the jump offsets of the other clauses assume it", len(prog), len(lanFilter))
+	// only the port clause differs with the port: the jump offsets of the other clauses assume it
+	if len(prog) != len(none) || !slices.Equal(prog[:20], none[:20]) || !slices.Equal(prog[21:], none[21:]) {
+		t.Errorf("the programs for port %d and for no port differ outside the port clause", qPort)
 	}
 }
 
 func FuzzParseWSD(f *testing.F) {
 	for _, n := range []string{"wsd-probematch-onvif-library.xml", "wsd-probematch-wsdd.xml", "wsd-probematch-empty.xml", "wsd-hello-onvif.xml"} {
-		b, err := os.ReadFile("testdata/" + n)
+		b, err := os.ReadFile("testdata/" + n) //nolint:gosec // G304: a fixed name under testdata
 		if err != nil {
 			f.Fatal(err)
 		}
@@ -645,4 +647,45 @@ func FuzzParseWSD(f *testing.F) {
 			}
 		}
 	})
+}
+
+// A camera's mDNS instance name may carry its serial number ("HIKVISION DS-2CD2423G0-IW - <serial>", seen on a real camera), and
+// a printer's often does too: no instance name becomes a model or any other value, in an announcement or in an answer to the box's
+// question. The printer's model comes from its TXT keys only.
+func TestMDNSInstanceNameIsNeverStored(t *testing.T) {
+	t.Parallel()
+	const serial = "DS7Q2X41XYZ0123456789"
+	cam := "HIKVISION DS-2CD2423G0-IW - " + serial + "._http._tcp.local"
+	prn := "Brother DCP-T720DW - " + serial + "._ipp._tcp.local"
+	records := []pktgen.DNSRecord{
+		pktgen.RR("_http._tcp.local", dnsTypePTR, pktgen.NameRData(cam)),
+		pktgen.RR(cam, dnsTypeTXT, pktgen.TXT("path=/")),
+		pktgen.RR("_ipp._tcp.local", dnsTypePTR, pktgen.NameRData(prn)),
+		pktgen.RR(prn, dnsTypeTXT, pktgen.TXT("ty=Brother DCP-T720DW", "rp=ipp/print")),
+	}
+	for _, answer := range []bool{false, true} {
+		e, _ := newEngine(questionCfg(askedLedger()))
+		msg := pktgen.DNSMessage(qDNSID, true, nil, records)
+		if answer {
+			e.Handle(toBox(qDev, qDevIP, 5353, msg))
+		} else {
+			e.Handle(Packet{At: pktgen.T0, Data: pktgen.UDPFrame(pktgen.Mcast4, qDev, qDevIP, netip.MustParseAddr("224.0.0.251"), 5353, 5353, msg)})
+		}
+		obs, _ := e.Drain(pktgen.T0.Add(time.Minute), true)
+		models := 0
+		for _, o := range obs {
+			if strings.Contains(o.Value, serial) || strings.Contains(o.Value, "HIKVISION") {
+				t.Errorf("answer %v: an instance name was stored: %s=%q", answer, o.Field, o.Value)
+			}
+			if o.Field == observe.Model {
+				models++
+				if o.Value != "Brother DCP-T720DW" {
+					t.Errorf("answer %v: model %q", answer, o.Value)
+				}
+			}
+		}
+		if models != 1 {
+			t.Errorf("answer %v: %d models, want the printer's from its TXT keys (%v)", answer, models, obsSet(obs))
+		}
+	}
 }

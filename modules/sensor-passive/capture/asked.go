@@ -1,5 +1,10 @@
 package capture
 
+import (
+	"slices"
+	"sync"
+)
+
 // askedIDs is what the Engine asks of whoever sends the box's discovery questions: did this process send a question with this
 // identifier lately? An answer to a question the box never asked (a LAN host that guessed the query socket's port) is refused. The
 // sender keeps the identifiers of the current round and of the previous one, so an answer that arrives after the next round has
@@ -11,4 +16,51 @@ type askedIDs interface {
 	SentMessageID(relatesTo string) bool
 	// SentDNSID says whether id, the transaction ID of an mDNS answer, is the one the box's mDNS question carries.
 	SentDNSID(id uint16) bool
+}
+
+// sentLedger is the Runner's askedIDs: the MessageIDs of the Probes of the current round and of the previous one, and whether the
+// mDNS question went out in either. A round has at most three Probes; an older ID is forgotten, so an answer to a Probe of a
+// round before last, or of another process, is refused.
+type sentLedger struct {
+	mu       sync.Mutex
+	cur      []string
+	prev     []string
+	mdnsCur  bool
+	mdnsPrev bool
+}
+
+// newRound forgets the round before last.
+func (l *sentLedger) newRound() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.prev, l.cur = l.cur, nil
+	l.mdnsPrev, l.mdnsCur = l.mdnsCur, false
+}
+
+// probe notes the MessageID of a Probe about to be sent.
+func (l *sentLedger) probe(id string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.cur = append(l.cur, id)
+}
+
+// mdns notes that the mDNS question is about to be sent.
+func (l *sentLedger) mdns() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.mdnsCur = true
+}
+
+// SentMessageID implements askedIDs.
+func (l *sentLedger) SentMessageID(relatesTo string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return relatesTo != "" && (slices.Contains(l.cur, relatesTo) || slices.Contains(l.prev, relatesTo))
+}
+
+// SentDNSID implements askedIDs.
+func (l *sentLedger) SentDNSID(id uint16) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return id == mdnsID && (l.mdnsCur || l.mdnsPrev)
 }

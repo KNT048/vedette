@@ -13,8 +13,9 @@ import (
 )
 
 // querySocket is the Asker of the sensor binary: a UDP socket bound to the discovery card's address and a port the kernel picks,
-// sending on that card only (IP_MULTICAST_IF), one hop (TTL 1), never to itself (no loopback), with the smallest receive buffer:
-// it is never read, the answers are read by the capture. It needs no capability.
+// sending on that card only (IP_MULTICAST_IF), one hop (TTL 1, also for the mDNS group: RFC 6762 asks 255 of responses only),
+// never to itself (no loopback), with the smallest receive buffer: it is never read, the answers are read by the capture. It needs
+// no capability. 224.0.0.251 is link-local: it needs no membership to be sent to.
 type querySocket struct {
 	fd   int
 	port uint16
@@ -66,10 +67,23 @@ func OpenAsker(card string, addr netip.Addr) (Asker, error) {
 // Port implements Asker.
 func (q *querySocket) Port() uint16 { return q.port }
 
-// Ask implements Asker. The one send of the module: the constant question to the SSDP group's port, both written in the call itself
-// so that nothing can change them (INV-1; TestContract_INV1_OnlyMembershipAndQuestionsAreSent checks this call word for word).
-func (q *querySocket) Ask() error {
-	return unix.Sendto(q.fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}})
+// Ask implements Asker. The sends of the module: one call per question, each the question's constant (a Probe with its random
+// MessageID end, stamp) to the question's group address and port, all written in the call itself so that nothing can change them
+// (INV-1; TestContract_INV1_OnlyMembershipAndQuestionsAreSent checks these calls word for word against its table).
+func (q *querySocket) Ask(which Question, id ProbeID) error {
+	switch which {
+	case QSSDP:
+		return unix.Sendto(q.fd, []byte(searchMessage), 0, &unix.SockaddrInet4{Port: 1900, Addr: [4]byte{239, 255, 255, 250}})
+	case QWSD:
+		return unix.Sendto(q.fd, stamp(probeMessage, id), 0, &unix.SockaddrInet4{Port: 3702, Addr: [4]byte{239, 255, 255, 250}})
+	case QWSDDevice:
+		return unix.Sendto(q.fd, stamp(probeDeviceMessage, id), 0, &unix.SockaddrInet4{Port: 3702, Addr: [4]byte{239, 255, 255, 250}})
+	case QWSDONVIF:
+		return unix.Sendto(q.fd, stamp(probeONVIFMessage, id), 0, &unix.SockaddrInet4{Port: 3702, Addr: [4]byte{239, 255, 255, 250}})
+	case QMDNS:
+		return unix.Sendto(q.fd, []byte(mdnsMessage), 0, &unix.SockaddrInet4{Port: 5353, Addr: [4]byte{224, 0, 0, 251}})
+	}
+	return fmt.Errorf("capture: no such question %d", which)
 }
 
 // Close implements Asker.

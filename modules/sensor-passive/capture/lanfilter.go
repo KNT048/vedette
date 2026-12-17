@@ -1,5 +1,7 @@
 package capture
 
+import "slices"
+
 // bpfInsn is one classic BPF instruction (struct sock_filter). The program is plain data here so that a test can run it on any
 // system; afpacket_linux.go hands it to the kernel.
 type bpfInsn struct {
@@ -14,6 +16,7 @@ const (
 	bpfLdBAbs    = 0x30 // A = byte at K
 	bpfLdHAbs    = 0x28 // A = half word at K
 	bpfLdWInd    = 0x40 // A = word at X+K
+	bpfLdHInd    = 0x48 // A = half word at X+K
 	bpfLdxBMsh   = 0xb1 // X = 4*(byte at K & 0xf)
 	bpfAndK      = 0x54 // A &= K
 	bpfJeqK      = 0x15
@@ -59,4 +62,20 @@ var lanFilter = []bpfInsn{
 	{Op: bpfJeqK, Jf: 1, K: 0x48545450},          // 20: "HTTP" → accept, else reject
 	{Op: bpfRetK, K: bpfAcceptAll},               // 21: accept
 	{Op: bpfRetK, K: 0},                          // 22: reject
+}
+
+// lanFilterFor is lanFilter with its third clause for the box's query socket: an untagged IPv4 UDP datagram to askPort that is no
+// fragment at all (neither more fragments nor an offset: the engine does not read a cut payload), whatever its payload and source
+// port. That keeps the answers to the SSDP, WS-Discovery and mDNS questions, which come by unicast from any port. askPort 0 (no
+// query socket): no unicast datagram passes.
+func lanFilterFor(askPort uint16) []bpfInsn {
+	prog := slices.Clone(lanFilter)
+	prog[17] = bpfInsn{Op: bpfJsetK, Jt: 4, K: 0x3fff} // 17: more fragments, or a fragment offset → reject
+	prog[19] = bpfInsn{Op: bpfLdHInd, K: 16}           // 19: A = the UDP destination port (14 Ethernet + IP header + 2)
+	if askPort == 0 {
+		prog[20] = bpfInsn{Op: bpfJeqK, Jt: 1, Jf: 1} // 20: never
+	} else {
+		prog[20] = bpfInsn{Op: bpfJeqK, Jf: 1, K: uint32(askPort)} // 20: the query port → accept, else reject
+	}
+	return prog
 }

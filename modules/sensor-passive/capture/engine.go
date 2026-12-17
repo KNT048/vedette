@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,13 @@ const (
 	ConfBrowseOS    = 0.4 // "Microsoft Windows" from a browse announcement's server type: the family, as DHCP option 60 says it
 	ConfOUIVendor   = 0.4 // vendor from the IEEE OUI table: says who made the card, not what the device is
 	ConfRefused     = 0.5 // the sensor dropped a new value of the device (observe.Refused): a mark, no attribute
+)
+
+// Confidence of what the box's discovery questions are answered with (INV-5): nothing above 0.5.
+const (
+	ConfMDNSPrinterModel = 0.4 // mDNS TXT ty / usb_MDL+usb_MFG / product: a CUPS server advertises each queue's ty from its own address
+	ConfWSDKind          = 0.5 // WS-Discovery Types NetworkVideoTransmitter (camera), PrintDeviceType or ScanDeviceType (printer)
+	ConfWSDModel         = 0.4 // WS-Discovery ONVIF hardware scope: a free string the installer or maker chose
 )
 
 // Bounds on what one Engine holds between two drains (SYS-6: the network is untrusted, a flood must not
@@ -83,6 +91,8 @@ type engineConfig struct {
 	// AskPort is the port of the query socket the discovery questions are sent from (0: none), shared by the Engines of one Runner:
 	// an answer to the box at that port is a search answer whatever its source port (searchAnswer).
 	AskPort *atomic.Uint32
+	// Asked says which WS-Discovery MessageIDs and which mDNS ID the box sent (asked.go); nil: no unicast answer of either is read.
+	Asked askedIDs
 }
 
 type flowKey struct {
@@ -149,6 +159,7 @@ type Engine struct {
 	book       *deviceBook
 	heard      *heardClock
 	askPort    *atomic.Uint32
+	asked      askedIDs
 }
 
 // newEngine compiles the filters and the own-address sets.
@@ -165,7 +176,7 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 		clock: clock, span: cfg.Span, extract: cfg.Extract, filt: m,
 		ownMAC: map[mac]bool{}, ownIP: map[netip.Addr]bool{},
 		flows: map[flowKey]*flowVal{}, convs: map[flowKey]*convVal{}, sent: map[obsKey]time.Time{}, counters: map[string]uint64{},
-		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard, askPort: cfg.AskPort,
+		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard, askPort: cfg.AskPort, asked: cfg.Asked,
 	}
 	if e.book == nil {
 		e.book = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour})
@@ -778,15 +789,25 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 	if selfPorts[u.dport] {
 		e.selfAnnounce(f, ip, now)
 	}
+	shape := e.askAnswer(ip, u)
+	if shape != answerNone && ip.moreFrgs {
+		return // a fragmented answer is not read (INV-4): its payload is cut, and it is not malformed
+	}
 	switch {
-	case e.searchAnswer(ip, u):
+	case shape == answerSSDP:
 		e.handleSSDP(f, ip, u.payload, now)
+	case shape == answerWSD:
+		e.handleWSD(f, ip, u.payload, now, true)
+	case shape == answerMDNS:
+		e.handleMDNS(f, ip, u.payload, now, true)
 	case (u.sport == 68 && u.dport == 67) || (u.sport == 67 && u.dport == 68):
 		e.handleDHCP(f, u.payload, now)
 	case u.sport == 5353 || u.dport == 5353:
-		e.handleMDNS(f, ip, u.payload, now)
+		e.handleMDNS(f, ip, u.payload, now, false)
 	case u.sport == 1900 || u.dport == 1900:
 		e.handleSSDP(f, ip, u.payload, now)
+	case u.dport == wsdPort && ip.dst == ssdpGroup:
+		e.handleWSD(f, ip, u.payload, now, false)
 	case u.sport == mndpPort && u.dport == mndpPort:
 		e.handleMNDP(f, ip, u.payload, now)
 	case u.sport == browsePort && u.dport == browsePort:
@@ -796,18 +817,48 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 	}
 }
 
-// searchAnswer says whether a datagram answers the box's own SSDP search: sent to one of the box's addresses, at the port of the
-// query socket, starting "HTTP/1.1 200". It is told by where it goes, not by its source port: many UPnP stacks answer from a new,
-// unbound socket (an ephemeral port), not from 1900.
-func (e *Engine) searchAnswer(ip ipv4, u udpDatagram) bool {
+// answerShape is what an answer to one of the box's discovery questions is, told by its first bytes.
+type answerShape uint8
+
+const (
+	answerNone answerShape = iota
+	answerSSDP             // "HTTP/1.1 200": the answer to an M-SEARCH
+	answerWSD              // an XML document: a ProbeMatches
+	answerMDNS             // a DNS message with QR set: a legacy unicast answer
+)
+
+// askAnswer says whether a datagram answers one of the box's own discovery questions, and which: sent to one of the box's addresses,
+// at the port of the query socket, from a host on the box's link. It is told by where it goes and what it is, not by its source
+// port: many stacks answer from a new, unbound socket (an ephemeral port), not from 1900, 3702 or 5353. A datagram that is none of
+// the three shapes is no answer, whatever its port.
+func (e *Engine) askAnswer(ip ipv4, u udpDatagram) answerShape {
 	if e.askPort == nil {
-		return false
+		return answerNone
 	}
 	p := e.askPort.Load()
-	return p != 0 && uint32(u.dport) == p && e.ownIP[ip.dst] && bytes.HasPrefix(u.payload, searchAnswerStart)
+	if p == 0 || uint32(u.dport) != p || !e.ownIP[ip.dst] || !e.onLink(ip.src) {
+		return answerNone
+	}
+	b := u.payload
+	switch {
+	case bytes.HasPrefix(b, searchAnswerStart):
+		return answerSSDP
+	case xmlShaped(b):
+		return answerWSD
+	case len(b) >= 12 && b[2]&0x80 != 0 && b[2]&0x78 == 0:
+		return answerMDNS // QR = 1, opcode 0
+	}
+	return answerNone
 }
 
 var searchAnswerStart = []byte("HTTP/1.1 200")
+
+// xmlShaped says whether b starts like an XML document: a '<' after an optional byte order mark and white space.
+func xmlShaped(b []byte) bool {
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
+	b = bytes.TrimLeft(b, " \t\r\n")
+	return len(b) > 0 && b[0] == '<'
+}
 
 // selfAnnounce reads the address of a host that announces itself to its whole link (selfPorts) from its own address: the source
 // of such a packet (selfSource) is the sender's own address (observe.SelfIP).
@@ -863,7 +914,9 @@ func (e *Engine) handleDHCP(f frame, b []byte, now time.Time) {
 	}
 }
 
-func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time) {
+// handleMDNS reads an mDNS message. answer: it is a datagram to the query socket (askAnswer), a legacy unicast answer to the box's
+// own question, and it counts only when it repeats the ID the box asked with (asked.go).
+func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time, answer bool) {
 	m, err := parseDNS(b)
 	if err != nil {
 		e.drop("malformed_mdns")
@@ -871,6 +924,9 @@ func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time) {
 	}
 	if !m.response || !f.src.usable() {
 		return
+	}
+	if answer && (e.asked == nil || !e.asked.SentDNSID(m.id)) {
+		return // not an answer to the box's question: somebody else's datagram to the same port
 	}
 	hint := e.linkHint(ip.src) // a sender of another subnet on the same wire is known by its MAC only
 	// An A record of the sender's own address, in an answer to 224.0.0.251 (never forwarded): the sender is on the wire whatever its
@@ -893,13 +949,46 @@ func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time) {
 				e.add(now, f.src, hint, observe.Kind, k.kind, k.conf)
 			}
 		case dnsTypeTXT:
-			t := txtPairs(r.data)
-			for _, key := range []string{"model", "md"} {
-				if v, ok := cleanText(t[key], 200); ok {
-					e.add(now, f.src, hint, observe.Model, v, ConfMDNSModel)
-					break
-				}
+			if v, conf, ok := mdnsModel(strings.ToLower(r.name), txtPairs(r.data)); ok {
+				e.add(now, f.src, hint, observe.Model, v, conf)
 			}
+		}
+	}
+}
+
+// handleWSD reads a WS-Discovery message: a Hello multicast to the discovery group (answer false), or a ProbeMatches unicast to the
+// box's query socket (answer true; it counts only when its RelatesTo is a MessageID the box sent). What a device states about
+// itself goes to its own MAC, so the sender must be on the box's link, and a transport address (XAddrs) it states must be its own.
+// A ProbeMatch may state none: wsdd's, from a Samba host, names only types.
+func (e *Engine) handleWSD(f frame, ip ipv4, b []byte, now time.Time, answer bool) {
+	m, err := parseWSD(b)
+	if err != nil {
+		if !errors.Is(err, errIgnore) {
+			e.drop("malformed_udp")
+		}
+		return
+	}
+	if !f.src.usable() || !e.onLink(ip.src) {
+		return
+	}
+	if answer {
+		if m.kind != wsdProbeMatch || e.asked == nil || !e.asked.SentMessageID(m.relatesTo) {
+			return // not an answer to a Probe of the box
+		}
+	} else if m.kind != wsdHello {
+		return // a ProbeMatch to the group answers somebody else's Probe: nothing ties it to a question
+	}
+	hint := ip.src.Unmap()
+	for _, match := range m.matches {
+		if len(match.xaddrs) > 0 && !slices.ContainsFunc(match.xaddrs, func(x string) bool { a, ok := xaddrHost(x); return ok && a == hint }) {
+			continue // it names another host's address: nothing in it is about this sender
+		}
+		kind, model := wsdFacts(match)
+		if kind != "" {
+			e.add(now, f.src, hint, observe.Kind, kind, ConfWSDKind)
+		}
+		if model != "" {
+			e.add(now, f.src, hint, observe.Model, model, ConfWSDModel)
 		}
 	}
 }

@@ -71,13 +71,27 @@ type Result struct {
 // Empty says the result names nothing.
 func (r Result) Empty() bool { return r.Vendor == "" && r.Model == "" && r.OS == "" && r.Hint == "" }
 
-// Render turns a match into a Result. The vendor is the hardware vendor, else the OS vendor; the model the hardware model, else the
+// osOnlyVendors make operating systems or hypervisors that run on other makers' machines (lower case): as the OS vendor of a fingerprint
+// they say who wrote the system, not who built the device, so they are never its maker. An OS vendor that also builds the machines its
+// system runs on (Apple, Cisco, HP, IBM, Oracle/Sun ...) is the maker when the fingerprint names no hardware vendor.
+var osOnlyVendors = map[string]bool{
+	"microsoft": true, "red hat": true, "canonical": true, "ubuntu": true, "debian": true, "suse": true, "fedora project": true,
+	"centos": true, "the freebsd project": true, "freebsd": true, "openbsd": true, "netbsd": true, "berkeley software design inc.": true,
+	"linux": true, "google": true, "vmware": true, "cumulus": true, "wind river": true, "novell": true, "sco": true, "openwall": true,
+}
+
+// Render turns a match into a Result. The vendor is the hardware vendor, else the OS vendor unless it makes only software
+// (osOnlyVendors); the vendor of a service (an SNMP agent, a DHCP client) is never the maker. The model the hardware model, else the
 // hardware product when it is not only the vendor's name; the OS is its product (or family) with the vendor in front when the
 // product does not carry it, and the version when there is one (an OS only when the data gives its version).
 func Render(m Match) Result {
 	v := m.Values
 	r := Result{ID: m.ID, Certainty: m.Certainty}
-	r.Vendor = first(v["hw.vendor"], v["os.vendor"], v["service.vendor"])
+	osVendor := v["os.vendor"]
+	if osOnlyVendors[strings.ToLower(osVendor)] {
+		osVendor = ""
+	}
+	r.Vendor = first(v["hw.vendor"], osVendor)
 	r.Model = first(v["hw.model"], v["hw.product"])
 	if strings.EqualFold(r.Model, r.Vendor) {
 		r.Model = ""

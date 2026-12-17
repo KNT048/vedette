@@ -23,15 +23,16 @@ import (
 )
 
 // rulesVersion is bumped when the way a result is rendered or checked changes, so the box re-reads what it kept (Revision).
-const rulesVersion = "3"
+const rulesVersion = "4"
 
 // Set is the loaded data: every file's fingerprints in reading order (our overlay, then upstream), and the deny list.
 type Set struct {
-	prints   map[File][]Fingerprint
-	deny     map[string]bool
-	pen      map[int]string
-	revision string
-	panics   atomic.Int64
+	prints     map[File][]Fingerprint
+	deny       map[string]bool
+	pen        map[int]string
+	successors map[string]successor
+	revision   string
+	panics     atomic.Int64
 }
 
 // Load reads the embedded data, compiling every pattern now, so no read ever compiles one.
@@ -86,6 +87,12 @@ func LoadFS(fsys fs.FS) (*Set, error) {
 		h.Write(gz)
 		if s.pen, err = loadPEN(gz); err != nil {
 			return nil, fmt.Errorf("pen.tsv.gz: %w", err)
+		}
+	}
+	if raw, err := fs.ReadFile(fsys, "pen-successor.tsv"); err == nil {
+		h.Write(raw)
+		if s.successors, err = loadSuccessors(raw); err != nil {
+			return nil, fmt.Errorf("pen-successor.tsv: %w", err)
 		}
 	}
 	if raw, err := fs.ReadFile(fsys, "deny.txt"); err == nil {

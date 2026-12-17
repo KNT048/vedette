@@ -142,7 +142,7 @@ detail is in its doc comment.
   fingerprint says of the hardware only, never from an operating system's device word. A maker is also read from the enterprise number of
   the object id (IANA's registry, `content/recog/pen.tsv.gz`, source "SNMP object id"), always as "Possibly" (certainty 0.6): the
   registrant of a number made the MIB, nearly always the maker but not for an SNMP agent, an operating system or a chip vendor's stack,
-  whose numbers (`agentPENs`: UCD, Net-SNMP, SNMP Research, AGENT++, CMU, bsnmpd, airOS, FASTPATH, Windows, VMware) give none. `RecordSays` (`observe.SaysSink`) derives
+  whose numbers (`agentPENs`: UCD, Net-SNMP, SNMP Research, AGENT++, CMU, bsnmpd, airOS, FASTPATH, Windows, VMware) give none; a number or sub-tree whose registrant does not make the devices is read from our own table first (`content/recog/pen-successor.tsv`: today's maker of a bought company's number, "Juniper Networks" for NetScreen, or none for a consortium's number, a licensed stack, a split line or an operating system's number). A fingerprint's operating-system vendor that makes no machines (`osOnlyVendors`: Microsoft, FreeBSD, Red Hat, VMware ...) and any service's vendor (an SNMP agent, a DHCP client) are never the maker. `RecordSays` (`observe.SaysSink`) derives
   before it takes the writer; `RecogPass` (job `recog-pass`) reads the kept texts again when the revision of the data, overlay, deny
   list and rules changed; the stored SNMP answers are handed over by sensor-active (`RecogPassNeeded`/`RecogPassDone`, source `snmp`).
   `inv_says` and `inv_recog` are `skipAll` in the export policy, in no CSV, support export or AI context; `inv_recog_dismissed` is exported.

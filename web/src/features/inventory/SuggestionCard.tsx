@@ -108,7 +108,7 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
       <span className="flex flex-wrap gap-2">
         {facts.some((f) => f.confirmable) ? <Button size="sm" disabled={!can || busy || !chosen.length} busy={confirm.isPending} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => confirm.mutate()}>{t('suggestion.confirm')}</Button> : null}
         {editable ? <Button size="sm" variant="ghost" disabled={!can} title={needRole} onClick={() => onEdit(editField(editable.key), editable.key === 'type' ? s.type : editable.key === 'os' ? s.os : editable.key === 'vendor' ? s.vendor : s.model)}>{t('suggestion.editFirst')}</Button> : null}
-        {osShown ? <Button size="sm" variant="ghost" disabled={!can || busy} title={needRole} onClick={() => onEdit('os', s.os)}>{t('suggestion.wrongVersion')}</Button> : null}
+        {osShown ? <Button size="sm" variant="ghost" disabled={!can || busy} title={needRole ?? t('suggestion.wrongVersionHint')} onClick={() => onEdit('os', s.os)}>{t('suggestion.wrongVersion')}</Button> : null}
         <Button size="sm" variant="ghost" disabled={!can || busy} busy={dismiss.isPending} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => dismiss.mutate()}>{t('suggestion.notThis')}</Button>
       </span>
     </section>

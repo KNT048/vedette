@@ -1915,10 +1915,11 @@
     "editFirst": "Edit first",
     "notThis": "Not this",
     "wrongVersion": "Wrong version",
-    "anyVersion": "Not this hides {{os}} for this device in any version, a later one too. If only the version is wrong, choose Wrong version and type the right one: what you enter wins over every source.",
+    "anyVersion": "Not this hides {{os}} on this device, any version.",
+    "wrongVersionHint": "Type the right version; yours wins.",
     "confirmed": "Confirmed: {{what}}.",
     "dismissed": "Dismissed. Vedette will not suggest this again for this device.",
-    "dismissedAnyVersion": "Dismissed. Vedette will not suggest {{os}} again for this device, in any version.",
+    "dismissedAnyVersion": "Hidden: {{os}} on this device, any version.",
     "switch": "Offer suggestions from what devices say about themselves"
   }
 }

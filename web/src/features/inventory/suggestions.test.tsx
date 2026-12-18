@@ -133,9 +133,9 @@ describe('a suggestion on the device page', () => {
     renderApp(`/devices/${ID}`, { role: 'admin' })
     const user = userEvent.setup()
     const c = await card()
-    expect(within(c).getByTestId('suggestion-any-version')).toHaveTextContent('Not this hides Cisco IOS 15.0(2)SE11 for this device in any version')
+    expect(within(c).getByTestId('suggestion-any-version')).toHaveTextContent('Not this hides Cisco IOS 15.0(2)SE11 on this device, any version.')
     await user.click(within(c).getByRole('button', { name: 'Not this' }))
-    expect(await screen.findByText(/will not suggest Cisco IOS 15\.0\(2\)SE11 again for this device, in any version/, undefined, T)).toBeVisible()
+    expect(await screen.findByText('Hidden: Cisco IOS 15.0(2)SE11 on this device, any version.', undefined, T)).toBeVisible()
   })
 
   it('Wrong version opens the OS editor; what the person saves is the device OS, theirs', async () => {
@@ -143,7 +143,9 @@ describe('a suggestion on the device page', () => {
     suggest(snmp({ type: 'switch' }))
     renderApp(`/devices/${ID}`, { role: 'admin' })
     const user = userEvent.setup()
-    await user.click(within(await card()).getByRole('button', { name: 'Wrong version' }))
+    const wrong = within(await card()).getByRole('button', { name: 'Wrong version' })
+    expect(wrong).toHaveAttribute('title', 'Type the right version; yours wins.')
+    await user.click(wrong)
     const input = await screen.findByDisplayValue('Cisco IOS 15.0(2)SE11', undefined, T)
     await user.clear(input)
     await user.type(input, 'Cisco IOS 15.2(7)E3')

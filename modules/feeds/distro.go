@@ -165,7 +165,8 @@ const (
 var DistroReasons = []string{DistroReasonPostponed, DistroReasonIgnored, DistroReasonMinor, DistroReasonUnimportant, DistroReasonEndOfLife,
 	DistroReasonNegligible}
 
-// DistroWant says which rows a pull keeps: every row of a CVE of the CISA list; of a tier CVE (the catalogue's last 12 months) only
+// DistroWant says which rows a pull keeps: every row of a CVE of the CISA list; of a tier CVE (the catalogue's last 12 months, and
+// every CVE a finding pins whatever its age) only
 // the rows of a source package some device runs, in a release some device runs, since the parse of every package of every tier CVE
 // held 434,162 rows (418k of them kernel flavours no device runs) and 366 MB of peak RSS for Ubuntu's file on 2026-11-15 (KEV only:
 // 2,131 rows, 159 MB), and the not-affected statements of every release of Ubuntu's VEX file for the devices' packages 561,161 rows.

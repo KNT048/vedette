@@ -128,3 +128,24 @@ func TestEveryVersion_ConfirmingItRunsHereMakesTheFinding(t *testing.T) {
 		t.Fatalf("after the next match: %+v, want open and confirmed by the person", f)
 	}
 }
+
+// A product the AI chose for a line (no person confirmed it) whose rows list every version, the line having no version: asked about
+// like any such line, labelled with the AI's choice, never a finding and never dropped.
+func TestEveryVersion_AnAIChosenProductIsAskedWithItsLabel(t *testing.T) {
+	t.Parallel()
+	sw := Software{ID: "s-1", Display: "Widget Studio (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio (x64)", Source: "agent",
+		AIProduct: &AIProduct{Vendor: "acme", Product: "widget_studio", Title: "Acme Widget Studio", Publisher: "acme", Name: "widget studio",
+			Kev: "acme|widget studio"}}
+	a := Asset{ID: "pc-01", Name: "pc-01", OS: "Microsoft Windows 11 Pro", Software: []Software{sw}}
+	v := Vuln{CVE: "CVE-2026-90010", Vendor: "Acme", Product: "Widget Studio", NVDAnswered: true, Origin: RangeNVD, Published: t0,
+		Affected: []Affected{{CPE: "cpe:2.3:a:acme:widget_studio:*:*:*:*:*:*:*:*"}}}
+	res := MatchAsset(a, []Vuln{v}, nil, t0)
+	us := everyRows(res)
+	if len(res.New) != 0 || len(us) != 1 || us[0].SoftwareID != "s-1" {
+		t.Fatalf("new %+v, unchecked %+v: want no finding and the CVE asked about on the line", res.New, res.Unchecked)
+	}
+	qs := questionsOfMatch(res)
+	if len(qs) != 1 || qs[0].Detail.Identity == nil || qs[0].Detail.Identity.Title != "Acme Widget Studio" {
+		t.Fatalf("questions %+v: want the question labelled with the AI's choice", qs)
+	}
+}

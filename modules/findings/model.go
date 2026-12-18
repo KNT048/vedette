@@ -527,6 +527,9 @@ type QuestionDetail struct {
 	// device's release and the source package as its data names them: the possible counts group what the distribution has not
 	// assessed by them (PossibleCounts.DistroWaiting). nil otherwise, and on a question stored before it was kept.
 	Distro *DistroWait `json:"distro,omitempty"`
+	// Identity: every_version, the product the AI or the package's metadata chose for the line (no person confirmed it), whose rows list
+	// every version (Unchecked.identity): the question rests on that choice. nil otherwise.
+	Identity *IdentityNote `json:"identity,omitempty"`
 }
 
 // DistroWait is the distribution's build a question waits for the distribution's word on (QuestionDetail.Distro).

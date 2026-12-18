@@ -1437,8 +1437,10 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 		key = keyIDs(v)
 	}
 	m0, out0 := matchOne(d.a, s, r.info, v, keyed, key, r.named[vi], d.now)
-	if out == outMatch && versionBacked(m) && out0 != outNotAffected && !m0.lineUnlisted && (out0 != outMatch || !versionBacked(m0)) {
-		if !d.aiNumbering(i) {
+	// every: rows of every version on a line without a readable version are no evidence, yet the line is asked whether the chosen
+	// product runs there (everyAsked), labelled with the choice: a question, never a finding, so the choice still opens nothing alone
+	if out == outMatch && (versionBacked(m) || m.every) && out0 != outNotAffected && !m0.lineUnlisted && (out0 != outMatch || !versionBacked(m0)) {
+		if !m.every && !d.aiNumbering(i) {
 			return m0, out0, false, true
 		}
 		m.Evidence.Identity = s.AIProduct.note()
@@ -1675,7 +1677,9 @@ func (d *devMatch) nameOnlyBeside(e *entryRead, v Vuln, found map[string]bool, u
 		}
 		listed[line] = true
 		if m.every {
-			out = append(out, everyUnchecked(s, in, v))
+			u := everyUnchecked(s, in, v)
+			u.identity = m.Evidence.Identity
+			out = append(out, u)
 			continue
 		}
 		out = append(out, uncheckedOf(s, v, r))
@@ -1701,7 +1705,9 @@ func (d *devMatch) everyAsked(e *entryRead, v Vuln, us []Unchecked) []Unchecked 
 			continue
 		}
 		listed[m.SoftwareID] = true
-		out = append(out, everyUnchecked(d.sws[i], d.infos[i], v))
+		u := everyUnchecked(d.sws[i], d.infos[i], v)
+		u.identity = m.Evidence.Identity
+		out = append(out, u)
 	}
 	return out
 }

@@ -291,7 +291,9 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		return res, err
 	}
 	// an exploited CVE asked about on a line without a readable version opens no finding: told once, when it is news (INV-4f)
-	if x, ok := exploitedAsked(ctx, a, added, vulns, judged); ok {
+	if x, ok, err := exploitedAsked(ctx, tx, a, added, vulns, judged); err != nil {
+		return res, err
+	} else if ok {
 		emit(EventExploitedAsked, x)
 	}
 	// an answer given for a version the line no longer has is asked again: the finding it closed is undecided again, held
@@ -709,7 +711,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		}
 		q := Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
 			Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), NVDPending: u.NVDPending, Choice: u.Answer,
-				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro}}
+				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro, Identity: u.identity}}
 		if kind == QuestionOlderLine {
 			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
 		}

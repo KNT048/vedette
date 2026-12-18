@@ -80,6 +80,9 @@ type Unchecked struct {
 	// no version is missing from the rows, only whether the product runs here, which a person confirms (an affected answer) or a version
 	// typed on the line decides. Undecided every_version.
 	every bool
+	// identity: every, the product the AI or the package's metadata chose for the line, which the match rests on (Evidence.Identity);
+	// nil otherwise. Kept on the question (QuestionDetail.Identity).
+	identity *IdentityNote
 }
 
 // explainUnchecked adds to each unchecked row with no version data its question needs (no_nvd_data, no_nvd_versions) what the reason

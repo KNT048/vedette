@@ -306,7 +306,7 @@ function appliedOf(a: Asset): AppliedIdentity | undefined {
   const out: AppliedIdentity = {}
   if (x.vendor && !demoted('vendor') && (!a.vendor || a.vendor.source === 'nmap' || a.vendor.source === 'passive')) out.vendor = x.vendor
   if (x.model && !demoted('model') && !a.model) out.model = x.model
-  if (x.kind && !demoted('kind') && a.kind === 'unknown') out.kind = x.kind
+  if (x.kind && !demoted('kind') && (a.kind === 'unknown' || a.kind_source === 'nmap' || a.kind_source === 'scan')) out.kind = x.kind // over a network scan's guess too
   return Object.keys(out).length ? out : undefined
 }
 /** The suggestions of a device: each field only where no person and no source holds a value (nmap's guess and a passive hint are not

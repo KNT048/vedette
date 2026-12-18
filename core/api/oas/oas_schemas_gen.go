@@ -173677,8 +173677,8 @@ func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetSource(val string) {
 
 // What the page shows from an applying source, not confirmed; absent when none.
 type InventoryGetInventoryDevicesIDOKApplied struct {
-	// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
-	// one.
+	// A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which
+	// behaviour and scans read, never takes it.
 	Kind OptInventoryGetInventoryDevicesIDOKAppliedKind `json:"kind"`
 	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
 	// where no person and no source that states the field holds a value.
@@ -173731,8 +173731,8 @@ func (s *InventoryGetInventoryDevicesIDOKApplied) SetVendor(val OptInventoryGetI
 	s.Vendor = val
 }
 
-// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
-// one.
+// A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which
+// behaviour and scans read, never takes it.
 type InventoryGetInventoryDevicesIDOKAppliedKind struct {
 	Certainty float64 `json:"certainty"`
 	// When the text was last heard.
@@ -183259,8 +183259,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) SetVendor(val NilInventoryGetI
 
 // What the row shows from an applying source, not confirmed; absent when none.
 type InventoryGetInventoryDevicesOKItemsItemApplied struct {
-	// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
-	// one.
+	// A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which
+	// behaviour and scans read, never takes it.
 	Kind OptInventoryGetInventoryDevicesOKItemsItemAppliedKind `json:"kind"`
 	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
 	// where no person and no source that states the field holds a value.
@@ -183313,8 +183313,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemApplied) SetVendor(val OptInvent
 	s.Vendor = val
 }
 
-// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
-// one.
+// A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which
+// behaviour and scans read, never takes it.
 type InventoryGetInventoryDevicesOKItemsItemAppliedKind struct {
 	Certainty float64 `json:"certainty"`
 	// When the text was last heard.

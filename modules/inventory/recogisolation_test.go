@@ -46,6 +46,8 @@ var recogUsers = []string{
 	"modules/inventory/service.go:(decl)",   // the fingerprint data of the Service
 	"modules/inventory/service.go:New",      // loads it before the first write
 	"modules/inventory/join.go:joinAs",      // a merge moves the texts
+	"modules/inventory/observe.go:Record",   // a host name heard masks it in the texts kept before (remaskSays)
+	"modules/inventory/manual.go:patchTx",   // a name a person gives masks it in the texts kept before (remaskSays)
 	"modules/inventory/mergesplit.go:Split", // a split gives back a card's texts
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDSuggestionsKindDismiss",
 	"modules/inventory/handlers.go:InventoryGetInventoryRecog",
@@ -53,7 +55,7 @@ var recogUsers = []string{
 }
 
 var suggestionNames = []string{"suggestionsOf", "rederive", "recogSet", "recogEnabled", "Suggestion", "Suggestions", "DismissSuggestion", "RecordSays", "RecogPass", "RecogPassNeeded",
-	"RecogPassDone", "deriveOne", "newDeriver", "joinSays", "splitSays", "PruneSays", "SetRecogEnabled", "RecogEnabled", "SaysStats"}
+	"RecogPassDone", "deriveOne", "newDeriver", "joinSays", "splitSays", "PruneSays", "SetRecogEnabled", "RecogEnabled", "SaysStats", "remaskSays"}
 
 var recogTables = []string{"inv_says", "inv_recog"} // inv_recog also covers _dismissed and _state
 

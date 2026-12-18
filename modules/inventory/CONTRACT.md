@@ -125,14 +125,20 @@ detail is in its doc comment.
   2 rows per device and kind, 8 for mDNS; shorter than 200 bytes, a text at the cap or marked cut is neither kept nor read; what is
   kept is redacted to the standard of a text that may later be read outside the box (`redact.go`): first what the fingerprint says
   names the machine, then the device's own names (below), then MAC addresses with or without separators (12 hex digits alone, also
-  after "_" or "-"), IPv6 addresses, host names (a dotted word ending in letters, unless a product or file name, a reverse-DNS
-  software name or a word with a label of digits only), serial numbers (a Server line keeps the label with the value "-", a
+  after "_" or "-"), IPv6 addresses, a mail address or a user at a host ("admin@acme.net", "user@pc-anna"), host names (a
+  dotted word ending in letters, unless a product name of two labels beginning in upper case such as "Node.js" or "ASP.NET", a
+  reverse-DNS software name or a word with a label of digits only: "files.acme.net" and "nas.contoso.io" are taken out,
+  `TestRedactHostNamesWithProductSuffixes`), serial numbers (a Server line keeps the label with the value "-", a
   description loses both) and the `ser= loc= uuid= mac= name= host=` pairs; an IPv4 address is taken out wherever it stands, public or
   private, unless its place shows a version (`versionQuad`): glued to a letter or continued by one ("v10.2.1.9", "10.2.1.9-57sv"),
   after a model token, a version word or a reverse-DNS software name across one space, " : " or "/" ("GXP1610 1.0.4.152",
   "snomD785/10.1.73.16", "Version 10.1.2.3"), or a public number after a product word and "/", "-" or "_" ("Boa/0.94.14.21");
-  "at 203.0.113.5", "proxy/192.168.1.5" and "dev-192.168.1.5" are taken out. The same address rules apply to the descriptions
-  (SNMP, LLDP, CDP) and mDNS rows as to Server lines. A recall gate pins how many of Recog's own examples lose their read to it
+  a private, loopback, link-local or shared address after a space is always taken out unless a version word stands before it
+  (it stays only glued by "/" or " : " to a model token, or after a version word: "DESKTOP-PC7 192.168.1.20" and "WXC-500
+  192.168.0.1" lose it, `TestRedactPrivateAddressAfterASpace`); "at 203.0.113.5", "proxy/192.168.1.5" and "dev-192.168.1.5" are
+  taken out. The same address rules apply to the descriptions (SNMP, LLDP, CDP) as to Server lines; an mDNS row is one value a
+  person can set, so a row that any of these rules or a name would change is dropped whole, never kept masked
+  (`TestMDNSRowWithAnIdentifierIsDropped`). A recall gate pins how many of Recog's own examples lose their read to it
   (`TestRedactionKeepsRecogReads`: `http_servers` 10 of 752, `rtsp_servers` 2 of 15, `snmp_sysdescr` 23 of 1718; each is a token
   that is itself an address, a MAC, a serial or a host name);
   **own names**: before a text is kept, every name the device gave itself or was given (its host name, every host name a source
@@ -141,7 +147,11 @@ detail is in its doc comment.
   is a maker Recog's data names or the device's own maker or model from any source (its OUI included): "FPT RouterOS ..." keeps
   "- RouterOS ...", the default "MikroTik RouterOS ..." keeps its maker (`TestOwnNamesMasked`, `TestOwnNamesNeverKept`). The
   device and its names are read before the single writer is taken and the text redacted and read then; inside the writer the
-  device is found again and a text whose device or names changed in between is redacted again there; a DHCP vendor class is read and never
+  device is found again and a text whose device or names changed in between is redacted again there. A name learned after a text
+  was kept is masked in it too (`remaskSays`, one function every write of a name calls: a host name a source heard, in `Record`; a
+  person's name, in `patchTx`; a merge, in `joinSays`, with the names of the device that joins): the row keeps its heard times
+  under its new hash (two that become one are one row), an mDNS row that held the name is dropped, and the changed kinds are read
+  again (`TestLateNameMasksKeptTexts`); a DHCP vendor class is read and never
   kept; deleted 30 days after last heard, `PruneSays`: the housekeeping job `says-prune`, audit `inventory.says_pruned`), what was read in `inv_recog` (one row per field:
   vendor, model, os, hint; replaced when its text changes, removed with it by every path that moves or drops a text: merge `joinSays`,
   split `splitSays`, delete by cascade), "Not this" in `inv_recog_dismissed` (keyed by field and value: a changed value is a new

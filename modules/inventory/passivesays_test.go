@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/inventory"
 )
 
@@ -261,8 +262,8 @@ func TestOwnNamesNeverKept(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM inv_says WHERE lower(text) LIKE '%office-sw1%'`); n != 0 {
 		t.Errorf("%d kept texts hold the device's own name: %q", n, texts(swID))
 	}
-	if n := e.count(`SELECT count(*) FROM inv_says WHERE asset_id = ?`, swID); n != 4 {
-		t.Errorf("%d texts kept, want 4: %q", n, texts(swID))
+	if n := e.count(`SELECT count(*) FROM inv_says WHERE asset_id = ?`, swID); n != 3 { // the mDNS row that held the name is dropped whole
+		t.Errorf("%d texts kept, want 3: %q", n, texts(swID))
 	}
 }
 
@@ -317,5 +318,99 @@ func TestSSDPServerSuggestion(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprint(g), "47.2") {
 		t.Errorf("a version of the software line is shown: %+v", g)
+	}
+}
+
+// An mDNS row is one value a person can set: a value that held an address, a name or a serial is dropped whole, never kept masked.
+func TestMDNSRowWithAnIdentifierIsDropped(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.record(dhcp(vmCard1, "192.0.2.10", "anna-tv")...)
+	id := e.idOf("192.0.2.10")
+	before := e.svc.SaysStats().Dropped
+	e.say(passiveSay(vmCard1, observe.SaysMDNS, "md=Anna kitchen 10.1.1.1", e.now), passiveSay(vmCard1, observe.SaysMDNS, "md=anna-tv", e.now),
+		passiveSay(vmCard1, observe.SaysMDNS, "ty=Acme Printer S/N ABC123456789", e.now), passiveSay(vmCard1, observe.SaysMDNS, "md=Chromecast", e.now))
+	if n := e.count(`SELECT count(*) FROM inv_says WHERE asset_id = ?`, id); n != 1 {
+		t.Errorf("%d mDNS rows kept, want only md=Chromecast", n)
+	}
+	if got := e.svc.SaysStats().Dropped - before; got != 3 {
+		t.Errorf("dropped %d, want 3", got)
+	}
+}
+
+func (e *env) saysOf(id string) []string {
+	e.t.Helper()
+	rows, err := e.db.Reader().QueryContext(e.ctx(), `SELECT kind || ' ' || text || ' ' || first_seen || ' ' || last_seen FROM inv_says WHERE asset_id = ? ORDER BY kind, text`, id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			e.t.Fatal(err)
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// A name learned after a text was kept (a host name heard later, a name a person gives, the names a merge brings) is masked in the
+// texts kept before, with their heard times kept; an mDNS row that held it goes, and what was read is read again.
+func TestLateNameMasksKeptTexts(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.nakedDevice(vmCard1, "192.0.2.10")
+	first := e.now
+	e.say(passiveSay(vmCard1, observe.SaysSSDPServer, "anna-tv Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)", e.now),
+		passiveSay(vmCard1, observe.SaysMDNS, "md=anna-tv", e.now), passiveSay(vmCard1, observe.SaysMDNS, "md=Chromecast", e.now))
+	if n := e.count(`SELECT count(*) FROM inv_says WHERE asset_id = ? AND text LIKE '%anna-tv%'`, id); n != 2 {
+		t.Fatalf("control: before the name is known the texts hold it (%d)", n)
+	}
+	e.tick(time.Hour)
+	e.record(dhcp(vmCard1, "192.0.2.10", "anna-tv")...)
+	got := strings.Join(e.saysOf(id), "|")
+	if strings.Contains(got, "anna-tv") {
+		t.Errorf("a host name heard later stays in the kept texts: %s", got)
+	}
+	if !strings.Contains(got, "ssdpserver - Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3) "+store.FormatTS(first)) || !strings.Contains(got, "mdns md=Chromecast") || strings.Count(got, "mdns") != 1 {
+		t.Errorf("texts after the name: %s", got)
+	}
+	if g := e.suggestions(id); len(g) == 0 {
+		t.Errorf("no suggestion after the texts were masked again")
+	}
+
+	// a name a person gives
+	e.tick(time.Minute)
+	e.say(passiveSay(vmCard1, observe.SaysSSDPServer, "Linux UPnP/1.0 Reception Display Sonos/47.2-59120 (ZPS3)", e.now))
+	if err := e.rename(id, "Reception Display"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.saysOf(id), "|"); strings.Contains(got, "Reception Display") {
+		t.Errorf("a name a person gave stays in the kept texts: %s", got)
+	}
+
+	// a merge: the names of the device that joins mask the kept device's texts, and the reverse
+	kept := e.nakedDevice("52:54:00:76:6d:71", "192.0.2.71")
+	e.say(passiveSay("52:54:00:76:6d:71", observe.SaysLLDP, "hall-cam Lobby camera MikroTik RouterOS 7.25.2 (stable) RB760iGS", e.now))
+	if err := e.rename(kept, "Front desk"); err != nil {
+		t.Fatal(err)
+	}
+	e.record(dhcp("52:54:00:76:6d:72", "192.0.2.72", "hall-cam")...)
+	gone := e.idOf("192.0.2.72")
+	if err := e.rename(gone, "Lobby camera"); err != nil {
+		t.Fatal(err)
+	}
+	e.say(passiveSay("52:54:00:76:6d:72", observe.SaysSSDPServer, "Lobby camera Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)", e.now))
+	if err := e.svc.Merge(e.ctx(), admin, kept, gone); err != nil {
+		t.Fatal(err)
+	}
+	got = strings.Join(e.saysOf(kept), "|")
+	if strings.Contains(got, "hall-cam") || strings.Contains(got, "Lobby camera") {
+		t.Errorf("a merge left a name of either device in the texts: %s", got)
+	}
+	if !strings.Contains(got, "lldp - - MikroTik RouterOS") { // the kept device's own name is "Front desk": "Lobby camera" comes only with the merge
+		t.Errorf("texts after the merge: %s", got)
 	}
 }

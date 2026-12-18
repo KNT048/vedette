@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -241,7 +243,66 @@ func redactKept(set *recog.Set, k observe.SaysKind, text string, n ownNames) str
 	if bannerKind(k) {
 		return redactBanner(t) // a Server line has its own redaction: the labels a fingerprint reads stay
 	}
-	return redactSays(t)
+	t = redactSays(t)
+	if k == observe.SaysMDNS && t != strings.TrimSpace(spacesRE.ReplaceAllString(text, " ")) {
+		return "" // an mDNS row is one value a person can set: a value that held an address, a name or a serial is dropped whole
+	}
+	return t
+}
+
+// remaskSays applies the names device id has now (and extra ones: the names of a device that joins it) to the texts it keeps: a name
+// heard, typed or joined after a text was kept is masked in it as it would have been at intake. A changed text is kept under its new
+// hash with its first and last heard times (two that become one are one row, the earliest first and the latest last); an mDNS row that
+// held a name is dropped, as at intake. The kinds that changed are read again. Every write of a name ends here: Record (a host name a
+// source heard), a person's name for the device (patchTx) and a merge (joinSays).
+func (s *Service) remaskSays(ctx context.Context, tx *sql.Tx, id string, extra ...string) error {
+	rows, err := tx.QueryContext(ctx, `SELECT kind, text_hash, text FROM inv_says WHERE asset_id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("inventory: read the texts of a device: %w", err)
+	}
+	type row struct{ kind, hash, text string }
+	var list []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.kind, &r.hash, &r.text); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("inventory: read the texts of a device: %w", err)
+		}
+		list = append(list, r)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return fmt.Errorf("inventory: read the texts of a device: %w", err)
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	n, err := s.ownNamesOf(ctx, tx, id, extra...)
+	if err != nil || n.re == nil {
+		return err
+	}
+	kinds := map[observe.SaysKind]bool{}
+	for _, r := range list {
+		t := n.mask(r.text)
+		if t == r.text {
+			continue
+		}
+		kinds[observe.SaysKind(r.kind)] = true
+		if t = strings.TrimSpace(spacesRE.ReplaceAllString(t, " ")); observe.SaysKind(r.kind) != observe.SaysMDNS && observe.ValidSaysText(t) {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_says (asset_id, kind, text_hash, role, mac, text, first_seen, last_seen)
+				SELECT asset_id, kind, ?4, role, mac, ?5, first_seen, last_seen FROM inv_says WHERE asset_id = ?1 AND kind = ?2 AND text_hash = ?3
+				ON CONFLICT (asset_id, kind, text_hash) DO UPDATE SET first_seen = min(first_seen, excluded.first_seen), last_seen = max(last_seen, excluded.last_seen)`,
+				id, r.kind, r.hash, saysHash(t), t); err != nil {
+				return fmt.Errorf("inventory: mask a name in a kept text: %w", err)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_says WHERE asset_id = ? AND kind = ? AND text_hash = ?`, id, r.kind, r.hash); err != nil {
+			return fmt.Errorf("inventory: mask a name in a kept text: %w", err)
+		}
+	}
+	if len(kinds) == 0 {
+		return nil
+	}
+	return s.rederive(ctx, tx, s.newDeriver(), id, kinds)
 }
 
 // bannerKind says a kind is a Server line (of a web page, a video stream or a UPnP announcement).
@@ -252,7 +313,7 @@ func bannerKind(k observe.SaysKind) bool {
 // ownNamesOf reads the names device id gave itself or was given (its host name, every host name a source heard it state: LLDP and CDP
 // system names, DHCP option 12, mDNS, NetBIOS, a reverse lookup; the name a person gave it) and the words that name a product, which
 // are never masked: the makers the fingerprint data knows and the device's own maker and model from any source (its OUI included).
-func (s *Service) ownNamesOf(ctx context.Context, q querier, id string) (ownNames, error) {
+func (s *Service) ownNamesOf(ctx context.Context, q querier, id string, extra ...string) (ownNames, error) {
 	rows, err := q.QueryContext(ctx, `SELECT 'n', hostname FROM inv_asset WHERE id = ?1 AND hostname IS NOT NULL
 		UNION SELECT 'n', user_name FROM inv_asset WHERE id = ?1 AND user_name IS NOT NULL
 		UNION SELECT 'n', value FROM inv_observation WHERE asset_id = ?1 AND field = 'hostname'
@@ -262,7 +323,7 @@ func (s *Service) ownNamesOf(ctx context.Context, q querier, id string) (ownName
 	if err != nil {
 		return ownNames{}, fmt.Errorf("inventory: read the names of a device: %w", err)
 	}
-	var names, products []string
+	names, products := slices.Clone(extra), []string(nil)
 	for rows.Next() {
 		var k, v string
 		if err := rows.Scan(&k, &v); err != nil {
@@ -368,6 +429,16 @@ func (s *Service) PruneSays(ctx context.Context) error {
 // joinSays gives device into the texts, readings and dismissals of device from, which joins it, then reads the texts of into again
 // (the newest text of each kind is the one it shows). Rows into already has stay.
 func (s *Service) joinSays(ctx context.Context, tx *sql.Tx, from, into string) error {
+	var fromNames []string // the names of the device that joins: its texts and the kept device's are masked with both
+	var host, user sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT hostname, user_name FROM inv_asset WHERE id = ?`, from).Scan(&host, &user); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inventory: read the names of a device: %w", err)
+	}
+	for _, v := range []sql.NullString{host, user} {
+		if v.Valid {
+			fromNames = append(fromNames, v.String)
+		}
+	}
 	for _, q := range []string{
 		`UPDATE OR IGNORE inv_says SET asset_id = ?1 WHERE asset_id = ?2`,
 		`UPDATE OR IGNORE inv_recog SET asset_id = ?1 WHERE asset_id = ?2 AND kind IN ('dhcp60', 'httprealm')`, // read and not kept: nothing to read again
@@ -382,6 +453,9 @@ func (s *Service) joinSays(ctx context.Context, tx *sql.Tx, from, into string) e
 			(SELECT text_hash FROM inv_says WHERE asset_id = ?1 AND kind = ?2 ORDER BY last_seen DESC, text_hash LIMIT ?3)`, into, string(k), saysCap(k)); err != nil {
 			return fmt.Errorf("inventory: trim the texts of a device: %w", err)
 		}
+	}
+	if err := s.remaskSays(ctx, tx, into, fromNames...); err != nil {
+		return err
 	}
 	return s.rederive(ctx, tx, s.newDeriver(), into, allSaysKinds())
 }

@@ -42,6 +42,8 @@ var (
 	// or a name under a private suffix.
 	hostRE  = regexp.MustCompile(`(?i)\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.(?:[a-z]{2,24}|local|lan|home|internal|localdomain|corp|intranet)\b`)
 	braceRE = regexp.MustCompile(`\{[^}]*\}`)
+	// userAtRE: a mail address or a user at a host, with or without a dot in the host
+	userAtRE = regexp.MustCompile(`[^\s@/:;,()<>"'\[\]]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?`)
 	// revDNSRE: a name written the other way round is a software identifier ("com.hp.openview.Coda"), not a host.
 	revDNSRE = regexp.MustCompile(`(?i)^(?:com|org|net|io|de|fr|uk|jp|cn|ch|nl|se|at|be|it|es|ru)\.[a-z0-9]`)
 )
@@ -87,10 +89,12 @@ func redactBanner(t string) string {
 	return strings.TrimSpace(spacesRE.ReplaceAllString(t, " "))
 }
 
-// maskAddresses replaces by "-" what names a machine or its network in any kept text: a MAC address written with separators or as 12
+// maskAddresses replaces by "-" what names a machine or its network in any kept text: a mail address or a user at a host
+// ("admin@acme.net", "user@pc-anna", "user@10.0.0.7"), a MAC address written with separators or as 12
 // hex digits alone ("010203040506", "_DEADBEEF0000"), an IPv6 address (one that parses as one), an IPv4 address that is not a version (maskIPv4) and a host name
 // (maskHosts).
 func maskAddresses(t string) string {
+	t = userAtRE.ReplaceAllString(t, "-")
 	t = bannerMACRE.ReplaceAllString(t, "-")
 	t = maskBareMACs(t)
 	t = ipv6RE.ReplaceAllStringFunc(t, func(m string) string { // a time ("23:10:59") has the shape too, and is no address
@@ -157,14 +161,12 @@ func maskHosts(t string) string {
 	})
 }
 
-// looksLikeProduct keeps a dotted word that is a product's name or a file name, not a host: the known product suffixes ("Node.js",
-// "Mono.Net", "index.html").
+// looksLikeProduct keeps a dotted word that is a product's name, not a host: two labels, the first beginning with an upper-case letter
+// ("Node.js", "ASP.NET", "Mono.Net"). A name of three labels or more, or one that begins in lower case ("files.acme.net",
+// "nas.contoso.io", "index.html"), is masked: a host's name can end in any of these suffixes.
 func looksLikeProduct(m string) bool {
-	switch strings.ToLower(m[strings.LastIndex(m, ".")+1:]) {
-	case "js", "net", "io", "py", "rb", "so", "dll", "exe", "cgi", "php", "asp", "aspx", "jsp", "html", "htm", "xml", "txt", "conf", "cfg":
-		return true
-	}
-	return false
+	first, rest, ok := strings.Cut(m, ".")
+	return ok && !strings.Contains(rest, ".") && first != "" && first[0] >= 'A' && first[0] <= 'Z'
 }
 
 // maskIPv4 replaces by "-" every IPv4 address of a text that its place does not show to be a version (versionQuad). A dotted quad is
@@ -201,7 +203,8 @@ func maskIPv4(t string) string {
 // versionQuad says the dotted quad t[from:to] is a version by its place, never by its range:
 //   - (i) it is glued to a letter ("v10.2.1.9", "Ver10.1.2.3"), or the token goes on after it with a letter ("10.2.1.9-57sv",
 //     "2.6.22.9-91.fc7", "5.7.7.0_PD1");
-//   - (ii) the token right before it, across one space, " : " or "/", is a model token (a letter, a digit and an upper-case letter:
+//   - (ii) the token right before it, across one space, " : " or "/", is a version word, or (for a public address only, or for a
+//     private one glued by "/" or " : ") a model token (a letter, a digit and an upper-case letter:
 //     "GXP1610 1.0.4.152", "SIP-T46G 28.81.0.40", "snomD785/10.1.73.16", "Juniper WXC-500 : 5.7.7.0"; or a word with an underscore,
 //     which no host name has: "smg_pa_sip 3.18.0.67"), a version word ("Version
 //     10.1.2.3", "Firmware: 1.0.0.12", "$ProjectRevision: 4.0.2.38") or a software identifier written the other way round
@@ -209,15 +212,21 @@ func maskIPv4(t string) string {
 //   - (iii) it follows "/", "-" or "_" after a product word and is not a private, loopback, link-local or shared address
 //     ("Boa/0.94.14.21", "Acme-Cam/1.2.3.4", "Citrix-3.2.5.9").
 //
-// Everything else is an address, public or private: "at 203.0.113.5", "see 192.168.1.5.", "proxy/192.168.1.5", "dev-192.168.1.5",
+// A private, loopback, link-local or shared address after a space is always an address unless a version word stands before it
+// ("DESKTOP-PC7 192.168.1.20", "WXC-500 192.168.0.1" and "B3 10.0.0.5" are masked; "snomD785/10.1.73.16", "WXC-500 : 10.1.2.3" and
+// "firmware: 192.168.0.1" stay). Everything else is an address, public or private: "at 203.0.113.5", "see 192.168.1.5.", "proxy/192.168.1.5", "dev-192.168.1.5",
 // "Server 10.0.0.1", and after "//", "@", "=" or ":". A host name before an address is lower case ("srv2 10.1.1.1") and the device's
 // own names are masked before this runs, so neither keeps an address.
 func versionQuad(t string, from, to int, ip netip.Addr) bool {
+	private := privateAddr(ip)
 	if from == 0 {
 		return gluedAfter(t, to)
 	}
 	prev := t[from-1]
-	if isLetter(prev) || gluedAfter(t, to) {
+	if isLetter(prev) {
+		return true
+	}
+	if gluedAfter(t, to) && (!private || prev != ' ') {
 		return true
 	}
 	switch prev {
@@ -226,8 +235,10 @@ func versionQuad(t string, from, to int, ip netip.Addr) bool {
 			return false
 		}
 		e := from - 1
+		colon := false
 		if prev == ' ' && e > 0 && (t[e-1] == ':' || t[e-1] == ',') { // "Model : 1.2.3.4", "Model, 1.2.3.4"
 			e--
+			colon = t[e] == ':'
 			if e > 0 && t[e-1] == ' ' {
 				e--
 			}
@@ -240,19 +251,22 @@ func versionQuad(t string, from, to int, ip netip.Addr) bool {
 		if tok == "" {
 			return false
 		}
-		if versionWord(tok) || revDNSRE.MatchString(tok) {
+		if versionWord(tok) {
 			return true
 		}
-		if modelToken(tok) {
+		if private { // a private address after a space is an address: only "/" or " : " glues it to a model token
+			return (prev == '/' || colon) && modelToken(tok)
+		}
+		if revDNSRE.MatchString(tok) || modelToken(tok) {
 			return true
 		}
-		return prev == '/' && productWord(tok) && !privateAddr(ip)
+		return prev == '/' && productWord(tok)
 	case '-', '_':
 		s := from - 1
 		for s > 0 && !strings.ContainsRune(" \t/([,;=@:", rune(t[s-1])) {
 			s--
 		}
-		return productWord(t[s:from-1]) && !privateAddr(ip)
+		return productWord(t[s:from-1]) && !private
 	}
 	return false
 }

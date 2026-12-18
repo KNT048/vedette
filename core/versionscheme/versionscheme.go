@@ -142,6 +142,9 @@ type Scheme struct {
 	// Described: the vendor's CVE records may give the product without a version and state its fixed releases in the description only
 	// ("DiskStation Manager (DSM) before 7.2.1-69057-10, 7.2.2-72806-7 and 7.3.2-86009-2"); feeds reads that list in the scheme.
 	Described bool
+	// words reads a range written in words or a wildcard where the vendor states no release (Junos's "22.2*", "12.3 prior to 12.3R11"), as
+	// a span only ever affected (Span.Words); tried by Span after the release notation did not read the range; nil: none.
+	words func(start, endExcl, endIncl string) (Span, bool)
 	// stated writes a version a device, a scan or a person states in the form every reader compares (Stated); nil: as given.
 	stated func(version, display string) (string, string, bool)
 	// cpe reads one release NVD names by a CPE's version and update fields (CPERelease); nil: the scheme reads no CPE release.
@@ -234,6 +237,10 @@ func (s *Scheme) Installed(version, build string) (Version, bool) {
 type Span struct {
 	Start, End *Version
 	EndIncl    bool
+	// Words: the span was read from words or a wildcard a CVE record uses where it has no release to state ("22.2*", "12.3 prior to
+	// 12.3R11", a bare line), not from release notation. It only ever says a release inside it is affected: it names no fixed release
+	// (the brief states none for it) and a release outside it is not thereby unaffected.
+	Words bool
 }
 
 // Span reads a range's bounds as a CVE record or the catalogue writes them: start ("", "0", "*" and "n/a" are no start) and either
@@ -242,6 +249,14 @@ type Span struct {
 // the line is affected. It reads as a span ending in the line's own train before its first release (LineFloor), so every release of
 // the line is outside it and judged by it.
 func (s *Scheme) Span(start, endExcl, endIncl string) (Span, bool) {
+	if sp, ok := s.releaseSpan(start, endExcl, endIncl); ok || s.words == nil {
+		return sp, ok
+	}
+	return s.words(start, endExcl, endIncl)
+}
+
+// releaseSpan is Span for a range written in release notation.
+func (s *Scheme) releaseSpan(start, endExcl, endIncl string) (Span, bool) {
 	var sp Span
 	switch strings.ToLower(strings.TrimSpace(start)) {
 	case "", "0", "*", "n/a":
@@ -328,7 +343,7 @@ func Judge(installed Version, spans []Span) Verdict {
 				continue
 			}
 			hit = true
-			if sp.End != nil && !sp.EndIncl && !conflicts[sp.End.Train] {
+			if sp.End != nil && !sp.EndIncl && !sp.Words && !conflicts[sp.End.Train] {
 				if c, _ := order(*sp.End, ptrOr(fix, *sp.End)); fix == nil || c < 0 {
 					e := *sp.End
 					fix = &e
@@ -371,7 +386,7 @@ func Conflicts(spans []Span) map[string]bool {
 	out := map[string]bool{}
 	byTrain := map[string][]Span{}
 	for _, sp := range spans {
-		if sp.End == nil {
+		if sp.End == nil || sp.Words { // a span read from words is no train's fixed release
 			continue
 		}
 		e := *sp.End

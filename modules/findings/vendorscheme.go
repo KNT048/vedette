@@ -23,7 +23,10 @@ import (
 type schemeRead struct {
 	installed versionscheme.Version
 	verdict   versionscheme.Verdict
-	stated    bool // not affected by what the vendor states (a range it says is unaffected, its model-limited ranges): vendorStatements
+	// raised: affected by a row read from words or a wildcard alone (statements.raise): no fixed release is named, and the range is
+	// bounded (it ends before the release the words name, or at the end of the line the wildcard names)
+	raised bool
+	stated bool // not affected by what the vendor states (a range it says is unaffected, its model-limited ranges): vendorStatements
 	// before is set when the version is older than the first release the vendor lists as affected (olderThanEveryStart): not affected,
 	// the flaw came in with that release. nil otherwise.
 	before  *versionscheme.Version
@@ -90,6 +93,11 @@ type statements struct {
 	// listedOnly: the spans are NVD's exact releases of a train read as "every release of the train up to it" (oracleTrains): they say
 	// a release up to it is affected, never that a later one is not (the list does not say which of the two readings it means).
 	listedOnly bool
+	// raise are the spans read from words or a wildcard (versionscheme.Span.Words: Junos's "22.2*", "12.3 prior to 12.3R11"): they only
+	// ever say a release inside one is affected, with no fixed release, and prove nothing of a release outside them. They are no span
+	// of vendorRows, so no gate reads them, and their row counts as an unread one (unread), so the product's other rows decide what
+	// they decided while such a row did not read.
+	raise []versionscheme.Span
 	// The rows behind unaffected and models, in their order (their origin and record, for the closing gate).
 	unaffectedRows, modelRows []SchemedRange
 	// elsewhereRows are the model-limited rows of other hardware behind elsewhere.
@@ -129,6 +137,17 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 	origin := ""
 	for _, r := range v.Schemed {
 		if r.Product != p.Key || r.Scheme == nil || r.Scheme.Name != p.Scheme {
+			continue
+		}
+		if r.Span.Words && !r.Unaffected && !r.ModelOnly && !r.Unread {
+			st.raise = append(st.raise, r.Span)
+			st.unread, st.unreadLines = true, append(st.unreadLines, nil) // an unread row of no known line, as it was before it read
+			if st.scheme == nil {
+				st.scheme = r.Scheme
+			}
+			if origin == "" || r.Origin == RangeCNA {
+				origin = r.Origin
+			}
 			continue
 		}
 		if r.Unread {
@@ -287,6 +306,15 @@ func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
 	}
 	out := schemeRead{installed: installed, origin: origin, vendor: p.Vendor, product: cmpOr(p.Display, s.Display), scheme: read, spans: spans,
 		spanRows: rows, st: st}
+	if inside(installed, st.raise) { // a row read from words: affected, and the affected side wins over every other row
+		out.verdict, out.raised = versionscheme.Verdict{State: versionscheme.Affected}, true
+		if scheme != nil && namesLine(spans, installed) {
+			if v := versionscheme.Judge(installed, spans); v.State == versionscheme.Affected {
+				out.verdict, out.raised = v, false // the exact rows name the release that fixes it
+			}
+		}
+		return out, true
+	}
 	if scheme != nil && namesLine(spans, installed) {
 		verdict := versionscheme.Judge(installed, spans)
 		switch {

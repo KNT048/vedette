@@ -124,7 +124,7 @@ func (d *deriver) read(k observe.SaysKind, oid, text string) derived {
 			r.res, r.ok = d.set.ReadFile(recog.MDNSDeviceInfo, text)
 		case observe.SaysDHCPVendor:
 			r.res, r.ok = d.set.ReadFile(recog.DHCPVendorClass, text)
-		case observe.SaysHTTPServer:
+		case observe.SaysHTTPServer, observe.SaysSSDPServer:
 			r.res, r.ok = d.set.ReadFile(recog.HTTPServers, text)
 		case observe.SaysHTTPRealm:
 			r.res, r.ok = d.set.ReadFile(recog.HTTPWWWAuth, text)
@@ -305,7 +305,8 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 		}
 		out = append(out, rd)
 	}
-	for _, k := range []observe.SaysKind{observe.SaysHTTPServer, observe.SaysRTSPServer} { // the Server lines of the box's own scan: the newest result of each field wins
+	// the Server lines of the box's own scan and of a UPnP announcement: the newest result of each field wins
+	for _, k := range []observe.SaysKind{observe.SaysHTTPServer, observe.SaysSSDPServer, observe.SaysRTSPServer} {
 		if !kinds[k] {
 			continue
 		}
@@ -316,7 +317,7 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 				continue
 			}
 			if !rd.present {
-				rd.present, rd.textAt = true, r.lastSeen
+				rd.present, rd.textAt, rd.mac = true, r.lastSeen, r.mac
 			}
 			rd.res = merge(rd.res, x.res)
 		}
@@ -493,7 +494,7 @@ func (s *Service) RecogPass(ctx context.Context) error {
 // and no person holds a value for it. Nothing here has changed the device.
 type Suggestion struct {
 	ID         string  `json:"id"`          // the kind of text it was read from; the key of "Not this"
-	SourceKind string  `json:"source_kind"` // sysdescr, sysobjid, lldp, cdp, mdns or dhcp60
+	SourceKind string  `json:"source_kind"` // a says kind (observe.SaysKinds): sysdescr, sysobjid, lldp, cdp, mdns, dhcp60, ssdpserver ...
 	HeardAt    string  `json:"heard_at"`
 	Certainty  float64 `json:"certainty"` // 0..1; the page says "Possibly" under 0.9
 	Vendor     string  `json:"vendor,omitempty"`
@@ -508,7 +509,7 @@ type Suggestion struct {
 	Family string `json:"family,omitempty"`
 }
 
-var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "httpserver", "rtspserver", "httprealm", "dhcp60"}
+var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "httpserver", "ssdpserver", "rtspserver", "httprealm", "dhcp60"}
 
 var nonAlnumRE = regexp.MustCompile(`[^a-z0-9]+`)
 

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/run"
 	sa "github.com/knt048/vedette/modules/sensor-active"
@@ -192,6 +193,22 @@ func TestContract_INV2_NoNetworkStillScansIncludedDevices(t *testing.T) {
 	}
 }
 
+// waitConsentGone waits for the service to forget the consent of run id. A run's end is recorded before its Ended runs, on the run's own
+// goroutine, so a test that has seen the run end has not yet seen the consent go (a loaded machine, the race detector, widens the gap).
+func waitConsentGone(t *testing.T, e *env, id, msg string) {
+	t.Helper()
+	give := time.After(30 * time.Second)
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for sa.HasConsent(e.svc, id) {
+		select {
+		case <-give:
+			t.Fatal(msg)
+		case <-tick.C:
+		}
+	}
+}
+
 // INV-21: the consent ends with its run: once the run ended, and for a queued run a person stopped (a stop before the run started does
 // not run its Ended: the next Tick drops it).
 func TestContract_INV21_TheConsentEndsWithItsRun(t *testing.T) {
@@ -205,9 +222,7 @@ func TestContract_INV21_TheConsentEndsWithItsRun(t *testing.T) {
 		t.Fatalf("the consented check: %+v", r)
 	}
 	sa.WaitBackground(e.svc)
-	if sa.HasConsent(e.svc, m.ID) {
-		t.Fatal("the consent outlived its run")
-	}
+	waitConsentGone(t, e, m.ID, "the consent outlived its run")
 
 	q := newEnv(t, fakeOpts{}, outsideWindow)
 	q.sweptBefore()

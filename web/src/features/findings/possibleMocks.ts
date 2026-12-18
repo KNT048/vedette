@@ -243,7 +243,7 @@ export const possibleHandlers = [
   })),
   http.get(`${API}/findings/possible/check`, () => read(() => {
     advance()
-    return { ready: aiReady(), reason: aiReady() ? null : 'Checking possible findings needs the AI assistant on and a profile for explaining findings (Settings, AI assistant).', run: runView() } satisfies PossibleCheckState
+    return { ready: aiReady(), reason: aiReady() ? null : 'Checking possible findings needs the AI assistant on and a profile for explaining findings (Settings, AI assistant).', run: runView(), last_failure: null, paused_until: null } satisfies PossibleCheckState
   })),
   http.post(`${API}/findings/possible/check`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied

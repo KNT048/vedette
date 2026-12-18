@@ -513,7 +513,10 @@
       "noKey": "No key yet",
       "keyLost": "Key not restored",
       "used": "Used {{when}}",
-      "unused": "Not used yet"
+      "unused": "Not used yet",
+      "failing": "Failing: {{failed}} of {{calls}} calls in 24 h",
+      "someFailed": "Used {{when}} · {{failed}} of {{calls}} calls failed in 24 h",
+      "lastFailure": "Last failure {{when}}: {{reason}}"
     },
     "usedShort": "{{used}} tokens",
     "usedOfShort": "{{used}} of {{cap}}",

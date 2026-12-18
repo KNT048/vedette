@@ -173,7 +173,7 @@ func TestPerfRematchNow(t *testing.T) {
 	} else {
 		timed("hourly pass (stamps kept)")
 	}
-	if err := svc.RequestRematch(ctx, "admin@example.com"); err != nil {
+	if _, err := svc.RequestRematch(ctx, "admin@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	total := timed("a person's rematch (identify every device, then match every device)")

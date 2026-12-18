@@ -1,6 +1,7 @@
 // API contract of the inventory module. The UI types are derived from the schema here (types.ts), so UI ↔ mock ↔ OpenAPI cannot drift.
 import { z } from 'zod'
 import { DEVICE_STATUSES } from '@/lib/statusCodes'
+import { DeviceCheck } from '@/features/findings/contract'
 import { defineEndpoints } from '@/lib/contract'
 import { BEHAVIOUR_KINDS, TYPE_IDS } from '@/lib/deviceTypes'
 import { withOutcome } from '@/lib/outcome'
@@ -131,7 +132,7 @@ export const DeviceSource = z.enum(['manual', 'passive', 'scan', 'snmp', 'osquer
  * waiting for a person. null when it has none. */
 export const DeviceRisk = z.object({
   code: z.enum(DEVICE_STATUSES),
-  count: z.number().int().min(1).describe('An open status: open findings of the device at that status ("2 exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device'),
+  count: z.number().int().min(0).describe('checking, cannot_check: 0 (no count). An open status: open findings of the device at that status ("2 exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device'),
 }).describe('The device\'s badge (findings\' device status): null when it has none, for the Vedette box itself, and while the findings module is off')
 /** Why a device a sensor found has no address yet, from the addresses it states about itself on the wire (an LLDP or CDP management
  * address, a MikroTik announcement). A stated address never moves an address another device holds: the row says so instead. */
@@ -167,6 +168,7 @@ export const DeviceRow = Asset.omit({ software: true, services: true }).extend(S
   suspicious: z.boolean(),
   findings_count: z.number().int().describe('Number of findings attached to the device; deleting the device also deletes these findings'),
   risk: DeviceRisk.nullable(),
+  check: DeviceCheck.nullable().describe('Where the device stands (checking, checked, cannot check); null for the Vedette box itself, a device not yet added, and while the findings module is off'),
   summary: z.object({ source: ObsSource, confidence }).nullable().describe('Source of the most trusted value; confidence is that of the weakest value'),
   no_address: NoAddress.optional().describe('Why a device a sensor found has no address; absent for a device with one, one added by hand, and the box'),
   applied: AppliedIdentity.optional().describe('What the row shows from an applying source, not confirmed; absent when none'),
@@ -310,6 +312,7 @@ export const DeviceDetail = z.object({
   suspicious: z.boolean(),
   findings_count: z.number().int().describe('Number of findings attached to the device; deleting the device also deletes these findings'),
   risk: DeviceRisk.nullable(),
+  check: DeviceCheck.nullable().describe('As on the list row'),
   risk_unavailable: z.boolean().describe('The badge could not be read (the findings module failed)'),
   observations: z.array(Observation),
   detected_differs: z.array(DetectedDiffers).describe('INV-47: fields where a trusted source reads another value than the one a person entered, which still wins. The page offers Use detected / Keep mine next to each; empty when none or when the person kept their value for the value now detected'),

@@ -14,8 +14,22 @@ func (h *FindingHandlers) FindingsPostFindingsRematch(ctx context.Context) (*oas
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	if err := h.svc.RequestRematch(ctx, p.Email); err != nil {
+	r, err := h.svc.RequestRematch(ctx, p.Email)
+	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return Into[oas.FindingsPostFindingsRematchOK](map[string]any{"running": true})
+	return Into[oas.FindingsPostFindingsRematchOK](map[string]any{"running": true, "queued": r.Queued, "estimate_seconds": r.EstimateSeconds})
+}
+
+// FindingsPostFindingsDevicesIDCheckMute implements findings_post_findings_devices_id_check_mute (operator): hides or shows again the
+// "can't check yet" marker of a device.
+func (h *FindingHandlers) FindingsPostFindingsDevicesIDCheckMute(ctx context.Context, req *oas.FindingsPostFindingsDevicesIDCheckMuteReq, params oas.FindingsPostFindingsDevicesIDCheckMuteParams) (*oas.FindingsPostFindingsDevicesIDCheckMuteOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	if err := h.svc.MuteCheck(ctx, p.Email, params.ID, req.Muted); err != nil {
+		return nil, ToAPIError(err)
+	}
+	return Into[oas.FindingsPostFindingsDevicesIDCheckMuteOK](map[string]any{"muted": req.Muted})
 }

@@ -1537,10 +1537,53 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 	return out, nil
 }
 
+// deviceBadges is the badge of every device that has one, the check states of the devices a person added included (DeviceStatusOf's
+// order), and those check states.
+func (s *Service) deviceBadges(ctx context.Context, only []string) (map[string]*DeviceStatus, map[string]DeviceCheck, error) {
+	counts, err := s.deviceCounts(ctx, only)
+	if err != nil {
+		return nil, nil, err
+	}
+	checks, err := s.deviceChecks(ctx, only)
+	if err != nil {
+		return nil, nil, err
+	}
+	for id, ck := range checks {
+		c := counts[id]
+		if c == nil {
+			c = &DeviceCounts{}
+			counts[id] = c
+		}
+		c.Checking = ck.State == CheckChecking || ck.State == CheckWaitingData
+		c.CannotCheck = ck.State == CheckCannotCheck && !ck.Muted
+	}
+	out := make(map[string]*DeviceStatus, len(counts))
+	for id, c := range counts {
+		if st := DeviceStatusOf(*c); st != nil {
+			out[id] = st
+		}
+	}
+	return out, checks, nil
+}
+
+// DeviceBadges is the badge and the check state of the devices in only (every device when nil) from one read of them: the Devices
+// list asks for all, the device page for its own device. A device with no badge, or no check state, is absent.
+func (s *Service) DeviceBadges(ctx context.Context, only []string) (map[string]DeviceStatus, map[string]DeviceCheck, error) {
+	m, checks, err := s.deviceBadges(ctx, only)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make(map[string]DeviceStatus, len(m))
+	for id, st := range m {
+		out[id] = *st
+	}
+	return out, checks, nil
+}
+
 // DeviceStatuses is the badge of every device that has one (open findings, or questions waiting for a person): what the Devices list,
 // the device page and Home show. A device absent from the map has none.
 func (s *Service) DeviceStatuses(ctx context.Context) (map[string]DeviceStatus, error) {
-	m, err := s.deviceStatuses(ctx, nil)
+	m, _, err := s.deviceBadges(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

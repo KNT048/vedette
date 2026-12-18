@@ -281,6 +281,11 @@ export const suggestionsStore = collection<Record<string, Suggestion[]>>('inv_su
 }), () => ({}))
 const dismissedSuggestions = collection<Record<string, string[]>>('inv_suggestion_dismissed', () => ({}))
 const recogStore = collection<{ enabled: boolean }>('inv_recog', () => ({ enabled: true }))
+// INV-67 (modules/inventory/applied.go): the window of each applying source's field. No source applies anything yet, so every window
+// is empty; a test puts its own counts with `identityGatesStore`.
+type IdentityGateRow = { source: 'recog' | 'ai', field: 'vendor' | 'model' | 'os' | 'kind', on: boolean, applied: number, rejected: number, window: number, limit: number, demoted: boolean }
+export const identityGatesStore = collection<IdentityGateRow[]>('inv_identity_gates', (): IdentityGateRow[] =>
+  (['recog', 'ai'] as const).flatMap((source) => (['vendor', 'model', 'os', 'kind'] as const).map((field) => ({ source, field, on: false, applied: 0, rejected: 0, window: 10, limit: 2, demoted: false }))))
 /** The suggestions of a device: each field only where no person and no source holds a value (nmap's guess and a passive hint are not
  *  statements), and not dismissed; a kind of text whose every field is held shows none. */
 function suggestionsOf(a: Asset): Suggestion[] {
@@ -1594,6 +1599,17 @@ export const handlers = [
     return HttpResponse.json({ ok: true })
   }),
   http.get(`${API}/inventory/recog`, () => HttpResponse.json(recogStore.get())),
+  http.get(`${API}/inventory/identity/gates`, () => HttpResponse.json({ items: identityGatesStore.get() })),
+  http.post(`${API}/inventory/identity/gates/:source/:field/reset`, ({ params }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const rows = identityGatesStore.get()
+    const before = rows.find((g) => g.source === params.source && g.field === params.field)
+    if (!before) return fail(404, 'not_found', 'There is no such source or field of an identity.')
+    const after: IdentityGateRow = { ...before, applied: 0, rejected: 0, demoted: false }
+    identityGatesStore.set(rows.map((g) => (g === before ? after : g)))
+    audit('inventory.identity_gate_reset', '-', `${before.source} ${before.field}: ${before.rejected} of its last ${before.applied} values were rejected`)
+    return HttpResponse.json(after)
+  }),
   http.put(`${API}/inventory/recog`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const b = await body<{ enabled: boolean }>(request)

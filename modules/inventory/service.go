@@ -143,6 +143,8 @@ type Service struct {
 	// recog is the fingerprint data of the suggestions (recog.go); nil: the embedded data. says counts what the intake dropped (says.go).
 	recog *recog.Set
 	says  saysCounters
+	// gates is the gate table of the identity applier (appliedgate.go): appliedGates; a test stands in its own.
+	gates gateTable
 
 	retMu sync.Mutex
 	ret   retention // the prune job's unbroken-run state (retention.go)
@@ -160,7 +162,7 @@ func New(cfg Config) (*Service, error) {
 	if s.clock == nil {
 		s.clock = time.Now
 	}
-	s.ident, s.catRev = identify, catalogueRevision()
+	s.ident, s.catRev, s.gates = identify, catalogueRevision(), appliedGates
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)
 	}

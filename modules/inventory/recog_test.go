@@ -18,6 +18,7 @@ import (
 const (
 	ciscoText = "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)"
 	ciscoOS   = "Cisco IOS 15.0(2)SE11"
+	nxosText  = "Cisco NX-OS(tm) n9000, Software (n9000-dk9), Version 9.3(8), RELEASE SOFTWARE Copyright (c) 2002-2021 by Cisco Systems, Inc."
 )
 
 // snmpSays is the texts of one SNMP answer of device id.
@@ -355,10 +356,16 @@ func TestDismissSurvivesRevision(t *testing.T) {
 	if g := e.suggestions(id); len(g) != 0 {
 		t.Errorf("a dismissal must survive a new revision: %+v", g)
 	}
-	// a changed value is a new suggestion
+	// Not this is of the system, not of one version of it (the shared rejection keys an OS by its name, INV-67): another version
+	// stays dismissed, which a person corrects with the OS editor; another system is a new suggestion
 	e.tick(time.Minute)
 	e.say(e.snmpSays(id, strings.Replace(ciscoText, "15.0(2)SE11", "15.2(7)E3", 1))...)
-	if g := e.suggestions(id); len(g) != 1 || g[0].OS != "Cisco IOS 15.2(7)E3" {
+	if g := e.suggestions(id); len(g) != 0 {
+		t.Errorf("another version of a dismissed system is suggested: %+v", g)
+	}
+	e.tick(time.Minute)
+	e.say(e.snmpSays(id, nxosText)...)
+	if g := e.suggestions(id); len(g) != 1 || !strings.Contains(g[0].OS, "NX-OS") {
 		t.Errorf("a different value is a new suggestion: %+v", g)
 	}
 	wantAPIError(t, e.svc.DismissSuggestion(e.ctx(), "op@example.com", id, "mdns"), 404, "not_found")

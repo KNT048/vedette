@@ -182365,6 +182365,220 @@ func (s *InventoryGetInventoryExportCsvScan) UnmarshalText(data []byte) error {
 	}
 }
 
+type InventoryGetInventoryIdentityGatesOK struct {
+	Items []InventoryGetInventoryIdentityGatesOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *InventoryGetInventoryIdentityGatesOK) GetItems() []InventoryGetInventoryIdentityGatesOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *InventoryGetInventoryIdentityGatesOK) SetItems(val []InventoryGetInventoryIdentityGatesOKItemsItem) {
+	s.Items = val
+}
+
+// One field of one applying source and what people answered about its values (INV-67).
+type InventoryGetInventoryIdentityGatesOKItemsItem struct {
+	// Values in the window: the last ones the source applied of the field, at most `window`.
+	Applied int `json:"applied"`
+	// Rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the
+	// window.
+	Demoted bool                                               `json:"demoted"`
+	Field   InventoryGetInventoryIdentityGatesOKItemsItemField `json:"field"`
+	// Rejections in the window that make the field a suggestion.
+	Limit int `json:"limit"`
+	// The gate table applies this field from some kind of the source's texts; false: its readings are
+	// suggestions only.
+	On bool `json:"on"`
+	// Of them, the ones a person said Not this of.
+	Rejected int `json:"rejected"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryIdentityGatesOKItemsItemSource `json:"source"`
+	// How many of the source's last applied values of the field count.
+	Window int `json:"window"`
+}
+
+// GetApplied returns the value of Applied.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetApplied() int {
+	return s.Applied
+}
+
+// GetDemoted returns the value of Demoted.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetDemoted() bool {
+	return s.Demoted
+}
+
+// GetField returns the value of Field.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetField() InventoryGetInventoryIdentityGatesOKItemsItemField {
+	return s.Field
+}
+
+// GetLimit returns the value of Limit.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetLimit() int {
+	return s.Limit
+}
+
+// GetOn returns the value of On.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetOn() bool {
+	return s.On
+}
+
+// GetRejected returns the value of Rejected.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetRejected() int {
+	return s.Rejected
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetSource() InventoryGetInventoryIdentityGatesOKItemsItemSource {
+	return s.Source
+}
+
+// GetWindow returns the value of Window.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetWindow() int {
+	return s.Window
+}
+
+// SetApplied sets the value of Applied.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetApplied(val int) {
+	s.Applied = val
+}
+
+// SetDemoted sets the value of Demoted.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetDemoted(val bool) {
+	s.Demoted = val
+}
+
+// SetField sets the value of Field.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetField(val InventoryGetInventoryIdentityGatesOKItemsItemField) {
+	s.Field = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetOn sets the value of On.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetOn(val bool) {
+	s.On = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetSource(val InventoryGetInventoryIdentityGatesOKItemsItemSource) {
+	s.Source = val
+}
+
+// SetWindow sets the value of Window.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetWindow(val int) {
+	s.Window = val
+}
+
+type InventoryGetInventoryIdentityGatesOKItemsItemField string
+
+const (
+	InventoryGetInventoryIdentityGatesOKItemsItemFieldVendor InventoryGetInventoryIdentityGatesOKItemsItemField = "vendor"
+	InventoryGetInventoryIdentityGatesOKItemsItemFieldModel  InventoryGetInventoryIdentityGatesOKItemsItemField = "model"
+	InventoryGetInventoryIdentityGatesOKItemsItemFieldOs     InventoryGetInventoryIdentityGatesOKItemsItemField = "os"
+	InventoryGetInventoryIdentityGatesOKItemsItemFieldKind   InventoryGetInventoryIdentityGatesOKItemsItemField = "kind"
+)
+
+// AllValues returns all InventoryGetInventoryIdentityGatesOKItemsItemField values.
+func (InventoryGetInventoryIdentityGatesOKItemsItemField) AllValues() []InventoryGetInventoryIdentityGatesOKItemsItemField {
+	return []InventoryGetInventoryIdentityGatesOKItemsItemField{
+		InventoryGetInventoryIdentityGatesOKItemsItemFieldVendor,
+		InventoryGetInventoryIdentityGatesOKItemsItemFieldModel,
+		InventoryGetInventoryIdentityGatesOKItemsItemFieldOs,
+		InventoryGetInventoryIdentityGatesOKItemsItemFieldKind,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryIdentityGatesOKItemsItemField) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldVendor:
+		return []byte(s), nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldModel:
+		return []byte(s), nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldOs:
+		return []byte(s), nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldKind:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItemField) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryIdentityGatesOKItemsItemField(data) {
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldVendor:
+		*s = InventoryGetInventoryIdentityGatesOKItemsItemFieldVendor
+		return nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldModel:
+		*s = InventoryGetInventoryIdentityGatesOKItemsItemFieldModel
+		return nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldOs:
+		*s = InventoryGetInventoryIdentityGatesOKItemsItemFieldOs
+		return nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemFieldKind:
+		*s = InventoryGetInventoryIdentityGatesOKItemsItemFieldKind
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryIdentityGatesOKItemsItemSource string
+
+const (
+	InventoryGetInventoryIdentityGatesOKItemsItemSourceRecog InventoryGetInventoryIdentityGatesOKItemsItemSource = "recog"
+	InventoryGetInventoryIdentityGatesOKItemsItemSourceAi    InventoryGetInventoryIdentityGatesOKItemsItemSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryIdentityGatesOKItemsItemSource values.
+func (InventoryGetInventoryIdentityGatesOKItemsItemSource) AllValues() []InventoryGetInventoryIdentityGatesOKItemsItemSource {
+	return []InventoryGetInventoryIdentityGatesOKItemsItemSource{
+		InventoryGetInventoryIdentityGatesOKItemsItemSourceRecog,
+		InventoryGetInventoryIdentityGatesOKItemsItemSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryIdentityGatesOKItemsItemSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryIdentityGatesOKItemsItemSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItemSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryIdentityGatesOKItemsItemSource(data) {
+	case InventoryGetInventoryIdentityGatesOKItemsItemSourceRecog:
+		*s = InventoryGetInventoryIdentityGatesOKItemsItemSourceRecog
+		return nil
+	case InventoryGetInventoryIdentityGatesOKItemsItemSourceAi:
+		*s = InventoryGetInventoryIdentityGatesOKItemsItemSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type InventoryGetInventoryImportTemplateCsvOK struct {
 	Data io.Reader
 }
@@ -190761,6 +190975,304 @@ func (s *InventoryPostInventoryDevicesReq) SetVendor(val OptString) {
 // SetVersion sets the value of Version.
 func (s *InventoryPostInventoryDevicesReq) SetVersion(val OptString) {
 	s.Version = val
+}
+
+type InventoryPostInventoryIdentityGatesSourceFieldResetField string
+
+const (
+	InventoryPostInventoryIdentityGatesSourceFieldResetFieldVendor InventoryPostInventoryIdentityGatesSourceFieldResetField = "vendor"
+	InventoryPostInventoryIdentityGatesSourceFieldResetFieldModel  InventoryPostInventoryIdentityGatesSourceFieldResetField = "model"
+	InventoryPostInventoryIdentityGatesSourceFieldResetFieldOs     InventoryPostInventoryIdentityGatesSourceFieldResetField = "os"
+	InventoryPostInventoryIdentityGatesSourceFieldResetFieldKind   InventoryPostInventoryIdentityGatesSourceFieldResetField = "kind"
+)
+
+// AllValues returns all InventoryPostInventoryIdentityGatesSourceFieldResetField values.
+func (InventoryPostInventoryIdentityGatesSourceFieldResetField) AllValues() []InventoryPostInventoryIdentityGatesSourceFieldResetField {
+	return []InventoryPostInventoryIdentityGatesSourceFieldResetField{
+		InventoryPostInventoryIdentityGatesSourceFieldResetFieldVendor,
+		InventoryPostInventoryIdentityGatesSourceFieldResetFieldModel,
+		InventoryPostInventoryIdentityGatesSourceFieldResetFieldOs,
+		InventoryPostInventoryIdentityGatesSourceFieldResetFieldKind,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryIdentityGatesSourceFieldResetField) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldVendor:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldModel:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldOs:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldKind:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetField) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryIdentityGatesSourceFieldResetField(data) {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldVendor:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetFieldVendor
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldModel:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetFieldModel
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldOs:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetFieldOs
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetFieldKind:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetFieldKind
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One field of one applying source and what people answered about its values (INV-67).
+type InventoryPostInventoryIdentityGatesSourceFieldResetOK struct {
+	// Values in the window: the last ones the source applied of the field, at most `window`.
+	Applied int `json:"applied"`
+	// Rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the
+	// window.
+	Demoted bool                                                       `json:"demoted"`
+	Field   InventoryPostInventoryIdentityGatesSourceFieldResetOKField `json:"field"`
+	// Rejections in the window that make the field a suggestion.
+	Limit int `json:"limit"`
+	// The gate table applies this field from some kind of the source's texts; false: its readings are
+	// suggestions only.
+	On bool `json:"on"`
+	// Of them, the ones a person said Not this of.
+	Rejected int `json:"rejected"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryPostInventoryIdentityGatesSourceFieldResetOKSource `json:"source"`
+	// How many of the source's last applied values of the field count.
+	Window int `json:"window"`
+}
+
+// GetApplied returns the value of Applied.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetApplied() int {
+	return s.Applied
+}
+
+// GetDemoted returns the value of Demoted.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetDemoted() bool {
+	return s.Demoted
+}
+
+// GetField returns the value of Field.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetField() InventoryPostInventoryIdentityGatesSourceFieldResetOKField {
+	return s.Field
+}
+
+// GetLimit returns the value of Limit.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetLimit() int {
+	return s.Limit
+}
+
+// GetOn returns the value of On.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetOn() bool {
+	return s.On
+}
+
+// GetRejected returns the value of Rejected.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetRejected() int {
+	return s.Rejected
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetSource() InventoryPostInventoryIdentityGatesSourceFieldResetOKSource {
+	return s.Source
+}
+
+// GetWindow returns the value of Window.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetWindow() int {
+	return s.Window
+}
+
+// SetApplied sets the value of Applied.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetApplied(val int) {
+	s.Applied = val
+}
+
+// SetDemoted sets the value of Demoted.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetDemoted(val bool) {
+	s.Demoted = val
+}
+
+// SetField sets the value of Field.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetField(val InventoryPostInventoryIdentityGatesSourceFieldResetOKField) {
+	s.Field = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetOn sets the value of On.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetOn(val bool) {
+	s.On = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetSource(val InventoryPostInventoryIdentityGatesSourceFieldResetOKSource) {
+	s.Source = val
+}
+
+// SetWindow sets the value of Window.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetWindow(val int) {
+	s.Window = val
+}
+
+type InventoryPostInventoryIdentityGatesSourceFieldResetOKField string
+
+const (
+	InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldVendor InventoryPostInventoryIdentityGatesSourceFieldResetOKField = "vendor"
+	InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldModel  InventoryPostInventoryIdentityGatesSourceFieldResetOKField = "model"
+	InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldOs     InventoryPostInventoryIdentityGatesSourceFieldResetOKField = "os"
+	InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldKind   InventoryPostInventoryIdentityGatesSourceFieldResetOKField = "kind"
+)
+
+// AllValues returns all InventoryPostInventoryIdentityGatesSourceFieldResetOKField values.
+func (InventoryPostInventoryIdentityGatesSourceFieldResetOKField) AllValues() []InventoryPostInventoryIdentityGatesSourceFieldResetOKField {
+	return []InventoryPostInventoryIdentityGatesSourceFieldResetOKField{
+		InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldVendor,
+		InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldModel,
+		InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldOs,
+		InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldKind,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryIdentityGatesSourceFieldResetOKField) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldVendor:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldModel:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldOs:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldKind:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOKField) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryIdentityGatesSourceFieldResetOKField(data) {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldVendor:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldVendor
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldModel:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldModel
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldOs:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldOs
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldKind:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetOKFieldKind
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryPostInventoryIdentityGatesSourceFieldResetOKSource string
+
+const (
+	InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceRecog InventoryPostInventoryIdentityGatesSourceFieldResetOKSource = "recog"
+	InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceAi    InventoryPostInventoryIdentityGatesSourceFieldResetOKSource = "ai"
+)
+
+// AllValues returns all InventoryPostInventoryIdentityGatesSourceFieldResetOKSource values.
+func (InventoryPostInventoryIdentityGatesSourceFieldResetOKSource) AllValues() []InventoryPostInventoryIdentityGatesSourceFieldResetOKSource {
+	return []InventoryPostInventoryIdentityGatesSourceFieldResetOKSource{
+		InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceRecog,
+		InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryIdentityGatesSourceFieldResetOKSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceRecog:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOKSource) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryIdentityGatesSourceFieldResetOKSource(data) {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceRecog:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceRecog
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceAi:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetOKSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryPostInventoryIdentityGatesSourceFieldResetSource string
+
+const (
+	InventoryPostInventoryIdentityGatesSourceFieldResetSourceRecog InventoryPostInventoryIdentityGatesSourceFieldResetSource = "recog"
+	InventoryPostInventoryIdentityGatesSourceFieldResetSourceAi    InventoryPostInventoryIdentityGatesSourceFieldResetSource = "ai"
+)
+
+// AllValues returns all InventoryPostInventoryIdentityGatesSourceFieldResetSource values.
+func (InventoryPostInventoryIdentityGatesSourceFieldResetSource) AllValues() []InventoryPostInventoryIdentityGatesSourceFieldResetSource {
+	return []InventoryPostInventoryIdentityGatesSourceFieldResetSource{
+		InventoryPostInventoryIdentityGatesSourceFieldResetSourceRecog,
+		InventoryPostInventoryIdentityGatesSourceFieldResetSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryIdentityGatesSourceFieldResetSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetSourceRecog:
+		return []byte(s), nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetSource) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryIdentityGatesSourceFieldResetSource(data) {
+	case InventoryPostInventoryIdentityGatesSourceFieldResetSourceRecog:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetSourceRecog
+		return nil
+	case InventoryPostInventoryIdentityGatesSourceFieldResetSourceAi:
+		*s = InventoryPostInventoryIdentityGatesSourceFieldResetSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type InventoryPostInventoryImportOK struct {

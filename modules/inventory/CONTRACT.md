@@ -9,9 +9,9 @@ inventory service; everything else reads devices and software lines through inve
 
 | Route | Minimum role |
 |---|---|
-| `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/removed` | viewer |
+| `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/removed`, `/inventory/identity/gates` | viewer |
 | `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/suggestions/{kind}/dismiss`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
-| `GET`/`PUT /inventory/settings`, `PUT /inventory/recog` (`GET` is viewer), `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
+| `GET`/`PUT /inventory/settings`, `PUT /inventory/recog` (`GET` is viewer), `POST /inventory/identity/gates/{source}/{field}/reset`, `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
 
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
 (sensor-active), `/inventory/sensors/*` (sensor-passive). Shapes: `web/src/features/inventory/contract.ts`.
@@ -197,8 +197,9 @@ detail is in its doc comment.
   `core/recog`**: `TestRecogIsReadByNoMatchingCode` (AST over the repository, reviewed lists) and `TestRecogOnOffReplayIsByteIdentical`
   (`cmd/vedette`: the same inputs through the real wiring with the switch off and on give the same match input, rows, findings and
   questions). The page (`Detail.Suggestions`) shows a field only where no person and no source holds a value (nmap's guess and a
-  passive hint are not statements), not dismissed, not older than 30 days, not of a denied fingerprint (`content/recog/deny.txt`,
-  checked at read time), while `inv_recog_state` `enabled` is not `false` (`PUT /inventory/recog`, admin, audit
+  passive hint are not statements), not rejected (a person's "Not this", the shared rejection of INV-67: a dismissed value is hidden
+  by its value key, so another version of a dismissed system stays hidden, which the OS editor corrects), not older than 30 days, not
+  of a denied fingerprint (`content/recog/deny.txt`, checked at read time), while `inv_recog_state` `enabled` is not `false` (`PUT /inventory/recog`, admin, audit
   `inventory.suggestions_switch`: effective at once). **Confirm is no route of its own**: the page sends `PATCH /inventory/devices/{id}`
   with the ticked fields of the suggestion (maker, model, OS, type), the request the editors send, so what it leaves is what typing leaves
   (INV-41, INV-66; `TestConfirmEqualsTyping`). A system without a version (`os_confirmable` false) is shown, never confirmable: as a
@@ -210,6 +211,8 @@ detail is in its doc comment.
   before it takes the writer; `RecogPass` (job `recog-pass`) reads the kept texts again when the revision of the data, overlay, deny
   list and rules changed; the stored SNMP answers are handed over by sensor-active (`RecogPassNeeded`/`RecogPassDone`, source `snmp`).
   `inv_says` and `inv_recog` are `skipAll` in the export policy, in no CSV, support export or AI context; `inv_recog_dismissed` is exported.
+  Not this of a suggestion (`POST …/suggestions/{kind}/dismiss`) writes the shared rejection of each value for Recog and every source
+  ranked below it (INV-67) as well as its own row.
 - **INV-66** A person's maker and model of a device (`PATCH /inventory/devices/{id}` `vendor`, `model`; `setIdentityTx`, audit
   `inventory.set_vendor`/`set_model`, `clear_vendor`/`clear_model`): trimmed, 1 to 100 printable characters without `<` `>` (400
   `bad_vendor`/`bad_model`), `""` clears. Each is a manual observation, one per field (the person's previous one goes, every source's
@@ -225,6 +228,64 @@ detail is in its doc comment.
   on 17 Nov 2026", with "; the device states EX4300-48T, which decides" when it is overridden). The maker reaches nothing but the page.
   It never changes the OS, the software lines or the type. A change that moves the value matches the device again (`outcome`); the same
   value writes nothing.
+- **INV-67** **The identity applier** (`applied.go`, `appliedgate.go`; migration 0016). What a source that reads a device's own texts
+  says of its maker, model, OS and type (`AppliedSource`: `recog`, Recog's fingerprints; `ai`, the AI layer's reading of the same
+  texts; inventory's own words, never an observation source, so `Record` refuses them, `TestSensorsCannotWriteAppliedSources`) is applied
+  without a click where the **gate table** (`appliedGates`, per source, kind of text and field: never, suggestion, applied, or an OS only
+  as an allow-listed catalogue line with its version) allows it. A source's field is switched on in the table only when it passes the
+  bar: its precision on its own corpus and on the labelled real corpus, and no wrong value on the real devices it was checked on. **No
+  field of any source applies in this release** (`TestNoSourceAppliesYet`); an OS never applies from a text other than the SNMP
+  description, and the AI layer never gives a type. **Storage**: `inv_identity_applied` (one row per device, field and source: the value,
+  its `value_key`, the evidence it rests on, an OS's catalogue line and version, certainty, when its text was heard and when it was
+  applied), apart from the observations: `inv_asset` and `inv_observation` keep what the sources observed
+  (`TestApplierTablesAndNoObservationRows`). **Who reads what**: every reader that matches, decides scan policy, a kind for behaviour
+  or a response reads the folded, non-applied identity (`makerModel`, `readAnnounced`, `syncStatedOS`, `MatchInput`, `matchView`,
+  `personsModel`, `detectedOS`, `packageLine`, `ScanPolicy`, `UPnPPolicy`, response's device events); only the pages read the effective
+  identity (`EffectiveIdentity`), by opt-in; `TestNoMatchingReaderSeesApplied` (AST over the repository, reviewed lists) holds it. The
+  **effective rank** (`effectiveIdentity`, `TestEffectiveRankTable`): an applied value shows only where no source states the field,
+  Recog's above the AI layer's; for the maker above the card's IEEE maker (nmap's and the passive sensor's maker), for the OS above
+  nmap's fingerprint guess and a passive hint that states nothing; a person's value outranks every applied value (INV-41). The fold
+  (`RecomputeAsset`) is unchanged. **Entry points**: `SetApplied(ctx, tx, o, assetID, src, vals) (bool, error)` makes what `src` says of
+  the device exactly `vals` in the caller's transaction (set-replace; nil withdraws every value of `src`); `ApplyIdentity(ctx, assetID,
+  src, vals) (ApplyResult, error)` is the same in a write of its own and returns `Changed` and `Dropped`, the evidence ids of values left
+  out because their text is no longer the device's (a merge, a split, an expiry since the source read it; logged at debug), so a caller
+  that caches readings learns which texts went stale. A value's evidence must still be the device's: a Recog value `<kind>:<fingerprint>`
+  a reading of the device of that kind by that fingerprint, an AI value the SHA-256 of a text the device keeps
+  (`TestApplyIdentityDropsForeignEvidence`). **Rules** (every source): a value applies when its field passes the gate for its source and
+  kind of text, its text was heard within `SaysTTL`, it is not rejected and its source's field is not demoted; two texts that disagree on
+  a field apply none; a reading whose maker contradicts the maker a person, the device's agent or its SNMP answer states applies nothing
+  (`TestMakerContradictionAppliesNothing`), nor one whose maker is not the maker of the card confirmed at the device's address when that
+  card names a whole device (`core/productid` `WholeDeviceCard`: a card of a module, contract or virtual card maker, a private card or
+  none does not block; `TestCardCheckBlocksWholeDeviceMaker`, `TestModuleCardDoesNotBlock`). **Value keys**: `ValueKey(field, value)` is
+  the one normalisation of a value for every source and every caller (a maker by its brand, `productid.MakerBrand`: "Brother
+  Industries, Ltd." and "brother" are one; a model and a product line in lower-case letters and digits; a type by its id; an OS by its
+  catalogue key, else its name without the version), applied inside `SetApplied` whatever the caller passes, so a rejected value never
+  comes back in another spelling (`TestValueKeyIsOneForEverySpelling`). The **diff key** (field, value key, product, version) decides a
+  change: a re-heard text, another certainty, fingerprint or spelling of the same value updates the row with no audit row and no
+  announcement; a change writes one audit row per device (`inventory.identity_applied`, `inventory.identity_withdrawn` with the reason:
+  no longer heard, a person said it is not this, merged, the source is a suggestion again, rule revision) and, when an OS line moved, one
+  `inventory.asset.updated` with `match` (`TestDiffKeyWritesOnlyOnChange`). **A person's "Not this"**: `inv_identity_rejected`, per
+  source and value key, never lapses; `RejectApplied(ctx, actor, assetID, field, valueKey, src)` records the value the person saw (a
+  source that changed its value since keeps the new one, `TestRejectUsesTheSeenValue`) for `src` and every applying source ranked below
+  it (`TestRejectStopsSourceAndBelow`) and withdraws it at once; `UndoRejectApplied` takes it back; both audited
+  (`inventory.identity_rejected`, `inventory.identity_reject_undone`). `RejectedApplied(ctx, assetIDs)` gives a caller outside the
+  inventory every rejected `{field, value_key, source}` of the devices in one read, so it never asks about or applies them again and
+  never reads the table. The suggestions read and write the same rejection (INV-65): a dismissed suggestion writes it for Recog and
+  below, and the older answers of `inv_recog_dismissed` are copied with the same keys (`copyDismissed`, idempotent, first step of every
+  `identity-lapse` pass; `TestDismissalsCopiedWithKeys`); that table is still written for a rollback and goes in a later release.
+  **People's answers demote a source's field**: `inv_identity_tally` keeps each source's last `identityWindow` (10) applied values of a
+  field and whether each was rejected; at `identityDemoteAt` (2) rejected among them the field of that source acts as a suggestion
+  everywhere (its values withdrawn from every device, audit `inventory.identity_source_demoted`); an undone rejection that brings the
+  count below lifts it (`inventory.identity_source_restored`), and an admin resets the window (`POST
+  /inventory/identity/gates/{source}/{field}/reset`, audit `inventory.identity_gate_reset`; a Recog reset reads the kept texts again at
+  the next pass); `GET /inventory/identity/gates` shows every source's field with its window, rejections and state
+  (`TestDemotionAtTwoOfTheLastTen`, `TestUndoLiftsADemotion`). The tally is not tied to the device: a device deleted later does not
+  take back what people said. **Lapse**: the job `identity-lapse` (not housekeeping: it runs while the inventory is on) runs the rules
+  again over every device that holds an applied value, a page of 200 at a time, and withdraws what no longer passes
+  (`TestLapseJobWithdrawsEverySource`); `WithdrawSource` withdraws every value of a source, paged, with one audit row and the count (a
+  source switched off). **Moves**: a merge moves the applied values, rejections and counted values and runs the rules again over the
+  kept device (`joinSays` → `moveApplied`, `TestJoinMovesAppliedAndRejected`); a split moves none (each side's texts are read again).
+  A deleted device takes its applied values and rejections. All three tables are exported (the export policy).
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's
   rows change with the device or none do. A merge folds colliding rows instead of dropping them. A split names every software line of
@@ -326,7 +387,8 @@ detail is in its doc comment.
   device again (INV-28). `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputKeepsTheSourcePackageOfTheLine`,
   `TestAListWithTheSourcePackageKeepsItsLines`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
-  lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark. A person's OS lapses
+  lapsed (INV-52). A person's value outranks every applied identity (INV-67), and a person's "Not this" of an applied value holds for
+  the source they saw and every source ranked below it and never lapses. A person can mark a line not installed; it holds until a reading first seen after the mark. A person's OS lapses
   (`lapseOS`, history `inventory.os_correction_lapsed`) when the device's agent or its SNMP reads a newer release of the same line,
   ordered by the product's own scheme and not by the first number in the text (`osNewer`): when a `network-os.json` row reads both
   texts as one product, that row's scheme; else the line's order in `core/versionscheme` (`OSLine`: PAN-OS with its hotfix `-hN`, DSM
@@ -373,7 +435,9 @@ detail is in its doc comment.
   `TestCleanStoredClaims_DropsStrayPackageReleasesAndNamesLostAuthors`, `cmd/vedette/versionentry_matrix_test.go`.
 - **INV-42** nmap's OS guess is stored and shown but never matched, and is used only when nothing better names the OS.
 - **INV-44** What a device states about itself (SNMP; its own LLDP, CDP or MNDP announcement on its vendor's card) ranks above a
-  scan's guess: a person > agent > SNMP > announcement on the vendor's card > nmap's fingerprint > other passive hints. The card is
+  scan's guess: a person > agent > SNMP > announcement on the vendor's card > nmap's fingerprint > other passive hints. On the pages
+  only, an applied identity (INV-67) shows between a stated value and nmap's fingerprint guess, and a maker above a card's IEEE maker;
+  matching reads this order unchanged. The card is
   the one confirmed at its address (INV-64), checked against the row's `card_ouis` of `content/catalog/network-os.json` by the one
   check findings reads too (`core/productid` `Statement.OnCard`). Which announcement counts for matching (`announcedOS`, the one
   reading of `MatchInput.StatedOS` and of the "os" software lines): an announcement can only add what is checked, never take away a

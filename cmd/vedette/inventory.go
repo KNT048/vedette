@@ -105,7 +105,11 @@ func inventoryJobs(d deps) []jobs.Job {
 	}
 	// says-prune deletes the texts devices said, and what was read of them, not heard for 30 days (a retention the product states: housekeeping).
 	saysPrune := jobs.Job{Module: "inventory", Name: "says-prune", Every: 6 * time.Hour, Housekeeping: true, Run: svc.PruneSays}
-	return []jobs.Job{prune, saysPrune, {Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: svc.RecogPass}, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
+	// identity-lapse runs the identity applier's rules again over the devices that hold an applied value (a value whose text was not
+	// heard for 30 days, that a person rejected or that the gate table no longer applies is withdrawn, INV-67); not housekeeping:
+	// it decides what a device's identity shows, so it runs only while the inventory is on.
+	identityLapse := jobs.Job{Module: "inventory", Name: "identity-lapse", Every: 6 * time.Hour, Run: svc.IdentityLapse}
+	return []jobs.Job{prune, saysPrune, identityLapse, {Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: svc.RecogPass}, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
 		// The machine's name, not the container's (#471). No answer from the host since core started: keep the row's name rather
 		// than write "vedette" over it.
 		host, ok := d.BoxName.Get(ctx)

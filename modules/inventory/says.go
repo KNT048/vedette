@@ -577,7 +577,8 @@ func (s *Service) PruneSays(ctx context.Context) error {
 }
 
 // joinSays gives device into the texts, readings and dismissals of device from, which joins it, then reads the texts of into again
-// (the newest text of each kind is the one it shows). Rows into already has stay.
+// (the newest text of each kind is the one it shows) and moves the applied values and rejections (moveApplied). Rows into already
+// has stay.
 func (s *Service) joinSays(ctx context.Context, tx *sql.Tx, from, into string) error {
 	var fromNames []string // the names of the device that joins: its texts and the kept device's are masked with both
 	var host, user sql.NullString
@@ -607,7 +608,10 @@ func (s *Service) joinSays(ctx context.Context, tx *sql.Tx, from, into string) e
 	if err := s.remaskSays(ctx, tx, into, fromNames...); err != nil {
 		return err
 	}
-	return s.rederive(ctx, tx, s.newDeriver(), into, allSaysKinds())
+	if err := s.rederive(ctx, tx, s.newDeriver(), into, allSaysKinds()); err != nil {
+		return err
+	}
+	return s.moveApplied(ctx, tx, from, into)
 }
 
 // splitSays gives the device a split made (to) the texts that came from the card that split off (mac), and reads both devices'

@@ -1847,6 +1847,14 @@ type Handler interface {
 	//
 	// GET /inventory/export.csv
 	InventoryGetInventoryExportCsv(ctx context.Context, params InventoryGetInventoryExportCsvParams) (InventoryGetInventoryExportCsvOK, error)
+	// InventoryGetInventoryIdentityGates implements inventory_get_inventory_identity_gates operation.
+	//
+	// Every field of every source that applies an identity without a click: whether it applies at all, its
+	// last applied values and how many of them people said Not this of, and whether that made it a
+	// suggestion (INV-67).
+	//
+	// GET /inventory/identity/gates
+	InventoryGetInventoryIdentityGates(ctx context.Context) (*InventoryGetInventoryIdentityGatesOK, error)
 	// InventoryGetInventoryImportTemplateCsv implements inventory_get_inventory_import_template_csv operation.
 	//
 	// Download a sample CSV for importing devices.
@@ -2115,6 +2123,15 @@ type Handler interface {
 	//
 	// POST /inventory/devices/{id}/suspicious
 	InventoryPostInventoryDevicesIDSuspicious(ctx context.Context, req *InventoryPostInventoryDevicesIDSuspiciousReq, params InventoryPostInventoryDevicesIDSuspiciousParams) (*InventoryPostInventoryDevicesIDSuspiciousOK, error)
+	// InventoryPostInventoryIdentityGatesSourceFieldReset implements inventory_post_inventory_identity_gates_source_field_reset operation.
+	//
+	// Reset the window of one field of one applying source: the rejections counted so far stop counting, a
+	// field that became a suggestion applies again and the source reads its texts again at its next pass;
+	// each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no
+	// such source or field.
+	//
+	// POST /inventory/identity/gates/{source}/{field}/reset
+	InventoryPostInventoryIdentityGatesSourceFieldReset(ctx context.Context, params InventoryPostInventoryIdentityGatesSourceFieldResetParams) (*InventoryPostInventoryIdentityGatesSourceFieldResetOK, error)
 	// InventoryPostInventoryImport implements inventory_post_inventory_import operation.
 	//
 	// Import devices from CSV content; invalid rows are reported by row number, valid rows are still added.

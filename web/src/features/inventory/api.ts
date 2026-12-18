@@ -18,10 +18,15 @@ export type AppliedField = 'vendor' | 'model' | 'os' | 'kind'
 /** The device page reads its device again every minute while it is open, so "last seen", a new agent report and its software show
  *  without a reload (the lists keep their page: their page lives in the URL). */
 export const devicePoll = { ms: 60_000 } // a test shortens it
+/** How often a device whose check runs is read again: its page, and the list while one of its rows is checking. */
+export const checkPoll = { page: 3_000, list: 10_000 }
+/** A check that is expected to end soon: checking and not late (waiting for the first data load can take many minutes). */
+export const checkRunning = (c: DeviceDetail['check'] | undefined) => c?.state === 'checking' && !c.late
 /** Every device, both lists (Devices and To review) from one read, read again every minute while open: a quiet device that earns a
  *  look moves to To review on the screen too, so the two tabs never say opposite things about one device for long. */
 export const useDevices = () => useQuery({ queryKey: ['inventory', 'devices'], queryFn: () => api.get<DevicesResponse>('/inventory/devices'),
-  refetchInterval: (q) => (q.state.status === 'error' ? false : devicePoll.ms) })
+  // while a device's check runs (not one that is late: that one can take long) the list is read every 10 s, so Checking turns into its result
+  refetchInterval: (q) => (q.state.status === 'error' ? false : q.state.data?.items.some((d) => checkRunning(d.check)) ? Math.min(devicePoll.ms, checkPoll.list) : devicePoll.ms) })
 /** The software lines of each device that the Devices search's `software:` words hold (GET /inventory/devices?software=): the
  *  list itself carries no lines, so the server matches them. Read only while the search has such words; the last answer stays while the
  *  next is read, so typing does not empty the list. */
@@ -38,7 +43,8 @@ export const useDevicesWhere = (query: string) => useQuery({
 /** The devices a person ignored (the Ignored tab), read only while that tab is open. */
 export const useIgnoredDevices = (enabled = true) => useQuery({ queryKey: ['inventory', 'devices', 'ignored'], queryFn: () => api.get<DevicesResponse>('/inventory/devices?ignored=true'), enabled })
 export const useDevice = (id: string, enabled = true) => useQuery({ queryKey: ['inventory', 'device', id], queryFn: () => api.get<DeviceDetail>(`/inventory/devices/${encodeURIComponent(id)}`), retry: false, enabled: enabled && id !== '',
-  refetchInterval: (q) => (q.state.status === 'error' ? false : devicePoll.ms) })
+  // while its check runs the page reads the device every 3 s: a typed version shows Checking, then Checked just now, with no reload
+  refetchInterval: (q) => (q.state.status === 'error' ? false : checkRunning(q.state.data?.check) ? Math.min(devicePoll.ms, checkPoll.page) : devicePoll.ms) })
 /** The device's three source rows (network scan, SNMP, agent), each decided on the server. `modules` names the state of the modules
  *  behind them, so turning one on or off (from a row or from Settings) reads the rows again. */
 /** The box's own agent reads its packages and ports now: its source rows come back read, and the device page reads the box again. */

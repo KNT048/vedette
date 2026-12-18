@@ -108,7 +108,20 @@
       "count_one": "{{count}} exploited finding cites {{source}}",
       "count_other": "{{count}} exploited findings cite {{source}}"
     },
-    "aside": "What waits for you"
+    "aside": "What waits for you",
+    "coverage": {
+      "partial": "Not every device checked",
+      "nothingExploited": "Nothing exploited on the checked devices",
+      "noFindings": "No open findings on the checked devices",
+      "cannotCheck_one": "{{formatted}} device can't be checked yet, so it is not in this.",
+      "cannotCheck_other": "{{formatted}} devices can't be checked yet, so they are not in this.",
+      "checking_one": "Vedette is still checking {{formatted}} device.",
+      "checking_other": "Vedette is still checking {{formatted}} devices.",
+      "show": "Show them",
+      "line_one": "{{checked}} of {{formatted}} device checked",
+      "line_other": "{{checked}} of {{formatted}} devices checked",
+      "lineTitle": "Devices you added, the Vedette box aside (it reads its own packages). A device is checked once Vedette knows a version it runs."
+    }
   },
   "search": {
     "placeholder": "CVE, product, IP or domain",

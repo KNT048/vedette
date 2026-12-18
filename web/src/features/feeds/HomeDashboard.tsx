@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { z } from 'zod'
-import { ArrowRight, BellRing, RefreshCw, Bot, CircleCheck, Circle, Globe, Hourglass, MessageCircleQuestion, SearchCheck, ServerCog, ShieldAlert, ShieldCheck, Siren } from 'lucide-react'
+import { ArrowRight, BellRing, RefreshCw, Bot, CircleCheck, Circle, Globe, Hourglass, MessageCircleQuestion, ScanSearch, SearchCheck, ServerCog, ShieldAlert, ShieldCheck, Siren } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { ActionItem, ActionList } from '@/components/common/ActionList'
@@ -112,12 +112,34 @@ function NextAction({ item }: { item: FirstItem }) {
   )
 }
 
-/** The headline when nothing is first to fix: all clear, or why Vedette cannot say so yet. */
+/** The devices Vedette can't check yet, in the Devices list (its filter). */
+const CANNOT_CHECK_LINK = `/devices?q=${encodeURIComponent('risk:cannot_check')}`
+
+/** The added devices by check state (Overview.devices.check): M counts every added, watched device but the box itself (it reads its
+ *  own packages), so "N of M devices checked" is not devices.total. */
+function coverageOf(o: Overview) {
+  // an answer without it (a hand-made one) counts nothing rather than break Home
+  const c = o.devices.check ?? { checked: 0, checking: 0, cannot_check: 0, muted: 0 }
+  const total = c.checked + c.checking + c.cannot_check + c.muted
+  return { ...c, total, partial: c.checking + c.cannot_check > 0 }
+}
+
+/** The headline when nothing is first to fix: all clear, or why Vedette cannot say so yet. "All clear" only when every device was
+ *  checked: with devices that can't be checked yet (or are still checking) the clean claim names its scope. */
 function Calm({ o, kevNotice }: { o: Overview; kevNotice: ReactNode }) {
   const { t } = useTranslation('feeds')
   const loading = useStillLoading()
   if (loading) return <PageHeader title={<Title>{t('readiness.noFindingsYet')}</Title>} summary={t('readiness.noFindingsYetBody')} />
   if (kevNotice) return <PageHeader title={<Title>{t('home.cannotSay')}</Title>} summary={kevNotice} />
+  const cov = coverageOf(o)
+  if (cov.partial) {
+    return (
+      <PageHeader lead={<Tag icon={ScanSearch}>{t('home.coverage.partial')}</Tag>}
+        title={<Title>{o.open.findings ? t('home.coverage.nothingExploited') : t('home.coverage.noFindings')}</Title>}
+        summary={cov.cannot_check ? <>{t('home.coverage.cannotCheck', { count: cov.cannot_check, formatted: fmtNumber(cov.cannot_check) })}{' '}<Link to={CANNOT_CHECK_LINK} className="link" data-testid="home-cannot-check">{t('home.coverage.show')}</Link></>
+          : t('home.coverage.checking', { count: cov.checking, formatted: fmtNumber(cov.checking) })} />
+    )
+  }
   return (
     <PageHeader lead={<Tag tone="ok" icon={ShieldCheck}>{t('home.allClear')}</Tag>}
       title={<Title>{o.open.findings ? t('home.nothingExploited') : t('dash.emptyTitle')}</Title>}
@@ -189,11 +211,24 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
       </Stat>
       <Stat label={t('home.stat.devices')} value={fmtNumber(affected)}
         unit={o.devices.total > 0 ? <Link to="/devices" className="no-underline hover:text-muted hover:underline">{t('home.stat.ofDevices', { count: o.devices.total, formatted: fmtNumber(o.devices.total) })}</Link> : t('home.stat.ofDevices', { count: 0, formatted: '0' })}
-        foot={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null}>
+        foot={o.fixes || coverageOf(o).total ? <Coverage o={o} fixes={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null} /> : null}>
         <Meter value={affected} max={o.devices.total} />
       </Stat>
     </StatGroup>
   )
+}
+
+/** The Devices tile's foot: what the fixes clear, and how many of the added devices were checked ("6 of 43 devices checked"), a link
+ *  to the ones Vedette can't check yet when there are some (Tenable's "assets with no scan result", Defender's "Not onboarded"). */
+function Coverage({ o, fixes }: { o: Overview; fixes: string | null }) {
+  const { t } = useTranslation('feeds')
+  const cov = coverageOf(o)
+  const words = t('home.coverage.line', { count: cov.total, checked: fmtNumber(cov.checked), formatted: fmtNumber(cov.total) })
+  const line = !cov.total ? null : cov.cannot_check
+    ? <Link to={CANNOT_CHECK_LINK} className="no-underline hover:text-muted hover:underline" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</Link>
+    : <span title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</span>
+  if (!fixes && !line) return null
+  return <>{fixes}{fixes && line ? <br /> : null}{line}</>
 }
 
 /** One fix after the first: its row, and inside it the CVEs, each opening its finding. */

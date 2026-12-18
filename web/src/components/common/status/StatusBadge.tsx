@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpCircle, CircleCheck, CircleHelp, CircleMinus, CircleX, Clock, Code, Crosshair, ShieldCheck, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowUpCircle, CircleAlert, CircleCheck, CircleDashed, CircleHelp, CircleMinus, CircleX, Clock, Code, Crosshair, Hourglass, LoaderCircle, ShieldCheck, Zap, type LucideIcon } from 'lucide-react'
 import { fmtDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { DEVICE_STATUSES, type DeviceStatusCode, type FindingStatusCode } from '@/lib/statusCodes'
@@ -28,9 +28,22 @@ const LOOK: Record<BadgeCode, { cls: string; Icon: LucideIcon }> = {
   not_relevant: { cls: TAG_TONE.neutral, Icon: CircleMinus },
   false_positive: { cls: TAG_TONE.neutral, Icon: CircleX },
   possible: { cls: TAG_TONE.accent, Icon: CircleHelp },
-  checking: { cls: TAG_TONE.neutral, Icon: Clock },
+  checking: { cls: cn(TAG_TONE.neutral, '[&_svg]:motion-safe:animate-spin'), Icon: LoaderCircle },
   cannot_check: { cls: TAG_TONE.neutral, Icon: CircleHelp },
 }
+
+/** Why a device's checking or cannot_check badge says what it says (its check state, DeviceCheck): waiting_data is checking before the
+ *  exploited list first loads; version_unknown (amber `!`: a model, software or OS is known, only its version is missing) and
+ *  nothing_known (grey: nothing says what runs there) split cannot_check. Without it the badge keeps the plain words. */
+export type CheckDetail = 'waiting_data' | 'version_unknown' | 'nothing_known'
+const DETAIL_LOOK: Record<CheckDetail, { cls: string; Icon: LucideIcon }> = {
+  waiting_data: { cls: TAG_TONE.neutral, Icon: Hourglass },
+  version_unknown: { cls: TAG_TONE.warn, Icon: CircleAlert },
+  nothing_known: { cls: 'text-faint ring-1 ring-inset ring-rule [&_svg]:text-faint', Icon: CircleDashed },
+}
+/** The detail that applies to a badge code (waiting_data to checking, the two reasons to cannot_check), else none. */
+const detailOf = (code: BadgeCode, detail?: CheckDetail | null): CheckDetail | null =>
+  !detail ? null : code === 'checking' ? (detail === 'waiting_data' ? detail : null) : code === 'cannot_check' && detail !== 'waiting_data' ? detail : null
 
 /** The words of a status: "Exploited"; with a count, a device's badge ("2 exploited"); in a sentence, "Risk accepted until 3 Mar 2027". */
 export function useStatusLabel() {
@@ -46,20 +59,24 @@ export function useStatusLabel() {
  * The one badge for a status (finding or device), everywhere: lists, the device page, Home, the finding page and reports. Its
  * meaning is the hover text; `to` makes it a link (a device's badge leads to that device's findings with that status).
  */
-export function StatusBadge({ code, count, older, until, to, className }: {
+export function StatusBadge({ code, count, older, until, to, className, detail: wanted }: {
   code: BadgeCode; count?: number; until?: string | null; to?: string; className?: string
   /** A possible badge: how many of `count` are reported only for an older build, said apart ("3 possible · 2 older build"). */
   older?: number
+  /** A device's checking or cannot_check badge: why, from its check state (CheckDetail). */
+  detail?: CheckDetail | null
 }) {
   const { t } = useTranslation()
   const words = useStatusLabel()
+  const detail = detailOf(code, wanted)
   const main = code === 'possible' && older && count !== undefined ? count - older : null
   // the chip stays short ("Risk accepted"); the day it ends is a meta line beside it ("until 12 Jan 2027")
-  const label = main === null ? words(code, { count })
+  const label = detail ? t(`deviceStatus.detail.${detail}`)
+    : main === null ? words(code, { count })
     : main > 0 ? `${words(code, { count: main })} · ${t('olderBuildCount', { count: older })}` : t('olderBuildCount', { count: older })
-  const { cls, Icon } = LOOK[code]
+  const { cls, Icon } = detail ? DETAIL_LOOK[detail] : LOOK[code]
   const chip = (
-    <span data-status={code} title={t(`findingStatus.meaning.${code}`)}
+    <span data-status={code} data-detail={detail ?? undefined} title={t(detail ? `findingStatus.meaning.${detail}` : `findingStatus.meaning.${code}`)}
       className={cn(TAG_BASE, code === 'under_attack' || code === 'exploited' ? 'pl-1.5' : null, cls, !to && !until && className)}>
       <Icon aria-hidden strokeWidth={2.2} />
       {label}

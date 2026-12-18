@@ -27,6 +27,7 @@ import { KINDS } from './types'
 import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from './validate'
 import { badUserName, declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
 import { deviceRisk, exploitedFindingsOf } from '@/features/findings/mocks'
+import { deviceCheck } from '@/features/findings/checkMocks'
 import { applyPlatform } from '@/features/findings/modelMocks'
 import { DEVICE_STATUSES } from '@/lib/statusCodes'
 import { actsAs, lookupType, TYPE_IDS } from '@/lib/deviceTypes'
@@ -295,6 +296,10 @@ export const appliedStore = collection<Record<string, AppliedIdentity>>('inv_app
     model: { value: 'DCP-T720DW', source: 'recog', value_key: 'dcpt720dw', text_kind: 'mdns', certainty: 0.9, heard_at: daysAgo(1) },
     kind: { value: 'printer', source: 'recog', value_key: 'printer', text_kind: 'mdns', certainty: 0.9, heard_at: daysAgo(1) },
   },
+  // an access point whose LLDP announcement names its firmware: the version a person confirms on its "can't check" card (never matched as read)
+  'a-ap01': {
+    os: { value: 'UniFi AP firmware 6.6.77', source: 'recog', value_key: 'unifi ap firmware 6.6.77', text_kind: 'lldp', certainty: 0.85, heard_at: daysAgo(0, 3) },
+  },
 }))
 const rejectedApplied = collection<Record<string, AppliedIdentity>>('inv_applied_rejected', () => ({}))
 /** The applied values a device's page shows: Recog on, and only where no person or source states the field (a card's maker does not). */
@@ -307,6 +312,7 @@ function appliedOf(a: Asset): AppliedIdentity | undefined {
   if (x.vendor && !demoted('vendor') && (!a.vendor || a.vendor.source === 'nmap' || a.vendor.source === 'passive')) out.vendor = x.vendor
   if (x.model && !demoted('model') && !a.model) out.model = x.model
   if (x.kind && !demoted('kind') && (a.kind === 'unknown' || a.kind_source === 'nmap' || a.kind_source === 'scan')) out.kind = x.kind // over a network scan's guess too
+  if (x.os && !demoted('os') && !a.os) out.os = x.os
   return Object.keys(out).length ? out : undefined
 }
 /** The suggestions of a device: each field only where no person and no source holds a value (nmap's guess and a passive hint are not
@@ -628,7 +634,7 @@ const toRow = (a: Asset, words: string[] = []): DeviceRow => {
     ...rest, ...scanInfo(a), software_count: lines.length, service_count: services.length,
     product: a.origin === 'manual' ? lines.find((l) => !l.not_installed) ?? null : null,
     ...(words.length ? { matched_software: lines.filter(holds) } : {}),
-    ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), sources: sourcesOf(a), suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, summary: summaryOf(a),
+    ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), sources: sourcesOf(a), suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: deviceCheck(a), summary: summaryOf(a),
   }
 }
 /** The suggestions of the search's software: over the listed devices (inventory devicelist.go topNames): the 12 names most devices
@@ -1305,7 +1311,7 @@ export const handlers = [
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
     const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: deviceCheck(a), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {

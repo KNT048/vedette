@@ -26,8 +26,9 @@ export const matchSoftware = (d: DeviceRow, values: string[], matches?: Software
 /** The `software:` values of a query. */
 export const softwareValues = (q: string) => parseQuery(q, DEVICE_KEYS).tokens.filter((t) => t.key === 'software' && t.value).map((t) => t.value!)
 
-/** The risk words of the search, worst first (contract DevicesQuery.risk). */
-export const RISKS = ['exploited', 'update', 'none'] as const
+/** The risk words of the search, worst first (contract DevicesQuery.risk: the device statuses the box and this list read alike):
+ *  exploited findings, no known exploit, being checked, cannot be checked yet, none. */
+export const RISKS = ['exploited', 'update_recommended', 'checking', 'cannot_check', 'none'] as const
 
 const DAY = 24 * 60 * 60 * 1000
 

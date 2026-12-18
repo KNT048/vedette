@@ -120,10 +120,11 @@ func TestHeld_AnAnswerThroughThePageDecidesTheHeldFindingAtOnce(t *testing.T) {
 			})
 		}, false},
 		{"the AI's proposal taken", func(t *testing.T, e *env) {
+			id := httpdQuestion(t, e).ID
 			settle(t, e, func(ctx context.Context) error {
 				return e.db.Write(ctx, func(tx *sql.Tx) error {
 					_, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = 'not_affected', answered_by = 'qa@example.com', answered_at = ?,
-answered_how = 'proposal' WHERE id = ?`, store.FormatTS(*e.clock), httpdQuestion(t, e).ID)
+answered_how = 'proposal' WHERE id = ?`, store.FormatTS(*e.clock), id)
 					return err
 				})
 			})
@@ -154,9 +155,8 @@ answered_how = 'proposal' WHERE id = ?`, store.FormatTS(*e.clock), httpdQuestion
 				t.Fatalf("the answer did not close it: %+v", f)
 			}
 			e.advance(time.Hour)
-			settle(t, e, func(ctx context.Context) error {
-				return e.svc.UnanswerQuestion(ctx, httpdQuestion(t, e).ID, "qa@example.com")
-			})
+			id := httpdQuestion(t, e).ID
+			settle(t, e, func(ctx context.Context) error { return e.svc.UnanswerQuestion(ctx, id, "qa@example.com") })
 		}, false},
 	} {
 		for _, pass := range []bool{true, false} {

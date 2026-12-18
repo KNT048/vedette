@@ -144,7 +144,9 @@ var linuxOSKeys = func() map[string]bool {
 }()
 
 // oldTierSkips says the (normalised) vendor and product are a Linux operating system.
-func oldTierSkips(vendor, product string) bool { return linuxOSKeys[productid.NormKey(vendor, product)] }
+func oldTierSkips(vendor, product string) bool {
+	return linuxOSKeys[productid.NormKey(vendor, product)]
+}
 
 // Products are the names of the products the scope's devices run, one string each and sorted: a catalogue product (its key), a name a CVE
 // record writes, a Windows release, a firmware line's model, an alias that matches a prefix. Never a distribution's package. feeds reads

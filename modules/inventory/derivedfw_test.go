@@ -1,10 +1,12 @@
 package inventory_test
 
 import (
+	"database/sql"
 	"net/netip"
 	"testing"
 
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/modules/inventory"
 )
 
 const (
@@ -82,5 +84,57 @@ func TestDerivedFirmwareIsNoSecondLine(t *testing.T) {
 	list, _ := shown(e, id)
 	if len(list) != 1 || list[0] != "integrated lights-out 4 firmware" {
 		t.Errorf("software %v, want the one line the page gave", list)
+	}
+}
+
+// A statement stored by a build that read no line from it (the phone's announcement before a device's own firmware was a line) is a
+// line once a build that reads it starts, without waiting for the device to speak again: the catalogue pass reads every device's
+// statement again (INV-58) and announces the device to findings. A second pass over the same catalogue moves nothing.
+func TestDerivedFirmwareOfAStoredStatementIsALineAfterAnUpdate(t *testing.T) {
+	e := newEnv(t)
+	announceFirmware(e, grandstreamMAC, "Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 1.0.4.152")
+	id := e.idByMAC(grandstreamMAC)
+	if err := e.svc.ReidentifyLines(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	// the box as an earlier build left it: the announcement stored, no line, the lines identified under another catalogue
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(e.ctx(), `DELETE FROM inv_software WHERE asset_id = ?`, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(e.ctx(), `UPDATE inv_catalogue_pass SET revision = 'an-older-catalogue'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_software WHERE asset_id = ?`, id); n != 0 {
+		t.Fatalf("%d lines left: the test proves nothing", n)
+	}
+	e.ev.reset()
+	if err := e.svc.ReidentifyLines(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	m, ok, err := e.svc.MatchInput(e.ctx(), id)
+	if err != nil || !ok {
+		t.Fatalf("%v %v", ok, err)
+	}
+	if len(m.Software) != 1 || m.Software[0].Product != "GXP1610 firmware" || m.Software[0].Version != "1.0.4.152" {
+		t.Errorf("software %+v, want the phone's firmware line", m.Software)
+	}
+	if sw := e.ev.named(inventory.EventSoftwareChanged); len(sw) != 1 || sw[0].Data.(inventory.AssetEvent).AssetID != id {
+		t.Errorf("software changed %+v, want one for the phone", sw)
+	}
+	e.ev.reset()
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.ctx(), `UPDATE inv_catalogue_pass SET revision = 'an-older-catalogue'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ReidentifyLines(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if sw := e.ev.named(inventory.EventSoftwareChanged); len(sw) != 0 {
+		t.Errorf("a pass with the line in place announced %+v", sw)
 	}
 }

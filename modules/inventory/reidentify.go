@@ -40,9 +40,11 @@ import (
 type identifier func(it SoftwareItem, source string) (lineIdentity, string)
 
 // identifyRules is the generation of the identification code (identify and core/productid's rules). Raise it with a change of that
-// code that can give a stored reading another product or train: the next start identifies the stored lines again, as after a change
-// of the catalogue's data. TestIdentifyRulesFollowTheIdentificationCode fails on any change of that code until the change is weighed.
-const identifyRules = "7"
+// code that can give a stored reading another product or train, or a stored statement a line it did not have (8: a device's own
+// firmware, productid.DeriveStatement): the next start identifies the stored lines again and reads every device's statement again,
+// as after a change of the catalogue's data. TestIdentifyRulesFollowTheIdentificationCode fails on any change of that code until the
+// change is weighed.
+const identifyRules = "8"
 
 // catalogueRevision is the revision of the product catalogue this build identifies with: a hash of the identification rules'
 // generation and of the catalogue files core/productid loads (products/*.json, curated.json, kev-products.json, network-os.json: its rows
@@ -222,7 +224,7 @@ func (s *Service) reidentifyStep(ctx context.Context, page int, run *passRun) (d
 	if !run.started {
 		run.started, run.fromStart = true, st.after == ""
 	}
-	ids, err := devicesWithSoftware(ctx, s.db.Reader(), st.after, page)
+	ids, err := devicesToIdentify(ctx, s.db.Reader(), st.after, page)
 	if err != nil {
 		return false, err
 	}
@@ -258,27 +260,63 @@ func (s *Service) reidentifyStep(ctx context.Context, page int, run *passRun) (d
 	return false, s.db.Write(ctx, func(tx *sql.Tx) error { return s.savePass(ctx, tx, st) })
 }
 
-// reidentifyDevice identifies one device's lines again when something of it moves, and stores the pass as done up to it.
+// reidentifyDevice identifies one device's lines again when something of it moves, and stores the pass as done up to it. A device
+// that states an OS or firmware (its SNMP answer, its announcements, a person's OS) has that statement read again by this build
+// (syncStatedOS): a reader of this build may give a statement an earlier one stored a line it did not have, or none (a device's own
+// firmware no row read before, productid.DeriveStatement), and the device may not speak again for a long time.
 func (s *Service) reidentifyDevice(ctx context.Context, id string, st passState) error {
 	sw, err := deviceSoftware(ctx, s.db.Reader(), id)
 	if err != nil {
 		return err
 	}
-	if !s.planIdentities(sw).changes() { // most devices: read, nothing to write
-		return nil
+	if s.planIdentities(sw).changes() {
+		st.after = id
+		return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+			if err := s.reidentifyDeviceTx(ctx, tx, o, id); err != nil { // its announcement settles the stated OS too (RecomputeAsset)
+				return err
+			}
+			return s.savePass(ctx, tx, st)
+		})
+	}
+	stated, err := statesOS(ctx, s.db.Reader(), id)
+	if err != nil || !stated { // most devices: read, nothing to write
+		return err
 	}
 	st.after = id
 	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		if err := s.reidentifyDeviceTx(ctx, tx, o, id); err != nil {
+		moved, err := s.syncStatedOS(ctx, tx, id, s.now())
+		if err != nil {
 			return err
+		}
+		if moved {
+			if err := s.auditTx(ctx, tx, systemActor, "inventory.software_sync", deviceName(ctx, tx, id),
+				"product catalogue update: the OS or firmware the device states read again"); err != nil {
+				return err
+			}
+			o.add(EventSoftwareChanged, AssetEvent{AssetID: id}) // findings matches the device again on it
 		}
 		return s.savePass(ctx, tx, st)
 	})
 }
 
-// devicesWithSoftware lists, in id order, at most n devices after id after that hold a software line.
-func devicesWithSoftware(ctx context.Context, q querier, after string, n int) ([]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT asset_id FROM inv_software WHERE asset_id > ? ORDER BY asset_id LIMIT ?`, after, n)
+// statedSources are the sources of an "os" observation syncStatedOS reads (osFromAt, readAnnounced, manualOS).
+const statedSources = `('snmp', 'passive', 'manual')`
+
+// statesOS says whether the device has an "os" observation syncStatedOS reads.
+func statesOS(ctx context.Context, q querier, id string) (bool, error) {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source IN `+statedSources+`)`,
+		id).Scan(&n); err != nil {
+		return false, fmt.Errorf("inventory: read the device's stated OS: %w", err)
+	}
+	return n == 1, nil
+}
+
+// devicesToIdentify lists, in id order, at most n devices after id after that hold a software line or state an OS (statesOS).
+func devicesToIdentify(ctx context.Context, q querier, after string, n int) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT asset_id FROM inv_software WHERE asset_id > ?1
+		UNION SELECT asset_id FROM inv_observation WHERE asset_id > ?1 AND field = 'os' AND source IN `+statedSources+`
+		ORDER BY asset_id LIMIT ?2`, after, n)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: list devices with software: %w", err)
 	}

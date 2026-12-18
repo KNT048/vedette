@@ -226,7 +226,10 @@ detail is in its doc comment.
   one the lines were identified under (`inv_catalogue_pass`), the job `catalogue-reidentify` identifies every reading again in the
   background and moves it through the write path (`reidentify.go`): a line whose readings all moved is renamed in place (its id
   stays), every touched line is settled, and each changed device gets `inventory.software.changed` (findings matches the whole
-  device on it). A reading that keeps no item follows its line. The pass is resumable and changes nothing when nothing moved.
+  device on it). A reading that keeps no item follows its line. The pass also reads again the OS or firmware every device states
+  (its SNMP answer, its announcements, a person's OS: `syncStatedOS`), as the write path would read it now, so a statement an earlier
+  build stored without a line gets one without waiting for the device to speak again. The pass is resumable and changes nothing when
+  nothing moved.
 - **INV-50** `SoftwareLine` is the one read model of a device's software: the device page reads it, and other modules get it
   through `cmd/vedette/wiring.go`, never from the readings.
 - **INV-24** Agent readings (osquery, Wazuh) not reported again for 30 days are deleted (the job counts only while inventory and

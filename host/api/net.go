@@ -97,7 +97,15 @@ const (
 	SpanBlockConfigured     = "configured"      // its systemd-networkd file gives it an address, DHCP, a gateway, routes or VLANs
 	SpanBlockNetworkManager = "network_manager" // NetworkManager runs: the host does not set cards it may manage
 	SpanBlockNoNetworkd     = "no_networkd"     // systemd-networkd does not run (ifupdown): the host's file would do nothing
+	// A newer host no longer sends network_manager or no_networkd: it sets the card through whichever tool owns it (NetSpanOS.Owner).
+	SpanBlockRoleVM        = "role_vm"        // a virtual machine definition uses the card (libvirt)
+	SpanBlockRoleContainer = "role_container" // a container network is built on the card (macvlan or ipvlan parent)
 )
+
+// SpanBlockAnywayAllowed says whether a person may choose a card with this block anyway (NetSpanArgs.Anyway).
+func SpanBlockAnywayAllowed(block string) bool {
+	return block == SpanBlockRoleVM || block == SpanBlockRoleContainer
+}
 
 // NetMgmt is the management part of the running configuration, as the host wrote it.
 type NetMgmt struct {
@@ -162,23 +170,70 @@ type NetState struct {
 	// Unmanaged says why the host cannot change the box's network (net.apply would be refused with net_backend_unsupported);
 	// null when it can. An older host does not send it.
 	Unmanaged *NetUnmanaged `json:"unmanaged"`
+	// SpanVia is the command that sets the SPAN card: NetSpanViaSpan (net.span, through the card's owner) or NetSpanViaApply (net.apply,
+	// in the netplan the host writes: its own 90-vedette.yaml or the installer's hand-over exists). It is not the same as Unmanaged: a
+	// box with netplan installed and empty netplan directories has Unmanaged null and is still set by net.span. An older host does not
+	// send it; the reader then takes Unmanaged == null as net.apply.
+	SpanVia string `json:"span_via"`
 	// SpanOS is how the host's own upkeep of the SPAN file stands on a box whose network the host does not manage (the file the host
 	// puts back when a reinstall removes it); null on a box the host manages, and before its first look. An older host does not send it.
 	SpanOS *NetSpanOS `json:"span_os"`
+	// Consent is the box's agreement that the host sets the network cards Vedette uses, including files it did not write; null when
+	// there is none (then the host writes only its own systemd-networkd SPAN file). An older host does not send it.
+	Consent *NetConsent `json:"consent"`
 }
+
+// NetConsent is how and when the box agreed that the host keeps its network cards set (NetState.Consent).
+type NetConsent struct {
+	// V is the version of what was agreed; a release that widens it asks again.
+	V int `json:"v"`
+	// Via is NetConsentInstall or NetConsentUpdate.
+	Via string `json:"via"`
+	// At is when it was recorded (RFC 3339).
+	At string `json:"at"`
+	// Noticed is whether core has told the box's people about it (a consent by update shows a notice once).
+	Noticed bool `json:"noticed"`
+}
+
+// NetConsent sources (NetConsent.Via).
+const (
+	NetConsentInstall = "install" // the installer showed what the host does before it touched the network
+	NetConsentUpdate  = "update"  // an earlier release ran on this box; the update brought the behaviour, with a notice in the app
+)
 
 // NetSpanOS is the state of the SPAN setting the host keeps in step with the card a person chose (NetState.SpanOS).
 type NetSpanOS struct {
 	// Status is one of the NetSpanOS* values.
 	Status string `json:"status"`
-	// Reason says more for blocked ("edited", "newer_file", "not_applied", or a SpanBlock* code); empty otherwise.
+	// Reason says more for blocked (one of the NetSpanReason* values, "edited", "newer_file", "not_applied", or a SpanBlock* code);
+	// empty otherwise.
 	Reason string `json:"reason"`
 	// Since is when Status last changed (RFC 3339).
 	Since string `json:"since"`
 	// Card and MAC are the card the setting is kept for and its address; empty while none.
 	Card string `json:"card"`
 	MAC  string `json:"mac"`
+	// Owner is the tool that configures the card, one of the NetSpanOwner* values; empty while none or from an older host.
+	Owner string `json:"owner,omitempty"`
 }
+
+// Who configures the SPAN card (NetSpanOS.Owner): the host writes its setting for that tool.
+const (
+	NetSpanOwnerNetworkd = "networkd" // systemd-networkd (directly or through netplan): the host's .network file
+	NetSpanOwnerNM       = "nm"       // NetworkManager: the host's connection profile
+	NetSpanOwnerNone     = "none"     // no tool configures it: the host's udev rule keeps it up with no address
+)
+
+// Reasons of a blocked NetSpanOS besides the SpanBlock* codes.
+const (
+	NetSpanReasonConsent         = "consent"          // the box has not agreed that the host changes settings it did not write
+	NetSpanReasonNoReference     = "no_reference"     // no default route on another card yet: the host waits for the box's own connection
+	NetSpanReasonNeedsChoice     = "needs_choice"     // the card was restored from the saved setting; a person must choose it before this owner is set
+	NetSpanReasonOwnerUnknown    = "owner_unknown"    // the tool that owns the card could not be read
+	NetSpanReasonNoHWAddress     = "no_hw_address"    // the card has no readable burned-in address, or its address was changed
+	NetSpanReasonRuleIneffective = "rule_ineffective" // the host's udev rule is in place but the card still is not up without an address
+	NetSpanReasonManagement      = "management"       // the card is, or was, the box's own connection
+)
 
 // NetSpanOS statuses (NetSpanOS.Status).
 const (
@@ -189,6 +244,7 @@ const (
 	NetSpanOSBlocked     = "blocked"      // the host may not or could not put it back (Reason says why)
 	NetSpanOSContested   = "contested"    // something removes the file again and again: the host stopped until the card is chosen again
 	NetSpanOSHasAddress  = "has_address"  // the file is in place, but the card holds an address
+	NetSpanOSReleased    = "released"     // a person chose Stop managing: the host removed its settings and keeps nothing for the card
 )
 
 // Why the host cannot change the box's network (NetUnmanaged.Reason).
@@ -196,6 +252,12 @@ const (
 	NetUnmanagedNoNetplan      = "no_netplan"      // netplan is not installed (ifupdown, NetworkManager without netplan)
 	NetUnmanagedForeignNetplan = "foreign_netplan" // netplan holds files that are not the host's: the installer did not hand it over
 	NetUnmanagedUnreadable     = "unreadable"      // a netplan directory or the host's own file is not plain
+)
+
+// NetState.SpanVia values.
+const (
+	NetSpanViaSpan  = "net.span"
+	NetSpanViaApply = "net.apply"
 )
 
 // MaxNetUnmanagedFiles bounds NetUnmanaged.Files.
@@ -217,6 +279,9 @@ const (
 	// CmdNetSpan sets the SPAN card of a box whose network the installer did not hand over (state/net.unmanaged set): one
 	// systemd-networkd file of the host's own that brings the card up with no address, never a change of the management card.
 	CmdNetSpan = "net.span"
+	// CmdNetRelease (Stop managing) removes every setting the host wrote for the SPAN card, puts back what it replaced, and forgets
+	// the card (NetSpanOS status released) until net.span chooses one again.
+	CmdNetRelease = "net.release"
 	// CmdNetNTP sets only the NTP servers (chrony), on any box: it needs no netplan and no management configuration.
 	CmdNetNTP = "net.ntp"
 )
@@ -275,6 +340,11 @@ type NetApplyArgs struct {
 // NetSpanArgs are the args of net.span: the card, or null for none.
 type NetSpanArgs struct {
 	Iface *string `json:"iface"`
+	// Proposal is set by core when it restores the card saved in its own settings, not a person's choice: the host then sets the
+	// card only through its own systemd-networkd file and answers span_needs_choice for any other owner.
+	Proposal bool `json:"proposal,omitempty"`
+	// Anyway is a person's choice of a card whose block SpanBlockAnywayAllowed accepts.
+	Anyway bool `json:"anyway,omitempty"`
 }
 
 // Codes of net.span besides span_not_physical and span_has_address.
@@ -283,6 +353,7 @@ const (
 	CodeSpanBackendUnsupported = "span_backend_unsupported" // 412: NetworkManager runs, systemd-networkd does not, or the host's file is not plain
 	CodeSpanNetworkManaged     = "span_network_managed"     // 412: the host manages the network: the SPAN card goes with net.apply
 	CodeSpanNotApplied         = "span_not_applied"         // run failure: networkctl did not take the change, or the management card moved; undone
+	CodeSpanNeedsChoice        = "span_needs_choice"        // 412: a proposal for a card another tool owns: a person must choose it
 )
 
 // NetNTPArgs are the args of net.ntp: up to four IPv4 addresses or names added to the distribution's own chrony sources; empty

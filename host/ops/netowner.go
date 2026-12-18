@@ -1,0 +1,243 @@
+package ops
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/knt048/vedette/host/api"
+)
+
+// Who configures a card (spec 3). Read per card at every look; the first hit wins:
+//  1. NetworkManager runs and nmcli lists the card with a state other than unmanaged: nm. An nmcli that fails, times out or is cut
+//     short while NetworkManager runs is owner_unknown, never "not listed".
+//  2. systemd-networkd runs and its record of the link names a .network file (the host's companion file does not count): networkd.
+//  3. A listed ifupdown stanza (or anything the read-only scan cannot rule out): blocked, configured. This is looked at before the
+//     next step, so a card a stanza lists is never taken for one nobody configures.
+//  4. networkd runs and has the link as unmanaged with no file: networkd (the host's own file sets it, as before). networkd running
+//     with no record of the link (not settled yet) is blocked, configured.
+//  5. Nothing claims the card: none (the udev rule).
+
+// ownerView is the answer: Kind is one of the api.NetSpanOwner* values, or Block says why no owner can be named. NM is the state of
+// the look at NetworkManager when it was made.
+type ownerView struct {
+	Kind  string
+	Block string
+	NM    nmState
+}
+
+// ownerLook answers for several cards from one read of NetworkManager (one nmcli command per look).
+type ownerLook struct {
+	o        *Ops
+	ctx      context.Context //nolint:containedctx // one look of the SPAN upkeep, bounded by its caller
+	nmRuns   *bool
+	nmRead   bool
+	nm       nmState
+	nmErr    error
+	maxStale time.Duration
+}
+
+func (o *Ops) newOwnerLook(ctx context.Context) *ownerLook { return &ownerLook{o: o, ctx: ctx} }
+
+func (l *ownerLook) runsNM() bool {
+	if l.nmRuns == nil {
+		v := l.o.processRuns("NetworkManager")
+		l.nmRuns = &v
+	}
+	return *l.nmRuns
+}
+
+// readNM is the one read of NetworkManager of this look; for GET net a recent answer (nmCache) is reused.
+func (l *ownerLook) readNM() (nmState, error) {
+	if !l.nmRead {
+		l.nmRead = true
+		if l.maxStale > 0 {
+			l.nm, l.nmErr = l.o.cachedNM(l.ctx, l.maxStale)
+		} else {
+			l.nm, l.nmErr = l.o.readNM(l.ctx)
+		}
+	}
+	return l.nm, l.nmErr
+}
+
+// nmCache keeps the last read of NetworkManager for the state reader.
+type nmCache struct {
+	mu  sync.Mutex
+	at  time.Time
+	st  nmState
+	err error
+}
+
+func (o *Ops) cachedNM(ctx context.Context, maxAge time.Duration) (nmState, error) {
+	o.nmMemo.mu.Lock()
+	defer o.nmMemo.mu.Unlock()
+	if now := o.d.Now(); !o.nmMemo.at.IsZero() && now.Sub(o.nmMemo.at) < maxAge && now.Sub(o.nmMemo.at) >= 0 {
+		return o.nmMemo.st, o.nmMemo.err
+	}
+	st, err := o.readNM(ctx)
+	o.nmMemo.at, o.nmMemo.st, o.nmMemo.err = o.d.Now(), st, err
+	return st, err
+}
+
+// forgetOwners drops what the state reader remembers (after the host changed a card).
+func (o *Ops) forgetOwners() {
+	o.nmMemo.mu.Lock()
+	o.nmMemo.at = time.Time{}
+	o.nmMemo.mu.Unlock()
+	o.roleMemo.mu.Lock()
+	o.roleMemo.at = time.Time{}
+	o.roleMemo.mu.Unlock()
+}
+
+func (l *ownerLook) detect(h HostIface) ownerView {
+	o := l.o
+	if l.runsNM() {
+		st, err := l.readNM()
+		if err != nil {
+			return ownerView{Block: api.NetSpanReasonOwnerUnknown}
+		}
+		if st.managed(h.Name) {
+			return ownerView{Kind: api.NetSpanOwnerNM, NM: st}
+		}
+	}
+	link := o.networkdLink(h)
+	running := o.networkdRuns()
+	if running && len(link.Files) > 0 {
+		return ownerView{Kind: api.NetSpanOwnerNetworkd}
+	}
+	if lst, err := o.scanIfupdown(h.Name); err != nil || lst.Listed {
+		return ownerView{Block: api.SpanBlockConfigured}
+	}
+	if running {
+		if !link.Known {
+			return ownerView{Block: api.SpanBlockConfigured} // networkd has not settled on the link
+		}
+		// networkd runs and no file matches the card: the host's own .network file is what sets it (the shipped behaviour,
+		// measured silent at boot); the udev rule is only for a box where no tool would read that file.
+		return ownerView{Kind: api.NetSpanOwnerNetworkd}
+	}
+	return ownerView{Kind: api.NetSpanOwnerNone}
+}
+
+// networkdLinkInfo is networkd's record of one link (/run/systemd/netif/links/<index>, which systemd calls private: only keys
+// written since v2xx are read). Known is false when the record is missing, unreadable or names neither a file nor the unmanaged
+// state. Files are the .network file and drop-ins it names, without the host's own companion file.
+type networkdLinkInfo struct {
+	Admin string
+	Files []string
+	Known bool
+}
+
+const ownerCompanionFile = "04-vedette-span-unmanaged.network"
+
+func (o *Ops) networkdLink(h HostIface) networkdLinkInfo {
+	var out networkdLinkInfo
+	if h.Index <= 0 {
+		return out
+	}
+	r, err := os.OpenRoot(o.path("run/systemd/netif/links"))
+	if err != nil {
+		return out
+	}
+	defer func() { _ = r.Close() }()
+	b, st := readNoFollow(r, strconv.Itoa(h.Index), maxLinkState)
+	if st != fileOK {
+		return out
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch k {
+		case "ADMIN_STATE":
+			out.Admin = v
+		case "NETWORK_FILE":
+			out.Files = append(out.Files, v)
+		case "NETWORK_FILE_DROPINS", "NETWORK_FILE_DROP_INS":
+			out.Files = append(out.Files, strings.Fields(strings.Trim(v, `"`))...)
+		}
+	}
+	var kept []string
+	for _, f := range out.Files {
+		if !strings.HasSuffix(f, "/"+ownerCompanionFile) {
+			kept = append(kept, f)
+		}
+	}
+	out.Files = kept
+	out.Known = len(kept) > 0 || out.Admin == "unmanaged"
+	return out
+}
+
+// spanEffective is whether the card shows what the host wants of it: link UP, IPv6 off on it and no address at all.
+func (o *Ops) spanEffective(card string) bool {
+	return o.checkUdevEffect(card) == nil
+}
+
+// udevRuleFor says whether the host's rule file holds the rule for mac (compared with what the applier renders).
+func (o *Ops) udevRuleFor(mac string) bool {
+	cur, st := o.readNoFollowIn(udevDir, udevName, maxUdevFile)
+	return st == fileOK && bytes.Equal(cur, renderUdevRules([]string{mac}))
+}
+
+// spanNeed is what one look found to do for a card (need) or why the host may not touch it (blocked).
+type spanNeed struct {
+	Need    string // "" nothing; absent, renamed, edited, inactive, companion
+	Blocked string
+	SF      spanFile
+	NMTick  nmTick
+}
+
+// needOf reads, without writing, what differs between the box and the intent for the card, for the owner in view.
+func (o *Ops) needOf(ctx context.Context, view ownerView, card, mac string, consent bool) spanNeed {
+	switch view.Kind {
+	case api.NetSpanOwnerNM:
+		t, err := o.tickNM(ctx, view.NM, card, mac)
+		switch {
+		case err != nil:
+			return spanNeed{Blocked: api.NetSpanReasonOwnerUnknown}
+		case t == nmTickNothing:
+			return spanNeed{}
+		case t == nmTickReapply:
+			return spanNeed{Need: "absent", NMTick: t}
+		case t == nmTickUp:
+			// A profile called vedette-span that is not the host's is never touched (an administrator's own).
+			w, err := o.nmOwnership(ctx, mac)
+			switch {
+			case err != nil:
+				return spanNeed{Blocked: api.NetSpanReasonOwnerUnknown}
+			case w == nmProfileForeign:
+				return spanNeed{Blocked: api.SpanBlockConfigured}
+			}
+			return spanNeed{Need: "inactive", NMTick: t}
+		}
+		return spanNeed{Need: "companion", NMTick: t}
+	case api.NetSpanOwnerNone:
+		eff := o.spanEffective(card)
+		switch {
+		case o.udevRuleFor(mac) && eff:
+			return spanNeed{}
+		case o.udevRuleFor(mac):
+			return spanNeed{Blocked: api.NetSpanReasonRuleIneffective}
+		}
+		return spanNeed{Need: "absent"}
+	}
+	sf, st := o.readSpanNetwork()
+	switch {
+	case st == fileBroken && sf.Newer > 0:
+		return spanNeed{Blocked: spanReasonNewer, SF: sf}
+	case st == fileBroken && consent && len(sf.Raw) > 0:
+		return spanNeed{Need: "edited", SF: sf}
+	case st == fileBroken:
+		return spanNeed{Blocked: spanReasonEdited, SF: sf}
+	case st == fileOK && sf.Card == card:
+		return spanNeed{SF: sf}
+	case st == fileOK:
+		return spanNeed{Need: "renamed", SF: sf}
+	}
+	return spanNeed{Need: "absent", SF: sf}
+}

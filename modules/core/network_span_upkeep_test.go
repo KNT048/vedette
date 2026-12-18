@@ -23,6 +23,9 @@ import (
 const spanNetFile = "etc/systemd/network/05-vedette-span.network"
 
 // unmanaged makes the box one whose network is set outside Vedette, with systemd-networkd running and no file for the cards.
+// handedOver makes the box one the installer handed the network over on (the host sets the SPAN card with net.apply).
+func (e *netEnv) handedOver() { e.m.WriteRoot("var/lib/vedette-install/netplan-handover", "") }
+
 func (e *netEnv) unmanaged() {
 	e.m.WriteRoot("etc/netplan/00-installer-config.yaml", "network: {version: 2}\n")
 	e.m.WriteRoot("proc/412/comm", "systemd-network\n")
@@ -339,6 +342,7 @@ func TestNetworkSpanUpkeepNeverActs(t *testing.T) {
 	t.Run("a box the host manages", func(t *testing.T) {
 		t.Parallel()
 		e := newNetEnv(t, netOpts{})
+		e.handedOver()
 		e.saveSpan(true, "eth1")
 		e.tick()
 		e.tick()
@@ -578,6 +582,7 @@ func TestNetworkSpanReapply(t *testing.T) {
 	}
 	// A box the host manages has nothing to set up here.
 	m := newNetEnv(t, netOpts{})
+	m.handedOver()
 	m.saveSpan(true, "eth1")
 	wantStatus(t, m.admin.post("/core/network/span/reapply", nil), 409, "span_network_managed")
 }

@@ -33,6 +33,10 @@ const (
 	binChronyc = "chronyc"
 	// binNetworkctl is systemd-networkd's networkctl (net.span): exactly "reload" and "reconfigure <card>".
 	binNetworkctl = "networkctl"
+	// binNmcli is NetworkManager's nmcli (the SPAN card on a NetworkManager box): seven literal command lines, validateNmcli.
+	binNmcli = "nmcli"
+	// binUdevadm is udev's udevadm (the SPAN card no tool configures): "control --reload" and one "trigger" by a card's address.
+	binUdevadm = "udevadm"
 	// binIP is iproute2's ip (slice 3-5): the decoy links and, through "ip netns exec", the sysctl
 	// and nft of the honeypot namespace. sysctl and nft have no entries of their own.
 	binIP = "ip" // a reviewed exception of the network-literal guard in modules/host (FORBID-2): a binary name
@@ -53,6 +57,8 @@ var prodPaths = map[string]string{
 	binNetplan:     "/usr/sbin/netplan",
 	binChronyc:     "/usr/bin/chronyc",
 	binNetworkctl:  "/usr/bin/networkctl",
+	binNmcli:       "/usr/bin/nmcli",
+	binUdevadm:     "/usr/bin/udevadm",
 	binIP:          "/usr/sbin/ip",
 	binPodman:      "/usr/bin/podman",
 	binIptables:    "/usr/sbin/iptables", // Ubuntu 24.04 and 26.04, Debian 13: the alternatives link, nft or legacy flavour
@@ -227,6 +233,31 @@ func validateNetworkctl(args []string) error {
 	return errors.New("not one of the fixed networkctl command lines")
 }
 
+// validateNmcli accepts exactly the seven command lines of the SPAN card on NetworkManager (netnm.go): no variable part, so no
+// other profile name, option or verb ("modify" among them) can reach nmcli.
+func validateNmcli(args []string) error {
+	for _, a := range nmcliArgv {
+		if slices.Equal(args, a) {
+			return nil
+		}
+	}
+	return errors.New("not one of the fixed nmcli command lines")
+}
+
+// validateUdevadm accepts "control --reload" and "trigger --action=add --subsystem-match=net --attr-match=address=<mac>", with
+// <mac> six lower-case hex pairs (validMAC): no glob, no upper case, no other match key.
+func validateUdevadm(args []string) error {
+	if slices.Equal(args, argsUdevReload) {
+		return nil
+	}
+	if len(args) == 4 && slices.Equal(args[:3], argsUdevTriggerHead) {
+		if mac, ok := strings.CutPrefix(args[3], "--attr-match=address="); ok && validMAC(mac) {
+			return nil
+		}
+	}
+	return errors.New("not one of the fixed udevadm command lines")
+}
+
 // validateNetplanGenerate accepts exactly "generate --root-dir <dir>"; CI tests only.
 func validateNetplanGenerate(args []string) error {
 	if len(args) != 3 || args[0] != "generate" || args[1] != "--root-dir" {
@@ -261,6 +292,8 @@ func hostBinaries(stateDir, coreUnit string, paths map[string]string, streamLimi
 		{Name: binNetplan, Path: p(binNetplan), Validate: validateNetplan},
 		{Name: binChronyc, Path: p(binChronyc), Validate: validateChronyc},
 		{Name: binNetworkctl, Path: p(binNetworkctl), Validate: validateNetworkctl, MaxOutput: 1 << 16},
+		{Name: binNmcli, Path: p(binNmcli), Validate: validateNmcli, MaxOutput: 1 << 16},
+		{Name: binUdevadm, Path: p(binUdevadm), Validate: validateUdevadm, MaxOutput: 1 << 16},
 		{Name: binIP, Path: p(binIP), Validate: validateIP, MaxOutput: 1 << 20},
 		{Name: binPodman, Path: p(binPodman), Validate: validatePodmanIn(stateDir), MaxOutput: maxInspectOutput},
 		{Name: binIptables, Path: p(binIptables), Validate: validateIptables, MaxOutput: 1 << 20},

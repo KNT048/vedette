@@ -1,8 +1,13 @@
 package findings
 
 import (
+	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 // catalogueOnly is a CVE on no exploited list: only the catalogue holds it, with NVD's ranges.
@@ -124,6 +129,45 @@ func TestMatchPass_ScopeAndIndex(t *testing.T) {
 	got := newMatchSet([]Vuln{kev, other, own}).forDevice(a)
 	if len(got) != 2 || got[0].CVE != kev.CVE || got[1].CVE != own.CVE {
 		t.Errorf("forDevice %v", vulnCVEs(got))
+	}
+}
+
+// What feeds keeps older CVEs for (Reach): the scope names the products the devices run, never a package (a package a device gains asks
+// for no new read of the lists), and the Windows rows of an older CVE are kept only for the releases the devices run.
+func TestMatchScope_ProductsAndKeepOld(t *testing.T) {
+	t.Parallel()
+	sc := NewMatchScope([]Asset{fortigate(), winPC(22631, false, "4460", "x64")}, nil)
+	before := sc.Products()
+	sc.Packages = append(sc.Packages, DistroPackage{Distro: "debian", Release: "12", Package: "curl"})
+	if got := sc.Products(); !slices.Equal(got, before) {
+		t.Errorf("a package changed the product names: %v then %v", before, got)
+	}
+	if !slices.Contains(before, productid.NormKey("fortinet", "fortios")) || !slices.Contains(before, "windows:windows_11_23h2") {
+		t.Errorf("product names %v", before)
+	}
+	if !sc.Keep("microsoft", "windows_11_24h2", false) || sc.KeepOld("microsoft", "windows_11_24h2", false) {
+		t.Errorf("Keep and KeepOld on a release the devices do not run: %v %v", sc.Keep("microsoft", "windows_11_24h2", false), sc.KeepOld("microsoft", "windows_11_24h2", false))
+	}
+	if !sc.KeepOld("microsoft", "windows_11_23h2", false) || !sc.KeepOld("fortinet", "fortios", false) || sc.KeepOld("apache", "http_server", false) {
+		t.Error("KeepOld drops a product the devices run, or keeps another")
+	}
+}
+
+// A pass that counted every device hands feeds what it read (Reach): the CVEs of its match set and the products of the devices, and
+// KeepOld says a range's product is one of them.
+func TestMatchPass_ACompletePassHandsFeedsWhatItReached(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	var got []Reach
+	e.svc.cfg.Reached = func(r Reach) { got = append(got, r) }
+	e.inv.match = map[string]Asset{"a-1": fortigate()}
+	e.feeds.vulns = []Vuln{catalogueOnly("CVE-2026-100001", "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*", "7.2.0", "7.2.9")}
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !slices.Equal(got[0].CVEs, []string{"CVE-2026-100001"}) || !got[0].Keep("fortinet", "fortios", false) || got[0].Keep("apache", "http_server", false) ||
+		!slices.Contains(got[0].Products, productid.NormKey("fortinet", "fortios")) {
+		t.Fatalf("reach %+v", got)
 	}
 }
 
@@ -466,5 +510,54 @@ func TestMatchPass_AnUnchangedDeviceIsMatchedOnce(t *testing.T) {
 	}
 	if n := e.svc.rematched.Load(); n != 0 {
 		t.Errorf("%d writes matched again a device that did not change", n)
+	}
+}
+
+// The coverage says the older CVEs are loading while feeds says its first fill is owed or under way; it is read when asked, never stored
+// with a pass's counts.
+func TestCoverage_SaysWhenTheOlderCVEsAreStillLoading(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	loading := true
+	e.svc.cfg.OlderLoading = func(context.Context) bool { return loading }
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c, ok, err := e.svc.Coverage(t.Context())
+	if err != nil || !ok || !c.OlderLoading {
+		t.Fatalf("coverage while loading: %+v %v %v", c, ok, err)
+	}
+	loading = false
+	if c, _, err = e.svc.Coverage(t.Context()); err != nil || c.OlderLoading {
+		t.Fatalf("coverage after the fill: %+v %v", c, err)
+	}
+}
+
+// The older CVEs feeds keeps for the devices' software leave out the Linux operating systems: the kernel and the distributions list
+// thousands of CVEs of other software beside their own, a distribution's package is judged by the distribution's data, and the upstream
+// ranges of a kernel decide nothing on a distribution's build. Keep (the match set) still reads their in-window entries.
+func TestMatchScope_KeepOldLeavesOutTheLinuxOperatingSystems(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "a-lx", Name: "host", Software: []Software{
+		{ID: "s-k", Display: "Linux kernel", Vendor: "linux", Product: "linux_kernel", Version: "5.10.0", CPE: "cpe:2.3:o:linux:linux_kernel:5.10.0:*:*:*:*:*:*:*", Source: "agent"},
+		{ID: "s-d", Display: "Debian", Vendor: "debian", Product: "debian_linux", Version: "12", CPE: "cpe:2.3:o:debian:debian_linux:12:*:*:*:*:*:*:*", Source: "agent"},
+		{ID: "s-f", Display: "FortiOS", Vendor: "Fortinet", Product: "FortiOS", Version: "7.2.5", CPE: "cpe:2.3:o:fortinet:fortios:7.2.5:*:*:*:*:*:*:*", Source: "snmp"},
+	}}
+	sc := NewMatchScope([]Asset{a}, nil)
+	for _, p := range [][2]string{{"linux", "linux_kernel"}, {"linux", "linux"}, {"debian", "debian_linux"}} {
+		if sc.KeepOld(p[0], p[1], false) {
+			t.Errorf("KeepOld keeps %s:%s", p[0], p[1])
+		}
+	}
+	if !sc.Keep("linux", "linux_kernel", false) || !sc.Keep("debian", "debian_linux", false) {
+		t.Error("Keep lost the Linux operating systems for the match set")
+	}
+	if !sc.KeepOld("fortinet", "fortios", false) {
+		t.Error("KeepOld dropped a network system")
+	}
+	for _, n := range sc.Products() {
+		if strings.Contains(n, "linux") {
+			t.Errorf("a Linux operating system asks for a fill: %s", n)
+		}
 	}
 }

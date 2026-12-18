@@ -302,9 +302,9 @@ func (s *Service) loading(ctx context.Context, r sourceRow) bool {
 	var err error
 	switch r.ID {
 	case recentFeedID:
-		owed, err = s.st.recentOwed(ctx, r.URL)
+		owed, err = s.recentOwed(ctx, r.URL)
 	case cveOrgFeedID:
-		owed, err = s.st.recordsOwed(ctx, r.URL)
+		owed, err = s.recordsOwed(ctx, r.URL)
 	case redhatVEXFeedID:
 		owed = s.st.vexOwed(ctx, r) > 0
 	}

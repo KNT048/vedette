@@ -734,6 +734,16 @@ CREATE TABLE "feeds_distro_triage" (
 
 CREATE INDEX feeds_distro_triage_cve_idx ON feeds_distro_triage (cve);
 
+CREATE TABLE feeds_cve_old (
+    cve          TEXT NOT NULL PRIMARY KEY REFERENCES feeds_cve (cve) ON DELETE CASCADE,
+    last_reached TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE feeds_old_scope (
+    name      TEXT NOT NULL PRIMARY KEY CHECK (length(name) BETWEEN 1 AND 200),
+    filled_at TEXT NOT NULL
+) WITHOUT ROWID;
+
 -- module inventory
 
 CREATE TABLE inv_observation (

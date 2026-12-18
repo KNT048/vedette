@@ -205,7 +205,11 @@ func (mgmtHost) NetNTP(context.Context, []string, string, string) (api.Run, erro
 	return api.Run{}, nil
 }
 
-func (mgmtHost) NetSpan(context.Context, *string, string, string) (api.Run, error) {
+func (mgmtHost) NetSpan(context.Context, api.NetSpanArgs, string, string) (api.Run, error) {
+	return api.Run{}, nil
+}
+
+func (mgmtHost) NetRelease(context.Context, string, string) (api.Run, error) {
 	return api.Run{}, nil
 }
 

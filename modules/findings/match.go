@@ -198,6 +198,9 @@ type Asset struct {
 	// CatalogueProduct.key) and who said it: a finding opened through the AI's choice of one of them closes as that person's
 	// (identityRejectedBy); nil when none. Shared, never changed.
 	rejectedBy map[nameKey]map[string]string
+	// sharedGone tells a finding resting on a shared identification lost it to the feed, read from the same identities as the
+	// lines' products (withAIProducts); zero (never gone) when the match did not read them. Shared, never changed.
+	sharedGone sharedGone
 	// winList is the whole stored exploited list a Windows release row's build month is read from when
 	// the match gets only a part of it (Reconcile's backlog and recent writes); nil: the match's own list.
 	winList []Vuln

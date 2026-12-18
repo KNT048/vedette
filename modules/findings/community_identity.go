@@ -28,19 +28,25 @@ import (
 
 // sharedIdentityState is the identity feed held in memory: each name's product, by cleaned publisher and name.
 type sharedIdentityState struct {
-	mu sync.Mutex // SetIdentityFeed
-	by atomic.Pointer[map[nameKey]communityfeed.IdentityKey]
-	// loaded: core handed findings a verified feed, or said receiving is off, since the box started. Until then the index is empty
-	// for want of a download (a restart, a slow or failed fetch), not because the feed withdrew anything: nothing closes on it.
-	loaded atomic.Bool
+	mu   sync.Mutex // SetIdentityFeed
+	snap atomic.Pointer[sharedSnapshot]
 }
 
-// current is the names the feed gives a product, nil when none.
-func (st *sharedIdentityState) current() map[nameKey]communityfeed.IdentityKey {
-	if p := st.by.Load(); p != nil {
+// sharedSnapshot is one state of the identity feed, read whole: the names it gives a product, and loaded: core handed findings a
+// verified feed, or said receiving is off, since the box started. Until then the index is empty for want of a download (a restart, a
+// slow or failed fetch), not because the feed withdrew anything: nothing closes on it. The match reads both from the same snapshot as
+// the lines it builds (identities), so a feed that arrives in the middle of a pass never meets lines read before it.
+type sharedSnapshot struct {
+	by     map[nameKey]communityfeed.IdentityKey
+	loaded bool
+}
+
+// current is the feed's state now (empty and not loaded when none was set).
+func (st *sharedIdentityState) current() sharedSnapshot {
+	if p := st.snap.Load(); p != nil {
 		return *p
 	}
-	return nil
+	return sharedSnapshot{}
 }
 
 // sharedProduct is the product the identity feed gives line names (pub, name), as the match reads a chosen product: a CPE's names, a
@@ -91,7 +97,7 @@ func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []c
 	}
 	s.sharedIDs.mu.Lock()
 	defer s.sharedIDs.mu.Unlock()
-	old := s.sharedIDs.current()
+	old := s.sharedIDs.current().by
 	changed := map[nameKey]bool{}
 	for k, key := range next {
 		if o, ok := old[k]; !ok || o != key {
@@ -104,11 +110,12 @@ func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []c
 		}
 	}
 	if len(next) == 0 {
-		s.sharedIDs.by.Store(nil)
-	} else {
-		s.sharedIDs.by.Store(&next)
+		next = nil
 	}
-	s.sharedIDs.loaded.Store(true)
+	s.sharedIDs.snap.Store(&sharedSnapshot{by: next, loaded: true})
+	if len(changed) == 0 {
+		s.idCache.drop() // a feed that changes no name still turns loaded on: the kept identities say otherwise
+	}
 	if len(changed) > 0 {
 		s.idCache.drop() // after the store: a read of the identities from here on holds the new feed
 		s.cfg.Log.InfoContext(ctx, "findings: the shared identifications changed", "version", communityfeed.Clip(version, 40), "names", len(next),

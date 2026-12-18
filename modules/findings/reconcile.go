@@ -214,10 +214,6 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err != nil {
 		return res, err
 	}
-	sg, err := s.sharedGoneCheck(ctx)
-	if err != nil {
-		return res, err
-	}
 	for _, f := range existing {
 		k := lineKey(f.CVE, f.SoftwareID)
 		if seen[k] {
@@ -237,7 +233,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if !f.Detected && !stale {
 			continue
 		}
-		how := goneVia(a, lines, f, proofs, said.withdrawn[k], sg) // a safe check's proof or a person's confirmation holds against data alone (Transition)
+		how := goneVia(a, lines, f, proofs, said.withdrawn[k]) // a safe check's proof or a person's confirmation holds against data alone (Transition)
 		if !judged[f.CVE] && !stale && (f.held() == "" || how.via != ViaSoftwareRemoved && how.via != ViaNotInstalled) {
 			// a CVE this pass does not read decides nothing; a held finding still ends when its software goes from the device
 			continue
@@ -419,10 +415,11 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //     feed withdrew while it still calls the installed version affected (withdrawn: checkedDetections): shared_research_withdrawn, an
 //     exit that only undoes what the item did (the CVE is undecided again on the line). Before a version move: the withdrawal, not the
 //     move, is why it went;
-//   - a finding that rested on a shared identification (Evidence.Identity.Shared) whose product the line no longer takes (the identity
-//     feed withdrew it, or this box's own AI answered for the name): shared_research_withdrawn too, the same exit, with its own note;
+//   - a finding that rested on a shared identification (Evidence.Identity.Shared) whose product the line no longer takes because the
+//     loaded identity feed withdrew it and this box's own AI has not answered for the name (a.sharedGone): shared_research_withdrawn
+//     too, the same exit, with its own note; the box's own answer is data_corrected, judged by the closing gate;
 //   - anything else (range data changed, an answer about the platform): data_corrected.
-func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match, withdrawn bool, sg sharedGone) goneHow {
+func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match, withdrawn bool) goneHow {
 	l, ok := lines[f.SoftwareID]
 	if !ok {
 		for _, ni := range a.NotInstalled {
@@ -442,7 +439,7 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	if withdrawn && f.RangeOrigin == RangeAIRead && f.Evidence != nil && f.Evidence.Community {
 		return goneHow{via: ViaSharedWithdrawn}
 	}
-	if sg.gone(l.sw, f) {
+	if a.sharedGone.gone(l.sw, f) {
 		return goneHow{via: ViaSharedWithdrawn, identity: true}
 	}
 	cur, pkg := l.reading.Version, false
@@ -492,18 +489,6 @@ func (g sharedGone) gone(sw Software, f Finding) bool {
 	n := f.Evidence.Identity
 	_, own := g.own[nameKey{n.Publisher, n.Name}]
 	return !own
-}
-
-// sharedGoneCheck is this pass's sharedGone.
-func (s *Service) sharedGoneCheck(ctx context.Context) (sharedGone, error) {
-	if !s.sharedIDs.loaded.Load() {
-		return sharedGone{}, nil
-	}
-	ids, err := s.identities(ctx)
-	if err != nil {
-		return sharedGone{}, err
-	}
-	return sharedGone{loaded: true, own: ids.ai}, nil
 }
 
 // enteredBy is the person who entered the version of a line that is a person's entry ("" for a source's reading, or when not known).

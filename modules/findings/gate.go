@@ -516,8 +516,8 @@ const sharedWithdrawnNote = "The research other Vedette boxes shared was correct
 
 // sharedIdentityWithdrawnNote is the closing note of a finding that went away as shared_research_withdrawn because the shared
 // identification it rested on no longer applies (sharedGone).
-const sharedIdentityWithdrawnNote = "The identification another Vedette box shared for this software was withdrawn from the shared feed or " +
-	"replaced by this box's own AI answer, and nothing else on this box names its product. The CVE no longer applies to this line through it."
+const sharedIdentityWithdrawnNote = "The identification another Vedette box shared for this software was withdrawn from the shared feed, " +
+	"and nothing else on this box names its product. The CVE no longer applies to this line through it."
 
 // recheckTrigger is the closing gate's one look at finding f, which Vedette closed as data_corrected before the gate decided closes
 // (Evidence.Recheck), in a pass that reads its CVE: a pair still on a line of the device that the gate does not prove not affected

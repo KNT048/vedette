@@ -213,8 +213,7 @@ func TestSharedIdentity_NoFeedSinceStartWithdrawsNothing(t *testing.T) {
 		t.Fatalf("%d findings before, want 2", n)
 	}
 	// a restart: the index is empty and nothing was loaded yet
-	e.svc.sharedIDs.by.Store(nil)
-	e.svc.sharedIDs.loaded.Store(false)
+	e.svc.sharedIDs.snap.Store(nil)
 	e.svc.idCache.drop()
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
@@ -312,5 +311,34 @@ func TestSharedIdentity_ACoveredNameIsAskedLast(t *testing.T) {
 	runIdentify(t, e)
 	if asked := fi.asked(); len(asked) != 2 || asked[0] != "Zyxo Orbital Notes" || asked[1] != "Widget Studio 3.2.1 (x64)" {
 		t.Errorf("asked %v: want the name the feed covers last", asked)
+	}
+}
+
+// A device read before the first feed arrived (the pass reads every device first, the feed job runs at the same start) decides from its
+// own read: the feed loaded meanwhile does not make its lines' missing shared product look withdrawn.
+func TestSharedIdentity_ADeviceReadBeforeTheFeedIsNotWithdrawn(t *testing.T) {
+	t.Parallel()
+	e, _, _ := identityWorld(t)
+	e.svc.SetIdentityFeed(t.Context(), "2026.12.18", []communityfeed.FeedIdentity{widgetItem(widgetKey)})
+	var f Finding
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE asset_id = 'pc-01' AND cve = ?`, cveWidgetIn).Scan(&f.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.Evidence = &Evidence{Identity: &IdentityNote{Shared: true, Publisher: "acme software", Name: "widget studio", Vendor: "acme", Product: "widget_studio"}}
+	e.svc.sharedIDs.snap.Store(nil) // a restart
+	e.svc.idCache.drop()
+	a, ok, err := e.svc.cfg.Inventory.MatchInput(t.Context(), "pc-01")
+	if err != nil || !ok {
+		t.Fatalf("read: %v %v", ok, err)
+	}
+	e.svc.SetIdentityFeed(t.Context(), "2026.12.18", []communityfeed.FeedIdentity{widgetItem(widgetKey)}) // arrives mid-pass
+	for _, sw := range a.Software {
+		if a.sharedGone.gone(sw, f) {
+			t.Fatalf("line %q read before the feed counts as withdrawn", sw.Display)
+		}
+	}
+	b, _, err := e.svc.cfg.Inventory.MatchInput(t.Context(), "pc-01")
+	if err != nil || !b.sharedGone.loaded {
+		t.Fatalf("a read after the feed does not see it loaded: %v", err)
 	}
 }

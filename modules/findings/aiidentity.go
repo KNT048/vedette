@@ -218,6 +218,7 @@ type nameKey struct{ publisher, name string }
 type identities struct {
 	ai         map[nameKey]identityRow
 	shared     map[nameKey]communityfeed.IdentityKey
+	sharedOK   bool // the identity feed was loaded when these were read (sharedSnapshot.loaded)
 	rejected   map[nameKey]map[string]bool   // CatalogueProduct.key
 	rejectedBy map[nameKey]map[string]string // CatalogueProduct.key -> the person who rejected it
 	confirmed  map[string]confirmedRow       // a person's confirmation of a line's metadata identity, by line (confirmidentity.go)
@@ -248,7 +249,8 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 		return nil, fmt.Errorf("findings: reading identities: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := &identities{ai: map[nameKey]identityRow{}, shared: s.sharedIDs.current(), rejected: map[nameKey]map[string]bool{}, rejectedBy: map[nameKey]map[string]string{}}
+	snap := s.sharedIDs.current()
+	out := &identities{ai: map[nameKey]identityRow{}, shared: snap.by, sharedOK: snap.loaded, rejected: map[nameKey]map[string]bool{}, rejectedBy: map[nameKey]map[string]string{}}
 	for rows.Next() {
 		var r identityRow
 		var at string
@@ -321,6 +323,7 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 	if len(ids.rejectedBy) > 0 {
 		a.rejectedBy = ids.rejectedBy
 	}
+	a.sharedGone = sharedGone{loaded: ids.sharedOK, own: ids.ai}
 	if s.cfg.Makers == nil && len(ids.ai) == 0 && len(ids.shared) == 0 {
 		return nil
 	}

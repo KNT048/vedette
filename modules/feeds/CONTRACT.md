@@ -821,6 +821,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   not known), with one explicit row per train the advisory names: `affected` up to the train's
   release read through the product's `version_map` ("8u512" = 1.8.0_512), or `unaffected`; a train whose release the product's
   scheme does not read, or reads as another release line, gives no row (counted). `TestOpenJDKStatements`, `TestOpenJDKLinesPull`.
+  A line source may be marked `raise_only` (line-sources.json, `LineCover.RaiseOnly`): its statements can open a finding but never close or downgrade one. Findings keeps its affected rows and the fix release they name, and reads every fixed, not affected, outside-the-ranges, absent-convention or unlisted-line verdict of it as deciding nothing (findings M-13). Default false; no shipped source sets it yet.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

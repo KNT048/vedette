@@ -775,7 +775,7 @@
       "page_unreadable": "The vendor's page could not be read (it may need a browser, or it refused the box).",
       "needs_reading": "The vendor's advisory needs reading. With an AI model set up, Vedette reads it by itself; otherwise add one in Settings, AI.",
       "ai_unsure": "Your AI read the vendor's pages and couldn't tell, or its quote wasn't on the page.",
-      "ai_budget": "The AI reads it when its budget allows: today's automatic reads or this month's budget are used up.",
+      "ai_budget": "The AI reads it when its budget allows: today's automatic reads are used up or kept for identifying software and devices, or this month's budget is used up.",
       "identity_unproven": "Vedette cannot tie this software to a product the CVE records name.",
       "version_needed": "Vedette needs the exact version, build, edition, system or package release.",
       "pending_nvd": "Vedette decides it by itself once NVD lists them.",

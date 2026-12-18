@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -43,6 +44,13 @@ func (c deviceReader) State(ctx context.Context) (hold, ask bool) {
 	return true, st.Left > 0 && st.IdentifyLeft > 0 && !st.Paused
 }
 
+// ReportPending tells the ai module how many calls the reading of device texts still needs (AutoRead.Reserved).
+func (c deviceReader) ReportPending(calls int) {
+	if c.ai != nil {
+		c.ai.ReportIdentifyPending(ai.IdentifyDevices, calls)
+	}
+}
+
 func (c deviceReader) Read(ctx context.Context, items []inventory.TextAsk) ([]inventory.TextReading, error) {
 	xs := make([]ai.DeviceTextItem, len(items))
 	for i, it := range items {
@@ -53,6 +61,9 @@ func (c deviceReader) Read(ctx context.Context, items []inventory.TextAsk) ([]in
 		xs[i] = x
 	}
 	ans, err := c.ai.IdentifyDevices(ctx, "system", xs)
+	if errors.Is(err, ai.ErrDailyReads) {
+		return nil, fmt.Errorf("%w: %w", inventory.ErrReadsUsedUp, err) // its texts stay pending
+	}
 	if err != nil {
 		return nil, err
 	}

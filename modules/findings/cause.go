@@ -29,7 +29,7 @@ var PossibleCauses = []string{CauseVendorSilent, CausePageUnreadable, CauseNeeds
 type ReadState struct {
 	Ready         bool // a reading can run (the AI module on, a profile for explaining findings)
 	Auto          bool // it runs by itself after a match pass
-	BudgetReached bool // today's automatic reads or this month's tokens for background jobs are used up
+	BudgetReached bool // today's automatic reads are used up or kept for the identifications, or this month's tokens for background jobs are used up
 }
 
 // PossibleCause is the cause of one possible CVE (one of PossibleCauses), "" for an item that is not possible (settled from the

@@ -652,14 +652,22 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 		}
 		var n int64
 		for _, x := range srcs {
+			// The rejection counted against the tally row of the value the source applied, which may sit under another key than
+			// the one the person gave (an OS named by its name, applied as a catalogue line): that row carries the same stamp.
+			var stamp string
+			if err := tx.QueryRowContext(ctx, `SELECT rejected_at FROM inv_identity_rejected WHERE asset_id = ? AND field = ? AND source = ? AND value_key = ?`,
+				assetID, field, string(x), key).Scan(&stamp); err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("inventory: read a rejection: %w", err)
+			}
 			r, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_rejected WHERE asset_id = ? AND field = ? AND source = ? AND value_key = ?`, assetID, field, string(x), key)
 			if err != nil {
 				return fmt.Errorf("inventory: undo a rejection: %w", err)
 			}
 			c, _ := r.RowsAffected()
 			n += c
-			if _, err := tx.ExecContext(ctx, `UPDATE inv_identity_tally SET rejected_at = '' WHERE source = ? AND field = ? AND asset_id = ? AND value_key = ?`,
-				string(x), field, assetID, key); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_identity_tally SET rejected_at = '' WHERE source = ?1 AND field = ?2 AND asset_id = ?3 AND rejected_at <> ''
+				AND (value_key = ?4 OR (?5 <> '' AND rejected_at = ?5))`,
+				string(x), field, assetID, key, stamp); err != nil {
 				return fmt.Errorf("inventory: uncount a rejected value: %w", err)
 			}
 		}

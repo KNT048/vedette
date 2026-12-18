@@ -340,3 +340,55 @@ func TestUndoAsksForAPass(t *testing.T) {
 		t.Error("the undo did not ask for a pass of the texts")
 	}
 }
+
+// Taking back a "Not this" given by the OS name lifts exactly the count that rejection added to the window, so two such
+// answers that were both taken back leave the field applying.
+func TestUndoByNameLiftsTheRejectionCount(t *testing.T) {
+	t.Parallel()
+	e := newApplierEnv(t)
+	const name = "Juniper Junos OS 15.1R7.9"
+	for _, id := range []string{"d0", "d1"} {
+		e.device(id, "", "", "")
+		e.set(id, SourceRecog, e.osLine("juniper|junos os", name, "15.1R7.9", e.reading(id, "sysdescr", "fp1")))
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "os", name, SourceRecog); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d, err := fieldDemoted(t.Context(), e.db.Reader(), SourceRecog, "os"); err != nil || !d {
+		t.Fatalf("two rejections did not demote the field (%v)", err)
+	}
+	for _, id := range []string{"d0", "d1"} {
+		if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", id, "os", name, SourceRecog); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, rejected, err := window(t.Context(), e.db.Reader(), SourceRecog, "os"); err != nil || rejected != 0 {
+		t.Errorf("after two undos %d rejections are still counted (%v)", rejected, err)
+	}
+	if e.audits("inventory.identity_source_restored") == 0 {
+		t.Error("lifting the demotion left no audit row")
+	}
+}
+
+// An undo lifts only the rejection it takes back: another value's rejection stays counted.
+func TestUndoLiftsOnlyItsOwnCount(t *testing.T) {
+	t.Parallel()
+	e := newApplierEnv(t)
+	e.device("d0", "", "", "")
+	e.set("d0", SourceRecog, e.osLine("juniper|junos os", "Juniper Junos OS 15.1R7.9", "15.1R7.9", e.reading("d0", "sysdescr", "fp1")),
+		val("model", "AX1", e.reading("d0", "sysdescr", "fp2"), e.ts()))
+	for _, f := range [][2]string{{"os", "Juniper Junos OS 15.1R7.9"}, {"model", "AX1"}} {
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", "d0", f[0], f[1], SourceRecog); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "d0", "os", "Juniper Junos OS 15.1R7.9", SourceRecog); err != nil {
+		t.Fatal(err)
+	}
+	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "os"); rejected != 0 {
+		t.Errorf("os: %d still counted", rejected)
+	}
+	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "model"); rejected != 1 {
+		t.Errorf("model: %d counted, want 1", rejected)
+	}
+}

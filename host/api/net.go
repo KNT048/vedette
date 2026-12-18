@@ -162,7 +162,34 @@ type NetState struct {
 	// Unmanaged says why the host cannot change the box's network (net.apply would be refused with net_backend_unsupported);
 	// null when it can. An older host does not send it.
 	Unmanaged *NetUnmanaged `json:"unmanaged"`
+	// SpanOS is how the host's own upkeep of the SPAN file stands on a box whose network the host does not manage (the file the host
+	// puts back when a reinstall removes it); null on a box the host manages, and before its first look. An older host does not send it.
+	SpanOS *NetSpanOS `json:"span_os"`
 }
+
+// NetSpanOS is the state of the SPAN setting the host keeps in step with the card a person chose (NetState.SpanOS).
+type NetSpanOS struct {
+	// Status is one of the NetSpanOS* values.
+	Status string `json:"status"`
+	// Reason says more for blocked ("edited", "newer_file", "not_applied", or a SpanBlock* code); empty otherwise.
+	Reason string `json:"reason"`
+	// Since is when Status last changed (RFC 3339).
+	Since string `json:"since"`
+	// Card and MAC are the card the setting is kept for and its address; empty while none.
+	Card string `json:"card"`
+	MAC  string `json:"mac"`
+}
+
+// NetSpanOS statuses (NetSpanOS.Status).
+const (
+	NetSpanOSNone        = "none"         // nothing to keep: no card was chosen
+	NetSpanOSOK          = "ok"           // the file is in place
+	NetSpanOSHealed      = "healed"       // the host put the file back (since this start of the host)
+	NetSpanOSCardMissing = "card_missing" // the card chosen is not in the box now; the file is left as it is
+	NetSpanOSBlocked     = "blocked"      // the host may not or could not put it back (Reason says why)
+	NetSpanOSContested   = "contested"    // something removes the file again and again: the host stopped until the card is chosen again
+	NetSpanOSHasAddress  = "has_address"  // the file is in place, but the card holds an address
+)
 
 // Why the host cannot change the box's network (NetUnmanaged.Reason).
 const (

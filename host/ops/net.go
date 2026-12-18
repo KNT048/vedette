@@ -173,6 +173,8 @@ func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
 // systemd-networkd: the card chosen as the management card or a new SPAN card would keep no address or the old setting.
 // networkd is told at once; netplan apply tells it again. It reports whether a file was removed.
 func (o *Ops) dropStaleSpan(ctx context.Context, rc *server.RunContext) (bool, error) {
+	o.spanMu.Lock()
+	defer o.spanMu.Unlock()
 	sf, st := o.readSpanNetwork()
 	card := sf.Card
 	if st != fileOK {
@@ -182,6 +184,7 @@ func (o *Ops) dropStaleSpan(ctx context.Context, rc *server.RunContext) (bool, e
 	if err := o.removeIn(spanNetDir, spanNetName); err != nil {
 		return false, err
 	}
+	o.recordSpanIntent(ctx, "") // the card is netplan's now: a later unmanaged state must not bring the old choice back
 	if _, code, err := o.exec(ctx, binNetworkctl, "reload"); err != nil || code != 0 {
 		o.log.WarnContext(ctx, "networkctl reload after removing the old SPAN file failed; netplan apply reloads it")
 		return true, nil

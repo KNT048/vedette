@@ -431,8 +431,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestVendorRangeStartNeedsEveryRowRead` (cmd/vedette). A row a scheme read from words (`versionscheme.Span.Words`: Junos's "22.2*",
   a bare line, "12.3 prior to 12.3R11") only ever raises: a release inside it is affected, with no fixed release named (the finding's
   fix is empty, so By fix keeps it in the rest), and the affected side wins over the product's exact rows. It is no span of
-  `vendorRowsOf` (`statements.raise`), so no closing reader (`trainCleared`, `pastEverySpan`, the gate's proofs) sees it, and it counts as
-  an unread row (`statements.unread`): the product's other rows decide what they decided while the row did not read.
+  `vendorRowsOf` (`statements.raise`), so no closing reader (`trainCleared`, `pastEverySpan`, the gate's proofs) sees it, and it stays an
+  unread row (`SchemedRange.Unread`, kept so by `schemedRange` in `cmd/vedette`, with the span): the product's other rows decide what
+  they decided while the row did not read.
   `TestWordsRow_*` (findings). A Junos fix list per branch is exact (feeds `junosFixLists`): the vendor's rows close what is past a fix of
   its own branch and keep the branch between two fixes affected (`TestFixListPerBranch_DecidesBothWays`). A row that is one release ("21.0.12") is read two ways by vendors and the
   record does not say which: the exact releases affected, or the newest affected release of each train. Every reader of the vendor's

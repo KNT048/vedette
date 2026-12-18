@@ -2148,7 +2148,7 @@ func entryVendors(v Vuln) []string {
 		out = affectedVendors(v.Affected)
 	}
 	for _, r := range v.Schemed {
-		if r.Unread {
+		if r.Unread && !r.Span.Words { // a row read from words raises: it names its product
 			continue
 		}
 		vn, _, _ := strings.Cut(r.Product, "|")

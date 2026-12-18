@@ -93,10 +93,10 @@ type statements struct {
 	// listedOnly: the spans are NVD's exact releases of a train read as "every release of the train up to it" (oracleTrains): they say
 	// a release up to it is affected, never that a later one is not (the list does not say which of the two readings it means).
 	listedOnly bool
-	// raise are the spans read from words or a wildcard (versionscheme.Span.Words: Junos's "22.2*", "12.3 prior to 12.3R11"): they only
-	// ever say a release inside one is affected, with no fixed release, and prove nothing of a release outside them. They are no span
-	// of vendorRows, so no gate reads them, and their row counts as an unread one (unread), so the product's other rows decide what
-	// they decided while such a row did not read.
+	// raise are the spans of the rows read from words or a wildcard (versionscheme.Span.Words: Junos's "22.2*", "12.3 prior to 12.3R11"),
+	// which are also unread rows (SchemedRange.Unread): they only ever say a release inside one is affected, with no fixed release, and
+	// prove nothing of a release outside them. They are no span of vendorRows, so no gate reads them, and the product's other rows
+	// decide what they decided while such a row did not read.
 	raise []versionscheme.Span
 	// The rows behind unaffected and models, in their order (their origin and record, for the closing gate).
 	unaffectedRows, modelRows []SchemedRange
@@ -139,18 +139,16 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 		if r.Product != p.Key || r.Scheme == nil || r.Scheme.Name != p.Scheme {
 			continue
 		}
-		if r.Span.Words && !r.Unaffected && !r.ModelOnly && !r.Unread {
-			st.raise = append(st.raise, r.Span)
-			st.unread, st.unreadLines = true, append(st.unreadLines, nil) // an unread row of no known line, as it was before it read
-			if st.scheme == nil {
-				st.scheme = r.Scheme
-			}
-			if origin == "" || r.Origin == RangeCNA {
-				origin = r.Origin
-			}
-			continue
-		}
 		if r.Unread {
+			if r.Span.Words { // an unread row that also raises (feeds RangeScheme: a range read from words)
+				st.raise = append(st.raise, r.Span)
+				if st.scheme == nil {
+					st.scheme = r.Scheme
+				}
+				if origin == "" || r.Origin == RangeCNA {
+					origin = r.Origin
+				}
+			}
 			if hw := trustedModel(a, s); hw != "" && !v.exploited() && r.Scheme != nil && r.Scheme.Name == versionscheme.Junos.Name && len(r.Platforms) > 0 &&
 				deviceFirmware(p) && otherHardware(hw, r.Platforms) && otherFamily(hw, r.Platforms) {
 				// a row the reader could not keep, of hardware of other letters than the device's model (by its own SNMP answer): not

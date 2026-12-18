@@ -34,6 +34,8 @@ type ServiceConfig struct {
 	// nil: nothing is marked. The binary supplies core/events' WithBaseline.
 	Backlog func(ctx context.Context) context.Context
 	Zone    orgtime.Source // the organization's time zone, the days of instants the API sends are in it (orgtime); nil: UTC
+	// Wake starts the match pass now (the job's wake-up); nil: a person cannot ask for a pass (RequestRematch).
+	Wake func()
 	// HaveSince maps the id of each device "I have this" on Home declared (feeds, S-FEED-2) to the product the customer
 	// answered and the CISA date from which that version-less product is matched on that device (INV-11). Only
 	// that one device is scoped, never the same product on other devices. nil: no such scope.
@@ -103,6 +105,7 @@ type Service struct {
 	// gateShadow: the pass keeps the closing gate's report in memory (gateshadow.go, ShadowGate). Off by default.
 	gateShadow atomic.Bool
 	check      checkState     // the one check of possible findings at a time (possiblecheck.go)
+	pass       passState      // the one match pass at a time, and a person's request for one (rematch.go)
 	idCache    identityCache  // fnd_identity as the match reads it (aiidentity.go)
 	ident      identityState  // the one identification run at a time (aiidentity.go)
 	community  communityState // the shared research feed core received, and the one pass that applies it (community.go)
@@ -557,22 +560,15 @@ func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertRe
 	if err != nil {
 		return UpsertResult{}, err
 	}
-	vulns, outside, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, pinned))
+	win, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, pinned), assetID)
 	if err != nil {
 		return UpsertResult{}, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}
 	ph.mark("catalogue")
-	closed, err := s.closeOutside(ctx, assetID, outside)
-	if err != nil {
-		return UpsertResult{}, err
-	}
-	ph.mark("close_outside")
-	set := newMatchSet(vulns)
-	dev := set.forDevice(a)
-	a.winList = dev
+	dev := win.set().forDevice(a)
+	a.winList, a.windowLines = dev, win.hold.linesOf(a.ID)
 	ph.mark("entries")
-	res, err = s.upsert(ctx, a, dev, cveSet(vulns), nil, true)
-	res.Closed += closed
+	res, err = s.upsert(ctx, a, dev, cveSet(win.vulns), nil, true)
 	if err != nil {
 		return res, err
 	}
@@ -673,7 +669,7 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 			if !ok {
 				return nil // deleted (or ignored) since the match was computed
 			}
-			fresh.winList = a.winList
+			fresh.winList, fresh.windowLines = a.winList, a.windowLines
 			if changed = !reflect.DeepEqual(fresh, a); changed {
 				a = fresh // its entries stay the ones read for the older reading: a product it did not run waits for the next pass
 			}
@@ -969,11 +965,12 @@ func (s *Service) matchOne(ctx context.Context, assetID, cve string) (Asset, Mat
 	if !ok {
 		return Asset{}, MatchResult{}, false, nil
 	}
-	vulns, _, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, []string{cve}))
+	win, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, []string{cve}), assetID)
 	if err != nil {
 		return Asset{}, MatchResult{}, false, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}
-	dev := newMatchSet(vulns).forDevice(a)
+	dev := win.set().forDevice(a)
+	a.windowLines = win.hold.linesOf(a.ID)
 	i := slices.IndexFunc(dev, func(v Vuln) bool { return v.CVE == cve })
 	if i < 0 {
 		return Asset{}, MatchResult{}, false, nil

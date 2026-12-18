@@ -64,9 +64,9 @@ const (
 	ViaDataCorrected Via = "data_corrected"
 	// ViaNotInstalled: a person said the software is not installed on the device.
 	ViaNotInstalled Via = "not_installed"
-	// ViaOutsideWindow: the CVE left the reporting window (feeds: published before the last 12 months, no evidence of exploitation in
-	// the wild, no public exploit in that time). Nothing changed on the device; it opens again when the CVE is back inside the window
-	// (an administrator reports CVEs of every age, or it is exploited). Never patch credit.
+	// ViaOutsideWindow: an earlier release closed the finding because its CVE left the reporting window (feeds: published before the
+	// last 12 months, no evidence of exploitation in the wild, no public exploit in that time). Nothing closes this way any more (M-15):
+	// the match keeps judging such a finding, and it opens again while the device is still affected. Never patch credit.
 	ViaOutsideWindow Via = "outside_window"
 	// ViaSharedWithdrawn: a finding only a reading of the shared research feed opened (range origin ai_read, Evidence.Community) went
 	// away because a later feed corrected or removed that item, or the feed was switched off: the CVE is undecided again on the line and

@@ -1316,8 +1316,8 @@ type Handler interface {
 	// FeedsPutFeedsWindow implements feeds_put_feeds_window operation.
 	//
 	// Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the
-	// default). Switched off, the older CVEs leave the data and their open findings close as outside the
-	// reporting window.
+	// default). Switched off, the older CVEs raise no new findings or questions, a finding already found
+	// stays until the device is no longer affected, and the older CVEs no finding needs leave the data.
 	//
 	// PUT /feeds/window
 	FeedsPutFeedsWindow(ctx context.Context, req *FeedsPutFeedsWindowReq) (*FeedsPutFeedsWindowOK, error)
@@ -1606,6 +1606,15 @@ type Handler interface {
 	//
 	// POST /findings/questions/mitigate
 	FindingsPostFindingsQuestionsMitigate(ctx context.Context, req *FindingsPostFindingsQuestionsMitigateReq) (*FindingsPostFindingsQuestionsMitigateOK, error)
+	// FindingsPostFindingsRematch implements findings_post_findings_rematch operation.
+	//
+	// Match every device again now instead of at the next hourly pass: the same pass (a device nothing
+	// moved for keeps its match), started at once; it answers while the pass runs on (running true). 409
+	// busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it.
+	// Audit findings.rematch_requested.
+	//
+	// POST /findings/rematch
+	FindingsPostFindingsRematch(ctx context.Context) (*FindingsPostFindingsRematchOK, error)
 	// FindingsPostFindingsReviewConfirm implements findings_post_findings_review_confirm operation.
 	//
 	// Confirm AI "not affected" answers at once, at most 500, in one transaction: each question is

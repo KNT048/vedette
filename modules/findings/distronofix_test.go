@@ -139,7 +139,7 @@ func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		read, _ := inWindow(vulns)
+		read := inWindow(vulns)
 		st, _ := pairStates(newDevMatch(a, read, now), rows, in)
 		for k, v := range st {
 			states[a.ID+"/"+k] = v

@@ -860,7 +860,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   refusal aside) stop it, as in P-7 (`TestAIIdentity_FailingInARowStopsThePass`); a budget, the runaway fuse, a missing profile or an
   unreachable provider stops the run (the binary's `aiCallError`, the same rule as P-7). Every call that reached the
   provider counts toward the daily number, and the identification may use at most half of it (ai INV-6d). The names sent
-  have the box's device and account names, email addresses and user folders replaced (`scrubber`, `Identifier.PrivateNames`). Effect
+  have the box's device and account names, email addresses and user folders replaced (`scrubber`, `Identifier.PrivateNames`; a name made
+  only of words ten or more catalogue products share, such as "linux" or "server", is left: it names products, not the customer,
+  `commonProductWords`, `TestIdentityScrubberLeavesCommonProductWords`). Effect
   (`Software.AIProduct`, set by every `MatchInput` this service reads, `aiInventory`; `devMatch.aiGuard`): the chosen product only
   opens. A version inside its ranges is a finding unless the line's own names decide the CVE, or the version is not of the product's
   numbering (`aiNumbering`: its first number is below the lowest first number any release the product's rows on the list name, so

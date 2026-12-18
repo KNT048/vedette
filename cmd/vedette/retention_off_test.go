@@ -70,6 +70,7 @@ func TestRetentionOfAnOffModuleStillRuns(t *testing.T) {
 // while the module is off every source is silent by construction.
 var retentionJobException = map[string]string{
 	"inventory/agent-software-prune": "deletes the software an agent stopped reporting, by the silence of the agent; with the module off nothing is observed, so counting it would delete every list",
+	"inventory/passive-kind-prune":   "deletes the type a device announced, by the silence of the device; with the module off nothing is heard, so counting it would take every announced type",
 	"agent-intake/node-prune":        "deletes nodes by the silence of the machine; with the module off every node is silent, so counting it would cut every enrolled machine",
 }
 

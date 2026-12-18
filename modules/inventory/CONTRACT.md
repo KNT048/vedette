@@ -490,7 +490,12 @@ detail is in its doc comment.
 - **INV-44** What a device states about itself ranks above a network scan's guess, field by field, whatever the confidences. Type:
   a person > agent > SNMP > the device's own statement (every passive type: LLDP capabilities, an mDNS service, an SSDP/UPnP or
   WS-Discovery device type, a maker's discovery answer) > a network scan's type (nmap's fingerprint class, its OS-family and NTLM
-  hints, the port rule), confidence ordering only within a tier (`obs.rank`, `TestKindStatementOutranksScanGuess`). OS: a person >
+  hints, the port rule), confidence ordering only within a tier (`obs.rank`, `TestKindStatementOutranksScanGuess`). A passive type
+  counts while it was heard within `PassiveKindTTL` (30 days, the `SaysTTL` of the texts; each announcement moves its `seen_at`
+  forward): the job `passive-kind-prune` (every 6 hours, not housekeeping: it deletes by the device's silence, and nothing is heard
+  while the inventory is off) deletes one not heard for longer and folds the device again, so its type falls back to the next source,
+  or to unknown, scanned as carefully as a device never typed (INV-8); an audit row `inventory.kind_expired` when the type changed,
+  `inventory.asset.updated` when anything did (`PrunePassiveKinds`, `TestPassiveKindExpires`). OS: a person >
   agent > SNMP > announcement on the vendor's card (its own LLDP, CDP or MNDP announcement) > nmap's fingerprint > other passive
   hints. On the pages only, an applied identity (INV-67) shows between a stated value and a scan's guess, and a maker above a card's
   IEEE maker; matching reads this order unchanged. The card is

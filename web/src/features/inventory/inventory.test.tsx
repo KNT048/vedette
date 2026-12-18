@@ -191,7 +191,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(assetsStore.get()).toHaveLength(before)
   })
 
-  it('free entry: "Can\'t find it?" switches to Maker and Product inputs; incomplete input says what is missing; the toast names the device', async () => {
+  it('free entry: "Can\'t find it?" switches to Maker and Product inputs; a product with no maker says what is missing; the toast names the device', async () => {
     const user = userEvent.setup()
     const before = assetsStore.get().length
     renderApp('/devices')
@@ -200,18 +200,39 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     await user.click(await screen.findByRole('button', { name: "Can't find it? Enter the maker and product yourself" }, T))
     expect(within(screen.getByRole('dialog')).queryByRole('combobox')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Host name'), 'branch-fw')
-    await user.type(screen.getByLabelText('Maker'), 'Fortinet')
-    // Add is never off without a reason: sent with the product still empty, the form says what is missing and adds nothing
+    await user.type(screen.getByLabelText('Product'), 'FortiGate')
+    // Add is never off without a reason: sent with the maker still empty, the form says what is missing and adds nothing
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/Pick the product this device runs, or enter its maker and product yourself/, undefined, T)).toBeInTheDocument()
     expect(assetsStore.get()).toHaveLength(before)
-    await user.type(screen.getByLabelText('Product'), 'FortiGate')
+    await user.type(screen.getByLabelText('Maker'), 'Fortinet')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/^Added branch-fw, running Fortinet FortiGate\./, undefined, T)).toBeInTheDocument()
     expect(assetsStore.get()).toHaveLength(before + 1)
     const sw = assetsStore.get()[0]!.software[0]!
     expect(sw).toMatchObject({ vendor: 'Fortinet', product: 'FortiGate', source: 'manual' })
     expect(sw.kev.length).toBeGreaterThan(0) // matched by maker
+  })
+
+  it('free entry: a maker alone adds the device with that maker and no software; the form and the toast say it is checked once what it runs is added', async () => {
+    const user = userEvent.setup()
+    const before = assetsStore.get().length
+    renderApp('/devices')
+    await deviceTable()
+    await user.click(screen.getByRole('button', { name: 'Add a device' }))
+    await user.click(await screen.findByRole('button', { name: "Can't find it? Enter the maker and product yourself" }, T))
+    const dialog = screen.getByRole('dialog')
+    await user.type(screen.getByLabelText('Host name'), 'nas-office')
+    await user.type(screen.getByLabelText('Maker'), 'Synology')
+    // no promise that alerts match by maker: they do not; the note says what happens instead
+    expect(dialog).toHaveTextContent('Leave it empty: the device is added with its maker and checked once you add what it runs.')
+    expect(dialog).not.toHaveTextContent(/match by maker/i)
+    expect(within(dialog).queryByLabelText(/^Version/)).toBeNull() // a version needs the product it is of
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText(/^Added nas-office, made by Synology\. Add what it runs so Vedette can check it\./, undefined, T)).toBeInTheDocument()
+    expect(assetsStore.get()).toHaveLength(before + 1)
+    const a = assetsStore.get()[0]!
+    expect([a.hostname, a.vendor?.value, a.vendor?.source, a.software]).toEqual(['nas-office', 'Synology', 'manual', []])
   })
 
   it('free entry: "Back to the list" returns to the product search', async () => {

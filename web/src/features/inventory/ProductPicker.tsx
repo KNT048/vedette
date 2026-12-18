@@ -8,11 +8,12 @@ import { kindIcon } from './kinds'
 import type { CatalogItem } from './types'
 import { InfoTip } from '@/components/common/InfoTip'
 
-/** The chosen product: an entry in the catalogue, or a vendor + product typed by the user (matched by vendor). */
-export interface ChosenProduct { catalog_id?: string; vendor?: string; product?: string; display: string; hint: string; version_hint: string | null; custom: boolean }
+/** The chosen product: an entry in the catalogue, or a vendor + product typed by the user, or (adding a device) its maker alone
+ *  (`makerOnly`: no software line, nothing to match until what it runs is added). */
+export interface ChosenProduct { catalog_id?: string; vendor?: string; product?: string; display: string; hint: string; version_hint: string | null; custom: boolean; makerOnly?: boolean }
 export const chosenFromItem = (it: CatalogItem): ChosenProduct => ({ catalog_id: it.id, display: it.display, hint: it.hint, version_hint: it.version_hint, custom: false })
 /** The part of the body sent to the server that says "this product". */
-export const productFields = (p: ChosenProduct) => (p.custom ? { vendor: p.vendor, product: p.product } : { catalog_id: p.catalog_id })
+export const productFields = (p: ChosenProduct) => (p.makerOnly ? { vendor: p.vendor } : p.custom ? { vendor: p.vendor, product: p.product } : { catalog_id: p.catalog_id })
 
 /**
  * A product search by commercial name, model or vendor (S-INV-2). Before typing no list is shown, only a hint line (a list of 30 entries would suggest only 30 products are supported).
@@ -21,8 +22,9 @@ export const productFields = (p: ChosenProduct) => (p.custom ? { vendor: p.vendo
  */
 /** `error`: why the form cannot be sent without a product (shown under the field, which is marked invalid); null or absent when none. */
 /** `seed`: the search typed in when the field opens (a device's maker and model, from its page's "Add its firmware"); the person still picks.
- *  `fallback`: searched instead when nothing has the seed's name (the maker alone: "Ubiquiti U6-Lite" names no product, "Ubiquiti" lists them). */
-export function ProductPicker({ value, onChange, label, listOpenRef, error, seed, fallback }: { value: ChosenProduct | null; onChange: (v: ChosenProduct | null) => void; label: string; listOpenRef?: RefObject<boolean>; error?: string | null; seed?: string; fallback?: string }) {
+ *  `fallback`: searched instead when nothing has the seed's name (the maker alone: "Ubiquiti U6-Lite" names no product, "Ubiquiti" lists them).
+ *  `makerOnly`: typed by hand, a maker with no product is a choice too (adding a device only: software needs its product). */
+export function ProductPicker({ value, onChange, label, listOpenRef, error, seed, fallback, makerOnly = false }: { value: ChosenProduct | null; onChange: (v: ChosenProduct | null) => void; label: string; listOpenRef?: RefObject<boolean>; error?: string | null; seed?: string; fallback?: string; makerOnly?: boolean }) {
   const { t } = useTranslation('inventory')
   const uid = useId()
   const inputId = `${uid}-input`
@@ -59,7 +61,8 @@ export function ProductPicker({ value, onChange, label, listOpenRef, error, seed
   }
   function setCustomValue(v: string, p: string) {
     setVendor(v); setProduct(p)
-    onChange(v.trim() && p.trim() ? { vendor: v.trim(), product: p.trim(), display: `${v.trim()} ${p.trim()}`, hint: t('picker.customHint'), version_hint: null, custom: true } : null)
+    onChange(v.trim() && p.trim() ? { vendor: v.trim(), product: p.trim(), display: `${v.trim()} ${p.trim()}`, hint: t('picker.customHint'), version_hint: null, custom: true }
+      : makerOnly && v.trim() ? { vendor: v.trim(), display: v.trim(), hint: t('picker.customHint'), version_hint: null, custom: true, makerOnly: true } : null)
   }
 
   if (custom) {
@@ -74,7 +77,7 @@ export function ProductPicker({ value, onChange, label, listOpenRef, error, seed
           <Input id={`${uid}-product`} value={product} maxLength={64} placeholder={t('picker.productPlaceholder')} autoComplete="off" onChange={(e) => setCustomValue(vendor, e.target.value)} />
         </div>
         {error && !value ? <p className="text-meta text-danger">{error}</p> : null}
-        <div className="flex items-center gap-1"><p className="text-meta text-muted" role="status">{t('picker.customNote')}</p><InfoTip>{t('picker.customNoteInfo')}</InfoTip></div>
+        <div className="flex items-center gap-1"><p className="text-meta text-muted" role="status">{t(makerOnly ? 'picker.customNoteMaker' : 'picker.customNote')}</p><InfoTip>{t('picker.customNoteInfo')}</InfoTip></div>
         <div><Button size="sm" onClick={() => { setCustom(false); setVendor(''); setProduct(''); onChange(null) }}>{t('picker.backToList')}</Button></div>
       </div>
     )

@@ -65,16 +65,18 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
     }
     const where = mode === 'device' ? { name: name.trim() || undefined, ip: ip.trim() || undefined } : {}
     setDup(null)
-    addDevice.mutate({ ...productFields(product), version: version.trim() || undefined, ...where, ...(mode === 'device' && scan.admin ? { scan: includes } : {}) }, {
+    addDevice.mutate({ ...productFields(product), version: (!product.makerOnly && version.trim()) || undefined, ...where, ...(mode === 'device' && scan.admin ? { scan: includes } : {}) }, {
       onSuccess: async (r) => {
         // a device is named as the list names it (the name typed, else its address), with the product it runs
         const device = name.trim() || ip.trim()
         const msg = mode === 'declared'
           ? (r.kev_cves > 0 ? t('declaredPage.doneKev', { name: r.display, count: r.kev_cves }) : t('declaredPage.done', { name: r.display }))
+          : product.makerOnly ? t('add.doneDeviceMaker', { name: device, maker: r.display })
           : (r.kev_cves > 0 ? t('add.doneDeviceKev', { name: device, product: r.display, count: r.kev_cves }) : t('add.doneDevice', { name: device, product: r.display }))
         // its first check, asked for now (an address to check, the device included): the outcome says when it comes
         const first = includes && ip.trim() ? firstCheckWords(t, scan, await scan.firstChecks([r.id])) : ''
-        say.toast(r.outcome, { said: (first ? `${msg} ${first}` : msg) + noVersion, device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
+        // a maker alone has no version to miss: its line already says what to add
+        say.toast(r.outcome, { said: (first ? `${msg} ${first}` : msg) + (product.makerOnly ? '' : noVersion), device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
         onDone()
       },
       onError: (er) => {
@@ -107,10 +109,13 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
           </Field>
         </div>
       ) : null}
-      <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} seed={seed} fallback={maker} />
-      <Field label={t('add.version')} htmlFor="add-version" hint={product?.version_hint || t('add.versionHint')}>
-        <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t('add.versionPlaceholder')} maxLength={40} />
-      </Field>
+      <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} seed={seed} fallback={maker} makerOnly={mode === 'device'} />
+      {/* a maker alone has no version: a version needs the product it is of */}
+      {product?.makerOnly ? null : (
+        <Field label={t('add.version')} htmlFor="add-version" hint={product?.version_hint || t('add.versionHint')}>
+          <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t('add.versionPlaceholder')} maxLength={40} />
+        </Field>
+      )}
       {mode === 'device' ? <ScanOnAddField s={scan} label={t('scanning:addScan.label')} ip={ip} /> : null}
       {error ? <Notice tone="danger" role="alert" className="mb-0" title={error}
         actions={dup ? <Link to={`/devices/${encodeURIComponent(dup.id)}`} onClick={onDone} className="text-sm link">{t(dup.ignored ? 'add.openIgnored' : 'add.openExisting', { name: dup.name })}</Link> : undefined} /> : null}

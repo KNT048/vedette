@@ -286,18 +286,28 @@ describe('Device page: the check card, the Findings tab and the summary line', (
 })
 
 describe('Home: the clean claim names its scope', () => {
-  it('with devices Vedette cannot check, no "All clear": the checked devices only, how many cannot be checked and the way to them; "N of M devices checked" counts the added devices, not the box', async () => {
+  it('with devices Vedette cannot check, no "All clear": one line of the check states, the can\'t-check part a link to them, and no second total that would disagree with the tile\'s', async () => {
     const o = await get<{ devices: { total: number; check: { checked: number; checking: number; cannot_check: number; muted: number } } }>('/findings/overview')
     const c = o.devices.check
-    const m = c.checked + c.checking + c.cannot_check + c.muted
     expect(c.cannot_check).toBeGreaterThanOrEqual(4)
-    expect(m).not.toBe(o.devices.total) // the box is in devices.total, not in the check counts
+    expect(c.checked + c.checking + c.cannot_check + c.muted).not.toBe(o.devices.total) // the box is in devices.total, not in the check counts
     renderApp('/')
     const line = await screen.findByTestId('home-coverage', undefined, T)
-    expect(line).toHaveTextContent(`${c.checked} of ${m} devices checked`)
-    expect(line).toHaveAttribute('href', '/devices?q=check%3Acannot_check')
-    expect(line).toHaveClass('link') // visibly a link
+    const want = [`${c.checked} checked`, c.checking ? `${c.checking} checking` : '', `${c.cannot_check} can't check yet`, c.muted ? `${c.muted} not asked` : ''].filter(Boolean).join(' · ')
+    expect(line).toHaveTextContent(new RegExp(`^${want}$`))
+    expect(line).not.toHaveTextContent(/ of \d/) // never "8 of 28" under the tile's "7 of 29"
+    const fix = within(line).getByRole('link')
+    expect(fix).toHaveTextContent(`${c.cannot_check} can't check yet`)
+    expect(fix).toHaveAttribute('href', '/devices?q=check%3Acannot_check')
+    expect(fix).toHaveClass('link') // visibly a link
     expect(screen.queryByText('All clear')).toBeNull()
+  })
+
+  it('every state with devices is one part of the line; a part with none is left out', async () => {
+    const real = await get<Record<string, unknown> & { devices: Record<string, unknown> }>('/findings/overview')
+    server.use(http.get(`${location.origin}/api/v1/findings/overview`, () => HttpResponse.json({ ...real, devices: { ...real.devices, check: { checked: 8, checking: 2, cannot_check: 20, muted: 3 } } })))
+    renderApp('/')
+    expect(await screen.findByTestId('home-coverage', undefined, T)).toHaveTextContent(/^8 checked · 2 checking · 20 can't check yet · 3 not asked$/)
   })
 
   it('Calm headline: scoped to the checked devices, with how many cannot be checked and Show them', async () => {
@@ -325,7 +335,8 @@ describe('Home: the clean claim names its scope', () => {
     server.use(http.get(`${location.origin}/api/v1/findings/overview`, () => HttpResponse.json({ ...real, first: [], devices: { ...real.devices, check: { checked: 12, checking: 0, cannot_check: 0, muted: 0 } } })))
     renderApp('/')
     expect(await screen.findByText('All clear', undefined, T)).toBeInTheDocument()
-    expect(screen.getByTestId('home-coverage')).toHaveTextContent('12 of 12 devices checked')
+    expect(screen.getByTestId('home-coverage')).toHaveTextContent(/^12 checked$/)
+    expect(within(screen.getByTestId('home-coverage')).queryByRole('link')).toBeNull()
   })
 })
 

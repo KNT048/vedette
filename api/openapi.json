@@ -79706,7 +79706,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },
@@ -83479,7 +83479,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },

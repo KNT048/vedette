@@ -203311,7 +203311,10 @@ type InventoryPostInventoryDevicesIDSoftwareReq struct {
 	// Product from the catalog; leave blank when entering vendor + product manually.
 	CatalogID OptString `json:"catalog_id"`
 	Product   OptString `json:"product"`
-	// Entered manually when the product is not found; matched by vendor.
+	// Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the
+	// device is added with that maker and no software line, so nothing is matched and it reads as not
+	// checked until what it runs is added; it then needs an ip or a name and no version (400
+	// incomplete_product).
 	Vendor OptString `json:"vendor"`
 	// Letters, digits, . - + ( ) and spaces.
 	Version OptString `json:"version"`
@@ -203586,7 +203589,10 @@ type InventoryPostInventoryDevicesReq struct {
 	// false: the default. The device's first check is not started here: the page asks for it (POST
 	// /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it.
 	Scan OptBool `json:"scan"`
-	// Entered manually when the product is not found; matched by vendor.
+	// Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the
+	// device is added with that maker and no software line, so nothing is matched and it reads as not
+	// checked until what it runs is added; it then needs an ip or a name and no version (400
+	// incomplete_product).
 	Vendor OptString `json:"vendor"`
 	// Letters, digits, . - + ( ) and spaces.
 	Version OptString `json:"version"`

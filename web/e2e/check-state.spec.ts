@@ -102,9 +102,10 @@ test('Home: how many devices are checked, and the way to the ones Vedette can\'t
   const errors = collectErrors(page)
   await startWithSample(page)
   const line = page.getByTestId('home-coverage')
-  await expect(line).toHaveText(/^\d+ of \d+ devices checked$/)
+  // one line of the check states, no second total under the tile's "of N devices"
+  await expect(line).toHaveText(/^\d+ checked( · \d+ checking)? · \d+ can't check yet( · \d+ not asked)?$/)
   await page.screenshot({ path: `test-results/check-home-${test.info().project.name}.png`, fullPage: true })
-  await line.click()
+  await line.getByRole('link').click()
   await expect(page).toHaveURL(/\/devices\?q=check%3Acannot_check/)
   expect(errors).toEqual([])
 })

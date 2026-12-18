@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -221,15 +221,25 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
   )
 }
 
-/** The Devices tile's foot: what the fixes clear, and how many of the added devices were checked ("6 of 43 devices checked"), a link
- *  to the ones Vedette can't check yet when there are some (Tenable's "assets with no scan result", Defender's "Not onboarded"). */
+/** The Devices tile's foot: what the fixes clear, and where the added devices' checks stand, one part per state that has devices
+ *  ("8 checked · 20 can't check yet"), the can't-check part a link to them (Tenable's "assets with no scan result", Defender's "Not
+ *  onboarded"). No "of M": the tile's "of 29 devices" counts the Vedette box too (it reads its own software and has no check state),
+ *  so a second total would disagree with it; the hover says why the box is not in these parts. */
 function Coverage({ o, fixes }: { o: Overview; fixes: string | null }) {
   const { t } = useTranslation('feeds')
   const cov = coverageOf(o)
-  const words = t('home.coverage.line', { count: cov.total, checked: fmtNumber(cov.checked), formatted: fmtNumber(cov.total) })
-  const line = !cov.total ? null : cov.cannot_check
-    ? <Link to={CANNOT_CHECK_LINK} className="link font-medium" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</Link>
-    : <span className="font-medium text-muted" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</span>
+  const part = (key: 'checked' | 'checking' | 'cannotCheck' | 'muted', n: number) => t(`home.coverage.part.${key}`, { count: n, formatted: fmtNumber(n) })
+  const parts: ReactNode[] = [
+    part('checked', cov.checked), // "0 checked" too: it says nothing was
+    cov.checking ? part('checking', cov.checking) : null,
+    cov.cannot_check ? <Link key="cannot" to={CANNOT_CHECK_LINK} className="link" data-testid="home-cannot-check-line">{part('cannotCheck', cov.cannot_check)}</Link> : null,
+    cov.muted ? part('muted', cov.muted) : null,
+  ].filter((p) => p !== null)
+  const line = !cov.total ? null : (
+    <span className="font-medium text-muted" title={t('home.coverage.lineTitle')} data-testid="home-coverage">
+      {parts.map((p, i) => <Fragment key={i}>{i ? ' · ' : ''}{p}</Fragment>)}
+    </span>
+  )
   if (!fixes && !line) return null
   return <>{fixes}{fixes && line ? <br /> : null}{line}</>
 }

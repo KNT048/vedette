@@ -2,6 +2,7 @@ package findings
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 )
@@ -141,6 +142,8 @@ func handledSentence(f Finding) string {
 		return "Not relevant: the CVE is outside the reporting window (older than 12 months, not exploited in the wild); nothing on the device changed."
 	case ViaSharedWithdrawn:
 		return "Not relevant: the shared research that alone found it was corrected or removed; the CVE is undecided again on this line."
+	case ViaAnsweredNotAffected:
+		return "Not relevant: " + f.ResolvedBy + " answered its question \"not affected\"; nothing in the data decides it."
 	}
 	return ""
 }
@@ -251,6 +254,9 @@ func fixKindNote(kind FixKind, version string) string {
 func legacyEvent(before, after Finding, evs []Event) (StatusChangedEvent, bool) {
 	from, to := LegacyStatus(before), LegacyStatus(after)
 	e := StatusChangedEvent{FindingID: after.ID, From: from, To: to}
+	if slices.ContainsFunc(evs, func(ev Event) bool { return ev.Kind == EvReopened && ev.Detail.Why == WhyUndecided }) {
+		return e, false // an undecided close opened again held: no news, no response rule or notice runs on it (its history says it)
+	}
 	for _, ev := range evs {
 		switch {
 		case ev.Kind == EvAcceptanceExpire:

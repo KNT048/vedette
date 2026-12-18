@@ -305,6 +305,7 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 	if err != nil {
 		return nil, nil, lineWords{}, err
 	}
+	said.stored = old
 	confirmed := map[string]bool{}
 	for _, f := range existing {
 		if f.RangeOrigin == RangeAIConfirmed {
@@ -376,6 +377,7 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 type lineWords struct {
 	person    map[string]string
 	withdrawn map[string]bool
+	stored    []Question // the device's questions as stored before this match (their answers: openQuestions, personAnswers)
 }
 
 // advisoryNote is the evidence of a finding the vendor's advisory decided: the release, the advisory's sentence and its page.

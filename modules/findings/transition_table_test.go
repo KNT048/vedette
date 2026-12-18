@@ -429,7 +429,7 @@ func transitionTable() map[string]map[string]string {
 			"detected, the device's own announcement": "open reopened",
 		},
 		// closed only because the CVE grew older than the reporting window (an earlier release's close, M-15): the match's hold (a
-		// question of the pair waits) and a person's reopen open it held, so the closing gate decides it; nothing closes it as
+		// question of the pair waits) and a person's reopen open it held (the match's with a reopened event that says why), so the closing gate decides it; nothing closes it as
 		// outside_window again
 		"not relevant, outside window": {
 			"detected by a safe check":                "open confirmed,reopened",
@@ -449,7 +449,7 @@ func transitionTable() map[string]map[string]string {
 			"handle not relevant":                     "handled/not_relevant/person! handled",
 			"handle patched":                          "handled/patched/person! handled",
 			"handle without a note":                   "err:note_required",
-			"held, no proof":                          "open held",
+			"held, no proof":                          "open reopened,held",
 			"recheck, held":                           "handled/not_relevant/outside_window!",
 			"recheck, proved":                         "handled/not_relevant/outside_window!",
 			"reopen":                                  "open reopened,held",
@@ -459,6 +459,38 @@ func transitionTable() map[string]map[string]string {
 			"verify":                                  "err:not_suspected",
 			"handle mitigated, no measure":            "err:measure_required",
 			"reached, new reading":                    "handled/not_relevant/outside_window!",
+			"detected, the device's own announcement": "open reopened",
+		},
+		// closed on a person's "not affected" answer to its pair's question: a detection, the match's hold once the answer is no longer
+		// given (its question asked again) and the person's reopen open it again
+		"not relevant, answered": {
+			"detected by a safe check":                "open confirmed,reopened",
+			"detected by the device":                  "open confirmed,reopened",
+			"detected, new reading":                   "open reopened",
+			"detected, old reading":                   "open reopened",
+			"gone, data corrected":                    "handled/not_relevant/answered_not_affected!",
+			"gone, distro fixed":                      "handled/not_relevant/answered_not_affected!",
+			"gone, not installed":                     "handled/not_relevant/answered_not_affected!",
+			"gone, safe check clear":                  "handled/not_relevant/answered_not_affected!",
+			"gone, software removed":                  "handled/not_relevant/answered_not_affected!",
+			"gone, version moved":                     "handled/not_relevant/answered_not_affected!",
+			"gone, version moved nowhere":             "handled/not_relevant/answered_not_affected!",
+			"handle accepted":                         "handled/accepted/person! handled",
+			"handle false positive":                   "handled/false_positive/person! handled",
+			"handle mitigated":                        "handled/mitigated/person! handled",
+			"handle not relevant":                     "handled/not_relevant/person! handled",
+			"handle patched":                          "handled/patched/person! handled",
+			"handle without a note":                   "err:note_required",
+			"held, no proof":                          "open reopened,held",
+			"recheck, held":                           "handled/not_relevant/answered_not_affected!",
+			"recheck, proved":                         "handled/not_relevant/answered_not_affected!",
+			"reopen":                                  "open reopened,held",
+			"tick":                                    "handled/not_relevant/answered_not_affected!",
+			"unverify":                                "err:not_confirmed_by_person",
+			"urgency 3":                               "handled/not_relevant/answered_not_affected! urgency_changed",
+			"verify":                                  "err:not_suspected",
+			"handle mitigated, no measure":            "err:measure_required",
+			"reached, new reading":                    "handled/not_relevant/answered_not_affected!",
 			"detected, the device's own announcement": "open reopened",
 		},
 		"not relevant, not installed": {

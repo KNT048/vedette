@@ -378,10 +378,15 @@ func (t *transition) detected(d Detection) error {
 	return nil
 }
 
-// windowHeldNote is the held note of a finding an earlier release closed as outside_window that the closing gate does not prove gone
-// while the match asks a question of its pair (the one case the match sends TrHeld for such a close: applyMatch's undecided).
-const windowHeldNote = "It was closed only because the CVE grew older than the reporting window; a question about this device's " +
-	"software is open, so it is open again until that question is answered."
+// windowUndecidedNote and answerUndecidedNote are the reopen notes of a close the match finds undecided (WhyUndecided): an earlier
+// release's outside_window close, or a close on a person's answer no longer given, beside a question the match asks of the pair that the
+// closing gate does not prove gone (the one case the match sends TrHeld for such a close: applyMatch's undecided).
+const (
+	windowUndecidedNote = "It was closed only because the CVE grew older than the reporting window; a question about this device's " +
+		"software is open, so it is open again, held, until that question is answered."
+	answerUndecidedNote = "It was closed on a \"not affected\" answer that is no longer given; its question is asked again, so it is open " +
+		"again, held, until that question is answered."
+)
 
 // windowReopenNote is the reopen note of a finding an earlier release closed as outside_window while the device was still affected.
 const windowReopenNote = "It was closed only because the CVE grew older than the reporting window; the device is still affected, so it is open again."
@@ -490,11 +495,17 @@ func (t *transition) held(cause GateCause, note string, hw *HardwareNote, from, 
 		f.Detected = false
 		return nil
 	}
-	if f.windowClosed() {
-		// closed only because the CVE grew older than the reporting window, and the closing gate does not prove it gone (a question of
-		// the pair waits): open again, held, until the data or a person decides it (M-15)
+	if f.windowClosed() || f.answerClosed() {
+		// closed only because the CVE grew older than the reporting window, or on a person's answer no longer given, and the closing gate
+		// does not prove it gone (a question of the pair waits): open again, held, until the data or a person decides it (M-15). The
+		// reopen says why in the history and the audit log; it is no news (no status change goes out: legacyEvent)
+		why := windowUndecidedNote
+		if f.answerClosed() {
+			why = answerUndecidedNote
+		}
 		t.open()
-		t.holdOpen(cause, strings.TrimSpace(windowHeldNote+" "+note), hw, from, to)
+		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyUndecided, Note: why})
+		t.holdOpen(cause, note, hw, from, to)
 		return nil
 	}
 	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
@@ -538,6 +549,11 @@ func (t *transition) gone(tr Trigger) error {
 		return fmt.Errorf("findings: no longer detected via %q", via)
 	}
 	f := &t.f
+	if via == ViaAnsweredNotAffected && f.windowClosed() {
+		// an earlier release's window close a person's own answer to the pair's question now speaks for: closed as their answer
+		t.close(ResolutionNotRelevant, via, t.actor, tr.Note, time.Time{}, "", "")
+		return nil
+	}
 	if f.State == "" || !f.Detected && f.State != StateOpen { // no row, or already not detected: only the edge changes anything (an open
 		// finding that is not detected closes: open means detected)
 		return nil
@@ -564,7 +580,7 @@ func (t *transition) gone(tr Trigger) error {
 		from, to = "", ""
 	}
 	by := SystemUser
-	if via == ViaNotInstalled || (via == ViaVersionMoved || via == ViaDataCorrected && tr.Corrected) && t.actor != SystemUser {
+	if via == ViaNotInstalled || via == ViaAnsweredNotAffected || (via == ViaVersionMoved || via == ViaDataCorrected && tr.Corrected) && t.actor != SystemUser {
 		// a person said the software is not installed, changed the version they had entered, or said it is not the product the AI
 		// chose: theirs, not Vedette's
 		by = t.actor
@@ -574,8 +590,8 @@ func (t *transition) gone(tr Trigger) error {
 	if via.Credit() {
 		res = ResolutionPatched
 	}
-	note := "" // Vedette's own reason, when the match's proof gives one (the distribution's fixed release); never for a person's close
-	if by == SystemUser {
+	note := ""                                             // Vedette's own reason, when the match's proof gives one (the distribution's fixed release); never for a person's close
+	if by == SystemUser || via == ViaAnsweredNotAffected { // the answer's close says whose answer and when
 		note = tr.Note
 	}
 	switch was := t.before; {
@@ -679,9 +695,10 @@ func (t *transition) reopen(tr Trigger) error {
 	switch {
 	case !t.f.Detected && t.before.recheck(): // Vedette's close rested on no proof: open, held, until the next match asks the gate
 		t.holdOpen(CauseNoProof, "", nil, "", "")
-	case !t.f.Detected && (t.before.windowClosed() || tr.Via == ViaOutsideWindow):
-		// what the earlier releases' window close left (M-15: the window closes nothing now) is no proof it went away: open, held,
-		// until the next match asks the gate, never closed as outside_window again
+	case !t.f.Detected && (t.before.windowClosed() || tr.Via == ViaOutsideWindow || t.before.Via == ViaAnsweredNotAffected):
+		// what the earlier releases' window close left (M-15: the window closes nothing now) is no proof it went away, nor is a close on
+		// a person's answer they reopen (the reopen takes the answer back: Service.Reopen): open, held, until the next match asks the
+		// gate, never closed as outside_window or on the answer again
 		t.holdOpen(CauseNoProof, "", nil, "", "")
 	case !t.f.Detected && t.before.silenced():
 		// the network went quiet on it while a mitigation held it, whatever handling it has now: that silence proves nothing gone, so it

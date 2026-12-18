@@ -56593,6 +56593,8 @@ func (s FindingsGetFindingsHandledOKItemsItemHandledVia) Validate() error {
 		return nil
 	case "shared_research_withdrawn":
 		return nil
+	case "answered_not_affected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -60990,6 +60992,8 @@ func (s FindingsGetFindingsIDViewOKEventsItemVia) Validate() error {
 		return nil
 	case "shared_research_withdrawn":
 		return nil
+	case "answered_not_affected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -61244,6 +61248,8 @@ func (s FindingsGetFindingsIDViewOKHandledVia) Validate() error {
 	case "outside_window":
 		return nil
 	case "shared_research_withdrawn":
+		return nil
+	case "answered_not_affected":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -80529,6 +80535,8 @@ func (s FindingsPostFindingsIDReopenOKEventsItemVia) Validate() error {
 		return nil
 	case "shared_research_withdrawn":
 		return nil
+	case "answered_not_affected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -80783,6 +80791,8 @@ func (s FindingsPostFindingsIDReopenOKHandledVia) Validate() error {
 	case "outside_window":
 		return nil
 	case "shared_research_withdrawn":
+		return nil
+	case "answered_not_affected":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -83243,6 +83253,8 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemVia) Validate() error {
 		return nil
 	case "shared_research_withdrawn":
 		return nil
+	case "answered_not_affected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -83497,6 +83509,8 @@ func (s FindingsPostFindingsIDUnverifyOKHandledVia) Validate() error {
 	case "outside_window":
 		return nil
 	case "shared_research_withdrawn":
+		return nil
+	case "answered_not_affected":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -85922,6 +85936,8 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemVia) Validate() error {
 		return nil
 	case "shared_research_withdrawn":
 		return nil
+	case "answered_not_affected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -86176,6 +86192,8 @@ func (s FindingsPostFindingsIDVerifyOKHandledVia) Validate() error {
 	case "outside_window":
 		return nil
 	case "shared_research_withdrawn":
+		return nil
+	case "answered_not_affected":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -115617,6 +115635,8 @@ func (s ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) Valida
 		return nil
 	case "shared_research_withdrawn":
 		return nil
+	case "answered_not_affected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -115823,6 +115843,8 @@ func (s ReportsGetReportsDocumentOKHandledTotalsItemVia) Validate() error {
 	case "outside_window":
 		return nil
 	case "shared_research_withdrawn":
+		return nil
+	case "answered_not_affected":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -120551,6 +120573,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVi
 		return nil
 	case "shared_research_withdrawn":
 		return nil
+	case "answered_not_affected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -120757,6 +120781,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) Validate() err
 	case "outside_window":
 		return nil
 	case "shared_research_withdrawn":
+		return nil
+	case "answered_not_affected":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

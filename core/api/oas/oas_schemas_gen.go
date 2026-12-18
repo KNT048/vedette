@@ -101058,7 +101058,10 @@ type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+	// answered_not_affected = a person answered the question of the same device, software and CVE "not
+	// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+	// reopen, taking the answer back or a new detection opens it again.
 	Via FindingsGetFindingsHandledOKItemsItemHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -101290,7 +101293,10 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandledResolution) UnmarshalText(d
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsGetFindingsHandledOKItemsItemHandledVia string
 
 const (
@@ -101303,6 +101309,7 @@ const (
 	FindingsGetFindingsHandledOKItemsItemHandledViaNotInstalled            FindingsGetFindingsHandledOKItemsItemHandledVia = "not_installed"
 	FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow           FindingsGetFindingsHandledOKItemsItemHandledVia = "outside_window"
 	FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn FindingsGetFindingsHandledOKItemsItemHandledVia = "shared_research_withdrawn"
+	FindingsGetFindingsHandledOKItemsItemHandledViaAnsweredNotAffected     FindingsGetFindingsHandledOKItemsItemHandledVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsGetFindingsHandledOKItemsItemHandledVia values.
@@ -101317,6 +101324,7 @@ func (FindingsGetFindingsHandledOKItemsItemHandledVia) AllValues() []FindingsGet
 		FindingsGetFindingsHandledOKItemsItemHandledViaNotInstalled,
 		FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow,
 		FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn,
+		FindingsGetFindingsHandledOKItemsItemHandledViaAnsweredNotAffected,
 	}
 }
 
@@ -101340,6 +101348,8 @@ func (s FindingsGetFindingsHandledOKItemsItemHandledVia) MarshalText() ([]byte, 
 	case FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsGetFindingsHandledOKItemsItemHandledViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -101375,6 +101385,9 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandledVia) UnmarshalText(data []b
 		return nil
 	case FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn:
 		*s = FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn
+		return nil
+	case FindingsGetFindingsHandledOKItemsItemHandledViaAnsweredNotAffected:
+		*s = FindingsGetFindingsHandledOKItemsItemHandledViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109529,7 +109542,10 @@ func (s *FindingsGetFindingsIDViewOKEventsItemResolution) UnmarshalText(data []b
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsGetFindingsIDViewOKEventsItemVia string
 
 const (
@@ -109542,6 +109558,7 @@ const (
 	FindingsGetFindingsIDViewOKEventsItemViaNotInstalled            FindingsGetFindingsIDViewOKEventsItemVia = "not_installed"
 	FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow           FindingsGetFindingsIDViewOKEventsItemVia = "outside_window"
 	FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn FindingsGetFindingsIDViewOKEventsItemVia = "shared_research_withdrawn"
+	FindingsGetFindingsIDViewOKEventsItemViaAnsweredNotAffected     FindingsGetFindingsIDViewOKEventsItemVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKEventsItemVia values.
@@ -109556,6 +109573,7 @@ func (FindingsGetFindingsIDViewOKEventsItemVia) AllValues() []FindingsGetFinding
 		FindingsGetFindingsIDViewOKEventsItemViaNotInstalled,
 		FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow,
 		FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn,
+		FindingsGetFindingsIDViewOKEventsItemViaAnsweredNotAffected,
 	}
 }
 
@@ -109579,6 +109597,8 @@ func (s FindingsGetFindingsIDViewOKEventsItemVia) MarshalText() ([]byte, error) 
 	case FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -109614,6 +109634,9 @@ func (s *FindingsGetFindingsIDViewOKEventsItemVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn:
 		*s = FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemViaAnsweredNotAffected:
+		*s = FindingsGetFindingsIDViewOKEventsItemViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109885,7 +109908,10 @@ type FindingsGetFindingsIDViewOKHandled struct {
 	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+	// answered_not_affected = a person answered the question of the same device, software and CVE "not
+	// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+	// reopen, taking the answer back or a new detection opens it again.
 	Via FindingsGetFindingsIDViewOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -110117,7 +110143,10 @@ func (s *FindingsGetFindingsIDViewOKHandledResolution) UnmarshalText(data []byte
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsGetFindingsIDViewOKHandledVia string
 
 const (
@@ -110130,6 +110159,7 @@ const (
 	FindingsGetFindingsIDViewOKHandledViaNotInstalled            FindingsGetFindingsIDViewOKHandledVia = "not_installed"
 	FindingsGetFindingsIDViewOKHandledViaOutsideWindow           FindingsGetFindingsIDViewOKHandledVia = "outside_window"
 	FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn FindingsGetFindingsIDViewOKHandledVia = "shared_research_withdrawn"
+	FindingsGetFindingsIDViewOKHandledViaAnsweredNotAffected     FindingsGetFindingsIDViewOKHandledVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKHandledVia values.
@@ -110144,6 +110174,7 @@ func (FindingsGetFindingsIDViewOKHandledVia) AllValues() []FindingsGetFindingsID
 		FindingsGetFindingsIDViewOKHandledViaNotInstalled,
 		FindingsGetFindingsIDViewOKHandledViaOutsideWindow,
 		FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn,
+		FindingsGetFindingsIDViewOKHandledViaAnsweredNotAffected,
 	}
 }
 
@@ -110167,6 +110198,8 @@ func (s FindingsGetFindingsIDViewOKHandledVia) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKHandledViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHandledViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -110202,6 +110235,9 @@ func (s *FindingsGetFindingsIDViewOKHandledVia) UnmarshalText(data []byte) error
 		return nil
 	case FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn:
 		*s = FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn
+		return nil
+	case FindingsGetFindingsIDViewOKHandledViaAnsweredNotAffected:
+		*s = FindingsGetFindingsIDViewOKHandledViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -143267,7 +143303,10 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemResolution) UnmarshalText(data 
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsPostFindingsIDReopenOKEventsItemVia string
 
 const (
@@ -143280,6 +143319,7 @@ const (
 	FindingsPostFindingsIDReopenOKEventsItemViaNotInstalled            FindingsPostFindingsIDReopenOKEventsItemVia = "not_installed"
 	FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow           FindingsPostFindingsIDReopenOKEventsItemVia = "outside_window"
 	FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn FindingsPostFindingsIDReopenOKEventsItemVia = "shared_research_withdrawn"
+	FindingsPostFindingsIDReopenOKEventsItemViaAnsweredNotAffected     FindingsPostFindingsIDReopenOKEventsItemVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKEventsItemVia values.
@@ -143294,6 +143334,7 @@ func (FindingsPostFindingsIDReopenOKEventsItemVia) AllValues() []FindingsPostFin
 		FindingsPostFindingsIDReopenOKEventsItemViaNotInstalled,
 		FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow,
 		FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn,
+		FindingsPostFindingsIDReopenOKEventsItemViaAnsweredNotAffected,
 	}
 }
 
@@ -143317,6 +143358,8 @@ func (s FindingsPostFindingsIDReopenOKEventsItemVia) MarshalText() ([]byte, erro
 	case FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -143352,6 +143395,9 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemVia) UnmarshalText(data []byte)
 		return nil
 	case FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn:
 		*s = FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemViaAnsweredNotAffected:
+		*s = FindingsPostFindingsIDReopenOKEventsItemViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -143623,7 +143669,10 @@ type FindingsPostFindingsIDReopenOKHandled struct {
 	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+	// answered_not_affected = a person answered the question of the same device, software and CVE "not
+	// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+	// reopen, taking the answer back or a new detection opens it again.
 	Via FindingsPostFindingsIDReopenOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -143855,7 +143904,10 @@ func (s *FindingsPostFindingsIDReopenOKHandledResolution) UnmarshalText(data []b
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsPostFindingsIDReopenOKHandledVia string
 
 const (
@@ -143868,6 +143920,7 @@ const (
 	FindingsPostFindingsIDReopenOKHandledViaNotInstalled            FindingsPostFindingsIDReopenOKHandledVia = "not_installed"
 	FindingsPostFindingsIDReopenOKHandledViaOutsideWindow           FindingsPostFindingsIDReopenOKHandledVia = "outside_window"
 	FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn FindingsPostFindingsIDReopenOKHandledVia = "shared_research_withdrawn"
+	FindingsPostFindingsIDReopenOKHandledViaAnsweredNotAffected     FindingsPostFindingsIDReopenOKHandledVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKHandledVia values.
@@ -143882,6 +143935,7 @@ func (FindingsPostFindingsIDReopenOKHandledVia) AllValues() []FindingsPostFindin
 		FindingsPostFindingsIDReopenOKHandledViaNotInstalled,
 		FindingsPostFindingsIDReopenOKHandledViaOutsideWindow,
 		FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn,
+		FindingsPostFindingsIDReopenOKHandledViaAnsweredNotAffected,
 	}
 }
 
@@ -143905,6 +143959,8 @@ func (s FindingsPostFindingsIDReopenOKHandledVia) MarshalText() ([]byte, error) 
 	case FindingsPostFindingsIDReopenOKHandledViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHandledViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -143940,6 +143996,9 @@ func (s *FindingsPostFindingsIDReopenOKHandledVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn:
 		*s = FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn
+		return nil
+	case FindingsPostFindingsIDReopenOKHandledViaAnsweredNotAffected:
+		*s = FindingsPostFindingsIDReopenOKHandledViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -148588,7 +148647,10 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemResolution) UnmarshalText(dat
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsPostFindingsIDUnverifyOKEventsItemVia string
 
 const (
@@ -148601,6 +148663,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKEventsItemViaNotInstalled            FindingsPostFindingsIDUnverifyOKEventsItemVia = "not_installed"
 	FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow           FindingsPostFindingsIDUnverifyOKEventsItemVia = "outside_window"
 	FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn FindingsPostFindingsIDUnverifyOKEventsItemVia = "shared_research_withdrawn"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaAnsweredNotAffected     FindingsPostFindingsIDUnverifyOKEventsItemVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKEventsItemVia values.
@@ -148615,6 +148678,7 @@ func (FindingsPostFindingsIDUnverifyOKEventsItemVia) AllValues() []FindingsPostF
 		FindingsPostFindingsIDUnverifyOKEventsItemViaNotInstalled,
 		FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow,
 		FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn,
+		FindingsPostFindingsIDUnverifyOKEventsItemViaAnsweredNotAffected,
 	}
 }
 
@@ -148638,6 +148702,8 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemVia) MarshalText() ([]byte, er
 	case FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -148673,6 +148739,9 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemVia) UnmarshalText(data []byt
 		return nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemViaAnsweredNotAffected:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -148944,7 +149013,10 @@ type FindingsPostFindingsIDUnverifyOKHandled struct {
 	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+	// answered_not_affected = a person answered the question of the same device, software and CVE "not
+	// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+	// reopen, taking the answer back or a new detection opens it again.
 	Via FindingsPostFindingsIDUnverifyOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -149176,7 +149248,10 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledResolution) UnmarshalText(data [
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsPostFindingsIDUnverifyOKHandledVia string
 
 const (
@@ -149189,6 +149264,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKHandledViaNotInstalled            FindingsPostFindingsIDUnverifyOKHandledVia = "not_installed"
 	FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow           FindingsPostFindingsIDUnverifyOKHandledVia = "outside_window"
 	FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn FindingsPostFindingsIDUnverifyOKHandledVia = "shared_research_withdrawn"
+	FindingsPostFindingsIDUnverifyOKHandledViaAnsweredNotAffected     FindingsPostFindingsIDUnverifyOKHandledVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKHandledVia values.
@@ -149203,6 +149279,7 @@ func (FindingsPostFindingsIDUnverifyOKHandledVia) AllValues() []FindingsPostFind
 		FindingsPostFindingsIDUnverifyOKHandledViaNotInstalled,
 		FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow,
 		FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn,
+		FindingsPostFindingsIDUnverifyOKHandledViaAnsweredNotAffected,
 	}
 }
 
@@ -149226,6 +149303,8 @@ func (s FindingsPostFindingsIDUnverifyOKHandledVia) MarshalText() ([]byte, error
 	case FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHandledViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -149261,6 +149340,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledVia) UnmarshalText(data []byte) 
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn:
 		*s = FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHandledViaAnsweredNotAffected:
+		*s = FindingsPostFindingsIDUnverifyOKHandledViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -153895,7 +153977,10 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemResolution) UnmarshalText(data 
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsPostFindingsIDVerifyOKEventsItemVia string
 
 const (
@@ -153908,6 +153993,7 @@ const (
 	FindingsPostFindingsIDVerifyOKEventsItemViaNotInstalled            FindingsPostFindingsIDVerifyOKEventsItemVia = "not_installed"
 	FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow           FindingsPostFindingsIDVerifyOKEventsItemVia = "outside_window"
 	FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn FindingsPostFindingsIDVerifyOKEventsItemVia = "shared_research_withdrawn"
+	FindingsPostFindingsIDVerifyOKEventsItemViaAnsweredNotAffected     FindingsPostFindingsIDVerifyOKEventsItemVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKEventsItemVia values.
@@ -153922,6 +154008,7 @@ func (FindingsPostFindingsIDVerifyOKEventsItemVia) AllValues() []FindingsPostFin
 		FindingsPostFindingsIDVerifyOKEventsItemViaNotInstalled,
 		FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow,
 		FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn,
+		FindingsPostFindingsIDVerifyOKEventsItemViaAnsweredNotAffected,
 	}
 }
 
@@ -153945,6 +154032,8 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemVia) MarshalText() ([]byte, erro
 	case FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -153980,6 +154069,9 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemVia) UnmarshalText(data []byte)
 		return nil
 	case FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemViaAnsweredNotAffected:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -154251,7 +154343,10 @@ type FindingsPostFindingsIDVerifyOKHandled struct {
 	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+	// answered_not_affected = a person answered the question of the same device, software and CVE "not
+	// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+	// reopen, taking the answer back or a new detection opens it again.
 	Via FindingsPostFindingsIDVerifyOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -154483,7 +154578,10 @@ func (s *FindingsPostFindingsIDVerifyOKHandledResolution) UnmarshalText(data []b
 // months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
 // device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
 // it, and a later shared feed corrected or removed that research (or the feed was switched off): the
-// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit;
+// answered_not_affected = a person answered the question of the same device, software and CVE "not
+// affected" while nothing in the data decided it (resolved_by names them; never patch credit): their
+// reopen, taking the answer back or a new detection opens it again.
 type FindingsPostFindingsIDVerifyOKHandledVia string
 
 const (
@@ -154496,6 +154594,7 @@ const (
 	FindingsPostFindingsIDVerifyOKHandledViaNotInstalled            FindingsPostFindingsIDVerifyOKHandledVia = "not_installed"
 	FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow           FindingsPostFindingsIDVerifyOKHandledVia = "outside_window"
 	FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn FindingsPostFindingsIDVerifyOKHandledVia = "shared_research_withdrawn"
+	FindingsPostFindingsIDVerifyOKHandledViaAnsweredNotAffected     FindingsPostFindingsIDVerifyOKHandledVia = "answered_not_affected"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKHandledVia values.
@@ -154510,6 +154609,7 @@ func (FindingsPostFindingsIDVerifyOKHandledVia) AllValues() []FindingsPostFindin
 		FindingsPostFindingsIDVerifyOKHandledViaNotInstalled,
 		FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow,
 		FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn,
+		FindingsPostFindingsIDVerifyOKHandledViaAnsweredNotAffected,
 	}
 }
 
@@ -154533,6 +154633,8 @@ func (s FindingsPostFindingsIDVerifyOKHandledVia) MarshalText() ([]byte, error) 
 	case FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHandledViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -154568,6 +154670,9 @@ func (s *FindingsPostFindingsIDVerifyOKHandledVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn:
 		*s = FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn
+		return nil
+	case FindingsPostFindingsIDVerifyOKHandledViaAnsweredNotAffected:
+		*s = FindingsPostFindingsIDVerifyOKHandledViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -250918,7 +251023,8 @@ type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandled struct {
 	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-	// credit).
+	// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+	// "not affected" while nothing in the data decided it (never patch credit).
 	Via ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -251073,7 +251179,8 @@ func (s *ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledResolution
 // closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 // never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 // found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-// credit).
+// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+// "not affected" while nothing in the data decided it (never patch credit).
 type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia string
 
 const (
@@ -251086,6 +251193,7 @@ const (
 	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaNotInstalled            ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "not_installed"
 	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow           ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "outside_window"
 	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "shared_research_withdrawn"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaAnsweredNotAffected     ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "answered_not_affected"
 )
 
 // AllValues returns all ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia values.
@@ -251100,6 +251208,7 @@ func (ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) AllValue
 		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaNotInstalled,
 		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow,
 		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn,
+		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaAnsweredNotAffected,
 	}
 }
 
@@ -251123,6 +251232,8 @@ func (s ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) Marsha
 	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -251158,6 +251269,9 @@ func (s *ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) Unmar
 		return nil
 	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
 		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn
+		return nil
+	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaAnsweredNotAffected:
+		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -251342,7 +251456,8 @@ type ReportsGetReportsDocumentOKHandledTotalsItem struct {
 	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-	// credit).
+	// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+	// "not affected" while nothing in the data decided it (never patch credit).
 	Via ReportsGetReportsDocumentOKHandledTotalsItemVia `json:"via"`
 }
 
@@ -251447,7 +251562,8 @@ func (s *ReportsGetReportsDocumentOKHandledTotalsItemResolution) UnmarshalText(d
 // closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 // never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 // found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-// credit).
+// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+// "not affected" while nothing in the data decided it (never patch credit).
 type ReportsGetReportsDocumentOKHandledTotalsItemVia string
 
 const (
@@ -251460,6 +251576,7 @@ const (
 	ReportsGetReportsDocumentOKHandledTotalsItemViaNotInstalled            ReportsGetReportsDocumentOKHandledTotalsItemVia = "not_installed"
 	ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow           ReportsGetReportsDocumentOKHandledTotalsItemVia = "outside_window"
 	ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn ReportsGetReportsDocumentOKHandledTotalsItemVia = "shared_research_withdrawn"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaAnsweredNotAffected     ReportsGetReportsDocumentOKHandledTotalsItemVia = "answered_not_affected"
 )
 
 // AllValues returns all ReportsGetReportsDocumentOKHandledTotalsItemVia values.
@@ -251474,6 +251591,7 @@ func (ReportsGetReportsDocumentOKHandledTotalsItemVia) AllValues() []ReportsGetR
 		ReportsGetReportsDocumentOKHandledTotalsItemViaNotInstalled,
 		ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow,
 		ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn,
+		ReportsGetReportsDocumentOKHandledTotalsItemViaAnsweredNotAffected,
 	}
 }
 
@@ -251497,6 +251615,8 @@ func (s ReportsGetReportsDocumentOKHandledTotalsItemVia) MarshalText() ([]byte, 
 	case ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKHandledTotalsItemViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -251532,6 +251652,9 @@ func (s *ReportsGetReportsDocumentOKHandledTotalsItemVia) UnmarshalText(data []b
 		return nil
 	case ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn:
 		*s = ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn
+		return nil
+	case ReportsGetReportsDocumentOKHandledTotalsItemViaAnsweredNotAffected:
+		*s = ReportsGetReportsDocumentOKHandledTotalsItemViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -257328,7 +257451,8 @@ type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandled stru
 	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-	// credit).
+	// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+	// "not affected" while nothing in the data decided it (never patch credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -257483,7 +257607,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledR
 // closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 // never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 // found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-// credit).
+// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+// "not affected" while nothing in the data decided it (never patch credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia string
 
 const (
@@ -257496,6 +257621,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaNotInstalled            ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "not_installed"
 	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow           ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "outside_window"
 	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "shared_research_withdrawn"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaAnsweredNotAffected     ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "answered_not_affected"
 )
 
 // AllValues returns all ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia values.
@@ -257510,6 +257636,7 @@ func (ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia)
 		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaNotInstalled,
 		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow,
 		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn,
+		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaAnsweredNotAffected,
 	}
 }
 
@@ -257533,6 +257660,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVi
 	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -257568,6 +257697,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledV
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaAnsweredNotAffected:
+		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -257752,7 +257884,8 @@ type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItem struct {
 	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-	// credit).
+	// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+	// "not affected" while nothing in the data decided it (never patch credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia `json:"via"`
 }
 
@@ -257857,7 +257990,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemResolution) Unmars
 // closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
 // never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
 // found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
-// credit).
+// credit); answered_not_affected = a person answered the question of the same device, software and CVE
+// "not affected" while nothing in the data decided it (never patch credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia string
 
 const (
@@ -257870,6 +258004,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaNotInstalled            ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "not_installed"
 	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow           ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "outside_window"
 	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "shared_research_withdrawn"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaAnsweredNotAffected     ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "answered_not_affected"
 )
 
 // AllValues returns all ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia values.
@@ -257884,6 +258019,7 @@ func (ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) AllValues() []Re
 		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaNotInstalled,
 		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow,
 		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn,
+		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaAnsweredNotAffected,
 	}
 }
 
@@ -257907,6 +258043,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) MarshalText() 
 	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaAnsweredNotAffected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -257942,6 +258080,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) UnmarshalText
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaAnsweredNotAffected:
+		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaAnsweredNotAffected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

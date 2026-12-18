@@ -135,8 +135,8 @@ func (s *Service) affectedAndHandled(ctx context.Context, device, software, ques
 				}
 				ids[id] = true
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ? WHERE id = ?`,
-				AnswerAffected, user, store.FormatTS(now), x.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ?, answered_how = ? WHERE id = ?`,
+				AnswerAffected, user, store.FormatTS(now), AnsweredAccepted, x.ID); err != nil {
 				return fmt.Errorf("findings: answering a question: %w", err)
 			}
 			out.Questions++

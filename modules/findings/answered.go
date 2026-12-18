@@ -124,6 +124,40 @@ func (s *Service) Answered(ctx context.Context, device string, p Page) (Answered
 	return out, nil
 }
 
+// takeBackAnswer takes back the person's own "not affected" answer to the question of finding f's pair, which closed it
+// (ViaAnsweredNotAffected), when user reopens it: the question is open again, so the next match does not close the finding on it again.
+// One audit row per question.
+func (s *Service) takeBackAnswer(ctx context.Context, tx *sql.Tx, f Finding, user string) error {
+	rows, err := tx.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE asset_id = ? AND ifnull(software_id, '') = ? AND cve = ?
+		AND answer = ? AND answered_how = ?`, f.AssetID, f.SoftwareID, f.CVE, AnswerNotAffected, AnsweredByPerson)
+	if err != nil {
+		return fmt.Errorf("findings: reading the answer to take back: %w", err)
+	}
+	var qs []Question
+	for rows.Next() {
+		x, err := scanQuestion(rows)
+		if err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("findings: reading the answer to take back: %w", err)
+		}
+		qs = append(qs, x)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return fmt.Errorf("findings: reading the answer to take back: %w", err)
+	}
+	for _, x := range qs {
+		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL WHERE id = ?`,
+			x.ID); err != nil {
+			return fmt.Errorf("findings: taking back an answer: %w", err)
+		}
+		detail := questionAuditDetail(x, "asked again: the finding it closed was reopened (was not affected, answered by "+x.AnsweredBy+")")
+		if err := s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "findings.question_unanswered", Target: x.ID, Detail: strings.TrimSpace(detail)}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // UnanswerQuestion takes back a "not affected" answer: the question is open again and waits in Needs your input. One audit row.
 func (s *Service) UnanswerQuestion(ctx context.Context, id, user string) error {
 	if err := ValidUser(user); err != nil {
@@ -140,7 +174,7 @@ func (s *Service) UnanswerQuestion(ctx context.Context, id, user string) error {
 		if x.Answer != AnswerNotAffected {
 			return ErrNotAnswered
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = NULL, answered_by = NULL, answered_at = NULL WHERE id = ?`, x.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL WHERE id = ?`, x.ID); err != nil {
 			return fmt.Errorf("findings: taking back an answer: %w", err)
 		}
 		detail := questionAuditDetail(x, "asked again (was not affected, answered by "+x.AnsweredBy+")")

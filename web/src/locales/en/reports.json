@@ -479,7 +479,9 @@
       "outside_window_one": "{{count, number}} outside the reporting window",
       "outside_window_other": "{{count, number}} outside the reporting window",
       "shared_research_withdrawn_one": "{{count, number}} shared research withdrawn",
-      "shared_research_withdrawn_other": "{{count, number}} shared research withdrawn"
+      "shared_research_withdrawn_other": "{{count, number}} shared research withdrawn",
+      "answered_not_affected_one": "{{count, number}} answered not affected",
+      "answered_not_affected_other": "{{count, number}} answered not affected"
     },
     "col": {
       "device": "Device",
@@ -602,7 +604,8 @@
       "data_corrected": "the match was corrected",
       "not_installed": "the software is not installed",
       "outside_window": "older than 12 months and not exploited",
-      "shared_research_withdrawn": "shared research withdrawn"
+      "shared_research_withdrawn": "shared research withdrawn",
+      "answered_not_affected": "answered not affected by a person"
     },
     "moreCves_one": "+{{count, number}} more",
     "moreCves_other": "+{{count, number}} more",

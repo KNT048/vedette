@@ -72,11 +72,15 @@ const (
 	// away because a later feed corrected or removed that item, or the feed was switched off: the CVE is undecided again on the line and
 	// researched here. An exit, never a claim that the version is not affected. Never patch credit.
 	ViaSharedWithdrawn Via = "shared_research_withdrawn"
+	// ViaAnsweredNotAffected: a person answered the question of the finding's own pair (device, software line, CVE) "not affected"
+	// while nothing in the data decided it (a held finding, or an earlier release's outside_window close): their close (resolved_by
+	// names them), opened again by their reopen, by taking the answer back, or by a reading that detects the flaw. Never patch credit.
+	ViaAnsweredNotAffected Via = "answered_not_affected"
 )
 
 // Vias lists every way a finding is handled (the stored vocabulary; a test lists every value Transition writes).
 var Vias = []Via{ViaPerson, ViaVersionMoved, ViaSoftwareRemoved, ViaDistroFixed, ViaScanClear, ViaDataCorrected, ViaNotInstalled, ViaOutsideWindow,
-	ViaSharedWithdrawn}
+	ViaSharedWithdrawn, ViaAnsweredNotAffected}
 
 // Valid reports whether v is one of the ways.
 func (v Via) Valid() bool { return validWord(string(v)) && containsVia(v) }
@@ -144,6 +148,12 @@ func (f Finding) recheck() bool { return f.Evidence != nil && f.Evidence.Recheck
 // outside_window close, not detected since.
 func (f Finding) windowClosed() bool {
 	return f.State == StateHandled && f.Via == ViaOutsideWindow && f.ResolvedBy == SystemUser && !f.Detected
+}
+
+// answerClosed says f is closed on a person's "not affected" answer to its pair's question (ViaAnsweredNotAffected), not detected
+// since: when the answer is no longer given (taken back) and the question is asked again, it is undecided again.
+func (f Finding) answerClosed() bool {
+	return f.State == StateHandled && f.Via == ViaAnsweredNotAffected && !f.Detected
 }
 
 // silenced says the network went quiet on f while a person's mitigation held it (Evidence.MitigationSilence): its line's absence or a
@@ -406,6 +416,9 @@ const (
 	WhyDetectedAgain     = "detected_again"     // it came back after Vedette closed it
 	WhyAcceptanceExpired = "acceptance_expired" // the accepted risk reached its last day
 	WhyPerson            = "person"             // a person reopened it
+	// WhyUndecided: an earlier release's outside_window close that the match now asks a question of its pair about, opened again held
+	// until the question is answered (M-15); no status change goes out for it (legacyEvent)
+	WhyUndecided = "undecided"
 	// WhyMitigationSilence (no_longer_detected): a mitigated finding the network no longer reaches (a clear safe check, a banner line gone),
 	// which is what the mitigation makes: it stays mitigated, and the event is never read as how the flaw went away (lastGone)
 	WhyMitigationSilence = "mitigation_silence"
@@ -472,10 +485,19 @@ type Question struct {
 	Answer      string // "" = not answered
 	AnsweredBy  string
 	AnsweredAt  time.Time
+	AnsweredHow string // how it was answered (AnsweredByPerson…); "" when not answered, or answered before it was kept
 	// CheckKey is the identity of the evidence the question rests on (checkKey): a check of the CVE's advisories for it is stored under
 	// it (fnd_possible_check). "" when no such check can decide it.
 	CheckKey string
 }
+
+// How a question was answered (fnd_question.answered_how): only a person's own answer to the question is their word on its pair.
+const (
+	AnsweredByPerson = "person"   // the person answered the question itself (AnswerQuestion)
+	AnsweredIgnored  = "ignored"  // Ignore questions answered every question of a line: no word on any pair
+	AnsweredProposal = "proposal" // a person took the AI's proposal (ConfirmProposal): the AI's reading, not the person's own answer
+	AnsweredAccepted = "accepted" // a person accepted the risk of the question's finding (AcceptRisk)
+)
 
 // QuestionDetail is the JSON of fnd_question.detail, for display.
 type QuestionDetail struct {

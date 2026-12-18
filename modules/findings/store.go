@@ -435,7 +435,7 @@ func eventsOf(ctx context.Context, q querier, where string, args ...any) (map[st
 	return out, rows.Err()
 }
 
-const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at, check_key`
+const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at, check_key, answered_how`
 
 func scanQuestion(s scanner) (Question, error) {
 	q, _, err := scanQuestionRaw(s)
@@ -450,14 +450,17 @@ func scanQuestionRaw(s scanner) (Question, string, error) {
 
 func scanQuestionRow(s scanner) (Question, sql.NullString, error) {
 	var (
-		q                                       Question
-		kind, asked                             string
-		softwareID, cve, detail, answer, by, at sql.NullString
+		q                                            Question
+		kind, asked                                  string
+		softwareID, cve, detail, answer, by, at, how sql.NullString
 	)
-	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at, &q.CheckKey); err != nil {
+	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at, &q.CheckKey, &how); err != nil {
 		return Question{}, detail, err
 	}
 	q.SoftwareID, q.CVE, q.Kind, q.Answer, q.AnsweredBy = softwareID.String, cve.String, QuestionKind(kind), answer.String, by.String
+	if answer.Valid {
+		q.AnsweredHow = how.String
+	}
 	var err error
 	if q.AskedAt, err = parseTS(asked); err != nil {
 		return Question{}, detail, err
@@ -558,7 +561,7 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		if was, ok := have[k]; ok {
 			if was.Answer != "" && slices.ContainsFunc(q.Detail.CVEList, func(c string) bool { return !slices.Contains(was.Detail.CVEList, c) }) {
 				// a CVE the person did not answer for joined a group they answered: asked again, never decided by that answer
-				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ?, answer = NULL, answered_by = NULL, answered_at = NULL, asked_at = ?
+				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ?, answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL, asked_at = ?
 					WHERE id = ?`, string(detail), q.Cves, q.CheckKey, store.FormatTS(now), was.ID); err != nil {
 					return fmt.Errorf("findings: asking a question again: %w", err)
 				}

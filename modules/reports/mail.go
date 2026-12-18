@@ -22,6 +22,7 @@ var howLabels = map[string]string{
 	"data_corrected": "the match was corrected", "not_installed": "the software is not installed",
 	"outside_window":            "the CVE is outside the reporting window",
 	"shared_research_withdrawn": "the shared research that alone found it was withdrawn",
+	"answered_not_affected":     "a person answered its question not affected",
 }
 
 // dayOf is the organisation's day of a moment with its year ("24 Nov 2026"), as every page writes it beside the dates of a finding.

@@ -442,7 +442,7 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would, g.cause, g.why = gateWouldHeld, string(CauseNoProof), silenceNote
 		return g
 	}
-	if via == ViaNotInstalled || via == ViaSoftwareRemoved || via == ViaSharedWithdrawn || personSaid {
+	if via == ViaNotInstalled || via == ViaSoftwareRemoved || via == ViaSharedWithdrawn || via == ViaAnsweredNotAffected || personSaid {
 		// the shared feed withdrew the only reading that opened it: an exit that undoes the item, no claim about the version
 		g.would = gateWouldExit
 		return g

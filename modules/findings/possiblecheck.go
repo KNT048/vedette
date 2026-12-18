@@ -2046,7 +2046,8 @@ func (s *Service) confirmOne(ctx context.Context, tx *sql.Tx, questionID, user s
 		}
 		found = g.ID
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ? WHERE id = ?`, answer, user, store.FormatTS(now), q.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ?, answered_how = ? WHERE id = ?`, answer, user,
+		store.FormatTS(now), AnsweredProposal, q.ID); err != nil {
 		return "", fmt.Errorf("findings: answering a question: %w", err)
 	}
 	detail := questionAuditDetail(q, "confirmed the AI proposal "+strings.ReplaceAll(c.Verdict, "_", " ")+" ("+c.Confidence+")")

@@ -152,7 +152,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not
   installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
   (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them), the shared feed's withdrawal of
-  the only reading that opened it (`shared_research_withdrawn`, P-14; Vedette's close). The gate reads the line as the
+  the only reading that opened it (`shared_research_withdrawn`, P-14; Vedette's close), and a person's own "not affected" answer to
+  the question of exactly the finding's pair (device, line, CVE) that the match still asks, when the gate proves nothing (it would
+  hold the finding): any held finding, and an earlier release's `outside_window` close the answer now speaks for, closes as
+  `answered_not_affected`, that person's close (`resolved_by`, the handled event and the audit row name them; the closing note says
+  whose answer and when: `personAnswers`, `answeredNote`). Only the person's own answer to that question counts (`fnd_question.answered_how`
+  `person`, migration 0017): an answer Ignore questions wrote (`ignored`: that question is no longer open, but no one said the version
+  is not affected), one taken from the AI's proposal (`proposal`), an answer to another pair's question or to a question of several
+  CVEs, and no answer keep it held. It is undone like a person's handling: their reopen opens it held and takes the answer back (the
+  question is asked again, `takeBackAnswer`, one audit row), taking the answer back opens it held at the next match (undecided:
+  `answerUndecidedNote`), and a reading that detects the flaw opens it again (`TestHeld_APersonsNotAffectedAnswerClosesIt`,
+  `TestHeld_AnAnswersCloseOpensAgain`). The gate reads the line as the
   build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
   release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
   row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on
@@ -192,8 +202,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestGateShadow_ARowIsTheBuildTheMatchReadItAs`, `TestLineReading_ARejectionOfTheReadingIsThePersonsClose`.
 - **M-3b One closing gate.** One file decides "not affected" and closes on data: `gate.go`. `Gate` builds every `Decision` and is the
   only code that gives one the state not affected; `gateGoneOf` reads a finding's close from that decision or from an exit that is not
-  data (the software removed, a person's "not installed" or word on the pair, the shared feed's withdrawal of the only reading that
-  opened it, a version moved to one the gate proves not affected);
+  data (the software removed, a person's "not installed" or word on the pair, a person's own "not affected" answer to the pair's
+  question, the shared feed's withdrawal of the only reading that opened it, a version moved to one the gate proves not affected);
   `goneTrigger` and `recheckTrigger` build the only triggers that close a finding the match no longer detects (`TrGone`) or keep a
   close made before the gate (`TrRecheck`), and they close only on that answer (anything else is held, M-3a); `checkVerdictOf` is the
   only way a check of the box's own is settled "not affected" (a vendor's CSAF or OpenVEX statuses through the gate); the reporting
@@ -630,13 +640,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   device), gets none. A person's "patched" a newer reading contradicts opens again (`still_detected`). A finding an earlier release closed as `outside_window` while the device
   was still affected opens again at the next match (`detected_again`, with the note that it was closed only because the CVE grew older
   than the reporting window, in its event, history and audit row). One the match no longer detects but asks a question about (the
-  same device, line and CVE, one no person answered: `openQuestions`) is undecided, never "not relevant" beside an open question: it is
-  asked of the closing gate like a finding that went away and, unless the gate proves it gone, opens again held by the gate's cause
-  (`TrHeld` on `Finding.windowClosed`; its held event's note, `windowHeldNote`, says it was closed only because of the CVE's age and a
-  question waits), so the person's answer or the data decides it through the gate. A person's reopen of such a close, or of a mark that
+  same device, line and CVE, a question not answered as stored, whoever or whatever answered it: `openQuestions`, which reads the
+  stored rows, so a group question Ignore questions answered is not open) is undecided, never "not relevant" beside an open question:
+  it is asked of the closing gate like a finding that went away and, unless the gate proves it gone, opens again held by the gate's
+  cause (`TrHeld` on `Finding.windowClosed`). The reopen is recorded, not announced: a `reopened` event (`WhyUndecided`, its note
+  `windowUndecidedNote` saying it was closed only because of the CVE's age and a question waits) in its history and the audit log, and
+  no status change goes out (`legacyEvent`), so no notice or response rule runs on it
+  (`TestWindow_TheUndecidedReopenIsRecordedNotAnnounced`). A person's own "not affected" answer to that question closes it as their
+  answer (M-3a), whether given before this build's first match or after the reopen. A person's reopen of such a close, or of a mark that
   close left no longer detected, opens it held (`no_proof`) for the next match, never closed as `outside_window` again. Without a
-  question it stays as it is; a person's close, and a pair whose question a person answered "not affected", are not touched
-  (`TestWindow_AWindowCloseBesideAnOpenQuestionIsUndecided`, `TestWindow_APersonsReopenOfAWindowCloseIsHeld`). Its pin keeps the CVE's data in the catalogue and the
+  question it stays as it is; a person's close is not touched (`TestWindow_AWindowCloseBesideAnOpenQuestionIsUndecided`,
+  `TestWindow_APersonsReopenOfAWindowCloseIsHeld`, `TestOpenQuestions_AnsweredAsStored`). Its pin keeps the CVE's data in the catalogue and the
   distributions' rows of the devices' packages (feeds INV-22a, INV-34), never puts it inside the window for other lines. An
   exploited CVE whose evidence is more than ten years old is inside the window: the matcher opens nothing for it and holds what is
   open (INV-14z). `TestWindow_AFindingLeavesOnlyByTheMatch`, `TestWindow_AFindingTheWindowClosedOpensAgain`,

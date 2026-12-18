@@ -233,7 +233,8 @@
       "data_corrected": "the match was corrected",
       "not_installed": "the software is not installed",
       "outside_window": "older than 12 months and not exploited",
-      "shared_research_withdrawn": "the shared research that alone found it was corrected or removed"
+      "shared_research_withdrawn": "the shared research that alone found it was corrected or removed",
+      "answered_not_affected": "a person answered its question not affected"
     }
   },
   "reasons": {

@@ -348,11 +348,13 @@ detail is in its doc comment.
   makes the device fragile (`sourceOrderKind`, INV-8); a person's type, fragile flag and "never" hold; its expiry follows INV-44
   (`lessCareful`). The one change it makes to scanning, on purpose: a device of unknown type that nothing else types becomes `pc` or
   `server` and, neither fragile nor unknown, gets the regular scan after its gentle one (`afterScope`). A gateway keeps its type: when
-  the hint would win and any source types the device as one that acts as a router or a firewall, that type wins (`keepGateway`; the hint
+  the hint would win and any observation (a person's, the agent's, SNMP's, a scan's or a passive one) types the device as one that acts as a router or a firewall, that type wins (`keepGateway`; the hint
   is a passive `pc`/`server` at `observe.WindowsHintConfidence` or below), so a router passing on a Windows frame is never retyped.
   Known limits: a forged `MSFT 5.0` DHCP message or browse announcement from an unknown-type device's MAC lifts it to the regular scan
   (as a forged SSDP or LLDP type can); and on the device pages the hint, like every passive type, ranks above an applied (Recog or AI)
-  type, so it can hide one there (display only: an applied type never reaches the fragile flag or the scan). Never from a TTL, a
+  type, so it can hide one there (display only: an applied type never reaches the fragile flag or the scan). An applied (Recog or AI) router type is not an observation, so it does not keep a gateway from the hint; and a Wi-Fi
+  range extender in MAC-NAT mode repeats its clients' broadcasts with its own MAC and TTL 128, so it can be typed `pc` (the DHCP path
+  is not affected). Never from a TTL, a
   User-Agent or the 0.4 OS hint. `TestWindowsHintNeverOverridesAFragileOrCarefulKind`, `TestWindowsHintKeepsAPersonsScanChoices`,
   `TestWindowsHintNeverRetypesAGateway`.
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every

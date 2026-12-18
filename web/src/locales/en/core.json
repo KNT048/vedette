@@ -795,6 +795,7 @@
       "inventory.says_pruned": "Texts devices said about themselves, older than 30 days (7 for the system web requests name), were removed",
       "inventory.says_redacted": "Texts devices said about themselves were redacted again under newer rules",
       "inventory.software_sync": "Software list synced",
+      "inventory.software_identified_again": "Identify every device's software again",
       "inventory.suggestion_dismissed": "Dismiss a suggestion for a device",
       "inventory.suggestions_switch": "Turn suggestions from what devices say about themselves on or off",
       "network.ntp": "Change time server",

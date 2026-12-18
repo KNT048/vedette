@@ -860,8 +860,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   refusal aside) stop it, as in P-7 (`TestAIIdentity_FailingInARowStopsThePass`); a budget, the runaway fuse, a missing profile or an
   unreachable provider stops the run (the binary's `aiCallError`, the same rule as P-7). Every call that reached the
   provider counts toward the daily number, and the identification may use at most half of it (ai INV-6d). The names sent
-  have the box's device and account names, email addresses and user folders replaced (`scrubber`, `Identifier.PrivateNames`; a name made
-  only of words ten or more catalogue products share, such as "linux" or "server", is left: it names products, not the customer,
+  have the box's device and account names, email addresses and user folders replaced (`scrubber`, `Identifier.PrivateNames`; a name that is
+  one word of four letters or more that ten or more distinct catalogue products share, such as "linux" or "server", is left: it names products, not the customer,
   `commonProductWords`, `TestIdentityScrubberLeavesCommonProductWords`). Effect
   (`Software.AIProduct`, set by every `MatchInput` this service reads, `aiInventory`; `devMatch.aiGuard`): the chosen product only
   opens. A version inside its ranges is a finding unless the line's own names decide the CVE, or the version is not of the product's
@@ -2045,7 +2045,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   own `fnd_identity` rows of kind `ai`, choice `product`, fit `exact`, made at least `shareHold` (72 hours) before the call
   (`at <= now − shareHold` in the query, so the mark never passes a row still waiting), at most `limit` rows looked at. A row is held
   back, and the mark moves past it, when a person's `rejected` row names its product for the name, when the box's scrubber
-  (`newScrubber(Identifier.PrivateNames)`) would change its publisher or name (a text is never changed to be sent), when the catalogue
+  (`newScrubber(Identifier.PrivateNames, commonProductWords)`) would change its publisher or name (a text is never changed to be sent), when the catalogue
   no longer names its product, when the catalogue ties no CVE to its key (`Identifier.ExampleCVE`, feeds `ExampleCVE`: NVD's rows first,
   then a CVE on an exploited list, then the lowest id; CISA's list first for an exploited-list key), or when the item fails
   `communityfeed.Validate` (every word of publisher and name is the product's own or a closed generic word, `PublicIdentity`). The key

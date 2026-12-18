@@ -829,13 +829,23 @@ func newScrubber(private []string, common map[string]bool) scrubber {
 // names over a hundred, "server" hundreds, while a person's name names none or one.
 const commonProductMin = 10
 
-// commonProductWords are the words at least commonProductMin of the catalogue's products share in their vendor or product names.
+// commonWordMin is the shortest common product word: initials and short given names ("j", "max") never are.
+const commonWordMin = 4
+
+// commonProductWords are the words of at least commonWordMin letters that at least commonProductMin distinct catalogue products (by
+// normalised vendor and product: a product named by a range, a record and the exploited list counts once) share in their names.
 func commonProductWords(names []CatalogueName) map[string]bool {
 	n := map[string]int{}
+	products := map[string]bool{}
 	for _, c := range names {
+		k := productid.NormKey(c.Vendor, c.Product)
+		if products[k] {
+			continue
+		}
+		products[k] = true
 		seen := map[string]bool{}
 		for _, w := range strings.FieldsFunc(strings.ToLower(c.Vendor+" "+c.Product), notLetterOrDigit) {
-			if !seen[w] {
+			if len([]rune(w)) >= commonWordMin && !seen[w] {
 				seen[w] = true
 				n[w]++
 			}
@@ -850,19 +860,12 @@ func commonProductWords(names []CatalogueName) map[string]bool {
 	return out
 }
 
-// commonName says a private name is made only of common product words ("linux", "server"): it names products, not the customer, so a
-// program's name keeps it. A name with any other word (a person's name, a number) is not common.
+// commonName says a private name is one common product word ("linux", "server"): it names products, not the customer, so a program's
+// name keeps it. A name of more words ("Gold Shop" may name a business), with initials or a number, or a word few products share is
+// not common.
 func commonName(name string, common map[string]bool) bool {
 	ws := strings.FieldsFunc(strings.ToLower(name), notLetterOrDigit)
-	if len(ws) == 0 || len(common) == 0 {
-		return false
-	}
-	for _, w := range ws {
-		if !common[w] {
-			return false
-		}
-	}
-	return true
+	return len(ws) == 1 && common[ws[0]]
 }
 
 func notLetterOrDigit(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }

@@ -23,8 +23,12 @@ export interface NetStore {
   /** Earlier Box addresses the box still answers to (review M1). */
   box_previous?: string[]
   /** Set by a test to play a box whose network is set outside Vedette (the installer did not hand it over; host code net_backend_unsupported). */
+  /** Set by a test to play the upkeep of the SPAN card (core INV-25); Re-apply and Take back control clear it. */
+  span_os?: SpanOSMock | null
   unmanaged?: { reason: 'foreign_netplan' | 'no_netplan' | 'unreadable'; files: string[] } | null
 }
+/** span_os of the page: how the box keeps the saved SPAN card (the mock plays it with a scenario; null = nothing to say). */
+export interface SpanOSMock { status: 'ok' | 'healed' | 'restoring' | 'card_missing' | 'blocked' | 'contested' | 'has_address'; reason: string | null; card: string | null; mac: string | null; since: string | null; action: 'reapply' | 'take_back' | 'choose_card' | null }
 export type SpanVerdict = 'off' | 'ok' | 'own_only' | 'no_traffic' | 'no_link' | 'sensor_unreachable'
 export interface SpanStatus { verdict: SpanVerdict; interface: string | null; packets_per_s: number; other_macs: number; last_packet_at: string | null }
 

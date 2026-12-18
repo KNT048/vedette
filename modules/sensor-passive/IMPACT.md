@@ -1,6 +1,6 @@
 # Sensor-passive — Change Impact Map
 
-## Modifying: `sensorpassive.Service` — `Status() []Sensor`, `SetInterface(ctx,id,iface,span)`, `ChooseCard`, `SpanStats()`
+## Modifying: `sensorpassive.Service` — `Status() []Sensor`, `SetInterface(ctx,id,iface,span)`, `ChooseCard`, `SpanStats()`, `SpanPort()` (read-only; core's SPAN upkeep reads the stored card through `spanSensor`)
 - **SPA** (`SensorsSection`, Devices › Setup › Sensor; on the container-only build the Configure dialog picks the listening card, SPAN or not, through `PATCH /inventory/sensors/{id}` → `ChooseCard`; it opens according to `Sensor.chosen`: changing the meaning of `chosen` changes whether the dialog shows "Automatic" or the chosen card), **core** (`modules/core/handlers_network.go`: the Box network page shows `SpanStats`), **core** (`/core/logs/export` does not use it). Changing `Sensor` requires editing `inventory/contract.ts`. `Status()`/`SpanStats()` read the heartbeat of the `passive` role (they no longer read `Engine`): changing the `online` threshold (90 s) or how the verdict is computed changes what the GUI shows; keep the S-INV-1 criterion ("offline within 90 s"; never reported is `never_connected`). Changing the "has a host" condition of `ChooseCard` (`HostCards` `ok`/error) changes who may choose a card on the appliance: only the host, through Box network.
 
 ## Modifying: `Config.Name` (display name of the sensor, #471)

@@ -279,6 +279,7 @@ var contractRoutes = map[string][]string{
 		"POST /core/network/box-address/forget",
 		"POST /core/network/management/confirm",
 		"POST /core/network/management/revert",
+		"POST /core/network/span/reapply",
 		"PUT /core/network/box-address",
 		"PUT /core/network/interfaces",
 		"PUT /core/network/management",

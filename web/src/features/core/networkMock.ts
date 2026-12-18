@@ -23,7 +23,7 @@ export function networkView() {
   const m = s.mgmt
   return {
     interfaces: s.ifaces.map(({ hears: _h, ...i }) => ({ ...i, address: i.role === 'management' && m.address && m.prefix ? `${m.address}/${m.prefix}` : null, span_block: i.role === 'management' ? 'The box reaches its network through it.' : null })),
-    management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
+    management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), span_os: s.span_os ?? null, ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
     pending: s.pending ? { expires_at: s.pending.expires_at, previous_address: s.pending.previous.address, window_s: CONFIRM_SECONDS, reboot_at: s.pending.reboot_at ?? null } : null,
     unmanaged: s.unmanaged ?? null,
   }
@@ -113,6 +113,15 @@ export const networkHandlers = [
     if (!s.pending) return fail(409, 'nothing_pending', 'No management change is waiting for confirmation.')
     networkStore.set({ ...s, mgmt: s.pending.previous, pending: null })
     audit('network.management_reverted', 'management interface', 'cancelled by administrator')
+    return ok()
+  }),
+
+  http.post(`${API}/core/network/span/reapply`, () => {
+    const denied = guard('admin'); if (denied) return denied
+    const s = networkStore.get()
+    if (!s.span.enabled || !s.span.interface) return fail(409, 'span_not_saved', 'SPAN capture is not saved on, so there is nothing to set up again.')
+    networkStore.set({ ...s, span_os: { status: 'ok', reason: null, card: s.span.interface, mac: null, since: new Date().toISOString(), action: null } })
+    audit('network.span_reapply', 'SPAN capture', s.span.interface)
     return ok()
   }),
 

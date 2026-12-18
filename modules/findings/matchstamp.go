@@ -51,6 +51,13 @@ func (st *stamps) drop(id string) {
 	delete(st.m, id)
 }
 
+// clear drops every stamp: the next pass matches every device in full.
+func (st *stamps) clear() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.m = nil
+}
+
 // keepOnly drops the stamps of the devices not in live.
 func (st *stamps) keepOnly(live map[string]bool) {
 	st.mu.Lock()

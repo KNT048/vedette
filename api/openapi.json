@@ -12304,6 +12304,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -12438,6 +12439,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -12562,6 +12645,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -12785,6 +12869,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -12919,6 +13004,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -13043,6 +13210,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -13263,6 +13431,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -13397,6 +13566,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -13521,6 +13772,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -13752,6 +14004,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -13886,6 +14139,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -14010,6 +14345,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -14255,6 +14591,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -14389,6 +14726,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -14513,6 +14932,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -14714,6 +15134,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -14848,6 +15269,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -14972,6 +15475,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -15173,6 +15677,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -15307,6 +15812,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -15431,6 +16018,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -15663,6 +16251,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -15797,6 +16386,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -15921,6 +16592,7 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -15969,6 +16641,7 @@
                     "type": "boolean"
                   },
                   "interface": {
+                    "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                     "type": [
                       "string",
                       "null"
@@ -16216,6 +16889,7 @@
                           "type": "boolean"
                         },
                         "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
                           "type": [
                             "string",
                             "null"
@@ -16350,6 +17024,88 @@
                       ],
                       "additionalProperties": false
                     },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "ntp": {
                       "type": "object",
                       "properties": {
@@ -16474,6 +17230,550 @@
                     "box_address",
                     "span",
                     "span_status",
+                    "span_os",
+                    "ntp",
+                    "default_ntp",
+                    "decoy_ips",
+                    "pending",
+                    "unmanaged"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/network/span/reapply": {
+      "post": {
+        "operationId": "core_post_core_network_span_reapply",
+        "summary": "Set up the saved SPAN card on the box again now (also takes back control after the box stopped putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-8"
+        ],
+        "x-min-role": "admin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "interfaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "management",
+                              "span",
+                              "unused"
+                            ]
+                          },
+                          "link": {
+                            "type": "boolean"
+                          },
+                          "speed": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "mac": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "description": "address/prefix, only on the management interface",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "role",
+                          "link",
+                          "speed",
+                          "mac",
+                          "address",
+                          "span_block"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "management": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "dhcp",
+                            "static"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "prefix": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gateway": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dns": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "address",
+                        "prefix",
+                        "gateway",
+                        "dns"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "box_address": {
+                      "type": "object",
+                      "properties": {
+                        "address": {
+                          "description": "The host name or IPv4 address an administrator saved; null = the default is used",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "default": {
+                          "description": "The management IPv4 address the box reports; null while it has none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previous": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops it: agents, firewalls and links set up with them keep working"
+                        },
+                        "link_base": {
+                          "description": "How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no links (no address known)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "self_signed": {
+                          "type": "boolean",
+                          "description": "The box issues its own certificate (it adds the Box address within seconds); false: the owner's certificate, which must include it"
+                        }
+                      },
+                      "required": [
+                        "address",
+                        "default",
+                        "previous",
+                        "link_base",
+                        "self_signed"
+                      ],
+                      "additionalProperties": false,
+                      "description": "the address every link the box makes carries (alert messages, approval links, sign-in mail, block list URL, URL honey tokens, agent install commands); also a name of the box's own certificate"
+                    },
+                    "span": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "extract": {
+                          "type": "object",
+                          "properties": {
+                            "dns": {
+                              "type": "boolean"
+                            },
+                            "tls_sni": {
+                              "type": "boolean"
+                            },
+                            "http_host": {
+                              "type": "boolean"
+                            },
+                            "flows": {
+                              "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
+                            }
+                          },
+                          "required": [
+                            "dns",
+                            "tls_sni",
+                            "http_host",
+                            "flows",
+                            "headers"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What is read from mirrored traffic. Packet contents are never stored."
+                        },
+                        "filters": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "cidr",
+                                  "host",
+                                  "port"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "cpu_percent": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 50
+                        },
+                        "memory_mb": {
+                          "type": "integer",
+                          "minimum": 128,
+                          "maximum": 2048
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "interface",
+                        "extract",
+                        "filters",
+                        "cpu_percent",
+                        "memory_mb"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "span_status": {
+                      "type": "object",
+                      "properties": {
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ok",
+                            "own_only",
+                            "no_traffic",
+                            "no_link",
+                            "sensor_unreachable"
+                          ],
+                          "description": "sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up, nothing arrives; no_link = no cable signal"
+                        },
+                        "interface": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "packets_per_s": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "other_macs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Distinct source MAC addresses other than the box's own"
+                        },
+                        "last_packet_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "verdict",
+                        "interface",
+                        "packets_per_s",
+                        "other_macs",
+                        "last_packet_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address"
+                              ],
+                              "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ntp": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "custom"
+                          ]
+                        },
+                        "servers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only for mode custom; empty for the default pool"
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "servers"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "default_ntp": {
+                      "type": "string"
+                    },
+                    "decoy_ips": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pending": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "previous_address": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "window_s": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Seconds the box waits for the confirmation (the whole window, not what is left)"
+                            },
+                            "reboot_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Set when the box could not go back to the old settings by itself: it restarts at this time, and the saved settings on disk are the old ones"
+                            }
+                          },
+                          "required": [
+                            "expires_at",
+                            "previous_address",
+                            "window_s",
+                            "reboot_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
+                    }
+                  },
+                  "required": [
+                    "interfaces",
+                    "management",
+                    "box_address",
+                    "span",
+                    "span_status",
+                    "span_os",
                     "ntp",
                     "default_ntp",
                     "decoy_ips",
@@ -65391,7 +66691,7 @@
     "/findings/rematch": {
       "post": {
         "operationId": "findings_post_findings_rematch",
-        "summary": "Match every device again now instead of at the next hourly pass: the same pass (a device nothing moved for keeps its match), started at once; it answers while the pass runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it. Audit findings.rematch_requested",
+        "summary": "Identify and match every device again now instead of at the next hourly pass: the inventory first identifies every device's software again (audit inventory.software_identified_again), then the pass matches every device in full (no device keeps its match), started at once; it answers while the pass runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it. Audit findings.rematch_requested",
         "tags": [
           "findings"
         ],

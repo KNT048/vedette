@@ -1147,6 +1147,16 @@ func (UnimplementedHandler) CorePostCoreNetworkManagementRevert(ctx context.Cont
 	return r, ht.ErrNotImplemented
 }
 
+// CorePostCoreNetworkSpanReapply implements core_post_core_network_span_reapply operation.
+//
+// Set up the saved SPAN card on the box again now (also takes back control after the box stopped
+// putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed.
+//
+// POST /core/network/span/reapply
+func (UnimplementedHandler) CorePostCoreNetworkSpanReapply(ctx context.Context) (r *CorePostCoreNetworkSpanReapplyOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CorePostCoreOidcTest implements core_post_core_oidc_test operation.
 //
 // Try reading the IdP discovery document.
@@ -2260,10 +2270,11 @@ func (UnimplementedHandler) FindingsPostFindingsQuestionsMitigate(ctx context.Co
 
 // FindingsPostFindingsRematch implements findings_post_findings_rematch operation.
 //
-// Match every device again now instead of at the next hourly pass: the same pass (a device nothing
-// moved for keeps its match), started at once; it answers while the pass runs on (running true). 409
-// busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it.
-// Audit findings.rematch_requested.
+// Identify and match every device again now instead of at the next hourly pass: the inventory first
+// identifies every device's software again (audit inventory.software_identified_again), then the pass
+// matches every device in full (no device keeps its match), started at once; it answers while the pass
+// runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when
+// the box cannot start it. Audit findings.rematch_requested.
 //
 // POST /findings/rematch
 func (UnimplementedHandler) FindingsPostFindingsRematch(ctx context.Context) (r *FindingsPostFindingsRematchOK, _ error) {

@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { fmtNumber, fmtRelative } from '@/lib/format'
 import { useNetworkActions, useSpanStatus } from './api'
 import { useGate } from './parts'
+import { SpanStatusBlock, upkeepProblem } from './SpanUpkeep'
 import { FILTER_TYPES, filterProblem, normaliseFilter, type FilterType } from './networkRules'
 import type { NetworkState, SpanConfig, SpanStatus } from './types'
 import { errorText } from '@/lib/errorText'
@@ -73,8 +74,8 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
   return (
     <Section id="span" title={t('network.span.title')} description={t('network.span.desc')} info={t('network.span.descInfo')} stories={['S-CORE-8', 'S-INV-1', 'S-LOG-4']}>
       <div className="grid max-w-3xl gap-5">
-        <Status iface={d.span.interface} />
-        <p className="-mt-3 text-meta text-muted">{t('network.span.statusNote')}</p>
+        <SpanStatusBlock d={d}><Status iface={d.span.interface} /></SpanStatusBlock>
+        {upkeepProblem(d.span_os) ? null : <p className="-mt-3 text-meta text-muted">{t('network.span.statusNote')}</p>}
         {readOnly ? (
           <Notice tone="off" role="note" className="mb-0" title={t('network.span.kept')} info={t('network.span.keptInfo')}
             actions={<Button disabled={gate.disabled} busy={span.isPending} busyLabel={t('common:busy.turningOff')} title={gate.title} onClick={() => {
@@ -94,6 +95,7 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
           <Field label={t('network.span.port')} htmlFor="span-iface" hint={t('network.span.portHint')} info={t('network.span.portInfo')} className="max-w-sm">
             <Select id="span-iface" value={v.interface ?? ''} disabled={locked} onChange={(e) => setV({ ...v, interface: e.target.value || null })}>
               <option value="">{t('network.span.choose')}</option>
+              {d.span.interface && !d.interfaces.some((i) => i.name === d.span.interface) ? <option value={d.span.interface}>{d.span.interface}</option> : null}
               {d.interfaces.map((i) => (
                 <option key={i.name} value={i.name} disabled={i.role === 'management' || (!!i.span_block && i.name !== d.span.interface)}>{i.name}{i.role === 'management' ? ` ${t('network.span.isManagement')}` : i.span_block && i.name !== d.span.interface ? ` (${i.span_block})` : i.link ? '' : ` ${t('network.span.noLink')}`}</option>
               ))}

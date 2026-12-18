@@ -83,6 +83,46 @@ const reidentifyPage = 200
 // device again (a device already done is only read). First it gives every installation stored readings tell apart its own line
 // (splitStoredInstalls, INV-54).
 func (s *Service) ReidentifyLines(ctx context.Context) error {
+	return s.reidentify(ctx, &passRun{})
+}
+
+// IdentifyResult is what a forced pass (ReidentifyAll) did.
+type IdentifyResult struct {
+	Devices int // devices read: those that hold a software line or state an OS
+	Changed int // devices whose lines or stated OS moved (each announced inventory.software.changed)
+	Failed  int // devices that could not be identified again (logged; the catalogue job walks every device again)
+}
+
+// ReidentifyAll identifies every device's stored software lines and stated OS again now, whatever catalogue revision they were
+// identified under: a person's "match every device again" (findings' RequestRematch) fixes what the identification got wrong without
+// waiting for a new catalogue. It is the catalogue pass (ReidentifyLines) walked from the first device as if the catalogue had
+// changed: a page of devices at a time, each read without the write lock and written in its own short transaction only when something
+// of it moves, the last device done stored, so a pass a restart stops is finished by the next run of the catalogue job. One pass at a
+// time: it waits for a catalogue pass that runs. Audited inventory.software_identified_again by actor, with the counts.
+func (s *Service) ReidentifyAll(ctx context.Context, actor string) (IdentifyResult, error) {
+	run := &passRun{force: true}
+	err := s.reidentify(ctx, run)
+	res := IdentifyResult{Devices: run.walked, Changed: run.changed, Failed: run.failed}
+	if ctx.Err() != nil {
+		return res, err
+	}
+	detail := fmt.Sprintf("every device's software identified again: %d devices read, %d changed", res.Devices, res.Changed)
+	if res.Failed > 0 {
+		detail += fmt.Sprintf(", %d could not be identified again", res.Failed)
+	}
+	if aerr := s.db.Write(ctx, func(tx *sql.Tx) error {
+		return s.auditTx(ctx, tx, actor, "inventory.software_identified_again", "-", detail)
+	}); aerr != nil {
+		err = errors.Join(err, aerr)
+	}
+	return res, err
+}
+
+// reidentify runs the catalogue pass: the stored lines' fixes first, then the walk over the devices (reidentifyStep). A forced run
+// (run.force) opens the walk from the first device whatever revision is stored.
+func (s *Service) reidentify(ctx context.Context, run *passRun) error {
+	s.identifying.Lock()
+	defer s.identifying.Unlock()
 	if err := s.bareBannerNames(ctx); err != nil {
 		return err
 	}
@@ -92,7 +132,12 @@ func (s *Service) ReidentifyLines(ctx context.Context) error {
 	if err := s.settleStaleLines(ctx); err != nil {
 		return err
 	}
-	run := &passRun{}
+	if run.force { // no revision is done: the walk below starts from the first device and stores this build's at its end
+		if err := s.db.Write(ctx, func(tx *sql.Tx) error { return s.savePass(ctx, tx, passState{target: s.catRev}) }); err != nil {
+			return err
+		}
+		s.log.InfoContext(ctx, "inventory: identifying every device's software lines again, as asked")
+	}
 	for {
 		done, err := s.reidentifyStep(ctx, reidentifyPage, run)
 		if err != nil || done {
@@ -174,10 +219,19 @@ func (s *Service) settleStaleLines(ctx context.Context) error {
 }
 
 // passRun is what one run of the pass knows besides the stored state: whether it walked every device from the first, and how many
-// devices failed. The revision is stored only after a walk from the first device with no failure.
+// devices failed. The revision is stored only after a walk from the first device with no failure. force is a person's pass
+// (ReidentifyAll); walked and changed count the devices it read and those it changed.
 type passRun struct {
-	started, fromStart bool
-	failed             int
+	started, fromStart, force bool
+	failed, walked, changed   int
+}
+
+// why is the reason the history and the audit give for what the pass moved.
+func (r *passRun) why() string {
+	if r.force {
+		return "matching every device again"
+	}
+	return "product catalogue update"
 }
 
 // passState is the row of inv_catalogue_pass.
@@ -248,12 +302,16 @@ func (s *Service) reidentifyStep(ctx context.Context, page int, run *passRun) (d
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
-		if err := s.reidentifyDevice(ctx, id, st); err != nil {
+		run.walked++
+		changed, err := s.reidentifyDevice(ctx, id, st, run.why())
+		if err != nil {
 			if ctx.Err() != nil {
 				return false, ctx.Err()
 			}
 			run.failed++
 			s.log.ErrorContext(ctx, "inventory: a device's software lines could not be identified again", "asset", id, "error", err)
+		} else if changed {
+			run.changed++
 		}
 	}
 	st.after = ids[len(ids)-1]
@@ -263,40 +321,46 @@ func (s *Service) reidentifyStep(ctx context.Context, page int, run *passRun) (d
 // reidentifyDevice identifies one device's lines again when something of it moves, and stores the pass as done up to it. A device
 // that states an OS or firmware (its SNMP answer, its announcements, a person's OS) has that statement read again by this build
 // (syncStatedOS): a reader of this build may give a statement an earlier one stored a line it did not have, or none (a device's own
-// firmware no row read before, productid.DeriveStatement), and the device may not speak again for a long time.
-func (s *Service) reidentifyDevice(ctx context.Context, id string, st passState) error {
+// firmware no row read before, productid.DeriveStatement), and the device may not speak again for a long time. changed says something
+// of it moved (and was announced); why is the reason its history and audit give.
+func (s *Service) reidentifyDevice(ctx context.Context, id string, st passState, why string) (changed bool, err error) {
 	sw, err := deviceSoftware(ctx, s.db.Reader(), id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if s.planIdentities(sw).changes() {
 		st.after = id
-		return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-			if err := s.reidentifyDeviceTx(ctx, tx, o, id); err != nil { // its announcement settles the stated OS too (RecomputeAsset)
+		err := s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+			moved, err := s.reidentifyDeviceTx(ctx, tx, o, id, why) // its announcement settles the stated OS too (RecomputeAsset)
+			if err != nil {
 				return err
 			}
+			changed = moved
 			return s.savePass(ctx, tx, st)
 		})
+		return changed && err == nil, err
 	}
 	stated, err := statesOS(ctx, s.db.Reader(), id)
 	if err != nil || !stated { // most devices: read, nothing to write
-		return err
+		return false, err
 	}
 	st.after = id
-	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
 		moved, err := s.syncStatedOS(ctx, tx, id, s.now())
 		if err != nil {
 			return err
 		}
+		changed = moved
 		if moved {
 			if err := s.auditTx(ctx, tx, systemActor, "inventory.software_sync", deviceName(ctx, tx, id),
-				"product catalogue update: the OS or firmware the device states read again"); err != nil {
+				why+": the OS or firmware the device states read again"); err != nil {
 				return err
 			}
 			o.add(EventSoftwareChanged, AssetEvent{AssetID: id}) // findings matches the device again on it
 		}
 		return s.savePass(ctx, tx, st)
 	})
+	return changed && err == nil, err
 }
 
 // statedSources are the sources of an "os" observation syncStatedOS reads (osFromAt, readAnnounced, manualOS).
@@ -606,25 +670,26 @@ func (s *Service) entriesKey(l heldLine) string {
 	return l.key
 }
 
-// reidentifyDeviceTx identifies the readings of one device again and moves what moved, inside the write transaction.
-func (s *Service) reidentifyDeviceTx(ctx context.Context, tx *sql.Tx, o *outbox, assetID string) error {
+// reidentifyDeviceTx identifies the readings of one device again and moves what moved, inside the write transaction; moved says
+// something did.
+func (s *Service) reidentifyDeviceTx(ctx context.Context, tx *sql.Tx, o *outbox, assetID, why string) (moved bool, err error) {
 	lines, err := deviceSoftware(ctx, tx, assetID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	plan := s.planIdentities(lines)
 	if !plan.changes() {
-		return nil
+		return false, nil
 	}
 	n, err := s.applyIdentities(ctx, tx, assetID, lines, plan)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := s.auditTx(ctx, tx, systemActor, "inventory.software_sync", deviceName(ctx, tx, assetID),
-		fmt.Sprintf("product catalogue update: %d software lines identified again", n)); err != nil {
-		return err
+		fmt.Sprintf("%s: %d software lines identified again", why, n)); err != nil {
+		return false, err
 	}
-	return s.announceSoftware(ctx, tx, o, assetID)
+	return true, s.announceSoftware(ctx, tx, o, assetID)
 }
 
 // applyIdentities writes a device's plan through the write path's steps and settles every line it touched; it returns how many.

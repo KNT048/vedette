@@ -43,6 +43,7 @@ type fakeProber struct {
 	gwErrFor  map[string]error // by source address; wins over gwErr
 	probed    []string
 	gwChecked []string
+	onGW      func() // runs inside every GatewayCheck, outside the lock
 }
 
 func (p *fakeProber) Probe(_ context.Context, iface string, ip netip.Addr) (ops.ProbeResult, error) {
@@ -56,6 +57,9 @@ func (p *fakeProber) GatewayCheck(_ context.Context, iface string, src, gw netip
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.gwChecked = append(p.gwChecked, iface+" "+src.String()+" "+gw.String())
+	if p.onGW != nil {
+		defer p.onGW()
+	}
 	if err, ok := p.gwErrFor[src.String()]; ok {
 		return err
 	}
@@ -81,6 +85,7 @@ type netBox struct {
 	noAddr atomic.Bool            // the new address never shows up
 	gone   atomic.Bool            // eth0 is not in the box
 	swap   atomic.Bool            // eth0 is another card (another address)
+	perm   atomic.Bool            // the DHCP address was set by hand (permanent, no lease)
 	held   atomic.Pointer[string] // the netplan text whose addresses the box keeps running after its file is gone
 	extra  []ops.HostIface
 }
@@ -97,12 +102,16 @@ func (b *netBox) interfaces() ([]ops.HostIface, error) {
 		}
 	}
 	addrs := []netip.Prefix{netip.MustParsePrefix("192.168.1.50/24")}
+	var dyn []netip.Prefix
 	if !b.noAddr.Load() {
 		for _, a := range addrRE.FindAllString(text, -1) {
 			addrs = append(addrs, netip.MustParsePrefix(a))
 		}
 		if strings.Contains(text, "dhcp4: true") {
 			addrs = append(addrs, netip.MustParsePrefix("192.168.1.77/24"))
+			if !b.perm.Load() {
+				dyn = append(dyn, netip.MustParsePrefix("192.168.1.77/24"))
+			}
 		}
 	}
 	mac := "02:00:00:00:00:01"
@@ -111,7 +120,7 @@ func (b *netBox) interfaces() ([]ops.HostIface, error) {
 	}
 	l := []ops.HostIface{
 		{Name: "lo", Loopback: true, Addrs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
-		{Name: "eth0", MAC: mac, Addrs: addrs},
+		{Name: "eth0", MAC: mac, Addrs: addrs, Dynamic: dyn},
 		{Name: "eth1", MAC: "02:00:00:00:00:02"},
 	}
 	if b.gone.Load() {

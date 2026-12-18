@@ -10490,6 +10490,10 @@ func (s CoreGetCoreNetworkOKManagementDriftReason) Validate() error {
 		return nil
 	case "not_plain":
 		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -18268,6 +18272,10 @@ func (s CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason) Validate() e
 		return nil
 	case "not_plain":
 		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -19166,6 +19174,10 @@ func (s CorePostCoreNetworkManagementConfirmOKManagementDriftReason) Validate() 
 		return nil
 	case "not_plain":
 		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -20063,6 +20075,10 @@ func (s CorePostCoreNetworkManagementRestoreOKManagementDriftReason) Validate() 
 	case "unreadable_record":
 		return nil
 	case "not_plain":
+		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -21020,6 +21036,10 @@ func (s CorePostCoreNetworkManagementRevertOKManagementDriftReason) Validate() e
 		return nil
 	case "not_plain":
 		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -21917,6 +21937,10 @@ func (s CorePostCoreNetworkNoticeDismissOKManagementDriftReason) Validate() erro
 	case "unreadable_record":
 		return nil
 	case "not_plain":
+		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -22816,6 +22840,10 @@ func (s CorePostCoreNetworkSpanReapplyOKManagementDriftReason) Validate() error 
 		return nil
 	case "not_plain":
 		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -23713,6 +23741,10 @@ func (s CorePostCoreNetworkSpanReleaseOKManagementDriftReason) Validate() error 
 	case "unreadable_record":
 		return nil
 	case "not_plain":
+		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -29816,6 +29848,10 @@ func (s CorePutCoreNetworkBoxAddressOKManagementDriftReason) Validate() error {
 		return nil
 	case "not_plain":
 		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -30713,6 +30749,10 @@ func (s CorePutCoreNetworkInterfacesOKManagementDriftReason) Validate() error {
 	case "unreadable_record":
 		return nil
 	case "not_plain":
+		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -31669,6 +31709,10 @@ func (s CorePutCoreNetworkManagementOKManagementDriftReason) Validate() error {
 	case "unreadable_record":
 		return nil
 	case "not_plain":
+		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -32630,6 +32674,10 @@ func (s CorePutCoreNetworkNtpOKManagementDriftReason) Validate() error {
 		return nil
 	case "not_plain":
 		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -33572,6 +33620,10 @@ func (s CorePutCoreNetworkSpanOKManagementDriftReason) Validate() error {
 	case "unreadable_record":
 		return nil
 	case "not_plain":
+		return nil
+	case "runtime_differs":
+		return nil
+	case "record_unsettled":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

@@ -159,7 +159,8 @@ func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
 	if r := o.CheckBackend(); r != nil {
 		return r
 	}
-	// A revert of this change would apply a state without the file Vedette keeps: restore the file first.
+	// A revert of this change would apply a state without the file Vedette keeps: restore the file first. Only while Restore is the safe
+	// one-click fix (Restorable includes that the box runs the recorded settings); otherwise the person must be able to set the address here.
 	if d := o.netDrift(ifaces); d != nil && d.Restorable {
 		return refuse412(api.CodeNetFileDrifted, "The network file Vedette keeps was changed outside Vedette. Restore it first, then change the settings.")
 	}

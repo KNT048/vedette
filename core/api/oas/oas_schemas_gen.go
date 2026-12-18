@@ -16772,8 +16772,9 @@ type CoreGetCoreNetworkOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCoreGetCoreNetworkOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -16969,6 +16970,8 @@ const (
 	CoreGetCoreNetworkOKManagementDriftReasonBackend          CoreGetCoreNetworkOKManagementDriftReason = "backend"
 	CoreGetCoreNetworkOKManagementDriftReasonUnreadableRecord CoreGetCoreNetworkOKManagementDriftReason = "unreadable_record"
 	CoreGetCoreNetworkOKManagementDriftReasonNotPlain         CoreGetCoreNetworkOKManagementDriftReason = "not_plain"
+	CoreGetCoreNetworkOKManagementDriftReasonRuntimeDiffers   CoreGetCoreNetworkOKManagementDriftReason = "runtime_differs"
+	CoreGetCoreNetworkOKManagementDriftReasonRecordUnsettled  CoreGetCoreNetworkOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CoreGetCoreNetworkOKManagementDriftReason values.
@@ -16980,6 +16983,8 @@ func (CoreGetCoreNetworkOKManagementDriftReason) AllValues() []CoreGetCoreNetwor
 		CoreGetCoreNetworkOKManagementDriftReasonBackend,
 		CoreGetCoreNetworkOKManagementDriftReasonUnreadableRecord,
 		CoreGetCoreNetworkOKManagementDriftReasonNotPlain,
+		CoreGetCoreNetworkOKManagementDriftReasonRuntimeDiffers,
+		CoreGetCoreNetworkOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -16997,6 +17002,10 @@ func (s CoreGetCoreNetworkOKManagementDriftReason) MarshalText() ([]byte, error)
 	case CoreGetCoreNetworkOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -17023,6 +17032,12 @@ func (s *CoreGetCoreNetworkOKManagementDriftReason) UnmarshalText(data []byte) e
 		return nil
 	case CoreGetCoreNetworkOKManagementDriftReasonNotPlain:
 		*s = CoreGetCoreNetworkOKManagementDriftReasonNotPlain
+		return nil
+	case CoreGetCoreNetworkOKManagementDriftReasonRuntimeDiffers:
+		*s = CoreGetCoreNetworkOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CoreGetCoreNetworkOKManagementDriftReasonRecordUnsettled:
+		*s = CoreGetCoreNetworkOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -31548,8 +31563,9 @@ type CorePostCoreNetworkBoxAddressForgetOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePostCoreNetworkBoxAddressForgetOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -31745,6 +31761,8 @@ const (
 	CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonBackend          CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason = "backend"
 	CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason = "unreadable_record"
 	CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonNotPlain         CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason values.
@@ -31756,6 +31774,8 @@ func (CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason) AllValues() []
 		CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonBackend,
 		CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonUnreadableRecord,
 		CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -31773,6 +31793,10 @@ func (s CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason) MarshalText(
 	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -31799,6 +31823,12 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason) UnmarshalTe
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -33182,8 +33212,9 @@ type CorePostCoreNetworkManagementConfirmOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePostCoreNetworkManagementConfirmOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -33379,6 +33410,8 @@ const (
 	CorePostCoreNetworkManagementConfirmOKManagementDriftReasonBackend          CorePostCoreNetworkManagementConfirmOKManagementDriftReason = "backend"
 	CorePostCoreNetworkManagementConfirmOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkManagementConfirmOKManagementDriftReason = "unreadable_record"
 	CorePostCoreNetworkManagementConfirmOKManagementDriftReasonNotPlain         CorePostCoreNetworkManagementConfirmOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkManagementConfirmOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkManagementConfirmOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementConfirmOKManagementDriftReason values.
@@ -33390,6 +33423,8 @@ func (CorePostCoreNetworkManagementConfirmOKManagementDriftReason) AllValues() [
 		CorePostCoreNetworkManagementConfirmOKManagementDriftReasonBackend,
 		CorePostCoreNetworkManagementConfirmOKManagementDriftReasonUnreadableRecord,
 		CorePostCoreNetworkManagementConfirmOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -33407,6 +33442,10 @@ func (s CorePostCoreNetworkManagementConfirmOKManagementDriftReason) MarshalText
 	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -33433,6 +33472,12 @@ func (s *CorePostCoreNetworkManagementConfirmOKManagementDriftReason) UnmarshalT
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -34802,8 +34847,9 @@ type CorePostCoreNetworkManagementRestoreOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePostCoreNetworkManagementRestoreOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -34999,6 +35045,8 @@ const (
 	CorePostCoreNetworkManagementRestoreOKManagementDriftReasonBackend          CorePostCoreNetworkManagementRestoreOKManagementDriftReason = "backend"
 	CorePostCoreNetworkManagementRestoreOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkManagementRestoreOKManagementDriftReason = "unreadable_record"
 	CorePostCoreNetworkManagementRestoreOKManagementDriftReasonNotPlain         CorePostCoreNetworkManagementRestoreOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkManagementRestoreOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkManagementRestoreOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRestoreOKManagementDriftReason values.
@@ -35010,6 +35058,8 @@ func (CorePostCoreNetworkManagementRestoreOKManagementDriftReason) AllValues() [
 		CorePostCoreNetworkManagementRestoreOKManagementDriftReasonBackend,
 		CorePostCoreNetworkManagementRestoreOKManagementDriftReasonUnreadableRecord,
 		CorePostCoreNetworkManagementRestoreOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -35027,6 +35077,10 @@ func (s CorePostCoreNetworkManagementRestoreOKManagementDriftReason) MarshalText
 	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -35053,6 +35107,12 @@ func (s *CorePostCoreNetworkManagementRestoreOKManagementDriftReason) UnmarshalT
 		return nil
 	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36448,8 +36508,9 @@ type CorePostCoreNetworkManagementRevertOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePostCoreNetworkManagementRevertOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -36645,6 +36706,8 @@ const (
 	CorePostCoreNetworkManagementRevertOKManagementDriftReasonBackend          CorePostCoreNetworkManagementRevertOKManagementDriftReason = "backend"
 	CorePostCoreNetworkManagementRevertOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkManagementRevertOKManagementDriftReason = "unreadable_record"
 	CorePostCoreNetworkManagementRevertOKManagementDriftReasonNotPlain         CorePostCoreNetworkManagementRevertOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkManagementRevertOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkManagementRevertOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkManagementRevertOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkManagementRevertOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRevertOKManagementDriftReason values.
@@ -36656,6 +36719,8 @@ func (CorePostCoreNetworkManagementRevertOKManagementDriftReason) AllValues() []
 		CorePostCoreNetworkManagementRevertOKManagementDriftReasonBackend,
 		CorePostCoreNetworkManagementRevertOKManagementDriftReasonUnreadableRecord,
 		CorePostCoreNetworkManagementRevertOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkManagementRevertOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkManagementRevertOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -36673,6 +36738,10 @@ func (s CorePostCoreNetworkManagementRevertOKManagementDriftReason) MarshalText(
 	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -36699,6 +36768,12 @@ func (s *CorePostCoreNetworkManagementRevertOKManagementDriftReason) UnmarshalTe
 		return nil
 	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -38068,8 +38143,9 @@ type CorePostCoreNetworkNoticeDismissOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePostCoreNetworkNoticeDismissOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -38265,6 +38341,8 @@ const (
 	CorePostCoreNetworkNoticeDismissOKManagementDriftReasonBackend          CorePostCoreNetworkNoticeDismissOKManagementDriftReason = "backend"
 	CorePostCoreNetworkNoticeDismissOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkNoticeDismissOKManagementDriftReason = "unreadable_record"
 	CorePostCoreNetworkNoticeDismissOKManagementDriftReasonNotPlain         CorePostCoreNetworkNoticeDismissOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkNoticeDismissOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkNoticeDismissOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePostCoreNetworkNoticeDismissOKManagementDriftReason values.
@@ -38276,6 +38354,8 @@ func (CorePostCoreNetworkNoticeDismissOKManagementDriftReason) AllValues() []Cor
 		CorePostCoreNetworkNoticeDismissOKManagementDriftReasonBackend,
 		CorePostCoreNetworkNoticeDismissOKManagementDriftReasonUnreadableRecord,
 		CorePostCoreNetworkNoticeDismissOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -38293,6 +38373,10 @@ func (s CorePostCoreNetworkNoticeDismissOKManagementDriftReason) MarshalText() (
 	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -38319,6 +38403,12 @@ func (s *CorePostCoreNetworkNoticeDismissOKManagementDriftReason) UnmarshalText(
 		return nil
 	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -39688,8 +39778,9 @@ type CorePostCoreNetworkSpanReapplyOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePostCoreNetworkSpanReapplyOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -39885,6 +39976,8 @@ const (
 	CorePostCoreNetworkSpanReapplyOKManagementDriftReasonBackend          CorePostCoreNetworkSpanReapplyOKManagementDriftReason = "backend"
 	CorePostCoreNetworkSpanReapplyOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkSpanReapplyOKManagementDriftReason = "unreadable_record"
 	CorePostCoreNetworkSpanReapplyOKManagementDriftReasonNotPlain         CorePostCoreNetworkSpanReapplyOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkSpanReapplyOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkSpanReapplyOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReapplyOKManagementDriftReason values.
@@ -39896,6 +39989,8 @@ func (CorePostCoreNetworkSpanReapplyOKManagementDriftReason) AllValues() []CoreP
 		CorePostCoreNetworkSpanReapplyOKManagementDriftReasonBackend,
 		CorePostCoreNetworkSpanReapplyOKManagementDriftReasonUnreadableRecord,
 		CorePostCoreNetworkSpanReapplyOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -39913,6 +40008,10 @@ func (s CorePostCoreNetworkSpanReapplyOKManagementDriftReason) MarshalText() ([]
 	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -39939,6 +40038,12 @@ func (s *CorePostCoreNetworkSpanReapplyOKManagementDriftReason) UnmarshalText(da
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -41323,8 +41428,9 @@ type CorePostCoreNetworkSpanReleaseOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePostCoreNetworkSpanReleaseOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -41520,6 +41626,8 @@ const (
 	CorePostCoreNetworkSpanReleaseOKManagementDriftReasonBackend          CorePostCoreNetworkSpanReleaseOKManagementDriftReason = "backend"
 	CorePostCoreNetworkSpanReleaseOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkSpanReleaseOKManagementDriftReason = "unreadable_record"
 	CorePostCoreNetworkSpanReleaseOKManagementDriftReasonNotPlain         CorePostCoreNetworkSpanReleaseOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkSpanReleaseOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkSpanReleaseOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReleaseOKManagementDriftReason values.
@@ -41531,6 +41639,8 @@ func (CorePostCoreNetworkSpanReleaseOKManagementDriftReason) AllValues() []CoreP
 		CorePostCoreNetworkSpanReleaseOKManagementDriftReasonBackend,
 		CorePostCoreNetworkSpanReleaseOKManagementDriftReasonUnreadableRecord,
 		CorePostCoreNetworkSpanReleaseOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -41548,6 +41658,10 @@ func (s CorePostCoreNetworkSpanReleaseOKManagementDriftReason) MarshalText() ([]
 	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -41574,6 +41688,12 @@ func (s *CorePostCoreNetworkSpanReleaseOKManagementDriftReason) UnmarshalText(da
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -53276,8 +53396,9 @@ type CorePutCoreNetworkBoxAddressOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePutCoreNetworkBoxAddressOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -53473,6 +53594,8 @@ const (
 	CorePutCoreNetworkBoxAddressOKManagementDriftReasonBackend          CorePutCoreNetworkBoxAddressOKManagementDriftReason = "backend"
 	CorePutCoreNetworkBoxAddressOKManagementDriftReasonUnreadableRecord CorePutCoreNetworkBoxAddressOKManagementDriftReason = "unreadable_record"
 	CorePutCoreNetworkBoxAddressOKManagementDriftReasonNotPlain         CorePutCoreNetworkBoxAddressOKManagementDriftReason = "not_plain"
+	CorePutCoreNetworkBoxAddressOKManagementDriftReasonRuntimeDiffers   CorePutCoreNetworkBoxAddressOKManagementDriftReason = "runtime_differs"
+	CorePutCoreNetworkBoxAddressOKManagementDriftReasonRecordUnsettled  CorePutCoreNetworkBoxAddressOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePutCoreNetworkBoxAddressOKManagementDriftReason values.
@@ -53484,6 +53607,8 @@ func (CorePutCoreNetworkBoxAddressOKManagementDriftReason) AllValues() []CorePut
 		CorePutCoreNetworkBoxAddressOKManagementDriftReasonBackend,
 		CorePutCoreNetworkBoxAddressOKManagementDriftReasonUnreadableRecord,
 		CorePutCoreNetworkBoxAddressOKManagementDriftReasonNotPlain,
+		CorePutCoreNetworkBoxAddressOKManagementDriftReasonRuntimeDiffers,
+		CorePutCoreNetworkBoxAddressOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -53501,6 +53626,10 @@ func (s CorePutCoreNetworkBoxAddressOKManagementDriftReason) MarshalText() ([]by
 	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -53527,6 +53656,12 @@ func (s *CorePutCoreNetworkBoxAddressOKManagementDriftReason) UnmarshalText(data
 		return nil
 	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReasonNotPlain
+		return nil
+	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54912,8 +55047,9 @@ type CorePutCoreNetworkInterfacesOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePutCoreNetworkInterfacesOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -55109,6 +55245,8 @@ const (
 	CorePutCoreNetworkInterfacesOKManagementDriftReasonBackend          CorePutCoreNetworkInterfacesOKManagementDriftReason = "backend"
 	CorePutCoreNetworkInterfacesOKManagementDriftReasonUnreadableRecord CorePutCoreNetworkInterfacesOKManagementDriftReason = "unreadable_record"
 	CorePutCoreNetworkInterfacesOKManagementDriftReasonNotPlain         CorePutCoreNetworkInterfacesOKManagementDriftReason = "not_plain"
+	CorePutCoreNetworkInterfacesOKManagementDriftReasonRuntimeDiffers   CorePutCoreNetworkInterfacesOKManagementDriftReason = "runtime_differs"
+	CorePutCoreNetworkInterfacesOKManagementDriftReasonRecordUnsettled  CorePutCoreNetworkInterfacesOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePutCoreNetworkInterfacesOKManagementDriftReason values.
@@ -55120,6 +55258,8 @@ func (CorePutCoreNetworkInterfacesOKManagementDriftReason) AllValues() []CorePut
 		CorePutCoreNetworkInterfacesOKManagementDriftReasonBackend,
 		CorePutCoreNetworkInterfacesOKManagementDriftReasonUnreadableRecord,
 		CorePutCoreNetworkInterfacesOKManagementDriftReasonNotPlain,
+		CorePutCoreNetworkInterfacesOKManagementDriftReasonRuntimeDiffers,
+		CorePutCoreNetworkInterfacesOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -55137,6 +55277,10 @@ func (s CorePutCoreNetworkInterfacesOKManagementDriftReason) MarshalText() ([]by
 	case CorePutCoreNetworkInterfacesOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -55163,6 +55307,12 @@ func (s *CorePutCoreNetworkInterfacesOKManagementDriftReason) UnmarshalText(data
 		return nil
 	case CorePutCoreNetworkInterfacesOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkInterfacesOKManagementDriftReasonNotPlain
+		return nil
+	case CorePutCoreNetworkInterfacesOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkInterfacesOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePutCoreNetworkInterfacesOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkInterfacesOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -56605,8 +56755,9 @@ type CorePutCoreNetworkManagementOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePutCoreNetworkManagementOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -56802,6 +56953,8 @@ const (
 	CorePutCoreNetworkManagementOKManagementDriftReasonBackend          CorePutCoreNetworkManagementOKManagementDriftReason = "backend"
 	CorePutCoreNetworkManagementOKManagementDriftReasonUnreadableRecord CorePutCoreNetworkManagementOKManagementDriftReason = "unreadable_record"
 	CorePutCoreNetworkManagementOKManagementDriftReasonNotPlain         CorePutCoreNetworkManagementOKManagementDriftReason = "not_plain"
+	CorePutCoreNetworkManagementOKManagementDriftReasonRuntimeDiffers   CorePutCoreNetworkManagementOKManagementDriftReason = "runtime_differs"
+	CorePutCoreNetworkManagementOKManagementDriftReasonRecordUnsettled  CorePutCoreNetworkManagementOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePutCoreNetworkManagementOKManagementDriftReason values.
@@ -56813,6 +56966,8 @@ func (CorePutCoreNetworkManagementOKManagementDriftReason) AllValues() []CorePut
 		CorePutCoreNetworkManagementOKManagementDriftReasonBackend,
 		CorePutCoreNetworkManagementOKManagementDriftReasonUnreadableRecord,
 		CorePutCoreNetworkManagementOKManagementDriftReasonNotPlain,
+		CorePutCoreNetworkManagementOKManagementDriftReasonRuntimeDiffers,
+		CorePutCoreNetworkManagementOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -56830,6 +56985,10 @@ func (s CorePutCoreNetworkManagementOKManagementDriftReason) MarshalText() ([]by
 	case CorePutCoreNetworkManagementOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -56856,6 +57015,12 @@ func (s *CorePutCoreNetworkManagementOKManagementDriftReason) UnmarshalText(data
 		return nil
 	case CorePutCoreNetworkManagementOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkManagementOKManagementDriftReasonNotPlain
+		return nil
+	case CorePutCoreNetworkManagementOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkManagementOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePutCoreNetworkManagementOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkManagementOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -58338,8 +58503,9 @@ type CorePutCoreNetworkNtpOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePutCoreNetworkNtpOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -58535,6 +58701,8 @@ const (
 	CorePutCoreNetworkNtpOKManagementDriftReasonBackend          CorePutCoreNetworkNtpOKManagementDriftReason = "backend"
 	CorePutCoreNetworkNtpOKManagementDriftReasonUnreadableRecord CorePutCoreNetworkNtpOKManagementDriftReason = "unreadable_record"
 	CorePutCoreNetworkNtpOKManagementDriftReasonNotPlain         CorePutCoreNetworkNtpOKManagementDriftReason = "not_plain"
+	CorePutCoreNetworkNtpOKManagementDriftReasonRuntimeDiffers   CorePutCoreNetworkNtpOKManagementDriftReason = "runtime_differs"
+	CorePutCoreNetworkNtpOKManagementDriftReasonRecordUnsettled  CorePutCoreNetworkNtpOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePutCoreNetworkNtpOKManagementDriftReason values.
@@ -58546,6 +58714,8 @@ func (CorePutCoreNetworkNtpOKManagementDriftReason) AllValues() []CorePutCoreNet
 		CorePutCoreNetworkNtpOKManagementDriftReasonBackend,
 		CorePutCoreNetworkNtpOKManagementDriftReasonUnreadableRecord,
 		CorePutCoreNetworkNtpOKManagementDriftReasonNotPlain,
+		CorePutCoreNetworkNtpOKManagementDriftReasonRuntimeDiffers,
+		CorePutCoreNetworkNtpOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -58563,6 +58733,10 @@ func (s CorePutCoreNetworkNtpOKManagementDriftReason) MarshalText() ([]byte, err
 	case CorePutCoreNetworkNtpOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -58589,6 +58763,12 @@ func (s *CorePutCoreNetworkNtpOKManagementDriftReason) UnmarshalText(data []byte
 		return nil
 	case CorePutCoreNetworkNtpOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkNtpOKManagementDriftReasonNotPlain
+		return nil
+	case CorePutCoreNetworkNtpOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkNtpOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePutCoreNetworkNtpOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkNtpOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -60025,8 +60205,9 @@ type CorePutCoreNetworkSpanOKManagementDrift struct {
 	FoundSha string `json:"found_sha"`
 	// Why it cannot be restored; null while restorable.
 	Reason NilCorePutCoreNetworkSpanOKManagementDriftReason `json:"reason"`
-	// True: Restore writes the recorded file back (nothing is applied or restarted) and the management
-	// form is locked until then.
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
 	Restorable bool `json:"restorable"`
 	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
 	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
@@ -60222,6 +60403,8 @@ const (
 	CorePutCoreNetworkSpanOKManagementDriftReasonBackend          CorePutCoreNetworkSpanOKManagementDriftReason = "backend"
 	CorePutCoreNetworkSpanOKManagementDriftReasonUnreadableRecord CorePutCoreNetworkSpanOKManagementDriftReason = "unreadable_record"
 	CorePutCoreNetworkSpanOKManagementDriftReasonNotPlain         CorePutCoreNetworkSpanOKManagementDriftReason = "not_plain"
+	CorePutCoreNetworkSpanOKManagementDriftReasonRuntimeDiffers   CorePutCoreNetworkSpanOKManagementDriftReason = "runtime_differs"
+	CorePutCoreNetworkSpanOKManagementDriftReasonRecordUnsettled  CorePutCoreNetworkSpanOKManagementDriftReason = "record_unsettled"
 )
 
 // AllValues returns all CorePutCoreNetworkSpanOKManagementDriftReason values.
@@ -60233,6 +60416,8 @@ func (CorePutCoreNetworkSpanOKManagementDriftReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkSpanOKManagementDriftReasonBackend,
 		CorePutCoreNetworkSpanOKManagementDriftReasonUnreadableRecord,
 		CorePutCoreNetworkSpanOKManagementDriftReasonNotPlain,
+		CorePutCoreNetworkSpanOKManagementDriftReasonRuntimeDiffers,
+		CorePutCoreNetworkSpanOKManagementDriftReasonRecordUnsettled,
 	}
 }
 
@@ -60250,6 +60435,10 @@ func (s CorePutCoreNetworkSpanOKManagementDriftReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkSpanOKManagementDriftReasonUnreadableRecord:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKManagementDriftReasonRecordUnsettled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -60276,6 +60465,12 @@ func (s *CorePutCoreNetworkSpanOKManagementDriftReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkSpanOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkSpanOKManagementDriftReasonNotPlain
+		return nil
+	case CorePutCoreNetworkSpanOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkSpanOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePutCoreNetworkSpanOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkSpanOKManagementDriftReasonRecordUnsettled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

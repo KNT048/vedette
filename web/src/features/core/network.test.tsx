@@ -968,6 +968,8 @@ describe('box network: the network file Vedette keeps (S-CORE-8)', () => {
     ['card_changed', 'The card named eth0 is a different card now.'],
     ['foreign_file', 'Another network file is present: /etc/netplan/50-cloud-init.yaml. Vedette cannot restore while it is there.'],
     ['unreadable_record', 'This version of Vedette cannot read what it recorded for the file, so it cannot restore it.'],
+    ['runtime_differs', 'The box is not running these settings now, so Vedette will not write them back. Set the address below.'],
+    ['record_unsettled', 'Vedette cannot tell whether what it recorded is the last file it wrote, so it will not write it back. Set the address below.'],
   ] as const)('not restorable (%s): one line, no Restore button, the form stays open (the person has no other way in)', async (reason, text) => {
     asAdmin()
     drift({ restorable: false, reason, foreign: reason === 'foreign_file' ? ['/etc/netplan/50-cloud-init.yaml'] : [] })

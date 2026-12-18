@@ -366,10 +366,10 @@ export const NetUnmanaged = z.object({
   reason: z.enum(['foreign_netplan', 'no_netplan', 'unreadable']).describe('foreign_netplan = the server\'s own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette\'s own file is not a plain one'),
   files: z.array(z.string()).describe('The netplan files that set the network, as full paths (at most 16); empty for the other reasons'),
 })
-export const ManagementDriftReason = z.enum(['card_gone', 'card_changed', 'foreign_file', 'backend', 'unreadable_record', 'not_plain'])
+export const ManagementDriftReason = z.enum(['card_gone', 'card_changed', 'foreign_file', 'backend', 'unreadable_record', 'not_plain', 'runtime_differs', 'record_unsettled'])
 export const ManagementDrift = z.object({
   state: z.enum(['missing', 'edited', 'not_plain']).describe('missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than Vedette last confirmed; not_plain = a link or a folder sits at its name'),
-  restorable: z.boolean().describe('true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then'),
+  restorable: z.boolean().describe('true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix'),
   reason: ManagementDriftReason.nullable().describe('Why it cannot be restored; null while restorable'),
   expected: z.object({ iface: z.string(), mode: z.enum(['dhcp', 'static']), address: z.string().nullable().describe('address/prefix; null with DHCP'), gateway: z.string().nullable(), dns: z.array(z.string()) }).nullable().describe('The settings of the recorded file; null when this release cannot read the record'),
   expected_sha: z.string().describe('sha256 of the recorded file: send it back to Restore'),

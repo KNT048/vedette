@@ -2054,3 +2054,21 @@ func TestNetworkRestoreRefusalsAreTheHostsOwnWordsAndAreAudited(t *testing.T) {
 		t.Errorf("%d failed restores audited: %v", failed, e.actions())
 	}
 }
+
+func TestNetworkAMissingFileWhoseSettingsTheBoxDoesNotRunDoesNotLockTheForm(t *testing.T) {
+	t.Parallel()
+	e := driftedBox(t)
+	text := *e.box.held.Load()
+	other := strings.ReplaceAll(text, "192.168.1.60/24", "192.168.1.60/16")
+	if other == text {
+		t.Fatal("the recorded address is not in the file")
+	}
+	e.box.held.Store(&other) // the card holds the address with another prefix length: Restore would write what does not run
+	r := e.admin.get("/core/network")
+	if jstr(r, "management_drift", "reason") != "runtime_differs" || jval(r, "management_drift", "restorable") != false {
+		t.Fatalf("management_drift = %v", jval(r, "management_drift"))
+	}
+	if r := e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true, "address": "192.168.1.61"})); r.Code == 409 && jstr(r, "error", "code") == "management_drifted" {
+		t.Errorf("a change was refused as management_drifted while Restore is not possible")
+	}
+}

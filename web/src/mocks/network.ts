@@ -33,7 +33,7 @@ export interface NetStore {
 }
 export interface ManagementDriftMock {
   state: 'missing' | 'edited' | 'not_plain'; restorable: boolean
-  reason: 'card_gone' | 'card_changed' | 'foreign_file' | 'backend' | 'unreadable_record' | 'not_plain' | null
+  reason: 'card_gone' | 'card_changed' | 'foreign_file' | 'backend' | 'unreadable_record' | 'not_plain' | 'runtime_differs' | 'record_unsettled' | null
   expected: { iface: string; mode: 'dhcp' | 'static'; address: string | null; gateway: string | null; dns: string[] } | null
   expected_sha: string; found_sha: string; edited_copy: string | null; foreign: string[]
 }

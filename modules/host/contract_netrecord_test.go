@@ -264,19 +264,92 @@ func TestContract_NetRecord_AWriteWhoseNextIsTheFileOnDiskTakesTheBytesOnDiskAsI
 	}
 }
 
-func TestContract_NetRecord_AnAppliedWriteThatNeverPassedItsCheckIsNeverPromoted(t *testing.T) {
+// failRecordCommit makes the record directory unwritable from inside the gateway check of the next write, which is after the file was
+// written and before the record is committed: the failure is in the real writer, not a hand-built state.
+func (n *netEnv) failRecordCommit(t *testing.T) {
+	t.Helper()
+	dir := filepath.Join(n.m.State, "net")
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // test: the directory of a fake root
+	n.probe.set(func(p *fakeProber) {
+		p.onGW = func() { _ = os.Chmod(dir, 0o500) } //nolint:gosec // test: make the commit fail
+	})
+}
+
+func (n *netEnv) allowRecordCommit(t *testing.T) {
+	t.Helper()
+	n.probe.set(func(p *fakeProber) { p.onGW = nil })
+	if err := os.Chmod(filepath.Join(n.m.State, "net"), 0o700); err != nil { //nolint:gosec // test
+		t.Fatal(err)
+	}
+}
+
+func TestContract_NetRecord_ARecordThatLostTheEndOfAWriteNeverRestoresOlderTextAndIsSettledAtStart(t *testing.T) {
 	t.Parallel()
 	n := startHanded(t)
-	old := n.record(t)
-	mid := strings.ReplaceAll(old.Text, "10.0.0.5/24", "10.0.0.7/24")
-	n.putRecord(t, recordFile{V: 1, SHA: old.SHA, Text: old.Text, MAC: old.MAC, At: old.At, Via: old.Via, Next: shaOf(mid), NextVia: "apply"})
-	n.m.WriteRoot(etcNetplan, mid)
-	h2, _ := n.restart(t)
-	if r := n.record(t); r.SHA != old.SHA || r.Next != shaOf(mid) {
-		t.Fatalf("record after a start: %+v", r)
+	if os.Geteuid() == 0 {
+		t.Skip("a directory mode does not stop root")
 	}
-	if st, err := h2.Client.StateNet(t.Context()); err != nil || st.NetDrift != nil {
-		t.Fatalf("drift while the file is the unchecked next: %+v %v", st.NetDrift, err)
+	old := n.record(t)
+	n.failRecordCommit(t)
+	n.applyFinal(t, staticArgs("10.0.0.5/24", "10.0.0.1", func(a *api.NetApplyArgs) { a.Mgmt.DNS = []string{"9.9.9.9"} }), api.StatusSucceeded, "")
+	n.allowRecordCommit(t)
+	newText := n.etc()
+	if newText == old.Text {
+		t.Fatal("the write did not reach /etc")
+	}
+	if r := n.record(t); r.SHA != old.SHA || r.Next != shaOf(newText) {
+		t.Fatalf("the commit did not fail: %+v", r)
+	}
+	if d := n.drift(t); d != nil {
+		t.Fatalf("drift while the file is next: %+v", d)
+	}
+	// the file goes while the record is older than the last write: Restore must not offer the older text
+	n.removeEtc(t)
+	d := n.drift(t)
+	if d == nil || d.Restorable || d.Reason != api.NetDriftUnsettled {
+		t.Fatalf("drift %+v", d)
+	}
+	n.refused(t, "net.restore", n.restoreArgs(t), http.StatusPreconditionFailed, api.CodeNetRestoreRuntimeDiffers)
+	n.gone(t, etcNetplan)
+	// the file comes back as the write left it; the next start settles the record from the bytes on disk
+	n.m.WriteRoot(etcNetplan, newText)
+	h2, _ := n.restart(t)
+	if r := n.record(t); r.SHA != shaOf(newText) || r.Text != newText || r.Next != "" {
+		t.Fatalf("record after the start: %+v", r)
+	}
+	if err := os.Remove(filepath.Join(n.m.Root, etcNetplan)); err != nil {
+		t.Fatal(err)
+	}
+	st, err := h2.Client.StateNet(t.Context())
+	if err != nil || st.NetDrift == nil || !st.NetDrift.Restorable {
+		t.Fatalf("drift %+v %v", st.NetDrift, err)
+	}
+	run, err := h2.Client.Run(t.Context(), "net.restore", api.NetRestoreArgs{ExpectedSHA: st.NetDrift.ExpectedSHA}, n.id(), "admin@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := waitDone(t, h2.Client, run.RunID); r.Status != api.StatusSucceeded {
+		t.Fatalf("run %+v", r)
+	}
+	if n.etc() != newText {
+		t.Fatalf("Restore wrote %q, want the last written text", n.etc())
+	}
+}
+
+func TestContract_NetRecord_AnEditedFileOverAnUnsettledRecordIsNotOfferedARestore(t *testing.T) {
+	t.Parallel()
+	n := startHanded(t)
+	if os.Geteuid() == 0 {
+		t.Skip("a directory mode does not stop root")
+	}
+	n.failRecordCommit(t)
+	n.applyFinal(t, staticArgs("10.0.0.5/24", "10.0.0.1", func(a *api.NetApplyArgs) { a.Mgmt.DNS = []string{"9.9.9.9"} }), api.StatusSucceeded, "")
+	n.allowRecordCommit(t)
+	n.m.WriteRoot(etcNetplan, n.etc()+"# by hand\n")
+	h2, _ := n.restart(t) // neither sha nor next is the file: the start leaves the record alone
+	st, err := h2.Client.StateNet(t.Context())
+	if err != nil || st.NetDrift == nil || st.NetDrift.State != api.NetDriftEdited || st.NetDrift.Restorable || st.NetDrift.Reason != api.NetDriftUnsettled {
+		t.Fatalf("drift %+v %v", st.NetDrift, err)
 	}
 }
 
@@ -612,4 +685,41 @@ func TestContract_NetApply_IsRefusedOnADriftedFileOnlyWhenItCanBeRestored(t *tes
 	n.box.swap.Store(true)
 	run := n.apply(t, staticArgs("10.0.0.9/24", "10.0.0.1"))
 	n.ok(t, "net.revert", api.NetRunArgs{RunID: run.RunID})
+}
+
+func TestContract_NetApply_IsAllowedWhenTheBoxDoesNotRunWhatRestoreWouldWriteBack(t *testing.T) {
+	t.Parallel()
+	n := startHanded(t)
+	text := n.etc()
+	n.removeEtc(t)
+	// the card holds the recorded address with another prefix length: Restore would write a file that is not what runs
+	other := strings.ReplaceAll(text, "10.0.0.5/24", "10.0.0.5/16")
+	n.box.held.Store(&other)
+	d := n.drift(t)
+	if d == nil || d.State != api.NetDriftMissing || d.Restorable || d.Reason != api.NetDriftRuntimeDiffers {
+		t.Fatalf("drift %+v", d)
+	}
+	n.refused(t, "net.restore", n.restoreArgs(t), http.StatusPreconditionFailed, api.CodeNetRestoreRuntimeDiffers)
+	n.gone(t, etcNetplan)
+	run := n.apply(t, staticArgs("10.0.0.9/24", "10.0.0.1"))
+	n.ok(t, "net.revert", api.NetRunArgs{RunID: run.RunID})
+}
+
+func TestContract_NetDrift_ADHCPRecordIsRestorableOnlyOnALeasedAddress(t *testing.T) {
+	t.Parallel()
+	n := startNet(t)
+	n.handed()
+	file := "# Written by vedette-host. Do not edit: the host rewrites this file.\nnetwork:\n  version: 2\n  renderer: networkd\n  ethernets:\n    eth0:\n      dhcp4: true\n"
+	n.m.WriteRoot(etcNetplan, file)
+	h2, _ := n.restart(t)
+	n.removeEtc(t)
+	st, err := h2.Client.StateNet(t.Context())
+	if err != nil || st.NetDrift == nil || !st.NetDrift.Restorable {
+		t.Fatalf("a leased address: %+v %v", st.NetDrift, err)
+	}
+	n.box.perm.Store(true) // the same address, set by hand: a reboot would not bring it
+	st, err = h2.Client.StateNet(t.Context())
+	if err != nil || st.NetDrift == nil || st.NetDrift.Restorable || st.NetDrift.Reason != api.NetDriftRuntimeDiffers {
+		t.Fatalf("a permanent address: %+v %v", st.NetDrift, err)
+	}
 }

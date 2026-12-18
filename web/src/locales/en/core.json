@@ -2287,7 +2287,9 @@
         "card_changed": "The card named {{iface}} is a different card now.",
         "foreign_file": "Another network file is present: {{files}}. Vedette cannot restore while it is there.",
         "backend": "Vedette cannot write network files on this box now: netplan is missing or one of its folders cannot be read.",
-        "unreadable_record": "This version of Vedette cannot read what it recorded for the file, so it cannot restore it."
+        "unreadable_record": "This version of Vedette cannot read what it recorded for the file, so it cannot restore it.",
+        "runtime_differs": "The box is not running these settings now, so Vedette will not write them back. Set the address below.",
+        "record_unsettled": "Vedette cannot tell whether what it recorded is the last file it wrote, so it will not write it back. Set the address below."
       }
     },
     "applyWaiting": "Applying the network settings… this can take up to 2 minutes.",

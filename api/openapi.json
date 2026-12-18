@@ -12641,7 +12641,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -12653,7 +12653,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -13362,7 +13364,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -13374,7 +13376,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -14080,7 +14084,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -14092,7 +14096,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -14809,7 +14815,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -14821,7 +14827,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -15552,7 +15560,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -15564,7 +15572,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -16251,7 +16261,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -16263,7 +16273,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -16976,7 +16988,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -16988,7 +17000,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -17675,7 +17689,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -17687,7 +17701,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -18374,7 +18390,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -18386,7 +18402,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -19104,7 +19122,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -19116,7 +19134,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -19898,7 +19918,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -19910,7 +19930,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -20614,7 +20636,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -20626,7 +20648,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {
@@ -21313,7 +21337,7 @@
                             },
                             "restorable": {
                               "type": "boolean",
-                              "description": "true: Restore writes the recorded file back (nothing is applied or restarted) and the management form is locked until then"
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
                             },
                             "reason": {
                               "anyOf": [
@@ -21325,7 +21349,9 @@
                                     "foreign_file",
                                     "backend",
                                     "unreadable_record",
-                                    "not_plain"
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
                                   ]
                                 },
                                 {

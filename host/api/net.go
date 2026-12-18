@@ -194,14 +194,17 @@ const (
 	NetDriftNotPlain = "not_plain" // a link, a directory or a FIFO sits at the file's name
 )
 
-// Why a drift cannot be restored (NetDrift.Reason); empty while Restorable.
+// Why a drift cannot be restored (NetDrift.Reason); empty while Restorable. Restorable is true only when net.restore would pass its checks
+// right now, including that the box runs the recorded settings; while it is false a net.apply is allowed (the person has no other way in).
 const (
-	NetDriftCardGone      = "card_gone"         // the management card of the record is not in the box
-	NetDriftCardChanged   = "card_changed"      // a card of that name has another address than the recorded one
-	NetDriftForeignFile   = "foreign_file"      // another netplan file exists: the host does not write next to it
-	NetDriftBackend       = "backend"           // netplan is missing or a netplan directory is unreadable
-	NetDriftUnreadableRec = "unreadable_record" // the record's text is not a file this release renders
-	NetDriftNotPlainFile  = "not_plain"         // the host removes nothing at the name: a person must
+	NetDriftCardGone       = "card_gone"         // the management card of the record is not in the box
+	NetDriftCardChanged    = "card_changed"      // a card of that name has another address than the recorded one
+	NetDriftForeignFile    = "foreign_file"      // another netplan file exists: the host does not write next to it
+	NetDriftBackend        = "backend"           // netplan is missing or a netplan directory is unreadable
+	NetDriftUnreadableRec  = "unreadable_record" // the record's text is not a file this release renders
+	NetDriftNotPlainFile   = "not_plain"         // the host removes nothing at the name: a person must
+	NetDriftRuntimeDiffers = "runtime_differs"   // the box does not run the recorded settings now (address, prefix or lease), so writing them back would not be what runs
+	NetDriftUnsettled      = "record_unsettled"  // a write of the file started and the record never learned how it ended: its text may be older than the file
 )
 
 // NetDrift is what GET /v1/state/net reports when the host's network file differs from the record of the last confirmed write.
@@ -214,7 +217,7 @@ type NetDrift struct {
 	ExpectedSHA string            `json:"expected_sha"`
 	// FoundSHA is the sha256 of what is at the file's name now; "" when it is gone or not a plain file.
 	FoundSHA string `json:"found_sha"`
-	// EditedCopy is the path of the copy the host kept of an edited file after a Restore; "" before one.
+	// EditedCopy is the path where a Restore keeps a copy of an edited file (it does not exist before the Restore); "" for the other states.
 	EditedCopy string   `json:"edited_copy"`
 	Foreign    []string `json:"foreign"`
 }

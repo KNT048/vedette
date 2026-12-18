@@ -35328,6 +35328,10 @@ func (s *CoreGetCoreNetworkOKManagementDriftReason) Decode(d *jx.Decoder) error 
 		*s = CoreGetCoreNetworkOKManagementDriftReasonUnreadableRecord
 	case CoreGetCoreNetworkOKManagementDriftReasonNotPlain:
 		*s = CoreGetCoreNetworkOKManagementDriftReasonNotPlain
+	case CoreGetCoreNetworkOKManagementDriftReasonRuntimeDiffers:
+		*s = CoreGetCoreNetworkOKManagementDriftReasonRuntimeDiffers
+	case CoreGetCoreNetworkOKManagementDriftReasonRecordUnsettled:
+		*s = CoreGetCoreNetworkOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CoreGetCoreNetworkOKManagementDriftReason(v)
 	}
@@ -63528,6 +63532,10 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason) Decode(d *j
 		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonUnreadableRecord
 	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonNotPlain
+	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRuntimeDiffers
+	case CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePostCoreNetworkBoxAddressForgetOKManagementDriftReason(v)
 	}
@@ -66565,6 +66573,10 @@ func (s *CorePostCoreNetworkManagementConfirmOKManagementDriftReason) Decode(d *
 		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReasonUnreadableRecord
 	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReasonNotPlain
+	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRuntimeDiffers
+	case CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePostCoreNetworkManagementConfirmOKManagementDriftReason(v)
 	}
@@ -69506,6 +69518,10 @@ func (s *CorePostCoreNetworkManagementRestoreOKManagementDriftReason) Decode(d *
 		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReasonUnreadableRecord
 	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReasonNotPlain
+	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRuntimeDiffers
+	case CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePostCoreNetworkManagementRestoreOKManagementDriftReason(v)
 	}
@@ -72560,6 +72576,10 @@ func (s *CorePostCoreNetworkManagementRevertOKManagementDriftReason) Decode(d *j
 		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReasonUnreadableRecord
 	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReasonNotPlain
+	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReasonRuntimeDiffers
+	case CorePostCoreNetworkManagementRevertOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePostCoreNetworkManagementRevertOKManagementDriftReason(v)
 	}
@@ -75501,6 +75521,10 @@ func (s *CorePostCoreNetworkNoticeDismissOKManagementDriftReason) Decode(d *jx.D
 		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReasonUnreadableRecord
 	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReasonNotPlain
+	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRuntimeDiffers
+	case CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePostCoreNetworkNoticeDismissOKManagementDriftReason(v)
 	}
@@ -78442,6 +78466,10 @@ func (s *CorePostCoreNetworkSpanReapplyOKManagementDriftReason) Decode(d *jx.Dec
 		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReasonUnreadableRecord
 	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReasonNotPlain
+	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRuntimeDiffers
+	case CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePostCoreNetworkSpanReapplyOKManagementDriftReason(v)
 	}
@@ -81446,6 +81474,10 @@ func (s *CorePostCoreNetworkSpanReleaseOKManagementDriftReason) Decode(d *jx.Dec
 		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReasonUnreadableRecord
 	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonNotPlain:
 		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReasonNotPlain
+	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRuntimeDiffers
+	case CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePostCoreNetworkSpanReleaseOKManagementDriftReason(v)
 	}
@@ -103540,6 +103572,10 @@ func (s *CorePutCoreNetworkBoxAddressOKManagementDriftReason) Decode(d *jx.Decod
 		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReasonUnreadableRecord
 	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReasonNotPlain
+	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReasonRuntimeDiffers
+	case CorePutCoreNetworkBoxAddressOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePutCoreNetworkBoxAddressOKManagementDriftReason(v)
 	}
@@ -106577,6 +106613,10 @@ func (s *CorePutCoreNetworkInterfacesOKManagementDriftReason) Decode(d *jx.Decod
 		*s = CorePutCoreNetworkInterfacesOKManagementDriftReasonUnreadableRecord
 	case CorePutCoreNetworkInterfacesOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkInterfacesOKManagementDriftReasonNotPlain
+	case CorePutCoreNetworkInterfacesOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkInterfacesOKManagementDriftReasonRuntimeDiffers
+	case CorePutCoreNetworkInterfacesOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkInterfacesOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePutCoreNetworkInterfacesOKManagementDriftReason(v)
 	}
@@ -109708,6 +109748,10 @@ func (s *CorePutCoreNetworkManagementOKManagementDriftReason) Decode(d *jx.Decod
 		*s = CorePutCoreNetworkManagementOKManagementDriftReasonUnreadableRecord
 	case CorePutCoreNetworkManagementOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkManagementOKManagementDriftReasonNotPlain
+	case CorePutCoreNetworkManagementOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkManagementOKManagementDriftReasonRuntimeDiffers
+	case CorePutCoreNetworkManagementOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkManagementOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePutCoreNetworkManagementOKManagementDriftReason(v)
 	}
@@ -112881,6 +112925,10 @@ func (s *CorePutCoreNetworkNtpOKManagementDriftReason) Decode(d *jx.Decoder) err
 		*s = CorePutCoreNetworkNtpOKManagementDriftReasonUnreadableRecord
 	case CorePutCoreNetworkNtpOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkNtpOKManagementDriftReasonNotPlain
+	case CorePutCoreNetworkNtpOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkNtpOKManagementDriftReasonRuntimeDiffers
+	case CorePutCoreNetworkNtpOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkNtpOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePutCoreNetworkNtpOKManagementDriftReason(v)
 	}
@@ -115985,6 +116033,10 @@ func (s *CorePutCoreNetworkSpanOKManagementDriftReason) Decode(d *jx.Decoder) er
 		*s = CorePutCoreNetworkSpanOKManagementDriftReasonUnreadableRecord
 	case CorePutCoreNetworkSpanOKManagementDriftReasonNotPlain:
 		*s = CorePutCoreNetworkSpanOKManagementDriftReasonNotPlain
+	case CorePutCoreNetworkSpanOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePutCoreNetworkSpanOKManagementDriftReasonRuntimeDiffers
+	case CorePutCoreNetworkSpanOKManagementDriftReasonRecordUnsettled:
+		*s = CorePutCoreNetworkSpanOKManagementDriftReasonRecordUnsettled
 	default:
 		*s = CorePutCoreNetworkSpanOKManagementDriftReason(v)
 	}

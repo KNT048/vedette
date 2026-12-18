@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -184,8 +185,8 @@ func (o *Ops) baselineFromDisk(disk []byte, via string) netRecord {
 	return netRecord{V: recordVersion, SHA: shaHex(disk), Text: string(disk), MAC: o.mgmtMACFor(disk), At: o.d.Now().UTC().Format(time.RFC3339), Via: via}
 }
 
-// recordBegin is step 1 of a recorded write: next=sha(text) beside the record as it stands. A leftover next of a confirmed write that
-// is the file on disk is promoted first, and a box with no usable record takes the bytes on disk as the baseline (never the
+// recordBegin is step 1 of a recorded write: next=sha(text) beside the record as it stands. A leftover next that is the file on disk
+// is promoted first, and a box with no usable record takes the bytes on disk as the baseline (never the
 // record's text: the file on disk is what ran). A box that was not handed over has no record and nothing happens.
 func (o *Ops) recordBegin(text []byte, via string) error {
 	if !o.handoverMarker() {
@@ -202,8 +203,8 @@ func (o *Ops) recordBegin(text []byte, via string) error {
 		if dst == fileOK {
 			rec = o.baselineFromDisk(disk, recViaAdopted)
 		}
-	case rec.Next != "" && rec.NextVi == recViaConfirm && dst == fileOK && shaHex(disk) == rec.Next:
-		if b := o.baselineFromDisk(disk, recViaConfirm); b.SHA != "" {
+	case rec.Next != "" && dst == fileOK && shaHex(disk) == rec.Next:
+		if b := o.baselineFromDisk(disk, rec.NextVi); b.SHA != "" {
 			rec = b
 		}
 	}
@@ -268,6 +269,8 @@ func (o *Ops) recordAtStart(ctx context.Context) {
 	case recBad:
 		o.log.WarnContext(ctx, "the network record cannot be read; drift is not reported until the next confirmed change")
 		o.note("net.record", "unreadable", map[string]any{})
+	case recOK:
+		o.settleRecord(ctx)
 	case recNone:
 		if o.netPending() {
 			return
@@ -285,6 +288,41 @@ func (o *Ops) recordAtStart(ctx context.Context) {
 				return
 			}
 			o.note("net.record", "adopted", map[string]any{"sha": b.SHA})
+		}
+	}
+}
+
+// settleRecord runs at Start while no change waits. A write that started (next is set) and whose end the record never saw (a crash, or
+// a commit that failed) is settled from the bytes on disk: the file is next -> those bytes are the baseline (they are what the box
+// boots with, and a Restore may only compare them with what runs); the file is still the recorded one -> the write never happened,
+// next is forgotten. Any other state (gone, edited) keeps next, and the drift is then reported as not restorable (netDrift): the
+// record's text may be older than a write that did reach /etc.
+func (o *Ops) settleRecord(ctx context.Context) {
+	if o.netPending() {
+		return
+	}
+	if _, ps := o.loadPending(); ps != pendNone {
+		return
+	}
+	rec, rs := o.loadRecord()
+	if rs != recOK || rec.Next == "" {
+		return
+	}
+	disk, dst := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan)
+	if dst != fileOK {
+		return
+	}
+	switch shaHex(disk) {
+	case rec.Next:
+		if b := o.baselineFromDisk(disk, rec.NextVi); b.SHA != "" {
+			if err := o.saveRecord(b); err != nil {
+				o.log.WarnContext(ctx, "could not settle the network record", "error", err.Error())
+			}
+		}
+	case rec.SHA:
+		rec.Next, rec.NextVi = "", ""
+		if err := o.saveRecord(rec); err != nil {
+			o.log.WarnContext(ctx, "could not settle the network record", "error", err.Error())
 		}
 	}
 }
@@ -354,6 +392,8 @@ func (o *Ops) netDrift(ifaces []HostIface) *api.NetDrift {
 		d.Reason = api.NetDriftForeignFile
 	case u != nil:
 		d.Reason = api.NetDriftBackend
+	case rec.Next != "":
+		d.Reason = api.NetDriftUnsettled
 	default:
 		mac := cardMAC(ifaces, cfg.Mgmt.Iface)
 		switch {
@@ -361,6 +401,8 @@ func (o *Ops) netDrift(ifaces []HostIface) *api.NetDrift {
 			d.Reason = api.NetDriftCardGone
 		case mac == "" || mac != strings.ToLower(rec.MAC):
 			d.Reason = api.NetDriftCardChanged
+		case !runsMgmt(ifaces, cfg.Mgmt):
+			d.Reason = api.NetDriftRuntimeDiffers
 		}
 	}
 	d.Restorable = d.Reason == ""
@@ -400,7 +442,7 @@ func (o *Ops) rebootScheduledAfterRevert() bool {
 }
 
 // checkNetRestore is the read-only Check of net.restore: every refusal is decided before anything is written. The gateway's answer is
-// asked in Run (a Check has five seconds); the address on the card is looked at here.
+// asked in Run (a Check has five seconds); the address on the card is part of netDrift (Restorable).
 func (o *Ops) checkNetRestore(_ context.Context, a api.NetRestoreArgs) error {
 	if o.netPending() || o.rebootScheduledAfterRevert() {
 		return refuse409(api.CodePendingConfirm, "A network change is waiting for confirmation or the box is about to restart.")
@@ -428,17 +470,29 @@ func (o *Ops) checkNetRestore(_ context.Context, a api.NetRestoreArgs) error {
 		return refuse412(api.CodeNetBackendUnsupported, "Another network file is present. Vedette will not write its file next to it.")
 	case api.NetDriftNotPlainFile:
 		return refuse412(api.CodeNetBackendUnsupported, "The Vedette network file is a link or a folder, which Vedette will not replace. Remove it, then restore.")
+	case api.NetDriftRuntimeDiffers, api.NetDriftUnsettled:
+		return refuse412(api.CodeNetRestoreRuntimeDiffers, errRuntimeDiffers)
 	default:
 		return refuse412(api.CodeNetRecordChanged, "The record of this box's network file cannot be read by this release.")
 	}
-	cfg, err := parseNetplan([]byte(rec.Text))
-	if err != nil {
-		return refuse412(api.CodeNetRecordChanged, "The record of this box's network file cannot be read by this release.")
-	}
-	if !o.sourceAddr(cfg.Mgmt.Iface, wantMgmtAddr(cfg.Mgmt)).IsValid() {
-		return refuse412(api.CodeNetRestoreRuntimeDiffers, errRuntimeDiffers)
-	}
 	return nil
+}
+
+// runsMgmt reports whether the card holds exactly what a management configuration says: static = the address with its prefix length;
+// DHCP = an IPv4 unicast address that has a lease (a hand-set permanent address does not count). It only reads.
+func runsMgmt(ifaces []HostIface, m NetplanMgmt) bool {
+	for _, h := range ifaces {
+		if h.Name != m.Iface || h.Loopback {
+			continue
+		}
+		if m.Mode == api.NetModeStatic {
+			return slices.ContainsFunc(h.Addrs, func(p netip.Prefix) bool {
+				return p.Addr() == m.Address.Addr() && p.Bits() == m.Address.Bits()
+			})
+		}
+		return slices.ContainsFunc(h.Dynamic, func(p netip.Prefix) bool { return p.Addr().Is4() && unicast4(p.Addr()) })
+	}
+	return false
 }
 
 const errRuntimeDiffers = "The box is not running these settings now, so Vedette will not write them back. Set the address below."

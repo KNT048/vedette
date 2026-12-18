@@ -295,7 +295,7 @@ func (r *Runner) Run(ctx context.Context) error {
 }
 
 func settingsOf(c sensorlink.Config) Settings {
-	st := Settings{Interface: c.Interface, Span: c.Span, Extract: Extract{DNS: c.Extract.DNS, TLSSNI: c.Extract.SNI, HTTPHost: c.Extract.HTTP, Flows: c.Extract.Flows}}
+	st := Settings{Interface: c.Interface, Span: c.Span, Extract: Extract{DNS: c.Extract.DNS, TLSSNI: c.Extract.SNI, HTTPHost: c.Extract.HTTP, Flows: c.Extract.Flows, Headers: c.Extract.Headers}}
 	for _, f := range c.Filters {
 		st.Filters = append(st.Filters, Filter{Type: f.Type, Value: f.Value})
 	}

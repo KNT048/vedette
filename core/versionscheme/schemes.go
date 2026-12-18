@@ -74,10 +74,42 @@ func trainOf(line []int, variant string) string {
 // Lines before 3.0 have three numbers (2.6.32, its stable releases 2.6.32.71).
 var linuxRelease = regexp.MustCompile(`^[0-9]{1,2}(?:\.[0-9]{1,4}){1,3}$`)
 
+// linuxRC is a pre-release written as a range bound: "7.4-rc2" (before 3.0 "2.6.12-rc2"), nothing after it. The records of kernel.org
+// state the mainline release a bug was introduced or fixed in this way ("5.19 lessThan 7.4-rc2"). A "v" before it, a "+" or a "-g<id>" or
+// distribution suffix after it, a wildcard, and a three-number release from 3.0 on are other notations and stay unread.
+var linuxRC = regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,4}){1,2})-rc([1-9][0-9]?)$`)
+
+// linuxPreRelease reads a pre-release bound. It is placed in the release line it leads up to, before every release of that line:
+// Rank -1 against the line's 0, so "7.4-rc2" is before "7.4" (never equal to it) and before "7.4.1", and "7.3.9" is before it; the place
+// is the candidate's number, so rc2 is before rc10. Rank also makes it a train of its own ("7.4-rc"): sameTrain with a release of 7.4
+// is false, so a range ending at a pre-release never decides a release of the line by its own train (Judge orders it by release,
+// as it does a range ending in another train), and a fix is never named as a pre-release (finalOf: the line's final release, which holds the pre-release's fix). trainFirst is false for it (its place is the
+// candidate's number, never 0).
+func linuxPreRelease(s string) (Version, bool) {
+	m := linuxRC.FindStringSubmatch(s)
+	if m == nil {
+		return Version{}, false
+	}
+	n, ok := nums(m[1])
+	if !ok {
+		return Version{}, false
+	}
+	width := 2
+	if n[0] < 3 {
+		width = 3
+	}
+	if len(n) != width {
+		return Version{}, false
+	}
+	line := lineName(n)
+	return Version{Line: n, Rank: -1, Build: []int{atoi(m[2])}, Train: line + "-rc", Label: s, Display: s}, true
+}
+
 // LinuxKernel is the Linux kernel scheme.
 var LinuxKernel = register(&Scheme{
 	Name:  "linux-kernel",
 	About: "Linux kernel: train = the stable branch (6.1), place = the stable release (6.1.149); upstream releases only",
+	bound: linuxPreRelease,
 	parse: func(s string) (Version, bool) {
 		if !linuxRelease.MatchString(s) {
 			return Version{}, false

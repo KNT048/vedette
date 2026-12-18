@@ -132,6 +132,9 @@ type Scheme struct {
 	About string
 	// parse reads a version a vendor states (a range bound, a fixed release).
 	parse func(s string) (Version, bool)
+	// bound reads a range bound written in a form no installed version is (the kernel's "7.4-rc2"); nil: Parse reads bounds too. It is
+	// tried before parse, in Span only, so a device's own version is never read by it.
+	bound func(s string) (Version, bool)
 	// installed reads the version and build a device reports; nil: parse reads the version alone.
 	installed func(version, build string) (Version, bool)
 	// endInLine reads a range's end written inside the line its start names ("14.1" lessThan "72.61"); nil: no such form.
@@ -184,6 +187,18 @@ func (s *Scheme) Parse(text string) (Version, bool) {
 		return Version{}, false
 	}
 	return s.parse(text)
+}
+
+// parseBound reads one bound of a range: the scheme's bound-only forms first, then what Parse reads.
+func (s *Scheme) parseBound(text string) (Version, bool) {
+	if s.bound != nil {
+		if t := strings.TrimSpace(text); len(t) <= 100 {
+			if v, ok := s.bound(t); ok {
+				return v, true
+			}
+		}
+	}
+	return s.Parse(text)
 }
 
 // buildNamed is a release written with its build after it, as Version.Display writes it ("8.0 U3d (build 24585383)").
@@ -246,7 +261,7 @@ func (s *Scheme) Span(start, endExcl, endIncl string) (Span, bool) {
 	switch strings.ToLower(strings.TrimSpace(start)) {
 	case "", "0", "*", "n/a":
 	default:
-		v, ok := s.Parse(start)
+		v, ok := s.parseBound(start)
 		if !ok {
 			return Span{}, false
 		}
@@ -265,7 +280,7 @@ func (s *Scheme) Span(start, endExcl, endIncl string) (Span, bool) {
 			v, ok = s.endInLine(*sp.Start, end) // a build inside the start's line, before any other reading ("72.61" is no line)
 		}
 		if !ok {
-			v, ok = s.Parse(end)
+			v, ok = s.parseBound(end)
 		}
 		if ok && v.LineStart && !sp.EndIncl && sp.Start != nil && sp.Start.LineStart && sp.Start.Variant == v.Variant && slices.Equal(sp.Start.Line, v.Line) {
 			v = LineFloor(v) // "7.2.1" lessThan "7.2.1": no release of the line
@@ -329,9 +344,9 @@ func Judge(installed Version, spans []Span) Verdict {
 			}
 			hit = true
 			if sp.End != nil && !sp.EndIncl && !conflicts[sp.End.Train] {
-				if c, _ := order(*sp.End, ptrOr(fix, *sp.End)); fix == nil || c < 0 {
-					e := *sp.End
-					fix = &e
+				end := finalOf(*sp.End)
+				if c, _ := order(end, ptrOr(fix, end)); fix == nil || c < 0 {
+					fix = &end
 				}
 			}
 		}
@@ -353,6 +368,16 @@ func Judge(installed Version, spans []Span) Verdict {
 		return decide(same)
 	}
 	return decide(spans)
+}
+
+// finalOf is the release a fix is named as: v itself, or for a pre-release end (Rank -1, the kernel's "7.4-rc2") the final release of
+// its line ("7.4"), which holds everything the pre-release does. A pre-release is no release to move a device to.
+func finalOf(v Version) Version {
+	if v.Rank >= 0 {
+		return v
+	}
+	name := lineName(v.Line)
+	return Version{Line: slices.Clone(v.Line), Build: []int{0}, Train: name, Label: name, Display: name}
 }
 
 // trainFirst says v is its train's first release: a place inside the train that is its start (the kernel's "7.2" is 7.2.0, Java's

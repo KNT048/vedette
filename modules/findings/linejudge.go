@@ -57,6 +57,10 @@ type LineCover struct {
 	// rows read as any affected row, with the fix release they name, and every fixed, not affected, outside-the-ranges or
 	// unlisted-line verdict of it decides nothing (lineJudgeRank), so the CVE record's own rows decide as without the source.
 	RaiseOnly bool
+	// Line is the source's own rule for the release line of a version, for a product whose catalogue entry has none (no trains:
+	// RouterOS): "major" or "major.minor" (line-sources.json line). A product with trains keeps its own rule; "" with no trains: the
+	// source's rows are never read for the product (sourceLine).
+	Line string
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build ("Temurin"),

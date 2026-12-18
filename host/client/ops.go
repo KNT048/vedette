@@ -109,6 +109,11 @@ func (c *Client) NetRevert(ctx context.Context, runID, requestID, actor string) 
 	return c.Run(ctx, api.CmdNetRevert, api.NetRunArgs{RunID: runID}, requestID, actor)
 }
 
+// NetRestore runs net.restore: the network file is written back from the record, for the record and file the person saw.
+func (c *Client) NetRestore(ctx context.Context, expectedSHA, foundSHA, requestID, actor string) (api.Run, error) {
+	return c.Run(ctx, api.CmdNetRestore, api.NetRestoreArgs{ExpectedSHA: expectedSHA, FoundSHA: foundSHA}, requestID, actor)
+}
+
 // ContainerStart runs container.start for the current image of a service (slice 3-6: no version).
 func (c *Client) ContainerStart(ctx context.Context, args api.ContainerStartArgs, requestID, actor string) (api.Run, error) {
 	return c.Run(ctx, api.CmdContainerStart, args, requestID, actor)

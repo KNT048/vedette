@@ -457,9 +457,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   party's left-out entry gets none.
   `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Juniper's fixed release of each maintenance branch after lessThan ("22.3 before 22.3R2-S2, 22.3R3-S1") is one row per branch
-  (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; a plain R fix starts its branch fixed and has none), so the Junos scheme reads
+  (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; each later row starts at the release after the branch the fix before it closes, so "18.4R1-S7, 18.4R3-S2" is 18.4 to 18.4R1-S7 and 18.4R2 to 18.4R3-S2, the branch between two fixes staying affected: `branchStartAfter`; a plain R fix that is the next branch starts it fixed and has no row; reader `ranges-24`), so the Junos scheme reads
   the vendor's word; a list in another form stays as written and decides nothing. Two such rows of one train are not a conflict
   (`versionscheme.Conflicts`: they name stretches that do not overlap). `TestParseCVERecord_JuniperFixPerBranch`.
+  A Junos OS entry limited to a list of models too long for one name, ended by a semicolon or joined with "and", "or" or "&" keeps
+  each model name as a model row (`splitModels`; the row only supports "not affected" outside its models, as any model-limited row).
+  Every name must look like a model (`modelName`: words with a digit, "Series", "System" or a short capital code, an optional
+  bracketed note), else the whole entry stays left out, so prose such as "all", "except" or "non-SRX" decides nothing. The read is
+  bounded (64 texts, 4000 bytes a text, 64 names). Junos OS Evolved is not a scheme product and stays out.
+  `TestParseCVERecord_JunosModelListsAreKeptAsModelRows`, `TestSplitModels_HostileSizesKeepNothingFast`.
   A list the reader keeps as one bound (Juniper's records with a status change beside the list, CVE-2020-1631's "18.4" lessThan
   "18.4R1-S7, 18.4R3-S2"; a list it does not split) is read per branch at the match, not at the record (`junosFixLists` in
   `schemeRows`, `versionscheme.Scheme.Branches`; nothing stored changes, so no reader revision): [18.4, 18.4R1-S7) and [18.4R2,
@@ -822,6 +828,22 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   release read through the product's `version_map` ("8u512" = 1.8.0_512), or `unaffected`; a train whose release the product's
   scheme does not read, or reads as another release line, gives no row (counted). `TestOpenJDKStatements`, `TestOpenJDKLinesPull`.
   A line source may be marked `raise_only` (line-sources.json, `LineCover.RaiseOnly`): its statements can open a finding but never close or downgrade one. Findings keeps its affected rows and the fix release they name, and reads every fixed, not affected, outside-the-ranges, absent-convention or unlisted-line verdict of it as deciding nothing (findings M-13). Default false; no shipped source sets it yet.
+- **INV-63** Device makers' security bulletins (`vendor-bulletins`, on by default, every 6 hours, rank `vendor`, listed `semver_range`,
+  absent `unknown`, `raise_only`, line rule `major.minor`; `lines_bulletins.go`) are never read from the makers' sites by a box: the
+  project's feed tool reads MikroTik's security notices and RouterOS changelogs into `bulletins.json` (`core/bulletinfacts`: per fact a
+  CVE, a catalogue product, the release that fixes it, the first affected release when the page names one, the page's day and
+  address), which the release key signs (statement header `vedette bulletin facts v1`) and the feed repository's latest GitHub release
+  carries. The box fetches it as it fetches the OpenJDK facts (`signedFacts`: only while a device runs a product the source is read
+  for, RouterOS; file and `.minisig` under their caps; `Deps.VerifyRelease` over `bulletinfacts.Statement` before
+  `bulletinfacts.Parse`; an older version refused; a 404 before any applied version is an ok pull noting the facts are not published
+  yet). Per (product, CVE) one statement, linking the page of its newest fact and dated by it; per fact one explicit `affected` row on
+  the release line of its fixed release (`Fixed` that release; `Introduced` its first affected release only when that reads as a
+  release of the same line before the fix; of two fixes on one line the lower), the line cut by the source's rule where the product has
+  no trains (line-sources.json `line`, the same cut findings reads by). A fact whose fixed release does not read as a release of the
+  product in this build (`bulletinfacts.Release`) gives no row (counted). No row is ever `unaffected`, and a line no fact names gets no
+  row: "7.25 includes the fix" does not say 7.24 ever shipped the flaw, and a raise-only row there would open a finding nothing can
+  close, so other lines are left to the other sources. It is the first shipped `raise_only` source: its rows open findings and close
+  none (findings M-13). `TestBulletinStatements`, `TestBulletinStatements_WhatIsLeftOut`, `TestBulletinLinesPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

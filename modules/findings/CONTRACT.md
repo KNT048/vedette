@@ -611,6 +611,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   not affected, outside-the-ranges (`osv_ranges`), absent-convention or unlisted-line verdict of it decides nothing, so the CVE
   record's own rows (CNA, NVD, the vendor scheme) decide as without the source. The source's fix closes nothing either (`lineFixStated` skips it), and a raise-only affected row overrides the record's fixed or not affected rows: v1 opens only. No new status or verdict exists for it.
   `TestLineJudge_RaiseOnly`, `TestLineJudge_RaiseOnlyKeepsFix`.
+  A product with no trains is read by a line source's own rule (line-sources.json `line`, `LineCover.Line`: the version cut to major
+  or major.minor), only for a raise-only source, and by no source without one; a product with trains keeps its own rule
+  (`sourceLine`). `TestLineJudge_SourceLineRaisesBelowTheFix`, `TestLineJudge_SourceLineNeverClosesAtOrPastTheFix`,
+  `TestLineJudge_SourceLineFactOfAnotherLineSaysNothing`, `TestLineJudge_NoTrainsNoSourceLineJudgesNothing`,
+  `TestLineJudge_SourceLineDoesNotOverrideTrains`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json

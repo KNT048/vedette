@@ -121,6 +121,7 @@ const (
 	CorePostCoreMcpTokensOperation                                   OperationName = "CorePostCoreMcpTokens"
 	CorePostCoreNetworkBoxAddressForgetOperation                     OperationName = "CorePostCoreNetworkBoxAddressForget"
 	CorePostCoreNetworkManagementConfirmOperation                    OperationName = "CorePostCoreNetworkManagementConfirm"
+	CorePostCoreNetworkManagementRestoreOperation                    OperationName = "CorePostCoreNetworkManagementRestore"
 	CorePostCoreNetworkManagementRevertOperation                     OperationName = "CorePostCoreNetworkManagementRevert"
 	CorePostCoreNetworkNoticeDismissOperation                        OperationName = "CorePostCoreNetworkNoticeDismiss"
 	CorePostCoreNetworkSpanReapplyOperation                          OperationName = "CorePostCoreNetworkSpanReapply"

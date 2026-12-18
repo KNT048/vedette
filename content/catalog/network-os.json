@@ -35,7 +35,7 @@
    "display": "MikroTik RouterOS", "vendor": "MikroTik", "product": "RouterOS", "cpe": "o:mikrotik:routeros",
    "statement": "^RouterOS (\\S{1,40})$",
    "card_ouis": ["Routerboard.com"], "scheme": "dotted",
-   "kev_keys": ["mikrotik|routeros", "mikrotik|multiple products"]
+   "kev_keys": ["mikrotik|routeros"]
   },
   {
    "display": "Arista EOS", "vendor": "Arista", "product": "EOS", "cpe": "o:arista:eos",

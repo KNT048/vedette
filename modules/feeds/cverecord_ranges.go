@@ -752,6 +752,9 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 		}
 		var limited bool
 		plats, limited = entryModels(a.Platforms)
+		if limited && plats == nil && models && len(a.Versions) <= recordMaxVersions {
+			plats = splitModels(a.Platforms) // a list too long for one name, ended by ";" or joined with "and": its model names
+		}
 		if len(a.Versions) > recordMaxVersions || limited && (!models || plats == nil) {
 			// left out: any affected or unknown version that names releases, or every release on those models (defaultStatus affected)
 			partial = partial || len(a.Versions) > recordMaxVersions || cnaDefault(a.DefaultStatus) == DefaultAffected ||
@@ -826,8 +829,8 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 				for i, f := range fixes {
 					from := start
 					if i > 0 {
-						if from = branchStart(f); from == "" {
-							continue // a plain release ("22.4R3") starts its own branch fixed: nothing of it is affected
+						if from = branchStartAfter(fixes[i-1], f); from == "" {
+							continue // a plain release ("22.4R3") that is the next branch starts it fixed: nothing of it is affected
 						}
 					}
 					r := Range{StartIncl: from, EndExcl: f, VersionType: typ, DefaultStatus: def}
@@ -904,6 +907,82 @@ func entryModels(ps []string) (models []string, limited bool) {
 		models = append(models, p)
 	}
 	return models, true
+}
+
+// modelSplitRE separates the model names of a platform text: a comma, a semicolon, an ampersand, or the word "and" or "or" (an Oxford
+// comma leaves the word in front of the last name: modelLeadRE strips it).
+var modelSplitRE = regexp.MustCompile(`\s*(?:,|;|&|\s+(?:and|or)\s+)\s*`)
+
+// modelLeadRE is a joiner left in front of a name by a list written "A, B, and C".
+var modelLeadRE = regexp.MustCompile(`^(?:and|or)\s+`)
+
+// modelToken is one word of a model name: letters and digits, with "-" or "/" inside ("EX2200/VC", "EX4300-48MP", "vSRX", "QFX5100").
+// A name is a model only when each of its words either holds a digit, is "Series" or "System", or is a short product code in capitals
+// ("SRX", "vMX"); any other word ("and", "with", "running", "when", "besides", "excl.", "all", "non-SRX") means the text says
+// something about the models, not which ones: it is no list of models and is never kept as one.
+var (
+	modelWordRE  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*(?:[/-][A-Za-z0-9]+)*$`)
+	modelCodeRE  = regexp.MustCompile(`^v?[A-Z]{2,6}$`)
+	modelNoteRE  = regexp.MustCompile(`^\([A-Za-z0-9/ -]{1,12}\)$`)
+	modelWordMax = 4
+)
+
+// modelName says m looks like a model name (modelToken): up to four words, the last one possibly a bracketed note ("EX8200/VC (XRE)").
+func modelName(m string) bool {
+	words := strings.Split(m, " ")
+	if n := len(words); n > modelWordMax+1 {
+		return false
+	}
+	for i, w := range words {
+		switch {
+		case i > 0 && i == len(words)-1 && modelNoteRE.MatchString(strings.Join(words[i:], " ")):
+		case !modelWordRE.MatchString(w):
+			return false
+		case strings.ContainsAny(w, "0123456789") || w == "Series" || w == "System" || modelCodeRE.MatchString(w):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// recordMaxModelsText is the longest platform text splitModels reads (a record is untrusted data).
+const recordMaxModelsText = 4000
+
+// splitModels is the model names of a platform list entryModels could not keep whole (longer than a model name may be, ended by a
+// semicolon, joined with "and" or "or" or "&"): each name on its own, once each, in order. nil when any text is longer than
+// recordMaxModelsText or there are more texts than names may be kept, a name is no model (modelName), a name is longer than a name may
+// be, or there are too many names: the entry is then left out as before. It stops at the first excess, so a hostile list costs no more
+// than the cap. Names are never merged or guessed at ("SRX550m SRX650" stays one name).
+func splitModels(ps []string) []string {
+	if len(ps) > recordMaxModels {
+		return nil
+	}
+	var out []string
+	for _, p := range ps {
+		if len(p) > recordMaxModelsText {
+			return nil
+		}
+		for _, m := range modelSplitRE.Split(strings.Join(strings.Fields(p), " "), -1) {
+			m = strings.TrimRight(strings.TrimSpace(modelLeadRE.ReplaceAllString(strings.TrimSpace(m), "")), ".")
+			if m == "" {
+				continue
+			}
+			if len(m) > recordMaxModel || !printableASCII(m) || !modelName(m) {
+				return nil
+			}
+			if !slices.Contains(out, m) {
+				out = append(out, m)
+				if len(out) > recordMaxModels {
+					return nil
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // unaffectedRows keeps the version ranges an entry explicitly states as unaffected ("0" lessThan "24.4R1", "0" lessThan "6.19",
@@ -1027,14 +1106,20 @@ func branchFixes(end string) ([]string, bool) {
 	return items, len(items) > 1
 }
 
-// branchStart is where the branch of a fixed release f of branchFixes starts: its R release when f is a service release of it
-// ("22.3R3" for "22.3R3-S1"), "" when f is the R release itself.
-func branchStart(f string) string {
-	m := junosFixRe.FindStringSubmatch(strings.ToUpper(f))
-	if m == nil || m[3] == "" {
+// branchStartAfter is where the row of fix f starts, after the row of the fix before it (prev): the release after the branch prev closes
+// ("18.4R2" for "18.4R3-S2" after "18.4R1-S7"), so a branch between two fixes stays affected (its fix is not listed). "" when f is a plain
+// release that is that next branch itself ("22.4R3" after "22.4R2-S1"): nothing of it is affected. Both are releases of branchFixes.
+func branchStartAfter(prev, f string) string {
+	p, n := junosFixRe.FindStringSubmatch(strings.ToUpper(prev)), junosFixRe.FindStringSubmatch(strings.ToUpper(f))
+	if p == nil || n == nil {
 		return ""
 	}
-	return f[:len(m[1])+1+len(m[2])]
+	pr, _ := strconv.Atoi(p[2])
+	r, _ := strconv.Atoi(n[2])
+	if n[3] == "" && pr+1 == r {
+		return ""
+	}
+	return n[1] + "R" + strconv.Itoa(pr+1)
 }
 
 // exceptRows reads an entry whose unlisted versions are affected (defaultStatus affected): each unaffected version it lists, alone or

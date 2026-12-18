@@ -113,11 +113,12 @@ func (p *nwProber) probes() int           { p.mu.Lock(); defer p.mu.Unlock(); re
 // hardware parent) and only has an IPv6 link-local address.
 type nwBox struct {
 	m        *opstest.Machine
-	spanAddr atomic.Bool // eth1 holds an address
-	leased   atomic.Bool // eth0's 192.168.1.50 is a DHCP lease
-	wifi     atomic.Bool // wlan0 is a card with a leased 192.168.1.40
-	renamed  atomic.Bool // the card with eth1's address is called eth5 (a card that took another name)
-	eth9     atomic.Bool // eth9 is plugged in
+	spanAddr atomic.Bool            // eth1 holds an address
+	leased   atomic.Bool            // eth0's 192.168.1.50 is a DHCP lease
+	wifi     atomic.Bool            // wlan0 is a card with a leased 192.168.1.40
+	renamed  atomic.Bool            // the card with eth1's address is called eth5 (a card that took another name)
+	eth9     atomic.Bool            // eth9 is plugged in
+	held     atomic.Pointer[string] // the netplan text whose addresses the box keeps running after its file is gone
 }
 
 var nwAddrRE = regexp.MustCompile(`\d+\.\d+\.\d+\.\d+/\d+`)
@@ -125,7 +126,11 @@ var nwAddrRE = regexp.MustCompile(`\d+\.\d+\.\d+\.\d+/\d+`)
 func (b *nwBox) interfaces() ([]ops.HostIface, error) {
 	text, err := b.m.ReadRoot("run/netplan/90-vedette.yaml")
 	if err != nil {
-		text, _ = b.m.ReadRoot("etc/netplan/90-vedette.yaml")
+		if h := b.held.Load(); h != nil {
+			text = *h
+		} else {
+			text, _ = b.m.ReadRoot("etc/netplan/90-vedette.yaml")
+		}
 	}
 	addrs := []netip.Prefix{netip.MustParsePrefix("192.168.1.50/24")}
 	for _, a := range nwAddrRE.FindAllString(text, -1) {
@@ -320,6 +325,7 @@ type faultHost struct {
 	spanErr       atomic.Value           // error answered to net.span instead of the host's answer
 	spanArgs      atomic.Value           // []api.NetSpanArgs, every net.span call
 	releaseCalls  atomic.Int32
+	restoreArgs   atomic.Value                  // []string{expected, found} of the last net.restore
 	releaseErr    atomic.Value                  // errBox answered to net.release
 	releaseOS     atomic.Pointer[api.NetSpanOS] // span_os the host reports after net.release
 	osOverride    atomic.Pointer[api.NetSpanOS] // span_os the host reports instead of its own
@@ -348,6 +354,11 @@ func (f *faultHost) spanArgsSeen() []api.NetSpanArgs {
 func (f *faultHost) NetApply(ctx context.Context, args api.NetApplyArgs, requestID, actor string) (api.Run, error) {
 	f.applyCalls.Add(1)
 	return f.NetHost.NetApply(ctx, args, requestID, actor)
+}
+
+func (f *faultHost) NetRestore(ctx context.Context, expectedSHA, foundSHA, requestID, actor string) (api.Run, error) {
+	f.restoreArgs.Store([]string{expectedSHA, foundSHA})
+	return f.NetHost.NetRestore(ctx, expectedSHA, foundSHA, requestID, actor)
 }
 
 func (f *faultHost) NetRelease(ctx context.Context, requestID, actor string) (api.Run, error) {
@@ -665,6 +676,7 @@ func TestNetworkRolesAreEnforced(t *testing.T) {
 		{"PUT", "/core/network/management", nwBody(nil)},
 		{"POST", "/core/network/management/confirm", nil},
 		{"POST", "/core/network/management/revert", nil},
+		{"POST", "/core/network/management/restore", map[string]any{"expected_sha": strings.Repeat("a", 64), "found_sha": ""}},
 		{"PUT", "/core/network/span", spanBody(nil)},
 		{"PUT", "/core/network/ntp", map[string]any{"mode": "default", "servers": []any{}}},
 		{"PUT", "/core/network/box-address", map[string]any{"address": "vedette.office.lan"}},
@@ -1218,6 +1230,7 @@ func TestNetworkWithoutAHostIsNotAnApplianceAndNeverA500(t *testing.T) {
 		{"GET", "/core/network", nil}, {"GET", "/core/network/span/status", nil},
 		{"PUT", "/core/network/management", nwBody(map[string]any{"confirm": true})}, {"POST", "/core/network/management/confirm", nil},
 		{"POST", "/core/network/management/revert", nil}, {"PUT", "/core/network/span", spanBody(nil)},
+		{"POST", "/core/network/management/restore", map[string]any{"expected_sha": strings.Repeat("a", 64), "found_sha": ""}},
 		{"PUT", "/core/network/ntp", map[string]any{"mode": "default", "servers": []any{}}},
 		{"PUT", "/core/network/interfaces", map[string]any{"roles": map[string]any{"eth0": "management"}}},
 	}
@@ -1932,4 +1945,130 @@ func TestNetworkSpanHeadersSwitch(t *testing.T) {
 	}
 	// headers alone is a choice: SPAN may run with only it
 	wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"extract": map[string]any{"dns": false, "tls_sni": false, "http_host": false, "flows": false, "headers": true}})), 200)
+}
+
+// ---- the network file the host keeps: drift and Restore ----
+
+const driftMarker = "var/lib/vedette-install/netplan-handover"
+
+// driftedBox is a handed-over box whose management address was confirmed through the window and whose file is then deleted while the
+// box keeps running the address.
+func driftedBox(t *testing.T) *netEnv {
+	t.Helper()
+	e := newNetEnv(t, netOpts{})
+	e.m.WriteRoot(driftMarker, "")
+	e.configured()
+	if v := getVal(e.admin.get("/core/network"), "management_drift"); v != nil {
+		t.Fatalf("drift on a box that is as confirmed: %v", v)
+	}
+	file := filepath.Join(e.m.Root, "etc/netplan/90-vedette.yaml")
+	text, err := os.ReadFile(file) //nolint:gosec // test: a path under the fake root
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(text)
+	e.box.held.Store(&s)
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Advance(10 * time.Second) // the page's cached read of the host is older than that
+	return e
+}
+
+func TestNetworkAMissingFileIsShownLocksTheFormAndRestoreWritesItBack(t *testing.T) {
+	t.Parallel()
+	e := driftedBox(t)
+	r := e.admin.get("/core/network")
+	wantOK(t, r, 200)
+	if jstr(r, "management_drift", "state") != "missing" || jval(r, "management_drift", "restorable") != true || jval(r, "management_drift", "reason") != nil {
+		t.Fatalf("management_drift = %v", jval(r, "management_drift"))
+	}
+	if jstr(r, "management_drift", "expected", "mode") != "static" || jstr(r, "management_drift", "expected", "address") != "192.168.1.60/24" || jstr(r, "management_drift", "expected", "gateway") != "192.168.1.1" {
+		t.Fatalf("expected = %v", jval(r, "management_drift", "expected"))
+	}
+	if jval(r, "management_drift", "edited_copy") != nil || jstr(r, "management_drift", "found_sha") != "" {
+		t.Fatalf("management_drift = %v", jval(r, "management_drift"))
+	}
+	// the change is refused until it is restored, by core and by the host (the SPAN change goes through the host's net.apply)
+	wantStatus(t, e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true, "address": "192.168.1.61"})), 409, "management_drifted")
+	wantStatus(t, e.admin.put("/core/network/span", spanBody(nil)), 409, "management_drifted")
+	expected, found := jstr(r, "management_drift", "expected_sha"), jstr(r, "management_drift", "found_sha")
+	before := len(e.actions())
+
+	r = e.admin.post("/core/network/management/restore", map[string]any{"expected_sha": expected, "found_sha": found})
+	wantOK(t, r, 200)
+	if got, _ := e.fault.restoreArgs.Load().([]string); len(got) != 2 || got[0] != expected || got[1] != found {
+		t.Fatalf("the host was asked with %v, the page showed %q %q", got, expected, found)
+	}
+	if jval(r, "management_drift") != nil {
+		t.Fatalf("drift after Restore = %v", jval(r, "management_drift"))
+	}
+	if _, err := os.Stat(filepath.Join(e.m.Root, "etc/netplan/90-vedette.yaml")); err != nil {
+		t.Fatalf("the file is not back: %v", err)
+	}
+	if acts := e.actions(); len(acts) != before+1 || acts[len(acts)-1] != "network.management_restored" {
+		t.Fatalf("audit %v", acts)
+	}
+	wantOK(t, e.admin.put("/core/network/span", spanBody(nil)), 200)
+}
+
+func TestNetworkRestoreRefusalsAreTheHostsOwnWordsAndAreAudited(t *testing.T) {
+	t.Parallel()
+	e := driftedBox(t)
+	r := e.admin.get("/core/network")
+	expected, found := jstr(r, "management_drift", "expected_sha"), jstr(r, "management_drift", "found_sha")
+	other := strings.Repeat("b", 64)
+	// a second tab restoring over a newer record or file
+	r = e.admin.post("/core/network/management/restore", map[string]any{"expected_sha": other, "found_sha": found})
+	wantStatus(t, r, 409, "net_record_changed")
+	if !strings.Contains(jstr(r, "error", "message"), "Reload the page") {
+		t.Errorf("message %q", jstr(r, "error", "message"))
+	}
+	wantStatus(t, e.admin.post("/core/network/management/restore", map[string]any{"expected_sha": expected, "found_sha": other}), 409, "net_file_changed")
+	// another netplan file stands in the way
+	e.m.WriteRoot("etc/netplan/50-cloud-init.yaml", "network: {version: 2}\n")
+	e.clock.Advance(10 * time.Second)
+	r = e.admin.get("/core/network")
+	if jstr(r, "management_drift", "reason") != "foreign_file" || jval(r, "management_drift", "restorable") != false {
+		t.Fatalf("management_drift = %v", jval(r, "management_drift"))
+	}
+	r = e.admin.post("/core/network/management/restore", map[string]any{"expected_sha": expected, "found_sha": found})
+	wantStatus(t, r, 409, "net_backend_unsupported")
+	if !strings.Contains(jstr(r, "error", "message"), "Another network file is present") {
+		t.Errorf("message %q", jstr(r, "error", "message"))
+	}
+	if _, err := os.Stat(filepath.Join(e.m.Root, "etc/netplan/90-vedette.yaml")); err == nil {
+		t.Fatal("a refused Restore wrote the file")
+	}
+	// a drift that cannot be restored does not lock the form: the host still lets the person set the address
+	if r := e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true, "address": "192.168.1.61"})); r.Code == 409 && jstr(r, "error", "code") == "management_drifted" {
+		t.Errorf("an unrestorable drift refused the change as management_drifted")
+	}
+	var failed int
+	for _, a := range e.actions() {
+		if a == "network.management_restored_failed" {
+			failed++
+		}
+	}
+	if failed != 3 {
+		t.Errorf("%d failed restores audited: %v", failed, e.actions())
+	}
+}
+
+func TestNetworkAMissingFileWhoseSettingsTheBoxDoesNotRunDoesNotLockTheForm(t *testing.T) {
+	t.Parallel()
+	e := driftedBox(t)
+	text := *e.box.held.Load()
+	other := strings.ReplaceAll(text, "192.168.1.60/24", "192.168.1.60/16")
+	if other == text {
+		t.Fatal("the recorded address is not in the file")
+	}
+	e.box.held.Store(&other) // the card holds the address with another prefix length: Restore would write what does not run
+	r := e.admin.get("/core/network")
+	if jstr(r, "management_drift", "reason") != "runtime_differs" || jval(r, "management_drift", "restorable") != false {
+		t.Fatalf("management_drift = %v", jval(r, "management_drift"))
+	}
+	if r := e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true, "address": "192.168.1.61"})); r.Code == 409 && jstr(r, "error", "code") == "management_drifted" {
+		t.Errorf("a change was refused as management_drifted while Restore is not possible")
+	}
 }

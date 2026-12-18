@@ -494,10 +494,13 @@ detail is in its doc comment.
   counts while it was heard within `PassiveKindTTL` (30 days, the `SaysTTL` of the texts; each announcement moves its `seen_at`
   forward): the job `passive-kind-prune` (every 6 hours, not housekeeping: it deletes by the device's silence, and nothing is heard
   while the inventory is off) deletes one not heard for longer and folds the device again, so its type falls back to the next source,
-  or to unknown, scanned as carefully as a device never typed (INV-8); an audit row `inventory.kind_expired` when the type changed,
-  `inventory.asset.updated` when anything did (`PrunePassiveKinds`, `TestPassiveKindExpires`). Expiry never scans a device less
-  carefully (`lessCareful`: fragile or unknown before and neither after, or held back after its gentle scan before and lifted by a
-  regular-scan setting after): such a device keeps the expired row and its type. Silence counts only while the passive sensor listens:
+  or to unknown; an audit row `inventory.kind_expired` when the type changed, `inventory.asset.updated` when anything did
+  (`PrunePassiveKinds`, `TestPassiveKindExpires`). Expiry never scans a device less carefully (INV-8), by three levels, fragile >
+  unknown > neither, as sensor-active scans them (`lessCareful`: fragile before and not after, fragile or unknown before and neither
+  after, or held back after its gentle scan before and lifted by a regular-scan setting after): such a device keeps the expired row
+  and its type. So a device falls to unknown only when it was not fragile, and an announced fragile type (a camera, a printer)
+  expires only when what takes over is fragile too or a person marked the device fragile; otherwise it stays the device's type,
+  shown and scanned as such, until a person changes it. Silence counts only while the passive sensor listens:
   a pass with the sensor-passive module off, or with no passive observation in the last 24 hours, deletes nothing
   (`TestPassiveKindExpiryWaitsForTheSensor`). OS: a person >
   agent > SNMP > announcement on the vendor's card (its own LLDP, CDP or MNDP announcement) > nmap's fingerprint > other passive

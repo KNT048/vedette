@@ -25,9 +25,10 @@ const sensorListening = 24 * time.Hour
 var errStaysCareful = errors.New("inventory: the expired type keeps the device careful")
 
 // PrunePassiveKinds is the job "passive-kind-prune": it deletes the passive type observations not heard within PassiveKindTTL and
-// folds each device again (RecomputeAsset), so its type falls back to the next source, or to unknown, which the scan treats as
-// carefully as a device never typed (INV-8). It never makes a device's scanning less careful: when the fallback would (a statement
-// of a fragile type over a scan's guess of one that is not), the device keeps the expired row and its type. Silence counts only
+// folds each device again (RecomputeAsset), so its type falls back to the next source, or to unknown. It never makes a device's
+// scanning less careful (INV-8, lessCareful: fragile > unknown > neither): when the fallback would (a statement of a fragile type
+// over a scan's guess of one that is not, or over nothing, since unknown is scanned less gently than fragile), the device keeps the
+// expired row and its type. Silence counts only
 // while the passive sensor listens: the pass is skipped unless the sensor-passive module is on and its newest report is less than
 // sensorListening old. One transaction per device, with an audit row when its type changed and inventory.asset.updated when
 // anything of it did. A normal job, not housekeeping: while the inventory is off nothing is heard.

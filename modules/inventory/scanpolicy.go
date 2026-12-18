@@ -384,10 +384,13 @@ func (f scanFacts) heldBack(st Settings) bool {
 	return !d.Allowed || d.Rate < st.Active.Rate
 }
 
-// lessCareful says the facts after a change scan the device less carefully than before: it was careful and is not, or it was held
-// back after its gentle scan and is not (INV-8: a change of what the device is may make its scanning more careful, never less).
+// lessCareful says the facts after a change scan the device less carefully than before (INV-8: a change of what the device is may
+// make its scanning more careful, never less). Three levels: fragile > unknown > neither, since sensor-active scans an unknown
+// device less gently than a fragile one (a person's Scan now: the gentle shape at 1 packet a second for a fragile device, a version
+// scan at a quarter of the rate for an unknown one). So it was fragile and is not, or careful and is not, or held back after its
+// gentle scan and is not.
 func lessCareful(before, after scanFacts, st Settings) bool {
-	return before.careful() && !after.careful() || before.heldBack(st) && !after.heldBack(st)
+	return before.fragile && !after.fragile || before.careful() && !after.careful() || before.heldBack(st) && !after.heldBack(st)
 }
 
 // sweepSkips says whether the discovery sweep leaves the device out (ProtectedIPs): the box, a device added by hand whose network scan

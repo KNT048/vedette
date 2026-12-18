@@ -41,16 +41,17 @@ func (e kindEnv) kind(id string) string {
 
 // A type the device announced (source passive) counts while it was heard within PassiveKindTTL, the 30 days of the texts a device
 // says about itself (SaysTTL). The job passive-kind-prune deletes one not heard for longer, and the type falls back to the next
-// source or to unknown, but only when that leaves the device's scanning as careful as before (INV-8: never less): a statement of a
-// fragile type over a scan's guess of a type that is not fragile stays, and so does its type. A device that announces again gets
-// its type back at once.
+// source or to unknown, but only when that leaves the device's scanning as careful as before (INV-8: never less; fragile is more
+// careful than unknown, which is more careful than neither): a statement of a fragile type stays, with its type, unless what takes
+// over is fragile too. A device that announces again gets its type back at once.
 func TestPassiveKindExpires(t *testing.T) {
 	t.Parallel()
 	e := newKindEnv(t, true)
-	for _, id := range []string{"old", "recent", "camera", "server", "router", "twin"} {
+	for _, id := range []string{"old", "plain", "recent", "camera", "server", "router", "twin"} {
 		e.device(id, "", "", "")
 	}
-	e.at(31*day, "old", "kind", "passive", "printer") // nothing else: unknown, scanned as carefully as a printer
+	e.at(31*day, "old", "kind", "passive", "printer")  // a fragile statement alone: unknown is scanned less gently than fragile, kept
+	e.at(31*day, "plain", "kind", "passive", "server") // a statement that is not fragile, alone: unknown, scanned more carefully
 	e.at(29*day, "recent", "kind", "passive", "printer")
 	e.at(31*day, "camera", "kind", "passive", "camera") // a fragile statement over a scan's guess that is not fragile: kept
 	e.at(40*day, "camera", "kind", "nmap", "router")
@@ -80,23 +81,23 @@ func TestPassiveKindExpires(t *testing.T) {
 	if err := e.svc.PrunePassiveKinds(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[string]string{"old": "unknown", "recent": "printer", "camera": "camera", "server": "router", "router": "camera", "held": "camera"} {
+	for id, want := range map[string]string{"old": "printer", "plain": "unknown", "recent": "printer", "camera": "camera", "server": "router", "router": "camera", "held": "camera"} {
 		if got := e.kind(id); got != want {
 			t.Errorf("%s: kind %q, want %q", id, got, want)
 		}
 	}
-	for id, want := range map[string]int{"old": 0, "camera": 1, "server": 0, "router": 0, "recent": 1, "held": 1} {
+	for id, want := range map[string]int{"old": 1, "plain": 0, "camera": 1, "server": 0, "router": 0, "recent": 1, "held": 1} {
 		if n := e.count(`SELECT count(*) FROM inv_observation WHERE source = 'passive' AND field = 'kind' AND asset_id = ?`, id); n != want {
 			t.Errorf("%s: %d passive types kept, want %d", id, n, want)
 		}
 	}
-	for _, id := range []string{"camera", "router"} {
+	for _, id := range []string{"old", "camera", "router"} {
 		if f, _, err := e.svc.scanFacts(t.Context(), id); err != nil || !f.fragile {
 			t.Errorf("%s: fragile %v after the job (%v), want true", id, f.fragile, err)
 		}
 	}
 	// the expired device's scan facts are a device's that never had a type: unknown, scanned carefully
-	old, _, err := e.svc.scanFacts(t.Context(), "old")
+	old, _, err := e.svc.scanFacts(t.Context(), "plain")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,9 +113,9 @@ func TestPassiveKindExpires(t *testing.T) {
 		t.Errorf("%d audit rows, want one per device whose type changed (3)", n)
 	}
 	// heard again: the type is back at once
-	e.observe("old", "kind", "passive", "printer")
-	if got := e.kind("old"); got != "printer" {
-		t.Errorf("announced again: kind %q, want printer", got)
+	e.observe("plain", "kind", "passive", "server")
+	if got := e.kind("plain"); got != "server" {
+		t.Errorf("announced again: kind %q, want server", got)
 	}
 	// a second run with nothing it may delete changes nothing
 	if err := e.svc.PrunePassiveKinds(t.Context()); err != nil {

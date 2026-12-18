@@ -256,7 +256,7 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 func rangeParts(a Asset, s Software, v Vuln) *fixedParts {
 	in := swInfoOn(s, a)
 	if _, ok := schemeFix(a, s, v); ok {
-		return schemeParts(a, s, in, v)
+		return schemeParts(a, s, in, v, keyedTo(s, v))
 	}
 	if _, ok := windowsFixedIn(in, v); ok {
 		return nil
@@ -278,14 +278,14 @@ func rangeParts(a Asset, s Software, v Vuln) *fixedParts {
 // the rows' fixed releases are candidates for the block's release. So a block of ESXi 8.0 Update 2 CVEs whose fixes are U2d, U2e and
 // the U3 releases of CVEs that only Update 3 fixes names the one release that clears them all (8.0 U3k), and DSM's updates of one build
 // combine into the newest one the CVEs need.
-func schemeParts(a Asset, s Software, in swInfo, v Vuln) *fixedParts {
+func schemeParts(a Asset, s Software, in swInfo, v Vuln, keyed bool) *fixedParts {
 	scheme, spans, _, _, st := vendorRows(a, s, in, v)
 	if scheme == nil {
 		return nil
 	}
 	p := fixedParts{outside: func(x string) bool {
 		rel, ok := scheme.Release(x)
-		return ok && !st.listedOnly && (trainCleared(rel, spans, st.spansTold) || !st.unread && !st.dropped && pastEverySpan(rel, spans))
+		return ok && !st.listedOnly && (trainCleared(rel, spans, st.spansTold) || !st.unread && !st.dropped && pastEverySpan(rel, spans) && pastAllowed(a, s, v, keyed, x))
 	}}
 	for _, sp := range spans {
 		if sp.End != nil && !sp.EndIncl && !sp.End.LineStart {
@@ -319,4 +319,12 @@ func pastEverySpan(x versionscheme.Version, spans []versionscheme.Span) bool {
 		fixed = fixed || !sp.EndIncl
 	}
 	return fixed
+}
+
+// pastAllowed says the facts the matcher keeps for a version past every affected one hold for the line run at release x (pastGuards,
+// INV-14y): a line source above NVD that names a fix above x on its own release line, a row the record reader lost or could not read, or
+// a reading that may not make a finding keep x from being called past the rows, as they keep the matcher from silencing it.
+func pastAllowed(a Asset, s Software, v Vuln, keyed bool, x string) bool {
+	s.Version = x
+	return pastGuards(a, s, swInfoOn(s, a), v, keyed)
 }

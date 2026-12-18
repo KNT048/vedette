@@ -211,13 +211,17 @@ func TestCombine_AnUnreadableVersionLeavesTheOthersCombined(t *testing.T) {
 }
 
 // crossTrainWorld is a Junos switch on 15.1 with these CVEs (each a list of spans of Junos OS rows).
-func crossTrainWorld(t *testing.T, cves map[string][][3]string) *env {
+func crossTrainWorld(t *testing.T, cves map[string][][3]string, lost ...string) *env {
 	t.Helper()
 	junosKey := productid.Key("Juniper", "Junos OS")
 	e := newEnv(t)
 	e.feeds.vulns = nil
 	for cve, spans := range cves {
-		e.feeds.vulns = append(e.feeds.vulns, Vuln{CVE: cve, NVDAnswered: true, Origin: RangeCNA, RangesFrom: RangesCVEOrg, Schemed: schemedRows(t, "juniper-junos", junosKey, spans...)})
+		v := Vuln{CVE: cve, NVDAnswered: true, Origin: RangeCNA, RangesFrom: RangesCVEOrg, Schemed: schemedRows(t, "juniper-junos", junosKey, spans...)}
+		if slices.Contains(lost, cve) { // a row of the record's the reader could not keep: its rows are not its whole word on the product
+			v.Affected = []Affected{{CPE: "cpe:2.3:o:juniper:junos:*:*:*:*:*:*:*:*", Lost: true}}
+		}
+		e.feeds.vulns = append(e.feeds.vulns, v)
 	}
 	a := Asset{ID: "jx-1", Name: "jx-1", Model: "EX4200-48T", Software: []Software{{ID: "s-jx-1", Display: "Juniper Junos OS", Vendor: "Juniper",
 		Product: "Junos OS", Version: "15.1R7.1", CPE: "cpe:2.3:o:juniper:junos:15.1r7.1:*:*:*:*:*:*:*", Source: "snmp"}}}
@@ -227,6 +231,39 @@ func crossTrainWorld(t *testing.T, cves map[string][][3]string) *env {
 		t.Fatal(err)
 	}
 	return e
+}
+
+// stepAgrees checks the step By fix lists for the line of crossTrainWorld against the matcher: the switch run on the step's release must
+// match none of the CVEs the step does not list as its rest (a silenced reading is no match).
+func stepAgrees(t *testing.T, e *env) {
+	t.Helper()
+	fx, err := e.svc.ByFix(t.Context(), ListFilter{}, Page{Limit: PageMax})
+	if err != nil {
+		t.Fatal(err)
+	}
+	step, rest := ptrOr(fx.Items[0].Fix.Version), map[string]bool{}
+	for _, r := range fx.Items[0].Items[0].Rest {
+		rest[ptrOr(r.Fix.Version)] = true
+	}
+	fs, err := e.svc.Findings(t.Context(), "jx-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := e.inv.match["jx-1"]
+	a.Software = slices.Clone(a.Software)
+	a.Software[0].Version, a.Software[0].CPE = step, "cpe:2.3:o:juniper:junos:"+strings.ToLower(step)+":*:*:*:*:*:*:*"
+	have := map[string]bool{}
+	for _, f := range fs {
+		if f.Open() && !rest[f.Fix.Version] {
+			have[f.CVE] = true
+		}
+	}
+	res := MatchAsset(a, e.feeds.vulns, have, t0)
+	for _, m := range slices.Concat(res.New, res.Existing) {
+		if have[m.CVE] && m.silenced == "" {
+			t.Errorf("step %s is said to clear %s, which the matcher still matches on it", step, m.CVE)
+		}
+	}
 }
 
 // stepAndRest is the one step By fix lists for the line of crossTrainWorld, its findings and its rest.
@@ -263,20 +300,7 @@ func TestOneStep_ALineFixedInSeveralTrainsGetsTheReleaseThatClearsThemAll(t *tes
 	if got, want := stepAndRest(t, e), "23.2R2-S7.7 5 []"; got != want {
 		t.Errorf("step, findings and rest %q, want %q", got, want)
 	}
-	// the matcher agrees: the switch on that release matches none of the five
-	a := e.inv.match["jx-1"]
-	a.Software = slices.Clone(a.Software)
-	a.Software[0].Version, a.Software[0].CPE = "23.2R2-S7.7", "cpe:2.3:o:juniper:junos:23.2r2-s7.7:*:*:*:*:*:*:*"
-	have := map[string]bool{}
-	for _, v := range e.feeds.vulns {
-		have[v.CVE] = true
-	}
-	res := MatchAsset(a, e.feeds.vulns, have, t0)
-	for _, m := range slices.Concat(res.New, res.Existing) {
-		if m.silenced == "" {
-			t.Errorf("%s still matches on 23.2R2-S7.7", m.CVE)
-		}
-	}
+	stepAgrees(t, e)
 }
 
 // A release the rows of a CVE still cover is never named as clearing it: 23.2R2-S7.7 is inside the rows of one CVE, so the step is the
@@ -292,6 +316,7 @@ func TestOneStep_AReleaseInsideACVEsRowsDoesNotClearIt(t *testing.T) {
 	if got, want := stepAndRest(t, e), "21.2R3-S9 4 [23.2R2-S7.7×1]"; got != want {
 		t.Errorf("step, findings and rest %q, want %q", got, want)
 	}
+	stepAgrees(t, e)
 }
 
 // A line whose fixes are all in its own train keeps its step: nothing the cross-train rule reads applies.
@@ -304,4 +329,18 @@ func TestOneStep_ALineFixedInOneTrainKeepsItsStep(t *testing.T) {
 	if got, want := stepAndRest(t, e), "15.1R7-S6 2 []"; got != want {
 		t.Errorf("step, findings and rest %q, want %q", got, want)
 	}
+}
+
+// A CVE whose record has a row the reader could not keep is not proved cleared by a release past the rows it did keep: the matcher
+// still holds such a release, so the step never claims to clear it.
+func TestOneStep_ARowTheRecordReaderLostKeepsTheCVEInTheRest(t *testing.T) {
+	t.Parallel()
+	e := crossTrainWorld(t, map[string][][3]string{
+		"CVE-2026-95021": {{"0", "19.1R3-S9", ""}},
+		"CVE-2026-95022": {{"0", "23.2R2-S7.7", ""}},
+	}, "CVE-2026-95021")
+	if got := stepAndRest(t, e); strings.HasPrefix(got, "23.2R2-S7.7") && strings.HasSuffix(got, " []") {
+		t.Errorf("step, findings and rest %q: the step clears a CVE the matcher still holds on it", got)
+	}
+	stepAgrees(t, e)
 }

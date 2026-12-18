@@ -667,9 +667,6 @@ func securityDebs(t *testing.T) []securityDeb {
 			t.Errorf("security-debs.lock line %d: %q: a field is not a Debian package/source name, an exact version (epoch included if it has one), "+
 				"a snapshot.debian.org timestamp (yyyymmddThhmmssZ) or a lower-case SHA-256", i+1, l)
 		}
-		if d.sha256AMD64 == d.sha256ARM64 {
-			t.Errorf("security-debs.lock line %d: the amd64 and arm64 hashes are the same", i+1)
-		}
 		if seen[d.pkg] {
 			t.Errorf("security-debs.lock line %d: %s is in the lock twice", i+1, d.pkg)
 		}
@@ -765,7 +762,8 @@ func TestDebianImagesTakeThePinnedSecurityUpdates(t *testing.T) {
 
 // security-deb.sh refuses, before any download and without creating its output, a malformed lock and a base that already has a pinned
 // version or a newer one (the line must be retired, never downgrade the base), a base of another architecture, a package the base
-// lacks and a package of the base built from a locked source that the lock leaves out. An empty lock gives the base's status as it
+// lacks, a package of the base built from a locked source that the lock leaves out, one hash twice for a package of one architecture
+// (a hash pasted twice) and two hashes for a package for all architectures (it has one .deb). An empty lock gives the base's status as it
 // is. Offline: every case ends before the network is reached. Needs dpkg (--compare-versions), as on CI's Ubuntu.
 func TestSecurityDebRefusesBeforeDownloading(t *testing.T) {
 	t.Parallel()
@@ -808,6 +806,9 @@ func TestSecurityDebRefusesBeforeDownloading(t *testing.T) {
 		{"bad version", line("libfoo1", "foo", "1.2_1"), stanza("libfoo1", "amd64", "1.0", ""), "bad version"},
 		{"bad hash", strings.Replace(ok, d.sha256AMD64, strings.ToUpper(d.sha256AMD64), 1), stanza("libfoo1", "amd64", "1.0", ""), "bad amd64 SHA-256"},
 		{"a package twice", ok + line("libfoo1", "foo", "1.3-1"), stanza("libfoo1", "amd64", "1.0", ""), "in the lock twice"},
+		{"one hash twice for a package of one architecture", strings.Replace(ok, d.sha256ARM64, d.sha256AMD64, 1), stanza("libfoo1", "amd64", "1.0", ""),
+			"the amd64 and arm64 hashes are the same, though the base's libfoo1 is for amd64 only"},
+		{"two hashes for a package for all architectures", ok, stanza("libfoo1", "all", "1.0", ""), "its amd64 and arm64 hashes must be the same"},
 	} {
 		b, out, err := run(c.lock, c.status)
 		var ee *exec.ExitError
@@ -878,8 +879,10 @@ func symlink(t *testing.T, target, path string) {
 // conffile byte-identical to the base's (not written; the status records its md5sum, as dpkg does) and a directory of the same mode,
 // with the base's own maintainer scripts. It refuses, after the download, a changed conffile, a conffile of another mode, a file
 // outside /usr that is not a conffile, a directory of another mode or that the base lacks, conffiles that are not the base's, a base
-// conffile with a flag, a changed or new maintainer script, a path the new version drops, a symlink out of /usr or outside it and a
-// setuid file. The .deb is built here with dpkg-deb and served by a local HTTP proxy (apt-helper honours http_proxy): nothing leaves
+// conffile with a flag, a changed or new maintainer script, a path the new version drops, a symlink out of /usr or outside it, a sticky
+// file, a setuid file outside /usr, and a setuid file under /usr unless the base has it with the same mode and owner (taken only then,
+// which needs root to build a root-owned base; as another user the same case is refused). A package the base holds for all
+// architectures (one _all.deb, one hash twice) is taken like one for amd64. The .deb is built here with dpkg-deb and served by a local HTTP proxy (apt-helper honours http_proxy): nothing leaves
 // the machine. Needs dpkg, dpkg-deb and apt-helper, as on CI's Ubuntu.
 func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 	t.Parallel()
@@ -892,7 +895,6 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 		conf    = "a=1\n"
 		confMD5 = "d5e29449b9e66d5b4bb0d6ce48fbbcb1" // md5sum of conf
 		script  = "#!/bin/sh\nexit 0\n"
-		file    = "libfoo1_1.0-1+deb13u1_amd64.deb"
 	)
 	// the base: libfoo1 1.0-1 with the conffile /etc/foo.conf, the folder /var/cache/foo (0700) and a postinst
 	mkBase := func(base string) {
@@ -933,11 +935,25 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 			env = append(env, e)
 		}
 	}
-	run := func(change func(base, root string)) (string, string) {
+	// runArch builds the update for amd64 or for all architectures (then the base holds it for all, with no Multi-Arch: same)
+	runArch := func(arch string, change func(base, root string)) (string, string) {
 		dir := t.TempDir()
+		file := "libfoo1_1.0-1+deb13u1_" + arch + ".deb"
 		base, root, deb, out := filepath.Join(dir, "base"), filepath.Join(dir, "root"), filepath.Join(dir, file), filepath.Join(dir, "out")
 		mkBase(base)
 		mkRoot(root)
+		if arch == "all" {
+			for _, f := range []string{filepath.Join(base, "var/lib/dpkg/status"), filepath.Join(root, "DEBIAN/control")} {
+				text := strings.Replace(string(must(os.ReadFile(f))), "Architecture: amd64\nMulti-Arch: same\n", "Architecture: all\n", 1) //nolint:gosec // test: the temp folder
+				writeFile(t, f, text, 0o644)
+			}
+			for _, m := range []string{"list", "postinst"} {
+				info := filepath.Join(base, "var/lib/dpkg/info")
+				if err := os.Rename(filepath.Join(info, "libfoo1:amd64."+m), filepath.Join(info, "libfoo1."+m)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
 		change(base, root)
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
@@ -950,7 +966,11 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 			t.Fatal(err)
 		}
 		sum := sha256.Sum256(body)
-		lock := fmt.Sprintf("libfoo1 foo 1.0-1+deb13u1 20261208T173612Z %x %s\n", sum, strings.Repeat("0", 64))
+		other := strings.Repeat("0", 64)
+		if arch == "all" {
+			other = fmt.Sprintf("%x", sum)
+		}
+		lock := fmt.Sprintf("libfoo1 foo 1.0-1+deb13u1 20261208T173612Z %x %s\n", sum, other)
 		if err := os.WriteFile(filepath.Join(dir, "lock"), []byte(lock), 0o600); err != nil { //nolint:gosec // G703: the test's temp folder, a fixed name
 			t.Fatal(err)
 		}
@@ -976,6 +996,7 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 		}
 		return string(b), out
 	}
+	run := func(change func(base, root string)) (string, string) { return runArch("amd64", change) }
 
 	// accepted: only /usr and the dpkg database are written; the status keeps the conffile's md5sum, before Description as dpkg writes it
 	b, out := run(func(_, _ string) {})
@@ -1046,10 +1067,56 @@ func TestSecurityDebTakesOnlyWhatTheBaseAlreadyHas(t *testing.T) {
 		{"a relative symlink out of /usr", func(_, root string) { symlink(t, "../../etc/passwd", filepath.Join(root, "usr/lib/up")) }, member},
 		{"a symlink outside /usr", func(_, root string) { symlink(t, "../usr/lib/libfoo.so.1", filepath.Join(root, "etc/link")) },
 			"/etc/link is a symlink outside /usr"},
-		{"a setuid file", func(_, root string) { writeFile(t, filepath.Join(root, "usr/lib/suid"), "x\n", 0o755|os.ModeSetuid) }, member},
+		{"a setuid file the base lacks", func(_, root string) { writeFile(t, filepath.Join(root, "usr/lib/suid"), "x\n", 0o755|os.ModeSetuid) },
+			"/usr/lib/suid is setuid, setgid or not owned by root:root, and the base has no regular file there"},
+		{"a setuid file over the base's plain one", func(base, root string) {
+			writeFile(t, filepath.Join(base, "usr/lib/suid"), "x\n", 0o755)
+			writeFile(t, filepath.Join(root, "usr/lib/suid"), "x\n", 0o755|os.ModeSetuid)
+		}, "/usr/lib/suid is -rwsr-xr-x root/root in the .deb, the base's is -rwxr-xr-x "},
+		{"a setgid file the base has setuid", func(base, root string) {
+			writeFile(t, filepath.Join(base, "usr/lib/suid"), "x\n", 0o755|os.ModeSetuid)
+			writeFile(t, filepath.Join(root, "usr/lib/suid"), "x\n", 0o755|os.ModeSetgid)
+		}, "/usr/lib/suid is -rwxr-sr-x root/root in the .deb, the base's is -rwsr-xr-x "},
+		{"a setuid file outside /usr, though the base's own", func(base, root string) {
+			writeFile(t, filepath.Join(base, "etc/suid"), "x\n", 0o755|os.ModeSetuid)
+			writeFile(t, filepath.Join(root, "etc/suid"), "x\n", 0o755|os.ModeSetuid)
+		}, member},
+		{"a sticky file", func(_, root string) { writeFile(t, filepath.Join(root, "usr/lib/sticky"), "x\n", 0o644|os.ModeSticky) }, member},
 	} {
 		if b, _ := run(c.change); !strings.HasPrefix(b, "exit 1: ") || !strings.Contains(b, c.want) {
 			t.Errorf("%s: want exit 1 and %q, got %s", c.name, c.want, b)
+		}
+	}
+
+	// a setuid file the base has with the same mode and owner (passwd's /usr/bin/passwd): taken with its mode, as root; as another
+	// user the base's copy is that user's, not root's, so the same update is refused on the owner
+	b, out = run(func(base, root string) {
+		writeFile(t, filepath.Join(base, "usr/lib/suid"), "x\n", 0o755|os.ModeSetuid)
+		writeFile(t, filepath.Join(root, "usr/lib/suid"), "y\n", 0o755|os.ModeSetuid)
+	})
+	if os.Geteuid() == 0 {
+		if strings.HasPrefix(b, "exit 1: ") {
+			t.Fatalf("a setuid file the base has with the same mode and owner: want it laid over the base, got %s", b)
+		}
+		if fi, err := os.Stat(filepath.Join(out, "usr/lib/suid")); err != nil || fi.Mode() != 0o755|os.ModeSetuid {
+			t.Errorf("usr/lib/suid in the output: %v, %v; want -rwsr-xr-x", fi, err)
+		}
+	} else if !strings.HasPrefix(b, "exit 1: ") || !strings.Contains(b, "/usr/lib/suid is -rwsr-xr-x root/root in the .deb, the base's is -rwsr-xr-x ") {
+		t.Errorf("a setuid file the base has with the same mode but another owner: want exit 1 on the owner, got %s", b)
+	}
+
+	// a package for all architectures: the _all.deb, one hash twice, the info files without :<arch>
+	b, out = runArch("all", func(_, _ string) {})
+	if strings.HasPrefix(b, "exit 1: ") || !strings.Contains(b, "libfoo1 1.0-1 -> 1.0-1+deb13u1 (amd64)") {
+		t.Fatalf("an update for all architectures: want it laid over the base, got %s", b)
+	}
+	st = string(must(os.ReadFile(filepath.Join(out, "var/lib/dpkg/status")))) //nolint:gosec // test: the temp folder
+	if want := "Package: libfoo1\nStatus: install ok installed\nSource: foo\nVersion: 1.0-1+deb13u1\nArchitecture: all\n"; !strings.Contains(st, want) {
+		t.Errorf("status: want %q in %q", want, st)
+	}
+	for _, f := range []string{"postinst", "list"} {
+		if _, err := os.Stat(filepath.Join(out, "var/lib/dpkg/info/libfoo1."+f)); err != nil {
+			t.Errorf("info file libfoo1.%s: %v", f, err)
 		}
 	}
 }

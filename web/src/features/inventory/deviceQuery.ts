@@ -26,8 +26,12 @@ export const matchSoftware = (d: DeviceRow, values: string[], matches?: Software
 /** The `software:` values of a query. */
 export const softwareValues = (q: string) => parseQuery(q, DEVICE_KEYS).tokens.filter((t) => t.key === 'software' && t.value).map((t) => t.value!)
 
-/** The risk words of the search, worst first (contract DevicesQuery.risk). */
-export const RISKS = ['exploited', 'update', 'none'] as const
+/** The risk words the search offers, worst first (contract DevicesQuery.risk: the device statuses; any status still filters). */
+export const RISKS = ['exploited', 'update_recommended', 'none'] as const
+/** The check words of the search: `check:cannot_check` is the devices Vedette cannot check yet and nobody hid, by their check state
+ *  whatever their badge says (a device with maybe-affected CVEs may be one): the same set Home counts and links to. */
+export const CHECKS = ['cannot_check'] as const
+export const cannotCheck = (d: Pick<DeviceRow, 'check'>) => d.check?.state === 'cannot_check' && !d.check.muted
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -75,6 +79,7 @@ function tokenMatch(d: DeviceRow, key: string, value: string | null, now: number
     case 'possible': return value === 'same' && same.has(d.id)
     case 'scan': { const ids = value ? scanIds?.get(value) : undefined; return ids ? ids.has(d.id) : scanOfRow(d, value) }
     case 'risk': return (d.risk?.code ?? 'none') === value // the device statuses, none (GET /inventory/devices?risk= reads the same words)
+    case 'check': return value === 'cannot_check' && cannotCheck(d)
     case 'approved': {
       const span = APPROVED_WITHIN[value as keyof typeof APPROVED_WITHIN]
       return !!span && !!d.approved_at && now - new Date(d.approved_at).getTime() < span
@@ -131,6 +136,7 @@ export function deviceKeys(rows: DeviceRow[], now: number, same: SameIds = NONE,
     { key: 'approved', label: t('key.approved'), values: (['24h', '7d'] as const).map((v) => ({ value: v, label: t(`approved.${v}`), count: count('approved', v) })) },
     { key: 'possible', label: t('key.possible'), values: [{ value: 'same', label: t('possible.same'), count: count('possible', 'same') }] },
     { key: 'risk', label: t('key.risk'), values: RISKS.map((v) => ({ value: v, label: t(`risk.${v}`), count: count('risk', v) })) },
+    { key: 'check', label: t('key.check'), values: CHECKS.map((v) => ({ value: v, label: t(`check.${v}`), count: count('check', v) })) },
     { key: 'scan', label: i18n.t('scanning:devicesFilter.key'), values: SCAN_FILTERS.map((v) => ({ value: v, label: i18n.t(`scanning:devicesFilter.${v}`), count: count('scan', v) })) },
   ]
 }
@@ -140,7 +146,7 @@ export const DEVICE_KEYS: TokenKey[] = [
   { key: 'type', label: 'type', values: [] }, { key: 'source', label: 'source', values: [] }, { key: 'fragile', label: 'fragile' },
   { key: 'has', label: 'has', values: [] }, { key: 'software', label: 'software', values: [], free: true }, { key: 'suspicious', label: 'suspicious' },
   { key: 'approved', label: 'approved', values: [] }, { key: 'possible', label: 'possible', values: [] },
-  { key: 'risk', label: 'risk', values: [] }, { key: 'scan', label: 'scan', values: [] },
+  { key: 'risk', label: 'risk', values: [] }, { key: 'check', label: 'check', values: [] }, { key: 'scan', label: 'scan', values: [] },
 ]
 
 /** The old Devices URLs (`?show=`, `?cat=`, the Software and Add devices tabs) as the new query (#849). */

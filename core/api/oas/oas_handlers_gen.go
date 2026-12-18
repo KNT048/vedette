@@ -15435,6 +15435,150 @@ func (s *Server) handleCorePostCoreNetworkManagementConfirmRequest(args [0]strin
 	}
 }
 
+// handleCorePostCoreNetworkManagementRestoreRequest handles core_post_core_network_management_restore operation.
+//
+// Write the network file back from the box's record of the last confirmed one (409 with the box's own
+// code and sentence when it cannot: net_record_changed, net_file_changed, net_restore_card_changed,
+// net_restore_runtime_differs, net_backend_unsupported). Nothing is applied or restarted; no
+// confirmation window. The body is the record and file the page showed.
+//
+// POST /core/network/management/restore
+func (s *Server) handleCorePostCoreNetworkManagementRestoreRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CorePostCoreNetworkManagementRestoreOperation,
+			ID:   "core_post_core_network_management_restore",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CorePostCoreNetworkManagementRestoreOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCorePostCoreNetworkManagementRestoreRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *CorePostCoreNetworkManagementRestoreOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CorePostCoreNetworkManagementRestoreOperation,
+			OperationSummary: "Write the network file back from the box's record of the last confirmed one (409 with the box's own code and sentence when it cannot: net_record_changed, net_file_changed, net_restore_card_changed, net_restore_runtime_differs, net_backend_unsupported). Nothing is applied or restarted; no confirmation window. The body is the record and file the page showed",
+			OperationID:      "core_post_core_network_management_restore",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *CorePostCoreNetworkManagementRestoreReq
+			Params   = struct{}
+			Response = *CorePostCoreNetworkManagementRestoreOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CorePostCoreNetworkManagementRestore(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CorePostCoreNetworkManagementRestore(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCorePostCoreNetworkManagementRestoreResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCorePostCoreNetworkManagementRevertRequest handles core_post_core_network_management_revert operation.
 //
 // Cancel the pending management change now and go back to the old settings.
@@ -18667,7 +18811,8 @@ func (s *Server) handleCorePutCoreNetworkInterfacesRequest(args [0]string, argsE
 // handleCorePutCoreNetworkManagementRequest handles core_put_core_network_management operation.
 //
 // Management interface: DHCP or static. An address change applies for 5 minutes and reverts unless
-// confirmed from the new address (you sign in again there).
+// confirmed from the new address (you sign in again there). 409 management_drifted while the network
+// file Vedette keeps is missing or edited and can be restored.
 //
 // PUT /core/network/management
 func (s *Server) handleCorePutCoreNetworkManagementRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18751,7 +18896,7 @@ func (s *Server) handleCorePutCoreNetworkManagementRequest(args [0]string, argsE
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CorePutCoreNetworkManagementOperation,
-			OperationSummary: "Management interface: DHCP or static. An address change applies for 5 minutes and reverts unless confirmed from the new address (you sign in again there)",
+			OperationSummary: "Management interface: DHCP or static. An address change applies for 5 minutes and reverts unless confirmed from the new address (you sign in again there). 409 management_drifted while the network file Vedette keeps is missing or edited and can be restored",
 			OperationID:      "core_put_core_network_management",
 			Body:             request,
 			RawBody:          rawBody,

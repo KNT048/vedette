@@ -14,7 +14,8 @@ import type { AiAnswer, AiResult, ApplyItem, Cvss, FindingAsset, FindingDetail, 
 import { fmtDate } from '@/lib/format'
 import { displayName } from '@/features/inventory/nameOf'
 import { metaStore } from '@/features/inventory/mocks'
-import { BAD_REVIEW, deviceStatus, exploitedFindings, MEASURE_REQUIRED, modelHandlers, records } from './modelMocks'
+import { BAD_REVIEW, deviceBadge, exploitedFindings, MEASURE_REQUIRED, modelHandlers, records } from './modelMocks'
+import { setCheckMuted } from './checkMocks'
 import { possibleHandlers } from './possibleMocks'
 import type { DeviceStatusCode } from '@/lib/statusCodes'
 import { SAMPLE_SEVERITY, type FindingRecord } from '@/mocks/seed/findings'
@@ -65,7 +66,7 @@ type Risk = { code: DeviceStatusCode; count: number }
 /** The box (inventory's BOX_ID) is marked like any device. */
 export function deviceRisk(assetId: string): Risk | null {
   if (!isOn('findings')) return null
-  return deviceStatus(assetId)
+  return deviceBadge(assetId)
 }
 
 /** The open findings of these devices exploited or under attack, as a merge preview counts them; 0 while the findings module is off. */
@@ -430,11 +431,13 @@ export const handlers = [
     setTimeout(() => { matchPass.running = false }, 2500)
     return HttpResponse.json({ running: true, queued: false, estimate_seconds: 0 })
   }),
-  http.post(`${API}/findings/devices/:id/check-mute`, async ({ request }) => {
+  http.post(`${API}/findings/devices/:id/check-mute`, async ({ request, params }) => {
     const denied = guard('operator')
     if (denied) return denied
-    const body = (await request.json()) as { muted: boolean }
-    return HttpResponse.json({ muted: body.muted })
+    const b = (await request.json()) as { muted: boolean }
+    if (!setCheckMuted(String(params.id), !!b.muted)) return fail(409, 'not_applicable', 'Only a device that cannot be checked yet can have this marker hidden.')
+    audit(b.muted ? 'findings.check_muted' : 'findings.check_unmuted', String(params.id), '')
+    return HttpResponse.json({ muted: !!b.muted })
   }),
   http.post(`${API}/findings/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied

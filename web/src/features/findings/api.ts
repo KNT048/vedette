@@ -268,3 +268,8 @@ export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include
 
 /** GET /findings/coverage (admin): the decision coverage of the last match pass (Settings → Diagnostics). */
 export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings', 'coverage'], enabled, queryFn: () => api.get<Coverage>('/findings/coverage') })
+
+/** Hide (true) or show again the "can't check yet" marker of a device and its count on Home (POST …/check-mute, operator): a light
+ *  mute, matching is untouched; it clears itself when a version or another software line arrives. The device lists and Home read again. */
+export const useCheckMute = (device: string) =>
+  useModelWrite((muted: boolean) => api.post<{ muted: boolean }>(`/findings/devices/${encodeURIComponent(device)}/check-mute`, { muted }))

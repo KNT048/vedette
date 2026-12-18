@@ -13,8 +13,9 @@ import (
 // "does it fall in the affected range" is never answered from a guess. No maker has a row of its own.
 
 type tok struct {
-	num  uint64
-	word string // "" for a number
+	num    uint64
+	digits int    // how many digits the number is written with
+	word   string // "" for a number
 }
 
 const (
@@ -50,7 +51,7 @@ func tokens(v string) ([]tok, bool) {
 			if err != nil {
 				return nil, false
 			}
-			out = append(out, tok{num: n})
+			out = append(out, tok{num: n, digits: j - i})
 			i = j
 		case c >= 'a' && c <= 'z':
 			j := i
@@ -79,8 +80,12 @@ func tokens(v string) ([]tok, bool) {
 // runs groups consecutive numbers: "1.0.4.152" is one run of four; "1.14b06" is a run, a word, a run.
 type run struct {
 	nums []uint64
+	long bool // its first number is written with codeDigits digits or more: a date or build code ("20170728", "2308214_000565"), no release
 	word string
 }
+
+// codeDigits is the length from which a run's first number is a date or build code ("20170728", "2308214_000565"), not a release number.
+const codeDigits = 6
 
 func runsOf(ts []tok) []run {
 	var out []run
@@ -91,10 +96,33 @@ func runsOf(ts []tok) []run {
 		case len(out) > 0 && out[len(out)-1].word == "":
 			out[len(out)-1].nums = append(out[len(out)-1].nums, t.num)
 		default:
-			out = append(out, run{nums: []uint64{t.num}})
+			out = append(out, run{nums: []uint64{t.num}, long: t.digits >= codeDigits})
 		}
 	}
 	return out
+}
+
+// oneNotation says two versions' runs are written in one notation: the same groups of numbers and letters in the same order, and every run
+// of numbers of one kind in both: one number alone in both or several in both, and a date or build code first in both or in neither.
+// A single number is never a dotted release ("20170728" against "4.11.2.1": an HP date code is no FutureSmart release), a code with a tail
+// is none either ("2308214_000565" against "4.11.2.1"), and dotted runs of different lengths are one notation (the shorter has trailing
+// groups left off: "1.0.4" against "1.0.4.152").
+func oneNotation(ra, rb []run) bool {
+	if len(ra) != len(rb) {
+		return false
+	}
+	for i := range ra {
+		if (ra[i].word == "") != (rb[i].word == "") {
+			return false
+		}
+		if ra[i].word != "" {
+			continue
+		}
+		if (len(ra[i].nums) == 1) != (len(rb[i].nums) == 1) || ra[i].long != rb[i].long {
+			return false
+		}
+	}
+	return true
 }
 
 // Shape is the notation a version is written in: its groups of numbers (N) and of letters (L) in order, build joiners and separators left
@@ -116,16 +144,17 @@ func Shape(v string) (shape string, ok bool) {
 	return sb.String(), true
 }
 
-// SameShape says whether both versions are understood and written in one notation.
+// SameShape says whether both versions are understood and written in one notation (oneNotation: their shapes agree, and so do their runs
+// of numbers: "20170728" and "4.11.2.1" are both "N" but not one notation).
 func SameShape(a, b string) bool {
-	sa, okA := Shape(a)
-	sb, okB := Shape(b)
-	return okA && okB && sa == sb
+	ta, okA := tokens(a)
+	tb, okB := tokens(b)
+	return okA && okB && oneNotation(runsOf(ta), runsOf(tb))
 }
 
 // CompareShaped orders two versions of one shape (-1, 0, 1): numbers by value ("1.0.4" is "1.0.4.0"), group by group, with every group of
 // letters equal ("5.21(AAZF.7)C0" and "5.21(AAZF.10)C0" are of one train; "AAZF" and "ABCD" are two trains, which no order compares). ok is false
-// when either is not understood, they differ in shape, or a group of letters differs.
+// when either is not understood, they are not one notation (oneNotation), or a group of letters differs.
 func CompareShaped(a, b string) (int, bool) {
 	ta, okA := tokens(a)
 	tb, okB := tokens(b)
@@ -133,13 +162,8 @@ func CompareShaped(a, b string) (int, bool) {
 		return 0, false
 	}
 	ra, rb := runsOf(ta), runsOf(tb)
-	if len(ra) != len(rb) {
+	if !oneNotation(ra, rb) {
 		return 0, false
-	}
-	for i := range ra {
-		if (ra[i].word == "") != (rb[i].word == "") {
-			return 0, false
-		}
 	}
 	for i := range ra {
 		if ra[i].word != "" {

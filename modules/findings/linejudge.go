@@ -57,6 +57,10 @@ type LineCover struct {
 	// rows read as any affected row, with the fix release they name, and every fixed, not affected, outside-the-ranges or
 	// unlisted-line verdict of it decides nothing (lineJudgeRank), so the CVE record's own rows decide as without the source.
 	RaiseOnly bool
+	// Line is the source's own rule for the release line of a version, for a product whose catalogue entry has none (no trains:
+	// RouterOS): "major" or "major.minor" (line-sources.json line). A product with trains keeps its own rule; "" with no trains: the
+	// source's rows are never read for the product (sourceLine).
+	Line string
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build ("Temurin"),
@@ -380,11 +384,15 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 		if got != lineNone && (rank[got] > rank[best.verdict] || rank[got] == rank[best.verdict] && best.convention && !conv) {
 			best = out
 			best.verdict, best.row, best.cover, best.convention, best.until = got, r, c, conv, until
+			best.line = sourceLine(p, c, ver)
 		}
 	}
 	for _, r := range v.Lines {
 		c, ok := covers[r.Source]
-		if !ok || c.rank() != rk || c.Listed == ListedOSVRanges || line == "" || r.Product != p.Key || r.Line != line {
+		if !ok || c.rank() != rk || c.Listed == ListedOSVRanges || r.Product != p.Key {
+			continue
+		}
+		if sl := sourceLine(p, c, ver); sl == "" || r.Line != sl {
 			continue
 		}
 		listed = listed || !c.RaiseOnly // a raise-only source decides nothing but affected: another source's convention for the line still reads
@@ -688,6 +696,17 @@ func supportOf(sup []LineSupport, product, line string) (LineSupport, bool) {
 		}
 	}
 	return out, found
+}
+
+// sourceLine is the release line of version ver of product p that the rows of line source c are keyed by: the product's own (its
+// trains), else, for a product with none (RouterOS: one OS per device), the source's rule (LineCover.Line: "7.23" of 7.23.3 by
+// major.minor). "" when neither gives one: the source's rows are not read for the version. The rule only names the line a row is
+// about; the row still states which releases of it are affected.
+func sourceLine(p productid.Product, c LineCover, ver string) string {
+	if l := p.Line(ver); l != "" || c.Line == "" || p.Trains != productid.TrainsNone {
+		return l
+	}
+	return productid.Product{Trains: productid.Trains(c.Line)}.Line(ver)
 }
 
 // utcDay is t's day (UTC midnight): a statement of the CVE's publication day covers it.

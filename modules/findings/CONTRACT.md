@@ -451,6 +451,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`oracleTrains`) only say "affected". Otherwise the vendor's rows decide nothing and the CVE stays undecided (`exact_releases_only`
   when its rows give no other reason). `TestTrainCleared_ExactReleases`, `TestSchemeJudge_ExactReleasesDoNotClose`. A distribution's
   fix for a package the device runs is compared before NVD's product ranges.
+- **Junos notations beyond a plain range.** A fix list per branch ("18.4" lessThan "18.4R1-S7, 18.4R3-S2") reaches the match as one exact row
+  per branch (feeds `junosFixLists`): the vendor's rows close what is past a fix of its own branch and keep the branch between two fixes
+  affected (`TestFixListPerBranch_DecidesBothWays`). A row a scheme read from words (`versionscheme.Span.Words`: Junos's "22.2*", a
+  bare line, "12.3 prior to 12.3R11") only ever raises: a release inside it is affected, with no fixed release named (the finding's fix is
+  empty, so By fix keeps it in the rest), and the affected side wins over the product's exact rows. It is no span of `vendorRowsOf`
+  (`statements.raise`), so no closing reader (`trainCleared`, `pastEverySpan`, the gate's proofs) sees it, and it stays an unread row
+  (`SchemedRange.Unread`, kept so by `schemedRange` in `cmd/vedette`, with the span): the product's other rows decide what they decided
+  while the row did not read. `TestWordsRow_*`, `TestSchemedRange_RowsReadFromWordsStayUnread` (cmd/vedette).
 - **A list of exact releases only.** NVD's generic comparison reads a row that is one release (an exact CPE, or a record row from a
   release to the same release) as `trainCleared` reads a vendor's: it never says what an unlisted release is, so a "not affected"
   that rests on it proves nothing (`exactListProves`) unless a range of the version's own train ends at or before it, the record
@@ -603,6 +611,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   not affected, outside-the-ranges (`osv_ranges`), absent-convention or unlisted-line verdict of it decides nothing, so the CVE
   record's own rows (CNA, NVD, the vendor scheme) decide as without the source. The source's fix closes nothing either (`lineFixStated` skips it), and a raise-only affected row overrides the record's fixed or not affected rows: v1 opens only. No new status or verdict exists for it.
   `TestLineJudge_RaiseOnly`, `TestLineJudge_RaiseOnlyKeepsFix`.
+  A product with no trains is read by a line source's own rule (line-sources.json `line`, `LineCover.Line`: the version cut to major
+  or major.minor), only for a raise-only source, and by no source without one; a product with trains keeps its own rule
+  (`sourceLine`). `TestLineJudge_SourceLineRaisesBelowTheFix`, `TestLineJudge_SourceLineNeverClosesAtOrPastTheFix`,
+  `TestLineJudge_SourceLineFactOfAnotherLineSaysNothing`, `TestLineJudge_NoTrainsNoSourceLineJudgesNothing`,
+  `TestLineJudge_SourceLineDoesNotOverrideTrains`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
@@ -1378,7 +1391,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   part is o or a CVE record's (never h, never a); its product is the model itself, as NVD's "<model>_firmware" or a record's "<model>", read through the
   grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), and a family or pattern the model may belong to ("DS-2CD Series",
   "DS-2CD2xx3G0") is not the model (no finding), and a model that holds another model's characters is nothing. Where feeds read NVD's hardware list it must hold
-  the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`); else the row says
+  the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`: the same groups of numbers and letters, and a number written alone never against a dotted release or a date or build code of six or more digits against a short number, so an HP date code "20170728" is not compared with "4.11.2.1"; a start of "0" is every notation's first version); else the row says
   nothing to any reader (`entryFor`, `swInfo.owns`: no finding, no question of its own and no proof for the closing gate); a notation the generic comparison does not read is compared by its numbers (`CompareShaped`) only when every group of letters
   (a train, region or branch code) is equal in both, since a code is a name. A row of every version (NVD's with no range, a CVE record's from 0 with no end) opens nothing unless the CVE is on an exploited list.
   One firmware is one line (inventory `withoutRepeated`), so one CVE of one firmware is one finding. The scope keeps the rows of the model whatever

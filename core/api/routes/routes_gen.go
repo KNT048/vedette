@@ -139,6 +139,7 @@ var Operations = map[string]Operation{
 	"core_post_core_mcp_tokens":                                        {Method: "POST", Path: "/core/mcp/tokens", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_box_address_forget":                        {Method: "POST", Path: "/core/network/box-address/forget", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_management_confirm":                        {Method: "POST", Path: "/core/network/management/confirm", MinRole: Admin, Tag: "core"},
+	"core_post_core_network_management_restore":                        {Method: "POST", Path: "/core/network/management/restore", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_management_revert":                         {Method: "POST", Path: "/core/network/management/revert", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_notice_dismiss":                            {Method: "POST", Path: "/core/network/notice/dismiss", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_span_reapply":                              {Method: "POST", Path: "/core/network/span/reapply", MinRole: Admin, Tag: "core"},

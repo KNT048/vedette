@@ -122,18 +122,55 @@
     "recent_one": "{{count}} seen in the last hour",
     "recent_other": "{{count}} seen in the last hour"
   },
-  "uncheckable": {
-    "title": "Vedette cannot check this device yet",
-    "info": "Vedette matches exploited vulnerabilities against the software and firmware a device runs. It learns them from a network scan's version banners, from SNMP, from an agent or from you. Until one of them names what runs here, no finding can appear for this device, whatever it runs.",
-    "body": "Vedette does not know what software or firmware runs on it, so no exploited vulnerability can match it: no findings here does not mean it is safe.",
-    "bodyPorts_one": "Vedette does not know what software or firmware runs on it: a network scan saw {{count}} open port but no version it can match. No findings here does not mean it is safe.",
-    "bodyPorts_other": "Vedette does not know what software or firmware runs on it: a network scan saw {{count}} open ports but no version it can match. No findings here does not mean it is safe.",
-    "wayVersion": "Enter the firmware or software version its admin page shows (Add its firmware): Vedette checks it at once.",
-    "waySnmp": "Or let Vedette read it by itself: give it SNMP read access and turn SNMP on for this device.",
-    "waySnmpLink": "Sources",
-    "wayAgent": "On a computer or a server, install an agent.",
-    "wayAgentLink": "Agents",
-    "add": "Add its firmware"
+  "check": {
+    "rechecking": "Checking again",
+    "checked": "Checked",
+    "checkedAgo": "Checked {{when}}",
+    "mutedWord": "Not checked",
+    "mutedTitle": "Can't be checked yet. You chose not to be asked about it.",
+    "runningTitle": "Checking against exploited CVEs…",
+    "runningBody": "The result shows here when the check ends.",
+    "lateTitle": "No result yet",
+    "lateMark": "Check is late",
+    "lateNotice": "Vedette keeps trying to check this device",
+    "lateLast": "It takes longer than usual. Last good check {{when}}.",
+    "lateNever": "It takes longer than usual. It has not been checked yet.",
+    "waitingTitle": "Waiting for vulnerability data",
+    "waitingBody": "Vedette is loading the exploited-vulnerability lists. It checks this device as soon as they are in.",
+    "noneTitle": "No findings until Vedette knows a version",
+    "noneBody": "The card above says how to give it one.",
+    "info": "Vedette matches exploited CVEs against the software and firmware versions a device runs. It learns them from a scan's version banners, from SNMP, from the agent or from you. Until one of them names a version, no finding can appear for this device, whatever it runs.",
+    "versionTitle": "Vedette can't check this device yet",
+    "versionBody": "Known: {{what}}. Missing: which version it runs.",
+    "unconfirmed": "{{what}} (not confirmed)",
+    "versionBodyBare": "Vedette knows what this device is, but not which version it runs.",
+    "nothingTitle": "Vedette doesn't know what runs on it",
+    "nothingBody": {
+      "mobile": "Phones and tablets say little on the network. If you don't manage it, choose Don't ask.",
+      "computer": "The agent lists its software and versions.",
+      "gear": "Its firmware version, or SNMP, lets Vedette check it.",
+      "other": "Tell Vedette what runs on it, or let a scan read it."
+    },
+    "tried_one": "A scan saw {{count}} open port, but no version.",
+    "tried_other": "A scan saw {{count}} open ports, but no version.",
+    "reading": "It reads {{value}} from its {{source}}, not confirmed.",
+    "readingAi": "The AI reading says {{value}}, not confirmed.",
+    "typeVersion": "Type the version",
+    "confirmVersion": "Confirm the version",
+    "addFirmware": "Add its firmware",
+    "addSoftware": "Add what runs on it",
+    "waySnmp": "Or let Vedette read it:",
+    "waySnmpLink": "turn on SNMP",
+    "wayAgent": "On a computer or server:",
+    "wayAgentLink": "install the agent",
+    "mute": "Don't ask",
+    "muteTitle": "Hide this marker and its count on Home. Vedette still checks the device as soon as a version arrives.",
+    "mutedDone": "You won't be asked about this device",
+    "mutedDoneBody": "Vedette still checks it as soon as a version or software arrives.",
+    "unmutedDone": "The marker shows again",
+    "mutedNotice": "Not checked: you chose not to be asked",
+    "mutedNoticeBody": "Vedette still checks it as soon as a version or software arrives.",
+    "unmute": "Show again"
   },
   "tabs": {
     "label": "Device lists",
@@ -247,7 +284,10 @@
     "bodyInfo": "Vedette alerts you when an actively exploited vulnerability matches it, even if the box is not plugged into your network yet.",
     "product": "Product",
     "version": "Version (optional)",
-    "versionHint": "With the version, alerts are more precise. Leave empty if unknown.",
+    "versionHint": "Vedette matches exploited CVEs against this version. Leave it empty if you don't know it: Vedette then marks its version unknown until you add it.",
+    "noVersionNote": "Without its version Vedette can't check it yet: add the version on the device page when you know it.",
+    "firmwareTitle": "Add its firmware",
+    "firmwareBody": "Pick what runs on it and type the version its admin page shows. Vedette then checks it.",
     "versionPlaceholder": "For example 7.2.5",
     "name": "Host name",
     "nameHint": "The name it has on your network, for example \"fw-hq\".",
@@ -560,6 +600,7 @@
     "emptyBody": "Use \"Add software\" to say what runs on this device.",
     "emptyBodyInfo": "Or install an agent so Vedette reads it by itself.",
     "editTitle": "Change the version of {{name}}",
+    "setTitle": "Set the version of {{name}}",
     "editBody": "Findings follow the version you enter.",
     "editBodyInfo": "Vedette matches exploited vulnerabilities by version. Leave it empty if you do not know.",
     "editSave": "Save version",
@@ -1377,7 +1418,8 @@
       "findings": "Has findings",
       "same": "Possibly the same",
       "exploited": "Exploited",
-      "update": "No known exploit"
+      "update": "No known exploit",
+      "cannotCheck": "Can't check"
     },
     "shownOf_one": "{{shown}} of {{count}} device shown",
     "shownOf_other": "{{shown}} of {{count}} devices shown",
@@ -1394,7 +1436,8 @@
       "suspicious": "Marked unknown",
       "approved": "Added recently",
       "possible": "Possibly the same device",
-      "risk": "Risk: exploited findings or no known exploit"
+      "risk": "Risk: exploited findings or no known exploit",
+      "check": "Check: Vedette can't check it yet"
     },
     "source": {
       "snmp": "SNMP",
@@ -1430,8 +1473,11 @@
     },
     "risk": {
       "exploited": "Exploited findings",
-      "update": "No known exploit",
+      "update_recommended": "No known exploit",
       "none": "No risk mark"
+    },
+    "check": {
+      "cannot_check": "Can't check yet"
     }
   },
   "declaredPage": {
@@ -1670,6 +1716,7 @@
   },
   "risk": {
     "findingsAria": "open its findings with this status",
+    "checkAria": "open the device to see where its check stands",
     "inputAria": "Vedette can't decide some CVEs of this device: open its maybe-affected CVEs",
     "column": "Risk",
     "chipExploited": "Exploited",

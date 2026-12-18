@@ -788,6 +788,15 @@ type Handler interface {
 	//
 	// POST /core/network/management/confirm
 	CorePostCoreNetworkManagementConfirm(ctx context.Context) (*CorePostCoreNetworkManagementConfirmOK, error)
+	// CorePostCoreNetworkManagementRestore implements core_post_core_network_management_restore operation.
+	//
+	// Write the network file back from the box's record of the last confirmed one (409 with the box's own
+	// code and sentence when it cannot: net_record_changed, net_file_changed, net_restore_card_changed,
+	// net_restore_runtime_differs, net_backend_unsupported). Nothing is applied or restarted; no
+	// confirmation window. The body is the record and file the page showed.
+	//
+	// POST /core/network/management/restore
+	CorePostCoreNetworkManagementRestore(ctx context.Context, req *CorePostCoreNetworkManagementRestoreReq) (*CorePostCoreNetworkManagementRestoreOK, error)
 	// CorePostCoreNetworkManagementRevert implements core_post_core_network_management_revert operation.
 	//
 	// Cancel the pending management change now and go back to the old settings.
@@ -974,7 +983,8 @@ type Handler interface {
 	// CorePutCoreNetworkManagement implements core_put_core_network_management operation.
 	//
 	// Management interface: DHCP or static. An address change applies for 5 minutes and reverts unless
-	// confirmed from the new address (you sign in again there).
+	// confirmed from the new address (you sign in again there). 409 management_drifted while the network
+	// file Vedette keeps is missing or edited and can be restored.
 	//
 	// PUT /core/network/management
 	CorePutCoreNetworkManagement(ctx context.Context, req *CorePutCoreNetworkManagementReq) (*CorePutCoreNetworkManagementOK, error)

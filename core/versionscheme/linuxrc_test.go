@@ -108,6 +108,15 @@ func TestLinuxKernel_PreReleaseBoundsJudge(t *testing.T) {
 		{"older than the introduced version", "5.15.100", "", NotAffected, "", "before 5.19"},
 		{"the final of the line", "7.4", "", NotAffected, "", "the pre-release is before the final"},
 		{"a stable release of the line", "7.4.1", "", NotAffected, "", "after the pre-release"},
+		{"the line's first release, written 7.4.0", "7.4.0", "", NotAffected, "", "the same release as 7.4"},
+	})
+	// a span between two pre-releases holds no release: every release of the line is after it
+	between := spans(t, LinuxKernel, [3]string{"7.4-rc1", "7.4-rc5", ""})
+	runJudge(t, LinuxKernel, between, []judgeCase{
+		{"the line's final", "7.4", "", NotAffected, "", "after rc5"},
+		{"the line's first release, written 7.4.0", "7.4.0", "", NotAffected, "", "after rc5"},
+		{"the line before", "7.3.9", "", NotAffected, "", "before rc1"},
+		{"the line after", "7.5", "", NotAffected, "", "after rc5"},
 	})
 	intro := spans(t, LinuxKernel, [3]string{"7.4-rc1", "7.4.8", ""})
 	runJudge(t, LinuxKernel, intro, []judgeCase{

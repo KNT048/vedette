@@ -344,7 +344,7 @@ func Judge(installed Version, spans []Span) Verdict {
 			}
 			hit = true
 			if sp.End != nil && !sp.EndIncl && !conflicts[sp.End.Train] {
-				end := finalOf(*sp.End)
+				end := FinalRelease(*sp.End)
 				if c, _ := order(end, ptrOr(fix, end)); fix == nil || c < 0 {
 					fix = &end
 				}
@@ -370,9 +370,9 @@ func Judge(installed Version, spans []Span) Verdict {
 	return decide(spans)
 }
 
-// finalOf is the release a fix is named as: v itself, or for a pre-release end (Rank -1, the kernel's "7.4-rc2") the final release of
+// FinalRelease is the release a fix is named as: v itself, or for a pre-release end (Rank -1, the kernel's "7.4-rc2") the final release of
 // its line ("7.4"), which holds everything the pre-release does. A pre-release is no release to move a device to.
-func finalOf(v Version) Version {
+func FinalRelease(v Version) Version {
 	if v.Rank >= 0 {
 		return v
 	}
@@ -399,7 +399,7 @@ func Conflicts(spans []Span) map[string]bool {
 		if sp.End == nil {
 			continue
 		}
-		e := *sp.End
+		e := *sp.End // a pre-release end (the kernel's "7.4-rc2") groups under its own train ("7.4-rc"), never the release line's
 		for _, prev := range byTrain[e.Train] {
 			if !sameTrain(*prev.End, e) {
 				continue

@@ -83,7 +83,7 @@ var linuxRC = regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,4}){1,2})-rc([1-9][0-
 // Rank -1 against the line's 0, so "7.4-rc2" is before "7.4" (never equal to it) and before "7.4.1", and "7.3.9" is before it; the place
 // is the candidate's number, so rc2 is before rc10. Rank also makes it a train of its own ("7.4-rc"): sameTrain with a release of 7.4
 // is false, so a range ending at a pre-release never decides a release of the line by its own train (Judge orders it by release,
-// as it does a range ending in another train), and a fix is never named as a pre-release (finalOf: the line's final release, which holds the pre-release's fix). trainFirst is false for it (its place is the
+// as it does a range ending in another train), and a fix is never named as a pre-release (FinalRelease: the line's final release, which holds the pre-release's fix). trainFirst is false for it (its place is the
 // candidate's number, never 0).
 func linuxPreRelease(s string) (Version, bool) {
 	m := linuxRC.FindStringSubmatch(s)

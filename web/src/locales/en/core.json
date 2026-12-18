@@ -138,7 +138,12 @@
       "name": "Device matching",
       "never": "No match pass yet",
       "last": "Matched {{ago}}",
-      "late": "Last matched {{ago}}"
+      "late": "Last matched {{ago}}",
+      "running": "Matching…",
+      "rematch": "Rematch now",
+      "busy": "Already matching",
+      "notStarted": "Matching cannot start now",
+      "failed": "Could not start matching"
     },
     "sensor": {
       "name": "Network sensor",
@@ -531,6 +536,7 @@
       "findings.created": "Finding created",
       "findings.status": "Change finding status",
       "findings.confirm": "Confirmed a finding",
+      "findings.rematch_requested": "Match every device again now",
       "findings.possible_checked": "Check maybe-affected CVEs with AI",
       "findings.proposal_confirmed": "Accept an AI suggestion",
       "findings.proposal_rejected": "Reject an AI suggestion",

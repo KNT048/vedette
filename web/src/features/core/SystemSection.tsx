@@ -1,19 +1,20 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StateDot, type StateTone } from '@/components/common/StateDot'
 import { Meter } from '@/components/common/Stat'
 import { SkeletonRows } from '@/components/common/States'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { fmtAgo, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { scopeOf } from '@/lib/v1'
-import { useBoxStatus, useOsState, useSpanStatus, useUpdates } from './api'
+import { useBoxStatus, useOsState, useRematch, useSpanStatus, useUpdates } from './api'
 import { fmtBytes } from './util'
 
 // System health: one row per thing that keeps the box working (its software, its operating system, the backups, the threat data,
@@ -21,7 +22,7 @@ import { fmtBytes } from './util'
 // where it is fixed. Disk, backup and matching come from the box's status, which every role reads; a row whose module is off is
 // left out. The order: what breaks protection first.
 
-type Row = { id: string; name: string; tone: StateTone; state: string; detail?: ReactNode; to?: string; extra?: ReactNode; /** the exact time behind a relative one, on hover */ title?: string }
+type Row = { id: string; name: string; tone: StateTone; state: string; detail?: ReactNode; to?: string; extra?: ReactNode; /** the exact time behind a relative one, on hover */ title?: string; /** one button beside the row's link */ action?: ReactNode }
 
 /** The feed status the top bar reads (same request): the exploited list's last good pull. */
 type FeedHealth = {
@@ -43,6 +44,14 @@ function useRows(): { rows: Row[]; loading: boolean } {
   const os = useOsState()
   const status = useBoxStatus()
   const span = useSpanStatus()
+  const rematch = useRematch()
+  // an answer about one pass is gone once that pass has ended
+  const wasRunning = useRef(false)
+  const serverRunning = !!status.data?.match?.running
+  useEffect(() => {
+    if (wasRunning.current && !serverRunning) rematch.reset()
+    wasRunning.current = serverRunning
+  }, [serverRunning, rematch])
   const feeds = useQuery({ queryKey: ['feeds', 'status'], queryFn: () => api.get<FeedHealth>('/feeds/status'), enabled: feedsOn, staleTime: 60_000, retry: false })
   const rows: Row[] = []
 
@@ -104,9 +113,12 @@ function useRows(): { rows: Row[]; loading: boolean } {
   // Matching: the last pass, from the box's status (the findings module off: no row)
   if (findingsOn && st) {
     const at = st.match?.last_at
+    const running = serverRunning || rematch.isPending
     const late = age(at) > 3 * 3_600_000
-    rows.push({ id: 'match', name: t('system.match.name'), tone: !at || late ? 'warn' : 'ok', to: admin ? '/settings/diagnostics' : undefined,
-      state: !at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(at) }), title: at ? fmtDateTime(at) : undefined })
+    rows.push({ id: 'match', name: t('system.match.name'), tone: running ? 'accent' : !at || late ? 'warn' : 'ok', to: admin ? '/settings/diagnostics' : undefined,
+      state: running ? t('system.match.running') : !at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(at) }), title: at ? fmtDateTime(at) : undefined,
+      detail: rematch.isError && !running ? t(rematch.error instanceof ApiError && rematch.error.code === 'busy' ? 'system.match.busy' : rematch.error instanceof ApiError && rematch.error.code === 'not_started' ? 'system.match.notStarted' : 'system.match.failed') : undefined,
+      action: admin ? <Button size="sm" disabled={serverRunning} busy={rematch.isPending} busyLabel={t('common:busy.starting')} onClick={() => rematch.mutate()}>{t('system.match.rematch')}</Button> : undefined })
   }
 
   // The network sensor (the mirror port)
@@ -151,9 +163,11 @@ function HealthRow({ r }: { r: Row }) {
     </>
   )
   const cls = 'flex min-h-14 items-center gap-4 px-4 py-3 sm:px-5'
+  const link = r.to ? <Link to={r.to} aria-label={`${r.name}: ${r.state}. ${t('system.open')}`} className={cn(cls, 'min-w-0 flex-1 no-underline transition-colors duration-100 hover:bg-sunken focus-visible:-outline-offset-2')}>{body}</Link> : <div className={cn(cls, 'min-w-0 flex-1')}>{body}</div>
   return (
-    <li data-health={r.id} data-tone={r.tone}>
-      {r.to ? <Link to={r.to} aria-label={`${r.name}: ${r.state}. ${t('system.open')}`} className={cn(cls, 'no-underline transition-colors duration-100 hover:bg-sunken focus-visible:-outline-offset-2')}>{body}</Link> : <div className={cls}>{body}</div>}
+    <li data-health={r.id} data-tone={r.tone} className={r.action ? 'flex items-center' : undefined}>
+      {link}
+      {r.action ? <span className="shrink-0 pr-4 sm:pr-5">{r.action}</span> : null}
     </li>
   )
 }

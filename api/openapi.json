@@ -18261,20 +18261,32 @@
                       ]
                     },
                     "match": {
-                      "description": "The last pass that matched the devices' software against the vulnerability catalogue; null when the findings module is off or no pass has run",
+                      "description": "The last pass that matched the devices' software against the vulnerability catalogue; null when the findings module is off, or no pass has run and none runs",
                       "anyOf": [
                         {
                           "type": "object",
                           "properties": {
                             "last_at": {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-                              "description": "When the last match pass ran"
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "When the last match pass ran; null before the first one"
+                            },
+                            "running": {
+                              "type": "boolean",
+                              "description": "A match pass runs now, or one a person asked for waits to start"
                             }
                           },
                           "required": [
-                            "last_at"
+                            "last_at",
+                            "running"
                           ],
                           "additionalProperties": false
                         },
@@ -65357,6 +65369,50 @@
                     "questions",
                     "findings",
                     "review"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/rematch": {
+      "post": {
+        "operationId": "findings_post_findings_rematch",
+        "summary": "Match every device again now instead of at the next hourly pass: the same pass (a device nothing moved for keeps its match), started at once; it answers while the pass runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it. Audit findings.rematch_requested",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-CORE-1"
+        ],
+        "x-min-role": "admin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "running": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "running"
                   ],
                   "additionalProperties": false
                 }

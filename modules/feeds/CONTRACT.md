@@ -44,7 +44,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   be read (`TestAlpinePullOnlyWhileADeviceStatesAlpine`, `TestRHELPullOnlyWhileADeviceStatesRHEL`).
 - **INV-22a** A distribution feed keeps, for every CVE of the CISA list, the distribution's stated word fixed, not affected, "affected, no
   fix yet" (`open`) and "being triaged" (`under_investigation`: Ubuntu VEX's under_investigation, Debian's undetermined), and for the
-  catalogue's CVEs the match pass reads (the tier CVEs: every CVE of the catalogue the reporting window does not set aside, `tierCVEs`,
+  catalogue's CVEs the match pass reads (the tier CVEs: every CVE of the catalogue, an older CVE the old tier keeps for the devices' software included (INV-34), `tierCVEs`,
   `TestDistroTierCVEsAreTheCVEsTheMatcherReads`, and every CVE a finding pins whatever its age, `Deps.Pins`, which findings reads on
   that finding's line, findings M-15; a failure to read the pins fails the pull, which keeps its rows,
   `TestDistroPullKeepsTheRowsOfAPinnedOldCVE`) the same words for the source packages and releases the devices run (`DistroWant`,
@@ -337,8 +337,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `feeds.report_window`): every CVE is then inside. The catalogue keeps the CVEs inside the window that NVD has not rejected, and the
   CVEs a finding pins (`Deps.Pins`): a pin keeps the CVE's data (its page, a finding's history, a report) and the distributions' rows
   of the devices' packages (INV-22a), never puts it inside the window. `Store.OutsideWindow` is the one reading of the window; the
-  match set marks a catalogue CVE outside it, and findings reads it only on a software line that holds a finding of it: the window opens
-  nothing new for an old CVE and never closes a finding (findings M-15). `Store.Kept` reads the same rule's kept set (`keptSQL`: an exploited-list entry, a qualifying exploited signal,
+  match set marks a catalogue CVE outside it, and findings reads it in full on a software line that holds a finding of it and for a sure
+  finding only on every other line (findings M-15): the window never closes a finding, and an older CVE never asks a question of a line
+  that has no finding of it. `Store.Kept` reads the same rule's kept set (`keptSQL`: an exploited-list entry, a qualifying exploited signal,
   an alert here, a public exploit dated inside the window) for given CVEs; findings keeps such a CVE out of its older-build group (P-10). Both read the rule per asked CVE (`unkeptWith`: the primary keys of `feeds_kev` and `feeds_signal`, and one probe per undated source the remaining rows name for whether the box has held it since before the window), never the whole kept set, since the match set asks for every CVE of a device; `TestWindow_PerCVEReadingAnswersAsTheWholeKeptSet` holds both to `keptSQL`'s answer. `Store.ExploitationSignalled` reads every exploitation signal of any age for given CVEs (an exploited-list entry, or a `feeds_signal` row that passes its quality rule, whatever its date or the window; `TestStore_ExploitationSignalledReadsEverySignalOfAnyAge`): findings never groups such a CVE under an update its line needs (P-13). `Store.UnsupportedWhenAssigned` says which given CVEs have a record tagged unsupported when assigned (the CVE Program's mark at the start of the description; `TestStore_UnsupportedWhenAssignedReadsTheRecordsMark`), which anchors findings' P-13 group. `Store.DescribedTexts` gives the description of given CVEs only when it has the words findings reads against NVD's exact lists ("and earlier", "and prior", "or earlier", "or prior", "versions that are affected are"; findings `described.go`, `TestMatchSet_CarriesDescribedStatements`). `Store.RefURLs` reads the reference URLs kept for given CVEs (`feeds_cve_ref`, every source, one query per chunk; `TestRefURLsReadsEveryAskedCVEAcrossChunks`): the external scan reads the WordPress plugin or theme folder an exploited CVE's references name (exposure INV-50); the URLs are the records' own text, parsed fail-closed by the reader. `Store.FixReferenced` says which given CVEs have a reference the CVE record's own CNA tagged patch, vendor advisory or release notes (`fixRefTags`, "Vendor Advisory" reads the same), and how strongly (`FixRef`): the record reader's mark `feeds_cve.cna_fix_ref` (migration 0020, `cnaFixLevel`, written at every read whatever NVD has, since the stored references become NVD's once NVD tags any; reader `ranges-22` fills it from the stored copies), `FixRefShipped` for a patch or release notes, `FixRefAdvisory` for a vendor advisory alone (an advisory may give a workaround only, so findings reads it only beside a release of the version's own line the version is past), or `FixRefShipped` for a `feeds_cve_ref` row of source `cna` with any of those tags (kept while NVD lists no reference, read as before). NVD's tags are its analysts' reading and are not read, nor an ADP's; one primary-key read and one range per CVE. With a row of the product's own vendor's record it is findings' statement that the vendor shipped a fix (findings INV-14y `fixKnown`; `TestFixReferenced_PatchAdvisoryOrReleaseNotes`, `TestWriteRecords_KeepsTheCNAsFixTagOnceNVDHasReferences`). Both it and `EvidenceAt` are entry data (`feeds_cve`, `feeds_cve_ref`, `feeds_kev`, `feeds_signal` are watched tables: a change names its CVE, MatchChanges). Pulls store only CVEs this rule keeps, and ask by ID only for kept ones (`Window.publicListedSQL`). Switched
   on, the next catalogue pulls read NVD's whole set (`everyAgeOwed`, `feeds_nvd_cursor` row `walk_every_age`) and the CVE Program's
   whole list (`recordsEveryAge`, row `cve_record_every_age`) once more, never within 24 hours of the last read a switch started
@@ -346,6 +347,29 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   prune drops the older CVEs no finding pins at its next check.
   A change wakes findings' match pass (`feeds.ranges.updated`, `catalogue`). `TestWindow_OldCVEsStayOnlyWithEvidenceOfExploitation`,
   `TestWindow_SettingIsAdminsAuditedAndRematches`, `TestCataloguePull_EveryAgeReadsTheWholeSetOnce`.
+
+  **The older CVEs of the devices' software (the old tier, `oldtier.go`; `Deps.Reach`).** The window drops from the catalogue a CVE no list
+  keeps, which left a device's old affected version unreported; the catalogue keeps those the devices' software names. Membership =
+  window ∪ kept ∪ pins ∪ (outside ∩ counted by a pass over every device in the last 7 days, published within ten years):
+  `feeds_cve_old(cve, last_reached)`, written by the prune from `Reach.CVEs` (the CVEs of the last pass's match set that counted every
+  device; findings hands them over after such a pass, `ok` false until the first one after a start) and by the fill and the daily update for
+  what they admit. The prune drops a row not counted within `oldReachGrace` (7 days: a deleted or re-identified device costs no refill), one
+  published before `oldFloorYears` (ten) ago, and the oldest published beyond `oldTierMaxCVEs` (60,000); while `ok` is false it drops
+  nothing outside the window. **Fill.** `oldTierOwed` (selector `old_tier` of `feeds_nvd_cursor`: fill, walk, done): owed once a pass has
+  counted every device and the tier was never filled, or `Reach.Products` names a product `feeds_old_scope` lacks (never a package),
+  or the tier is empty though the last fill kept some (an older release's prune emptied it through the foreign key); never within 24 hours
+  of the last fill's start. It reads the CVE Program's whole list (`recordsOldTier`), then NVD's copy (gaps only; its API's whole set when
+  the copy is unusable), and admits a record only when one of its rows names a product `Reach.Keep` holds (`oldAdmit`; Windows rows only for
+  the devices' own releases), published within ten years. **Daily.** NVD's update and the CVE Program's whole list admit a changed record
+  of such a product the day it changes; the CVE Program's change log never fetches an older CVE by its ID. **Gap.** NVD's data older than
+  `recentMaxSpan` fills the window again, and the tier's CVEs no list or pin keeps are dropped with the mark of the fill, so it fills again; a
+  pinned older CVE keeps its rows until the daily update replaces them. **By ID, never.** An older CVE kept for the devices' software is
+  never chosen for a by-ID request by an automatic path (NVD's `cveId`, a CVE record's path, a reference page): `askable` and
+  `publicListedSQL` never add the tier. A person's own check may ask. The timing of a fill tells an observer the inventory changed
+  (PRIVACY.md); no new host, nothing new leaves. `Store.OldTierFilled` is the end of the last fill (findings tells the rises it brings as one
+  first-run summary). `TestOldTier_PruneKeepsReachedForSevenDays`, `_NotReachedYetDefersPrune`, `_TenYearFloor`, `_FillAdmitsByProductOnly`,
+  `_FillOwedOnAGainedProductNotAPackage`, `_DailyUpdateAdmitsAChangedOldRecord`, `_GapDropsAndRefills`, `_RollbackCascadeOwesAFill`,
+  `_NeverAskedForByID`.
 - **INV-35** Affected ranges are kept per origin (`nvd`, `cna`, `adp`). When read for matching (`matchRows`, the exploited-list view
   `KevAffected`), NVD's rows lead and the CNA's rows of the CVE record are read beside them, as CVE JSON 5 states a version's status (the
   entry that names it, else the entry's `defaultStatus`, else unknown; cve-schema `versions.md`): a version either calls affected is

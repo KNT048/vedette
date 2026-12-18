@@ -59,7 +59,7 @@ func TestIdentifyDevices_KeepsOnlyWhatTheTextHolds(t *testing.T) {
 	if st := a.svc.AutoReadState(a.ctx()); st.IdentifyUsed != 1 {
 		t.Errorf("daily reads %+v: a device identification counts in the identification's share", st)
 	}
-	if rows := a.activity(); !strings.HasPrefix(rows[0].Summary, "Identify software (devices): read 2 device texts") {
+	if rows := a.activity(); !strings.HasPrefix(rows[0].Summary, "Identify software: read 2 device texts") {
 		t.Errorf("activity %+v", rows[0])
 	}
 }
@@ -130,5 +130,39 @@ func TestIdentifyDevices_TheModelIsTheDevicesOwn(t *testing.T) {
 	}
 	if r := ans.Readings[1]; r.Model != "" || r.Maker != "VMware" || r.Product != "c1" {
 		t.Errorf("reading 2 %+v: ESXi is the OS, not a model", r)
+	}
+}
+
+// A value the text holds is one or more whole runs of its letters and digits, side by side: "HP" is not in "PHP", nor "R7000" in
+// "R7000P"; "DCP-T720DW" is in "DCP-T720DW" and "Juniper Networks" in "Juniper Networks, Inc.".
+func TestIdentifyDevices_AValueIsWholeWordsOfTheText(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	items := []ai.DeviceTextItem{
+		{Index: 1, Kind: "httpserver", Text: "Apache/2.4 PHP/7.4"},
+		{Index: 2, Kind: "ssdpserver", Text: "NETGEAR R7000P UPnP/1.0"},
+		{Index: 3, Kind: "mdns", Text: "ty=Brother DCP-T720DW"},
+		{Index: 4, Kind: "sysdescr", Text: "Juniper Networks, Inc. ex2200-24t-4g Ethernet Switch"},
+	}
+	a.fake.setAnswer(`{"items":[` +
+		`{"index":1,"cannot_tell":false,"maker":"HP","model":"","version":"","product":"","confidence":"high","reason":"x"},` +
+		`{"index":2,"cannot_tell":false,"maker":"NETGEAR","model":"R7000","version":"","product":"","confidence":"high","reason":"x"},` +
+		`{"index":3,"cannot_tell":false,"maker":"Brother","model":"DCP-T720DW","version":"","product":"","confidence":"high","reason":"x"},` +
+		`{"index":4,"cannot_tell":false,"maker":"Juniper Networks","model":"ex2200-24t-4g","version":"","product":"","confidence":"high","reason":"x"}]}`)
+	ans, err := a.svc.IdentifyDevices(a.ctx(), "admin@example.com", items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := ans.Readings[0]; r.Maker != "" {
+		t.Errorf("reading 1 maker %q: HP is no word of PHP", r.Maker)
+	}
+	if r := ans.Readings[1]; r.Model != "" || r.Maker != "NETGEAR" {
+		t.Errorf("reading 2 %+v: R7000 is no word of R7000P", r)
+	}
+	if r := ans.Readings[2]; r.Maker != "Brother" || r.Model != "DCP-T720DW" {
+		t.Errorf("reading 3 %+v: both are whole words of the text", r)
+	}
+	if r := ans.Readings[3]; r.Maker != "Juniper Networks" || r.Model != "ex2200-24t-4g" {
+		t.Errorf("reading 4 %+v: runs side by side hold a value", r)
 	}
 }

@@ -19,6 +19,7 @@ type fakeReader struct {
 	answers   map[string]TextReading // by text; Index is set per call
 	cands     map[string][]TextCandidate
 	err       error
+	refuse    string // a call that holds this text is refused by a hook
 	calls     [][]TextAsk
 	candAsks  int
 	kept      map[string]KeptReading
@@ -43,6 +44,9 @@ func (f *fakeReader) Read(_ context.Context, items []TextAsk) ([]TextReading, er
 	f.calls = append(f.calls, items)
 	if f.err != nil {
 		return nil, f.err
+	}
+	if f.refuse != "" && slices.ContainsFunc(items, func(it TextAsk) bool { return it.Text == f.refuse }) {
+		return nil, apierr.New(http.StatusConflict, "blocked_by_hook", "A hook blocked the data from device.")
 	}
 	var out []TextReading
 	for _, it := range items {
@@ -586,5 +590,74 @@ func TestReapplyHookNotCalledWhenTheWriteFails(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM inv_identity_rejected`); n != 1 {
 		t.Errorf("rejections %d: the failed undo rolled back", n)
+	}
+}
+
+// One text whose maker contradicts the maker a source states (a web server line answering for its network chip) takes only its own
+// values out: the model another text gives stays.
+func TestAIContradictingTextDropsOnlyItsOwnValues(t *testing.T) {
+	t.Parallel()
+	e, f := readerEnv(t)
+	e.device("a1", "", "snmp", "HP")
+	desc, banner := "HP ProCurve J9773A Switch 2530-24G-PoEP", "Realtek/8.1 UPnP/1.0"
+	e.say("a1", "sysdescr", desc, e.now)
+	e.say("a1", "ssdpserver", banner, e.now)
+	f.answers[desc] = TextReading{Maker: "HP", Model: "J9773A", Confidence: "high"}
+	f.answers[banner] = TextReading{Maker: "Realtek", Confidence: "high"}
+	e.pass()
+	got := e.applied("a1", SourceAI)
+	if len(f.calls) != 1 || !slices.Contains(got, "model=J9773A") || slices.Contains(got, "vendor=Realtek") {
+		t.Errorf("applied %v after %d calls: the model stays, Realtek goes", got, len(f.calls))
+	}
+}
+
+// A value the text holds is one or more whole runs of its letters and digits, side by side.
+func TestAITextHoldsWholeRunsOnly(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		text, maker, model string
+		want               []string
+	}{
+		{"Apache/2.4 PHP/7.4", "HP", "", nil},
+		{"NETGEAR R7000P UPnP/1.0", "NETGEAR", "R7000", []string{"vendor"}},
+		{"ty=Brother DCP-T720DW", "Brother", "DCP-T720DW", []string{"vendor", "model"}},
+		{"Juniper Networks, Inc. ex2200-24t-4g", "Juniper Networks", "ex2200-24t-4g", []string{"vendor", "model"}},
+	} {
+		var got []string
+		for _, v := range textValues(KeptReading{Maker: c.maker, Model: c.model, Confidence: "high"}, saysText{kind: "mdns", hash: "h", text: c.text}, nil) {
+			got = append(got, v.Field)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%q: %v, want %v", c.text, got, c.want)
+		}
+	}
+}
+
+// A call refused for one text (a hook's block, an answer out of format) is tried again one text a call in the same pass: the others are
+// read, and only the refused text waits a day.
+func TestAIRefusedBatchRetriesOneByOne(t *testing.T) {
+	t.Parallel()
+	e, f := readerEnv(t)
+	texts := []string{"mfg=Brother", "mdl=DCP-T720DW", "ty=bad text"}
+	for i, x := range texts {
+		id := string(rune('a' + i))
+		e.device(id, "", "", "")
+		e.say(id, "mdns", x, e.now)
+	}
+	e.say("c", "mdns", "mfg=Canon", e.now) // four texts: one call
+	f.refuse = "ty=bad text"
+	e.pass()
+	if len(f.calls) != 5 || len(f.kept) != 3 {
+		t.Fatalf("calls %d, kept %d: one refused call of four, then one call per text", len(f.calls), len(f.kept))
+	}
+	e.pass()
+	if len(f.calls) != 5 {
+		t.Errorf("calls %d: the refused text waits a day", len(f.calls))
+	}
+	e.now = e.now.Add(25 * time.Hour)
+	e.exec(`UPDATE inv_says SET last_seen = ?`, e.ts())
+	e.pass()
+	if len(f.calls) != 6 || len(f.calls[5]) != 1 || f.calls[5][0].Text != "ty=bad text" {
+		t.Errorf("calls %+v: after a day it is asked again, alone", f.calls[5:])
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/observe"
@@ -303,7 +304,8 @@ func groupTexts(devs []readDevice) []*readText {
 }
 
 // askTexts asks the AI about the texts that are due, the texts the most devices keep first, at most readCallsPerRun calls of
-// readTextsPerCall texts, and keeps each answer (in kept too). A text waits after a failed call, is never asked again when every
+// readTextsPerCall texts, and keeps each answer (in kept too). A call refused for its text or answer is asked again one text a call in
+// the same pass (the daily share still holds every call), so one bad text does not hold the others back. A text waits after a failed call, is never asked again when every
 // device that keeps it rejected every value its reading gives, and is not sent when today's redaction with the names of a device
 // that keeps it would change it. The AI unavailable, a budget reached or the pass's time up ends the asking; what was kept stays.
 func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[string]KeptReading, rejected map[string]map[[2]string]bool) error {
@@ -347,9 +349,14 @@ func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[stri
 	if len(due) > readCallsPerRun*readTextsPerCall {
 		due = due[:readCallsPerRun*readTextsPerCall]
 	}
-	streak := 0
+	var queue [][]*readText
 	for i := 0; i < len(due); i += readTextsPerCall {
-		batch := due[i:min(i+readTextsPerCall, len(due))]
+		queue = append(queue, due[i:min(i+readTextsPerCall, len(due))])
+	}
+	streak := 0
+	for len(queue) > 0 {
+		batch := queue[0]
+		queue = queue[1:]
 		items := make([]TextAsk, len(batch))
 		for j, t := range batch {
 			items[j] = TextAsk{Index: j + 1, Kind: t.kind, Text: t.text, Candidates: t.cands}
@@ -360,9 +367,22 @@ func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[stri
 				s.log.InfoContext(ctx, "inventory: the AI's reading of device texts stops for this pass", "error", err)
 				return nil
 			}
-			s.readFail(batch, now.Add(readFailedWait))
-			s.log.WarnContext(ctx, "inventory: a reading of device texts failed; its texts wait a day", "texts", len(batch), "error", err)
-			if streak++; streak >= readFailStreak {
+			hook, refused := readRefused(err)
+			if !hook { // a hook's block says nothing of whether the AI can read: it does not count toward the streak
+				streak++
+			}
+			if refused && len(batch) > 1 { // one text may be the cause: each is asked alone, now, and only one refused alone waits
+				s.log.InfoContext(ctx, "inventory: a reading of device texts was refused; its texts are asked one at a time", "texts", len(batch), "error", err)
+				singles := make([][]*readText, len(batch))
+				for j, t := range batch {
+					singles[j] = []*readText{t}
+				}
+				queue = append(singles, queue...)
+			} else {
+				s.readFail(batch, now.Add(readFailedWait))
+				s.log.WarnContext(ctx, "inventory: a reading of device texts failed; its texts wait a day", "texts", len(batch), "error", err)
+			}
+			if streak >= readFailStreak {
 				return nil
 			}
 			continue
@@ -489,6 +509,22 @@ func readStops(ctx context.Context, err error) bool {
 	return ae.Status == http.StatusConflict || ae.Status == http.StatusTooManyRequests || ae.Code == "unreachable"
 }
 
+// readRefused says the error refused the call's text or answer (a hook's block, an answer out of format or cut off): that text alone
+// may be the cause. hook: a hook's block, which says nothing of whether the AI can read at all.
+func readRefused(err error) (hook, refused bool) {
+	ae, ok := apierr.As(err)
+	if !ok {
+		return false, false
+	}
+	switch ae.Code {
+	case "blocked_by_hook":
+		return ae.Extra["retry_after"] == nil, ae.Extra["retry_after"] == nil // hooks that could not finish decided nothing
+	case "ai_bad_format", "ai_cut_off":
+		return false, true
+	}
+	return false, false
+}
+
 func (s *Service) readWaiting(hash string, now time.Time) bool {
 	s.readMu.Lock()
 	defer s.readMu.Unlock()
@@ -526,14 +562,15 @@ func readCertainty(confidence string) float64 {
 // textValues are the values reading k of text t gives the device that keeps it, without the ones it rejected: the maker and the model
 // of a reading that is sure enough, and the system only from an SNMP description whose reading chose a product of the catalogue and
 // states its version, as that catalogue line. A value the text does not hold is never given, whatever the reader kept (the ai module
-// checks it too): the model and the version written in it, the maker written in it or the vendor of the chosen product.
+// checks it too): the model as one or more whole runs of the text's letters and digits side by side, the version as a whole word, the
+// maker as whole runs of the text or the vendor of the chosen product.
 func textValues(k KeptReading, t saysText, rej map[[2]string]bool) []AppliedValue {
 	cert := readCertainty(k.Confidence)
 	if k.CannotTell || cert == 0 {
 		return nil
 	}
-	folded := normText(t.text)
-	holds := func(v string) bool { f := normText(v); return f != "" && strings.Contains(folded, f) }
+	runs := textRuns(t.text)
+	holds := func(v string) bool { return runsHold(runs, strings.Join(textRuns(v), "")) }
 	chosen, _, _ := strings.Cut(k.Product, ":")
 	var out []AppliedValue
 	add := func(v AppliedValue, held bool) {
@@ -557,6 +594,31 @@ func textValues(k KeptReading, t saysText, rej map[[2]string]bool) []AppliedValu
 		}
 	}
 	return out
+}
+
+// textRuns are the runs of letters and digits of s, lower-cased ("DCP-T720DW" is dcp, t720dw).
+func textRuns(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// runsHold says folded value f is one or more runs side by side, whole: "dcpt720dw" is dcp and t720dw, but "hp" is no part of "php"
+// and "r7000" none of "r7000p".
+func runsHold(runs []string, f string) bool {
+	if f == "" {
+		return false
+	}
+	for i := range runs {
+		joined := ""
+		for _, r := range runs[i:] {
+			if joined += r; len(joined) >= len(f) {
+				break
+			}
+		}
+		if joined == f {
+			return true
+		}
+	}
+	return false
 }
 
 // versionWritten says text writes version v as a whole word, case aside: "JUNOS 15.1R7.9" writes "15.1R7.9" but not "15.1".
@@ -600,11 +662,23 @@ func catalogueLine(product string) (productid.Product, bool) {
 func (s *Service) applyReadings(ctx context.Context, devs []readDevice, kept map[string]KeptReading, rejected map[string]map[[2]string]bool) error {
 	want := map[string][]AppliedValue{}
 	for _, d := range devs {
+		facts, err := readDeviceFacts(ctx, s.db.Reader(), d.id)
+		if err != nil {
+			return err
+		}
 		var vals []AppliedValue
 		for _, t := range d.texts {
-			if k, ok := kept[t.hash]; ok {
-				vals = append(vals, textValues(k, t, rejected[d.id])...)
+			k, ok := kept[t.hash]
+			if !ok {
+				continue
 			}
+			tv := textValues(k, t, rejected[d.id])
+			// a text whose maker is another machine's (a network chip's Server line) takes only its own values out; the applier's own
+			// check of the union would take every value of the device
+			if slices.ContainsFunc(tv, func(v AppliedValue) bool { return v.Field == "vendor" && facts.contradicts(v.Value) != "" }) {
+				continue
+			}
+			vals = append(vals, tv...)
 		}
 		want[d.id] = vals
 	}

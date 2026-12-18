@@ -190,6 +190,18 @@ func (f deviceFacts) makerHeld() bool {
 	return f.vendor != "" && slices.Contains([]string{"manual", "declared", "agent", "snmp"}, f.vendorSource)
 }
 
+// contradicts says why a reading whose maker is maker is about another machine than the device ("" when it is not): the device's own
+// sources state another maker, or the card confirmed at its address names a whole device of another maker.
+func (f deviceFacts) contradicts(maker string) string {
+	if f.makerHeld() && !productid.SameMaker(f.vendor, maker) && !productid.SameMaker(maker, f.vendor) {
+		return "its maker is not the device's"
+	}
+	if f.ipMAC != "" && productid.WholeDeviceCard(f.ipMAC) && !productid.CardIsMaker(f.ipMAC, maker) {
+		return "its maker is not the maker of the device's card"
+	}
+	return ""
+}
+
 // cleanApplied is v as a row, or false when it is no value of its field: a field it cannot be, an empty, long or unprintable value,
 // no evidence, a certainty out of range or a time that is not a store timestamp.
 func cleanApplied(v AppliedValue) (appliedRow, bool) {
@@ -254,11 +266,8 @@ func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedS
 		if c.row.field != "vendor" {
 			continue
 		}
-		if facts.makerHeld() && !productid.SameMaker(facts.vendor, c.row.value) && !productid.SameMaker(c.row.value, facts.vendor) {
-			return want, everyField("its maker is not the device's"), dropped, invalid, nil
-		}
-		if facts.ipMAC != "" && productid.WholeDeviceCard(facts.ipMAC) && !productid.CardIsMaker(facts.ipMAC, c.row.value) {
-			return want, everyField("its maker is not the maker of the device's card"), dropped, invalid, nil
+		if why := facts.contradicts(c.row.value); why != "" {
+			return want, everyField(why), dropped, invalid, nil
 		}
 	}
 	rejected, err := rejectedOf(ctx, tx, id, src)

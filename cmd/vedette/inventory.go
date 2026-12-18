@@ -112,7 +112,8 @@ func inventoryJobs(d deps) []jobs.Job {
 	// ai-identity has the customer's AI read what the devices no other layer names say about themselves and applies the result as the
 	// source "ai" (INV-68); it runs every hour and after each pass of the suggestions, whose applied values rank above it.
 	// A person's undone "Not this", an admin's reset of an AI field and the source switched on wake it at once (OnReapply): the wakes
-	// coalesce in a buffer of one, and one that comes while the pass runs runs it once more; it derives from the kept readings, with no call.
+	// coalesce in a buffer of one, and one that comes while the pass runs runs it once more. It derives from the kept readings, and asks
+	// the AI only about a text whose candidates changed (an undone "Not this" of a system offers that product again).
 	reapply := make(chan struct{}, 1)
 	svc.OnReapply(inventory.SourceAI, func(context.Context, string) {
 		select {

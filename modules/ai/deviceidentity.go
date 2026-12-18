@@ -128,17 +128,39 @@ func foldText(s string) string {
 	return b.String()
 }
 
-// checkDeviceValues keeps of reading r only what text holds: the model must occur in it (letters and digits compared), the version as
+// textRuns are the runs of letters and digits of s, lower-cased ("DCP-T720DW" is dcp, t720dw).
+func textRuns(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// runsHold says folded value f is one or more runs side by side, whole: "dcpt720dw" is dcp and t720dw, but "hp" is no part of "php"
+// and "r7000" none of "r7000p".
+func runsHold(runs []string, f string) bool {
+	if f == "" {
+		return false
+	}
+	for i := range runs {
+		joined := ""
+		for _, r := range runs[i:] {
+			if joined += r; len(joined) >= len(f) {
+				break
+			}
+		}
+		if joined == f {
+			return true
+		}
+	}
+	return false
+}
+
+// checkDeviceValues keeps of reading r only what text holds: the model must be one or more whole runs of its letters and digits, side by side, the version as
 // written (case aside); the maker must occur in it,
 // or be the vendor of the candidate the reading chose (an announcement names the model, the catalogue names its maker). A value the text
 // does not hold is cleared and named in Dropped, so a model made up from the maker never leaves the AI module. A product stays only
 // with a maker.
 func checkDeviceValues(r *DeviceReading, text, chosenVendor, chosenProduct string) {
-	t := foldText(text)
-	holds := func(v string) bool {
-		f := foldText(v)
-		return f != "" && strings.Contains(t, f)
-	}
+	runs := textRuns(text)
+	holds := func(v string) bool { return runsHold(runs, foldText(v)) }
 	if r.Model != "" && r.Maker != "" { // "HP-iLO-4": the maker's name is no part of the model
 		if m := strings.TrimLeft(strings.TrimPrefix(strings.ToLower(r.Model), strings.ToLower(r.Maker)), " -_/"); m != strings.ToLower(r.Model) && m != "" {
 			r.Model = r.Model[len(r.Model)-len(m):]
@@ -195,10 +217,6 @@ func versionHeld(text, v string) bool {
 	}
 }
 
-// autoIdentifyDeviceSummary starts the summary of every automatic call about devices: it begins with the software identification's tag,
-// so both count against the same share of the daily automatic reads (AutoReadState).
-const autoIdentifyDeviceSummary = autoIdentifySummary + " (devices)"
-
 // identifyDeviceMaxItems is the most texts of one call.
 const identifyDeviceMaxItems = 5
 
@@ -254,7 +272,7 @@ func (s *Service) IdentifyDevices(ctx context.Context, actor string, items []Dev
 	summary := "Read what " + what + " say about the device"
 	tag := ""
 	if actor == "system" {
-		tag = autoIdentifyDeviceSummary
+		tag = autoIdentifySummary // the software identification's tag: both count in its share, and a call never sent is not counted
 		summary = tag + ": read " + what
 	}
 	var parsed deviceAnswer

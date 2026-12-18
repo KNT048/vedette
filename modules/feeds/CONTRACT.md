@@ -466,6 +466,16 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   bracketed note), else the whole entry stays left out, so prose such as "all", "except" or "non-SRX" decides nothing. The read is
   bounded (64 texts, 4000 bytes a text, 64 names). Junos OS Evolved is not a scheme product and stays out.
   `TestParseCVERecord_JunosModelListsAreKeptAsModelRows`, `TestSplitModels_HostileSizesKeepNothingFast`.
+  A list the reader keeps as one bound (Juniper's records with a status change beside the list, CVE-2020-1631's "18.4" lessThan
+  "18.4R1-S7, 18.4R3-S2"; a list it does not split) is read per branch at the match, not at the record (`junosFixLists` in
+  `schemeRows`, `versionscheme.Scheme.Branches`; nothing stored changes, so no reader revision): [18.4, 18.4R1-S7) and [18.4R2,
+  18.4R3-S2), the branch between two fixes staying affected, a plain R fix ending its branch before its first release. Only the vendor's
+  record rows of Junos OS, only fixes of one line in rising branch order after a start of that line (or a release of it before the
+  first fix); an X-D list (no branch definition), another line's release, F and R in one list, a trailing comma, words or a
+  repeated branch stay one row as written. A range read from words (`versionscheme.Span.Words`: "22.2" lessThan "22.2*", a bare
+  line, the prose "N.N prior to N.NRx" and nothing else: no qualifier such as "on EX4300 Series", no second release) is read by
+  `RangeScheme` with no fixed release, never by `StatementScheme`, and `schemeReads` (what the reader keeps) does not count it.
+  `TestSchemeRows_JunosFixListPerBranch`, `TestRangeScheme_WordsAreAffectedOnly`, `TestParseCVERecord_JunosListWithChangesReadsPerBranch`.
   A range inside one letter-release branch ("1.1.1" lessThan "1.1.1zk", OpenSSL's 1.x beside its numeric 3.x ranges) is left out
   alone, not the entry's product: the entry is then not complete (its rows' default is `unknown`), and the numeric ranges beside it
   are read. Only where the product's version scheme cannot read that range: a product whose scheme reads it keeps the rule before

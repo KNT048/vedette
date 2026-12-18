@@ -1931,12 +1931,17 @@ func schemeReads(part, vendor, product string) func(start, end string, incl bool
 	if !ok {
 		return nil
 	}
+	// a range read from words (Span.Words) is not one the scheme reads: what the reader keeps of a record never depends on it
 	return func(start, end string, incl bool) bool {
+		var (
+			sp versionscheme.Span
+			ok bool
+		)
 		if incl {
-			_, ok := s.Span(start, "", end)
-			return ok
+			sp, ok = s.Span(start, "", end)
+		} else {
+			sp, ok = s.Span(start, end, "")
 		}
-		_, ok := s.Span(start, end, "")
-		return ok
+		return ok && !sp.Words
 	}
 }

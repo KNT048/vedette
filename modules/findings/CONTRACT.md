@@ -2105,7 +2105,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   Backlog mark (`Config.Backlog`, the binary's `events.WithBaseline`) carries it in the log; a first-run summary carries the mark of
   the pass, not the backlog's.
 - **INV-64** **A device says where it stands, derived when read, never stored as an outcome** (`devicecheck.go`). `fnd_device_check` keeps
-  only when each device was last matched and what that match could read of it (`readable`: something with a version; `known`:
+  only when each device was last matched and what that match could read of it (`readable`: a software line with a version reached the catalogue, `MatchResult.Reached`: some entry names its product and the match found a finding, a question or proved the version outside every range; `known`:
   something that names it; `lines`; `failed_at`), written in the match's own write for every path (`upsertPart`), refreshed by the pass
   for the devices it skips as unchanged and marked failed for those whose match failed, and deleted with the device. Migration 0018
   starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The

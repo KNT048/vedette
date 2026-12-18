@@ -710,9 +710,6 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		if err := s.foldSourceParts(ctx, tx, a); err != nil {
 			return err
 		}
-		if err := noteChecked(ctx, tx, a, now); err != nil { // every match path ends here: the device was checked now
-			return err
-		}
 		existing, err := findingsOf(ctx, tx, a.ID)
 		if err != nil {
 			return err
@@ -740,6 +737,11 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		qm := m
 		if whole != nil {
 			qm = *whole
+		}
+		// every match path ends here: the device was checked now, with what the whole match of it could read (a pass writes the device in two
+		// parts, each with the whole match's reading)
+		if err := noteChecked(ctx, tx, a, qm, now); err != nil {
+			return err
 		}
 		// the shadow of a pass's match; not of one computed again for a newer reading (MatchAsset records none)
 		r, err := s.applyMatch(ctx, tx, a, vulns, judged, m, qm, existing, now, emit, pre != nil && pre.dm.report && !changed)

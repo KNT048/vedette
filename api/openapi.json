@@ -60705,12 +60705,12 @@
                                   "code": {
                                     "type": "string",
                                     "enum": [
-                                      "checking",
                                       "under_attack",
                                       "exploited",
                                       "public_exploit",
                                       "critical_edge",
                                       "update_recommended",
+                                      "checking",
                                       "possible",
                                       "cannot_check"
                                     ]
@@ -75830,7 +75830,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated device statuses: checking, under_attack, exploited, public_exploit, critical_edge, update_recommended, possible, cannot_check, or none (no badge). Unknown value: 400 bad_filter",
+              "description": "Comma-separated device statuses: under_attack, exploited, public_exploit, critical_edge, update_recommended, checking, possible, cannot_check, or none (no badge). Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 120
             }
@@ -76781,12 +76781,12 @@
                                   "code": {
                                     "type": "string",
                                     "enum": [
-                                      "checking",
                                       "under_attack",
                                       "exploited",
                                       "public_exploit",
                                       "critical_edge",
                                       "update_recommended",
+                                      "checking",
                                       "possible",
                                       "cannot_check"
                                     ]
@@ -78765,12 +78765,12 @@
                             "code": {
                               "type": "string",
                               "enum": [
-                                "checking",
                                 "under_attack",
                                 "exploited",
                                 "public_exploit",
                                 "critical_edge",
                                 "update_recommended",
+                                "checking",
                                 "possible",
                                 "cannot_check"
                               ]
@@ -80746,12 +80746,12 @@
                                 "code": {
                                   "type": "string",
                                   "enum": [
-                                    "checking",
                                     "under_attack",
                                     "exploited",
                                     "public_exploit",
                                     "critical_edge",
                                     "update_recommended",
+                                    "checking",
                                     "possible",
                                     "cannot_check"
                                   ]
@@ -80894,12 +80894,12 @@
                                   "code": {
                                     "type": "string",
                                     "enum": [
-                                      "checking",
                                       "under_attack",
                                       "exploited",
                                       "public_exploit",
                                       "critical_edge",
                                       "update_recommended",
+                                      "checking",
                                       "possible",
                                       "cannot_check"
                                     ]
@@ -82232,7 +82232,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated device statuses: checking, under_attack, exploited, public_exploit, critical_edge, update_recommended, possible, cannot_check, or none (no badge). Unknown value: 400 bad_filter",
+              "description": "Comma-separated device statuses: under_attack, exploited, public_exploit, critical_edge, update_recommended, checking, possible, cannot_check, or none (no badge). Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 120
             }

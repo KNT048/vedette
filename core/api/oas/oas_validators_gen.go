@@ -57085,8 +57085,6 @@ func (s *FindingsGetFindingsDevicesOKItemsItemStatus) Validate() error {
 
 func (s FindingsGetFindingsDevicesOKItemsItemStatusCode) Validate() error {
 	switch s {
-	case "checking":
-		return nil
 	case "under_attack":
 		return nil
 	case "exploited":
@@ -57096,6 +57094,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemStatusCode) Validate() error {
 	case "critical_edge":
 		return nil
 	case "update_recommended":
+		return nil
+	case "checking":
 		return nil
 	case "possible":
 		return nil
@@ -95793,8 +95793,6 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRisk) Validate() er
 
 func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) Validate() error {
 	switch s {
-	case "checking":
-		return nil
 	case "under_attack":
 		return nil
 	case "exploited":
@@ -95804,6 +95802,8 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) Validate()
 	case "critical_edge":
 		return nil
 	case "update_recommended":
+		return nil
+	case "checking":
 		return nil
 	case "possible":
 		return nil
@@ -95964,8 +95964,6 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRisk) Validate() error 
 
 func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) Validate() error {
 	switch s {
-	case "checking":
-		return nil
 	case "under_attack":
 		return nil
 	case "exploited":
@@ -95975,6 +95973,8 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) Validate() err
 	case "critical_edge":
 		return nil
 	case "update_recommended":
+		return nil
+	case "checking":
 		return nil
 	case "possible":
 		return nil
@@ -99337,8 +99337,6 @@ func (s *InventoryGetInventoryDevicesIDOKRisk) Validate() error {
 
 func (s InventoryGetInventoryDevicesIDOKRiskCode) Validate() error {
 	switch s {
-	case "checking":
-		return nil
 	case "under_attack":
 		return nil
 	case "exploited":
@@ -99348,6 +99346,8 @@ func (s InventoryGetInventoryDevicesIDOKRiskCode) Validate() error {
 	case "critical_edge":
 		return nil
 	case "update_recommended":
+		return nil
+	case "checking":
 		return nil
 	case "possible":
 		return nil
@@ -102379,8 +102379,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRisk) Validate() error {
 
 func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) Validate() error {
 	switch s {
-	case "checking":
-		return nil
 	case "under_attack":
 		return nil
 	case "exploited":
@@ -102390,6 +102388,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) Validate() error {
 	case "critical_edge":
 		return nil
 	case "update_recommended":
+		return nil
+	case "checking":
 		return nil
 	case "possible":
 		return nil

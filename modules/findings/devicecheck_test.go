@@ -450,3 +450,34 @@ func TestDeviceCheck_WaitingForTheFirstFeedLoad(t *testing.T) {
 		t.Fatalf("after the load, before the match: %+v, want checking", ck)
 	}
 }
+
+// M5: "checked" needs a versioned line that reached the catalogue. A line with a version whose product no catalogue entry names cannot
+// be compared with anything: the device is cannot_check, never "checked, clean". A line of a product the catalogue names is checked, a
+// version outside every range included.
+func TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue(t *testing.T) {
+	e := newEnv(t)
+	state := func(id string, a Asset) DeviceCheck {
+		t.Helper()
+		e.approvedDevice(id, a)
+		if _, err := e.svc.OnMatchChanged(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+		return e.checks()[id]
+	}
+	unknown := Asset{Software: []Software{{ID: "s-zork", Display: "Zork Pro", Vendor: "zorkco", Product: "zork pro", Version: "3.1"}}}
+	if ck := state("a-unknown", unknown); ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
+		t.Fatalf("a versioned line of a product no catalogue names: %+v, want cannot_check, version_unknown", ck)
+	}
+	if ck := state("a-known", nas("6.1.1")); ck.State != CheckChecked {
+		t.Fatalf("a line of a catalogue product: %+v, want checked", ck)
+	}
+	if ck := state("a-fixed", nas("9.9.9")); ck.State != CheckChecked {
+		t.Fatalf("a line of a catalogue product whose version is outside every range: %+v, want checked", ck)
+	}
+	// one line that reached the catalogue is enough
+	both := nas("9.9.9")
+	both.Software = append(both.Software, unknown.Software...)
+	if ck := state("a-both", both); ck.State != CheckChecked {
+		t.Fatalf("one known line beside an unknown one: %+v, want checked", ck)
+	}
+}

@@ -190828,8 +190828,6 @@ func (s *FindingsGetFindingsDevicesOKItemsItemStatusCode) Decode(d *jx.Decoder) 
 	}
 	// Try to use constant string.
 	switch FindingsGetFindingsDevicesOKItemsItemStatusCode(v) {
-	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
-		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUnderAttack:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeUnderAttack
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeExploited:
@@ -190840,6 +190838,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemStatusCode) Decode(d *jx.Decoder) 
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeCriticalEdge
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended
+	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
+		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodePossible:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodePossible
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck:
@@ -296423,8 +296423,6 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) Decode(d 
 	}
 	// Try to use constant string.
 	switch InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode(v) {
-	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUnderAttack
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeExploited:
@@ -296435,6 +296433,8 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) Decode(d 
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCriticalEdge
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck:
@@ -297055,8 +297055,6 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) Decode(d *jx.
 	}
 	// Try to use constant string.
 	switch InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode(v) {
-	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUnderAttack
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeExploited:
@@ -297067,6 +297065,8 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) Decode(d *jx.
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCriticalEdge
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck:
@@ -305729,8 +305729,6 @@ func (s *InventoryGetInventoryDevicesIDOKRiskCode) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch InventoryGetInventoryDevicesIDOKRiskCode(v) {
-	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesIDOKRiskCodeChecking
 	case InventoryGetInventoryDevicesIDOKRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodeUnderAttack
 	case InventoryGetInventoryDevicesIDOKRiskCodeExploited:
@@ -305741,6 +305739,8 @@ func (s *InventoryGetInventoryDevicesIDOKRiskCode) Decode(d *jx.Decoder) error {
 		*s = InventoryGetInventoryDevicesIDOKRiskCodeCriticalEdge
 	case InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended
+	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDOKRiskCodeChecking
 	case InventoryGetInventoryDevicesIDOKRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodePossible
 	case InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck:
@@ -312327,8 +312327,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRiskCode) Decode(d *jx.Decoder) 
 	}
 	// Try to use constant string.
 	switch InventoryGetInventoryDevicesOKItemsItemRiskCode(v) {
-	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeUnderAttack
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeExploited:
@@ -312339,6 +312337,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRiskCode) Decode(d *jx.Decoder) 
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeCriticalEdge
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended
+	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodePossible:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodePossible
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck:

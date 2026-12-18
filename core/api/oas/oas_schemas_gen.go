@@ -102240,12 +102240,12 @@ func (s *FindingsGetFindingsDevicesOKItemsItemStatus) SetOlderBuild(val OptInt) 
 type FindingsGetFindingsDevicesOKItemsItemStatusCode string
 
 const (
-	FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking          FindingsGetFindingsDevicesOKItemsItemStatusCode = "checking"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodeUnderAttack       FindingsGetFindingsDevicesOKItemsItemStatusCode = "under_attack"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodeExploited         FindingsGetFindingsDevicesOKItemsItemStatusCode = "exploited"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodePublicExploit     FindingsGetFindingsDevicesOKItemsItemStatusCode = "public_exploit"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodeCriticalEdge      FindingsGetFindingsDevicesOKItemsItemStatusCode = "critical_edge"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended FindingsGetFindingsDevicesOKItemsItemStatusCode = "update_recommended"
+	FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking          FindingsGetFindingsDevicesOKItemsItemStatusCode = "checking"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodePossible          FindingsGetFindingsDevicesOKItemsItemStatusCode = "possible"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck       FindingsGetFindingsDevicesOKItemsItemStatusCode = "cannot_check"
 )
@@ -102253,12 +102253,12 @@ const (
 // AllValues returns all FindingsGetFindingsDevicesOKItemsItemStatusCode values.
 func (FindingsGetFindingsDevicesOKItemsItemStatusCode) AllValues() []FindingsGetFindingsDevicesOKItemsItemStatusCode {
 	return []FindingsGetFindingsDevicesOKItemsItemStatusCode{
-		FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodeUnderAttack,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodeExploited,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodePublicExploit,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodeCriticalEdge,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended,
+		FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodePossible,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck,
 	}
@@ -102267,8 +102267,6 @@ func (FindingsGetFindingsDevicesOKItemsItemStatusCode) AllValues() []FindingsGet
 // MarshalText implements encoding.TextMarshaler.
 func (s FindingsGetFindingsDevicesOKItemsItemStatusCode) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
-		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUnderAttack:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeExploited:
@@ -102278,6 +102276,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemStatusCode) MarshalText() ([]byte, 
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeCriticalEdge:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodePossible:
 		return []byte(s), nil
@@ -102291,9 +102291,6 @@ func (s FindingsGetFindingsDevicesOKItemsItemStatusCode) MarshalText() ([]byte, 
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FindingsGetFindingsDevicesOKItemsItemStatusCode) UnmarshalText(data []byte) error {
 	switch FindingsGetFindingsDevicesOKItemsItemStatusCode(data) {
-	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
-		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking
-		return nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUnderAttack:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeUnderAttack
 		return nil
@@ -102308,6 +102305,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemStatusCode) UnmarshalText(data []b
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
+		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodePossible:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodePossible
@@ -172749,12 +172749,12 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRisk) SetCount(val 
 type InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode string
 
 const (
-	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking          InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "checking"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUnderAttack       InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "under_attack"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeExploited         InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "exploited"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePublicExploit     InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCriticalEdge      InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking          InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "checking"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible          InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "possible"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck       InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "cannot_check"
 )
@@ -172762,12 +172762,12 @@ const (
 // AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode values.
 func (InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) AllValues() []InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode {
 	return []InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode{
-		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUnderAttack,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeExploited,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePublicExploit,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck,
 	}
@@ -172776,8 +172776,6 @@ func (InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) AllValues() 
 // MarshalText implements encoding.TextMarshaler.
 func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) MarshalText() ([]byte, error) {
 	switch s {
-	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
-		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUnderAttack:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeExploited:
@@ -172787,6 +172785,8 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) MarshalTex
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCriticalEdge:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible:
 		return []byte(s), nil
@@ -172800,9 +172800,6 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) MarshalTex
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) UnmarshalText(data []byte) error {
 	switch InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode(data) {
-	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking
-		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUnderAttack
 		return nil
@@ -172817,6 +172814,9 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) Unmarshal
 		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking
 		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible
@@ -173077,12 +173077,12 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRisk) SetCount(val int)
 type InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode string
 
 const (
-	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking          InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "checking"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUnderAttack       InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "under_attack"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeExploited         InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "exploited"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePublicExploit     InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCriticalEdge      InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking          InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "checking"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible          InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "possible"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck       InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "cannot_check"
 )
@@ -173090,12 +173090,12 @@ const (
 // AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode values.
 func (InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) AllValues() []InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode {
 	return []InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode{
-		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUnderAttack,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeExploited,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePublicExploit,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck,
 	}
@@ -173104,8 +173104,6 @@ func (InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) AllValues() []In
 // MarshalText implements encoding.TextMarshaler.
 func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) MarshalText() ([]byte, error) {
 	switch s {
-	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
-		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUnderAttack:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeExploited:
@@ -173115,6 +173113,8 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) MarshalText() 
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCriticalEdge:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible:
 		return []byte(s), nil
@@ -173128,9 +173128,6 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) MarshalText() 
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) UnmarshalText(data []byte) error {
 	switch InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode(data) {
-	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking
-		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUnderAttack
 		return nil
@@ -173145,6 +173142,9 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) UnmarshalText
 		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking
 		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible
@@ -181156,12 +181156,12 @@ func (s *InventoryGetInventoryDevicesIDOKRisk) SetCount(val int) {
 type InventoryGetInventoryDevicesIDOKRiskCode string
 
 const (
-	InventoryGetInventoryDevicesIDOKRiskCodeChecking          InventoryGetInventoryDevicesIDOKRiskCode = "checking"
 	InventoryGetInventoryDevicesIDOKRiskCodeUnderAttack       InventoryGetInventoryDevicesIDOKRiskCode = "under_attack"
 	InventoryGetInventoryDevicesIDOKRiskCodeExploited         InventoryGetInventoryDevicesIDOKRiskCode = "exploited"
 	InventoryGetInventoryDevicesIDOKRiskCodePublicExploit     InventoryGetInventoryDevicesIDOKRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesIDOKRiskCodeCriticalEdge      InventoryGetInventoryDevicesIDOKRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended InventoryGetInventoryDevicesIDOKRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesIDOKRiskCodeChecking          InventoryGetInventoryDevicesIDOKRiskCode = "checking"
 	InventoryGetInventoryDevicesIDOKRiskCodePossible          InventoryGetInventoryDevicesIDOKRiskCode = "possible"
 	InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck       InventoryGetInventoryDevicesIDOKRiskCode = "cannot_check"
 )
@@ -181169,12 +181169,12 @@ const (
 // AllValues returns all InventoryGetInventoryDevicesIDOKRiskCode values.
 func (InventoryGetInventoryDevicesIDOKRiskCode) AllValues() []InventoryGetInventoryDevicesIDOKRiskCode {
 	return []InventoryGetInventoryDevicesIDOKRiskCode{
-		InventoryGetInventoryDevicesIDOKRiskCodeChecking,
 		InventoryGetInventoryDevicesIDOKRiskCodeUnderAttack,
 		InventoryGetInventoryDevicesIDOKRiskCodeExploited,
 		InventoryGetInventoryDevicesIDOKRiskCodePublicExploit,
 		InventoryGetInventoryDevicesIDOKRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesIDOKRiskCodeChecking,
 		InventoryGetInventoryDevicesIDOKRiskCodePossible,
 		InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck,
 	}
@@ -181183,8 +181183,6 @@ func (InventoryGetInventoryDevicesIDOKRiskCode) AllValues() []InventoryGetInvent
 // MarshalText implements encoding.TextMarshaler.
 func (s InventoryGetInventoryDevicesIDOKRiskCode) MarshalText() ([]byte, error) {
 	switch s {
-	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
-		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKRiskCodeUnderAttack:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKRiskCodeExploited:
@@ -181194,6 +181192,8 @@ func (s InventoryGetInventoryDevicesIDOKRiskCode) MarshalText() ([]byte, error) 
 	case InventoryGetInventoryDevicesIDOKRiskCodeCriticalEdge:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKRiskCodePossible:
 		return []byte(s), nil
@@ -181207,9 +181207,6 @@ func (s InventoryGetInventoryDevicesIDOKRiskCode) MarshalText() ([]byte, error) 
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *InventoryGetInventoryDevicesIDOKRiskCode) UnmarshalText(data []byte) error {
 	switch InventoryGetInventoryDevicesIDOKRiskCode(data) {
-	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesIDOKRiskCodeChecking
-		return nil
 	case InventoryGetInventoryDevicesIDOKRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodeUnderAttack
 		return nil
@@ -181224,6 +181221,9 @@ func (s *InventoryGetInventoryDevicesIDOKRiskCode) UnmarshalText(data []byte) er
 		return nil
 	case InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended
+		return nil
+	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDOKRiskCodeChecking
 		return nil
 	case InventoryGetInventoryDevicesIDOKRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodePossible
@@ -187606,12 +187606,12 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRisk) SetCount(val int) {
 type InventoryGetInventoryDevicesOKItemsItemRiskCode string
 
 const (
-	InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking          InventoryGetInventoryDevicesOKItemsItemRiskCode = "checking"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodeUnderAttack       InventoryGetInventoryDevicesOKItemsItemRiskCode = "under_attack"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodeExploited         InventoryGetInventoryDevicesOKItemsItemRiskCode = "exploited"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodePublicExploit     InventoryGetInventoryDevicesOKItemsItemRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodeCriticalEdge      InventoryGetInventoryDevicesOKItemsItemRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended InventoryGetInventoryDevicesOKItemsItemRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking          InventoryGetInventoryDevicesOKItemsItemRiskCode = "checking"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodePossible          InventoryGetInventoryDevicesOKItemsItemRiskCode = "possible"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck       InventoryGetInventoryDevicesOKItemsItemRiskCode = "cannot_check"
 )
@@ -187619,12 +187619,12 @@ const (
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemRiskCode values.
 func (InventoryGetInventoryDevicesOKItemsItemRiskCode) AllValues() []InventoryGetInventoryDevicesOKItemsItemRiskCode {
 	return []InventoryGetInventoryDevicesOKItemsItemRiskCode{
-		InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodeUnderAttack,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodeExploited,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodePublicExploit,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodePossible,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck,
 	}
@@ -187633,8 +187633,6 @@ func (InventoryGetInventoryDevicesOKItemsItemRiskCode) AllValues() []InventoryGe
 // MarshalText implements encoding.TextMarshaler.
 func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) MarshalText() ([]byte, error) {
 	switch s {
-	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
-		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUnderAttack:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeExploited:
@@ -187644,6 +187642,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) MarshalText() ([]byte, 
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeCriticalEdge:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodePossible:
 		return []byte(s), nil
@@ -187657,9 +187657,6 @@ func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) MarshalText() ([]byte, 
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *InventoryGetInventoryDevicesOKItemsItemRiskCode) UnmarshalText(data []byte) error {
 	switch InventoryGetInventoryDevicesOKItemsItemRiskCode(data) {
-	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
-		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking
-		return nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUnderAttack:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeUnderAttack
 		return nil
@@ -187674,6 +187671,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRiskCode) UnmarshalText(data []b
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodePossible:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodePossible

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/store"
@@ -49,31 +48,12 @@ type DeviceCheck struct {
 	Reason    *string `json:"reason"`
 }
 
-// hasVersion says a string names a release: it carries a digit ("Ubuntu 26.04", "JUNOS 15.1R7.9"; "Linux" does not).
-func hasVersion(s string) bool { return strings.IndexFunc(s, unicode.IsDigit) >= 0 }
-
-// checkReading is what a match could read of a device: readable says something has a version to compare, known that something at all
-// names what it runs or is.
-func checkReading(a Asset) (readable, known bool) {
-	for _, sw := range a.Software {
-		known = true
-		if strings.TrimSpace(sw.Version) != "" {
-			readable = true
-		}
-	}
-	for _, os := range []string{a.OS, a.AgentOS, a.SNMPOS, a.ManualOS} {
-		if strings.TrimSpace(os) != "" {
-			known = true
-			readable = readable || hasVersion(os)
-		}
-	}
-	for _, st := range a.StatedOS {
-		known = true
-		readable = readable || hasVersion(st.OS)
-	}
-	if strings.TrimSpace(a.Model) != "" || strings.TrimSpace(a.SNMPModel) != "" {
-		known = true
-	}
+// checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
+// Reached: something could be compared), known that something at all names what it runs or is.
+func checkReading(a Asset, m MatchResult) (readable, known bool) {
+	readable = len(m.Reached) > 0
+	known = len(a.Software) > 0 || strings.TrimSpace(a.OS) != "" || strings.TrimSpace(a.AgentOS) != "" || strings.TrimSpace(a.SNMPOS) != "" ||
+		strings.TrimSpace(a.ManualOS) != "" || len(a.StatedOS) > 0 || strings.TrimSpace(a.Model) != "" || strings.TrimSpace(a.SNMPModel) != ""
 	return readable, known
 }
 
@@ -87,8 +67,8 @@ func b2i(b bool) int {
 // noteChecked records that the device was matched now, in the match's own transaction (every path that matches a device writes
 // through it), with what the match read of it. A person's hiding of the "can't check" marker ends here when the device now has a
 // version or another software line.
-func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, now time.Time) error {
-	readable, known := checkReading(a)
+func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, m MatchResult, now time.Time) error {
+	readable, known := checkReading(a, m)
 	_, err := tx.ExecContext(ctx, `INSERT INTO fnd_device_check (device_id, checked_at, readable, known, lines) VALUES (?1, ?2, ?3, ?4, ?5)
 		ON CONFLICT (device_id) DO UPDATE SET checked_at = excluded.checked_at, readable = excluded.readable, known = excluded.known,
 		lines = excluded.lines, failed_at = NULL,

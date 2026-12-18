@@ -544,7 +544,7 @@ export const modelHandlers = [
   http.get(`${API}/findings/overview`, () => read(overview)),
   http.get(`${API}/findings/public-review`, () => read(publicReview)),
   // possible findings: the sample box has none yet, and no AI model to check them with
-  http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, distro_waiting: [], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
+  http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, distro_waiting: [], windows_patch: 0, windows_patch_waiting: [], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
   http.get(`${API}/findings/possible/audit`, () => read(() => ({ groups: [] }))),
   // Settings → Diagnostics: the coverage of the sample box's last match pass (illustrative counts)
   http.get(`${API}/findings/coverage`, () => guard('admin') ?? HttpResponse.json({

@@ -230760,9 +230760,21 @@ func (s *FindingsGetFindingsOverviewOKPossible) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unchecked")
 		e.Int(s.Unchecked)
 	}
+	{
+		e.FieldStart("windows_patch")
+		e.Int(s.WindowsPatch)
+	}
+	{
+		e.FieldStart("windows_patch_waiting")
+		e.ArrStart()
+		for _, elem := range s.WindowsPatchWaiting {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [11]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [13]string{
 	0:  "causes",
 	1:  "deferred",
 	2:  "distro_pending",
@@ -230774,6 +230786,8 @@ var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [11]string{
 	8:  "researched",
 	9:  "settled",
 	10: "unchecked",
+	11: "windows_patch",
+	12: "windows_patch_waiting",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKPossible from json.
@@ -230921,6 +230935,36 @@ func (s *FindingsGetFindingsOverviewOKPossible) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unchecked\"")
 			}
+		case "windows_patch":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.WindowsPatch = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"windows_patch\"")
+			}
+		case "windows_patch_waiting":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				s.WindowsPatchWaiting = make([]FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.WindowsPatchWaiting = append(s.WindowsPatchWaiting, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"windows_patch_waiting\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -230932,7 +230976,7 @@ func (s *FindingsGetFindingsOverviewOKPossible) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -231759,6 +231803,454 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Unm
 }
 
 // Encode implements json.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("build")
+		e.Str(s.Build)
+	}
+	{
+		e.FieldStart("count")
+		e.Int(s.Count)
+	}
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("exploited_cves")
+		e.ArrStart()
+		for _, elem := range s.ExploitedCves {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("releases")
+		e.ArrStart()
+		for _, elem := range s.Releases {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem = [5]string{
+	0: "build",
+	1: "count",
+	2: "device",
+	3: "exploited_cves",
+	4: "releases",
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem from json.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "build":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Build = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"build\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Count = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		case "device":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "exploited_cves":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.ExploitedCves = make([]FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.ExploitedCves = append(s.ExploitedCves, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited_cves\"")
+			}
+		case "releases":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				s.Releases = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Releases = append(s.Releases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"releases\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice = [2]string{
+	0: "id",
+	1: "name",
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice from json.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) {
+					name = jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("cve")
+		e.Str(s.Cve)
+	}
+	{
+		e.FieldStart("list")
+		s.List.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem = [2]string{
+	0: "cve",
+	1: "list",
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem from json.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "cve":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Cve = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cve\"")
+			}
+		case "list":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.List.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"list\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList as json.
+func (s FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList from json.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList(v) {
+	case FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListCisa:
+		*s = FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListCisa
+	case FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListVulncheck:
+		*s = FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListVulncheck
+	default:
+		*s = FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *FindingsGetFindingsPossibleAuditOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -232064,6 +232556,8 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) Decode(d *jx.Decode
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherPackages:
@@ -232891,9 +233385,21 @@ func (s *FindingsGetFindingsPossibleOKCounts) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unchecked")
 		e.Int(s.Unchecked)
 	}
+	{
+		e.FieldStart("windows_patch")
+		e.Int(s.WindowsPatch)
+	}
+	{
+		e.FieldStart("windows_patch_waiting")
+		e.ArrStart()
+		for _, elem := range s.WindowsPatchWaiting {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [11]string{
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [13]string{
 	0:  "causes",
 	1:  "deferred",
 	2:  "distro_pending",
@@ -232905,6 +233411,8 @@ var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [11]string{
 	8:  "researched",
 	9:  "settled",
 	10: "unchecked",
+	11: "windows_patch",
+	12: "windows_patch_waiting",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKCounts from json.
@@ -233052,6 +233560,36 @@ func (s *FindingsGetFindingsPossibleOKCounts) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unchecked\"")
 			}
+		case "windows_patch":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.WindowsPatch = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"windows_patch\"")
+			}
+		case "windows_patch_waiting":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				s.WindowsPatchWaiting = make([]FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.WindowsPatchWaiting = append(s.WindowsPatchWaiting, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"windows_patch_waiting\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -233063,7 +233601,7 @@ func (s *FindingsGetFindingsPossibleOKCounts) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -233885,6 +234423,454 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) Marsh
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("build")
+		e.Str(s.Build)
+	}
+	{
+		e.FieldStart("count")
+		e.Int(s.Count)
+	}
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("exploited_cves")
+		e.ArrStart()
+		for _, elem := range s.ExploitedCves {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("releases")
+		e.ArrStart()
+		for _, elem := range s.Releases {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem = [5]string{
+	0: "build",
+	1: "count",
+	2: "device",
+	3: "exploited_cves",
+	4: "releases",
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem from json.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "build":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Build = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"build\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Count = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		case "device":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "exploited_cves":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.ExploitedCves = make([]FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.ExploitedCves = append(s.ExploitedCves, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited_cves\"")
+			}
+		case "releases":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				s.Releases = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Releases = append(s.Releases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"releases\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice = [2]string{
+	0: "id",
+	1: "name",
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice from json.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) {
+					name = jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("cve")
+		e.Str(s.Cve)
+	}
+	{
+		e.FieldStart("list")
+		s.List.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem = [2]string{
+	0: "cve",
+	1: "list",
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem from json.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "cve":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Cve = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cve\"")
+			}
+		case "list":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.List.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"list\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList as json.
+func (s FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList from json.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList(v) {
+	case FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListCisa:
+		*s = FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListCisa
+	case FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListVulncheck:
+		*s = FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListVulncheck
+	default:
+		*s = FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -239189,6 +240175,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Decode(d *jx.Dec
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherPackages:
@@ -246309,6 +247297,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) Decode(d *jx.Decod
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherPackages:
@@ -372303,6 +373293,50 @@ func (s *NilFindingsGetFindingsOverviewOKIncidents) UnmarshalJSON(data []byte) e
 	return s.Decode(d)
 }
 
+// Encode encodes FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList as json.
+func (o NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList from json.
+func (o *NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes FindingsGetFindingsPossibleCheckOKLastFailure as json.
 func (o NilFindingsGetFindingsPossibleCheckOKLastFailure) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -372387,6 +373421,50 @@ func (s NilFindingsGetFindingsPossibleCheckOKRun) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilFindingsGetFindingsPossibleCheckOKRun) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList as json.
+func (o NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList from json.
+func (o *NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

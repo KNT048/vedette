@@ -66428,6 +66428,98 @@
                           },
                           "description": "Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one entry per (distribution, release), the most CVEs first; empty when none. A question asked before the distribution was recorded on it waits for the next match to be counted here"
                         },
+                        "windows_patch": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Possible CVEs that wait for a Windows line's monthly update revision (undecided windows_patch_level): not in possible, its causes or the rows; windows_patch_waiting stands for them"
+                        },
+                        "windows_patch_waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "The name the Devices page shows"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "build": {
+                                "type": "string",
+                                "description": "The version the Windows line states, a build without its monthly update revision (\"10.0.26100\"); empty for a question asked before it was recorded"
+                              },
+                              "releases": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart (\"Windows 11 24H2\", \"Windows Server 2025\"); empty when Vedette knows none"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs that wait for the update revision on this device, each once"
+                              },
+                              "exploited_cves": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "cve": {
+                                      "type": "string",
+                                      "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                    },
+                                    "list": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "cisa",
+                                            "vulncheck"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The exploited list that named it when it was asked; null when not recorded"
+                                    }
+                                  },
+                                  "required": [
+                                    "cve",
+                                    "list"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "The CVEs of count on an exploited list, by name: CISA KEV's first, then VulnCheck KEV's, the newest first in each"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "build",
+                              "releases",
+                              "count",
+                              "exploited_cves"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One device whose Windows build is known without its monthly update: \"Vedette knows this machine's Windows build (10.0.26100) but not its monthly update, so it cannot check 47 CVEs (12 exploited)\". The agent, or the full build a person types, decides them"
+                          },
+                          "description": "Of windows_patch, one entry per device, the devices with the most exploited CVEs first; empty when none. Needs review, the device badge and Home count each entry as one item to review: Home never says all clear while one exists"
+                        },
                         "deferred": {
                           "type": "integer",
                           "minimum": 0,
@@ -66534,6 +66626,8 @@
                         "distro_pending",
                         "distro_pending_exploited",
                         "distro_waiting",
+                        "windows_patch",
+                        "windows_patch_waiting",
                         "deferred",
                         "proposals",
                         "researched",
@@ -68202,6 +68296,7 @@
                                   "unparsed_vendor_text",
                                   "ai_unsure",
                                   "version_from_network",
+                                  "windows_patch_level",
                                   "distro_not_listed",
                                   "distro_other_packages",
                                   "distro_other_releases",
@@ -68209,7 +68304,7 @@
                                   "distro_no_data",
                                   "distro_triage"
                                 ],
-                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                               },
                               "ranges": {
                                 "description": "The range rows that were read and did not decide it (\"<cpe> [start, end)\"), at most 20",
@@ -69265,6 +69360,98 @@
                           },
                           "description": "Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one entry per (distribution, release), the most CVEs first; empty when none. A question asked before the distribution was recorded on it waits for the next match to be counted here"
                         },
+                        "windows_patch": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Possible CVEs that wait for a Windows line's monthly update revision (undecided windows_patch_level): not in possible, its causes or the rows; windows_patch_waiting stands for them"
+                        },
+                        "windows_patch_waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "The name the Devices page shows"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "build": {
+                                "type": "string",
+                                "description": "The version the Windows line states, a build without its monthly update revision (\"10.0.26100\"); empty for a question asked before it was recorded"
+                              },
+                              "releases": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart (\"Windows 11 24H2\", \"Windows Server 2025\"); empty when Vedette knows none"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs that wait for the update revision on this device, each once"
+                              },
+                              "exploited_cves": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "cve": {
+                                      "type": "string",
+                                      "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                    },
+                                    "list": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "cisa",
+                                            "vulncheck"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The exploited list that named it when it was asked; null when not recorded"
+                                    }
+                                  },
+                                  "required": [
+                                    "cve",
+                                    "list"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "The CVEs of count on an exploited list, by name: CISA KEV's first, then VulnCheck KEV's, the newest first in each"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "build",
+                              "releases",
+                              "count",
+                              "exploited_cves"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One device whose Windows build is known without its monthly update: \"Vedette knows this machine's Windows build (10.0.26100) but not its monthly update, so it cannot check 47 CVEs (12 exploited)\". The agent, or the full build a person types, decides them"
+                          },
+                          "description": "Of windows_patch, one entry per device, the devices with the most exploited CVEs first; empty when none. Needs review, the device badge and Home count each entry as one item to review: Home never says all clear while one exists"
+                        },
                         "deferred": {
                           "type": "integer",
                           "minimum": 0,
@@ -69371,6 +69558,8 @@
                         "distro_pending",
                         "distro_pending_exploited",
                         "distro_waiting",
+                        "windows_patch",
+                        "windows_patch_waiting",
                         "deferred",
                         "proposals",
                         "researched",
@@ -69522,6 +69711,7 @@
                               "unparsed_vendor_text",
                               "ai_unsure",
                               "version_from_network",
+                              "windows_patch_level",
                               "distro_not_listed",
                               "distro_other_packages",
                               "distro_other_releases",
@@ -69529,7 +69719,7 @@
                               "distro_no_data",
                               "distro_triage"
                             ],
-                            "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                            "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                           },
                           "count": {
                             "type": "integer",
@@ -71347,6 +71537,7 @@
                                   "unparsed_vendor_text",
                                   "ai_unsure",
                                   "version_from_network",
+                                  "windows_patch_level",
                                   "distro_not_listed",
                                   "distro_other_packages",
                                   "distro_other_releases",
@@ -71354,7 +71545,7 @@
                                   "distro_no_data",
                                   "distro_triage"
                                 ],
-                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                               },
                               "ranges": {
                                 "description": "The range rows that were read and did not decide it (\"<cpe> [start, end)\"), at most 20",

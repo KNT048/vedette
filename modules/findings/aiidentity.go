@@ -218,7 +218,7 @@ type nameKey struct{ publisher, name string }
 type identities struct {
 	ai         map[nameKey]identityRow
 	shared     map[nameKey]communityfeed.IdentityKey
-	sharedOK   bool // the identity feed was loaded when these were read (sharedSnapshot.loaded)
+	sharedOK   bool                          // the identity feed was loaded when these were read (sharedSnapshot.loaded)
 	rejected   map[nameKey]map[string]bool   // CatalogueProduct.key
 	rejectedBy map[nameKey]map[string]string // CatalogueProduct.key -> the person who rejected it
 	confirmed  map[string]confirmedRow       // a person's confirmation of a line's metadata identity, by line (confirmidentity.go)

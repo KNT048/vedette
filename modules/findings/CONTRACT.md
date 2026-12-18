@@ -601,7 +601,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   A raise-only source (line-sources.json `raise_only`, `LineCover.RaiseOnly`) opens findings and never closes or downgrades one: its
   affected rows are read as any affected row, with the fix release they name (the brief and the fix step use it), and every fixed,
   not affected, outside-the-ranges (`osv_ranges`), absent-convention or unlisted-line verdict of it decides nothing, so the CVE
-  record's own rows (CNA, NVD, the vendor scheme) decide as without the source. No new status or verdict exists for it.
+  record's own rows (CNA, NVD, the vendor scheme) decide as without the source. The source's fix closes nothing either (`lineFixStated` skips it), and a raise-only affected row overrides the record's fixed or not affected rows: v1 opens only. No new status or verdict exists for it.
   `TestLineJudge_RaiseOnly`, `TestLineJudge_RaiseOnlyKeepsFix`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),

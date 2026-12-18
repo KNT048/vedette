@@ -387,8 +387,8 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 		if !ok || c.rank() != rk || c.Listed == ListedOSVRanges || line == "" || r.Product != p.Key || r.Line != line {
 			continue
 		}
-		listed = true
-		if len(r.Platforms) > 0 { // listed for some platforms only: the device's platform is not read here, so it decides nothing
+		listed = listed || !c.RaiseOnly // a raise-only source decides nothing but affected: another source's convention for the line still reads
+		if len(r.Platforms) > 0 {       // listed for some platforms only: the device's platform is not read here, so it decides nothing
 			continue
 		}
 		got, conv := lineNone, false
@@ -865,7 +865,7 @@ func lineFixStated(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 	line := p.Line(ver)
 	vm, okM := leadingRelease(ver)
 	for _, c := range v.LineCovers {
-		if c.Product != p.Key || len(c.OnlyBuilds) > 0 {
+		if c.Product != p.Key || len(c.OnlyBuilds) > 0 || c.RaiseOnly { // a raise-only source's fix closes nothing
 			continue
 		}
 		var rows []LineRow

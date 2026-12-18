@@ -6,21 +6,25 @@
 #
 # What it does, in this order, and stops at the first thing it cannot do (a refusal in step 1 changes nothing):
 #   1. preflight: OS, architecture, root, systemd, disk, ports 8443/8444/8765 and the syslog ports 514 and 6514, no other Vedette, a sane clock
+#   1b. prints what Vedette does with the machine's network cards (read it before you go on; Ctrl-C stops here); the install is
+#      the consent to it, recorded in $STATE/network-consent just before the host package is installed
 #   2. installs the packages Vedette needs that are MISSING (podman, chrony, netplan.io, nftables, ...) with apt, never upgrading
 #      a package that is already there
 #   3. downloads the vedette-host .deb of THIS release, checks its sha256 against the value written into this script by the
 #      release job, keeps it as /var/lib/vedette-host/selfupdate/packages/vedette-host_<version>_<arch>.deb (vedette-host goes
-#      back to it when a later self-update fails) and installs it (the package makes the users, folders and the unit)
+#      back to it when a later self-update fails) and installs it (the package makes the users, folders and the unit); the
+#      consent marker is written just before it
 #   4. writes /etc/vedette/host.conf from the users' real ids and the network of the containers (chrony's own configuration is
 #      left as it is)
-#   5. optional, only with --network-handover and only when netplan holds nothing but one DHCP wired card: gives netplan to
-#      vedette-host
+#   5. the management card is left as it is (Vedette sets up the SPAN card it uses); optional, only with --network-handover and
+#      only when netplan holds nothing but one DHCP wired card: gives netplan to vedette-host (kept by --uninstall --keep-data)
 #   6. vedette-host -bootstrap: verifies the signed release (keys built into vedette-host, not into this script) and pulls
 #      the signed images by digest; then starts vedette-host and core, waits until core is healthy and prints the address
 #      and the one-time setup code
 # Running it again repairs (also after a run that stopped half way) or upgrades the host package and changes nothing that is
-# already right. --uninstall --yes puts the box back as it was (--keep-data keeps the data and the users; running this script again
-# then installs its release over them, and refuses a release older than the one that last ran on them); a podman that holds anything
+# already right. --uninstall --yes puts the box back as it was (--keep-data keeps the data and the users, the SPAN card's settings
+# and a network hand-over; running this script again then installs its release over them, and refuses a release older than the one
+# that last ran on them); a podman that holds anything
 # that is not Vedette's stays with its storage, and so does any podman with --keep-data. Nothing is read from the environment.
 #
 # The three values below are filled by the release job and are empty in the repository: an empty value makes the
@@ -51,6 +55,10 @@ REGISTRY_UNIT=vedette-testregistry
 REGISTRY_ADDR=127.0.0.1:5077
 CLOUD_FILE=/etc/cloud/cloud.cfg.d/99-vedette-network.cfg
 SPAN_FILE=/etc/systemd/network/05-vedette-span.network
+COMPANION_FILE=/etc/systemd/network/04-vedette-span-unmanaged.network
+NM_FILE=/etc/NetworkManager/system-connections/vedette-span.nmconnection
+UDEV_FILE=/etc/udev/rules.d/60-vedette-span.rules
+IFUP_ROOT=/etc/network
 # the ZAP image vedette-host pulls when a box first runs a passive web scan (zap.baseline): ZAP_IMAGE of deploy/containers/pins.env
 # without its tag (TestZapPinsAgree); --uninstall removes it by this digest and nothing else of ghcr.io/zaproxy
 ZAP_IMAGE=ghcr.io/zaproxy/zaproxy@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
@@ -97,9 +105,9 @@ usage() {
 	cat <<'EOF'
 usage: install.sh [options]
   (no option)            install, or repair/upgrade an install made by this script
-  --network-handover     give netplan to vedette-host (only when netplan holds nothing but one DHCP wired card; default: leave the network alone)
+  --network-handover     give netplan to vedette-host (only when netplan holds nothing but one DHCP wired card; default: the management card is left as it is)
   --uninstall --yes      remove Vedette and put the box back as it was; without --yes it only says what it would remove
-  --keep-data            with --uninstall: keep /var/lib/vedette*, /etc/vedette and the users (the key and the database), and podman
+  --keep-data            with --uninstall: keep /var/lib/vedette*, /etc/vedette and the users (the key and the database), podman, the SPAN card's settings and a network hand-over
   --test-artifacts DIR   TEST INSTALL from a folder made by `make install-artifacts`: not for customers
 EOF
 }
@@ -287,6 +295,8 @@ preflight() {
 	[ -z "$redirect" ] || die "$redirect redirects or restricts ghcr.io/knt048, the registry of Vedette's images. Remove that first. Nothing was changed."
 	mkdir -p "$STATE"
 	chmod 0700 "$STATE"
+	# a keep-network marker is written only by an --uninstall --keep-data that is about to remove the package: one found here is stale
+	rm -f "$STATE/keep-network"
 	free=$(df -Pk "$STATE" | awk 'NR==2 {print $4}')
 	[ "${free:-0}" -ge "$MIN_FREE_KB" ] || die "less than 6 GiB free under /var ($((free / 1024)) MiB): free some space and run again"
 	mem=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
@@ -457,6 +467,7 @@ install_deb() {
 	snapshot_accounts
 	before=$(host_pkg_state)
 	keep_package
+	record_network_consent
 	say "installing vedette-host $RELEASE"
 	if ! apt_run install --no-install-recommends "$DEB" >/dev/null; then
 		# a kept file of a version that is not installed is no way back: take it out again when this run put it there
@@ -643,7 +654,31 @@ netplan_dhcp_only() {
 	return 1
 }
 
+# network_consent says what Vedette does with the machine's network cards, before anything is changed. It does not wait for an
+# answer (curl | sh has no keyboard): reading it and pressing Ctrl-C stops the install, and the install is the consent. The
+# marker the host reads (record_network_consent) is written later, just before the host package is installed.
+network_consent() {
+	say "network: what Vedette does with this machine's network cards (read it before you go on; press Ctrl-C now to stop, nothing has been changed yet)"
+	say "  1. Vedette sets up the network cards it uses: the SPAN card you choose and, if you use Box network, the management card. It keeps them set that way and does not stop."
+	say "  2. It may replace network files you edited for those cards. A copy is kept and the app shows where."
+	say "  3. A hand edit of those files is put back within about a minute, so change the network in the app, not in the files."
+	say "  4. To stop and undo: Box network > Stop managing, or sh install.sh --uninstall --yes. Both put back every file Vedette changed."
+	say "  5. Not for a shared machine (a hypervisor, a router, a container host): use a dedicated machine. A card that carries a bridge, a VM, a container network, a VPN or a bond is never touched."
+	say "  Vedette never touches your SSH or firewall settings, and never changes the management card without a confirmation window."
+}
+
+# record_network_consent leaves the marker vedette-host reads at its first start (an empty regular file in our own state folder).
+record_network_consent() {
+	: >"$STATE/network-consent.new"
+	mv -f "$STATE/network-consent.new" "$STATE/network-consent"
+}
+
 handover() {
+	# a box handed over earlier (kept by --uninstall --keep-data, or an earlier run): nothing to decide again
+	if [ -e "$STATE/netplan-handover" ]; then
+		say "network: handed over to Vedette (kept from an earlier install); nothing changed"
+		return 0
+	fi
 	iface=$(ip -4 route show default 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}')
 	reason=
 	if [ -z "$iface" ]; then
@@ -660,19 +695,15 @@ handover() {
 		reason="the address of $iface is fixed on this server, not from DHCP"
 	fi
 	if [ -n "$reason" ]; then
-		say "network: left as it is ($reason). Box network shows it and does not change it; the time servers and the Box address are set there."
+		say "network: the management card is left as it is ($reason). Box network shows it and does not change it; the time servers and the Box address are set there. The SPAN card is set up by Vedette (point 1 above)."
 		return 0
 	fi
 	if [ -z "$HANDOVER" ]; then
-		say "network: left as it is. Box network shows it and does not change it; the time servers and the Box address are set there. To let Vedette change it, run install.sh --network-handover (wired DHCP port: $iface)."
-		return 0
-	fi
-	if [ -e "$STATE/netplan-handover" ]; then
-		say "network: already handed over"
+		say "network: the management card is left as it is. Box network shows it and does not change it; the time servers and the Box address are set there. The SPAN card is set up by Vedette (point 1 above). To let Vedette change the management card too, run install.sh --network-handover (wired DHCP port: $iface)."
 		return 0
 	fi
 	if ! netplan_dhcp_only "$iface"; then
-		say "network: left as it is (netplan holds more than one DHCP card, for example a rename, another card, a VLAN, a lease identifier, name servers or routes; moving it would lose that). Box network shows it and does not change it; the time servers and the Box address are set there."
+		say "network: the management card is left as it is (netplan holds more than one DHCP card, for example a rename, another card, a VLAN, a lease identifier, name servers or routes; moving it would lose that). Box network shows it and does not change it; the time servers and the Box address are set there. The SPAN card is set up by Vedette (point 1 above)."
 		return 0
 	fi
 	say "network hand-over on $iface (DHCP): vedette-host gets netplan to itself"
@@ -692,7 +723,7 @@ handover() {
 	# the SPAN card chosen while the network was set outside Vedette: from now on netplan holds the SPAN card, and this file
 	# would still win over netplan for its card in systemd-networkd. Like netplan, it takes effect at the next boot or apply.
 	drop_span
-	if [ -n "$span_dropped" ]; then say "SPAN port setting of ${span_card:-?} removed: choose the SPAN port again in Box network"; fi
+	if [ -n "$span_dropped" ]; then say "SPAN port setting of ${span_card:-?} removed: Vedette now sets the SPAN port together with the rest of the network; choose the SPAN port again in Box network (it is then written into netplan)"; fi
 	say "netplan now holds only /etc/netplan/90-vedette.yaml (the old file: $STATE/netplan-moved). It applies at the next boot or when you confirm a change in Box network; nothing was applied now."
 }
 
@@ -706,6 +737,65 @@ drop_span() {
 		rm -f "$SPAN_FILE"
 		span_dropped=1
 	fi
+}
+
+# own_file_header: file $1 is a plain file (no link) whose first line is $2, or, with $3 set, starts with $2
+own_file_header() {
+	[ -f "$1" ] && [ ! -L "$1" ] || return 1
+	first=$(head -n 1 "$1" 2>/dev/null || true)
+	case $first in
+	"$2"*) [ -n "${3:-}" ] || [ "$first" = "$2" ] ;;
+	*) return 1 ;;
+	esac
+}
+
+# release_network_files is the uninstall of a box whose host package is already gone (an earlier --uninstall --keep-data left the
+# SPAN card's settings and, on an ifupdown box, the commented-out stanzas): what the package's release does by itself, by shell.
+# It strips the host's marker from the stanzas of /etc/network/interfaces and interfaces.d (same mode and owner, a temp file in
+# /etc/network, then a rename; plain files only) and removes the host's own files, each only when it carries the host's header.
+# released lists what it did.
+release_network_files() {
+	released=
+	for f in "$IFUP_ROOT/interfaces" "$IFUP_ROOT/interfaces.d"/*; do
+		{ [ -f "$f" ] && [ ! -L "$f" ]; } || continue
+		grep -q '^#vedette-taken# ' "$f" 2>/dev/null || continue
+		t=$(mktemp "$IFUP_ROOT/.vedette-restore.XXXXXX") || continue
+		if cp -p "$f" "$t" && sed 's/^#vedette-taken# //' "$f" >"$t" && mv -f "$t" "$f"; then
+			released="$released $f"
+		else
+			rm -f "$t"
+			warn "could not put back the lines Vedette commented out in $f"
+		fi
+	done
+	reload_nm=
+	reload_udev=
+	reload_net=
+	if own_file_header "$COMPANION_FILE" "# vedette-span-companion format=" prefix; then
+		rm -f "$COMPANION_FILE"
+		released="$released $COMPANION_FILE"
+		reload_net=1
+	fi
+	if own_file_header "$NM_FILE" "# vedette-span format=" prefix; then
+		rm -f "$NM_FILE"
+		released="$released $NM_FILE"
+		reload_nm=1
+	fi
+	if own_file_header "$UDEV_FILE" "# Written by vedette-host. Do not edit: the host rewrites this file."; then
+		rm -f "$UDEV_FILE"
+		released="$released $UDEV_FILE"
+		reload_udev=1
+	fi
+	if [ -n "$reload_net" ] && have networkctl; then networkctl reload >/dev/null 2>&1 || true; fi
+	if [ -n "$reload_nm" ] && have nmcli; then nmcli connection reload >/dev/null 2>&1 || true; fi
+	if [ -n "$reload_udev" ] && have udevadm; then udevadm control --reload >/dev/null 2>&1 || true; fi
+}
+
+# own_span_files: one of the host's own files for the SPAN card is in place (by path)
+own_span_files() {
+	for f in "$SPAN_FILE" "$COMPANION_FILE" "$NM_FILE" "$UDEV_FILE"; do
+		if [ -f "$f" ] && [ ! -L "$f" ]; then return 0; fi
+	done
+	return 1
 }
 
 restore_netplan() {
@@ -924,6 +1014,7 @@ summary() {
 
 do_install() {
 	preflight
+	network_consent
 	TMP=$(mktemp -d "$STATE/tmp.XXXXXX")
 	install_packages
 	save_runtime_state
@@ -1349,6 +1440,12 @@ purge_added_packages() {
 	if [ -n "$KEEP_PODMAN" ] || { installed_pkg podman && ! grep -qx podman "$STATE/asked-packages" 2>/dev/null && ! by_us_packages | grep -qx podman; }; then
 		podman_pkgs >"$TMP/keep"
 	fi
+	# a box handed over to vedette-host builds its network from netplan at every boot: --keep-data keeps netplan.io (a later full
+	# --uninstall decides about it again, it stays on the list)
+	if [ -n "${KEEP_DATA:-}" ] && [ -e "$STATE/netplan-handover" ]; then
+		echo netplan.io >>"$TMP/keep"
+		sort -u -o "$TMP/keep" "$TMP/keep"
+	fi
 	asked=
 	KEPT_MANUAL=
 	if [ -s "$STATE/asked-packages" ]; then
@@ -1613,7 +1710,15 @@ do_uninstall() {
 	for d in /etc/apparmor.d /etc/apparmor.d/disable /etc/apparmor.d/force-complain /etc/apparmor.d/local; do
 		if [ -d "$d" ] && [ ! -L "$d" ]; then aa_dirs="$aa_dirs $(stat -c %a "$d"):$d"; fi
 	done
+	# --keep-data leaves a marker just before the package goes: its prerm then keeps the SPAN card's settings for the reinstall (the
+	# host reads and removes it). A full uninstall removes any leftover one first, so a package removal puts everything back.
+	if [ -n "$KEEP_DATA" ]; then
+		if [ -d "$STATE" ]; then : >"$STATE/keep-network"; fi
+	else
+		rm -f "$STATE/keep-network"
+	fi
 	purge_added_packages
+	rm -f "$STATE/keep-network"
 	if installed_pkg apparmor; then
 		for e in $aa_dirs; do
 			[ -e "${e#*:}" ] || install -d -m "${e%%:*}" -o root -g root "${e#*:}" || warn "could not put back the folder ${e#*:}"
@@ -1643,20 +1748,33 @@ do_uninstall() {
 		systemctl daemon-reload >/dev/null 2>&1 || true
 	fi
 	rm -f /etc/chrony/sources.d/vedette.sources
-	# the SPAN card of a box whose network was not handed over (net.span): the card goes back to the box's own settings
-	drop_span
-	if [ -n "$span_dropped" ]; then
-		if have networkctl; then
-			networkctl reload >/dev/null 2>&1 || true
-			if [ -n "$span_card" ]; then networkctl reconfigure "$span_card" >/dev/null 2>&1 || true; fi
+	if [ -z "$KEEP_DATA" ]; then
+		# the SPAN card of a box whose network was not handed over (net.span): the card goes back to the box's own settings
+		drop_span
+		if [ -n "$span_dropped" ]; then
+			if have networkctl; then
+				networkctl reload >/dev/null 2>&1 || true
+				if [ -n "$span_card" ]; then networkctl reconfigure "$span_card" >/dev/null 2>&1 || true; fi
+			fi
+			say "SPAN port setting removed (${span_card:-?} is back on the box's own network settings)"
 		fi
-		say "SPAN port setting removed (${span_card:-?} is back on the box's own network settings)"
+		# the package is gone: whatever its release did not reach (it was removed earlier with --keep-data, or its prerm did not run)
+		release_network_files
+		[ -z "$released" ] || say "network: put back what Vedette changed:$released"
+		if [ -e "$STATE/netplan-handover" ]; then
+			restore_netplan
+			say "netplan file restored from $STATE/netplan-moved (applies at the next boot; nothing was applied now)"
+		fi
+		rm -f "$CLOUD_FILE"
+	else
+		# kept on purpose: Vedette comes back with them and the card is never without its settings in between
+		if own_span_files; then
+			say "SPAN card: Vedette's settings for it stay in place while Vedette is away (the card keeps listening quietly). Install.sh again brings Vedette back with them; sh install.sh --uninstall --yes puts the card back on the box's own network settings."
+		fi
+		if [ -e "$STATE/netplan-handover" ]; then
+			say "network: kept as Vedette manages it (sh install.sh --uninstall --yes puts the netplan files back)"
+		fi
 	fi
-	if [ -e "$STATE/netplan-handover" ]; then
-		restore_netplan
-		say "netplan file restored from $STATE/netplan-moved (applies at the next boot; nothing was applied now)"
-	fi
-	rm -f "$CLOUD_FILE"
 	if [ -n "$KEEP_DATA" ]; then
 		# a kept podman and the packages it runs with stay on the lists, so that a later --uninstall without --keep-data decides about
 		# them again; every other line is done with

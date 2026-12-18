@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"time"
 
@@ -14,6 +15,13 @@ import (
 // Stop managing (net.release) and the one-shot of the package's prerm (ReleaseNetwork): the host puts back what it changed for the
 // SPAN card. The first also forgets the card (spans empty, released recorded) and keeps the consent; the second keeps the intent,
 // so a reinstall that keeps its data sets the card again.
+
+// keepNetworkMarker is what install.sh --uninstall --keep-data leaves just before it removes the package; keepNetworkMaxAge bounds
+// how long it counts (the package removal may wait for the package manager's lock).
+const (
+	keepNetworkMarker = "var/lib/vedette-install/keep-network"
+	keepNetworkMaxAge = 30 * time.Minute
+)
 
 func (o *Ops) cmdNetRelease() server.Command {
 	return server.Define(server.Spec[struct{}]{
@@ -63,11 +71,21 @@ func (o *Ops) runNetRelease(ctx context.Context, rc *server.RunContext, _ struct
 
 // ReleaseNetwork is the one-shot of the package's prerm (vedette-host -release-network): the OS changes go, the intent and the
 // consent stay. Best effort: it removes what it can and says what it could not.
+//
+// An installer update (install.sh --uninstall --keep-data) leaves the keep-network marker just before it removes the package: the
+// host's own files (the networkd file, the NetworkManager profile and companion, the udev rule) then stay, so the card keeps its
+// settings while the package is away and the reinstall finds them. The marker is read and removed here, whatever it holds. The
+// stanzas of an ifupdown take-over are the customer's files: they are put back in every case, a reinstall takes them again.
 func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
+	kept := o.takeKeepNetworkMarker()
 	in, _ := o.readSpanIntent()
 	own, _ := o.readNetOwn()
+	if kept {
+		o.networkKept.Store(true)
+		return o.putBackIfupdown(ctx, &own)
+	}
 	mac := ""
 	if len(in.Spans) > 0 {
 		mac = in.Spans[0].MAC
@@ -75,6 +93,25 @@ func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 		mac = own.Owner.MAC
 	}
 	return o.releaseOS(ctx, &own, mac)
+}
+
+// NetworkKept reports that the last ReleaseNetwork kept the host's own files for a reinstall.
+func (o *Ops) NetworkKept() bool { return o.networkKept.Load() }
+
+// takeKeepNetworkMarker removes the keep-network marker (a link is unlinked, never followed) and reports whether it was a regular
+// file written within keepNetworkMaxAge and not in the future. A stale, future-dated or odd marker releases as before.
+func (o *Ops) takeKeepNetworkMarker() bool {
+	p := o.path(keepNetworkMarker)
+	st, err := os.Lstat(p)
+	if err != nil {
+		return false
+	}
+	age := o.d.Now().Sub(st.ModTime())
+	fresh := st.Mode().IsRegular() && age >= 0 && age <= keepNetworkMaxAge
+	if err := os.Remove(p); err != nil {
+		o.log.Warn("the keep-network marker could not be removed", "error", err.Error())
+	}
+	return fresh
 }
 
 // releaseOS removes every file the host wrote for the SPAN card, whatever the owner is now (the tool may have changed since the

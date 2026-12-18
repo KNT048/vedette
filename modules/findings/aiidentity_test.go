@@ -468,7 +468,7 @@ func TestIdentityCandidates(t *testing.T) {
 // What goes to the AI never names the customer: the box's own device and account names, email addresses and user folders are replaced.
 func TestIdentityScrubber(t *testing.T) {
 	t.Parallel()
-	sc := newScrubber([]string{"ACCT-PC-7", "nguyen.an", "x", "ws-acct-9.corp.example"})
+	sc := newScrubber([]string{"ACCT-PC-7", "nguyen.an", "x", "ws-acct-9.corp.example"}, nil)
 	for in, want := range map[string]string{
 		"Sync nguyen.an nguyen.an":                       "Sync [name] [name]", // every occurrence, also one right after another
 		"acct-pc-7,ACCT-PC-7":                            "[name],[name]",

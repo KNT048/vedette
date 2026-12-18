@@ -135,7 +135,7 @@ func TestContract_NetIfupdown_NoWriteWithoutTheRules(t *testing.T) {
 		{"a restore core proposed", func(h *healEnv) { h.putIntent(t, byProposal) }, api.NetSpanReasonNeedsChoice},
 		{"an adopted card", func(h *healEnv) { h.putIntent(t, byAdopted) }, api.NetSpanReasonNeedsChoice},
 		{"the card carried the box's connection once", func(h *healEnv) {
-			h.putOwn(t, ownText(true, "", eth1Intent))
+			h.putOwn(t, ownText(eth1Intent))
 			h.putIntent(t, intentText(eth1Intent))
 		}, api.NetSpanReasonManagement},
 		{"no default route on another card", func(h *healEnv) {
@@ -338,7 +338,7 @@ func TestContract_NetIfupdown_AHostKilledInTheMiddleRestoresAtStart(t *testing.T
 	t.Parallel()
 	item := `{"id":"abc","tool":"ifupdown","file":"/etc/network/interfaces","card":"eth1","mac":"` + eth1Intent +
 		`","sha_before":"","sha_after":"","mode":384,"uid":0,"gid":0,"state":"pending"}`
-	own := strings.Replace(ownText(true, ""), `"taken":[]`, `"taken":[`+item+`]`, 1)
+	own := strings.Replace(ownText(), `"taken":[]`, `"taken":[`+item+`]`, 1)
 	h := startHeal(t, func(h *healEnv) {
 		ifupBox(h, ifupTaken)
 		h.m.WriteRoot(udevRules, "# Written by vedette-host. Do not edit: the host rewrites this file.\n")

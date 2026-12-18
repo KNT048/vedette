@@ -54,6 +54,14 @@ export const useAuthOptions = () => useQuery({ queryKey: ['core', 'auth-options'
 export const useGeneral = () => useQuery({ queryKey: ['core', 'general'], queryFn: () => api.get<GeneralView>('/core/general') })
 /** Health basics every role may read: the data disk, the newest scheduled backup and the last match pass. */
 export const useBoxStatus = (enabled = true) => useQuery({ queryKey: ['core', 'status'], queryFn: () => api.get<BoxStatus>('/core/status'), enabled, staleTime: 60_000, retry: false })
+/** "Rematch now": the normal match pass, started at once (admin). 409 busy while one runs; the status row follows it. */
+export function useRematch() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<{ running: boolean }>('/findings/rematch'),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['core', 'status'] }),
+  })
+}
 export const useTerms = () => useQuery({ queryKey: ['core', 'terms'], queryFn: () => api.get<TermsState>('/core/terms') })
 export function useSaveGeneral() {
   const qc = useQueryClient()

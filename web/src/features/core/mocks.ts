@@ -25,6 +25,9 @@ import type { AccountSession, AdminUser, BoxBackup, BoxStatus, BoxBackups, Resto
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
 const adminOf = (u: User): AdminUser => ({ id: u.id, name: u.name, email: u.email, role: u.role, twofa: u.twofa, twofa_method: twofaMethodOf(u), disabled: !!u.disabled, created_at: u.created_at, last_login: u.last_login, sso: !!u.sso })
+/** The sample box's match pass a person started ("Rematch now"): it runs for a moment. */
+let matchRunning = false
+
 const ssoOnly = () => fail(409, 'sso_user', 'This account signs in through SSO. Its password, two-step sign-in and role come from the identity provider.')
 /** The one-time setup code: the real box prints it into the log at start-up while there is no admin yet; the mock uses a fixed code. */
 export const MOCK_SETUP_CODE = 'setup-code-demo'
@@ -174,13 +177,21 @@ const generalHandlers = [
     return HttpResponse.json({ name: o.name, timezone: o.timezone, os_time_zone: osTimeZone(o.timezone) } satisfies GeneralView)
   }),
   // The sample box: about half of a 256 GB disk free, last night's scheduled backup made, the last match pass an hour ago.
+  http.post(`${API}/findings/rematch`, () => {
+    const denied = guard('admin')
+    if (denied) return denied
+    if (matchRunning) return fail(409, 'busy', 'Devices are being matched already.')
+    matchRunning = true
+    setTimeout(() => { matchRunning = false }, 2500)
+    return HttpResponse.json({ running: true })
+  }),
   http.get(`${API}/core/status`, () => {
     const denied = guard('viewer')
     if (denied) return denied
     return HttpResponse.json({
       disk: { free_bytes: 131_000_000_000, total_bytes: 256_000_000_000 },
       scheduled_backup: { last_at: daysAgo(0, 7), ok: true },
-      match: isOn('findings') ? { last_at: daysAgo(0, 1) } : null,
+      match: isOn('findings') ? { last_at: daysAgo(0, 1), running: matchRunning } : null,
     } satisfies BoxStatus)
   }),
   http.put(`${API}/core/general`, async ({ request }) => {

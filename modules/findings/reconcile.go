@@ -1076,7 +1076,9 @@ func (s *Service) orphanAssets(ctx context.Context, live map[string]bool) ([]str
 // the module is on and works through the possible CVEs as they become due; urgency (UrgencyJob) when the module starts, then every UrgencyEvery.
 func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{{Module: "findings", Name: "reconcile", Every: ReconcileEvery, Run: func(ctx context.Context) error {
+		end := svc.pass.begin()
 		_, err := svc.Reconcile(ctx)
+		end()
 		svc.AutoIdentify(ctx) // after the match pass: the AI identifies the software it left without a product, in the background
 		svc.AutoRead(ctx)     // after the match pass: wakes the research worker for what the pass left undecided
 		return err

@@ -34,7 +34,8 @@ type (
 		OK     bool   `json:"ok"`
 	}
 	boxMatch struct {
-		LastAt string `json:"last_at"`
+		LastAt  *string `json:"last_at"`
+		Running bool    `json:"running"`
 	}
 	boxStatus struct {
 		Disk   *boxDisk   `json:"disk"`
@@ -108,8 +109,14 @@ func (h *statusHandlers) match(ctx context.Context) *boxMatch {
 		h.d.Log.WarnContext(ctx, "core: the box status could not read the last match pass", "err", err)
 		return nil
 	}
-	if !ok || c.At.IsZero() {
+	running := h.d.Findings.MatchRunning()
+	if (!ok || c.At.IsZero()) && !running {
 		return nil
 	}
-	return &boxMatch{LastAt: store.FormatTS(c.At)}
+	m := &boxMatch{Running: running}
+	if ok && !c.At.IsZero() {
+		at := store.FormatTS(c.At)
+		m.LastAt = &at
+	}
+	return m
 }

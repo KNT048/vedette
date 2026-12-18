@@ -18860,7 +18860,7 @@ type CoreGetCoreStatusOK struct {
 	// The filesystem of the box's data directory; null when it cannot be read.
 	Disk OptNilCoreGetCoreStatusOKDisk `json:"disk"`
 	// The last pass that matched the devices' software against the vulnerability catalogue; null when the
-	// findings module is off or no pass has run.
+	// findings module is off, or no pass has run and none runs.
 	Match OptNilCoreGetCoreStatusOKMatch `json:"match"`
 	// The newest scheduled backup run that ended; null when none has ended (no schedule, or a
 	// container-only install).
@@ -18925,18 +18925,30 @@ func (s *CoreGetCoreStatusOKDisk) SetTotalBytes(val int) {
 }
 
 type CoreGetCoreStatusOKMatch struct {
-	// When the last match pass ran.
-	LastAt time.Time `json:"last_at"`
+	// When the last match pass ran; null before the first one.
+	LastAt NilDateTime `json:"last_at"`
+	// A match pass runs now, or one a person asked for waits to start.
+	Running bool `json:"running"`
 }
 
 // GetLastAt returns the value of LastAt.
-func (s *CoreGetCoreStatusOKMatch) GetLastAt() time.Time {
+func (s *CoreGetCoreStatusOKMatch) GetLastAt() NilDateTime {
 	return s.LastAt
 }
 
+// GetRunning returns the value of Running.
+func (s *CoreGetCoreStatusOKMatch) GetRunning() bool {
+	return s.Running
+}
+
 // SetLastAt sets the value of LastAt.
-func (s *CoreGetCoreStatusOKMatch) SetLastAt(val time.Time) {
+func (s *CoreGetCoreStatusOKMatch) SetLastAt(val NilDateTime) {
 	s.LastAt = val
+}
+
+// SetRunning sets the value of Running.
+func (s *CoreGetCoreStatusOKMatch) SetRunning(val bool) {
+	s.Running = val
 }
 
 type CoreGetCoreStatusOKScheduledBackup struct {
@@ -153767,6 +153779,20 @@ func (s *FindingsPostFindingsQuestionsMitigateReq) SetReview(val OptDate) {
 // SetSoftware sets the value of Software.
 func (s *FindingsPostFindingsQuestionsMitigateReq) SetSoftware(val OptString) {
 	s.Software = val
+}
+
+type FindingsPostFindingsRematchOK struct {
+	Running bool `json:"running"`
+}
+
+// GetRunning returns the value of Running.
+func (s *FindingsPostFindingsRematchOK) GetRunning() bool {
+	return s.Running
+}
+
+// SetRunning sets the value of Running.
+func (s *FindingsPostFindingsRematchOK) SetRunning(val bool) {
+	s.Running = val
 }
 
 type FindingsPostFindingsReviewConfirmOK struct {

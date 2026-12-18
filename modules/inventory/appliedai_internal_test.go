@@ -465,3 +465,122 @@ func TestAIFailedCallWaitsADay(t *testing.T) {
 		t.Errorf("calls %d: a budget reached stops at once", len(f.calls))
 	}
 }
+
+// A person's undone "Not this", an admin's reset of the AI's field and the source switched on each call the AI's re-apply hook once
+// their write committed (the hook sees the write: a reader finds it), with the device for an undo and "" for every device otherwise;
+// the pass it wakes applies the value again at once, from the kept reading. A rejection and a switch off wake nothing.
+func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
+	t.Parallel()
+	e, f := readerEnv(t)
+	for _, id := range []string{"a1", "a2", "a3"} {
+		e.device(id, "", "", "")
+		e.say(id, "mdns", printerText, e.now)
+	}
+	f.answers[printerText] = brotherReading()
+	e.pass()
+	type call struct {
+		id    string
+		state int // what a reader sees of the write when the hook runs
+	}
+	var calls []call
+	state := `SELECT count(*) FROM inv_identity_rejected WHERE asset_id = 'a1'`
+	e.svc.OnReapply(SourceAI, func(ctx context.Context, id string) {
+		var n int
+		if err := e.db.Reader().QueryRowContext(ctx, state).Scan(&n); err != nil {
+			t.Error(err)
+		}
+		calls = append(calls, call{id, n})
+	})
+	ctx := t.Context()
+	hasModel := func(id string) bool { return slices.Contains(e.applied(id, SourceAI), "model=DCP-T720DW") }
+
+	if err := e.svc.RejectApplied(ctx, "op@example.test", "a1", "model", "DCP-T720DW", SourceAI); err != nil {
+		t.Fatal(err)
+	}
+	e.pass()
+	if len(calls) != 0 || hasModel("a1") {
+		t.Fatalf("calls %+v, model kept %v: a rejection wakes nothing and withdraws", calls, hasModel("a1"))
+	}
+	if err := e.svc.UndoRejectApplied(ctx, "op@example.test", "a1", "model", "DCP-T720DW", SourceAI); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || calls[0] != (call{"a1", 0}) {
+		t.Fatalf("calls %+v: the undo wakes the pass for a1, after its write committed", calls)
+	}
+	e.pass()
+	if !hasModel("a1") {
+		t.Error("the undone value is not back after the pass it woke")
+	}
+
+	for _, id := range []string{"a1", "a2"} { // two rejections demote the field everywhere
+		if err := e.svc.RejectApplied(ctx, "op@example.test", id, "model", "DCP-T720DW", SourceAI); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.pass()
+	if hasModel("a3") {
+		t.Fatal("the demoted field still applies")
+	}
+	state = `SELECT count(*) FROM inv_identity_tally WHERE source = 'ai' AND field = 'model'`
+	if _, err := e.svc.ResetIdentityGate(ctx, "admin@example.test", SourceAI, "model"); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 || calls[1] != (call{"", 0}) {
+		t.Fatalf("calls %+v: the reset wakes the pass for every device, after its write committed", calls)
+	}
+	e.pass()
+	if !hasModel("a3") {
+		t.Error("the reset field is not back after the pass it woke")
+	}
+
+	if _, err := e.svc.WithdrawSource(ctx, "admin@example.test", SourceAI, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.SetSourceOn(ctx, "admin@example.test", SourceAI, false); err != nil {
+		t.Fatal(err)
+	}
+	e.pass()
+	if len(calls) != 2 || hasModel("a3") {
+		t.Fatalf("calls %+v: switching off wakes nothing and withdraws", calls)
+	}
+	state = `SELECT count(*) FROM inv_recog_state WHERE key = 'applied:ai'`
+	if err := e.svc.SetSourceOn(ctx, "admin@example.test", SourceAI, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 3 || calls[2] != (call{"", 0}) {
+		t.Fatalf("calls %+v: switching on wakes the pass for every device, after its write committed", calls)
+	}
+	e.pass()
+	if !hasModel("a3") || len(f.calls) != 1 {
+		t.Errorf("model back %v, AI calls %d: the woken pass applies again from the kept reading, with no call", hasModel("a3"), len(f.calls))
+	}
+}
+
+// A write that fails calls no hook: nothing committed, so nothing is to be derived again.
+func TestReapplyHookNotCalledWhenTheWriteFails(t *testing.T) {
+	t.Parallel()
+	e := newApplierEnv(t)
+	e.device("a1", "", "", "")
+	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "a1", "model", "DCP-T720DW", SourceAI); err != nil {
+		t.Fatal(err)
+	}
+	called := 0
+	e.svc.OnReapply(SourceAI, func(context.Context, string) { called++ })
+	e.exec(`DROP TABLE core_audit`) // every one of these writes ends with its audit row: each fails and rolls back
+	ctx := t.Context()
+	if err := e.svc.UndoRejectApplied(ctx, "op@example.test", "a1", "model", "DCP-T720DW", SourceAI); err == nil {
+		t.Error("undo wrote without its audit row")
+	}
+	if _, err := e.svc.ResetIdentityGate(ctx, "admin@example.test", SourceAI, "model"); err == nil {
+		t.Error("reset wrote without its audit row")
+	}
+	if err := e.svc.SetSourceOn(ctx, "admin@example.test", SourceAI, true); err == nil {
+		t.Error("switch on wrote without its audit row")
+	}
+	if called != 0 {
+		t.Errorf("the hook ran %d times after writes that failed", called)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_identity_rejected`); n != 1 {
+		t.Errorf("rejections %d: the failed undo rolled back", n)
+	}
+}

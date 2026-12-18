@@ -150,6 +150,8 @@ type Service struct {
 	reader     DeviceReader
 	readMu     sync.Mutex
 	readFailed map[string]time.Time
+	// reapply is each applying source's hook for "derive its values again now" (OnReapply), set while wiring.
+	reapply map[AppliedSource]func(ctx context.Context, assetID string)
 
 	retMu sync.Mutex
 	ret   retention // the prune job's unbroken-run state (retention.go)

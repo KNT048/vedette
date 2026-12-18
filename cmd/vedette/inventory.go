@@ -111,7 +111,21 @@ func inventoryJobs(d deps) []jobs.Job {
 	identityLapse := jobs.Job{Module: "inventory", Name: "identity-lapse", Every: 6 * time.Hour, Run: svc.IdentityLapse}
 	// ai-identity has the customer's AI read what the devices no other layer names say about themselves and applies the result as the
 	// source "ai" (INV-68); it runs every hour and after each pass of the suggestions, whose applied values rank above it.
-	aiIdentity := jobs.Job{Module: "inventory", Name: "ai-identity", Every: time.Hour, Run: svc.AIIdentityPass}
+	// A person's undone "Not this", an admin's reset of an AI field and the source switched on wake it at once (OnReapply): the wakes
+	// coalesce in a buffer of one, and one that comes while the pass runs runs it once more; it derives from the kept readings, with no call.
+	reapply := make(chan struct{}, 1)
+	svc.OnReapply(inventory.SourceAI, func(context.Context, string) {
+		select {
+		case reapply <- struct{}{}:
+		default:
+		}
+		if d.Wake != nil {
+			d.Wake("inventory", "ai-identity")
+		}
+	})
+	aiIdentity := jobs.Job{Module: "inventory", Name: "ai-identity", Every: time.Hour, Run: func(ctx context.Context) error {
+		return passCoalesced(ctx, reapply, svc.AIIdentityPass)
+	}}
 	recogPass := jobs.Job{Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: func(ctx context.Context) error {
 		err := svc.RecogPass(ctx)
 		if d.Wake != nil {
@@ -416,5 +430,25 @@ func matchOutcome(d *deps) inventory.MatchOutcome {
 			return outcome.Outcome{State: outcome.FindingsOff, Since: outcome.Millis{Time: since}, Devices: ids}, nil
 		}
 		return d.Findings.Settle(ctx, devices, actor, write)
+	}
+}
+
+// passCoalesced runs pass, and again while a wake (a send on wake) came during the run: the wake that started it, or any number that
+// came before it began, are one run.
+func passCoalesced(ctx context.Context, wake chan struct{}, pass func(ctx context.Context) error) error {
+	for {
+		select {
+		case <-wake:
+		default:
+		}
+		if err := pass(ctx); err != nil {
+			return err
+		}
+		select {
+		case <-wake: // it came while the pass ran: once more
+			continue
+		default:
+			return nil
+		}
 	}
 }

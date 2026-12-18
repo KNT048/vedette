@@ -64,6 +64,11 @@ type Config struct {
 	Secrets *secrets.Store
 	Audit   *audit.Log
 	SNMP    SNMPReader
+	// UPnP sends the UPnP description reads (nil: the Prober when it is one, the Dispatcher, else none); LANDiscovery says whether the
+	// network listener, whose SSDP search and announcements they follow, is on (nil: on). An Inventory that is no UPnPInventory never
+	// reads a description (INV-47).
+	UPnP         UPnPReader
+	LANDiscovery func() bool
 	// Runs is the box's run manager (core/run): every sweep, device check, SNMP read and scan of every port is a run of it. The kinds
 	// are registered by New, before the manager starts. Nil (tests): the service builds and starts its own over DB.
 	Runs *run.Manager
@@ -107,6 +112,7 @@ type Service struct {
 	secrets *secrets.Store
 	audit   *audit.Log
 	snmp    SNMPReader
+	upnpState
 
 	ver atomic.Uint64 // bumped by every SettingsChanged; a run that sees it move before nmap starts stops
 	// stops is bumped by every Stop (the module turned off): a picked run that sees it move between two tries stops instead of
@@ -283,6 +289,13 @@ func New(cfg Config) (*Service, error) {
 	s.localNets = cfg.LocalPrefixes
 	if r, ok := s.prober.(SNMPReader); ok && s.snmp == nil {
 		s.snmp = r // the Dispatcher sends the reads to the scan worker too
+	}
+	s.upnp, s.discovery = cfg.UPnP, cfg.LANDiscovery
+	if r, ok := s.prober.(UPnPReader); ok && s.upnp == nil {
+		s.upnp = r
+	}
+	if ui, ok := cfg.Inventory.(UPnPInventory); ok {
+		s.upnpInv = ui
 	}
 	s.runs = cfg.Runs
 	if s.runs == nil {

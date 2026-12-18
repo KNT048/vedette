@@ -83,6 +83,8 @@ func TestRealDiscoveryFrames(t *testing.T) {
 		// record tying the TXT records to its host (says_unpaired)
 		chassis + " says.lldp=ISP RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS @ 0.0", port + " says.cdp=7.25.2 2026-11-20 11:11:10 @ 0.0",
 		phone + " says.cdp=GXP1610 1.0.4.152 @ 0.0", ilo + " says.ssdpserver=HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0 @ 0.0",
+		// the iLO's root device names its own address: its description's address goes to core (INV-14); its broken "/(null)" ones do not
+		ilo + " upnp.location=http://192.0.2.100:80/upnp/BasicDevice.xml#bc5a4d447aae1e6b @192.0.2.100 0.0",
 		juniper + " says.lldp=Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9, Build date: 2018-09-11 05:33:40 UTC Copyright (c) 1996-2018 Juniper Networks, Inc. @ 0.0",
 	}
 	for _, w := range want {

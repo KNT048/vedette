@@ -1350,6 +1350,23 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     expect(screen.getByRole('tab', { name: 'Scan policy', selected: true })).toBeInTheDocument()
   })
 
+  it('the sensor\'s card lists what it sent and left out, and the UPnP descriptions the box read (zeros left out)', async () => {
+    const user = userEvent.setup()
+    renderApp('/devices/setup')
+    const region = await screen.findByRole('region', { name: 'Sensor on this box' }, T)
+    await user.click(await within(region).findByRole('button', { name: /^Configure sensor/ }, T))
+    const dialog = await screen.findByRole('dialog', undefined, T)
+    await user.click(within(dialog).getByText('What the sensor sent and left out'))
+    for (const line of ['412 texts kept for suggestions', '4 not tied to its device', '2 forwarded by a router', '96 not the device\'s own description',
+      '6 asked, 5 read, 2 waiting', '1 no answer in time', '9 not asked: fragile', '1 waiting: type not known for 30 minutes yet']) {
+      expect(within(dialog).getByText(line)).toBeInTheDocument()
+    }
+    expect(within(dialog).queryByText(/over a device's limit for the hour/)).toBeNull() // a zero is left out
+    const got = (await call('GET', '/sensors')).json! as { sensors: { upnp_reads: { asked: number }, identity_texts: { handed: number } }[] }
+    expect(got.sensors[0]!.upnp_reads.asked).toBe(6)
+    expect(got.sensors[0]!.identity_texts.handed).toBe(412)
+  })
+
   it('the operator and viewer roles are refused clearly', async () => {
     renderApp('/devices/setup', { role: 'operator' })
     expect(await screen.findByText('You do not have access to this page', undefined, T)).toBeInTheDocument()

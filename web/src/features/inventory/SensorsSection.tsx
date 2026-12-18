@@ -22,8 +22,57 @@ import { errorText } from '@/lib/errorText'
 const TONE: Record<SensorStatus, Tone> = { online: 'ok', offline: 'warn', never_connected: 'off', starting: 'accent' }
 const VERDICT_TONE: Record<Sensor['span_status']['verdict'], Tone> = { ok: 'ok', off: 'off', own_only: 'warn', no_traffic: 'warn', no_link: 'warn' }
 
+/** The groups of counters of the sensor's card, and the order their entries are listed in. */
+const COUNT_GROUPS = [
+  ['identity_texts', ['handed', 'too_long', 'budget', 'proxy', 'off_link', 'conflict', 'unpaired', 'rejected']],
+  ['headers', ['handed', 'budget', 'conflict', 'forwarded', 'multi_ip', 'proxy', 'server_offlink', 'unbound']],
+  ['upnp_locations', ['handed', 'bad_location', 'not_root', 'off_link', 'rejected']],
+] as const
+
+/** What the sensor sent and left out, and what became of the box's UPnP description requests: one line each, the zeros left out,
+ *  behind a click (the card's summary stays one screen). */
+function Counts({ sensor }: { sensor: Sensor }) {
+  const { t } = useTranslation('inventory')
+  const r = sensor.upnp_reads
+  const lines = (entries: [string, number][], key: (k: string) => string) => entries.filter(([, v]) => v > 0).map(([k, v]) => <li key={k}>{t(key(k), { count: v })}</li>)
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-meta text-muted">{t('sensors.counts.title')}</summary>
+      <div className="mt-2 grid gap-3">
+        {COUNT_GROUPS.filter(([group]) => group !== 'headers' || SPAN_IN_UI || sensor.span).map(([group, keys]) => { // the headers are the mirror port's
+          const c = sensor[group] as Record<string, number>
+          const items = lines(keys.map((k) => [k, c[k] ?? 0]), (k) => `sensors.counts.${group}.${k}`)
+          return <div key={group}><p className="font-medium">{t(`sensors.counts.${group}.title`)}</p>{items.length ? <ul className="list-disc pl-5">{items}</ul> : <p className="text-muted">{t('sensors.counts.none')}</p>}</div>
+        })}
+        <div>
+          <p className="font-medium">{t('sensors.counts.upnp_reads.title')}</p>
+          <ul className="list-disc pl-5">
+            <li>{t('sensors.counts.upnp_reads.asked', { count: r.asked, answered: r.answered, pending: r.pending })}</li>
+            {lines(Object.entries(r.failed).sort(), (k) => (i18n(t, `sensors.counts.upnp_reads.failed.${k}`) ? `sensors.counts.upnp_reads.failed.${k}` : 'sensors.counts.upnp_reads.failed.other'))}
+            {lines(Object.entries(r.not_asked).sort(), (k) => (i18n(t, `sensors.counts.upnp_reads.not_asked.${k}`) ? `sensors.counts.upnp_reads.not_asked.${k}` : 'sensors.counts.upnp_reads.not_asked.other'))}
+          </ul>
+        </div>
+      </div>
+    </details>
+  )
+}
+
+/** i18n says the key has words (an outcome or reason added on the server later reads as "other"). */
+function i18n(t: ReturnType<typeof useTranslation>['t'], key: string): boolean {
+  return t(key, { count: 1, defaultValue: '' }) !== ''
+}
+
 /** What the sensor hears now: the card it listens on and the health of the mirrored traffic. */
 function Hearing({ sensor }: { sensor: Sensor }) {
+  return (
+    <>
+      <Heard sensor={sensor} />
+      <Counts sensor={sensor} />
+    </>
+  )
+}
+
+function Heard({ sensor }: { sensor: Sensor }) {
   const { t } = useTranslation('inventory')
   const st = sensor.span_status
   return (

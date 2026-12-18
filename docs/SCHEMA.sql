@@ -1179,18 +1179,6 @@ CREATE TABLE sa_all_ports (
     outcome      TEXT CHECK (outcome IS NULL OR outcome IN ('done', 'not_eligible', 'answers_everywhere', 'retry', 'failed'))
 );
 
-CREATE TABLE "sa_probe" (
-    id           INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    time         TEXT    NOT NULL CHECK (time GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    run_id       TEXT    REFERENCES core_run (id) ON DELETE SET NULL,
-    shape        TEXT    NOT NULL CHECK (shape IN ('sweep', 'normal', 'gentle', 'versions', 'gentle_titles', 'snmp', 'external', 'external_full', 'external_disruptive', 'all_ports', 'extra_ports', 'port_versions')),
-    rate         INTEGER NOT NULL CHECK (rate BETWEEN 1 AND 1000),
-    hosts        INTEGER NOT NULL CHECK (hosts BETWEEN 1 AND 64),
-    flags        TEXT    NOT NULL CHECK (length(flags) BETWEEN 1 AND 16384),
-    targets      TEXT    NOT NULL CHECK (length(targets) BETWEEN 7 AND 1100),
-    result       TEXT    NOT NULL CHECK (length(result) <= 200)
-);
-
 CREATE TABLE sa_snmp_device (
     asset_id          TEXT    NOT NULL PRIMARY KEY REFERENCES inv_asset (id) ON DELETE CASCADE CHECK (length(asset_id) BETWEEN 1 AND 96),
     read_from         TEXT    NOT NULL CHECK (length(read_from) BETWEEN 7 AND 15),
@@ -1218,6 +1206,34 @@ CREATE TABLE sa_snmp_notice (
     id   INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     at   TEXT    NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     text TEXT    NOT NULL CHECK (length(text) BETWEEN 1 AND 2000)
+);
+
+CREATE TABLE sa_upnp (
+    asset_id    TEXT    NOT NULL PRIMARY KEY REFERENCES inv_asset (id) ON DELETE CASCADE CHECK (length(asset_id) BETWEEN 1 AND 96),
+    mac         TEXT    NOT NULL CHECK (length(mac) = 17),
+    ip          TEXT    NOT NULL CHECK (length(ip) BETWEEN 7 AND 15),
+    heard_at    TEXT    NOT NULL CHECK (heard_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    pending_url TEXT    CHECK (pending_url IS NULL OR length(pending_url) BETWEEN 16 AND 300),
+    pending_key TEXT    CHECK (pending_key IS NULL OR length(pending_key) = 16),
+    pending_at  TEXT    CHECK (pending_at IS NULL OR pending_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    keys        TEXT    NOT NULL DEFAULT '' CHECK (length(keys) <= 67),
+    last_get_at TEXT    CHECK (last_get_at IS NULL OR last_get_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    outcome     TEXT    CHECK (outcome IS NULL OR (length(outcome) BETWEEN 1 AND 16 AND outcome NOT GLOB '*[^a-z_]*')), -- the closed list is sensorlink's UPnP outcomes (Go)
+    failures    INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0),
+    next_at     TEXT    CHECK (next_at IS NULL OR next_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    CHECK ((pending_url IS NULL) = (pending_key IS NULL) AND (pending_url IS NULL) = (pending_at IS NULL))
+);
+
+CREATE TABLE "sa_probe" (
+    id           INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    time         TEXT    NOT NULL CHECK (time GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    run_id       TEXT    REFERENCES core_run (id) ON DELETE SET NULL,
+    shape        TEXT    NOT NULL CHECK (shape IN ('sweep', 'normal', 'gentle', 'versions', 'gentle_titles', 'snmp', 'external', 'external_full', 'external_disruptive', 'all_ports', 'extra_ports', 'port_versions', 'upnp')),
+    rate         INTEGER NOT NULL CHECK (rate BETWEEN 1 AND 1000),
+    hosts        INTEGER NOT NULL CHECK (hosts BETWEEN 1 AND 64),
+    flags        TEXT    NOT NULL CHECK (length(flags) BETWEEN 1 AND 16384),
+    targets      TEXT    NOT NULL CHECK (length(targets) BETWEEN 7 AND 1100),
+    result       TEXT    NOT NULL CHECK (length(result) <= 200)
 );
 
 CREATE INDEX sa_probe_time_ix ON sa_probe (time);

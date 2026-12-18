@@ -90,6 +90,9 @@ func newSensorActive(ctx context.Context, d deps, prober sensoractive.Prober, ru
 	cfg := sensoractive.Config{Prober: prober, DB: d.DB, Inventory: sensorInventory{inv: d.Inventory, hostNet: d.HostNet}, Observe: d.Inventory, Software: d.Inventory, Says: d.Inventory, Services: d.Inventory, Clock: d.Clock, Log: d.Log,
 		Location: orgLocation(ctx, d), Secrets: d.Secrets, Audit: d.Audit, // SNMP reads go through the same Dispatcher
 		LocalPrefixes: func(ctx context.Context) []netip.Prefix { return boxNetworks(ctx, d.HostNet) }}
+	if d.Reg != nil { // the UPnP description reads follow the network listener's discovery (INV-47): off with it
+		cfg.LANDiscovery = func() bool { return d.Reg.Enabled("sensor-passive") }
+	}
 	if runs != nil { // a nil *run.Manager inside the field would not compare equal to nil; the kinds are registered before the manager starts
 		cfg.Runs = runs
 	}
@@ -184,6 +187,8 @@ func sensorActiveJobs(d deps) []jobs.Job {
 	}
 	return []jobs.Job{
 		{Module: "sensor-active", Name: "window-tick", Every: time.Minute, Run: svc.Tick},
+		// the UPnP description reads: any time of day, bounded by their own rate (INV-47), apart from the window's tick, which may run for hours
+		{Module: "sensor-active", Name: "upnp-round", Every: time.Minute, Run: svc.UPnPRound},
 		{Module: "sensor-active", Name: "prune-probes", Every: 24 * time.Hour, Housekeeping: true, Run: func(ctx context.Context) error {
 			_, err := svc.Prune(ctx)
 			return err
@@ -225,6 +230,23 @@ func (a sensorInventory) ScanPolicy(ctx context.Context, assetID string) (sensor
 	}
 	return sensoractive.Decision{Allowed: dec.Allowed, Rate: dec.Rate, Reason: dec.Reason, FirstGentle: dec.Reason == inventory.ReasonFirstGentleScan,
 		Fragile: dec.Fragile, Unclassified: dec.Unclassified, Never: dec.Never, IP: dec.IP, Scope: dec.Scope, Consentable: dec.Consentable}, nil
+}
+
+// DeviceOfCard implements sensoractive.UPnPInventory.
+func (a sensorInventory) DeviceOfCard(ctx context.Context, mac string) (string, netip.Addr, error) {
+	return a.inv.DeviceOfCard(ctx, mac)
+}
+
+// UPnPPolicy implements sensoractive.UPnPInventory.
+func (a sensorInventory) UPnPPolicy(ctx context.Context, assetID string) (sensoractive.UPnPDecision, error) {
+	dec, err := a.inv.UPnPPolicy(ctx, assetID)
+	if errors.Is(err, inventory.ErrNotFound) {
+		return sensoractive.UPnPDecision{Reason: "gone"}, nil
+	}
+	if err != nil {
+		return sensoractive.UPnPDecision{}, err
+	}
+	return sensoractive.UPnPDecision{Allowed: dec.Allowed, Reason: dec.Reason, MAC: dec.MAC, IP: dec.IP}, nil
 }
 
 // SNMPPolicy implements sensoractive.Inventory.

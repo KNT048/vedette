@@ -1174,6 +1174,11 @@ func (e *Engine) handleSSDP(f frame, ip ipv4, b []byte, now time.Time) {
 		return
 	}
 	e.say(now, f.src, observe.SaysSSDPServer, m.server)
+	if hint.IsValid() {
+		e.locate(now, f.src, hint, m) // a root device's own LOCATION, for core to decide on (INV-14)
+	} else if m.location != "" && strings.EqualFold(m.nt, upnpRoot) {
+		e.drop("upnp_off_link") // another network's device, read by its MAC only: no address of it to ask
+	}
 	// Only a model (and a firmware) read from a known layout, never the header itself (ssdp.go).
 	model, os := parseSSDPServer(m.server)
 	if model != "" {
@@ -1398,7 +1403,7 @@ func (e *Engine) Unmark(obs []observe.Observation) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, o := range obs {
-		if isSays(o.Field) {
+		if spare(o.Field) {
 			e.forgetSays(o)
 			continue
 		}
@@ -1426,7 +1431,7 @@ func (e *Engine) Requeue(obs []observe.Observation) {
 	defer e.mu.Unlock()
 	e.obs = append(append(make([]observe.Observation, 0, len(obs)+len(e.obs)), obs...), e.obs...)
 	for _, o := range obs {
-		if isSays(o.Field) {
+		if spare(o.Field) {
 			e.saysQueued++
 		}
 	}
@@ -1440,7 +1445,7 @@ func (e *Engine) Requeue(obs []observe.Observation) {
 // oldest observations. The caller holds mu.
 func (e *Engine) discardOldest(n int) {
 	for n > 0 && e.saysQueued > 0 {
-		i := slices.IndexFunc(e.obs, func(o observe.Observation) bool { return isSays(o.Field) })
+		i := slices.IndexFunc(e.obs, func(o observe.Observation) bool { return spare(o.Field) })
 		if i < 0 {
 			e.saysQueued = 0
 			break

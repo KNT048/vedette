@@ -133,6 +133,8 @@ func (d *deriver) read(k observe.SaysKind, oid, text string) derived {
 			r.res, r.ok = d.set.ReadFile(recog.RTSPServers, text)
 		case observe.SaysSIPUA:
 			r.res, r.ok = d.set.ReadFile(recog.SIPUserAgents, text)
+		case observe.SaysUPnPDesc:
+			r.res, r.ok = readUPnPDesc(text)
 		}
 	}
 	d.memo[key] = r
@@ -309,7 +311,7 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 	}
 	// the Server lines of a web page (the box's own scan, or a reply the passive sensor read), of a UPnP announcement and of a video
 	// stream, and a phone's SIP user agent: the newest result of each field wins
-	for _, k := range []observe.SaysKind{observe.SaysHTTPServer, observe.SaysSSDPServer, observe.SaysSIPUA, observe.SaysRTSPServer} {
+	for _, k := range []observe.SaysKind{observe.SaysHTTPServer, observe.SaysSSDPServer, observe.SaysSIPUA, observe.SaysRTSPServer, observe.SaysUPnPDesc} {
 		if !kinds[k] {
 			continue
 		}
@@ -548,7 +550,7 @@ type Suggestion struct {
 	Family string `json:"family,omitempty"`
 }
 
-var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "httpserver", "ssdpserver", "sipua", "rtspserver", "httprealm", "dhcp60", "webua"}
+var suggestionOrder = []string{"sysdescr", "sysobjid", "upnpdesc", "mdns", "lldp", "cdp", "httpserver", "ssdpserver", "sipua", "rtspserver", "httprealm", "dhcp60", "webua"}
 
 var nonAlnumRE = regexp.MustCompile(`[^a-z0-9]+`)
 

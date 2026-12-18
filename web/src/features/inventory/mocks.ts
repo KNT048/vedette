@@ -70,7 +70,18 @@ const settingsStore = collection<StoredSettings>('inv_settings', () => ({
   scope_confirmed_at: null, scope_confirmed_by: null,
 }))
 // Only the sensor of this box itself (multiple sites are not supported yet).
-type StoredSensor = Omit<Sensor, 'interface' | 'interfaces' | 'span' | 'chosen' | 'span_status' | 'capture_error' | 'kernel_dropped'>
+type StoredSensor = Omit<Sensor, 'interface' | 'interfaces' | 'span' | 'chosen' | 'span_status' | 'capture_error' | 'kernel_dropped' | 'identity_texts' | 'headers' | 'upnp_locations' | 'upnp_reads'>
+/** What the sensor and the description reads counted (the heartbeat's drops, core's own counts): demo numbers while online, the
+ *  heartbeat's zeros otherwise (core's own counts stay). */
+export function sensorCounters(online: boolean): Pick<Sensor, 'identity_texts' | 'headers' | 'upnp_locations' | 'upnp_reads'> {
+  const n = (v: number) => (online ? v : 0)
+  return {
+    identity_texts: { handed: 412, too_long: n(3), budget: n(0), proxy: n(1), off_link: n(2), conflict: n(0), unpaired: n(4), rejected: n(0) },
+    headers: { handed: 57, budget: n(0), conflict: n(1), forwarded: n(9), multi_ip: n(0), proxy: n(0), server_offlink: n(14), unbound: n(2) },
+    upnp_locations: { handed: 18, bad_location: n(1), not_root: n(96), off_link: n(0), rejected: n(0) },
+    upnp_reads: { pending: 2, asked: 6, answered: 5, failed: { timeout: 1 }, not_asked: { fragile: 9, settling: 1 } },
+  }
+}
 export const sensorsStore = collection<StoredSensor[]>('sp_sensor', () => [
   { id: 'sn-local', name: 'vedette-hq', status: 'online', last_seen: nowIso(), version: '0.1.0', devices_seen: 30 },
 ], () => [
@@ -103,6 +114,7 @@ function containerSensors() {
     span_status: c.span ? { verdict: 'ok' as const, packets_per_s: 140, other_macs: 12 } : { verdict: 'off' as const, packets_per_s: 0, other_macs: 0 },
     capture_error: c.connected ? (c.capture_error ?? null) : null, // only an online sensor's heartbeat says anything about now
     kernel_dropped: c.connected ? (c.kernel_dropped ?? 0) : 0,
+    ...sensorCounters(c.connected),
   }))
 }
 const agentsStore = collection<AgentToken[]>('intake_agent_tokens', () => [
@@ -1888,7 +1900,7 @@ export const handlers = [
     const st = spanStatusOf(net)
     const spanOn = net.span.enabled && !!net.span.interface
     const mgmt = net.ifaces.find((i) => i.role === 'management')?.name ?? null
-    return HttpResponse.json({ sensors: sensorsStore.get().map((s) => ({ ...s, interface: spanOn ? net.span.interface : mgmt, interfaces: net.ifaces.map((i) => i.name), span: spanOn, chosen: spanOn, span_status: { verdict: st.verdict, packets_per_s: st.packets_per_s, other_macs: st.other_macs }, capture_error: null, kernel_dropped: 0 })) })
+    return HttpResponse.json({ sensors: sensorsStore.get().map((s) => ({ ...s, interface: spanOn ? net.span.interface : mgmt, interfaces: net.ifaces.map((i) => i.name), span: spanOn, chosen: spanOn, span_status: { verdict: st.verdict, packets_per_s: st.packets_per_s, other_macs: st.other_macs }, capture_error: null, kernel_dropped: 0, ...sensorCounters(s.status === 'online') })) })
   }),
 
   // Only a container-only install chooses the card here; an appliance sets it in Settings → Box network.

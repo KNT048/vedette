@@ -12496,6 +12496,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -12503,7 +12504,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -13086,6 +13087,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -13093,7 +13095,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -13673,6 +13675,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -13680,7 +13683,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -14271,6 +14274,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -14278,7 +14282,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -14883,6 +14887,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -14890,7 +14895,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -15451,6 +15456,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -15458,7 +15464,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -16019,6 +16025,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -16026,7 +16033,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -16587,6 +16594,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -16594,7 +16602,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -17186,6 +17194,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -17193,7 +17202,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -17849,6 +17858,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -17856,7 +17866,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -18434,6 +18444,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -18441,7 +18452,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -19002,6 +19013,7 @@
                                   "enum": [
                                     "networkd",
                                     "nm",
+                                    "ifupdown",
                                     "none"
                                   ]
                                 },
@@ -19009,7 +19021,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
                             },
                             "action": {
                               "anyOf": [
@@ -77126,7 +77138,7 @@
                                 "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
                               },
                               "kind": {
-                                "description": "A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that one",
+                                "description": "A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which behaviour and scans read, never takes it",
                                 "type": "object",
                                 "properties": {
                                   "value": {
@@ -79511,7 +79523,7 @@
                           "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
                         },
                         "kind": {
-                          "description": "A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that one",
+                          "description": "A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which behaviour and scans read, never takes it",
                           "type": "object",
                           "properties": {
                             "value": {

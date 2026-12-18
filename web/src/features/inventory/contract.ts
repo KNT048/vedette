@@ -155,7 +155,7 @@ export const AppliedValue = z.object({
 }).describe('A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value')
 export const AppliedIdentity = z.object({
   vendor: AppliedValue.optional(), model: AppliedValue.optional(), os: AppliedValue.optional(),
-  kind: AppliedValue.optional().describe('A device type id. The device\'s own type (Asset kind) stays unknown: behaviour and scans read that one'),
+  kind: AppliedValue.optional().describe('A device type id, shown on the pages above a scan\'s guess. The stored type (Asset kind), which behaviour and scans read, never takes it'),
 }).describe('What the page shows of the device\'s maker, model, OS and type from an applying source, per field; a field left out shows what the sources observed. Matching, scans and the assistant never read it')
 /** A software name of the Devices search's software: suggestions, with the number of devices that run it. */
 export const SoftwareName = z.object({ name: z.string(), count: z.number().int().min(1).describe('Devices with a software line of this name') })

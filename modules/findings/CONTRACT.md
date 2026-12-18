@@ -147,6 +147,20 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   it back, also on a finding that rests on an entered version; the two are told apart by the newest `confirmed` event (Vedette's for
   the entry, `Finding.byEntry`), no column of their own. `TestMatch_EnteredVersionIsThePersonsWord`,
   `TestMatch_OwnConfirmOnEnteredVersionHolds`.
+- **M-3b A decision a reading stored is decided again when the current data positively says it does not apply** (`storedDecisionGone`,
+  `staledecision.go`). A finding whose range origin is `advisory` (the box's reading of the CVE's advisories) or `ai_read` (the AI's
+  reading of the vendor's statement) rests on a decision that is stored, not on the live catalogue: a reader that changed (migration
+  0014 drops the checks an older reader made) or a reading that no longer exists leaves it with nothing under it, and the closing gate
+  would hold it for ever. It closes as `data_corrected` (no new via), Vedette's close, with the note "The advisory reading it rested on
+  was made by an older reader and no longer says this version is affected. Nothing else here lists ...", on positive evidence only,
+  never on a nothing that may be transient (a feed that dropped the CVE for a pass, an AI reading in flight, an empty queue of checks):
+  the pass reads the CVE (`judged`, in the catalogue) and the line (`prodGoneNoLine` refuses), and either the distribution's fresh data
+  lists the CVE for no build of the device's release (gate cause `distro_unlisted`, so no question is asked) or the box's own reading of
+  the advisories settles the pair "not affected" now (`lineWords.settledNot`). A bare `no_proof`, a blocker, `community_only`,
+  `others_named`, and the rules that wait for a person (`line_after_fix`, `evidence_aged`) keep it held, as does a question still waiting
+  for a reading. It never closes `ai_confirmed`, `verified` `person` (a person's confirmation, their entry of the version, "I have
+  this"), a safe check's proof, a person's answer, or a finding that went away through an update, a removal or a person's correction.
+  A finding the live catalogue detects again takes its origin from the catalogue (the match). `TestStoredDecision_*`.
 - **M-3a Only the closing gate closes on data.** A finding the match no longer detects closes on data only when the closing gate,
   asked with what the steps of its pair state (`gateGoneOf`, `gateStepsOf`), proves the pair not affected (`version_moved` with the
   gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not

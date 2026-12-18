@@ -286,7 +286,7 @@ func lineDetection(a Asset, lines map[string]line, sw string, v Vuln, origin str
 func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, qs, old []Question,
 	existing []Finding, now time.Time) (dets map[string]Detection, keep []Question, said lineWords, err error) {
 	dets, personSaid := map[string]Detection{}, map[string]string{}
-	said = lineWords{person: personSaid, withdrawn: map[string]bool{}}
+	said = lineWords{person: personSaid, withdrawn: map[string]bool{}, settledNot: map[string]bool{}}
 	var shared []checkUnit
 	defer func() {
 		if err == nil {
@@ -328,6 +328,9 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 			continue
 		}
 		c, ok := checks[q.CheckKey]
+		if ok && c.Settled() && c.Verdict == VerdictNotAffected {
+			said.settledNot[k] = true // today's reading of the advisories says it is not affected (storedDecisionGone)
+		}
 		if ok && c.Settled() && c.Verdict == VerdictAffected {
 			if d, ok := lineDetection(a, lines, q.SoftwareID, v, RangeAdvisory, Evidence{Summary: advisoryNote(a, q, c), CheckedAt: now}); ok {
 				dets[k] = d
@@ -372,6 +375,9 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 type lineWords struct {
 	person    map[string]string
 	withdrawn map[string]bool
+	// settledNot holds the lines whose question the box's own reading of the CVE's advisories now settles "not affected": a stored
+	// decision of an older reading that called the version affected no longer stands (storedDecisionGone).
+	settledNot map[string]bool
 }
 
 // advisoryNote is the evidence of a finding the vendor's advisory decided: the release, the advisory's sentence and its page.

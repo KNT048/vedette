@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"syscall"
 )
 
@@ -67,11 +68,22 @@ func (o *Ops) netDir(rel string, create bool) (*os.Root, error) {
 
 // writeAtomicIn writes data as name in r through a temp file and a rename.
 func writeAtomicIn(r *os.Root, name string, data []byte, perm os.FileMode) error {
+	return writeAtomicAs(r, name, data, perm, -1, -1)
+}
+
+// writeAtomicAs is writeAtomicIn for a file that has an owner to keep: uid and gid (-1: leave as made) are set on the temp file
+// before it replaces name, so the new file never shows another owner or a wider mode.
+func writeAtomicAs(r *os.Root, name string, data []byte, perm os.FileMode, uid, gid int) error {
 	id, err := randomHex(8)
 	if err != nil {
 		return err
 	}
-	tmp := ".tmp-" + id
+	return writeAtomicVia(r, ".tmp-"+id, name, data, perm, uid, gid)
+}
+
+// writeAtomicVia is writeAtomicAs with the temp file at tmp, a path in r that may be in another directory than name (the rename
+// stays inside r, so it is as atomic as a rename in one directory).
+func writeAtomicVia(r *os.Root, tmp, name string, data []byte, perm os.FileMode, uid, gid int) error {
 	f, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return fmt.Errorf("ops: write %s: %w", name, err)
@@ -83,6 +95,11 @@ func writeAtomicIn(r *os.Root, name string, data []byte, perm os.FileMode) error
 			_ = r.Remove(tmp)
 		}
 	}()
+	if uid >= 0 || gid >= 0 {
+		if err := f.Chown(uid, gid); err != nil {
+			return fmt.Errorf("ops: write %s: %w", name, err)
+		}
+	}
 	if err := f.Chmod(perm); err != nil {
 		return fmt.Errorf("ops: write %s: %w", name, err)
 	}
@@ -99,9 +116,11 @@ func writeAtomicIn(r *os.Root, name string, data []byte, perm os.FileMode) error
 		return fmt.Errorf("ops: write %s: %w", name, err)
 	}
 	ok = true
-	if d, err := r.Open("."); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
+	for _, dir := range []string{".", path.Dir(name)} {
+		if d, err := r.Open(dir); err == nil {
+			_ = d.Sync()
+			_ = d.Close()
+		}
 	}
 	return nil
 }

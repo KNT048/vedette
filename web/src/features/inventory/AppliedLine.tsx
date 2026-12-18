@@ -25,7 +25,7 @@ export const firstApplied = (a: AppliedIdentity | undefined) => a?.vendor ?? a?.
 /** The muted "not confirmed" after an applied value in a list, "From its <source>" on hover. */
 export function NotConfirmed({ v }: { v: AppliedValue }) {
   const { t } = useTranslation('inventory')
-  return <span className="text-caption text-faint" title={t('applied.markerTitle', { source: appliedSourceWords(t, v) })}>{t('applied.marker')}</span>
+  return <span className="whitespace-nowrap text-caption text-faint" title={t('applied.markerTitle', { source: appliedSourceWords(t, v) })}>{t('applied.marker')}</span>
 }
 
 /** A value of the device's identity an applying source gave (INV-67): "<value> · from its <source>, not confirmed", one line, with Not this

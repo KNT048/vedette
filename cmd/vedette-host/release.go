@@ -13,7 +13,7 @@ import (
 
 // vedette-host -release-network: the one-shot the package's prerm runs after it stopped the unit on remove (never on upgrade): the
 // host puts back what it changed for the SPAN card (its own systemd-networkd file, NetworkManager profile and companion file, udev
-// rule) and keeps its intent and consent, so a reinstall that keeps its data sets the card again. Best effort, bounded, and it
+// rule, and the stanzas an ifupdown take-over commented out, with ifup) and keeps its intent and consent, so a reinstall that keeps its data sets the card again. Best effort, bounded, and it
 // always ends with exit 0: a package removal must never fail because of it. Whatever it could not do is on the one line it prints.
 
 const releaseNetworkTimeout = 30 * time.Second
@@ -53,6 +53,10 @@ func runReleaseNetwork(ctx context.Context, confPath, stateDir, auditLog string,
 	}
 	if err := sys.ReleaseNetwork(ctx); err != nil {
 		say("done with errors: " + err.Error())
+		return nil
+	}
+	if sys.NetworkKept() {
+		say("done: the SPAN card's settings are kept for a reinstall (an ifupdown take-over was put back)")
 		return nil
 	}
 	say("done")

@@ -549,3 +549,9 @@ func checkVerdictOf(d Decision, url string) (v advisoryVerdict, ok bool) {
 	}
 	return advisoryVerdict{}, false
 }
+
+// gateStaleDecision is the gate's answer for a finding that rested only on a decision a reading stored and that no reading supports
+// now (storedDecisionGone, staledecision.go): the pair is not affected, through the data (data_corrected).
+func gateStaleDecision(device string, f Finding) gateGone {
+	return gateGone{device: device, line: f.SoftwareID, cve: f.CVE, via: string(ViaDataCorrected), would: gateWouldNotAffected}
+}

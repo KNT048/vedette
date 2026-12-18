@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/apierr"
@@ -579,11 +580,16 @@ const NoDevice = " (no device)"
 type NameFacts struct {
 	UserName string // the name a person gave the device in Vedette
 	Hostname string
+	MAC      string // the device's own MAC (inv_asset.mac): a host name that holds it is a factory name (FactoryName)
 	// Vendor and Model are the device's current maker and model. CardVendor says the maker is only the one of its network card: the
 	// IEEE prefix of its MAC, which a network scan and the passive sensor report (CardVendor). That names who made the card, not what
 	// the device is: an ESXi host on an HPE server card, a firewall and a switch of one maker.
 	Vendor, Model string
 	CardVendor    bool
+	// AppliedVendor and AppliedModel are what the device pages show from an applying source, not confirmed (INV-67: Recog, the AI);
+	// set by the pages only (Device.Name of a DevicesPage row), "" for every other reader, which names a device from what the sources
+	// observed. An applied maker takes a card maker's place when it is another company; an applied model fills a missing model.
+	AppliedVendor, AppliedModel string
 	// OS is the operating system or firmware the device states, or that an agent, SNMP or a person's correction gives (NamingOS):
 	// never a network scan's fingerprint guess, never the OS row a person declared.
 	OS      string
@@ -592,18 +598,23 @@ type NameFacts struct {
 	Product string // the first software a device added by hand runs
 }
 
-// DisplayName is the one naming rule of every page and module (web/src/features/inventory/nameOf.ts is the same): the name a person
-// gave the device in Vedette whenever it is set; then the host name (a name typed when the device was added by hand is one); then a
-// device added by hand is named after its first product, with NoDevice when it has no IP either; any other device after its make
-// and model, unless the maker is only its network card's and no model is known; then the product of the OS or firmware it states
-// (OSProduct: "VMware ESXi"); then "<card maker> device" (MakerDevice); then its IP. "" when none of these is known: the caller adds
-// the kind, the IP placeholder or the id.
+// DisplayName is the one naming rule of every page and module (web/src/features/inventory/nameOf.ts is the same, INV-26). In order:
+// the name a person gave the device in Vedette; its host name, unless it is a factory name (FactoryName: it holds the device's own
+// MAC); a device added by hand is named after its first product, with NoDevice when it has no IP either; its maker and model when the
+// maker is not only its network card's, a model with no maker, or a stated maker alone (an applied maker of another company in the
+// card maker's place and an applied model filling a missing one, on the pages only); the factory host name; the card maker with
+// the model; the product of the OS or firmware it states (OSProduct: "VMware ESXi"); "<maker> device" (MakerDevice: an applied
+// maker alone, or the card's); its IP. A model that starts with its maker's first word is shown alone ("Brother" and "Brother
+// DCP-T720DW" give "Brother DCP-T720DW", MakerModel). "" when none of these is known: the caller adds the kind, the IP placeholder or
+// the id.
 func DisplayName(f NameFacts) string {
 	if n := strings.TrimSpace(f.UserName); n != "" {
 		return n
 	}
-	if h := strings.TrimSpace(f.Hostname); h != "" {
-		return h
+	host := strings.TrimSpace(f.Hostname)
+	factory := host != "" && FactoryName(host, f.MAC)
+	if host != "" && !factory {
+		return host
 	}
 	hasIP := f.IP != "" && f.IP != noIP
 	if p := strings.TrimSpace(f.Product); f.Origin == "manual" && p != "" {
@@ -612,9 +623,16 @@ func DisplayName(f NameFacts) string {
 		}
 		return p + NoDevice
 	}
-	vendor, model := strings.TrimSpace(f.Vendor), strings.TrimSpace(f.Model)
-	if model != "" || vendor != "" && !f.CardVendor {
-		return strings.TrimSpace(vendor + " " + model)
+	vendor, model, card, applied := namedMaker(f)
+	switch {
+	case model != "" && (vendor == "" || !card):
+		return MakerModel(vendor, model)
+	case model == "" && vendor != "" && !card && !applied:
+		return vendor
+	case factory:
+		return host
+	case model != "":
+		return MakerModel(vendor, model)
 	}
 	if os := OSProduct(f.OS); os != "" {
 		return os
@@ -626,6 +644,76 @@ func DisplayName(f NameFacts) string {
 		return f.IP
 	}
 	return ""
+}
+
+// namedMaker is the maker and model DisplayName reads: the observed ones, with an applied maker in the place of a card maker of
+// another company (or of none) and an applied model filling a missing one. card: the maker is only the network card's; applied: the
+// maker is the applied one.
+func namedMaker(f NameFacts) (vendor, model string, card, applied bool) {
+	vendor, model, card = strings.TrimSpace(f.Vendor), strings.TrimSpace(f.Model), f.CardVendor
+	if model == "" {
+		model = strings.TrimSpace(f.AppliedModel)
+	}
+	if av := strings.TrimSpace(f.AppliedVendor); av != "" && (vendor == "" || card && !SameMaker(av, vendor)) {
+		return av, model, false, true
+	}
+	return vendor, model, card && vendor != "", false
+}
+
+// SameMaker says two maker names are one company: their first words are the same, case and punctuation aside ("Grandstream" and
+// "Grandstream Networks", "Apple" and "Apple, Inc."; "Brother" and "Chongqing Fugui Electronics" are two).
+func SameMaker(a, b string) bool {
+	fa, fb := firstWord(a), firstWord(b)
+	return fa != "" && strings.EqualFold(fa, fb)
+}
+
+// firstWord is the first word of s with only its letters and digits ("Apple," is "Apple"); "" when s has none.
+func firstWord(s string) string {
+	f := strings.Fields(s)
+	if len(f) == 0 {
+		return ""
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return -1
+	}, f[0])
+}
+
+// MakerModel is a maker and model as one name: the model alone when it starts with the maker's first word ("Brother" and "Brother
+// DCP-T720DW" give "Brother DCP-T720DW"), else the two joined; either may be "".
+func MakerModel(vendor, model string) string {
+	switch {
+	case model == "":
+		return vendor
+	case vendor == "" || SameMaker(vendor, model):
+		return model
+	}
+	return vendor + " " + model
+}
+
+// FactoryName says a host name is a factory default that names no machine a person would know: its letters and digits (case aside)
+// hold the device's own MAC, all 12 hex digits or the last 6 (Brother "BRW" and "BRN" with the MAC, HP "NPI" with its last 6, Espressif
+// "ESP_" with its last 6, Shelly, Tasmota). A name that holds another device's MAC, or a MAC that is not 12 hex digits, is no factory
+// name.
+func FactoryName(host, mac string) bool {
+	var hex strings.Builder
+	for _, r := range strings.ToLower(mac) {
+		if r >= '0' && r <= '9' || r >= 'a' && r <= 'f' {
+			hex.WriteRune(r)
+		}
+	}
+	if hex.Len() != 12 {
+		return false
+	}
+	var name strings.Builder
+	for _, r := range strings.ToLower(host) {
+		if r >= '0' && r <= '9' || r >= 'a' && r <= 'z' {
+			name.WriteRune(r)
+		}
+	}
+	return strings.Contains(name.String(), hex.String()[6:])
 }
 
 // MakerDevice ends the name of a device known only by the maker of its network card ("Fortinet device").
@@ -679,7 +767,8 @@ func (r DeviceRef) NameOrHost() *string { return nameOrHost(r.UserName, r.Hostna
 // NameOrHost is AssetCore.NameOrHost of a KindDevice.
 func (k KindDevice) NameOrHost() *string { return nameOrHost(k.UserName, k.Hostname) }
 
-// Name is DisplayName of a listed device; its software is sorted by display name, like firstSoftware (what it runs).
+// Name is DisplayName of a listed device; its software is sorted by display name, like firstSoftware (what it runs). A row of the
+// pages (ShownApplied set) is named from the maker and model the page shows; every other reader's row has none.
 func (d Device) Name() string {
 	product := ""
 	if run := d.Running(); len(run) > 0 {
@@ -694,8 +783,17 @@ func (d Device) Name() string {
 	if d.OS != nil {
 		os = NamingOS(d.OS.Value, d.OS.Source, d.OS.Basis)
 	}
-	return DisplayName(NameFacts{UserName: deref(d.UserName), Hostname: deref(d.Hostname), Vendor: vendor, Model: model, CardVendor: card, OS: os, IP: d.IP,
-		Origin: d.Origin, Product: product})
+	f := NameFacts{UserName: deref(d.UserName), Hostname: deref(d.Hostname), MAC: deref(d.MAC), Vendor: vendor, Model: model, CardVendor: card, OS: os, IP: d.IP,
+		Origin: d.Origin, Product: product}
+	if a := d.ShownApplied; a != nil { // a row of the pages (DevicesPage): the maker and model the page shows (INV-26, INV-67)
+		if a.Vendor != nil {
+			f.AppliedVendor = a.Vendor.Value
+		}
+		if a.Model != nil {
+			f.AppliedModel = a.Model.Value
+		}
+	}
+	return DisplayName(f)
 }
 
 // firstSoftware selects the display name of a device's first software, in the order the pages list it; never an nmap
@@ -720,7 +818,7 @@ func scanName(sc interface{ Scan(...any) error }, extra ...any) (string, error) 
 	if osName.Valid {
 		os = NamingOS(osName.String, osSrc.String, osBasis(osName.String, osSrc.String, mac.String))
 	}
-	return DisplayName(NameFacts{UserName: name.String, Hostname: host.String, Vendor: vendor.String, Model: model.String, CardVendor: CardVendor(vendorSrc.String),
+	return DisplayName(NameFacts{UserName: name.String, Hostname: host.String, MAC: mac.String, Vendor: vendor.String, Model: model.String, CardVendor: CardVendor(vendorSrc.String),
 		OS: os, IP: ip.String, Origin: origin, Product: product.String}), nil
 }
 

@@ -242,6 +242,7 @@ type Ops struct {
 	spanHealing   atomic.Bool
 	spanOS        atomic.Pointer[api.NetSpanOS]
 	spanBadLogged atomic.Bool
+	networkKept   atomic.Bool // ReleaseNetwork found the keep-network marker and kept the host's own files
 	spanContested atomic.Bool // the flap guard stopped the upkeep in this process (the intent file could not keep it)
 	// The owners of the SPAN card (netown.go, netowner.go, netroles.go): spanOwner is the tool the last look named; mgmtSeeded (under
 	// spanMu) says the list of management cards was refreshed once in this process; startedAt is when Start ran; nmMemo and
@@ -252,6 +253,8 @@ type Ops struct {
 	nmMemo     nmCache
 	roleMemo   roleCache
 	netOwnBad  atomic.Bool
+	// ifupFault is a test hook: it fails the named step of an ifupdown take-over (netifupdown.go). Production leaves it nil.
+	ifupFault func(step string) error
 
 	bkMu sync.Mutex // guards backups/index.json
 	exMu sync.Mutex // guards exports/index.json
@@ -546,6 +549,7 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	o.recoverNet(ctx)
 	o.startedAt = o.d.Now()
 	o.decideNetOwn(ctx) // the consent step: before the SPAN upkeep and before adoptHostPackage writes versions.json
+	o.recoverTaken(ctx) // a take-over of an ifupdown stanza the last run died in the middle of: put back before any look
 	go o.spanLoop(lctx) // keeps the SPAN file in step with the chosen card; never delays READY
 	o.reconcileAtStart(ctx, hpReady)
 	o.sweepBackups()

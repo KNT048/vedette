@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Label } from '@/components/ui/input'
 import { useDevicesWhere } from '@/features/inventory/api'
 import { AddDialog } from '@/features/inventory/AddDialog'
-import { nameOf } from '@/features/inventory/nameOf'
+import { observedName } from '@/features/inventory/nameOf'
 import type { DeviceRow } from '@/features/inventory/types'
 import { kindLabel } from '@/lib/deviceTypes'
 import { errorText } from '@/lib/errorText'
@@ -29,7 +29,7 @@ const MAX_CHECK = 64
 const PAUSED = new Set(['address_doubt', 'agent_address'])
 /** An inclusion follows the device when the box knows it by more than its address: its MAC, or an agent. */
 const follows = (d: DeviceRow) => !!d.mac || d.sources.some((s) => s === 'osquery' || s === 'wazuh')
-const nameOfRow = (d: DeviceRow) => nameOf(d, kindLabel(d.kind))
+const nameOfRow = (d: DeviceRow) => observedName(d, kindLabel(d.kind))
 
 export function PolicyDevices({ disabled }: { disabled: boolean }) {
   const { t } = useTranslation('scanning')

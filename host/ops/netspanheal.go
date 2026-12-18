@@ -371,7 +371,7 @@ func (o *Ops) cleanPrev(ctx context.Context, own *netOwn, mac string) bool {
 	wctx, cancel := context.WithTimeout(ctx, spanHealTimeout)
 	defer cancel()
 	sf, _ := o.readSpanNetwork()
-	if f := o.removeKind(wctx, ow.Prev, mac, sf); f != nil {
+	if f := o.removeKind(wctx, ow.Prev, mac, sf, own); f != nil {
 		o.log.WarnContext(ctx, "could not remove the files of the SPAN card's earlier owner", "owner", ow.Prev, "why", f.Why)
 		ow.Verified = 0
 		return true
@@ -462,7 +462,7 @@ func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card
 		}
 	}
 	if f == nil {
-		f = o.spanChange(wctx, kind, card, span.MAC, need.SF, need.Need)
+		f = o.spanChange(wctx, kind, card, span.MAC, need.SF, need, own)
 	}
 	in.Writes = append(slices.DeleteFunc(slices.Clone(in.Writes), func(w time.Time) bool { return now.Sub(w) >= spanFlapWindow }), now)
 	if len(in.Writes) > spanIntentTimes {

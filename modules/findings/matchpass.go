@@ -25,6 +25,7 @@ type MatchScope struct {
 	keys    map[string]bool // productid.NormKey of vendor and product
 	prefix  []identity      // aliases that match every product starting with them
 	windows bool            // a Windows release row: every Microsoft Windows product
+	winRels map[string]bool // the NVD product names of the devices' Windows releases ("windows_11_23h2")
 	records map[string]bool // the lines' names as a CVE record writes them (recordIdentity)
 	fw      scopeNames      // the devices' own firmware lines (firmware.go): the products their models name, whatever grammar a list writes them in
 	devices bool            // the scope is the match of one or more devices, even ones whose lines name no product
@@ -53,8 +54,12 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 		}
 		for _, s := range deviceSoftware(a) {
 			in := swInfoOn(s, a)
-			if _, win := winDevice(in); win {
+			if wd, win := winDevice(in); win {
 				sc.windows = true
+				if sc.winRels == nil {
+					sc.winRels = map[string]bool{}
+				}
+				sc.winRels[wd.rel.Product] = true
 			}
 			if in.hasCPE {
 				v, _ := in.cpe.Vendor.Literal()
@@ -84,7 +89,13 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 // Keep says whether a catalogue range names a product of the scope: vendor and product as the matcher reads the range (a CPE's
 // names, or a CVE record's product key as the catalogue resolves it, feeds' MatchName); record says the range is a CVE record's
 // without a CPE, which also reaches a line by the names a record writes (recordIdentity).
-func (sc MatchScope) Keep(vendor, product string, record bool) bool {
+func (sc MatchScope) Keep(vendor, product string, record bool) bool { return sc.keep(vendor, product, record, false) }
+
+// KeepOld is Keep for the older CVEs feeds keeps for the devices' software (feeds old tier): the Windows rows are kept only for the
+// releases the devices run, not for every Windows product.
+func (sc MatchScope) KeepOld(vendor, product string, record bool) bool { return sc.keep(vendor, product, record, true) }
+
+func (sc MatchScope) keep(vendor, product string, record, narrow bool) bool {
 	if sc.fw.keeps(vendor, product) {
 		return true
 	}
@@ -95,7 +106,10 @@ func (sc MatchScope) Keep(vendor, product string, record bool) bool {
 	if record && sc.records[productid.NormKey(v, p)] {
 		return true
 	}
-	if sc.keys[productid.NormKey(v, p)] || sc.windows && v == "microsoft" && strings.HasPrefix(p, "windows") {
+	if sc.keys[productid.NormKey(v, p)] {
+		return true
+	}
+	if sc.windows && v == "microsoft" && strings.HasPrefix(p, "windows") && (!narrow || sc.winRels[p]) {
 		return true
 	}
 	for _, id := range sc.prefix {
@@ -104,6 +118,32 @@ func (sc MatchScope) Keep(vendor, product string, record bool) bool {
 		}
 	}
 	return false
+}
+
+// Products are the names of the products the scope's devices run, one string each and sorted: a catalogue product (its key), a name a CVE
+// record writes, a Windows release, a firmware line's model, an alias that matches a prefix. Never a distribution's package. feeds reads
+// the first fill of the older CVEs for them (Reach.Products).
+func (sc MatchScope) Products() []string {
+	var out []string
+	for k := range sc.keys {
+		out = append(out, k)
+	}
+	for k := range sc.records {
+		out = append(out, "record:"+k)
+	}
+	for p := range sc.winRels {
+		out = append(out, "windows:"+p)
+	}
+	for _, id := range sc.prefix {
+		out = append(out, "prefix:"+productid.NormKey(id.vendor, id.product))
+	}
+	for maker, m := range sc.fw {
+		for tok := range m.models {
+			out = append(out, "firmware:"+maker+":"+tok)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // PinnedOnly says the scope is pinned CVEs alone, of no device (NewMatchScope(nil, pinned)): a reader of a few CVEs' entries. A device

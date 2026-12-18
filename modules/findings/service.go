@@ -54,6 +54,9 @@ type ServiceConfig struct {
 	// itself plans with (scan Pack.ForCVE), never the nuclei-templates feed flag, which is off on an offline box and lists
 	// templates the pack does not ship. The Feeds port's KevInfo.HasTemplate is the same answer. nil: Vuln.HasTemplate as given.
 	SafeCheck func(cve string) bool
+	// Reached receives what a pass that counted every device read (Reach): feeds keeps, for the devices' software, the older CVEs it
+	// names (feeds old tier). nil: nobody reads it.
+	Reached func(Reach)
 	// Urgency is what the urgency pass rates findings with (UrgencySources); a nil Facts: the pass does not run.
 	Urgency UrgencySources
 	// Checker reads a possible CVE's references and asks the AI (possiblecheck.go); nil: no check of possible findings (the AI module

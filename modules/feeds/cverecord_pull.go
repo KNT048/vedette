@@ -499,7 +499,7 @@ func (s *Service) storeRecords(ctx context.Context, run *recordRun, recs []CVERe
 			stale = true
 			return nil
 		}
-		k, err := recordKeepOf(ctx, tx, now, pinned)
+		k, err := s.recordKeepOf(ctx, tx, now, pinned)
 		if err != nil {
 			return err
 		}
@@ -578,6 +578,8 @@ func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time
 	case cur == nil || recordCursorFeed(cur.URL) != run.src.URL || now.Sub(cur.Until) > recordArchiveKeep:
 		day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
 		return s.recordsWhole(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeFill, From: day, To: day, Until: day}, now)
+	case cur.Mode == modeFill && s.oldTierWaits(ctx):
+		return nil // a fill of the old tier reads the list once a pass has counted every device: until then its records would be left out
 	case cur.Mode == modeFill:
 		c := *cur
 		if now.Sub(c.From) > recordArchiveKeep { // that day's archive is gone: a newer one
@@ -597,6 +599,9 @@ func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time
 		return s.recordsWhole(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeFill, From: day, To: day, Until: cur.Until}, now)
 	}
 	if started, err := s.recordsEveryAge(ctx, run, *cur, w, now); started || err != nil {
+		return err
+	}
+	if started, err := s.recordsOldTier(ctx, run, *cur, now); started || err != nil {
 		return err
 	}
 	if started, err := s.recordsOwn(ctx, run, *cur, now); started || err != nil {
@@ -659,6 +664,25 @@ func (s *Service) recordsEveryAge(ctx context.Context, run *recordRun, cur recen
 	}
 	day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
 	run.notes = append(run.notes, "CVEs of every age are reported: reading the whole list again to keep the older records.")
+	return true, s.recordsWhole(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeFill, From: day, To: day, Until: cur.Until}, now)
+}
+
+// recordsOldTier starts the fill of the old tier (oldtier.go): a read of the CVE Program's whole list that stores the older records of
+// the products the devices run (recordKeep.old), when oldTierOwed says so. Only once the whole list is read (an unfinished read goes on as
+// it is). Its end moves the fill to its second phase, NVD's copy. started: this pull is that read.
+func (s *Service) recordsOldTier(ctx context.Context, run *recordRun, cur recentCursor, now time.Time) (started bool, err error) {
+	if cur.Mode != modeDone || cur.URL != recordCursorURL(run.src.URL) {
+		return false, nil
+	}
+	owed, err := s.oldTierOwed(ctx, now)
+	if err != nil || !owed {
+		return false, err
+	}
+	if err := s.startOldTier(ctx, now); err != nil {
+		return false, err
+	}
+	day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
+	run.notes = append(run.notes, "Older CVEs of the software your devices run are reported: reading the whole list again to keep their records.")
 	return true, s.recordsWhole(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeFill, From: day, To: day, Until: cur.Until}, now)
 }
 
@@ -728,7 +752,10 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 	if err := s.stampNotInList(ctx, run, midnight, now); err != nil {
 		return err
 	}
-	return s.saveRecordCursor(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: midnight, To: time.Time{}, Until: until})
+	if err := s.saveRecordCursor(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: midnight, To: time.Time{}, Until: until}); err != nil {
+		return err
+	}
+	return s.oldTierRecordsDone(ctx) // a fill of the old tier reads NVD's copy next
 }
 
 // stampNotInList stamps the kept CVEs a complete read of the whole list did not hold (an id the CVE Program never published, or one a
@@ -946,7 +973,7 @@ func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, 
 	if err != nil {
 		return err
 	}
-	k, err := recordKeepOf(ctx, s.DB.Reader(), now, pinned)
+	k, err := s.recordKeepOf(ctx, s.DB.Reader(), now, pinned)
 	if err != nil {
 		return err
 	}
@@ -1126,7 +1153,7 @@ func (s *Service) recordsChanges(ctx context.Context, run *recordRun, cur recent
 	if err != nil {
 		return err
 	}
-	k, err := recordKeepOf(ctx, s.DB.Reader(), now, pinned)
+	k, err := s.recordKeepOf(ctx, s.DB.Reader(), now, pinned)
 	if err != nil {
 		return err
 	}

@@ -44,6 +44,7 @@ func feedsService(d deps) (*feeds.Service, error) {
 	}
 	db := d.DB
 	fd.Pins = func(ctx context.Context) ([]string, error) { return findings.PinnedCVEs(ctx, db) } // the catalogue keeps a finding's CVE
+	fd.Reach = oldReachHoldOf(db).read // the older CVEs of the software the devices run (feeds old tier)
 	// the CVEs this network's intrusion alerts named: the reporting window keeps them for 12 months after the latest alert
 	fd.Attacked = func(ctx context.Context, since time.Time) ([]feeds.AttackSeen, error) {
 		if d.Reg != nil && !d.Reg.Enabled(idsmodule.ModuleID) {

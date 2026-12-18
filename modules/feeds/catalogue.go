@@ -48,6 +48,8 @@ type retention struct {
 	// gapsOnly: only a CVE that has no NVD record yet, is on no exploited list and is not rejected is written (the load from NVD's copy
 	// on GitHub never replaces a record the box asked NVD's API for).
 	gapsOnly bool
+	// old admits the older records of the devices' software (the old tier, oldtier.go); set by the pull from Deps.Reach, zero admits none.
+	old oldAdmit
 }
 
 // retentionOf reads the window and the keep set inside tx (one read per page: a list entry or signal stored meanwhile counts from the
@@ -57,7 +59,7 @@ func retentionOf(ctx context.Context, tx *sql.Tx, now time.Time, pinned []string
 	if err != nil {
 		return retention{}, err
 	}
-	keep, err := stringSet(ctx, tx, w.keptSQL())
+	keep, err := stringSet(ctx, tx, w.keptSQL()+` UNION SELECT cve FROM feeds_cve_old`) // the tier's CVEs are kept: a change of one is stored
 	if err != nil {
 		return retention{}, err
 	}
@@ -68,7 +70,7 @@ func retentionOf(ctx context.Context, tx *sql.Tx, now time.Time, pinned []string
 }
 
 func (r retention) keeps(rec NVDRecord) bool {
-	return r.all || r.keep[rec.CVE] || (r.everyAge || !rec.Published.Before(r.cutoff)) && !strings.EqualFold(rec.Status, "Rejected")
+	return r.all || r.keep[rec.CVE] || (r.everyAge || !rec.Published.Before(r.cutoff)) && !strings.EqualFold(rec.Status, "Rejected") || r.old.nvd(rec)
 }
 
 // nvdWrite is what writeNVDRecords did.
@@ -208,6 +210,11 @@ VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
 		if _, err := upCVE.ExecContext(ctx, r.CVE, tsOrNull(r.Published), tsOrNull(r.LastModified), r.Status, stamp, r.Description, string(cwe), stamp); err != nil {
 			return out, fmt.Errorf("feeds: catalogue %s: %w", r.CVE, err)
 		}
+		if !rejected && !ret.keep[r.CVE] && ret.old.outside(r.Published) && ret.old.nvd(r) { // kept only for the devices' software
+			if err := touchOld(ctx, tx, r.CVE, now); err != nil {
+				return out, err
+			}
+		}
 		if _, err := delMetric.ExecContext(ctx, r.CVE); err != nil {
 			return out, fmt.Errorf("feeds: catalogue %s: %w", r.CVE, err)
 		}
@@ -337,6 +344,12 @@ func sameNVDRanges(ctx context.Context, tx queryer, r NVDRecord) (bool, error) {
 // a finding, its history or a report; it does not put the CVE inside the window (Store.OutsideWindow). It also drops the EPSS history
 // older than epssHistKeep days and of CVEs no list or signal names.
 func pruneCatalogue(ctx context.Context, tx *sql.Tx, now time.Time, pinned []string) error {
+	return pruneCatalogueTier(ctx, tx, now, pinned, pruneReach{})
+}
+
+// pruneCatalogueTier is pruneCatalogue with the old tier (oldtier.go): the CVEs a pass counted in the last oldReachGrace stay, and
+// while no pass has counted every device since the box started nothing outside the window is dropped.
+func pruneCatalogueTier(ctx context.Context, tx *sql.Tx, now time.Time, pinned []string, reach pruneReach) error {
 	w, err := windowOf(ctx, tx, now)
 	if err != nil {
 		return err
@@ -352,9 +365,20 @@ func pruneCatalogue(ctx context.Context, tx *sql.Tx, now time.Time, pinned []str
 	if err != nil {
 		return fmt.Errorf("feeds: prune catalogue: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve WHERE (nvd_status = 'Rejected' OR ?1 = 0 AND (published IS NULL OR published < ?2))
-AND cve NOT IN (SELECT value FROM json_each(?3))`, boolInt(w.EveryAge), store.FormatTS(w.Cutoff), string(held)); err != nil {
+	if err := pruneOldTier(ctx, tx, w, now, string(held), reach); err != nil {
+		return err
+	}
+	// a CVE the tier holds (reached by a pass within oldReachGrace, published within the floor) stays; while the box has not yet had a
+	// pass count every device, nothing outside the window goes
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve WHERE (nvd_status = 'Rejected' OR ?1 = 0 AND ?4 = 1 AND (published IS NULL OR published < ?2))
+AND cve NOT IN (SELECT value FROM json_each(?3))
+AND (nvd_status = 'Rejected' OR NOT EXISTS (SELECT 1 FROM feeds_cve_old o WHERE o.cve = feeds_cve.cve AND o.last_reached >= ?5 AND feeds_cve.published >= ?6))`,
+		boolInt(w.EveryAge), store.FormatTS(w.Cutoff), string(held), boolInt(!reach.tier || reach.ok),
+		store.FormatTS(now.Add(-oldReachGrace)), store.FormatTS(now.AddDate(-oldFloorYears, 0, 0))); err != nil {
 		return fmt.Errorf("feeds: prune catalogue: %w", err)
+	}
+	if err := trimOldTier(ctx, tx, string(held), reach); err != nil {
+		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_epss_hist WHERE day < ? OR cve NOT IN (SELECT cve FROM feeds_kev UNION SELECT cve FROM feeds_signal)`,
 		now.UTC().AddDate(0, 0, -epssHistKeep).Format(time.DateOnly)); err != nil {

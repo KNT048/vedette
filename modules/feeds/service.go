@@ -95,6 +95,11 @@ type Deps struct {
 	// Pins lists the CVEs an open finding references: the catalogue keeps them whatever their age (the retention rule). nil: none.
 	// They are only kept, never asked of a source by id.
 	Pins func(ctx context.Context) ([]string, error)
+	// Reach says what the last pass of the match over every device read (the CVEs of its match set, the products the devices run and
+	// whether a product is one): the catalogue keeps, for a week after a pass counted it, an older CVE of those products, and reads the
+	// CVE Program's and NVD's whole lists once to load them (the old tier, oldtier.go). ok is false until a pass counted every device
+	// since the box started. nil: no old tier (tests, a box without findings).
+	Reach func(ctx context.Context) (Reach, bool, error)
 	// Attacked lists the CVEs this box's intrusion alerts named since a time, with their first and latest alert (the ids module's
 	// alerts, through wiring): the reporting window keeps such a CVE for 12 months after its latest alert (SignalAttackedHere). nil:
 	// none (no intrusion detection).
@@ -237,7 +242,16 @@ func (s *Service) maintain(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return pruneCatalogue(ctx, tx, now, pinned) })
+	return s.prune(ctx, now, pinned)
+}
+
+// prune is the retention rule with the old tier: Deps.Reach says which older CVEs a pass counted.
+func (s *Service) prune(ctx context.Context, now time.Time, pinned []string) error {
+	reach, err := s.pruneReachOf(ctx)
+	if err != nil {
+		return err
+	}
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return pruneCatalogueTier(ctx, tx, now, pinned, reach) })
 }
 
 func (s *Service) now() time.Time { return s.Clock().UTC() }

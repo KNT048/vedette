@@ -806,7 +806,8 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: %w", err))...)
 	}
-	win, err := s.matchSet(ctx, NewMatchScope(assets, pinned), "")
+	scope := NewMatchScope(assets, pinned)
+	win, err := s.matchSet(ctx, scope, "")
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: reading the catalogue: %w", err))...)
 	}
@@ -894,11 +895,14 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
 		if missing := s.covers.pass(covered, s.now().UTC(), win.aside, in.shadow); len(missing) > 0 {
 			s.cfg.Log.WarnContext(ctx, "findings: the pass could not count every device; the last complete coverage stands", "devices", missing)
-		} else if err := s.storeCoverage(ctx); err != nil { // counts only: the pass's writes stand
-			if ctx.Err() != nil {
-				return res, ctx.Err()
+		} else {
+			s.reached(scope, vulns) // every device counted: feeds may keep the older CVEs these devices' software names
+			if err := s.storeCoverage(ctx); err != nil { // counts only: the pass's writes stand
+				if ctx.Err() != nil {
+					return res, ctx.Err()
+				}
+				failed = append(failed, err)
 			}
-			failed = append(failed, err)
 		}
 	}
 	orphans, err := s.orphanAssets(ctx, live)

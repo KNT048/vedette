@@ -55,7 +55,17 @@ const (
 // DeviceStatusCounts is Overview.devices.by_status: devices by their badge.
 type DeviceStatusCounts struct {
 	StatusCounts
-	Possible int `json:"possible"` // devices whose only open items are possible CVEs
+	Possible    int `json:"possible"`     // devices whose only open items are possible CVEs
+	Checking    int `json:"checking"`     // devices whose match has not finished
+	CannotCheck int `json:"cannot_check"` // devices matched with nothing that has a version to match
+}
+
+// DeviceCheckCounts is Overview.devices.check: the approved devices that are not ignored, by their check state; the four add up to them.
+type DeviceCheckCounts struct {
+	Checked     int `json:"checked"`
+	Checking    int `json:"checking"`
+	CannotCheck int `json:"cannot_check"` // not muted
+	Muted       int `json:"muted"`
 }
 
 // HeldCount is one cause of Overview.held: the open findings the closing gate holds open for it (the data no longer detects them, and
@@ -112,6 +122,7 @@ type Overview struct {
 		Total    int                `json:"total"`
 		NotAdded int                `json:"not_added"`
 		ByStatus DeviceStatusCounts `json:"by_status"`
+		Check    DeviceCheckCounts  `json:"check"`
 		// Affected: devices with an open finding by their most urgent status, the Vedette box included like any device.
 		Affected StatusCounts `json:"affected"`
 	} `json:"devices"`

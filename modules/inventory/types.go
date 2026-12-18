@@ -147,16 +147,28 @@ const (
 	RiskCriticalEdge  = "critical_edge"
 	RiskUpdate        = "update_recommended"
 	RiskPossible      = "possible"
+	RiskChecking      = "checking"
+	RiskCannotCheck   = "cannot_check"
 	RiskNone          = "none"
 )
 
 // RiskLevels are the words of the badge filter, most urgent first.
-var RiskLevels = []string{RiskUnderAttack, RiskExploited, RiskPublicExploit, RiskCriticalEdge, RiskUpdate, RiskPossible, RiskNone}
+var RiskLevels = []string{RiskChecking, RiskUnderAttack, RiskExploited, RiskPublicExploit, RiskCriticalEdge, RiskUpdate, RiskPossible, RiskCannotCheck, RiskNone}
 
 // Risk is the badge of a device in every list (contract.ts DeviceBadge): nil when it has none.
 type Risk struct {
 	Code  string `json:"code"`  // one of RiskLevels but none
 	Count int    `json:"count"` // open findings at that status; for possible the CVEs Vedette cannot decide
+}
+
+// DeviceCheck is where a device stands (contract.ts DeviceCheck), derived when read: nil for the box itself, a device not yet added
+// and while findings is off.
+type DeviceCheck struct {
+	State     string  `json:"state"` // checking, checked, cannot_check, waiting_data
+	CheckedAt *string `json:"checked_at"`
+	Late      bool    `json:"late"`
+	Muted     bool    `json:"muted"`
+	Reason    *string `json:"reason"` // cannot_check only: version_unknown or nothing_known
 }
 
 // riskWords is the badge's text, as the pages show it (web common deviceStatus; also the CSV's risk column): "2 exploited",
@@ -184,6 +196,10 @@ func riskWords(r *Risk) string {
 		return "No known exploit"
 	case RiskPossible:
 		return plural("maybe affected", "maybe affected")
+	case RiskChecking:
+		return "Checking"
+	case RiskCannotCheck:
+		return "Can't check yet"
 	}
 	return ""
 }
@@ -320,13 +336,14 @@ type Summary struct {
 // Device is a row of the device list (contract.ts DeviceRow).
 type Device struct {
 	AssetCore
-	Software      []Software  `json:"software"`
-	Suspicious    bool        `json:"suspicious"`
-	FindingsCount int         `json:"findings_count"`
-	Risk          *Risk       `json:"risk"` // the device's risk marker, nil when clean
-	Summary       *Summary    `json:"summary"`
-	Sources       []string    `json:"sources"` // what feeds the device, in the words of the Devices search (#849, SourceWords); set by DevicesPage only
-	ident         []*Observed // current hostname and MAC observations: the summary of a device with no vendor, model or OS
+	Software      []Software   `json:"software"`
+	Suspicious    bool         `json:"suspicious"`
+	FindingsCount int          `json:"findings_count"`
+	Risk          *Risk        `json:"risk"` // the device's risk marker, nil when clean
+	Check         *DeviceCheck `json:"check"`
+	Summary       *Summary     `json:"summary"`
+	Sources       []string     `json:"sources"` // what feeds the device, in the words of the Devices search (#849, SourceWords); set by DevicesPage only
+	ident         []*Observed  // current hostname and MAC observations: the summary of a device with no vendor, model or OS
 	// observedHW is the maker and model the observations give, before a declared OS row fills them (fillDeclaredHardware): the naming rule
 	// reads these, as Names does, so a device is named alike on every page. nil on a Device not read by loadDevices.
 	observedHW *[2]string
@@ -358,10 +375,11 @@ type ObservationRow struct {
 
 // Detail is GET /inventory/devices/{id} (contract.ts DeviceDetail).
 type Detail struct {
-	Asset         DetailAsset `json:"asset"`
-	Suspicious    bool        `json:"suspicious"`
-	FindingsCount int         `json:"findings_count"`
-	Risk          *Risk       `json:"risk"` // the device's risk marker, nil when clean, for the box, or when not read
+	Asset         DetailAsset  `json:"asset"`
+	Suspicious    bool         `json:"suspicious"`
+	FindingsCount int          `json:"findings_count"`
+	Risk          *Risk        `json:"risk"` // the device's risk marker, nil when clean, for the box, or when not read
+	Check         *DeviceCheck `json:"check"`
 	// RiskUnavailable: the marker could not be read (findings failed).
 	RiskUnavailable bool             `json:"risk_unavailable"`
 	Observations    []ObservationRow `json:"observations"`

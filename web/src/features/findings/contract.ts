@@ -364,9 +364,16 @@ export const StatusCounts = z.object({
   under_attack: z.number().int().min(0), exploited: z.number().int().min(0), public_exploit: z.number().int().min(0),
   critical_edge: z.number().int().min(0), update_recommended: z.number().int().min(0),
 }).describe('Open findings by status')
+export const DeviceCheck = z.object({
+  state: z.enum(['checking', 'checked', 'cannot_check', 'waiting_data']).describe('checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and muted never change it'),
+  checked_at: z.iso.datetime().nullable().describe('When the device was last matched; null = never'),
+  late: z.boolean().describe('Checking for longer than two passes: "Check is late"'),
+  muted: z.boolean().describe('cannot_check only: a person hid the marker and the Home count; clears itself when a version or software line arrives'),
+  reason: z.enum(['version_unknown', 'nothing_known']).nullable().describe('cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)'),
+}).describe('Where one device stands: derived when read from the last check time and the match queue, not stored as an outcome. The Devices list, the device page and Home read the same value')
 export const DeviceStatus = z.object({
   code: DeviceStatusCode,
-  count: z.number().int().min(1).describe('An open status: open findings of the device at that status ("2 exploited"; one CVE on two software lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included'),
+  count: z.number().int().min(0).describe('checking, cannot_check: 0 (no count). An open status: open findings of the device at that status ("2 exploited"; one CVE on two software lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included'),
   older_build: z.number().int().min(1).optional().describe('possible: how many of count are reported only for an older build ("3 possible · 2 older build"); absent when none'),
 }).nullable().describe('The device badge: the most urgent open status of its findings with a count, else possible when only possible CVEs wait, else null. A link to the device\'s findings with that status. The Devices list, the device page and Home show the same value')
 export const FixBlock = z.object({
@@ -860,7 +867,11 @@ export const Overview = z.object({
     by_status: z.object({
       under_attack: z.number().int().min(0), exploited: z.number().int().min(0), public_exploit: z.number().int().min(0),
       critical_edge: z.number().int().min(0), update_recommended: z.number().int().min(0), possible: z.number().int().min(0),
+      checking: z.number().int().min(0), cannot_check: z.number().int().min(0),
     }).describe('Devices by their badge (DeviceStatus.code)'),
+    check: z.object({
+      checked: z.number().int().min(0), checking: z.number().int().min(0), cannot_check: z.number().int().min(0).describe('Not muted'), muted: z.number().int().min(0),
+    }).describe('Approved devices that are not ignored, by DeviceCheck.state: the four add up to their number. Home: "6 of 44 devices checked"'),
     affected: StatusCounts.describe('Devices with an open finding by their most urgent status, the Vedette box included (it carries no badge, but its findings count like any device\'s): "3 open findings on 1 device"'),
   }),
   possible: PossibleCounts.describe('Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings · 16 possible"'),

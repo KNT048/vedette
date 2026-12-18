@@ -121,6 +121,8 @@
     "not_relevant": "Not relevant",
     "false_positive": "False positive",
     "possible": "Maybe affected",
+    "checking": "Checking",
+    "cannot_check": "Can't check yet",
     "meaning": {
       "under_attack": "Vedette saw an attack on this device in your network. Isolate or patch it now.",
       "exploited": "Attackers use this in real attacks (CISA KEV, vendor and research reports). Patch now.",
@@ -148,7 +150,11 @@
     "update_recommended_one": "No known exploit",
     "update_recommended_other": "No known exploit",
     "possible_one": "{{count}} maybe affected",
-    "possible_other": "{{count}} maybe affected"
+    "possible_other": "{{count}} maybe affected",
+    "checking_one": "Checking",
+    "checking_other": "Checking",
+    "cannot_check_one": "Can't check yet",
+    "cannot_check_other": "Can't check yet"
   },
   "olderBuildCount_one": "{{count}} older-build only",
   "olderBuildCount_other": "{{count}} older-build only",

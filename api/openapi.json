@@ -60705,19 +60705,21 @@
                                   "code": {
                                     "type": "string",
                                     "enum": [
+                                      "checking",
                                       "under_attack",
                                       "exploited",
                                       "public_exploit",
                                       "critical_edge",
                                       "update_recommended",
-                                      "possible"
+                                      "possible",
+                                      "cannot_check"
                                     ]
                                   },
                                   "count": {
                                     "type": "integer",
-                                    "minimum": 1,
+                                    "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included"
+                                    "description": "checking, cannot_check: 0 (no count). An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included"
                                   },
                                   "older_build": {
                                     "description": "possible: how many of count are reported only for an older build (\"3 possible · 2 older build\"); absent when none",
@@ -63765,6 +63767,16 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
+                            },
+                            "checking": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "cannot_check": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -63773,10 +63785,46 @@
                             "public_exploit",
                             "critical_edge",
                             "update_recommended",
-                            "possible"
+                            "possible",
+                            "checking",
+                            "cannot_check"
                           ],
                           "additionalProperties": false,
                           "description": "Devices by their badge (DeviceStatus.code)"
+                        },
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "checked": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "checking": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "cannot_check": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Not muted"
+                            },
+                            "muted": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "checked",
+                            "checking",
+                            "cannot_check",
+                            "muted"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Approved devices that are not ignored, by DeviceCheck.state: the four add up to their number. Home: \"6 of 44 devices checked\""
                         },
                         "affected": {
                           "type": "object",
@@ -63822,6 +63870,7 @@
                         "total",
                         "not_added",
                         "by_status",
+                        "check",
                         "affected"
                       ],
                       "additionalProperties": false
@@ -75691,7 +75740,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated device statuses: under_attack, exploited, public_exploit, critical_edge, update_recommended, possible, or none (no badge). Unknown value: 400 bad_filter",
+              "description": "Comma-separated device statuses: checking, under_attack, exploited, public_exploit, critical_edge, update_recommended, possible, cannot_check, or none (no badge). Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 120
             }
@@ -76640,19 +76689,21 @@
                                   "code": {
                                     "type": "string",
                                     "enum": [
+                                      "checking",
                                       "under_attack",
                                       "exploited",
                                       "public_exploit",
                                       "critical_edge",
                                       "update_recommended",
-                                      "possible"
+                                      "possible",
+                                      "cannot_check"
                                     ]
                                   },
                                   "count": {
                                     "type": "integer",
-                                    "minimum": 1,
+                                    "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
+                                    "description": "checking, cannot_check: 0 (no count). An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                   }
                                 },
                                 "required": [
@@ -76666,6 +76717,74 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "check": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "checking",
+                                      "checked",
+                                      "cannot_check",
+                                      "waiting_data"
+                                    ],
+                                    "description": "checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and muted never change it"
+                                  },
+                                  "checked_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "When the device was last matched; null = never"
+                                  },
+                                  "late": {
+                                    "type": "boolean",
+                                    "description": "Checking for longer than two passes: \"Check is late\""
+                                  },
+                                  "muted": {
+                                    "type": "boolean",
+                                    "description": "cannot_check only: a person hid the marker and the Home count; clears itself when a version or software line arrives"
+                                  },
+                                  "reason": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "version_unknown",
+                                          "nothing_known"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                                  }
+                                },
+                                "required": [
+                                  "state",
+                                  "checked_at",
+                                  "late",
+                                  "muted",
+                                  "reason"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Where one device stands: derived when read from the last check time and the match queue, not stored as an outcome. The Devices list, the device page and Home read the same value"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the device stands (checking, checked, cannot check); null for the Vedette box itself, a device not yet added, and while the findings module is off"
                           },
                           "summary": {
                             "anyOf": [
@@ -76768,6 +76887,7 @@
                           "suspicious",
                           "findings_count",
                           "risk",
+                          "check",
                           "summary"
                         ],
                         "additionalProperties": false
@@ -78310,19 +78430,21 @@
                             "code": {
                               "type": "string",
                               "enum": [
+                                "checking",
                                 "under_attack",
                                 "exploited",
                                 "public_exploit",
                                 "critical_edge",
                                 "update_recommended",
-                                "possible"
+                                "possible",
+                                "cannot_check"
                               ]
                             },
                             "count": {
                               "type": "integer",
-                              "minimum": 1,
+                              "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
+                              "description": "checking, cannot_check: 0 (no count). An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                             }
                           },
                           "required": [
@@ -78336,6 +78458,74 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "check": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "checking",
+                                "checked",
+                                "cannot_check",
+                                "waiting_data"
+                              ],
+                              "description": "checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and muted never change it"
+                            },
+                            "checked_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "When the device was last matched; null = never"
+                            },
+                            "late": {
+                              "type": "boolean",
+                              "description": "Checking for longer than two passes: \"Check is late\""
+                            },
+                            "muted": {
+                              "type": "boolean",
+                              "description": "cannot_check only: a person hid the marker and the Home count; clears itself when a version or software line arrives"
+                            },
+                            "reason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "version_unknown",
+                                    "nothing_known"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "checked_at",
+                            "late",
+                            "muted",
+                            "reason"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Where one device stands: derived when read from the last check time and the match queue, not stored as an outcome. The Devices list, the device page and Home read the same value"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "As on the list row"
                     },
                     "risk_unavailable": {
                       "type": "boolean",
@@ -78810,6 +79000,7 @@
                     "suspicious",
                     "findings_count",
                     "risk",
+                    "check",
                     "risk_unavailable",
                     "observations",
                     "detected_differs",
@@ -79769,19 +79960,21 @@
                                 "code": {
                                   "type": "string",
                                   "enum": [
+                                    "checking",
                                     "under_attack",
                                     "exploited",
                                     "public_exploit",
                                     "critical_edge",
                                     "update_recommended",
-                                    "possible"
+                                    "possible",
+                                    "cannot_check"
                                   ]
                                 },
                                 "count": {
                                   "type": "integer",
-                                  "minimum": 1,
+                                  "minimum": 0,
                                   "maximum": 9007199254740991,
-                                  "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
+                                  "description": "checking, cannot_check: 0 (no count). An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                 }
                               },
                               "required": [
@@ -79915,19 +80108,21 @@
                                   "code": {
                                     "type": "string",
                                     "enum": [
+                                      "checking",
                                       "under_attack",
                                       "exploited",
                                       "public_exploit",
                                       "critical_edge",
                                       "update_recommended",
-                                      "possible"
+                                      "possible",
+                                      "cannot_check"
                                     ]
                                   },
                                   "count": {
                                     "type": "integer",
-                                    "minimum": 1,
+                                    "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
+                                    "description": "checking, cannot_check: 0 (no count). An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                   }
                                 },
                                 "required": [
@@ -81251,7 +81446,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated device statuses: under_attack, exploited, public_exploit, critical_edge, update_recommended, possible, or none (no badge). Unknown value: 400 bad_filter",
+              "description": "Comma-separated device statuses: checking, under_attack, exploited, public_exploit, critical_edge, update_recommended, possible, cannot_check, or none (no badge). Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 120
             }

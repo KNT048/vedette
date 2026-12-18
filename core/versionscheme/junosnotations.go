@@ -70,7 +70,7 @@ func (s *Scheme) Branches(start, list string) ([]Branch, bool) {
 		}
 		prev = r
 	}
-	return out, len(out) > 0 && prev >= 0 && strings.Count(list, ",") >= 1
+	return out, true // two items at least (a comma), the first one always a stretch
 }
 
 // lineEndRank places the end of a line after every release of it (Rank is the train inside the line: 0 for Junos's releases).

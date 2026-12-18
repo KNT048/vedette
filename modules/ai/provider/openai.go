@@ -44,9 +44,11 @@ func (o *openAI) Complete(ctx context.Context, r Request) (Response, error) {
 }
 
 // stream sends the request streamed (stream.go) and decodes the folded answer like a non-streamed one. A server that ignores "stream"
-// answers a plain body, decoded as it is. One that refuses the streaming fields (400, 404, 415 or 422 before any event), or streams
-// without token counts (which every call must carry), is asked once more without them, and this client sends it plain from then on,
-// as before streaming. The tokens of a stream that failed midway are counted from what was received.
+// answers a plain body, decoded as it is. One that refuses the request as streamed (400, 404, 415 or 422 before any event), or streams to
+// its end without token counts (which every call must carry), is asked once more without the streaming fields; only when that plain call
+// answers is the server sent plain from then on (a 400 for something else, tools a model does not take, fails the same way plain and
+// keeps streaming on). The tokens of a stream that failed midway, or of one that came without its counts, are counted from what was
+// received.
 func (o *openAI) stream(ctx context.Context, timeout time.Duration, headers map[string]string, body map[string]any) (Response, error) {
 	if _, ok := plainServers.Load(o.plainKey()); ok {
 		return o.once(ctx, timeout, headers, body)
@@ -56,18 +58,23 @@ func (o *openAI) stream(ctx context.Context, timeout time.Duration, headers map[
 	streamed["stream_options"] = map[string]any{"include_usage": true}
 	f := &oaiFold{key: o.h.key, limit: o.h.maxBody}
 	plain, done, err := o.h.postEvents(ctx, timeout, "/chat/completions", headers, streamed, f.add)
+	reqBytes := func() int {
+		n, _ := json.Marshal(body)
+		return len(n)
+	}
 	switch {
 	case errors.Is(err, errStreamPlain):
 		return decodeOpenAI(plain)
 	case refusesStreaming(err):
-		plainServers.Store(o.plainKey(), true)
-		return o.once(ctx, timeout, headers, body)
+		res, perr := o.once(ctx, timeout, headers, body)
+		if perr == nil {
+			plainServers.Store(o.plainKey(), true)
+		}
+		return res, perr
 	case err != nil:
 		var pe *Error
 		if errors.As(err, &pe) && pe.Usage == (Usage{}) {
-			if n, merr := json.Marshal(body); merr == nil {
-				pe.Usage = f.spent(len(n))
-			}
+			pe.Usage = f.spent(reqBytes())
 		}
 		return Response{}, err
 	}
@@ -75,9 +82,15 @@ func (o *openAI) stream(ctx context.Context, timeout time.Duration, headers map[
 	if err != nil {
 		return Response{}, err
 	}
-	if f.usageIn == nil && f.finish != "" { // streamed fine but without token counts: this server streams without them
+	if f.usageIn == nil && done { // streamed to its end without token counts: this server streams without them
+		spent := f.spent(reqBytes())
+		res, perr := o.once(ctx, timeout, headers, body)
+		if perr != nil {
+			return res, perr
+		}
 		plainServers.Store(o.plainKey(), true)
-		return o.once(ctx, timeout, headers, body)
+		res.Usage = Usage{InputTokens: min(res.Usage.InputTokens+spent.InputTokens, MaxUsageTokens), OutputTokens: min(res.Usage.OutputTokens+spent.OutputTokens, MaxUsageTokens)}
+		return res, nil
 	}
 	return decodeOpenAI(data)
 }

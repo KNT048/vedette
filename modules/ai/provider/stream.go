@@ -45,17 +45,16 @@ func (h *httpClient) postEvents(ctx context.Context, timeout time.Duration, path
 	defer cancel()
 	rctx, rcancel := context.WithCancel(ctx)
 	defer rcancel()
-	var idled atomic.Bool
-	idle := time.AfterFunc(streamIdle, func() { idled.Store(true); rcancel() })
-	defer idle.Stop()
+	// The time before the headers is bounded by the call's own deadline only (a model that loads, or reads a long prompt, sends nothing
+	// until then); from the headers on, a stream that goes quiet for streamIdle is given up.
 	resp, err := h.send(rctx, path, "text/event-stream", headers, body)
 	if err != nil {
-		if idled.Load() {
-			return nil, false, newErr(ErrTimeout, 0, fmt.Sprintf("the provider sent nothing for %v", streamIdle), h.key)
-		}
 		return nil, false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
+	var idled atomic.Bool
+	idle := time.AfterFunc(streamIdle, func() { idled.Store(true); rcancel() })
+	defer idle.Stop()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		_, err := h.readAll(ctx, resp)
 		return nil, false, err
@@ -65,6 +64,9 @@ func (h *httpClient) postEvents(ctx context.Context, timeout time.Duration, path
 	if first, perr := firstByte(rd); perr == nil && first == '{' { // a plain body: the server ignored "stream"
 		data, err := io.ReadAll(io.LimitReader(rd, h.maxBody+1))
 		if err != nil {
+			if idled.Load() {
+				return nil, false, newErr(ErrTimeout, 0, fmt.Sprintf("the answer stopped arriving: nothing for %v", streamIdle), h.key)
+			}
 			return nil, false, h.transportErr(ctx, err)
 		}
 		if int64(len(data)) > h.maxBody {
@@ -218,6 +220,7 @@ type oaiFold struct {
 	content *strings.Builder
 	refusal strings.Builder
 	calls   []oaiToolCall
+	args    []*strings.Builder // the argument pieces of each call, joined in body
 	finish  string
 	usageIn *int
 	usageOu *int
@@ -265,12 +268,14 @@ func (f *oaiFold) add(data []byte) error {
 			}
 			for len(f.calls) <= i {
 				f.calls = append(f.calls, oaiToolCall{Type: "function"})
+				f.args = append(f.args, &strings.Builder{})
 			}
 			if tc.ID != "" && f.calls[i].ID != "" && f.calls[i].ID != tc.ID { // a new call under a reused index
 				if i = len(f.calls); i > 63 {
 					return badResponse("malformed tool call")
 				}
 				f.calls = append(f.calls, oaiToolCall{Type: "function"})
+				f.args = append(f.args, &strings.Builder{})
 			}
 			call := &f.calls[i]
 			if tc.ID != "" {
@@ -279,7 +284,7 @@ func (f *oaiFold) add(data []byte) error {
 			if call.Function.Name == "" { // some servers repeat the name in every delta
 				call.Function.Name = tc.Function.Name
 			}
-			call.Function.Arguments += tc.Function.Arguments
+			_, _ = f.args[i].WriteString(tc.Function.Arguments)
 			f.size += int64(len(tc.Function.Arguments))
 		}
 		if ch.Finish != nil && *ch.Finish != "" {
@@ -295,13 +300,13 @@ func (f *oaiFold) add(data []byte) error {
 // spent estimates the tokens of a stream that failed before its usage: what was received, at 4 bytes per token, and the request's
 // own size; zero when nothing was received (the provider had not started).
 func (f *oaiFold) spent(requestBytes int) Usage {
-	if f.usageIn != nil && f.usageOu != nil {
-		return Usage{*f.usageIn, *f.usageOu}
+	if u, ok := usage(f.usageIn, f.usageOu); ok {
+		return u
 	}
 	if f.size == 0 {
 		return Usage{}
 	}
-	return Usage{InputTokens: requestBytes / 4, OutputTokens: int(f.size+3) / 4}
+	return Usage{InputTokens: min(requestBytes/4, MaxUsageTokens), OutputTokens: min(int(f.size+3)/4, MaxUsageTokens)}
 }
 
 // streamErrKind classes an error event by its code or type: a rate limit, a refused key, or else a server error.
@@ -332,6 +337,9 @@ func (f *oaiFold) body(done bool) ([]byte, error) {
 		Content   *string       `json:"content"`
 		Refusal   *string       `json:"refusal,omitempty"`
 		ToolCalls []oaiToolCall `json:"tool_calls,omitempty"`
+	}
+	for i := range f.calls {
+		f.calls[i].Function.Arguments = f.args[i].String()
 	}
 	m := msg{ToolCalls: f.calls}
 	if f.content != nil {

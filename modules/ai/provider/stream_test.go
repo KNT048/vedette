@@ -29,6 +29,15 @@ func sse(t *testing.T, body string, ctype string, streamed *atomic.Bool) *httpte
 	return srv
 }
 
+// scfg is cfg with a model name of the test's own: the servers that cannot stream are remembered per address and model for the whole
+// process, and an httptest address can come back in a later test.
+func scfg(t *testing.T, base string) Config {
+	t.Helper()
+	c := cfg(StyleOpenAI, base)
+	c.Model = "m-" + strings.NewReplacer(" ", "-", "#", "-", "(", "", ")", "").Replace(t.Name())
+	return c
+}
+
 func events(lines ...string) string {
 	var b strings.Builder
 	for _, l := range lines {
@@ -47,7 +56,7 @@ func TestOpenAIStreamFoldsIntoTheSameAnswer(t *testing.T) {
 		`[DONE]`)
 	var streamed atomic.Bool
 	srv := sse(t, strings.ReplaceAll(body, "\n", "\r\n"), "text/event-stream; charset=utf-8", &streamed)
-	resp, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+	resp, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +77,7 @@ func TestOpenAIStreamJoinsToolCallsByIndex(t *testing.T) {
 		`{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":5,"completion_tokens":7}}`,
 		`[DONE]`)
 	srv := sse(t, body, "text/event-stream", nil)
-	resp, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+	resp, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +108,7 @@ func TestOpenAIStreamFailsClosed(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			srv := sse(t, c.body, "text/event-stream", nil)
-			_, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+			_, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
 			if !errors.Is(err, c.want) {
 				t.Fatalf("got %v, want %v", err, c.want)
 			}
@@ -114,14 +123,14 @@ func TestOpenAIStreamCaps(t *testing.T) {
 	t.Parallel()
 	chunk := `{"choices":[{"index":0,"delta":{"content":"` + strings.Repeat("x", 1000) + `"}}]}`
 	srv := sse(t, strings.Repeat("data: "+chunk+"\n\n", 20), "text/event-stream", nil)
-	c := cfg(StyleOpenAI, srv.URL)
+	c := scfg(t, srv.URL)
 	c.MaxResponseBytes = 5000
 	if _, err := must(t, c).Complete(context.Background(), simpleReq); !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("answer over the cap: %v", err)
 	}
 	pad := strings.Repeat(": keep-alive\n", 4000) // raw stream over 8 x the cap, answer itself small
 	srv2 := sse(t, pad+events(`{"choices":[{"index":0,"delta":{"content":"x"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`, `[DONE]`), "text/event-stream", nil)
-	c2 := cfg(StyleOpenAI, srv2.URL)
+	c2 := scfg(t, srv2.URL)
 	c2.MaxResponseBytes = 5000
 	if _, err := must(t, c2).Complete(context.Background(), simpleReq); !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("raw stream over its cap: %v", err)
@@ -132,7 +141,7 @@ func TestOpenAIServerThatIgnoresOrRefusesStreaming(t *testing.T) {
 	t.Parallel()
 	plain := `{"model":"m","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}`
 	srv := sse(t, plain, "application/json", nil)
-	if resp, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq); err != nil || resp.Text != "ok" {
+	if resp, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq); err != nil || resp.Text != "ok" {
 		t.Fatalf("plain body: %+v %v", resp, err)
 	}
 	var calls, plainCalls atomic.Int32
@@ -148,7 +157,7 @@ func TestOpenAIServerThatIgnoresOrRefusesStreaming(t *testing.T) {
 		_, _ = io.WriteString(w, plain)
 	}))
 	t.Cleanup(old.Close)
-	resp, err := must(t, cfg(StyleOpenAI, old.URL)).Complete(context.Background(), simpleReq)
+	resp, err := must(t, scfg(t, old.URL)).Complete(context.Background(), simpleReq)
 	if err != nil || resp.Text != "ok" || calls.Load() != 2 || plainCalls.Load() != 1 {
 		t.Fatalf("a server that refuses the streaming fields is asked once more without them: %+v %v calls=%d", resp, err, calls.Load())
 	}
@@ -162,7 +171,7 @@ func TestGatewayCodesSayWhatHappened(t *testing.T) {
 		want   error
 	}{{524, ErrServer}, {522, ErrServer}, {520, ErrServer}, {521, ErrServer}, {526, ErrServer}} {
 		srv := serve(t, c.status, page, nil)
-		_, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+		_, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
 		if !errors.Is(err, c.want) || !strings.Contains(err.Error(), fmt.Sprintf("HTTP %d", c.status)) || strings.Contains(err.Error(), "<html") ||
 			strings.Contains(err.Error(), testKey) {
 			t.Fatalf("%d: %v", c.status, err)
@@ -175,7 +184,7 @@ func TestOpenAIPlainBodyWhateverItsContentType(t *testing.T) {
 	plain := `{"model":"m","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}`
 	for _, ct := range []string{"text/event-stream", "text/plain", ""} {
 		srv := sse(t, "\n "+plain, ct, nil)
-		if resp, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq); err != nil || resp.Text != "ok" {
+		if resp, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq); err != nil || resp.Text != "ok" {
 			t.Fatalf("%q: %+v %v", ct, resp, err)
 		}
 	}
@@ -197,11 +206,13 @@ func TestOpenAIStreamWithoutUsageIsAskedPlainAndRemembered(t *testing.T) {
 		_, _ = io.WriteString(w, plain)
 	}))
 	t.Cleanup(srv.Close)
-	p := must(t, cfg(StyleOpenAI, srv.URL))
-	for range 2 {
-		if resp, err := p.Complete(context.Background(), simpleReq); err != nil || resp.Usage != (Usage{3, 1}) {
-			t.Fatalf("%+v %v", resp, err)
-		}
+	p := must(t, scfg(t, srv.URL))
+	first, err := p.Complete(context.Background(), simpleReq)
+	if err != nil || first.Usage.InputTokens <= 3 || first.Usage.OutputTokens <= 1 { // the plain answer's tokens plus the streamed one's, estimated
+		t.Fatalf("%+v %v", first, err)
+	}
+	if again, err := p.Complete(context.Background(), simpleReq); err != nil || again.Usage != (Usage{3, 1}) {
+		t.Fatalf("%+v %v", again, err)
 	}
 	if streamedCalls.Load() != 1 || plainCalls.Load() != 2 {
 		t.Fatalf("streamed %d plain %d: the second call must go plain at once", streamedCalls.Load(), plainCalls.Load())
@@ -220,7 +231,7 @@ func TestOpenAIStreamCutMidwaySaysSoAndCountsWhatCame(t *testing.T) {
 		_ = conn.Close()
 	}))
 	t.Cleanup(srv.Close)
-	_, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+	_, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
 	var pe *Error
 	if !errors.Is(err, ErrServer) || !strings.Contains(err.Error(), "closed before the answer ended") || !errors.As(err, &pe) || pe.Usage.OutputTokens != 100 {
 		t.Fatalf("%v %+v", err, pe)
@@ -244,8 +255,50 @@ func TestOpenAIStreamThatGoesQuietTimesOut(t *testing.T) { //nolint:paralleltest
 		}
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
-	_, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+	_, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
 	if !errors.Is(err, ErrTimeout) || !strings.Contains(err.Error(), "stopped arriving") {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestOpenAIABadRequestForAnotherReasonKeepsStreamingOn(t *testing.T) {
+	t.Parallel()
+	var streamed atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(b), `"stream":true`) {
+			streamed.Add(1)
+		}
+		w.WriteHeader(400)
+		_, _ = io.WriteString(w, `{"error":{"message":"this model does not support tools"}}`)
+	}))
+	t.Cleanup(srv.Close)
+	p := must(t, scfg(t, srv.URL))
+	for range 2 {
+		if _, err := p.Complete(context.Background(), simpleReq); !errors.Is(err, ErrRequest) {
+			t.Fatalf("%v", err)
+		}
+	}
+	if streamed.Load() != 2 {
+		t.Fatalf("a 400 the plain call gets too must not turn streaming off: %d streamed", streamed.Load())
+	}
+}
+
+func TestOpenAIHeadersLateIsNotIdle(t *testing.T) { //nolint:paralleltest // sets streamIdle
+	old := streamIdle
+	streamIdle = 100 * time.Millisecond
+	t.Cleanup(func() { streamIdle = old })
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select { // a model that loads first: the headers come after longer than the idle limit
+		case <-time.After(400 * time.Millisecond):
+		case <-r.Context().Done():
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, events(`{"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`, `[DONE]`))
+	}))
+	t.Cleanup(srv.Close)
+	if resp, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq); err != nil || resp.Text != "ok" {
+		t.Fatalf("%+v %v", resp, err)
 	}
 }

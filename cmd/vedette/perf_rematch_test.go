@@ -35,7 +35,8 @@ import (
 // find the kept entries warm). VEDETTE_PERF_NOW (unix seconds) starts the clock at that moment, the time the copy was taken, so a
 // match reads the copy as on that day (which reading is the latest, whether a feed is fresh) and a run on a later day decides the same.
 // Before the match, the stored CVE records another reader read are read again with this build's (RereadStoredRecords), so a change of
-// the reader shows in the dump. Measurement only.
+// the reader shows in the dump, and the inventory's catalogue pass runs as at the box's start (ReidentifyLines), so a change of how a
+// reading or a device's statement is identified shows too. Measurement only.
 // perfClock is time.Now with no setting, else a clock that starts at the given unix second and runs on from there.
 func perfClock(setting string) (func() time.Time, error) {
 	if setting == "" {
@@ -103,6 +104,13 @@ func TestPerfRematchAll(t *testing.T) {
 	if err := fs.LearnWindowsReleases(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// as the job catalogue-reidentify does at the box's start: the stored lines identified, and the statements the devices made read
+	// again, by this build's code (INV-58), so a build that identifies a reading or a statement differently shows it in the dump
+	t0 = time.Now()
+	if err := d.Inventory.ReidentifyLines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("catalogue pass: %v", time.Since(t0).Round(time.Millisecond))
 	inv := findingsInventory{d.Inventory}
 	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
 	svc, err := findings.NewService(findings.ServiceConfig{DB: db, Audit: aud, Inventory: inv, Feeds: feed, Log: log, Clock: clock, SafeCheck: safeCheckFor})

@@ -145,6 +145,9 @@ type listed struct {
 	reading     Reading
 	ev          itemEvidence
 	build, home string
+	// derived: the reading is a device's own firmware that no row of network-os.json reads (productid DeriveStatement); another line of
+	// the device holding that very firmware makes it no line of its own (withoutRepeated).
+	derived bool
 }
 
 // readingsOfList turns a validated list into readings, one per line, installation and instance. Each item carries its installation

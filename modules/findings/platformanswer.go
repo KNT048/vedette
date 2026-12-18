@@ -86,7 +86,7 @@ type PlatformAnswer struct {
 // once. every is true when one such row pins no system (nothing pinned, "-", or a host application's word) or the families cover
 // everyOS: then the CVE is no platform-limited one for the line. No such row at all: nil, false.
 func nvdPlatformScope(in swInfo, v Vuln, key []identity) (ids []string, every bool) {
-	return osScope(v.Affected, func(c CPE) bool { own, _, _ := entryFor(c, in, key); return own }, in.ver, in.cpe, in.hasCPE)
+	return osScope(v.Affected, func(c CPE, af Affected) bool { own, _, _ := entryFor(c, af, in, key); return own }, in.ver, in.cpe, in.hasCPE)
 }
 
 // osScope is the one reading of the systems rows pin (target_sw) for a version, shared by the question's scope (nvdPlatformScope) and
@@ -94,11 +94,11 @@ func nvdPlatformScope(in swInfo, v Vuln, key []identity) (ids []string, every bo
 // aside (Yes or Unknown: a range Vedette cannot compare with the version still may hold it, so it narrows nothing; every row when ver
 // says nothing), their families, each once, sorted. every is true when one such row pins no system (nothing pinned, "-", or a host
 // application's word) or the families cover everyOS.
-func osScope(rows []Affected, own func(CPE) bool, ver string, sw CPE, hasSW bool) (ids []string, every bool) {
+func osScope(rows []Affected, own func(CPE, Affected) bool, ver string, sw CPE, hasSW bool) (ids []string, every bool) {
 	known := versionKnown(ver)
 	for _, af := range rows {
 		c, err := af.cpe()
-		if err != nil || c.Part.Kind == NA || !own(c) {
+		if err != nil || c.Part.Kind == NA || !own(c, af) {
 			continue
 		}
 		if known {

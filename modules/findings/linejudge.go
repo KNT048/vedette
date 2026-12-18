@@ -483,7 +483,7 @@ func productRows(in swInfo, v Vuln) bool {
 		if err != nil {
 			return false
 		}
-		own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids)
+		own, _ := in.owns(c, af)
 		return own
 	})
 }

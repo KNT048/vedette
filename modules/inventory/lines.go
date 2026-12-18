@@ -330,7 +330,7 @@ func insertLine(ctx context.Context, tx *sql.Tx, assetID string, id lineIdentity
 	vendor, product := clip(id.vendor, maxSwField), clip(id.product, maxSwField)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_software (id, asset_id, product_key, line, install, display, vendor, product, cpe, version, pkg_version, pkg_source, packaged,
 		source, set_by, confidence, seen_at, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		lineID, assetID, id.productKey, id.line, clip(id.install, maxInstall), first.Display, vendor, product, nullStr(first.CPE), nullStr(first.Version), nullStr(first.PkgVersion),
+		lineID, assetID, id.productKey, id.line, clip(id.install, maxInstall), clip(first.Display, maxSwField), vendor, product, nullStr(first.CPE), nullStr(first.Version), nullStr(first.PkgVersion),
 		nullStr(first.PkgSource), first.Packaged, first.Source, nullStr(first.SetBy), first.Confidence, first.SeenAt, firstSeen, first.SeenAt); err != nil {
 		return "", fmt.Errorf("inventory: store software line: %w", err)
 	}

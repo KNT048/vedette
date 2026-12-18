@@ -190,7 +190,7 @@ func systemReadings(in swInfo, v Vuln, key []identity, name string) (agreement, 
 		if err != nil || c.Part.Kind == NA {
 			return agreement{}, false // which product the row is about is not known
 		}
-		own, byKey, known := entryFor(c, in, key)
+		own, byKey, known := entryFor(c, af, in, key)
 		if !own && (byKey || !known) {
 			return agreement{}, false
 		}
@@ -250,7 +250,7 @@ func recordRows(in swInfo, v Vuln, key []identity, beside bool) []Affected {
 		if err != nil || c.Part.Kind == NA || af.AffectedOnly != beside {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); own && !naVersionApart(c, in.ver, v.Affected) {
+		if own, _, _ := entryFor(c, af, in, key); own && !naVersionApart(c, in.ver, v.Affected) {
 			out = append(out, af)
 		}
 	}

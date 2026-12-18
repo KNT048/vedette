@@ -1105,7 +1105,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   against 3.0.20, `otherBranch`) is set aside: the rows that compare decide, and rows set aside alone decide nothing
   (`TestDecide_RowOfAnotherBranchDoesNotBlockTheDecision`). OpenSSL's letter releases past `z` (`0.9.8za`, `1.0.2zd`, `1.1.1zk`) order
   after `z` and compare like any other (`TestDecide_OpenSSLLetterBranches`).
-- **INV-4g** Evidence per installation. A software line can hold several readings. Readings with the same upstream version (or one
+- **INV-4j** Evidence per installation. A software line can hold several readings. Readings with the same upstream version (or one
   without a version; a version given that does not read matches only the same text) and the same source package or the same package release (one upload builds the product and its extras) are one
   installation and share their evidence, and so are two readings of the device's package database where one version is a less precise
   prefix of the other ("8.3" of a package naming only the train beside "8.3.6" of the package installing it). Other readings (a distribution's package beside a third-party build of another release, two
@@ -1231,6 +1231,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the newest fix of each later line in `fixes`): no verdict either way. A person's answer to one CVE's own question keeps that
   question whatever its kind, while it was given for the version the line runs (`answeredFor`): the CVE is not asked again under
   another kind nor in an `older_line` group; a CVE joining an answered `older_line` asks it again (`replaceQuestions`).
+- **INV-4k** A device's own firmware meets every CVE that names its model, for every maker, by one rule and no row per product. The line is the
+  firmware the device states that no row of `network-os.json` reads (inventory INV-44: `core/productid` `ReadOwnFirmware`; vendor the maker's brand,
+  product "<brand> firmware", no model). Its model is the one the device's record gives at match time, when a statement of the device reads as
+  that model's firmware (`firmwareName`, `DeriveStatement`: a model of 4 to 64 characters, a text that names no other model; "HPE iLO 4 firmware" is
+  no firmware of the ProLiant server the iLO sits in): a model that changes changes what is compared, never the line, so a finding the earlier
+  model opened is held without a proof, never closed (`TestFirmware_AModelThatChangesClosesNothing`). It is the device's own word (`firmwareStated`, `statedRow`) when the statement it was read from is its answer to Vedette's
+  SNMP read or an announcement on its maker's card (`Statement.OnCard`, `CardIsMaker`: the card's IEEE organisation and the maker are one maker by string
+  relation); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
+  maker (`SameMaker`: equal brands, a short reviewed class such as hp/hpe, never a CVE assigner and never because two vendors share a product name); its
+  part is o or a CVE record's (never h, never a); its product is the model itself, as NVD's "<model>_firmware" or a record's "<model>", read through the
+  grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), and a family or pattern the model may belong to ("DS-2CD Series",
+  "DS-2CD2xx3G0") is not the model (no finding), and a model that holds another model's characters is nothing. Where feeds read NVD's hardware list it must hold
+  the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`); else the row says
+  nothing to any reader (`entryFor`, `swInfo.owns`: no finding, no question of its own and no proof for the closing gate); a notation the generic comparison does not read is compared by its numbers (`CompareShaped`) only when every group of letters
+  (a train, region or branch code) is equal in both, since a code is a name. A row of every version (NVD's with no range, a CVE record's from 0 with no end) opens nothing unless the CVE is on an exploited list.
+  One firmware is one line (inventory `withoutRepeated`), so one CVE of one firmware is one finding. The scope keeps the rows of the model whatever
+  grammar they are written in (`MatchScope.Keep`; one verdict per maker and catalogue vendor, each model once, so a site of many devices costs per
+  maker and model), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
+  device's stamp hashes the entries it reads, so a pull that adds a row for the model matches the device again. `TestFirmware_*`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS

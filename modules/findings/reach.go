@@ -113,7 +113,7 @@ func versionNamed(in swInfo, v Vuln) bool {
 		if err != nil || c.Part.Kind == NA || !versionEvidence(af) {
 			continue
 		}
-		if own, byKey, _ := entryFor(c, in, key); own || byKey || win && winNamesWindows(c) {
+		if own, byKey, _ := entryFor(c, af, in, key); own || byKey || win && winNamesWindows(c) {
 			return true
 		}
 	}

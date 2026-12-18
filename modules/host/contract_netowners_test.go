@@ -251,11 +251,13 @@ func TestContract_NetOwners_ACardNoToolConfiguresGetsOneUdevRuleThatMustShow(t *
 	})
 }
 
+// An ifupdown stanza that is not a plain dhcp or manual one (here a static address) is left alone; the plain ones are taken over
+// (contract_netifupdown_test.go).
 func TestContract_NetOwners_ACardAnIfupdownStanzaListsIsLeftAlone(t *testing.T) {
 	t.Parallel()
 	h := startHeal(t, func(h *healEnv) {
 		h.m.RemoveRoot("proc/412/comm")
-		h.m.WriteRoot("etc/network/interfaces", "auto eth1\niface eth1 inet dhcp\n")
+		h.m.WriteRoot("etc/network/interfaces", "auto eth1\niface eth1 inet static\n  address 10.1.1.2/24\n")
 		h.putIntent(t, intentText(eth1Intent))
 	})
 	h.settle(t)

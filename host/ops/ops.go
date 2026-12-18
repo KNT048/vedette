@@ -252,6 +252,8 @@ type Ops struct {
 	nmMemo     nmCache
 	roleMemo   roleCache
 	netOwnBad  atomic.Bool
+	// ifupFault is a test hook: it fails the named step of an ifupdown take-over (netifupdown.go). Production leaves it nil.
+	ifupFault func(step string) error
 
 	bkMu sync.Mutex // guards backups/index.json
 	exMu sync.Mutex // guards exports/index.json
@@ -546,6 +548,7 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	o.recoverNet(ctx)
 	o.startedAt = o.d.Now()
 	o.decideNetOwn(ctx) // the consent step: before the SPAN upkeep and before adoptHostPackage writes versions.json
+	o.recoverTaken(ctx) // a take-over of an ifupdown stanza the last run died in the middle of: put back before any look
 	go o.spanLoop(lctx) // keeps the SPAN file in step with the chosen card; never delays READY
 	o.reconcileAtStart(ctx, hpReady)
 	o.sweepBackups()

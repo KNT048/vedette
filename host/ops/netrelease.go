@@ -40,7 +40,7 @@ func (o *Ops) runNetRelease(ctx context.Context, rc *server.RunContext, _ struct
 	own, ost := o.readNetOwn()
 	span := in.Spans[0]
 	rc.Log("Putting the SPAN card's settings back.")
-	if err := o.releaseOS(ctx, own, span.MAC); err != nil {
+	if err := o.releaseOS(ctx, &own, span.MAC); err != nil {
 		o.log.WarnContext(ctx, "not everything of the SPAN card's setting could be removed", "error", err.Error())
 		return nil, fail(api.CodeSpanNotApplied, "Some of the box's own settings for the SPAN card could not be removed; the details are in the box log. Nothing was forgotten: try again.")
 	}
@@ -69,14 +69,14 @@ func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	} else if own.Owner != nil {
 		mac = own.Owner.MAC
 	}
-	return o.releaseOS(ctx, own, mac)
+	return o.releaseOS(ctx, &own, mac)
 }
 
 // releaseOS removes every file the host wrote for the SPAN card, whatever the owner is now (the tool may have changed since the
 // host wrote): systemd-networkd's file when it is the host's, NetworkManager's profile and companion file, the udev rule. It never
-// reads the owner and never fails early: a step that fails is reported at the end. Nothing foreign was edited (3a), so there is
-// nothing else to restore. mac is the card's permanent address ("" when unknown).
-func (o *Ops) releaseOS(ctx context.Context, own netOwn, mac string) error {
+// reads the owner and never fails early: a step that fails is reported at the end. The one foreign edit, the commented stanzas of
+// an ifupdown take-over, is put back from net-own.json's taken list. mac is the card's permanent address ("" when unknown).
+func (o *Ops) releaseOS(ctx context.Context, own *netOwn, mac string) error {
 	rctx, cancel := context.WithTimeout(ctx, spanHealTimeout)
 	defer cancel()
 	var errs []error
@@ -108,6 +108,12 @@ func (o *Ops) releaseOS(ctx context.Context, own netOwn, mac string) error {
 		errs = append(errs, err)
 	}
 	if err := o.removeUdev(rctx); err != nil {
+		errs = append(errs, err)
+	}
+	// The stanzas the host commented out (ifupdown) go back byte for byte, wherever they were recorded, then ifup on the card. A
+	// file that changed since keeps its changes: only the marker is stripped; a file that is gone is skipped. The items leave
+	// net-own.json as they are restored.
+	if err := o.restoreTaken(rctx, own, func(takenItem) bool { return true }); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)

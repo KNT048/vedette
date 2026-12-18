@@ -67,6 +67,12 @@ func (o *Ops) netDir(rel string, create bool) (*os.Root, error) {
 
 // writeAtomicIn writes data as name in r through a temp file and a rename.
 func writeAtomicIn(r *os.Root, name string, data []byte, perm os.FileMode) error {
+	return writeAtomicAs(r, name, data, perm, -1, -1)
+}
+
+// writeAtomicAs is writeAtomicIn for a file that has an owner to keep: uid and gid (-1: leave as made) are set on the temp file
+// before it replaces name, so the new file never shows another owner or a wider mode.
+func writeAtomicAs(r *os.Root, name string, data []byte, perm os.FileMode, uid, gid int) error {
 	id, err := randomHex(8)
 	if err != nil {
 		return err
@@ -83,6 +89,11 @@ func writeAtomicIn(r *os.Root, name string, data []byte, perm os.FileMode) error
 			_ = r.Remove(tmp)
 		}
 	}()
+	if uid >= 0 || gid >= 0 {
+		if err := f.Chown(uid, gid); err != nil {
+			return fmt.Errorf("ops: write %s: %w", name, err)
+		}
+	}
 	if err := f.Chmod(perm); err != nil {
 		return fmt.Errorf("ops: write %s: %w", name, err)
 	}

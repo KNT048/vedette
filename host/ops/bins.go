@@ -37,6 +37,9 @@ const (
 	binNmcli = "nmcli"
 	// binUdevadm is udev's udevadm (the SPAN card no tool configures): "control --reload" and one "trigger" by a card's address.
 	binUdevadm = "udevadm"
+	// binIfup and binIfdown are ifupdown's tools (the SPAN card an ifupdown stanza lists): exactly one card name, validateIfupdown.
+	binIfup   = "ifup"
+	binIfdown = "ifdown"
 	// binIP is iproute2's ip (slice 3-5): the decoy links and, through "ip netns exec", the sysctl
 	// and nft of the honeypot namespace. sysctl and nft have no entries of their own.
 	binIP = "ip" // a reviewed exception of the network-literal guard in modules/host (FORBID-2): a binary name
@@ -59,6 +62,8 @@ var prodPaths = map[string]string{
 	binNetworkctl:  "/usr/bin/networkctl",
 	binNmcli:       "/usr/bin/nmcli",
 	binUdevadm:     "/usr/bin/udevadm",
+	binIfup:        "/usr/sbin/ifup",
+	binIfdown:      "/usr/sbin/ifdown",
 	binIP:          "/usr/sbin/ip",
 	binPodman:      "/usr/bin/podman",
 	binIptables:    "/usr/sbin/iptables", // Ubuntu 24.04 and 26.04, Debian 13: the alternatives link, nft or legacy flavour
@@ -258,6 +263,15 @@ func validateUdevadm(args []string) error {
 	return errors.New("not one of the fixed udevadm command lines")
 }
 
+// validateIfupdown accepts exactly one argument, a card name the host would put in a file (validIfaceName: it starts with a letter
+// or digit, so no option can be one, and has no space, glob, "=" or path).
+func validateIfupdown(args []string) error {
+	if len(args) == 1 && validIfaceName(args[0]) {
+		return nil
+	}
+	return errors.New("not one card name")
+}
+
 // validateNetplanGenerate accepts exactly "generate --root-dir <dir>"; CI tests only.
 func validateNetplanGenerate(args []string) error {
 	if len(args) != 3 || args[0] != "generate" || args[1] != "--root-dir" {
@@ -294,6 +308,8 @@ func hostBinaries(stateDir, coreUnit string, paths map[string]string, streamLimi
 		{Name: binNetworkctl, Path: p(binNetworkctl), Validate: validateNetworkctl, MaxOutput: 1 << 16},
 		{Name: binNmcli, Path: p(binNmcli), Validate: validateNmcli, MaxOutput: 1 << 16},
 		{Name: binUdevadm, Path: p(binUdevadm), Validate: validateUdevadm, MaxOutput: 1 << 16},
+		{Name: binIfup, Path: p(binIfup), Validate: validateIfupdown, MaxOutput: 1 << 16},
+		{Name: binIfdown, Path: p(binIfdown), Validate: validateIfupdown, MaxOutput: 1 << 16},
 		{Name: binIP, Path: p(binIP), Validate: validateIP, MaxOutput: 1 << 20},
 		{Name: binPodman, Path: p(binPodman), Validate: validatePodmanIn(stateDir), MaxOutput: maxInspectOutput},
 		{Name: binIptables, Path: p(binIptables), Validate: validateIptables, MaxOutput: 1 << 20},

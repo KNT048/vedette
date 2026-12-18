@@ -489,7 +489,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   OS update, feature update) of one product on one line combine into one block (`combine`), which says what fixes its findings: the
   report (`ListedFixes`), a finding's page and the handling of a block read it. An update block names the lowest release the CVEs'
   ranges name that clears every CVE it lists on that line, and splits when no such release clears them all (`blocktarget.go`,
-  `TestBlockTarget_Count_TargetsThatLeaveAListedCVEOpen`). Every (device, software line) is listed in exactly one step, its main block
+  `TestBlockTarget_Count_TargetsThatLeaveAListedCVEOpen`). In a vendor's notation a release also clears a CVE the matcher would not match on it for being past every release its rows list, even on a train they never name (`pastEverySpan`, with the guards the matcher keeps for it, `pastGuards`, asked for the step's release; every row must read and state a fix), so a line fixed in several trains gets the one release that clears the most (`TestOneStep_ALineFixedInSeveralTrainsGetsTheReleaseThatClearsThemAll`, `TestOneStep_AReleaseInsideACVEsRowsDoesNotClearIt`). Every (device, software line) is listed in exactly one step, its main block
   (`assignSteps`: a versioned package fix, else a versioned release, else no fix; then the most findings with every status), in By
   device, By fix and Home alike (`TestOneStep_Count_LinesInSeveralSteps`); the line's other blocks are the step's rest, said on its row
   (`FixDevice.rest`, `FixBlock.rest`, `CveRow.rest_fix`) and never closed by the step's handle, which closes its own block only. A release in a vendor's
@@ -1274,7 +1274,28 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4d** Questions are computed in the same match pass and written in the same transaction as the findings (`fnd_question`).
 - **INV-4e** `Reachability` sorts every exploited-list entry into the first class that explains whether it can reach a device; the
   result of each run is kept in `fnd_reach_run`.
-- **INV-4f** A finding needs version evidence on every path; a product-name-only match is a question.
+- **INV-4f** A finding needs version evidence on every path; a product-name-only match is a question. On a line without a version
+  Vedette can read (none given, or one it cannot read), rows that list every version of the product as affected (NVD's row with no
+  range, a CVE record's "every version is affected") are no version evidence either (`versionBacked`, `Match.every`): only whether the
+  product runs there is missing. Such a CVE opens no finding, whatever its age, and is never dropped: it is asked about on each such
+  line as its own question (`everyAsked`, `Unchecked.every`, undecided `every_version`, so a possible CVE with its exploited flag, in the
+  line's Needs your input item beside its "add the version" item), not read by a check of advisories (`checkable`). A person's
+  "affected" answer (it runs on this device) makes the finding, confirmed by them, which the next match keeps; a version typed on the
+  line decides it as any version does (inside every version: a version finding). A product the AI or a package's metadata chose for
+  the line (no person confirmed it) is asked about the same way, never dropped, the question naming the choice
+  (`QuestionDetail.Identity`, `aiGuard`; `TestEveryVersion_AnAIChosenProductIsAskedWithItsLabel`). No finding notice tells such a CVE, so the match write
+  that first asks it publishes `findings.question.exploited_asked {asset_id, device, items: [{cve, software}], more}` (`exploitedAsked`,
+  at most `MaxAskedItems` CVEs, the device's and software's names at most 200 characters): one event per device per write, only for CVEs
+  on an exploited list that are news as a finding of them would be. A write under the Backlog mark lists only the CVEs it does not
+  judge (the pass's recent entries, whose questions the backlog write stores first: each write stores the whole match's questions), so
+  an old entry and a first catalogue load are never told; a question already asked is not told again. A CVE the device has a finding
+  of after the write (open, or mitigated or accepted) is left out: an earlier build's finding held open, another line's version
+  finding, the finding "I have this" makes (`TestExploitedAsked_ListsTheNewsOnly`, `TestExploitedAsked_OncePerDeviceAndNeverForTheBacklog`,
+  `TestExploitedAsked_NotForACVEWithAFinding`, `TestExploitedAsked_NeverUnderAFirstLoad`). Exceptions that carry a version or a person's scope
+  stay: "I have this" (INV-11), a CPE's literal version, a firmware line's stated version (INV-4k), and a CVE a safe check reads
+  (`HasTemplate`: the scan plans its checks from the findings). `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`,
+  `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`, `TestEveryVersion_TypingAVersionMakesTheFinding`,
+  `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`, `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`.
 - **INV-4g** A question is asked only when an answer can change the verdict. A CVE on no exploited list is compared only with a
   version the device or a person gives (its agent, its SNMP answer, the network OS release it states over SNMP or LLDP, also when
   another source recorded that very release, the firmware it states on its management interface, a person's entry); against a
@@ -2083,6 +2104,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   committed change is always announced, a rolled-back one never is, and a write never waits for a subscriber. An event under the
   Backlog mark (`Config.Backlog`, the binary's `events.WithBaseline`) carries it in the log; a first-run summary carries the mark of
   the pass, not the backlog's.
+- **INV-64** **A device says where it stands, derived when read, never stored as an outcome** (`devicecheck.go`). `fnd_device_check` keeps
+  only when each device was last matched and what that match could read of it (`readable`: a software line with a version reached the catalogue, `MatchResult.Reached`: some entry names its product and the match found a finding, a question or proved the version outside every range; `known`:
+  something that names it; `lines`; `failed_at`), written in the match's own write for every path (`upsertPart`), refreshed by the pass
+  for the devices it skips as unchanged and marked failed for those whose match failed, and deleted with the device. Migration 0018
+  starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The
+  state is `waiting_data` (never matched, before the first load of the exploited list: `Config.DataReady`), `checking` (an event of
+  the `findings.match` reader still asks a match, `Config.WaitingSince`, its last match failed, or it was never matched; late after
+  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `version_unknown` when a model, software or
+  OS is known, else `nothing_known`) or `checked`. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
+  or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:
+  matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
+  person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`.
+- **INV-65** **A request to match every device again never fails because a pass runs**: it is queued and the job runs it right after
+  (`RequestRematch`, `Jobs`); one waits at most, a second is the first. After a start, the first pass and the first event matches
+  wait for the catalogue job's identification of the stored lines (`Config.StartGate`, bounded by cmd's gate), only when the catalogue
+  changed, and never longer than ten minutes (the timeout is logged and matching runs). A failed feeds-news hint marks news
+  (`NoteNews`) and wakes the `reconcile` job, which runs once more after a pass that was running. `TestRematch_*`, `TestRunPass_WaitsForTheStartGate`.
 - **INV-62** The "why only suspected" line says how the vulnerability scan stands to the device in the words of the consent dialog
   (`why.go` `reachText`, from scan's `Reach` through `cmd/vedette` `scanReach`): a device outside the automatic scope (outside the
   networks or its address in doubt, added by hand, its network scan turned off) is still reached by a check a person starts once they
@@ -2166,11 +2204,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 | `findings.urgency.first_run` | notify (one summary per first load) |
 | `findings.finding.status_changed` (older read model) | notify, response, logs (SIEM export) |
 | `findings.finding.mitigation_check` (a mitigation not seen, or due for review: M-3c) | notify |
+| `findings.question.exploited_asked` (exploited every-version CVEs asked about on a line without a readable version: INV-4f) | notify (one alert per event) |
 
 Findings listens to `inventory.match.changed`, `inventory.software.changed` and `inventory.asset.discovered` / `updated` with
 `match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
 of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
-The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`) are JSON; their field names are the contract.
+The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`, `ExploitedAskedEvent`) are JSON; their field names are the contract.
 Every match of a device runs under the device's own lock (`matchLedger`, `outcome.go`; the hourly pass takes it per device too, and
 records no mark, its input being read before the lock): a person's match, the reader's and the pass's never run side by side on one
 device, and of a person's and the reader's the second skips its match when the first read past its change. The reader (`MatchForEvents`) skips a

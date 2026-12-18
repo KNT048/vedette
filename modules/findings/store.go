@@ -512,11 +512,13 @@ func questionsRaw(ctx context.Context, q querier, assetID string) ([]Question, m
 // answered, while it applies (answeredFor): a CVE asked again under another kind keeps the answered question instead, and a CVE whose
 // own question a person answered leaves a question of several CVEs (older_line; a group that keeps no CVE is not asked). An answered
 // group asks again when a CVE joins it that the person did not answer for, and an answered question asks again when the line moved to
-// another version than the one answered for: it returns those answers as they were (cleared), so a finding one closed opens again.
-func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Question, now time.Time) (cleared []Question, err error) {
+// another version than the one answered for: it returns those answers as they were (cleared), so a finding one closed opens again,
+// and the questions it added (asked for the first time, with their ids): a match write tells the exploited CVEs among them that no
+// finding tells (exploitedAsked).
+func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Question, now time.Time) (cleared, added []Question, err error) {
 	old, stored, err := questionsRaw(ctx, tx, assetID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	have := make(map[string]Question, len(old))
 	for _, q := range old {
@@ -556,7 +558,7 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		keep[k] = true
 		detail, err := json.Marshal(q.Detail)
 		if err != nil {
-			return nil, fmt.Errorf("findings: encoding a question: %w", err)
+			return nil, nil, fmt.Errorf("findings: encoding a question: %w", err)
 		}
 		if q.Cves < 1 {
 			q.Cves = 1
@@ -568,7 +570,7 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 				// answered for (answeredFor: an answer is the person's word on that version only): asked again, never decided by that answer
 				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ?, answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL, asked_at = ?
 					WHERE id = ?`, string(detail), q.Cves, q.CheckKey, store.FormatTS(now), was.ID); err != nil {
-					return nil, fmt.Errorf("findings: asking a question again: %w", err)
+					return nil, nil, fmt.Errorf("findings: asking a question again: %w", err)
 				}
 				if was.Detail.Version != q.Detail.Version {
 					cleared = append(cleared, was)
@@ -579,25 +581,26 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 				continue // still holds as stored: no write (a pass rewrote every question of every device it matched)
 			}
 			if err := execKept(ctx, tx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
-				return nil, fmt.Errorf("findings: updating a question: %w", err)
+				return nil, nil, fmt.Errorf("findings: updating a question: %w", err)
 			}
 			continue
 		}
 		q.ID, q.AskedAt = store.NewID("q"), now
 		if err := execKept(ctx, tx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, check_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			q.ID, assetID, nullString(q.SoftwareID), nullString(q.CVE), string(q.Kind), string(detail), q.Cves, store.FormatTS(now), q.CheckKey); err != nil {
-			return nil, fmt.Errorf("findings: adding a question: %w", err)
+			return nil, nil, fmt.Errorf("findings: adding a question: %w", err)
 		}
+		added = append(added, q)
 	}
 	for k, q := range have {
 		if keep[k] {
 			continue
 		}
 		if err := execKept(ctx, tx, `DELETE FROM fnd_question WHERE id = ?`, q.ID); err != nil {
-			return nil, fmt.Errorf("findings: removing a question: %w", err)
+			return nil, nil, fmt.Errorf("findings: removing a question: %w", err)
 		}
 	}
-	return cleared, nil
+	return cleared, added, nil
 }
 
 // sameQuestion says the stored question (was, its detail as stored) already holds what the UPDATE would write: q's detail (encoded),

@@ -53,6 +53,9 @@ func deleteAssetTx(ctx context.Context, tx *sql.Tx, log *audit.Log, assetID stri
 	if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_question WHERE asset_id = ?`, assetID); err != nil {
 		return 0, fmt.Errorf("findings: deleting the questions of a device: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_device_check WHERE device_id = ?`, assetID); err != nil {
+		return 0, fmt.Errorf("findings: deleting when a device was checked: %w", err)
+	}
 	if n == 0 {
 		return 0, nil
 	}
@@ -75,6 +78,9 @@ func (s *Service) DeviceMerged(ctx context.Context, tx *sql.Tx, m lifecycle.Merg
 	from, into := m.From, m.Into
 	if from == "" || into == "" || from == into {
 		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_device_check WHERE device_id = ?`, from); err != nil {
+		return fmt.Errorf("findings: deleting when a merged device was checked: %w", err)
 	}
 	fs, err := queryFindings(ctx, tx, `asset_id IN (?, ?)`, from, into)
 	if err != nil {

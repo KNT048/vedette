@@ -552,6 +552,7 @@
     "handleOf": "Close {{fix}} on {{device}}",
     "rest": {
       "lead": "Not fixed by this update: {{parts}}.",
+      "leadOf": "This update clears {{cleared}} of {{total}}. Not fixed by it: {{parts}}.",
       "leadAlso": "Also on this software: {{parts}}.",
       "release_one": "{{count}} CVE needs {{version}}",
       "release_other": "{{count}} CVEs need {{version}}",
@@ -784,6 +785,7 @@
     },
     "reason": {
       "no_version": "Vedette does not know the version of {{software}}.",
+      "every_version": "It affects every version of {{software}}, and Vedette can't read which version runs here. If it runs on {{device}}, mark it affected, or add its version.",
       "platform_unknown": "It affects {{software}} only on some systems, and no source Vedette reads states whether this device's system is one of them.",
       "package_unknown": "The distribution's package release of {{software}} decides it.",
       "attribute_unknown": "It depends on the edition or build of {{software}} (for example ESR or the normal release, 64-bit or 32-bit).",

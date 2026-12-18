@@ -695,7 +695,10 @@ type Match struct {
 	// upstream: a match on NVD's upstream ranges of a package whose distribution names no fix of it (upstreamJudges, for data of fixed
 	// releases only), or the suspected finding of a triaged exploited CVE (triagedAffected): never the device's confirmed word
 	upstream bool
-	every    bool // NVD lists every version of the product as affected: the version cannot change it (#803)
+	// every: a product match on a line without a version Vedette can read whose entry's rows list every version of the product as
+	// affected. Only whether the product runs here is missing, so it is no version evidence (INV-4f): the CVE is asked about on the line
+	// (Unchecked.every), never a finding, until a person confirms it or a version typed on the line decides it.
+	every bool
 	// everyRow: a version match on a row of every version (NVD's version-less row, the CVE record's "every version is affected"), which
 	// no version decides; byDistro: the distribution's own word on its package decided it (distroMatch). Read by sureOld.
 	everyRow, byDistro bool
@@ -785,6 +788,10 @@ func otherLines(best Match, matched []Match, v Vuln, now time.Time) []Match {
 // caller knows which pairs to create and which only to touch (idempotent by
 // (asset_id, cve), INV-6).
 type MatchResult struct {
+	// Reached are the software lines with a version that at least one entry of the catalogue reached (the entry names the product:
+	// the match found a finding, a question, or proved the version outside every range). A device with none cannot be checked: nothing
+	// could be compared with anything (devicecheck.go).
+	Reached  []string `json:"-"` // not part of the answer the fixtures keep
 	New      []Match
 	Existing []Match // pair already present (open or closed): never recreated or reopened
 	// NeedVersion lists, per software, the exploited CVEs of its product that cannot be checked because the
@@ -856,8 +863,8 @@ func aged(v Vuln, now time.Time) bool {
 
 // confirmedMatch reports whether a matcher's match on an old KEV CVE stands: it
 // compared a version (whoever gave it: the agent, the distribution, SNMP or LLDP, a person, a service's
-// banner), a scan engine hit it, or NVD lists every version of the product as affected (no version could change it). Only
-// a product-only match whose version would decide it is dropped: the noise of XP-era rows on Server 2025, while
+// banner) or a scan engine hit it. A product-only match is dropped (an old CVE NVD lists every version of the product affected by,
+// on a line without a readable version, stays asked about: Unchecked.every): the noise of XP-era rows on Server 2025, while
 // CVE-2018-13379 on an unpatched FortiGate stays. Labels are unchanged (a banner stays suspected, a typed version is the person's word). A product
 // match on a row the device's own agent reported (Evidence.AgentRow) stands too: the agent gave the installed version and only
 // Vedette could not compare it, which is agent evidence, not a guess (an unpatched Windows Server 2025 build 26100.1742 had
@@ -871,10 +878,11 @@ func confirmedMatch(m Match) bool {
 	return versionBacked(m)
 }
 
-// versionBacked says whether a match rests on version evidence: a version or scan match, NVD's list of every version of the
-// product (no version could change it), or a Windows fix build the device's revision is below (Match.backed).
+// versionBacked says whether a match rests on version evidence: a version or scan match, or a Windows fix build the device's revision
+// is below (Match.backed). NVD's list of every version on a line without a readable version (Match.every) is not: the product's name is
+// all that matched, and a name alone never opens a finding (INV-4f); the line is asked whether the product runs there.
 func versionBacked(m Match) bool {
-	return m.Basis != BasisProduct || m.every || m.backed
+	return m.Basis != BasisProduct || m.backed
 }
 
 // Gap is, for a match MatchResult.NameOnly lists, why no version could be compared ("Vedette cannot compare version 15.2(4)M3 of …").
@@ -1433,8 +1441,10 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 		key = keyIDs(v)
 	}
 	m0, out0 := matchOne(d.a, s, r.info, v, keyed, key, r.named[vi], d.now)
-	if out == outMatch && versionBacked(m) && out0 != outNotAffected && !m0.lineUnlisted && (out0 != outMatch || !versionBacked(m0)) {
-		if !d.aiNumbering(i) {
+	// every: rows of every version on a line without a readable version are no evidence, yet the line is asked whether the chosen
+	// product runs there (everyAsked), labelled with the choice: a question, never a finding, so the choice still opens nothing alone
+	if out == outMatch && (versionBacked(m) || m.every) && out0 != outNotAffected && !m0.lineUnlisted && (out0 != outMatch || !versionBacked(m0)) {
+		if !m.every && !d.aiNumbering(i) {
 			return m0, out0, false, true
 		}
 		m.Evidence.Identity = s.AIProduct.note()
@@ -1479,6 +1489,11 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		seen[v.CVE] = true
 		e := d.read(vi)
 		res.Silenced = append(res.Silenced, e.silenced...)
+		for _, o := range e.outs { // a row the entry reached: its product is one the catalogue names
+			if s := sws[o.row]; strings.TrimSpace(s.Version) != "" && !slices.Contains(res.Reached, s.ID) {
+				res.Reached = append(res.Reached, s.ID)
+			}
+		}
 		for _, i := range e.needRows {
 			s := sws[i]
 			n, ok := need[s.ID]
@@ -1539,7 +1554,12 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			case listed: // Why, plainly ("Windows build 26300 is newer than …"), and where the CVE is now
 				r.Evidence.Summary = agedGapSummary(v, r.gap)
 			}
+			if best.every {
+				r.gap = everyWhy(sws[bestRow], v)
+			}
 			res.Aged = append(res.Aged, r)
+			// every version listed, no version read: asked on each such line, never dropped
+			unchecked = append(unchecked, d.everyAsked(e, v, unchecked)...)
 			if !needs { // the product match nothing else decided: it was not checked either (#910), nor the product's other rows
 				if r, ok := reason, listed; ok &&
 					!slices.ContainsFunc(unchecked, func(u Unchecked) bool { return u.SoftwareID == sws[bestRow].ID }) {
@@ -1559,7 +1579,11 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 				listed = false // a vendor's "Multiple Products" reaches every row of the vendor: only one NVD's list names is listed (#920)
 			}
 			r.gap, r.said, r.listed = nameOnlyWhy(sws[bestRow], infos[bestRow], v, reason, listed), r.Evidence.Summary, listed
-			r.Evidence.Summary = nameOnlySummary(v, r.gap, listed)
+			unchecked = append(unchecked, d.everyAsked(e, v, unchecked)...) // every version, no version read: asked on each such line
+			if best.every {
+				r.gap, r.listed = everyWhy(sws[bestRow], v), true
+			}
+			r.Evidence.Summary = nameOnlySummary(v, r.gap, r.listed)
 			res.NameOnly = append(res.NameOnly, r)
 			if !needs { // like the age rule's: the CVE was not checked, nor the product's other rows
 				if listed && !slices.ContainsFunc(unchecked, func(u Unchecked) bool { return u.SoftwareID == sws[bestRow].ID }) {
@@ -1661,9 +1685,58 @@ func (d *devMatch) nameOnlyBeside(e *entryRead, v Vuln, found map[string]bool, u
 			continue
 		}
 		listed[line] = true
+		if m.every {
+			u := everyUnchecked(s, in, v)
+			u.identity = m.Evidence.Identity
+			out = append(out, u)
+			continue
+		}
 		out = append(out, uncheckedOf(s, v, r))
 	}
 	return out
+}
+
+// everyAsked is, for entry v, an unchecked row for each line it matched only through rows of every version on a line without a version
+// Vedette can read (Match.every) that us does not list yet: the CVE is asked about on each such line, never a finding and never dropped
+// (INV-4f). A person's "affected" (it runs here) makes its finding; a version typed on the line decides it as any version does.
+func (d *devMatch) everyAsked(e *entryRead, v Vuln, us []Unchecked) []Unchecked {
+	listed := map[string]bool{}
+	for _, u := range us {
+		listed[u.SoftwareID] = true
+	}
+	var out []Unchecked
+	for _, m := range e.matched {
+		if !m.every || listed[m.SoftwareID] {
+			continue
+		}
+		i := slices.IndexFunc(d.sws, func(s Software) bool { return s.ID == m.SoftwareID })
+		if i < 0 {
+			continue
+		}
+		listed[m.SoftwareID] = true
+		u := everyUnchecked(d.sws[i], d.infos[i], v)
+		u.identity = m.Evidence.Identity
+		out = append(out, u)
+	}
+	return out
+}
+
+// everyUnchecked is the unchecked row of a line without a readable version that v's rows of every version name (Match.every): no
+// version when the line gives none, else one Vedette cannot compare.
+func everyUnchecked(s Software, in swInfo, v Vuln) Unchecked {
+	r := UncheckedNoVersion
+	if in.given {
+		r = UncheckedNotComparable
+	}
+	u := uncheckedOf(s, v, r)
+	u.every = true
+	return u
+}
+
+// everyWhy is the gap of a name-only match on rows of every version (Match.every): what is missing is whether the product runs here.
+func everyWhy(s Software, v Vuln) string {
+	return fmt.Sprintf("%s lists every version of %s as affected by %s, and Vedette has no version of it it can read, so only a person can confirm that it runs on this device, or add its version",
+		v.rangesBy(true), clean(s.Display), v.CVE)
 }
 
 // settled reports whether CISA added v to KEV at least SettledKEV before now; an unknown date is never settled.
@@ -2439,7 +2512,8 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if lr.clash != "" && !lined.decides() { // a line source's "not affected" the record's ranges contradict: held (precedence.go)
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " " + lr.clash)
 		}
-	case every && (!in.given || !versionKnown(in.ver)): // the version does not matter (#939: also one Vedette cannot read)
+	case every && (!in.given || !versionKnown(in.ver)): // no version read (#939: also one Vedette cannot read), every version listed:
+		// the name alone, never a finding (versionBacked); the line is asked whether the product runs there (everyAsked)
 		m.every = true
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. %s lists every version of it as affected by %s"+suspectedClause, name, sw, v.rangesBy(true), v.CVE)
 	case multi:

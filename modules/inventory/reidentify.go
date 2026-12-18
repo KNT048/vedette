@@ -86,6 +86,26 @@ func (s *Service) ReidentifyLines(ctx context.Context) error {
 	return s.reidentify(ctx, &passRun{})
 }
 
+// CatalogueSettled returns when the stored software lines are identified under this build's catalogue: at once when they already are
+// (the catalogue did not change since the last start, or the box never identified lines), else when the catalogue job's first run of this start ends, or when ctx does
+// (its error). Findings holds its first match pass and the matches of events until then, so a device is not matched on lines the
+// catalogue is about to rewrite and then matched again with the opposite result.
+func (s *Service) CatalogueSettled(ctx context.Context) error {
+	st, err := readPass(ctx, s.db.Reader())
+	if err != nil {
+		return err
+	}
+	if !st.found || st.revision == s.catRev { // a box that never identified lines has none to rewrite; an unchanged catalogue rewrites none
+		return nil
+	}
+	select {
+	case <-s.firstRun:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // IdentifyResult is what a forced pass (ReidentifyAll) did.
 type IdentifyResult struct {
 	Devices int // devices read: those that hold a software line or state an OS
@@ -123,6 +143,7 @@ func (s *Service) ReidentifyAll(ctx context.Context, actor string) (IdentifyResu
 func (s *Service) reidentify(ctx context.Context, run *passRun) error {
 	s.identifying.Lock()
 	defer s.identifying.Unlock()
+	defer s.firstRunOnce.Do(func() { close(s.firstRun) })
 	if err := s.bareBannerNames(ctx); err != nil {
 		return err
 	}

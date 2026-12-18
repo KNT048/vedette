@@ -286,9 +286,15 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err := s.checkMitigations(ctx, tx, a, existing, now, emit); err != nil {
 		return res, err
 	}
-	cleared, err := replaceQuestions(ctx, tx, a.ID, qs, now)
+	cleared, added, err := replaceQuestions(ctx, tx, a.ID, qs, now)
 	if err != nil {
 		return res, err
+	}
+	// an exploited CVE asked about on a line without a readable version opens no finding: told once, when it is news (INV-4f)
+	if x, ok, err := exploitedAsked(ctx, tx, a, added, vulns, judged); err != nil {
+		return res, err
+	} else if ok {
+		emit(EventExploitedAsked, x)
 	}
 	// an answer given for a version the line no longer has is asked again: the finding it closed is undecided again, held
 	for _, x := range cleared {
@@ -705,7 +711,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		}
 		q := Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
 			Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), NVDPending: u.NVDPending, Choice: u.Answer,
-				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro}}
+				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro, Identity: u.identity}}
 		if kind == QuestionOlderLine {
 			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
 		}
@@ -768,10 +774,12 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		s.cfg.Log.WarnContext(ctx, "findings reconcile could not read the ignored devices; it matches the watched devices", "error", err)
 		failed = append(failed, fmt.Errorf("findings: reconcile: listing ignored devices: %w", err))
 	}
+	var failedIDs, unchangedIDs []string       // for the devices' check times (devicecheck.go)
 	skip := func(id string, err error) error { // a device that failed is logged and skipped; a cancelled run stops
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		failedIDs = append(failedIDs, id)
 		s.cfg.Log.WarnContext(ctx, "findings reconcile skipped a device", "device", id, "error", err)
 		failed = append(failed, fmt.Errorf("device %q: %w", id, err))
 		return nil
@@ -853,6 +861,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		if s.unchanged(ctx, a, in) { // nothing it reads moved since its last full match: matching it again would write nothing
 			res.Devices++
 			res.Unchanged++
+			unchangedIDs = append(unchangedIDs, a.ID)
 			continue
 		}
 		how, err := writeDevice(a)
@@ -891,6 +900,9 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 	}
 	s.stamps.keepOnly(matched)
+	if err := s.noteChecks(ctx, unchangedIDs, failedIDs); err != nil {
+		s.cfg.Log.WarnContext(ctx, "findings: the check times of the pass's devices were not recorded", "error", err)
+	}
 	if len(vulns) > 0 {
 		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
 		if missing := s.covers.pass(covered, s.now().UTC(), win.aside, in.shadow); len(missing) > 0 {
@@ -1205,7 +1217,13 @@ func (s *Service) orphanAssets(ctx context.Context, live map[string]bool) ([]str
 // the module is on and works through the possible CVEs as they become due; urgency (UrgencyJob) when the module starts, then every UrgencyEvery.
 func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{{Module: "findings", Name: "reconcile", Every: ReconcileEvery, Run: func(ctx context.Context) error {
+		svc.news.Store(false)      // this run reads what the news changed
 		_, err := svc.runPass(ctx) // the hourly pass, or the one a person asked for (rematch.go)
+		// a request, or feed news, that came while the pass ran: it runs right after (one waits at most)
+		for ctx.Err() == nil && (svc.rematchQueued() || svc.news.Swap(false)) {
+			_, qerr := svc.runPass(ctx)
+			err = errors.Join(err, qerr)
+		}
 		return err
 	}}, {Module: "findings", Name: UrgencyJob, Every: UrgencyEvery, Run: func(ctx context.Context) error {
 		r, err := svc.RateUrgency(ctx, "")

@@ -26,12 +26,13 @@ type ListRow struct {
 	// Product is a hand-added device's first installed line by name (what names it, and what Settings › Declared software lists).
 	Product *Software `json:"product"`
 	// MatchedSoftware is set only with a software filter: the lines that hold one of its words.
-	MatchedSoftware []Software `json:"matched_software,omitempty"`
-	Suspicious      bool       `json:"suspicious"`
-	FindingsCount   int        `json:"findings_count"`
-	Risk            *Risk      `json:"risk"`
-	Summary         *Summary   `json:"summary"`
-	Sources         []string   `json:"sources"`
+	MatchedSoftware []Software   `json:"matched_software,omitempty"`
+	Suspicious      bool         `json:"suspicious"`
+	FindingsCount   int          `json:"findings_count"`
+	Risk            *Risk        `json:"risk"`
+	Check           *DeviceCheck `json:"check"`
+	Summary         *Summary     `json:"summary"`
+	Sources         []string     `json:"sources"`
 	// NoAddress says why a device a sensor found has no address (INV-63); absent for a device with one, added by hand, or the box.
 	NoAddress *NoAddress `json:"no_address,omitempty"`
 }
@@ -86,7 +87,7 @@ func listPage(l DeviceList, words []string) ListPage {
 	out := ListPage{Items: make([]ListRow, len(l.Items)), Counts: l.Counts, NotifyNew: l.NotifyNew, NotifyAvailable: l.NotifyAvailable, RiskUnavailable: l.RiskUnavailable}
 	listed, review := map[string]*SoftwareName{}, map[string]*SoftwareName{}
 	for i, d := range l.Items {
-		r := ListRow{AssetCore: d.AssetCore, SoftwareCount: len(d.Software), ServiceCount: len(d.Services), Suspicious: d.Suspicious, FindingsCount: d.FindingsCount, Risk: d.Risk, Summary: d.Summary, Sources: d.Sources, NoAddress: d.noAddress}
+		r := ListRow{AssetCore: d.AssetCore, SoftwareCount: len(d.Software), ServiceCount: len(d.Services), Suspicious: d.Suspicious, FindingsCount: d.FindingsCount, Risk: d.Risk, Check: d.Check, Summary: d.Summary, Sources: d.Sources, NoAddress: d.noAddress}
 		if d.Origin == "manual" {
 			if run := d.Running(); len(run) > 0 {
 				r.Product = &run[0]

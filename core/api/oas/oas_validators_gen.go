@@ -57055,7 +57055,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemStatus) Validate() error {
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
-			Min:           1,
+			Min:           0,
 			MaxSet:        true,
 			Max:           9007199254740991,
 			MinExclusive:  false,
@@ -57119,7 +57119,11 @@ func (s FindingsGetFindingsDevicesOKItemsItemStatusCode) Validate() error {
 		return nil
 	case "update_recommended":
 		return nil
+	case "checking":
+		return nil
 	case "possible":
+		return nil
+	case "cannot_check":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -65594,6 +65598,17 @@ func (s *FindingsGetFindingsOverviewOKDevices) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Check.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "check",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           0,
@@ -65775,6 +65790,48 @@ func (s *FindingsGetFindingsOverviewOKDevicesByStatus) Validate() error {
 			MultipleOfSet: false,
 			MultipleOf:    0,
 			Pattern:       nil,
+		}).Validate(int64(s.CannotCheck)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cannot_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Checking)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "checking",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
 		}).Validate(int64(s.CriticalEdge)); err != nil {
 			return errors.Wrap(err, "int")
 		}
@@ -65887,6 +65944,102 @@ func (s *FindingsGetFindingsOverviewOKDevicesByStatus) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "update_recommended",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.CannotCheck)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cannot_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Checked)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "checked",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Checking)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "checking",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Muted)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "muted",
 			Error: err,
 		})
 	}
@@ -69567,6 +69720,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) Validate() error {
 	switch s {
 	case "no_version":
 		return nil
+	case "every_version":
+		return nil
 	case "platform_unknown":
 		return nil
 	case "package_unknown":
@@ -72518,6 +72673,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Validate() error 
 	switch s {
 	case "no_version":
 		return nil
+	case "every_version":
+		return nil
 	case "platform_unknown":
 		return nil
 	case "package_unknown":
@@ -75276,6 +75433,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecided) Validate() error {
 func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) Validate() error {
 	switch s {
 	case "no_version":
+		return nil
+	case "every_version":
 		return nil
 	case "platform_unknown":
 		return nil
@@ -90636,6 +90795,39 @@ func (s *FindingsPostFindingsQuestionsMitigateReq) Validate() error {
 	return nil
 }
 
+func (s *FindingsPostFindingsRematchOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.EstimateSeconds)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "estimate_seconds",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *FindingsPostFindingsReviewConfirmOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -95599,7 +95791,7 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRisk) Validate() er
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
-			Min:           1,
+			Min:           0,
 			MaxSet:        true,
 			Max:           9007199254740991,
 			MinExclusive:  false,
@@ -95635,7 +95827,11 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) Validate()
 		return nil
 	case "update_recommended":
 		return nil
+	case "checking":
+		return nil
 	case "possible":
+		return nil
+	case "cannot_check":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -95766,7 +95962,7 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRisk) Validate() error 
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
-			Min:           1,
+			Min:           0,
 			MaxSet:        true,
 			Max:           9007199254740991,
 			MinExclusive:  false,
@@ -95802,7 +95998,11 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) Validate() err
 		return nil
 	case "update_recommended":
 		return nil
+	case "checking":
+		return nil
 	case "possible":
+		return nil
+	case "cannot_check":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -96045,6 +96245,24 @@ func (s *InventoryGetInventoryDevicesIDOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "asset",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Check.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "check",
 			Error: err,
 		})
 	}
@@ -98566,6 +98784,73 @@ func (s InventoryGetInventoryDevicesIDOKAssetVendorSource) Validate() error {
 	}
 }
 
+func (s *InventoryGetInventoryDevicesIDOKCheck) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Reason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InventoryGetInventoryDevicesIDOKCheckReason) Validate() error {
+	switch s {
+	case "version_unknown":
+		return nil
+	case "nothing_known":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryGetInventoryDevicesIDOKCheckState) Validate() error {
+	switch s {
+	case "checking":
+		return nil
+	case "checked":
+		return nil
+	case "cannot_check":
+		return nil
+	case "waiting_data":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *InventoryGetInventoryDevicesIDOKDetectedDiffersItem) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -99050,7 +99335,7 @@ func (s *InventoryGetInventoryDevicesIDOKRisk) Validate() error {
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
-			Min:           1,
+			Min:           0,
 			MaxSet:        true,
 			Max:           9007199254740991,
 			MinExclusive:  false,
@@ -99086,7 +99371,11 @@ func (s InventoryGetInventoryDevicesIDOKRiskCode) Validate() error {
 		return nil
 	case "update_recommended":
 		return nil
+	case "checking":
+		return nil
 	case "possible":
+		return nil
+	case "cannot_check":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -99989,6 +100278,24 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Check.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "check",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           -9007199254740991,
@@ -100858,6 +101165,73 @@ func (s InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) Validate()
 	case "rtspserver":
 		return nil
 	case "upnpdesc":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Reason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InventoryGetInventoryDevicesOKItemsItemCheckReason) Validate() error {
+	switch s {
+	case "version_unknown":
+		return nil
+	case "nothing_known":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryGetInventoryDevicesOKItemsItemCheckState) Validate() error {
+	switch s {
+	case "checking":
+		return nil
+	case "checked":
+		return nil
+	case "cannot_check":
+		return nil
+	case "waiting_data":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -102003,7 +102377,7 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRisk) Validate() error {
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
-			Min:           1,
+			Min:           0,
 			MaxSet:        true,
 			Max:           9007199254740991,
 			MinExclusive:  false,
@@ -102039,7 +102413,11 @@ func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) Validate() error {
 		return nil
 	case "update_recommended":
 		return nil
+	case "checking":
+		return nil
 	case "possible":
+		return nil
+	case "cannot_check":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

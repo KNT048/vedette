@@ -10,16 +10,19 @@
 # files, and the files outside /usr that a package also ships.
 # * the lock: one package per line, `<package> <source> <version> <snapshot> <sha256 amd64> <sha256 arm64>`, `#` comments and blank
 #   lines allowed; every line is checked before anything else, a package may appear once;
-# * before any download, for every line: the base must hold <package> for <arch> at an OLDER version (when a re-pin of DEBIAN_IMAGE
-#   already carries the fix, the build fails and says how to retire the line, never a silent downgrade), and every package of the base
-#   built from <source> must be in the lock (no half-updated source);
+# * before any download, for every line: the base must hold <package> for <arch>, or for all architectures (then both hashes are the
+#   one of its single .deb; otherwise they must differ), at an OLDER version (when a re-pin of DEBIAN_IMAGE already carries the fix,
+#   the build fails and says how to retire the line, never a silent downgrade), and every package of the base built from <source>
+#   must be in the lock (no half-updated source);
 # * the .deb is http://deb.debian.org/debian-security/pool/... (deb.debian.org is the CDN of security.debian.org, the host the base's
 #   own debian.sources names) and, once Debian drops it from there, the permanent copy at
 #   http://snapshot.debian.org/archive/debian-security/<snapshot>/pool/... (plain http like apt: the integrity is the pinned SHA-256,
 #   checked before anything reads the file; a download is capped at 64 MiB);
-# * its control fields must be exactly <package> <version> <arch>; every member must be a directory, a regular file or a relative
-#   symlink whose target, resolved from the link's folder, stays inside /usr, named without "..", owned by root, with no setuid,
-#   setgid or sticky bit, and /usr itself a directory;
+# * its control fields must be exactly <package> <version> and the base's architecture of it (<arch> or all); every member must be a
+#   directory, a regular file or a relative symlink whose target, resolved from the link's folder, stays inside /usr, named without
+#   "..", owned by root, with no setuid, setgid or sticky bit, and /usr itself a directory. One exception, again only what the base
+#   already has: a regular file under /usr that is setuid, setgid or not owned by root:root (passwd's /usr/bin/passwd, chage) is taken
+#   when the base has a regular file at that path with the same owner, group and mode, and the unpacked file has exactly those;
 # * only what is under ./usr is laid over the base. A member outside ./usr must be what the base already has, so that dpkg would leave
 #   it as it is: a directory the base has as a directory (not a symlink) with the same mode, or one of the package's conffiles. The
 #   conffiles must be exactly the base's (the Conffiles of the package's stanza, without a flag such as obsolete), each a regular file
@@ -52,7 +55,8 @@ status=$base/var/lib/dpkg/status
 [ -f "$status" ] || die "no dpkg status in the base rootfs $base"
 export LC_ALL=C
 
-# the lock, checked whole: the result is one line per package, `<package> <source> <version> <snapshot> <sha256 of this arch>`
+# the lock, checked whole: the result is one line per package, `<package> <source> <version> <snapshot> <sha256 of this arch> <same>`
+# (<same> is 1 when both hashes are equal: only right for a package for all architectures, checked against the base below)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 entries=$work/entries
@@ -75,7 +79,9 @@ while IFS= read -r line || [ -n "$line" ]; do
 	printf '%s' "$6" | grep -Eqx '[0-9a-f]{64}' || die "lock line $n: bad arm64 SHA-256 '$6'"
 	awk -v p="$1" '$1 == p { found = 1 } END { exit !found }' "$entries" && die "lock line $n: the package is in the lock twice"
 	if [ "$arch" = amd64 ]; then sha=$5; else sha=$6; fi
-	printf '%s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$sha" >>"$entries"
+	same=0
+	[ "$5" = "$6" ] && same=1
+	printf '%s %s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$sha" "$same" >>"$entries"
 done <"$lock"
 pkg=
 
@@ -84,10 +90,16 @@ stanza() { awk -v RS= -v want="Package: $1" '{ n = split($0, l, "\n"); for (i = 
 
 # before any download: each package installed in the base, for this arch, at an older version; every package of its source in the lock
 # shellcheck disable=SC2094 # the list is only read here, by the loop and by awk
-while read -r pkg src ver snap sha <&3; do
+while read -r pkg src ver snap sha same <&3; do
 	old=$(stanza "$pkg" "$status")
 	[ -n "$old" ] || die "not in the base image's dpkg status"
-	printf '%s\n' "$old" | grep -Fqx "Architecture: $arch" || die "the base's $pkg is not for $arch"
+	printf '%s\n' "$old" | grep -Fqx -e "Architecture: $arch" -e "Architecture: all" || die "the base's $pkg is not for $arch"
+	# one .deb for all architectures has one hash; two architectures' .debs never share one (a hash pasted twice)
+	if printf '%s\n' "$old" | grep -Fqx "Architecture: all"; then
+		[ "$same" = 1 ] || die "the base's $pkg is for all architectures: its amd64 and arm64 hashes must be the same"
+	else
+		[ "$same" = 0 ] || die "the amd64 and arm64 hashes are the same, though the base's $pkg is for $arch only"
+	fi
 	have=$(printf '%s\n' "$old" | sed -n 's/^Version: //p')
 	dpkg --compare-versions "$have" lt "$ver" ||
 		die "the base already has $have (pinned $ver): DEBIAN_IMAGE carries the fix, so retire this update. Every place: (1) deploy/containers/security-debs.lock, the package's line; (2) THIRD_PARTY_NOTICES.md, the package's name in the base-images row and the honeypot Debian row"
@@ -112,9 +124,11 @@ status=$work/status
 apply() {
 	deb=$work/pkg.deb
 	have=$(stanza "$pkg" "$status" | sed -n 's/^Version: //p')
+	# the base's architecture of the package: <arch>, or all for an architecture-independent one (one .deb, the same hash for both)
+	darch=$(stanza "$pkg" "$status" | sed -n 's/^Architecture: //p')
 	# at most 64 MiB (ulimit -f in 512-byte blocks: the http method that writes the file inherits it)
 	case "$src" in lib?*) pool=$(printf '%s' "$src" | cut -c1-4) ;; *) pool=$(printf '%s' "$src" | cut -c1) ;; esac
-	file="${pkg}_${ver#*:}_${arch}.deb"
+	file="${pkg}_${ver#*:}_${darch}.deb"
 	path="pool/updates/main/$pool/$src/$file"
 	got=
 	for url in "http://deb.debian.org/debian-security/$path" "http://snapshot.debian.org/archive/debian-security/$snap/$path"; do
@@ -128,8 +142,8 @@ apply() {
 		echo "security-deb: $pkg: $url is not the pinned SHA-256" >&2
 	done
 	[ -n "$got" ] || die "no source served $file with SHA-256 $sha"
-	[ "$(dpkg-deb -f "$deb" Package)" = "$pkg" ] && [ "$(dpkg-deb -f "$deb" Version)" = "$ver" ] && [ "$(dpkg-deb -f "$deb" Architecture)" = "$arch" ] ||
-		die "the .deb is not $pkg $ver $arch"
+	[ "$(dpkg-deb -f "$deb" Package)" = "$pkg" ] && [ "$(dpkg-deb -f "$deb" Version)" = "$ver" ] && [ "$(dpkg-deb -f "$deb" Architecture)" = "$darch" ] ||
+		die "the .deb is not $pkg $ver $darch"
 	ctl=$work/control
 	rm -rf "$ctl"
 	dpkg-deb -e "$deb" "$ctl"
@@ -141,7 +155,9 @@ apply() {
 	# every member: a directory, a regular file or a relative symlink into /usr, no ".." in a name, root-owned, no setuid/setgid/sticky
 	# bit; /usr a directory. Names are restricted to a plain character set, so the fields of `tar -tv` split cleanly: mode owner size date
 	# time name [-> target]. Printed: `bad <line>`, or `<type> <mode> <path>` for a member outside ./usr (checked against the base below).
-	dpkg-deb --fsys-tarfile "$deb" | tar -tv | awk '
+	# A regular file under ./usr that is setuid/setgid or not root:root (never sticky) goes to $work/priv, checked against the base below.
+	: >"$work/priv"
+	dpkg-deb --fsys-tarfile "$deb" | tar -tv | awk -v pf="$work/priv" '
 		function chars(p) { return p ~ /^[A-Za-z0-9._+~@:\/-]+$/ }
 		function plain(p) { return chars(p) && p !~ /(^|\/)\.\.(\/|$)/ }
 		# the target of the link at <name>, resolved as text from the link folder, is /usr or below it
@@ -156,10 +172,13 @@ apply() {
 		}
 		{
 			t = substr($1, 1, 1); ok = (t == "-" || t == "d") ? NF == 6 : (t == "l" && NF == 8 && $7 == "->")
-			ok = ok && $1 !~ /[sStT]/ && $2 == "root/root" && plain($6) && $6 ~ /^\.\//
+			priv = $1 ~ /[sS]/ || $2 != "root/root"
+			ok = ok && $1 !~ /[tT]/ && plain($6) && $6 ~ /^\.\//
+			if (priv) ok = ok && t == "-" && $6 ~ /^\.\/usr\//
 			if (t == "l") ok = ok && chars($8) && $8 !~ /^\// && inusr($6, $8)
 			if ($6 == "./usr" || $6 == "./usr/") ok = ok && t == "d"
 			if (!ok) print "bad " $0
+			else if (priv) print $1, $2, substr($6, 2) > pf
 			else if ($6 != "./" && $6 !~ /^\.\/usr(\/|$)/) { p = substr($6, 2); sub(/\/$/, "", p); print t, $1, p }
 		}' >"$work/members"
 	bad=$(sed -n 's/^bad //p' "$work/members")
@@ -167,6 +186,17 @@ apply() {
 	x=$work/x
 	rm -rf "$x"
 	dpkg-deb -x "$deb" "$x"
+
+	# a setuid, setgid or non-root:root file: the base has a regular file there with the same owner, group and mode, in the .deb's
+	# header (names: this stage is the same Debian image, so its passwd and group name the base's ids alike) and once unpacked (numbers:
+	# dpkg-deb -x as root keeps the owner and the setuid/setgid bits, and that is what the COPY lays over the base)
+	while read -r mode owner p; do
+		[ -f "$base$p" ] && [ ! -L "$base$p" ] || die "$p is setuid, setgid or not owned by root:root, and the base has no regular file there"
+		[ "$mode $owner" = "$(stat -c '%A %U/%G' "$base$p")" ] ||
+			die "$p is $mode $owner in the .deb, the base's is $(stat -c '%A %U/%G' "$base$p")"
+		[ "$(stat -c '%u:%g %A' "$x$p")" = "$(stat -c '%u:%g %A' "$base$p")" ] ||
+			die "$p unpacked as $(stat -c '%u:%g %A' "$x$p"), the base's is $(stat -c '%u:%g %A' "$base$p")"
+	done <"$work/priv"
 
 	# the conffiles: exactly the base's, each byte-identical to the base's file (dpkg would keep it; the overlay does not write it)
 	: >"$work/conffiles"
@@ -240,7 +270,7 @@ apply() {
 	echo "security-deb: $pkg $have -> $ver ($arch) from $got"
 }
 # the loop reads the list on fd 3, so nothing in apply() can consume it
-while read -r pkg src ver snap sha <&3; do apply; done 3<"$entries"
+while read -r pkg src ver snap sha _ <&3; do apply; done 3<"$entries"
 pkg=
 cp "$status" "$out/var/lib/dpkg/status"
 echo "security-deb: $(wc -l <"$entries" | tr -d ' ') update(s) laid over the base for $arch"

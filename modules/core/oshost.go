@@ -198,6 +198,8 @@ func mapHostCode(ctx context.Context, log *slog.Logger, code, hostMsg string, re
 		return apierr.New(409, CodeSpanNetworkManaged, hostMsg)
 	case api.CodeSpanNotApplied:
 		return apierr.New(502, CodeSpanNotApplied, hostMsg)
+	case api.CodeSpanNeedsChoice:
+		return apierr.New(409, CodeSpanNeedsChoice, hostMsg)
 	}
 	if e := mapNetCode(code); e != nil { // the network commands (S-CORE-8)
 		return e

@@ -23,7 +23,7 @@ export function networkView() {
   const m = s.mgmt
   return {
     interfaces: s.ifaces.map(({ hears: _h, ...i }) => ({ ...i, address: i.role === 'management' && m.address && m.prefix ? `${m.address}/${m.prefix}` : null, span_block: i.role === 'management' ? 'The box reaches its network through it.' : null })),
-    management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), span_os: s.span_os ?? null, ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
+    management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), span_os: s.span_os ? { owner: null, ...s.span_os } : null, update_notice: s.update_notice ?? false, ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
     pending: s.pending ? { expires_at: s.pending.expires_at, previous_address: s.pending.previous.address, window_s: CONFIRM_SECONDS, reboot_at: s.pending.reboot_at ?? null } : null,
     unmanaged: s.unmanaged ?? null,
   }
@@ -116,12 +116,29 @@ export const networkHandlers = [
     return ok()
   }),
 
-  http.post(`${API}/core/network/span/reapply`, () => {
+  http.post(`${API}/core/network/span/reapply`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const s = networkStore.get()
+    const body = (await request.json().catch(() => null)) as { anyway?: boolean } | null
     if (!s.span.enabled || !s.span.interface) return fail(409, 'span_not_saved', 'SPAN capture is not saved on, so there is nothing to set up again.')
-    networkStore.set({ ...s, span_os: { status: 'ok', reason: null, card: s.span.interface, mac: null, since: new Date().toISOString(), action: null } })
-    audit('network.span_reapply', 'SPAN capture', s.span.interface)
+    if (body?.anyway && s.span_os?.reason !== 'role_vm' && s.span_os?.reason !== 'role_container') return fail(409, 'span_card_in_use', `${s.span.interface} cannot be used anyway: only a card that a virtual machine or a container network uses can.`)
+    networkStore.set({ ...s, span_os: { status: 'ok', reason: null, card: s.span.interface, mac: null, since: new Date().toISOString(), owner: s.span_os?.owner ?? null, action: null } })
+    audit('network.span_reapply', 'SPAN capture', body?.anyway ? `${s.span.interface} (anyway)` : s.span.interface)
+    return ok()
+  }),
+
+  http.post(`${API}/core/network/span/release`, () => {
+    const denied = guard('admin'); if (denied) return denied
+    const s = networkStore.get()
+    if (!s.unmanaged) return fail(409, 'span_network_managed', 'On this box the SPAN card is set together with the rest of the box\'s network, so there is nothing to stop managing here.')
+    networkStore.set({ ...s, span_os: { status: 'released', reason: null, card: s.span.interface, mac: null, since: new Date().toISOString(), owner: null, action: 'manage_again' } })
+    audit('network.span_released', 'SPAN capture', s.span.interface ?? '')
+    return ok()
+  }),
+
+  http.post(`${API}/core/network/notice/dismiss`, () => {
+    const denied = guard('admin'); if (denied) return denied
+    networkStore.set({ ...networkStore.get(), update_notice: false })
     return ok()
   }),
 

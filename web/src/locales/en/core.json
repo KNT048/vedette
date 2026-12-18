@@ -601,6 +601,9 @@
       "network.span": "Change mirror (SPAN) port",
       "network.span_reapply": "Set up the SPAN port again",
       "network.span_reapply_failed": "Setting up the SPAN port again failed",
+      "network.span_released": "Stopped managing the SPAN port",
+      "network.span_released_failed": "Stopping the management of the SPAN port failed",
+      "network.management_on_by_update": "An update made the box keep its network cards set up",
       "network.span_restored": "The box set up the saved SPAN port again",
       "network.span_restore_failed": "The box could not set up the saved SPAN port again",
       "network.span_healed": "The box put its SPAN port setting back",
@@ -1514,7 +1517,7 @@
     "mirrorNote": {
       "title": "Mirror port",
       "body": "What the sensor reads on a mirror port stays on the box; only matches with a threat feed are kept, and three headers that name a device's software.",
-      "bodyInfo": "Mirror port traffic stays on the box. When a card of the box listens on a mirror (SPAN) port, the sensor reads only the names your devices look up (DNS), the server names of their TLS connections, the hosts of their web requests and the public addresses they open connections to. Unless you turn it off, it also reads three headers that name software, from devices on your own network only: the Server header of a web page's reply, the User-Agent of a phone call (SIP), and the User-Agent of a web request, of which it keeps only the kind of system ('Windows', 'Android'), never the text. It never reads or keeps pages, files, cookies, web addresses, accounts or messages. The box compares the names and addresses with the threat feeds it already holds and keeps only the matches (shown in Logs as bad connections, kept as long as the logs); everything that matches nothing is dropped at once. The three headers are kept as what devices say about themselves (below). None of it leaves the box, except the matches you choose to forward to your own SIEM (flow 7) or that reach your alert channels as incidents (flow 5). Discovery stays on your LAN too: on the box's own network card the sensor joins the multicast group devices announce themselves to (SSDP and WS-Discovery) and asks who is there with fixed discovery questions that name no device (an SSDP search, WS-Discovery probes, an mDNS query for printers, scanners, cast and home devices, and the Hikvision camera inquiry, each sent to its multicast group, twelve datagrams about every 30 minutes, and once shortly after the sensor starts or its card changes), as Windows network discovery, many media and printer apps and the camera maker's own tool do, and it reads the announcements UniFi devices broadcast on their own; nothing about your devices is sent in these questions, and nothing is ever sent on a mirror port. When a device on the box's own network announces where its UPnP device description is, at its own address, the box asks that address for the description, as Windows network discovery and media apps do: one plain web request (HTTP, or HTTPS without checking the certificate) with no sign-in, no cookie and nothing about your network in it, at any time of day while the network listener and the suggestions are on, only to a device that is not fragile and that you have not excluded, ignored, set to never be scanned or turned the network scan off for (a device of unknown type only after 30 minutes), never to another address, at most once a day for a device and 60 times an hour in all, and again only when the device's announcement changes or a week later. Each request is written to the probe log and each batch to the audit log. From the answer it reads the maker, the model, the model number, the device type and the firmware version, and nothing else (not the serial number, the unique id or the name someone gave the device)."
+      "bodyInfo": "Mirror port traffic stays on the box. When a card of the box listens on a mirror (SPAN) port, the sensor reads only the names your devices look up (DNS), the server names of their TLS connections, the hosts of their web requests and the public addresses they open connections to. Unless you turn it off, it also reads three headers that name software, from devices on your own network only: the Server header of a web page's reply, the User-Agent of a phone call (SIP), and the User-Agent of a web request, of which it keeps only the kind of system ('Windows', 'Android'), never the text. It never reads or keeps pages, files, cookies, web addresses, accounts or messages. The box compares the names and addresses with the threat feeds it already holds and keeps only the matches (shown in Logs as bad connections, kept as long as the logs); everything that matches nothing is dropped at once. The three headers are kept as what devices say about themselves (below). None of it leaves the box, except the matches you choose to forward to your own SIEM (flow 7) or that reach your alert channels as incidents (flow 5). Discovery stays on your LAN too: on the box's own network card the sensor joins the multicast group devices announce themselves to (SSDP and WS-Discovery) and asks who is there with fixed discovery questions that name no device (an SSDP search, WS-Discovery probes, an mDNS query for printers, scanners, cast and home devices, and the Hikvision camera inquiry, each sent to its multicast group, twelve datagrams about every 30 minutes, and once shortly after the sensor starts or its card changes), as Windows network discovery, many media and printer apps and the camera maker's own tool do, and it reads the announcements UniFi devices broadcast on their own; nothing about your devices is sent in these questions, and nothing is ever sent on a mirror port. When a device on the box's own network announces where its UPnP device description is, at its own address, the box asks that address for the description, as Windows network discovery and media apps do: one plain web request (HTTP, or HTTPS without checking the certificate) with no sign-in, no cookie and nothing about your network in it, at any time of day while the network listener and the suggestions are on, only to a device that is not fragile and that you have not excluded, ignored, set to never be scanned or turned the network scan off for (a device of unknown type only after 30 minutes), never to another address, at most once a day for a device and 60 times an hour in all, and again only when the device's announcement changes or a week later. Each request is written to the probe log and each batch to the audit log. From the answer it reads the maker, the model, the model number, the device type and the firmware version, and nothing else (not the serial number, the unique id or the name someone gave the device). The box sends nothing out of a mirror (SPAN) port. After the system has started, the card is kept up with no IP address of any kind, and no program of Vedette transmits on it. Two exceptions: on Ubuntu 26.04 the first seconds of boot (the initrd stage, before the system starts) send about 6 DHCP frames on every network card, the SPAN card included, which no file on the box can stop; and when the box first takes the card over from a NetworkManager profile that is active on it, one frame leaves at that moment. Apart from these the card is silent."
     }
   },
   "mcp": {
@@ -2288,7 +2291,7 @@
       "enabled": "Capture mirrored traffic",
       "port": "Capture port",
       "portHint": "The port the switch's mirror (SPAN) port is plugged into.",
-      "portInfo": "It has no IP address and only listens. The management port cannot be used.",
+      "portInfo": "It has no IP address and only listens, once the box has started. The management port cannot be used.",
       "choose": "Choose a port",
       "isManagement": "(management)",
       "noLink": "(no link)",
@@ -2359,6 +2362,11 @@
       "keptInfo": "This version of Vedette no longer sets up SPAN capture. What this box already has keeps working as saved and is shown here read-only.",
       "turnOff": "Turn off SPAN capture",
       "turnedOff": "SPAN capture turned off.",
+      "notice": {
+        "title": "The box now keeps its network cards set up",
+        "text": "Vedette now keeps the network cards it uses, such as the SPAN card, set up by itself and puts its settings back if something removes them. To stop, open Box network and choose Stop managing.",
+        "dismiss": "Got it"
+      },
       "upkeep": {
         "reapplied": "The SPAN port on {{card}} is set up again.",
         "ago": "just now",
@@ -2372,6 +2380,27 @@
         "newer_file": { "title": "A newer Vedette set up this SPAN port", "text": "This version leaves it as it is. Update Vedette to manage it again." },
         "contested": { "title": "Something keeps removing the SPAN port setting", "text": "The box put {{card}} back 3 times in 10 minutes, so it stopped.", "info": "Another program or a person on the box removes it. Take back control sets it up again and keeps it." },
         "has_address": { "title": "The SPAN card has an IP address", "text": "{{card}} has an address, so it can send packets out of the mirror port.", "info": "Someone gave it an address on the box. Choose a card without one." },
+        "released": { "title": "The box no longer manages {{card}}", "text": "Its settings are back as they were. Capture keeps listening on it." },
+        "role": { "vm": "a virtual machine", "container": "a container network", "title": "{{card}} is used for something else", "text": "This card is used by {{role}}.", "info": "The box would set it up with no address, which can stop what uses it. Choose another card, or use this one anyway if you know it is free." },
+        "needs_choice": { "title": "Choose the SPAN card again", "text": "The box needs your confirmation before it changes this card's network settings." },
+        "consent": { "title": "The box waits before it changes this card", "text": "Network settings the box did not write stay as they are until the box is allowed to change them. Nothing was changed on {{card}}." },
+        "no_reference": { "title": "The box waits for its own connection", "text": "It sets up {{card}} once its own network connection is up, so it cannot cut itself off. This clears by itself." },
+        "owner_unknown": { "title": "The box cannot tell what sets {{card}}", "text": "It could not read the network tools on this box. It looks again by itself." },
+        "rule_ineffective": { "title": "The SPAN port setting did not take effect", "text": "The box's rule for {{card}} is in place, but the card is still not up without an address. It looks again by itself." },
+        "configured": { "title": "{{card}} is set by another network setting", "text": "Another network setting on this box gives it an address, DHCP or routes. Choose another card, or change that setting." },
+        "no_hw_address": { "title": "The box cannot recognise {{card}}", "text": "It has no readable hardware address, or the address was changed, so the box cannot keep a setting for it." },
+        "management": { "title": "{{card}} is the box's own connection", "text": "The box never changes the card it reaches its network through. Choose another card." },
+        "stop": {
+          "topic": "Stop managing",
+          "info": "The box keeps {{card}} set up by itself and puts the setting back if something removes it.",
+          "button": "Stop managing",
+          "title": "Stop managing {{card}}?",
+          "text": "The box removes its own settings for this card. The card can start sending again, depending on the box's own network settings. Capture keeps running.",
+          "confirm": "Stop managing",
+          "done": "The box no longer manages {{card}}."
+        },
+        "manageAgain": "Manage this card again",
+        "useAnyway": "Use this card anyway",
         "reapply": "Re-apply now",
         "takeBack": "Take back control",
         "choose": "Choose another card",

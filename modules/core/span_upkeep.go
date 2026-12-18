@@ -33,9 +33,11 @@ const (
 	upkeepHostRetry   = 10 * time.Minute // a proposal that ended in host_error is made again after this long
 
 	// What a person can do about the SPAN port (spanOSView.Action).
-	spanActReapply    = "reapply"
-	spanActTakeBack   = "take_back"
-	spanActChooseCard = "choose_card"
+	spanActReapply     = "reapply"
+	spanActTakeBack    = "take_back"
+	spanActChooseCard  = "choose_card"
+	spanActManageAgain = "manage_again" // released: the same Re-apply, worded "Manage this card again"
+	spanActUseAnyway   = "use_anyway"   // role_vm, role_container: Re-apply with anyway, next to Choose another card
 
 	// Outcomes of a proposal (spanProposal.Result).
 	proposalDone    = "done"
@@ -59,6 +61,7 @@ type spanUpkeep struct {
 	UndoneRowAt time.Time     `json:"undone_row_at,omitzero"`
 	Told        string        `json:"told,omitempty"` // status|since of the episode whose audit row was written (contested, card missing)
 	Proposal    *spanProposal `json:"proposal,omitempty"`
+	ConsentTold int           `json:"consent_told,omitempty"` // the version of the update consent whose audit row was written
 }
 
 // spanProposal is the one attempt core made to set the saved card up again.
@@ -90,6 +93,7 @@ type spanOSView struct {
 	Card   *string `json:"card"`
 	MAC    *string `json:"mac"`
 	Since  *string `json:"since"`
+	Owner  *string `json:"owner"`
 	Action *string `json:"action"`
 }
 
@@ -100,7 +104,7 @@ func upkeepView(st api.NetState, sp SpanSettings, saved string, up spanUpkeep, n
 	if so == nil {
 		return nil
 	}
-	v := &spanOSView{Status: so.Status, Reason: strOrNil(so.Reason), Card: strOrNil(so.Card), MAC: strOrNil(so.MAC), Since: strOrNil(so.Since)}
+	v := &spanOSView{Status: so.Status, Reason: strOrNil(so.Reason), Card: strOrNil(so.Card), MAC: strOrNil(so.MAC), Since: strOrNil(so.Since), Owner: strOrNil(so.Owner)}
 	act := func(a string) *spanOSView { v.Action = strOrNil(a); return v }
 	switch so.Status {
 	case api.NetSpanOSNone:
@@ -120,6 +124,9 @@ func upkeepView(st api.NetState, sp SpanSettings, saved string, up spanUpkeep, n
 			return act(spanActChooseCard)
 		case p.Code == CodeSpanNotApplied:
 			v.Status, v.Reason = "blocked", strOrNil("not_applied")
+			return act(spanActReapply)
+		case p.Code == CodeSpanNeedsChoice:
+			v.Status, v.Reason = "blocked", strOrNil(api.NetSpanReasonNeedsChoice)
 			return act(spanActReapply)
 		case p.Code == upkeepHostError:
 			v.Status, v.Reason = "blocked", strOrNil(upkeepHostError) // not the box's refusal: it could not be asked, and it is asked again
@@ -144,11 +151,20 @@ func upkeepView(st api.NetState, sp SpanSettings, saved string, up spanUpkeep, n
 			v.Card = &saved
 		}
 		return act(spanActChooseCard)
+	case api.NetSpanOSReleased:
+		if saved != "" {
+			v.Card = &saved
+		}
+		return act(spanActManageAgain)
 	case api.NetSpanOSBlocked:
 		switch so.Reason {
-		case "not_applied":
+		case "not_applied", api.NetSpanReasonNeedsChoice:
 			return act(spanActReapply)
-		case "edited", "newer_file", api.SpanBlockNetworkManager, api.SpanBlockNoNetworkd:
+		case api.SpanBlockRoleVM, api.SpanBlockRoleContainer:
+			return act(spanActUseAnyway)
+		case "edited", "newer_file", api.SpanBlockNetworkManager, api.SpanBlockNoNetworkd,
+			// these clear by themselves, or need nothing a person can do here: the text says why
+			api.NetSpanReasonConsent, api.NetSpanReasonNoReference, api.NetSpanReasonOwnerUnknown, api.NetSpanReasonRuleIneffective:
 			return v
 		}
 		return act(spanActChooseCard)
@@ -235,6 +251,7 @@ func (h *NetworkHandlers) SpanTick(ctx context.Context) error {
 		return nil
 	}
 	h.upkeepDown.Store(false)
+	h.noteConsent(ctx, st)
 	if st.SpanOS == nil {
 		return nil // a box the host manages, or an older host
 	}
@@ -315,7 +332,7 @@ func (h *NetworkHandlers) propose(ctx context.Context, st api.NetState, sp SpanS
 	if err != nil {
 		return
 	}
-	err = h.applySpan(ctx, id, "system", saved)
+	err = h.applySpan(ctx, id, "system", saved, spanHow{proposal: true})
 	if err == nil {
 		up.Proposal = &spanProposal{Card: saved, Result: proposalDone, At: now}
 		h.upkeepTry = upkeepTry{}
@@ -343,7 +360,7 @@ func (h *NetworkHandlers) propose(ctx context.Context, st api.NetState, sp SpanS
 // definitiveSpanRefusal are the answers of net.span that a second try would not change.
 var definitiveSpanRefusal = map[string]bool{
 	CodeBadInterface: true, CodeSpanCardInUse: true, CodeSpanHasAddress: true, CodeSpanNotPhysical: true,
-	CodeSpanBackendUnsupp: true, CodeSpanNetworkManaged: true, CodeSpanNotApplied: true,
+	CodeSpanBackendUnsupp: true, CodeSpanNetworkManaged: true, CodeSpanNotApplied: true, CodeSpanNeedsChoice: true,
 }
 
 // episodes writes the audit rows of what the host's upkeep did (at most one per episode, and never again after a restart: the record
@@ -380,8 +397,70 @@ const (
 )
 
 // CorePostCoreNetworkSpanReapply implements POST /core/network/span/reapply (admin): set the saved SPAN card up on the box again now. It is
-// also how a person takes back control after the box stopped putting the setting back (contested): net.span starts the host's count over.
-func (h *NetworkHandlers) CorePostCoreNetworkSpanReapply(ctx context.Context) (*oas.CorePostCoreNetworkSpanReapplyOK, error) {
+// also how a person takes back control after the box stopped putting the setting back (contested), manages a released card again, and
+// (anyway) uses a card that a virtual machine or a container network uses. net.span starts the host's count over.
+func (h *NetworkHandlers) CorePostCoreNetworkSpanReapply(ctx context.Context, req oas.OptCorePostCoreNetworkSpanReapplyReq) (*oas.CorePostCoreNetworkSpanReapplyOK, error) {
+	c, err := callerOf(ctx, h.auth)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.needHost(); err != nil {
+		return nil, err
+	}
+	anyway := req.IsSet() && req.Value.Anyway.Or(false)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	st, err := h.state(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	sp, err := h.SpanSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	saved := h.savedCard(ctx, st, sp)
+	card := cardNamed(st, saved)
+	switch {
+	case !sp.Enabled || saved == "":
+		return nil, apierr.New(409, CodeSpanNotSaved, "SPAN capture is not saved on, so there is nothing to set up again.")
+	case spanByApply(st):
+		return nil, apierr.New(409, CodeSpanNetworkManaged, "On this box the SPAN card is set together with the rest of the box's network, so there is nothing to set up again here.")
+	case card == nil:
+		return nil, apierr.New(409, CodeSpanCardMissing, fmt.Sprintf("%s is not in the box. Choose another card.", saved))
+	case st.Pending != nil:
+		return nil, errChangePending()
+	case anyway && !api.SpanBlockAnywayAllowed(card.SpanBlock):
+		return nil, apierr.New(409, CodeSpanCardInUse, fmt.Sprintf("%s cannot be used anyway: only a card that a virtual machine or a container network uses can.", saved))
+	}
+	detail := saved
+	if anyway {
+		detail += " (anyway)"
+	}
+	err = h.act(ctx, c, "network.span_reapply", "SPAN capture", detail, func(ctx context.Context, id, actor string) error {
+		if err := h.applySpan(ctx, id, actor, saved, spanHow{anyway: anyway}); err != nil {
+			return err
+		}
+		h.setProposal(ctx, &spanProposal{Card: saved, Result: proposalDone, At: h.now()})
+		if err := h.syncSensor(ctx, c.Email, saved, sp, true); err != nil {
+			h.log.WarnContext(ctx, "core: could not tell the sensor about the SPAN port", "error", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.view(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	return asOAS[oas.CorePostCoreNetworkSpanReapplyOK](v)
+}
+
+// CorePostCoreNetworkSpanRelease implements POST /core/network/span/release (admin): Stop managing. The host removes the settings it wrote
+// for the SPAN card and puts back what it replaced, and keeps nothing for the card until Re-apply. Capture is not touched: the sensor
+// keeps listening on the card and the saved choice stays, so Manage this card again needs no new choice. Core does not propose the card
+// while the host says released (propose acts only on none).
+func (h *NetworkHandlers) CorePostCoreNetworkSpanRelease(ctx context.Context) (*oas.CorePostCoreNetworkSpanReleaseOK, error) {
 	c, err := callerOf(ctx, h.auth)
 	if err != nil {
 		return nil, err
@@ -401,23 +480,16 @@ func (h *NetworkHandlers) CorePostCoreNetworkSpanReapply(ctx context.Context) (*
 	}
 	saved := h.savedCard(ctx, st, sp)
 	switch {
-	case !sp.Enabled || saved == "":
-		return nil, apierr.New(409, CodeSpanNotSaved, "SPAN capture is not saved on, so there is nothing to set up again.")
-	case st.Unmanaged == nil:
-		return nil, apierr.New(409, CodeSpanNetworkManaged, "On this box the SPAN card is set together with the rest of the box's network, so there is nothing to set up again here.")
-	case !slices.ContainsFunc(cardsOf(st), func(i api.NetInterface) bool { return i.Name == saved }):
-		return nil, apierr.New(409, CodeSpanCardMissing, fmt.Sprintf("%s is not in the box. Choose another card.", saved))
+	case spanByApply(st):
+		return nil, apierr.New(409, CodeSpanNetworkManaged, "On this box the SPAN card is set together with the rest of the box's network, so there is nothing to stop managing here.")
 	case st.Pending != nil:
 		return nil, errChangePending()
 	}
-	err = h.act(ctx, c, "network.span_reapply", "SPAN capture", saved, func(ctx context.Context, id, actor string) error {
-		if err := h.applySpan(ctx, id, actor, saved); err != nil {
+	err = h.act(ctx, c, "network.span_released", "SPAN capture", saved, func(ctx context.Context, id, actor string) error {
+		if err := h.applyRelease(ctx, id, actor); err != nil {
 			return err
 		}
-		h.setProposal(ctx, &spanProposal{Card: saved, Result: proposalDone, At: h.now()})
-		if err := h.syncSensor(ctx, c.Email, saved, sp, true); err != nil {
-			h.log.WarnContext(ctx, "core: could not tell the sensor about the SPAN port", "error", err)
-		}
+		h.setProposal(ctx, nil) // a later proposal starts from nothing; none is made while the host says released
 		return nil
 	})
 	if err != nil {
@@ -427,5 +499,83 @@ func (h *NetworkHandlers) CorePostCoreNetworkSpanReapply(ctx context.Context) (*
 	if err != nil {
 		return nil, err
 	}
-	return asOAS[oas.CorePostCoreNetworkSpanReapplyOK](v)
+	return asOAS[oas.CorePostCoreNetworkSpanReleaseOK](v)
+}
+
+// ---- the one-time notice that an update made the box keep its network cards ----
+
+const (
+	keyNetConsentSeen = "core_network_consent_seen" // the version of the consent an administrator dismissed the notice for (JSON int)
+	consentViaUpdate  = api.NetConsentUpdate
+)
+
+// consentSeen is the version of the box's network consent an administrator dismissed the notice for; 0 = none.
+func (h *NetworkHandlers) consentSeen(ctx context.Context) int {
+	var v int
+	if err := loadSetting(ctx, h.db, keyNetConsentSeen, &v); err != nil {
+		h.log.WarnContext(ctx, "core: the network notice record is not readable", "error", err)
+	}
+	return v
+}
+
+// updateNotice says whether the page shows the notice: the consent came with an update and its version was not dismissed yet.
+func (h *NetworkHandlers) updateNotice(ctx context.Context, st api.NetState) bool {
+	c := st.Consent
+	return c != nil && c.Via == consentViaUpdate && h.consentSeen(ctx) < max(c.V, 1)
+}
+
+// noteConsent writes the one audit row of an update that brought the network management, once per consent version (kept in the upkeep
+// record, so a restart writes none twice). No email or chat message goes with it, and it names no card.
+func (h *NetworkHandlers) noteConsent(ctx context.Context, st api.NetState) {
+	c := st.Consent
+	if c == nil || c.Via != consentViaUpdate {
+		return
+	}
+	ver := max(c.V, 1)
+	up := h.loadUpkeep(ctx)
+	if up.ConsentTold >= ver {
+		return
+	}
+	up.ConsentTold = ver
+	if err := h.db.Write(ctx, func(tx *sql.Tx) error {
+		if err := h.audit.Append(ctx, tx, audit.Entry{User: "system", Action: "network.management_on_by_update", Target: "Box network",
+			Detail: "an update made the box keep the network cards it uses set up by itself; Stop managing undoes it"}); err != nil {
+			return err
+		}
+		return putSettingTx(ctx, tx, keyNetSpanUpkeep, up, h.now(), "system")
+	}); err != nil {
+		h.log.WarnContext(ctx, "core: could not keep the network notice record", "error", err)
+	}
+}
+
+// CorePostCoreNetworkNoticeDismiss implements POST /core/network/notice/dismiss (admin): the update notice is not shown again.
+func (h *NetworkHandlers) CorePostCoreNetworkNoticeDismiss(ctx context.Context) (*oas.CorePostCoreNetworkNoticeDismissOK, error) {
+	c, err := callerOf(ctx, h.auth)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.needHost(); err != nil {
+		return nil, err
+	}
+	st, err := h.state(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	ver := 1
+	if st.Consent != nil {
+		ver = max(st.Consent.V, 1)
+	}
+	if err := h.db.Write(ctx, func(tx *sql.Tx) error {
+		if err := h.auth.CheckAdmin(ctx, tx, c.ID, c.SessionID); err != nil {
+			return err
+		}
+		return putSettingTx(ctx, tx, keyNetConsentSeen, ver, h.now(), c.Email)
+	}); err != nil {
+		return nil, err
+	}
+	v, err := h.view(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	return asOAS[oas.CorePostCoreNetworkNoticeDismissOK](v)
 }

@@ -47,9 +47,9 @@ func hasCVE(t *testing.T, db *store.DB, cve string) bool {
 	return n == 1
 }
 
-func prune(t *testing.T, db *store.DB, now time.Time, r pruneReach, pinned ...string) {
+func prune(t *testing.T, db *store.DB, now time.Time, r pruneReach) {
 	t.Helper()
-	if err := db.Write(t.Context(), func(tx *sql.Tx) error { return pruneCatalogueTier(t.Context(), tx, now, pinned, r) }); err != nil {
+	if err := db.Write(t.Context(), func(tx *sql.Tx) error { return pruneCatalogueTier(t.Context(), tx, now, nil, r) }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -310,7 +310,9 @@ func TestOldTier_RollbackCascadeOwesAFill(t *testing.T) {
 		if err := e.svc.oldTierRecordsDone(ctx); err != nil {
 			t.Fatal(err)
 		}
-		write(t, e.db, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, at.Add(time.Hour)) })
+		if err := e.db.Write(ctx, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, at.Add(time.Hour)) }); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// a fill that found nothing: no refill
 	fill(oldNow)
@@ -465,7 +467,9 @@ func TestOldTier_FillReadsTheListForTheDevicesProducts(t *testing.T) {
 			t.Fatalf("%s kept before a pass counted every device", c)
 		}
 	}
-	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil }
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil
+	}
 	read()
 	if !hasCVE(t, e.db, "CVE-2023-9001") || hasCVE(t, e.db, "CVE-2023-9002") || hasCVE(t, e.db, "CVE-2013-9003") {
 		t.Fatalf("kept by product and floor: %v %v %v", hasCVE(t, e.db, "CVE-2023-9001"), hasCVE(t, e.db, "CVE-2023-9002"), hasCVE(t, e.db, "CVE-2013-9003"))

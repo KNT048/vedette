@@ -358,6 +358,10 @@ func pruneCatalogueTier(ctx context.Context, tx *sql.Tx, now time.Time, pinned [
 	if err != nil {
 		return err
 	}
+	kept, err := json.Marshal(append([]string{}, slices.Collect(maps.Keys(keep))...)) // what the window itself keeps, before the pins
+	if err != nil {
+		return fmt.Errorf("feeds: prune catalogue: %w", err)
+	}
 	for _, c := range pinned {
 		keep[c] = true
 	}
@@ -365,7 +369,7 @@ func pruneCatalogueTier(ctx context.Context, tx *sql.Tx, now time.Time, pinned [
 	if err != nil {
 		return fmt.Errorf("feeds: prune catalogue: %w", err)
 	}
-	if err := pruneOldTier(ctx, tx, w, now, string(held), reach); err != nil {
+	if err := pruneOldTier(ctx, tx, w, now, string(kept), reach); err != nil {
 		return err
 	}
 	// a CVE the tier holds (reached by a pass within oldReachGrace, published within the floor) stays; while the box has not yet had a

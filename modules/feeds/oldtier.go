@@ -151,8 +151,8 @@ func (s *Service) pruneReachOf(ctx context.Context) (pruneReach, error) {
 
 // pruneOldTier notes the outside CVEs the pass reached and drops the ones the tier keeps no longer: the rows not reached within
 // oldReachGrace or published before the floor (the catalogue delete does it, through feeds_cve_old), then the oldest beyond
-// oldTierMaxCVEs. held is the JSON array of CVEs kept for other reasons (exploited lists, pins).
-func pruneOldTier(ctx context.Context, tx *sql.Tx, w Window, now time.Time, held string, r pruneReach) error {
+// oldTierMaxCVEs. kept is the JSON array of the CVEs the window itself keeps (exploited lists, signals): never noted in the tier.
+func pruneOldTier(ctx context.Context, tx *sql.Tx, w Window, now time.Time, kept string, r pruneReach) error {
 	if !r.tier || !r.ok {
 		return nil
 	}
@@ -163,8 +163,8 @@ func pruneOldTier(ctx context.Context, tx *sql.Tx, w Window, now time.Time, held
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve_old (cve, last_reached)
 SELECT c.cve, ?1 FROM feeds_cve c WHERE c.cve IN (SELECT value FROM json_each(?2)) AND c.published < ?3 AND c.nvd_status IS NOT 'Rejected'
-AND c.cve NOT IN (`+w.keptSQL()+`)
-ON CONFLICT(cve) DO UPDATE SET last_reached = excluded.last_reached`, store.FormatTS(now), string(ids), store.FormatTS(w.Cutoff)); err != nil {
+AND c.cve NOT IN (SELECT value FROM json_each(?4))
+ON CONFLICT(cve) DO UPDATE SET last_reached = excluded.last_reached`, store.FormatTS(now), string(ids), store.FormatTS(w.Cutoff), kept); err != nil {
 			return fmt.Errorf("feeds: prune old tier: %w", err)
 		}
 	}

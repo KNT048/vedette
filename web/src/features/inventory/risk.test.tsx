@@ -78,7 +78,7 @@ describe('inventory: risk marker', () => {
     const clean = list.find((d) => !d.risk && !d.is_box && !busy.has(d.id))!
     renderApp(`/devices/${clean.id}`)
     await screen.findByRole('heading', { level: 1 }, T)
-    expect(screen.queryByRole('link', { name: /open its findings|exploited$|^No known exploit/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /open its findings|exploited$|to update · none exploited/ })).toBeNull()
   })
 
   it('the CSV export has a risk column in the marker\'s words', async () => {
@@ -101,6 +101,6 @@ describe('inventory: risk marker', () => {
     renderApp('/devices')
     expect(await screen.findByText(/^Risk marks could not be read just now/, undefined, T)).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Device list' }, T)
-    expect(within(table).queryByRole('link', { name: /exploited: |No known exploit: / })).toBeNull()
+    expect(within(table).queryByRole('link', { name: /exploited: |none exploited: / })).toBeNull()
   })
 })

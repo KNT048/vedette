@@ -10,7 +10,7 @@ import type { Asset } from '@/lib/types'
 import { checkMuted, checkWindow } from '@/features/findings/checkMocks'
 import { appliedStore, ensureBox } from './mocks'
 import { checkPoll } from './api'
-import { pageBadge, versionTarget, waysOf } from './CheckState'
+import { pageBadge, pageCheck, versionTarget, waysOf } from './CheckState'
 import type { DeviceDetail, DeviceRow } from './types'
 
 // Every device says where its check stands (checked, checking, can't check, waiting for the data): a device never checked, or that
@@ -62,18 +62,48 @@ describe('the badge order of the device page (findings > checking > possible > c
 
 describe('what to do, by what the device is', () => {
   const a = (p: Partial<DeviceDetail['asset']>) => ({ ...CAM, origin: 'discovered', is_box: false, ignored_at: null, ...p }) as unknown as DeviceDetail['asset']
-  it('a phone gets no action to take (only Don\'t ask); network gear gets SNMP; a computer the agent; a scan needs an address', () => {
-    expect(waysOf(a({ kind: 'smartphone' }), 'nothing_known')).toEqual([])
-    expect(waysOf(a({ kind: 'camera' }), 'version_unknown')).toEqual(['version', 'snmp', 'scan'])
-    expect(waysOf(a({ kind: 'workstation' }), 'nothing_known')).toEqual(['version', 'agent', 'scan'])
-    expect(waysOf(a({ kind: 'camera', ip: '' }), 'version_unknown')).toEqual(['version', 'snmp'])
+  // only actions that can work for the device: SNMP and a scan need an address, the agent a system it installs on (the dead
+  // ends: "turn on SNMP" on a device with no IP, "install the agent" on a camera and on an iLO card)
+  const guess = (kind: string) => ({ kind, confidence: 0.5, evidence: 'x', alternatives: [] })
+  it.each([
+    ['a phone Vedette knows nothing of: only Don\'t ask', { kind: 'smartphone' }, 'nothing_known', []],
+    ['a phone whose model is known: its version', { kind: 'smartphone' }, 'version_unknown', ['version']],
+    ['a camera with an address: firmware, SNMP, a scan', { kind: 'camera' }, 'version_unknown', ['version', 'snmp', 'scan']],
+    ['a camera with no address: its firmware only', { kind: 'camera', ip: '' }, 'version_unknown', ['version']],
+    ['a printer shown as "—" (no address): its firmware only', { kind: 'printer', ip: '—' }, 'version_unknown', ['version']],
+    ['an access point: firmware, SNMP, a scan', { kind: 'ap' }, 'version_unknown', ['version', 'snmp', 'scan']],
+    ['a workstation: its OS, the agent, a scan', { kind: 'workstation' }, 'nothing_known', ['version', 'agent', 'scan']],
+    ['a computer with no address: the agent still reports by itself', { kind: 'pc', ip: '' }, 'nothing_known', ['version', 'agent']],
+    ['a server: the agent, a scan', { kind: 'server' }, 'version_unknown', ['version', 'agent', 'scan']],
+    ['a management card (iLO): SNMP, never the agent', { kind: 'bmc' }, 'version_unknown', ['version', 'snmp', 'scan']],
+    ['an unknown device the rules take for a camera: no agent', { kind: 'unknown', guess: guess('camera') }, 'nothing_known', ['version', 'snmp', 'scan']],
+    ['an unknown device the rules take for a switch (an iLO seen as one): no agent', { kind: 'unknown', guess: guess('switch') }, 'version_unknown', ['version', 'snmp', 'scan']],
+    ['an unknown device with nothing guessed: its software and a scan', { kind: 'unknown' }, 'nothing_known', ['version', 'scan']],
+    ['an unknown device that runs Windows: the agent too', { kind: 'unknown', os: obs('Microsoft Windows 11 Pro') }, 'version_unknown', ['version', 'agent', 'scan']],
+    ['an unknown device on BusyBox: no agent', { kind: 'unknown', os: obs('Linux (BusyBox)') }, 'version_unknown', ['version', 'scan']],
+  ] as const)('%s', (_, asset, reason, ways) => {
+    expect(waysOf(a(asset as Partial<DeviceDetail['asset']>), reason)).toEqual(ways)
   })
   it('Type the version opens the line with no version, else the OS a source read (filled in, a person confirms), else the software form searched for its model', () => {
     const d = (asset: Partial<DeviceDetail['asset']>, applied?: DeviceDetail['applied']) => ({ asset: a(asset), applied }) as unknown as DeviceDetail
     expect(versionTarget(d({}))).toMatchObject({ kind: 'line', sw: { id: 's-chk-cam' } })
     const reading = { value: 'UniFi AP firmware 6.6.77', source: 'recog' as const, value_key: 'x', text_kind: 'lldp' as const, certainty: 0.9, heard_at: now }
     expect(versionTarget(d({ software: [] }, { os: reading }))).toEqual({ kind: 'os', reading })
-    expect(versionTarget(d({ software: [], vendor: obs('Ubiquiti'), model: obs('U6 Lite') } as Partial<DeviceDetail['asset']>))).toEqual({ kind: 'add', seed: 'Ubiquiti U6 Lite' })
+    expect(versionTarget(d({ software: [], vendor: obs('Ubiquiti'), model: obs('U6 Lite') } as Partial<DeviceDetail['asset']>))).toEqual({ kind: 'add', seed: 'Ubiquiti U6 Lite', maker: 'Ubiquiti' })
+    // a Mac whose model is known and its OS not: the OS, never "Add its firmware" for "Mac14,2"
+    expect(versionTarget(d({ kind: 'laptop', software: [], vendor: obs('Apple'), model: obs('Mac14,2') } as Partial<DeviceDetail['asset']>))).toEqual({ kind: 'os', empty: true })
+    // every line has a version Vedette cannot match: the software form, the version it read filled in
+    const fw = { ...line('s-chk-fw', 'Ubiquiti firmware', '6.7.57.15670'), vendor: 'Ubiquiti', product: 'Ubiquiti firmware' }
+    expect(versionTarget(d({ kind: 'ap', software: [fw], vendor: obs('Ubiquiti'), model: obs('U6-Lite') } as unknown as Partial<DeviceDetail['asset']>)))
+      .toEqual({ kind: 'add', seed: 'Ubiquiti U6-Lite', maker: 'Ubiquiti', version: '6.7.57.15670' })
+  })
+  it('the page reads version_unknown as "can\'t match" only when every line has a version (the version is not what is missing then)', () => {
+    const c = { state: 'cannot_check' as const, checked_at: now, late: false, muted: false, reason: 'version_unknown' as const }
+    const d = (software: Asset['software']) => ({ asset: a({ software } as unknown as Partial<DeviceDetail['asset']>), check: c }) as unknown as DeviceDetail
+    expect(pageCheck(d([line('s1', 'Ubiquiti firmware', '6.7.57.15670')]))?.reason).toBe('not_matched')
+    expect(pageCheck(d([line('s1', 'Ubiquiti firmware', '6.7.57.15670'), line('s2', 'Hikvision camera', null)]))?.reason).toBe('version_unknown')
+    expect(pageCheck(d([line('s1', 'FortiGate', 'latest')]))?.reason).toBe('version_unknown') // a version that does not compare is no version
+    expect(pageCheck(d([]))?.reason).toBe('version_unknown')
   })
 })
 
@@ -148,6 +178,42 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     expect(await screen.findByText('No findings until Vedette knows a version', undefined, T)).toBeInTheDocument()
     expect(screen.queryByText('No open findings')).toBeNull()
     expect(screen.getByRole('link', { name: /needs? review/ })).toHaveAttribute('href', expect.stringContaining('tab=possible'))
+  })
+
+  it('a firmware the page shows with its version: the card never says the version is missing; Pick its product opens the form with that version filled in', async () => {
+    const user = userEvent.setup()
+    const U6 = dev({ id: 'a-chk-u6', ip: '192.0.2.17', mac: '70:4c:a5:00:10:17', hostname: 'U6-LOBBY', kind: 'ap', vendor: obs('Ubiquiti'), model: obs('U6-Lite'),
+      os: obs('Ubiquiti UniFi AP firmware 6.7.57.15670'), software: [{ ...line('s-chk-u6', 'Ubiquiti firmware', '6.7.57.15670'), vendor: 'Ubiquiti', product: 'Ubiquiti firmware' }] })
+    assetsStore.update((l) => [...l, U6])
+    renderApp(`/devices/${U6.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(card).toHaveTextContent('Known: Ubiquiti firmware 6.7.57.15670. Vedette can\'t match that product yet.')
+    expect(card).not.toHaveTextContent(/Missing|no version/)
+    expect(screen.getByRole('main').querySelector('[data-detail="not_matched"]')).toHaveTextContent('Can\'t match yet')
+    expect(screen.queryByText('Version unknown')).toBeNull()
+    expect(await screen.findByText('No findings until Vedette knows the product', undefined, T)).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Pick its product' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick its product' }, T)
+    expect(within(dialog).getByRole('textbox', { name: /^Version/ })).toHaveValue('6.7.57.15670')
+    // "Ubiquiti U6-Lite" names no product: the maker is searched instead, so the person has a list to pick from
+    await waitFor(() => expect(within(dialog).getByRole('combobox')).toHaveValue('Ubiquiti'), T)
+  })
+
+  it('the header never says the first fix clears a CVE it leaves to another fix: "clears 1 of 3", as the By-fix card says', async () => {
+    type Block = { fix: { version: string | null } & Record<string, unknown>; findings: { rest_fix: unknown; cve: string; id: string }[]; rest: unknown[]; cause: string; cause_rest: boolean }
+    type Cards = { items: { device: { id: string }; blocks: Block[] }[] }
+    const real = await get<Cards>('/findings/devices?limit=100')
+    const card = real.items.find((c) => c.blocks[0] && c.blocks[0].fix.version && c.blocks[0].findings.length > 0)!
+    const b0 = card.blocks[0]!
+    const row = b0.findings[0]!
+    const other = { ...b0.fix, key: 'other', version: '99.1' }
+    // three rows: the release fixes the first; two need another release
+    const block: Block = { ...b0, findings: [{ ...row, rest_fix: null }, { ...row, id: `${row.id}-2`, cve: 'CVE-2026-000002', rest_fix: other }, { ...row, id: `${row.id}-3`, cve: 'CVE-2026-000003', rest_fix: other }],
+      rest: [{ fix: other, findings: 2 }], cause: row.cve, cause_rest: false }
+    server.use(http.get(`${location.origin}/api/v1/findings/devices`, () => HttpResponse.json({ ...real, items: real.items.map((c) => (c.device.id === card.device.id ? { ...c, blocks: [block, ...c.blocks.slice(1)] } : c)) })))
+    renderApp(`/devices/${card.device.id}`, { role: 'operator' })
+    expect(await screen.findByText(/This update clears 1 of 3\./, undefined, T)).toBeInTheDocument()
+    expect(screen.queryByText(/clears 3 CVEs/)).toBeNull()
   })
 
   it('a device Vedette knows nothing about: grey, and a phone gets only Don\'t ask', async () => {

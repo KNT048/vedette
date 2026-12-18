@@ -31,3 +31,8 @@ export function useStepWords() {
     lineChange: (step: Fix, from: string | null | undefined) => t('byFix.lineChange', { to: step.version ?? '', from: from ?? '' }),
   }
 }
+
+/** How many of a fix step's findings its release clears: the rows it is not known to leave to another fix (rest_fix null), of all its rows. */
+export function clearsOf(findings: readonly { rest_fix: Fix | null }[]): { cleared: number; total: number } {
+  return { cleared: findings.filter((f) => !f.rest_fix).length, total: findings.length }
+}

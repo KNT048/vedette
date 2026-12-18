@@ -12,6 +12,7 @@ import { useAddDevice, useDeviceAction, useDevices, useIgnoredDevices } from './
 import { nameOf } from './nameOf'
 import { ProductPicker, productFields, type ChosenProduct } from './ProductPicker'
 import { IPV4_RE_UI } from './validate'
+import type { AddWith } from './CheckState'
 import { errorText } from '@/lib/errorText'
 import { firstCheckWords, isLocalIp, ScanOnAddField, useScanOnAdd } from '@/features/scanning/ScanOnAdd'
 
@@ -19,11 +20,13 @@ import { firstCheckWords, isLocalIp, ScanOnAddField, useScanOnAdd } from '@/feat
  *  never a nameless, addressless row); `software` on a device (its page); `declared`, a product with no device (Settings › Declared software). */
 export type AddMode = 'device' | 'software' | 'declared'
 
-export function AddForm({ mode, onDone, deviceId, listOpenRef, seed }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean>; seed?: string }) {
+/** `seed`: the product search typed in when it opens; `maker` searched instead when nothing has the seed's name; `version` filled in
+ *  (a version Vedette read and could not match: the person checks it and presses Add, never saved without them). */
+export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, version: readVersion }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean>; seed?: string; maker?: string; version?: string }) {
   const { t } = useTranslation(['inventory', 'scanning'])
   const navigate = useNavigate()
   const [product, setProduct] = useState<ChosenProduct | null>(null)
-  const [version, setVersion] = useState('')
+  const [version, setVersion] = useState(readVersion ?? '')
   const [name, setName] = useState('')
   const [ip, setIp] = useState('')
   const [ipErr, setIpErr] = useState<string | null>(null)
@@ -104,7 +107,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed }: { mode: A
           </Field>
         </div>
       ) : null}
-      <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} seed={seed} />
+      <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} seed={seed} fallback={maker} />
       <Field label={t('add.version')} htmlFor="add-version" hint={product?.version_hint || t('add.versionHint')}>
         <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t('add.versionPlaceholder')} maxLength={40} />
       </Field>
@@ -121,16 +124,21 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed }: { mode: A
 
 /** S-INV-2: pick a suggestion, Add = 3 clicks. "Add software" on a device page (`deviceId`) and Settings › Declared software
  *  (`declared`) use it on its own; adding a device goes through the Add a device dialog (AddDialog, #849). */
-/** `seed`: the product search typed in when it opens, and `firmware` its words (the check card's "Add its firmware" of a device whose
- *  maker and model are known and whose version is not). */
-export function AddDeviceDialog({ open, onOpenChange, deviceId, declared, seed, firmware }: { open: boolean; onOpenChange: (o: boolean) => void; deviceId?: string; declared?: boolean; seed?: string; firmware?: boolean }) {
+/** `with`: what the check card opens it with (CheckState AddWith): the search typed in, the maker searched when nothing has that name,
+ *  the version filled in, and its words ("Add its firmware" for a device whose maker and model are known and whose version is not;
+ *  "Pick its product" for a version Vedette read and cannot match). */
+export function AddDeviceDialog({ open, onOpenChange, deviceId, declared, with: w }: { open: boolean; onOpenChange: (o: boolean) => void; deviceId?: string; declared?: boolean; with?: AddWith }) {
   const { t } = useTranslation('inventory')
   const listOpenRef = useRef(false)
+  const words = declared ? { title: t('declaredPage.addTitle'), body: t('declaredPage.addBody') }
+    : w?.purpose === 'match' ? { title: t('add.matchTitle'), body: t('add.matchBody') }
+    : w?.purpose === 'firmware' ? { title: t('add.firmwareTitle'), body: t('add.firmwareBody') }
+    : { title: t('add.softwareTitle'), body: t('add.softwareBody') }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={declared ? t('declaredPage.addTitle') : firmware ? t('add.firmwareTitle') : t('add.softwareTitle')} description={declared ? t('declaredPage.addBody') : firmware ? t('add.firmwareBody') : t('add.softwareBody')} info={declared ? t('declaredPage.addInfo') : undefined}
+      <DialogContent title={words.title} description={words.body} info={declared ? t('declaredPage.addInfo') : undefined}
         onEscapeKeyDown={(e) => { if (listOpenRef.current) e.preventDefault() }}>
-        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} seed={seed} />
+        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} seed={w?.seed} maker={w?.maker} version={w?.version} />
       </DialogContent>
     </Dialog>
   )

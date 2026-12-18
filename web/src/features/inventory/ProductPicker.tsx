@@ -20,8 +20,9 @@ export const productFields = (p: ChosenProduct) => (p.custom ? { vendor: p.vendo
  * A standard ARIA combobox: up/down/Enter on the keyboard, the number of results is readable by a screen reader.
  */
 /** `error`: why the form cannot be sent without a product (shown under the field, which is marked invalid); null or absent when none. */
-/** `seed`: the search typed in when the field opens (a device's maker and model, from its page's "Add its firmware"); the person still picks. */
-export function ProductPicker({ value, onChange, label, listOpenRef, error, seed }: { value: ChosenProduct | null; onChange: (v: ChosenProduct | null) => void; label: string; listOpenRef?: RefObject<boolean>; error?: string | null; seed?: string }) {
+/** `seed`: the search typed in when the field opens (a device's maker and model, from its page's "Add its firmware"); the person still picks.
+ *  `fallback`: searched instead when nothing has the seed's name (the maker alone: "Ubiquiti U6-Lite" names no product, "Ubiquiti" lists them). */
+export function ProductPicker({ value, onChange, label, listOpenRef, error, seed, fallback }: { value: ChosenProduct | null; onChange: (v: ChosenProduct | null) => void; label: string; listOpenRef?: RefObject<boolean>; error?: string | null; seed?: string; fallback?: string }) {
   const { t } = useTranslation('inventory')
   const uid = useId()
   const inputId = `${uid}-input`
@@ -38,6 +39,10 @@ export function ProductPicker({ value, onChange, label, listOpenRef, error, seed
   const items = typed ? (res.data?.items ?? []) : []
   const total = typed ? (res.data?.total ?? 0) : 0
   const listVisible = open && !value && !custom && items.length > 0
+  // the seed named nothing: search the maker once, while the person has not typed anything else
+  useEffect(() => {
+    if (fallback && seed && q === seed && res.data && !res.isPlaceholderData && res.data.total === 0 && fallback.trim() !== seed.trim()) setQ(fallback)
+  }, [fallback, seed, q, res.data, res.isPlaceholderData])
   // The dialog that holds this field asks for this flag so Esc closes only the suggestion list, not the whole dialog.
   useEffect(() => {
     if (listOpenRef) listOpenRef.current = listVisible

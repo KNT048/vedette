@@ -3,7 +3,9 @@ import { collectErrors, expectAccessible, startWithSample } from './helpers'
 
 // Every device says where its check stands (S-INV-1): a device Vedette cannot check never reads like a clean one, on the Devices list,
 // the device page and Home. The sample's cameras know their model but not their firmware version; one access point's LLDP
-// announcement names its firmware (not confirmed); another access point's check is late.
+// announcement names its firmware (not confirmed); another access point's check is late; a third names its firmware with a version
+// under a name Vedette's data does not use; a lab switch's check is still running. On a box a match ends within a second or so, so
+// "Checking" and "Check is late" are rarely seen there: the dev sample keeps one of each so both can be looked at and tested.
 
 test('Devices list: Version unknown, Not checked, a tick for a checked device, and the Can\'t check filter', async ({ page }) => {
   const errors = collectErrors(page)
@@ -13,7 +15,11 @@ test('Devices list: Version unknown, Not checked, a tick for a checked device, a
   const table = page.getByRole('main')
   await expect(table.locator('a[href="/devices/a-cam03"][aria-label^="Version unknown: "]')).toBeVisible()
   await expect(table.locator('[data-risk="checked"]').first()).toBeVisible()
-  await expect(table.locator('[data-status="checking"]').first()).toBeVisible() // the late access point
+  // the late access point says so (no endless spinner); the lab switch is still checking
+  await expect(table.locator('a[href="/devices/a-ap02"] [data-detail="late"]')).toHaveText('Check is late')
+  const running = table.locator('a[href="/devices/a-sw04"] [data-status="checking"]')
+  await expect(running).toHaveText('Checking')
+  await expect(running).not.toHaveAttribute('data-detail')
   await expectAccessible(page, 'devices with check states')
   await page.screenshot({ path: `test-results/check-devices-${test.info().project.name}.png`, fullPage: true })
   await page.getByRole('button', { name: /^Filters/ }).click()
@@ -59,6 +65,36 @@ test('Device page: a firmware read from the device is offered to confirm, with i
   await page.screenshot({ path: `test-results/check-muted-${test.info().project.name}.png`, fullPage: true })
   await card.getByRole('button', { name: 'Show again' }).click()
   await expect(card).toContainText('Vedette can\'t check this device yet')
+  expect(errors).toEqual([])
+})
+
+test('Device page: a check that runs, and one that is late, each say so', async ({ page }) => {
+  const errors = collectErrors(page)
+  await startWithSample(page)
+  await page.goto('/devices/a-sw04')
+  await expect(page.getByTestId('check-progress')).toContainText('Checking against exploited CVEs')
+  await page.screenshot({ path: `test-results/check-running-sample-${test.info().project.name}.png`, fullPage: true })
+  await page.goto('/devices/a-ap02')
+  await expect(page.getByTestId('check-card')).toContainText('Vedette keeps trying to check this device')
+  await expect(page.locator('main [data-detail="late"]').first()).toHaveText('Check is late')
+  expect(errors).toEqual([])
+})
+
+test('Device page: a firmware read with its version that Vedette cannot match never reads "version missing"; the form opens filled in', async ({ page }) => {
+  const errors = collectErrors(page)
+  await startWithSample(page)
+  await page.goto('/devices/a-ap03')
+  const card = page.getByTestId('check-card')
+  await expect(card).toContainText('Known: Ubiquiti firmware 6.7.57.15670. Vedette can\'t match that product yet.')
+  await expect(card).not.toContainText('Missing')
+  await expect(page.locator('main [data-detail="not_matched"]').first()).toHaveText('Can\'t match yet')
+  await expectAccessible(page, 'cannot match card')
+  await page.screenshot({ path: `test-results/check-notmatched-${test.info().project.name}.png`, fullPage: true })
+  await card.getByRole('button', { name: 'Pick its product' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('textbox', { name: /^Version/ })).toHaveValue('6.7.57.15670')
+  await expect(dialog.getByRole('combobox')).toHaveValue('Ubiquiti')
+  await page.screenshot({ path: `test-results/check-pickproduct-${test.info().project.name}.png`, fullPage: true })
   expect(errors).toEqual([])
 })
 

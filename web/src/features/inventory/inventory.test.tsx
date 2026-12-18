@@ -58,10 +58,12 @@ async function moreItem(user: ReturnType<typeof userEvent.setup>, name: string) 
 }
 
 describe('inventory: device list (S-INV-1, S-INV-3)', () => {
-  it('the first sentence says "N devices, 2 not added", with a table and no a11y violations', async () => {
+  it('the first sentence says "N devices, 2 not added" (N the rows the Devices tab lists), with a table and no a11y violations', async () => {
     renderApp('/devices')
     expect(await screen.findByRole('heading', { level: 1, name: 'Devices' }, T)).toBeInTheDocument()
-    expect(await screen.findByText(new RegExp(`^${assetsStore.get().length} devices, 2 not added`), undefined, T)).toBeInTheDocument() // the toolbar's small line
+    const added = assetsStore.get().filter((a) => a.approved).length
+    expect(added).toBeLessThan(assetsStore.get().length) // the sample has devices not added: they are not in N
+    expect(await screen.findByText(new RegExp(`^${added} devices, 2 not added`), undefined, T)).toBeInTheDocument() // the toolbar's small line
     const table = await deviceTable()
     expect(within(table).getAllByRole('row').length).toBeGreaterThan(10)
     expect(within(table).getByText('NAS-PHOTOS')).toBeInTheDocument()
@@ -455,13 +457,14 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(screen.getByRole('combobox', { name: 'Search devices' })).toHaveValue('')
   })
 
-  it('one count line: every device without a search, "N of M shown" for this list with one; one Clear filters clears the whole query', async () => {
+  it('one count line: the rows the tab lists without a search, "N of M shown" for this list with one; one Clear filters clears the whole query', async () => {
     const user = userEvent.setup()
     renderApp('/devices')
-    await deviceTable()
-    const total = assetsStore.get().length
+    const table = await deviceTable()
     const approved = assetsStore.get().filter((a) => a.approved).length
-    await waitFor(() => expect(countLine()).toHaveTextContent(`${total} devices, 2 not added`), T)
+    // the count heads the rows shown (a header row aside), never every device found ("44 devices" over 29 rows)
+    await waitFor(() => expect(countLine()).toHaveTextContent(`${approved} devices, 2 not added`), T)
+    expect(within(table).getAllByRole('row')).toHaveLength(approved + 1)
     await toggleFilter(user, /^Fragile/)
     const fragile = assetsStore.get().filter((a) => a.fragile && a.approved).length
     await waitFor(() => expect(countLine()).toHaveTextContent(`${fragile} of ${approved} devices shown · 2 not added`), T)

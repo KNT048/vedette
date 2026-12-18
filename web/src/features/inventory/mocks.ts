@@ -511,7 +511,7 @@ function sourcesOf(a: Asset): DeviceSource[] {
 const csvRisk = (r: DeviceRow['risk']) => {
   if (!r) return ''
   const words: Record<string, string> = { under_attack: `${r.count} active attack${r.count === 1 ? '' : 's'}`, exploited: `${r.count} exploited`, public_exploit: `${r.count} public exploit${r.count === 1 ? '' : 's'}`,
-    critical_edge: `${r.count} critical on edge`, update_recommended: 'No known exploit', possible: `${r.count} maybe affected` }
+    critical_edge: `${r.count} critical on edge`, update_recommended: `${r.count} to update · none exploited`, possible: `${r.count} maybe affected` }
   return words[r.code] ?? ''
 }
 /** The asks of "I updated it: ask the agent now" by device (agent-intake INV-23), and how the backend times them. */

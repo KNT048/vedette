@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -77,7 +78,10 @@ func (p *fakeProber) probes() []string {
 // plus every address of the effective netplan file (DHCP: 192.168.1.77/24); eth1 is a second card.
 type netBox struct {
 	m      interface{ ReadRoot(string) (string, error) }
-	noAddr atomic.Bool // the new address never shows up
+	noAddr atomic.Bool            // the new address never shows up
+	gone   atomic.Bool            // eth0 is not in the box
+	swap   atomic.Bool            // eth0 is another card (another address)
+	held   atomic.Pointer[string] // the netplan text whose addresses the box keeps running after its file is gone
 	extra  []ops.HostIface
 }
 
@@ -86,7 +90,11 @@ var addrRE = regexp.MustCompile(`\d+\.\d+\.\d+\.\d+/\d+`)
 func (b *netBox) interfaces() ([]ops.HostIface, error) {
 	text, err := b.m.ReadRoot(runNetplan)
 	if err != nil {
-		text, _ = b.m.ReadRoot(etcNetplan)
+		if h := b.held.Load(); h != nil {
+			text = *h
+		} else {
+			text, _ = b.m.ReadRoot(etcNetplan)
+		}
 	}
 	addrs := []netip.Prefix{netip.MustParsePrefix("192.168.1.50/24")}
 	if !b.noAddr.Load() {
@@ -97,11 +105,19 @@ func (b *netBox) interfaces() ([]ops.HostIface, error) {
 			addrs = append(addrs, netip.MustParsePrefix("192.168.1.77/24"))
 		}
 	}
-	return append([]ops.HostIface{
+	mac := "02:00:00:00:00:01"
+	if b.swap.Load() {
+		mac = "02:00:00:00:00:99"
+	}
+	l := []ops.HostIface{
 		{Name: "lo", Loopback: true, Addrs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
-		{Name: "eth0", MAC: "02:00:00:00:00:01", Addrs: addrs},
+		{Name: "eth0", MAC: mac, Addrs: addrs},
 		{Name: "eth1", MAC: "02:00:00:00:00:02"},
-	}, b.extra...), nil
+	}
+	if b.gone.Load() {
+		l = slices.Delete(l, 1, 2)
+	}
+	return append(l, b.extra...), nil
 }
 
 type netEnv struct {

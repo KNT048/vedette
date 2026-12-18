@@ -159,6 +159,10 @@ func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
 	if r := o.CheckBackend(); r != nil {
 		return r
 	}
+	// A revert of this change would apply a state without the file Vedette keeps: restore the file first.
+	if d := o.netDrift(ifaces); d != nil && d.Restorable {
+		return refuse412(api.CodeNetFileDrifted, "The network file Vedette keeps was changed outside Vedette. Restore it first, then change the settings.")
+	}
 	if sf, st := o.readSpanNetwork(); st == fileBroken {
 		if sf.Newer > 0 {
 			return spanFileRefusal(sf, "apply again")
@@ -290,9 +294,14 @@ func (o *Ops) applyWithoutConfirm(ctx context.Context, rc *server.RunContext, wa
 		return api.NetApplyResult{Changed: true}, nil
 	}
 	old, st := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan)
+	if err := o.recordBegin(text, recViaApply); err != nil {
+		o.log.ErrorContext(ctx, "could not save the network record", "error", err.Error())
+		return nil, fail(api.CodeNetplanApplyFailed, ntpNote("The box could not save its record of the network file, so the network was not changed.", ntpChanged))
+	}
 	rc.Log("Writing the network configuration.")
 	if err := o.writeIn(netplanEtcDir, netplanName, text, 0o600); err != nil {
 		o.log.ErrorContext(ctx, "could not write the netplan file", "error", err.Error())
+		o.recordClearNext()
 		return nil, fail(api.CodeNetplanApplyFailed, ntpNote("The network configuration could not be written.", ntpChanged))
 	}
 	// restore puts the old file back and applies it; the run reports "restored" only when that worked.
@@ -311,6 +320,9 @@ func (o *Ops) applyWithoutConfirm(ctx context.Context, rc *server.RunContext, wa
 		if err == nil {
 			err = o.reapplyDecoys(rctx, nil)
 		}
+		if err == nil {
+			o.recordClearNext() // the old file is back: the write did not happen
+		}
 		if err != nil {
 			o.log.ErrorContext(ctx, "the previous network configuration could not be restored", "error", err.Error())
 			return nil, &server.Failure{Code: api.CodeRevertFailed, Message: ntpNote("The new network configuration did not work and the previous one could not be restored. Restart the box to restore it.", ntpChanged)}
@@ -325,6 +337,9 @@ func (o *Ops) applyWithoutConfirm(ctx context.Context, rc *server.RunContext, wa
 	}
 	if err := o.effectCheck(ctx, rc, want); err != nil {
 		return restore(api.CodeConnectivityCheckFail, "The box did not reach its network with the new configuration; the previous one was restored.")
+	}
+	if err := o.recordCommit(text, recViaApply); err != nil { // only a write the effect check passed is recorded as confirmed
+		o.log.WarnContext(ctx, "could not update the network record", "error", err.Error())
 	}
 	return api.NetApplyResult{Changed: true}, nil
 }
@@ -589,18 +604,24 @@ func (o *Ops) sourceAddr(iface string, match func(netip.Prefix) bool) netip.Addr
 	return netip.Addr{}
 }
 
+// wantMgmtAddr accepts the address a management configuration should give the card: the static address, or any IPv4 unicast
+// address for DHCP.
+func wantMgmtAddr(m NetplanMgmt) func(netip.Prefix) bool {
+	return func(p netip.Prefix) bool {
+		if m.Mode == api.NetModeStatic {
+			return p.Addr() == m.Address.Addr()
+		}
+		return p.Addr().Is4() && unicast4(p.Addr())
+	}
+}
+
 // effectCheck verifies what the configuration should have done: the address is
 // on the card (DHCP: some IPv4 address within the wait) and the gateway answers ARP from it. It
 // looks at the system, not at an exit code.
 func (o *Ops) effectCheck(ctx context.Context, rc *server.RunContext, cfg NetplanConfig) error {
 	m := cfg.Mgmt
 	var src netip.Addr
-	want := func(p netip.Prefix) bool {
-		if m.Mode == api.NetModeStatic {
-			return p.Addr() == m.Address.Addr()
-		}
-		return p.Addr().Is4() && unicast4(p.Addr())
-	}
+	want := wantMgmtAddr(m)
 	if err := o.waitFor(ctx, func() bool { src = o.sourceAddr(m.Iface, want); return src.IsValid() }, errEffect); err != nil {
 		return err
 	}
@@ -689,9 +710,18 @@ func (o *Ops) runNetConfirm(ctx context.Context, rc *server.RunContext, a api.Ne
 		return revert(api.CodePendingInvalid, "The running configuration is not the one that was recorded, so the previous network configuration was restored instead.")
 	}
 	rc.Log("Saving the configuration.")
+	if err := o.recordBegin(text, recViaConfirm); err != nil {
+		o.log.ErrorContext(ctx, "confirm: could not save the network record", "error", err.Error())
+		return revert(api.CodeConfirmFailed, "The configuration could not be saved, so the previous network configuration was restored instead.")
+	}
 	if err := o.writeIn(netplanEtcDir, netplanName, text, 0o600); err != nil {
 		o.log.ErrorContext(ctx, "confirm: could not write the netplan file", "error", err.Error())
+		o.recordClearNext()
 		return revert(api.CodeConfirmFailed, "The configuration could not be saved, so the previous network configuration was restored instead.")
+	}
+	if err := o.recordCommit(text, recViaConfirm); err != nil {
+		// /etc holds the confirmed file and the record still lists it as next: the start after this finds the same bytes.
+		o.log.ErrorContext(ctx, "confirm: could not update the network record", "error", err.Error())
 	}
 	if err := o.removeIn(netplanRunDir, netplanName); err != nil {
 		// /etc now holds the new file and the overlay is the same bytes: the box runs the right

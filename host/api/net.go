@@ -181,6 +181,48 @@ type NetState struct {
 	// Consent is the box's agreement that the host sets the network cards Vedette uses, including files it did not write; null when
 	// there is none (then the host writes only its own systemd-networkd SPAN file). An older host does not send it.
 	Consent *NetConsent `json:"consent"`
+	// NetDrift says the network file the host keeps (90-vedette.yaml) is no longer what the host last confirmed: it is gone, was edited, or
+	// is not a plain file. Null when the file is what the host recorded, when the box was never handed over, and while a change waits for
+	// confirmation. An older host does not send it.
+	NetDrift *NetDrift `json:"net_drift"`
+}
+
+// NetDrift states (NetDrift.State).
+const (
+	NetDriftMissing  = "missing"   // the file is gone
+	NetDriftEdited   = "edited"    // the file holds other bytes than the host recorded
+	NetDriftNotPlain = "not_plain" // a link, a directory or a FIFO sits at the file's name
+)
+
+// Why a drift cannot be restored (NetDrift.Reason); empty while Restorable.
+const (
+	NetDriftCardGone      = "card_gone"         // the management card of the record is not in the box
+	NetDriftCardChanged   = "card_changed"      // a card of that name has another address than the recorded one
+	NetDriftForeignFile   = "foreign_file"      // another netplan file exists: the host does not write next to it
+	NetDriftBackend       = "backend"           // netplan is missing or a netplan directory is unreadable
+	NetDriftUnreadableRec = "unreadable_record" // the record's text is not a file this release renders
+	NetDriftNotPlainFile  = "not_plain"         // the host removes nothing at the name: a person must
+)
+
+// NetDrift is what GET /v1/state/net reports when the host's network file differs from the record of the last confirmed write.
+type NetDrift struct {
+	State      string `json:"state"`
+	Restorable bool   `json:"restorable"`
+	Reason     string `json:"reason"`
+	// Expected is what the recorded file says; null when the record's text cannot be read back.
+	Expected    *NetDriftExpected `json:"expected"`
+	ExpectedSHA string            `json:"expected_sha"`
+	// FoundSHA is the sha256 of what is at the file's name now; "" when it is gone or not a plain file.
+	FoundSHA string `json:"found_sha"`
+	// EditedCopy is the path of the copy the host kept of an edited file after a Restore; "" before one.
+	EditedCopy string   `json:"edited_copy"`
+	Foreign    []string `json:"foreign"`
+}
+
+// NetDriftExpected is the management card and SPAN card of the recorded file.
+type NetDriftExpected struct {
+	Mgmt NetMgmt `json:"mgmt"`
+	SPAN *string `json:"span"`
 }
 
 // NetConsent is how and when the box agreed that the host keeps its network cards set (NetState.Consent).
@@ -287,6 +329,9 @@ const (
 	CmdNetRelease = "net.release"
 	// CmdNetNTP sets only the NTP servers (chrony), on any box: it needs no netplan and no management configuration.
 	CmdNetNTP = "net.ntp"
+	// CmdNetRestore writes the network file back from the record of the last confirmed write, only on a person's command, for a box
+	// that already runs what the file says. It applies nothing and opens no window.
+	CmdNetRestore = "net.restore"
 )
 
 // Refusal codes (HTTP 412) and run-ending codes of the network commands (spec 11).
@@ -309,10 +354,16 @@ const (
 	CodeConfirmFailed         = "confirm_failed"
 	CodeARPProbeFailed        = "arp_probe_failed"
 	CodeBootIDUnreadable      = "boot_id_unreadable"
-	DefaultConfirmTimeoutS    = 120
-	MinConfirmTimeoutS        = 30
-	MaxConfirmTimeoutS        = 600
-	MaxNTPServers             = 4
+	// net.restore and the net.apply refusal on a drifted file (HTTP 412).
+	CodeNetRecordChanged         = "net_record_changed"
+	CodeNetFileChanged           = "net_file_changed"
+	CodeNetRestoreCardChanged    = "net_restore_card_changed"
+	CodeNetRestoreRuntimeDiffers = "net_restore_runtime_differs"
+	CodeNetFileDrifted           = "net_file_drifted"
+	DefaultConfirmTimeoutS       = 120
+	MinConfirmTimeoutS           = 30
+	MaxConfirmTimeoutS           = 600
+	MaxNTPServers                = 4
 )
 
 // NetApplyMgmt is the management card of net.apply.
@@ -374,4 +425,16 @@ type NetRunArgs struct {
 type NetApplyResult struct {
 	Changed bool `json:"changed"`
 	Confirm bool `json:"confirm"`
+}
+
+// NetRestoreArgs are the args of net.restore: the record and the file as the person saw them, so that a second tab cannot restore over a
+// newer file. FoundSHA is "" when the file is gone.
+type NetRestoreArgs struct {
+	ExpectedSHA string `json:"expected_sha"`
+	FoundSHA    string `json:"found_sha"`
+}
+
+// NetRestoreResult is the result of net.restore; Changed is false when the file was already what the record says.
+type NetRestoreResult struct {
+	Changed bool `json:"changed"`
 }

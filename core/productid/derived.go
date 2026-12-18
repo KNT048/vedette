@@ -21,12 +21,13 @@ func ReadStatementFor(maker, model, text string) (Statement, bool) {
 }
 
 // DeriveStatement reads the firmware a device states in text as a product of its own: the maker's brand (MakerBrand) and the model with
-// "firmware", the version the text gives after that word. ok is false when the device has no maker or no model of four characters or
-// more, when the text states no version the generic reader understands (versionscheme.Shape), or when it names neither the maker nor
-// the model: a text about something else on the device is no firmware of it.
+// "firmware", the version the text gives after that word. ok is false when the device has no maker, no model of four characters or
+// more or one longer than a model is (maxModelLen), when the text states no version the generic reader understands
+// (versionscheme.Shape), when it names neither the maker nor the model as words of its own, or when it names another model: a text
+// about something else on the device (its BMC, another model of the maker) is no firmware of it.
 func DeriveStatement(maker, model, text string) (Statement, bool) {
 	brand, tok := MakerBrand(maker), ModelToken(model)
-	if brand == "" || tok == "" || len(text) > maxName {
+	if brand == "" || tok == "" || len(model) > maxModelLen || len(text) > maxName {
 		return Statement{}, false
 	}
 	ver, ok := ReadFirmware(text)
@@ -36,8 +37,7 @@ func DeriveStatement(maker, model, text string) (Statement, bool) {
 	if _, ok := versionscheme.Shape(ver); !ok {
 		return Statement{}, false
 	}
-	norm := Norm(text)
-	if !strings.Contains(norm, tok) && !strings.Contains(norm, brand) && !namesMaker(norm, brand) {
+	if named, ok := namesOnlyModel(text, brand, tok); !ok || !named {
 		return Statement{}, false
 	}
 	model = strings.TrimSpace(model)
@@ -47,18 +47,50 @@ func DeriveStatement(maker, model, text string) (Statement, bool) {
 	return Statement{Product: p, Version: ver, derived: true, maker: maker}, true
 }
 
-// namesMaker says the text names the maker by another spelling of its reviewed class ("HPE" for the brand "hp").
-func namesMaker(norm, brand string) bool {
-	i := classOf(brand)
-	if i < 0 {
-		return false
+// maxModelLen is the longest model a device's firmware is read for: a model is a short name ("DS-2CD2423G0-IW"), and a longer one is
+// no model any list writes.
+const maxModelLen = 64
+
+const (
+	maxHeadWords = 16 // the words before "firmware" a text may have
+	maxRunWords  = 4  // the words a maker or a model may be written in
+)
+
+// namesOnlyModel reads the words of text before its "firmware <version>": named says they name the maker (a run of words whose brand
+// is brand: "HPE" for hp, "TP-Link" for tplink) or the model (a run of words that is tok); ok is false when a word that holds a digit
+// is not inside a run that is the model ("GXP1615" on a GXP1610, the "4" of "iLO 4" on a ProLiant server): the text is about another
+// product.
+func namesOnlyModel(text, brand, tok string) (named, ok bool) {
+	loc := firmwareRE.FindStringIndex(text)
+	if loc == nil {
+		return false, false
 	}
-	for _, n := range makerClasses[i] {
-		if len(n) >= 3 && strings.Contains(norm, n) {
-			return true
+	ws := makerWords(text[:loc[0]])
+	if len(ws) > maxHeadWords {
+		return false, false
+	}
+	inModel := make([]bool, len(ws))
+	for i := range ws {
+		run := ""
+		for j := i; j < len(ws) && j < i+maxRunWords; j++ {
+			run += ws[j]
+			if run == tok {
+				for k := i; k <= j; k++ {
+					inModel[k] = true
+				}
+				named = true
+			}
+			if MakerBrand(run) == brand {
+				named = true
+			}
 		}
 	}
-	return false
+	for i, w := range ws {
+		if !inModel[i] && strings.ContainsAny(w, "0123456789") {
+			return named, false
+		}
+	}
+	return named, true
 }
 
 // makerDisplay is a maker's name as a person reads it, without company words, places and kinds of company: "Hikvision" for "Hangzhou

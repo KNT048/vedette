@@ -1,6 +1,9 @@
 package productid
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestMakerBrandAndSameMaker(t *testing.T) {
 	for in, want := range map[string]string{
@@ -149,6 +152,12 @@ func TestDeriveStatement(t *testing.T) {
 	if ilo, ok := DeriveStatement("Hewlett Packard", "iLO 4", "HPE iLO 4 firmware 2.77"); !ok || ilo.Product.Vendor != "hp" {
 		t.Fatalf("iLO: %+v, %v", ilo.Product, ok)
 	}
+	if _, ok := DeriveStatement("Ubiquiti Inc", "U6-Lite", "Ubiquiti U6-Lite firmware 6.7.57.15670"); !ok {
+		t.Fatal("a text that names the device's own model")
+	}
+	if _, ok := DeriveStatement("TP-Link Systems Inc.", "Archer C7", "TP-Link firmware 3.0.6 Build 20200805 Rel.55968"); !ok {
+		t.Fatal("a maker written in two words")
+	}
 	for _, tc := range []struct{ maker, model, text string }{
 		{"Grandstream Networks, Inc.", "", "Grandstream GXP1610 firmware 1.0.4.152"},   // no model
 		{"Grandstream Networks, Inc.", "GX", "Grandstream GXP1610 firmware 1.0.4.152"}, // a model too short
@@ -156,6 +165,10 @@ func TestDeriveStatement(t *testing.T) {
 		{"Grandstream Networks, Inc.", "GXP1610", "JUNOS 15.1R7.9"},                    // no firmware
 		{"Grandstream Networks, Inc.", "GXP1610", "Acme Widget firmware 2.0"},          // another product's text
 		{"Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware junk"}, // no version
+		{"Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1615 firmware 1.0.4.152"},   // the text names another model of the maker
+		{"Hewlett Packard Enterprise", "ProLiant DL380 Gen9", "HPE iLO 4 firmware 2.77"},       // the BMC's firmware is not the server's
+		{"Grandstream Networks, Inc.", strings.Repeat("GXP1610", 10), "Grandstream firmware 1.0.4.152"}, // no model is that long
+		{"Hewlett Packard", "Widget 1", "Touchpad firmware 2.77"},                               // "hp" inside a word is no maker
 	} {
 		if _, ok := DeriveStatement(tc.maker, tc.model, tc.text); ok {
 			t.Errorf("DeriveStatement(%q, %q, %q) read a statement", tc.maker, tc.model, tc.text)

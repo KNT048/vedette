@@ -265,6 +265,12 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			how, note = goneHow{via: ViaDataCorrected, by: answer.AnsweredBy, answer: true}, answeredNote(answer, clean(lines[f.SoftwareID].sw.Display))
 			g = gateGoneOf(a, lines, byCVE, vulns, f, how.via, true, shared, now)
 		}
+		if !g.closes() && !answered && storedDecisionGone(f, how, g, asked[k], said.settledNot[k]) {
+			// the finding rested on a decision stored by a reading of the advisories (or of the AI) that nothing reads any more, and
+			// nothing else here opens it: it is decided again, and the current reading does not support it
+			how, note = goneHow{via: ViaDataCorrected}, staleDecisionNote
+			g = gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(ViaDataCorrected), would: gateWouldNotAffected}
+		}
 		if !g.closes() && g.why == "" && how.via == ViaVersionMoved { // held after an update: say what the device runs now and why
 			g.why = movedWhy(clean(lines[f.SoftwareID].sw.Display), how, byCVE[f.CVE], GateCause(cmp.Or(g.cause, string(CauseNoProof))))
 		}

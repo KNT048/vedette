@@ -147,6 +147,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   it back, also on a finding that rests on an entered version; the two are told apart by the newest `confirmed` event (Vedette's for
   the entry, `Finding.byEntry`), no column of their own. `TestMatch_EnteredVersionIsThePersonsWord`,
   `TestMatch_OwnConfirmOnEnteredVersionHolds`.
+- **M-3b A decision a reading stored is decided again when no reading supports it any more** (`storedDecisionGone`,
+  `staledecision.go`). A finding whose range origin is `advisory` (the box's reading of the CVE's advisories) or `ai_read` (the AI's
+  reading of the vendor's statement) rests on a decision that is stored, not on the live catalogue: a reader that changed (migration
+  0014 drops the checks an older reader made) or a reading that no longer exists leaves it with nothing under it, and the closing gate
+  would hold it for ever (`distro_unlisted`, `no_proof`) because nothing proves it gone. It closes as `data_corrected` (no new via),
+  Vedette's close, with the note "The advisory reading it rested on was made by an older reader and no longer says this version is
+  affected. Nothing else here lists this version as affected ...", when all hold: the match detects nothing for the pair, the pair has
+  no question waiting for a reading (`asked`) or the box's own reading settles it "not affected" (`lineWords.settledNot`), the gate
+  holds it for `no_proof` or `distro_unlisted` only (a blocker, `community_only`, `others_named`, and the rules that wait for a person,
+  `line_after_fix` and `evidence_aged`, keep it held), it went away as `data_corrected` (not an update, a removal, a person's correction
+  or rejection), and nobody vouched for it: never `ai_confirmed`, never `verified` `person` (a person's confirmation, their entry
+  of the version, "I have this"), never a safe check's proof, never a person's answer. A finding the live catalogue detects again takes
+  its origin from the catalogue (the match) and is not in this path. `TestStoredDecision_*`.
 - **M-3a Only the closing gate closes on data.** A finding the match no longer detects closes on data only when the closing gate,
   asked with what the steps of its pair state (`gateGoneOf`, `gateStepsOf`), proves the pair not affected (`version_moved` with the
   gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not

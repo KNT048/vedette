@@ -86,6 +86,13 @@ type ServiceConfig struct {
 	// (events.WithBaseline, a first catalogue load): a person's write does not match them in the request, so their backlog stays old
 	// news; the reader matches them under the mark and the outcome is pending. nil: none.
 	BaselineFor func(ctx context.Context, devices []string) ([]string, error)
+	// StartGate returns when matching may start after a start: the stored software lines are identified under this build's catalogue
+	// (inventory's CatalogueSettled; immediately when the catalogue did not change). The match pass asks it before it matches, and the
+	// match reader before it reads. An error (the wait ran out) is logged and the match goes on. nil: no wait.
+	StartGate func(ctx context.Context) error
+	// WaitingSince says, for each of the devices that the findings.match reader still has an event to match, when that event was
+	// written (the device's check state is then checking, late after CheckLateAfter). nil: no device waits.
+	WaitingSince func(ctx context.Context, devices []string) (map[string]time.Time, error)
 	// Life is the service's life (the server's): every match, cut loose from its caller, still ends with it, so a stop does not wait for
 	// a match a person's write left running. nil: never ends.
 	Life context.Context
@@ -115,6 +122,8 @@ type Service struct {
 	// gateShadow: the pass keeps the closing gate's report in memory (gateshadow.go, ShadowGate). Off by default.
 	gateShadow atomic.Bool
 	check      checkState          // the one check of possible findings at a time (possiblecheck.go)
+	lastPass   atomic.Int64        // how long the last match pass took, in ns (the estimate of a queued request)
+	passes     atomic.Int64        // match passes ended since the service started (a device still unmatched after two is late)
 	pass       passState           // the one match pass at a time, and a person's request for one (rematch.go)
 	idCache    identityCache       // fnd_identity as the match reads it (aiidentity.go)
 	ident      identityState       // the one identification run at a time (aiidentity.go)
@@ -695,6 +704,9 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		// findings on a source part go to the line that stands for it, folded with its own, before the device's findings are read
 		// (sourceparts.go): every step that follows reads one finding per flaw of the source package
 		if err := s.foldSourceParts(ctx, tx, a); err != nil {
+			return err
+		}
+		if err := noteChecked(ctx, tx, a, now); err != nil { // every match path ends here: the device was checked now
 			return err
 		}
 		existing, err := findingsOf(ctx, tx, a.ID)

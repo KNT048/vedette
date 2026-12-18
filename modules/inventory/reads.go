@@ -215,6 +215,25 @@ func (s *Service) risks(ctx context.Context) (out map[string]*Risk, ok bool) {
 	return out, true
 }
 
+// checks is the check state of every device a person added, from findings through Config.Risk when it answers them; a device with none
+// is absent. A failed read is logged and the pages show no state, as with the markers.
+func (s *Service) checks(ctx context.Context) map[string]*DeviceCheck {
+	out := map[string]*DeviceCheck{}
+	cs, ok := s.risk.(CheckSource)
+	if !ok {
+		return out
+	}
+	m, err := cs.DeviceChecks(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "inventory: device check states not read", "error", err)
+		return out
+	}
+	for id, c := range m {
+		out[id] = &c
+	}
+	return out
+}
+
 // Devices lists the devices for the other modules (scan, reports, honeypot, MCP): at most MaxListed rows, the counts over all of them.
 // It does not read the sources (Device.Sources nil): only the Devices page and the export need them (#855).
 func (s *Service) Devices(ctx context.Context) (DeviceList, error) {
@@ -326,11 +345,16 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 	if items == nil {
 		items = []Device{}
 	}
+	var checks map[string]*DeviceCheck
+	if withRisk {
+		checks = s.checks(ctx)
+	}
 	for i := range items {
 		d := &items[i]
 		d.FindingsCount = counts[d.ID]
 		if withRisk { // the box is marked like any device: its findings are findings like any other's
 			d.Risk = risks[d.ID]
+			d.Check = checks[d.ID]
 		}
 		d.Summary = summaryOf(d)
 		if sc, ok := scopes[d.ID]; ok && withScope {
@@ -744,6 +768,7 @@ func (s *Service) DetailPage(ctx context.Context, id string) (Detail, error) {
 	}
 	risks, ok := s.risks(ctx) // the marker next to the title, the box's too
 	d.Risk = risks[id]
+	d.Check = s.checks(ctx)[id]
 	d.RiskUnavailable = !ok
 	return d, nil
 }

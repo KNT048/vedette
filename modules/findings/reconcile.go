@@ -1205,7 +1205,11 @@ func (s *Service) orphanAssets(ctx context.Context, live map[string]bool) ([]str
 // the module is on and works through the possible CVEs as they become due; urgency (UrgencyJob) when the module starts, then every UrgencyEvery.
 func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{{Module: "findings", Name: "reconcile", Every: ReconcileEvery, Run: func(ctx context.Context) error {
-		_, err := svc.runPass(ctx) // the hourly pass, or the one a person asked for (rematch.go)
+		_, err := svc.runPass(ctx)                    // the hourly pass, or the one a person asked for (rematch.go)
+		for ctx.Err() == nil && svc.rematchQueued() { // a request made while the pass ran: it runs right after (one waits at most)
+			_, qerr := svc.runPass(ctx)
+			err = errors.Join(err, qerr)
+		}
 		return err
 	}}, {Module: "findings", Name: UrgencyJob, Every: UrgencyEvery, Run: func(ctx context.Context) error {
 		r, err := svc.RateUrgency(ctx, "")

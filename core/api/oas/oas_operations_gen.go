@@ -209,6 +209,7 @@ const (
 	FindingsGetFindingsPossibleCheckOperation                      OperationName = "FindingsGetFindingsPossibleCheck"
 	FindingsGetFindingsPublicReviewOperation                       OperationName = "FindingsGetFindingsPublicReview"
 	FindingsGetFindingsReviewOperation                             OperationName = "FindingsGetFindingsReview"
+	FindingsPostFindingsDevicesIDCheckMuteOperation                OperationName = "FindingsPostFindingsDevicesIDCheckMute"
 	FindingsPostFindingsHandleOperation                            OperationName = "FindingsPostFindingsHandle"
 	FindingsPostFindingsIDAiOperation                              OperationName = "FindingsPostFindingsIDAi"
 	FindingsPostFindingsIDAppliedOperation                         OperationName = "FindingsPostFindingsIDApplied"

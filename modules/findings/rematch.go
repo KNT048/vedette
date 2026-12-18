@@ -6,12 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/knt048/vedette/core/audit"
 )
-
-// ErrMatchBusy answers a request to match every device again while a pass runs or is already asked for.
-var ErrMatchBusy = &APIError{"busy", 409, "Devices are being matched already."}
 
 // ErrMatchUnavailable answers a request to match again when the box has no way to start the pass (the module is not running it).
 var ErrMatchUnavailable = &APIError{"not_started", 409, "Matching cannot start now."}
@@ -49,6 +47,8 @@ func (p *passState) begin() (by string, end func()) {
 func (s *Service) runPass(ctx context.Context) (ReconcileResult, error) {
 	by, end := s.pass.begin()
 	defer end()
+	began := s.now()
+	defer func() { s.lastPass.Store(int64(s.now().Sub(began))) }()
 	var failed error
 	if by != "" {
 		if s.cfg.Identify != nil {
@@ -59,7 +59,13 @@ func (s *Service) runPass(ctx context.Context) (ReconcileResult, error) {
 		}
 		s.stamps.clear()
 	}
+	if s.cfg.StartGate != nil {
+		if err := s.cfg.StartGate(ctx); err != nil { // never held for good: the match goes on with the lines as they are
+			s.cfg.Log.WarnContext(ctx, "findings: the catalogue's identification of the lines did not end in time; matching on the lines as they are", "error", err)
+		}
+	}
 	res, err := s.Reconcile(ctx)
+	s.passes.Add(1)
 	if by != "" {
 		s.cfg.Log.InfoContext(ctx, "findings: every device matched again, as asked", "devices", res.Devices, "created", res.Created, "closed", res.Closed, "reopened", res.Reopened)
 	}
@@ -75,31 +81,62 @@ func (s *Service) MatchRunning() bool {
 	return s.pass.asked || s.pass.running
 }
 
+// RematchRequest says what a request to match every device again came to: Queued when a pass runs and the request waits for it to end
+// (it runs right after), with EstimateSeconds, the length of the last pass (0 when none ran since the start); not queued, the pass
+// starts at once.
+type RematchRequest struct {
+	Queued          bool
+	EstimateSeconds int
+}
+
 // RequestRematch asks for the match pass now instead of at the next hour, in full: the inventory identifies every device's software
-// again, then every device is matched, none kept by its stamp (runPass). ErrMatchBusy while a pass runs or one is already asked for;
-// audited findings.rematch_requested. The pass itself is the job's: nothing is decided here.
-func (s *Service) RequestRematch(ctx context.Context, actor string) error {
+// again, then every device is matched, none kept by its stamp (runPass). While a pass runs the request is queued and the job runs it
+// right after; one request waits at most, and a second one is the first (never an error). audited findings.rematch_requested. The
+// pass itself is the job's: nothing is decided here.
+func (s *Service) RequestRematch(ctx context.Context, actor string) (RematchRequest, error) {
 	if err := ValidUser(actor); err != nil {
-		return err
+		return RematchRequest{}, err
 	}
 	if s.cfg.Wake == nil {
-		return ErrMatchUnavailable
+		return RematchRequest{}, ErrMatchUnavailable
 	}
 	s.pass.mu.Lock()
-	if s.pass.asked || s.pass.running {
+	running, asked := s.pass.running, s.pass.asked
+	if asked { // already on its way (starts now, or runs after the pass that runs)
 		s.pass.mu.Unlock()
-		return ErrMatchBusy
+		return s.rematchAck(running), nil
 	}
 	s.pass.asked, s.pass.by = true, actor
 	s.pass.mu.Unlock()
 	if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: actor, Action: "findings.rematch_requested", Target: "match", Detail: "identifying and matching every device again now"})
+		detail := "identifying and matching every device again now"
+		if running {
+			detail = "identifying and matching every device again right after the pass that runs"
+		}
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: actor, Action: "findings.rematch_requested", Target: "match", Detail: detail})
 	}); err != nil {
 		s.pass.mu.Lock()
 		s.pass.asked, s.pass.by = false, ""
 		s.pass.mu.Unlock()
-		return err
+		return RematchRequest{}, err
 	}
-	s.cfg.Wake()
-	return nil
+	if !running { // a running pass's job runs the queued one when it ends (Jobs): a wake-up now would be dropped
+		s.cfg.Wake()
+	}
+	return s.rematchAck(running), nil
+}
+
+func (s *Service) rematchAck(queued bool) RematchRequest {
+	r := RematchRequest{Queued: queued}
+	if queued {
+		r.EstimateSeconds = int(time.Duration(s.lastPass.Load()).Round(time.Second) / time.Second)
+	}
+	return r
+}
+
+// rematchQueued says a person's request waits for the pass that runs (or for the job to start it).
+func (s *Service) rematchQueued() bool {
+	s.pass.mu.Lock()
+	defer s.pass.mu.Unlock()
+	return s.pass.asked && !s.pass.running
 }

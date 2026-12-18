@@ -13,6 +13,13 @@ import (
 // CodePossible is the device status of a device whose only open items are possible findings (CVEs Vedette cannot decide).
 const CodePossible = "possible"
 
+// CodeChecking and CodeCannotCheck are the device statuses of a device whose match is still to come, and of one matched with nothing that
+// has a version to match (devicecheck.go). They are output only: nothing stores them.
+const (
+	CodeChecking    = "checking"
+	CodeCannotCheck = "cannot_check"
+)
+
 // OpenCodes are the open statuses, the status of layer n at index n-1.
 var OpenCodes = []string{CodeUnderAttack, CodeExploited, CodePublicExploit, CodeCriticalEdge, CodeUpdateRecommended}
 
@@ -85,11 +92,18 @@ type DeviceCounts struct {
 	Findings   [UrgencyUpdate + 1]int
 	Possible   int
 	OlderBuild int // possible CVEs reported only for an older build, not in Possible
+	// Checking: the device's match is still to come; CannotCheck: it was matched and nothing has a version to match, and a person did
+	// not hide that. Set only by the badge of a device a person added (DeviceStatuses).
+	Checking, CannotCheck bool
 }
 
-// DeviceStatusOf is the one rule of a device's badge: the most urgent layer of its open findings with the findings at it, else
-// possible with its possible CVEs when only those wait, else nil. The Devices list, the device page and Home read it.
+// DeviceStatusOf is the one rule of a device's badge, in this order: checking (its match is still to come, so what is shown now may
+// change), the most urgent layer of its open findings with the findings at it, possible with its possible CVEs when only those wait,
+// cannot_check (nothing to match), else nil: matched, and clean. The Devices list, the device page and Home read it.
 func DeviceStatusOf(c DeviceCounts) *DeviceStatus {
+	if c.Checking {
+		return &DeviceStatus{Code: CodeChecking}
+	}
 	for l := UrgencyUnderAttack; l <= UrgencyUpdate; l++ {
 		if c.Findings[l] > 0 {
 			return &DeviceStatus{Code: LayerCode(l), Count: c.Findings[l]}
@@ -97,6 +111,9 @@ func DeviceStatusOf(c DeviceCounts) *DeviceStatus {
 	}
 	if c.Possible+c.OlderBuild > 0 { // never hidden: the badge counts both and says how many are of the group
 		return &DeviceStatus{Code: CodePossible, Count: c.Possible + c.OlderBuild, OlderBuild: c.OlderBuild}
+	}
+	if c.CannotCheck {
+		return &DeviceStatus{Code: CodeCannotCheck}
 	}
 	return nil
 }

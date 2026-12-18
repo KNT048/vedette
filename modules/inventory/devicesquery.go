@@ -210,7 +210,7 @@ func (f DeviceFilter) where(sources map[string][]string, risks map[string]*Risk,
 	if f.HasFindings != nil { // open findings: the device has a status of one of the five layers (possible alone is no finding)
 		var ids []string
 		for id, r := range risks {
-			if r != nil && r.Code != RiskPossible {
+			if r != nil && r.Code != RiskPossible && r.Code != RiskChecking && r.Code != RiskCannotCheck {
 				ids = append(ids, id)
 			}
 		}

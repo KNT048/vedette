@@ -4,16 +4,18 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
-func TestRematch_OnePassAtATime(t *testing.T) {
+func TestRematch_OneRequestWaitsAtMost(t *testing.T) {
 	e := newEnv(t)
 	wakes := 0
 	e.svc.cfg.Wake = func() { wakes++ }
 	const by = "ana@example.com"
 
-	if err := e.svc.RequestRematch(t.Context(), by); err != nil {
-		t.Fatal(err)
+	r, err := e.svc.RequestRematch(t.Context(), by)
+	if err != nil || r.Queued {
+		t.Fatalf("a request on an idle box: %+v %v, want it to start at once", r, err)
 	}
 	if wakes != 1 || !e.svc.MatchRunning() {
 		t.Fatalf("after a request: %d wakes, running %v; want 1 and true", wakes, e.svc.MatchRunning())
@@ -21,35 +23,37 @@ func TestRematch_OnePassAtATime(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.rematch_requested' AND user = '` + by + `'`); n != 1 {
 		t.Errorf("%d audit rows, want 1", n)
 	}
-	if err := e.svc.RequestRematch(t.Context(), by); !errors.Is(err, ErrMatchBusy) {
-		t.Errorf("a second request while the first waits: %v, want busy", err)
+	if r, err := e.svc.RequestRematch(t.Context(), by); err != nil || r.Queued {
+		t.Errorf("a second request while the first waits to start: %+v %v, want the same request, no error", r, err)
 	}
 
 	_, end := e.svc.pass.begin() // the job starts: the request is satisfied, the pass runs
 	if !e.svc.MatchRunning() {
 		t.Error("a running pass is not reported")
 	}
-	if err := e.svc.RequestRematch(t.Context(), by); !errors.Is(err, ErrMatchBusy) {
-		t.Errorf("a request while the pass runs: %v, want busy", err)
+	e.svc.lastPass.Store(int64(90 * time.Second))
+	r, err = e.svc.RequestRematch(t.Context(), by)
+	if err != nil || !r.Queued || r.EstimateSeconds != 90 {
+		t.Errorf("a request while the pass runs: %+v %v, want it queued with the last pass's length", r, err)
+	}
+	if r, err := e.svc.RequestRematch(t.Context(), by); err != nil || !r.Queued {
+		t.Errorf("a second request while one is queued: %+v %v, want the same queued request", r, err)
+	}
+	if wakes != 1 {
+		t.Errorf("%d wakes, want 1 (a queued request is run by the job when the pass ends)", wakes)
 	}
 	end()
-	if e.svc.MatchRunning() {
-		t.Error("still running after the pass ended")
-	}
-	if err := e.svc.RequestRematch(t.Context(), by); err != nil {
-		t.Errorf("a request after the pass: %v", err)
-	}
-	if wakes != 2 {
-		t.Errorf("%d wakes, want 2 (a refused request wakes nothing)", wakes)
+	if !e.svc.rematchQueued() {
+		t.Error("the request made while the pass ran was lost")
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.rematch_requested'`); n != 2 {
-		t.Errorf("%d audit rows, want 2 (a refused request writes none)", n)
+		t.Errorf("%d audit rows, want 2 (one for each request that was queued, none for a repeat)", n)
 	}
 }
 
 func TestRematch_NoWayToStartIsSaid(t *testing.T) {
 	e := newEnv(t)
-	if err := e.svc.RequestRematch(t.Context(), "ana@example.com"); !errors.Is(err, ErrMatchUnavailable) {
+	if _, err := e.svc.RequestRematch(t.Context(), "ana@example.com"); !errors.Is(err, ErrMatchUnavailable) {
 		t.Fatalf("got %v, want not_started", err)
 	}
 	if e.svc.MatchRunning() {

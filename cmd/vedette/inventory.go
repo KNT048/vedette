@@ -296,6 +296,22 @@ func (f findingCounts) DeviceStatuses(ctx context.Context) (map[string]inventory
 	return out, nil
 }
 
+// DeviceChecks is inventory's CheckSource: findings' check state of every device a person added. Findings off or not built: none.
+func (f findingCounts) DeviceChecks(ctx context.Context) (map[string]inventory.DeviceCheck, error) {
+	out := map[string]inventory.DeviceCheck{}
+	if f.d == nil || f.d.Findings == nil || (f.d.Reg != nil && !f.d.Reg.Enabled("findings")) {
+		return out, nil
+	}
+	m, err := f.d.Findings.DeviceChecks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for id, c := range m {
+		out[id] = inventory.DeviceCheck{State: c.State, CheckedAt: c.CheckedAt, Late: c.Late, Muted: c.Muted, Reason: c.Reason}
+	}
+	return out, nil
+}
+
 // ExploitedFindings is inventory's ExploitedCounter: the open findings exploited or under attack of the devices ids, for the merge
 // preview. Findings off or not built: 0.
 func (f findingCounts) ExploitedFindings(ctx context.Context, ids []string) (int, error) {

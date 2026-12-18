@@ -425,10 +425,16 @@ export const handlers = [
   http.post(`${API}/findings/rematch`, () => {
     const denied = guard('admin')
     if (denied) return denied
-    if (matchPass.running) return fail(409, 'busy', 'Devices are being matched already.')
+    if (matchPass.running) return HttpResponse.json({ running: true, queued: true, estimate_seconds: 3 })
     matchPass.running = true
     setTimeout(() => { matchPass.running = false }, 2500)
-    return HttpResponse.json({ running: true })
+    return HttpResponse.json({ running: true, queued: false, estimate_seconds: 0 })
+  }),
+  http.post(`${API}/findings/devices/:id/check-mute`, async ({ request }) => {
+    const denied = guard('operator')
+    if (denied) return denied
+    const body = (await request.json()) as { muted: boolean }
+    return HttpResponse.json({ muted: body.muted })
   }),
   http.post(`${API}/findings/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied

@@ -1597,6 +1597,15 @@ CREATE TABLE "fnd_line_research" (
     layer TEXT NOT NULL CHECK (layer IN ('quick', 'strong')), quote_check TEXT NOT NULL CHECK (quote_check IN ('tool', 'digest', 'live', 'not_found', 'none', 'person')),
     tokens INTEGER NOT NULL CHECK (tokens >= 0), detail TEXT NOT NULL CHECK (json_valid(detail)));
 
+CREATE TABLE fnd_device_check (
+  device_id   TEXT PRIMARY KEY,
+  checked_at  TEXT NOT NULL,
+  readable    INTEGER NOT NULL DEFAULT 0,
+  known       INTEGER NOT NULL DEFAULT 0,
+  lines       INTEGER NOT NULL DEFAULT 0,
+  muted_lines INTEGER
+);
+
 -- module mitigation
 
 CREATE TABLE mit_applied (

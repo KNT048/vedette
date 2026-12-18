@@ -1462,6 +1462,15 @@ type Handler interface {
 	//
 	// GET /findings/review
 	FindingsGetFindingsReview(ctx context.Context, params FindingsGetFindingsReviewParams) (*FindingsGetFindingsReviewOK, error)
+	// FindingsPostFindingsDevicesIDCheckMute implements findings_post_findings_devices_id_check_mute operation.
+	//
+	// Hide (muted true) or show again the "can't check yet" marker of a device, and its count on Home. A
+	// light mute: matching is untouched, it is never ignore; it clears itself when a version or another
+	// software line arrives. 409 not_applicable when the device is not in that state. Audit
+	// findings.check_muted / findings.check_unmuted.
+	//
+	// POST /findings/devices/{id}/check-mute
+	FindingsPostFindingsDevicesIDCheckMute(ctx context.Context, req *FindingsPostFindingsDevicesIDCheckMuteReq, params FindingsPostFindingsDevicesIDCheckMuteParams) (*FindingsPostFindingsDevicesIDCheckMuteOK, error)
 	// FindingsPostFindingsHandle implements findings_post_findings_handle operation.
 	//
 	// Mark findings of one device as handled, with one note: by ids (at most 500) or every open finding of
@@ -1628,8 +1637,10 @@ type Handler interface {
 	// Identify and match every device again now instead of at the next hourly pass: the inventory first
 	// identifies every device's software again (audit inventory.software_identified_again), then the pass
 	// matches every device in full (no device keeps its match), started at once; it answers while the pass
-	// runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when
-	// the box cannot start it. Audit findings.rematch_requested.
+	// runs on (running true). While a pass runs the request is queued (queued true, estimate_seconds the
+	// length of the last pass, 0 when none ran since the start) and runs right after it; one request waits
+	// at most, a second one is the first. 409 not_started when the box cannot start it. Audit
+	// findings.rematch_requested.
 	//
 	// POST /findings/rematch
 	FindingsPostFindingsRematch(ctx context.Context) (*FindingsPostFindingsRematchOK, error)

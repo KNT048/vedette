@@ -1537,10 +1537,39 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 	return out, nil
 }
 
+// deviceBadges is the badge of every device that has one, the check states of the devices a person added included (DeviceStatusOf's
+// order), and those check states.
+func (s *Service) deviceBadges(ctx context.Context) (map[string]*DeviceStatus, map[string]DeviceCheck, error) {
+	counts, err := s.deviceCounts(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	checks, err := s.DeviceChecks(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for id, ck := range checks {
+		c := counts[id]
+		if c == nil {
+			c = &DeviceCounts{}
+			counts[id] = c
+		}
+		c.Checking = ck.State == CheckChecking || ck.State == CheckWaitingData
+		c.CannotCheck = ck.State == CheckCannotCheck && !ck.Muted
+	}
+	out := make(map[string]*DeviceStatus, len(counts))
+	for id, c := range counts {
+		if st := DeviceStatusOf(*c); st != nil {
+			out[id] = st
+		}
+	}
+	return out, checks, nil
+}
+
 // DeviceStatuses is the badge of every device that has one (open findings, or questions waiting for a person): what the Devices list,
 // the device page and Home show. A device absent from the map has none.
 func (s *Service) DeviceStatuses(ctx context.Context) (map[string]DeviceStatus, error) {
-	m, err := s.deviceStatuses(ctx, nil)
+	m, _, err := s.deviceBadges(ctx)
 	if err != nil {
 		return nil, err
 	}

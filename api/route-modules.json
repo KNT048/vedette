@@ -268,6 +268,7 @@
   "POST /feeds/parse-test": "feeds",
   "POST /feeds/sources/{id}/fetch": "feeds",
   "POST /feeds/weekly/{id}": "feeds",
+  "POST /findings/devices/{id}/check-mute": "findings",
   "POST /findings/handle": "findings",
   "POST /findings/mitigation-ports": "findings",
   "POST /findings/possible/check": "findings",

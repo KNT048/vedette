@@ -470,7 +470,7 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 				if err != nil {
 					return err
 				}
-				o.add(EventAssetDiscovered, AssetEvent{AssetID: id, Notify: notify && !quiet, Match: match, Learning: learn[created[id]]})
+				o.add(EventAssetDiscovered, AssetEvent{AssetID: id, Notify: notify && !quiet, Match: true, Learning: learn[created[id]]})
 			case changed || match:
 				o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: match})
 			}

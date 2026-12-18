@@ -134251,6 +134251,34 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) UnmarshalText(data
 	}
 }
 
+type FindingsPostFindingsDevicesIDCheckMuteOK struct {
+	Muted bool `json:"muted"`
+}
+
+// GetMuted returns the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteOK) GetMuted() bool {
+	return s.Muted
+}
+
+// SetMuted sets the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteOK) SetMuted(val bool) {
+	s.Muted = val
+}
+
+type FindingsPostFindingsDevicesIDCheckMuteReq struct {
+	Muted bool `json:"muted"`
+}
+
+// GetMuted returns the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteReq) GetMuted() bool {
+	return s.Muted
+}
+
+// SetMuted sets the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteReq) SetMuted(val bool) {
+	s.Muted = val
+}
+
 type FindingsPostFindingsHandleOK struct {
 	// Of skipped: left out because exploited or under attack here (exclude_exploited).
 	Exploited int `json:"exploited"`
@@ -161468,12 +161496,37 @@ func (s *FindingsPostFindingsQuestionsMitigateReq) SetSoftware(val OptString) {
 }
 
 type FindingsPostFindingsRematchOK struct {
+	// Queued: how long the last pass took, as the estimate of the wait; 0 when none ran since the start or
+	// not queued.
+	EstimateSeconds int `json:"estimate_seconds"`
+	// A pass was running: this request waits for it and runs right after.
+	Queued  bool `json:"queued"`
 	Running bool `json:"running"`
+}
+
+// GetEstimateSeconds returns the value of EstimateSeconds.
+func (s *FindingsPostFindingsRematchOK) GetEstimateSeconds() int {
+	return s.EstimateSeconds
+}
+
+// GetQueued returns the value of Queued.
+func (s *FindingsPostFindingsRematchOK) GetQueued() bool {
+	return s.Queued
 }
 
 // GetRunning returns the value of Running.
 func (s *FindingsPostFindingsRematchOK) GetRunning() bool {
 	return s.Running
+}
+
+// SetEstimateSeconds sets the value of EstimateSeconds.
+func (s *FindingsPostFindingsRematchOK) SetEstimateSeconds(val int) {
+	s.EstimateSeconds = val
+}
+
+// SetQueued sets the value of Queued.
+func (s *FindingsPostFindingsRematchOK) SetQueued(val bool) {
+	s.Queued = val
 }
 
 // SetRunning sets the value of Running.

@@ -467,12 +467,39 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 		if ok {
 			o.Devices.Affected.add(l, 1) // a public target too: it is one device of By device
 		}
-		switch {
-		case isPublic(id): // by_status is the Devices page's badges: a public target is not one of its devices
+	}
+	badges, checks, err := s.deviceBadges(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for id, st := range badges { // by_status is the Devices page's badges: a public target is not one of its devices
+		if ignored[id] || isPublic(id) {
+			continue
+		}
+		switch l, ok := layerOf(st.Code); {
 		case ok:
 			o.Devices.ByStatus.add(l, 1)
+		case st.Code == CodeChecking:
+			o.Devices.ByStatus.Checking++
+		case st.Code == CodeCannotCheck:
+			o.Devices.ByStatus.CannotCheck++
 		default:
 			o.Devices.ByStatus.Possible++
+		}
+	}
+	for id, ck := range checks {
+		if ignored[id] {
+			continue
+		}
+		switch {
+		case ck.State == CheckChecking || ck.State == CheckWaitingData:
+			o.Devices.Check.Checking++
+		case ck.State == CheckCannotCheck && ck.Muted:
+			o.Devices.Check.Muted++
+		case ck.State == CheckCannotCheck:
+			o.Devices.Check.CannotCheck++
+		default:
+			o.Devices.Check.Checked++
 		}
 	}
 	items, err := s.inputItems(ctx, "", false)

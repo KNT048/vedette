@@ -140,6 +140,9 @@ type Service struct {
 	catRev string
 	// identifying is held by a run of the catalogue pass (reidentify): the daily job and a person's forced pass never walk at once.
 	identifying sync.Mutex
+	// firstRun is closed when the catalogue pass has run once since the start, whatever came of it (CatalogueSettled).
+	firstRun     chan struct{}
+	firstRunOnce sync.Once
 	// recog is the fingerprint data of the suggestions (recog.go); nil: the embedded data. says counts what the intake dropped (says.go).
 	recog *recog.Set
 	says  saysCounters
@@ -169,7 +172,7 @@ func New(cfg Config) (*Service, error) {
 	if s.clock == nil {
 		s.clock = time.Now
 	}
-	s.ident, s.catRev, s.gates = identify, catalogueRevision(), appliedGates
+	s.ident, s.catRev, s.gates, s.firstRun = identify, catalogueRevision(), appliedGates, make(chan struct{})
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)
 	}

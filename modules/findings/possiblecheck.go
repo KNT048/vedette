@@ -62,8 +62,13 @@ type PossibleChecker interface {
 
 // ReadBudget is how the automatic reading of advisories stands (the AI settings).
 type ReadBudget struct {
-	Auto    bool // it runs by itself after a match pass
-	Reached bool // today's reads, or this month's tokens for background jobs, are used up
+	Auto bool // it runs by itself after a match pass
+	// Reached: today's reads for the reading and the research (what the identifications' pending calls leave of them), or this
+	// month's tokens for background jobs, are used up
+	Reached bool
+	// IdentifyReached: today's reads, the identifications' share of them, or this month's tokens for background jobs are used up (the
+	// automatic identification of software waits)
+	IdentifyReached bool
 	// ResearchReached: the research share of this month's budget is used up (the research waits; the cause is ai_budget)
 	ResearchReached bool
 	// OldBefore: a CVE published before it is researched from the box's own data only, never on the web (the AI setting; zero: none
@@ -73,10 +78,13 @@ type ReadBudget struct {
 
 // CheckStop is a Propose error that stops the whole check (the AI unavailable, this month's budget reached): Reason is the sentence
 // a person reads. RetryAfter, when set, is when the AI can be asked again (the automatic research's share of the hour): the research
-// worker rests that long instead of researchPause when it is shorter.
+// worker rests that long instead of researchPause when it is shorter. DailyReads is set when today's automatic reads, or the
+// identifications' share of them, ran out: the work left is still pending (Identifier.ReportPending), unlike a stop for an AI that
+// cannot run.
 type CheckStop struct {
 	Reason     string
 	RetryAfter time.Duration
+	DailyReads bool
 }
 
 func (e *CheckStop) Error() string { return e.Reason }

@@ -286,15 +286,17 @@ type Service struct {
 	queued       atomic.Int64                    // uploads that hold their bytes in memory until they are read
 	indexing     sync.WaitGroup                  // the readers in flight: a test waits for them
 	snap         atomic.Pointer[snapshot]
-	drafts       map[string]draftTest   // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
-	alerted      atomic.Pointer[string] // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart
-	news         *newsFetcher           // the box's own fetcher of public pages for CVE news (S-AI-3)
-	refs         *refFetcher            // the box's own fetcher of a possible CVE's reference pages
-	fuseMu       sync.Mutex             // guards fuse
-	fuse         map[Job]*fuseWindow    // calls of each job in the current minute (the runaway fuse)
-	pauseMonth   string                 // the month the reasons in pauseNoted belong to (fuseMu)
-	pauseNoted   map[string]bool        // the reasons of scheduled-job stops already logged this month (fuseMu): one line a month per reason
-	autoNext     time.Time              // the earliest start of the next automatic reading or identification call (fuseMu, paceAuto)
+	drafts       map[string]draftTest     // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
+	alerted      atomic.Pointer[string]   // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart
+	news         *newsFetcher             // the box's own fetcher of public pages for CVE news (S-AI-3)
+	refs         *refFetcher              // the box's own fetcher of a possible CVE's reference pages
+	fuseMu       sync.Mutex               // guards fuse
+	fuse         map[Job]*fuseWindow      // calls of each job in the current minute (the runaway fuse)
+	pauseMonth   string                   // the month the reasons in pauseNoted belong to (fuseMu)
+	pauseNoted   map[string]bool          // the reasons of scheduled-job stops already logged this month (fuseMu): one line a month per reason
+	autoNext     time.Time                // the earliest start of the next automatic reading or identification call (fuseMu, paceAuto)
+	pendMu       sync.Mutex               // guards pending
+	pending      map[string]pendingReport // per identification, the calls it last said it still needs (ReportIdentifyPending)
 }
 
 // New loads the settings and builds the router and the meter. A saved state that the rules refuse is an error: the service does
